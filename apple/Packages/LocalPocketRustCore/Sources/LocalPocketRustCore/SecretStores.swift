@@ -16,12 +16,18 @@ public final class KeychainSecretStore: FfiSecretStore, @unchecked Sendable {
     public let accessGroup: String?
     private let lock = NSLock()
     #if os(macOS)
-    private var useDataProtection = true
+    /// macOS: the data-protection keychain only when the build is signed with a keychain access
+    /// group. Probing it from an ad-hoc build is unreliable: a read can answer "not found" instead
+    /// of "missing entitlement", which made the core create a new device key over the real one.
+    private var useDataProtection: Bool
     #endif
 
     public init(service: String = KeychainSecretStore.defaultService, accessGroup: String? = nil) {
         self.service = service
         self.accessGroup = accessGroup
+        #if os(macOS)
+        self.useDataProtection = accessGroup != nil
+        #endif
     }
 
     private func query(_ key: String) -> [String: Any] {
