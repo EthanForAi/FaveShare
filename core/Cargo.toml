@@ -1,0 +1,48 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/lp-model",
+    "crates/lp-store",
+    "crates/lp-crypto",
+    "crates/lp-sync",
+    "crates/lp-net",
+    "crates/lp-node",
+    "crates/lp-ffi",
+    "crates/lp-cli",
+]
+
+[workspace.package]
+edition = "2021"
+version = "0.1.0"
+license = "UNLICENSED"
+publish = false
+
+# Shared dependency versions. A crate opts in with `dep = { workspace = true }`.
+# Crate owners may add crate-specific dependencies in their own Cargo.toml.
+[workspace.dependencies]
+lp-model = { path = "crates/lp-model" }
+lp-store = { path = "crates/lp-store" }
+lp-crypto = { path = "crates/lp-crypto" }
+lp-sync = { path = "crates/lp-sync" }
+lp-net = { path = "crates/lp-net" }
+lp-node = { path = "crates/lp-node" }
+serde = { version = "1", features = ["derive"] }
+ciborium = "0.2"
+thiserror = "2"
+uuid = { version = "1", features = ["v4", "v7"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util", "fs"] }
+tracing = "0.1"
+sha2 = "0.10"
+rand = "0.8"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+opt-level = 1
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

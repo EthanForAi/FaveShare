@@ -1,0 +1,386 @@
+import Foundation
+
+// Value types shared by the Mac app, the iPhone app and the core adapters.
+// Ids are lowercase hex strings produced by the core.
+
+public enum FavoriteKind: String, Codable, CaseIterable, Sendable {
+    case text, link, image, video, file, code
+
+    public var isTextual: Bool { self == .text || self == .link || self == .code }
+}
+
+/// Type filter chips shown above lists.
+public enum KindFilter: String, CaseIterable, Sendable {
+    case all, text, links, images, files
+
+    public func matches(_ k: FavoriteKind) -> Bool {
+        switch self {
+        case .all: return true
+        case .text: return k == .text || k == .code
+        case .links: return k == .link
+        case .images: return k == .image
+        case .files: return k == .file || k == .video
+        }
+    }
+}
+
+/// Where a favorite's file is on this device.
+public enum AssetLocalState: String, Codable, Sendable {
+    /// Textual favorite; no file.
+    case none
+    /// Complete and verified on this device.
+    case local
+    /// Only the record and thumbnail are here (iPhone on-demand).
+    case remote
+    /// Being downloaded now.
+    case downloading
+}
+
+/// Delivery state of a favorite to the other group devices, as shown in list badges.
+public enum DeliveryState: String, Codable, Sendable {
+    /// No group, or the item exists only on this device by design.
+    case onlyHere
+    /// Every member has acknowledged the latest change.
+    case synced
+    /// A session is active and the change is being sent.
+    case sending
+    /// Some member is unreachable (e.g. off Wi-Fi); will send later.
+    case waiting
+    /// Two devices edited it at the same time; the user must choose.
+    case conflict
+}
+
+public struct FavoriteQuery: Sendable, Equatable {
+    public var text: String
+    public var collectionId: String?   // nil = all
+    public var kind: KindFilter
+    public var offset: Int
+    public var limit: Int
+
+    public init(text: String = "", collectionId: String? = nil, kind: KindFilter = .all, offset: Int = 0, limit: Int = 200) {
+        self.text = text
+        self.collectionId = collectionId
+        self.kind = kind
+        self.offset = offset
+        self.limit = limit
+    }
+}
+
+public struct FavoriteSummary: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var kind: FavoriteKind
+    public var title: String
+    /// Body excerpt for textual kinds, "PDF · 6 pages · 2.4 MB" style info for files.
+    public var subtitle: String
+    public var collectionId: String?
+    public var pinned: Bool
+    public var delivery: DeliveryState
+    public var localState: AssetLocalState
+    public var byteSize: Int64?
+    public var thumbnailURL: URL?
+    public var updatedAt: Date
+
+    public init(id: String, kind: FavoriteKind, title: String, subtitle: String, collectionId: String?, pinned: Bool,
+                delivery: DeliveryState, localState: AssetLocalState, byteSize: Int64?, thumbnailURL: URL?, updatedAt: Date) {
+        self.id = id; self.kind = kind; self.title = title; self.subtitle = subtitle; self.collectionId = collectionId
+        self.pinned = pinned; self.delivery = delivery; self.localState = localState; self.byteSize = byteSize
+        self.thumbnailURL = thumbnailURL; self.updatedAt = updatedAt
+    }
+}
+
+public struct ConflictVersion: Hashable, Sendable {
+    public var deviceName: String
+    public var editedAt: Date
+    public var text: String
+    public init(deviceName: String, editedAt: Date, text: String) {
+        self.deviceName = deviceName; self.editedAt = editedAt; self.text = text
+    }
+}
+
+public struct ConflictInfo: Hashable, Sendable {
+    /// Which field conflicts: "title", "body" or "asset".
+    public var field: String
+    public var a: ConflictVersion
+    public var b: ConflictVersion
+    public init(field: String, a: ConflictVersion, b: ConflictVersion) { self.field = field; self.a = a; self.b = b }
+}
+
+public enum ConflictChoice: Sendable { case a, b, keepBoth }
+
+/// Per-device status line in the "Where it lives" card.
+public struct DeviceDelivery: Hashable, Sendable, Identifiable {
+    public var id: String { deviceId }
+    public var deviceId: String
+    public var deviceName: String
+    public var deviceKind: DeviceKind
+    public var isThisDevice: Bool
+    /// e.g. "Saved here", "Up to date", "Sending…", "Waiting for Wi-Fi", "Downloads when opened".
+    public var status: String
+    public var ok: Bool
+    public init(deviceId: String, deviceName: String, deviceKind: DeviceKind, isThisDevice: Bool, status: String, ok: Bool) {
+        self.deviceId = deviceId; self.deviceName = deviceName; self.deviceKind = deviceKind
+        self.isThisDevice = isThisDevice; self.status = status; self.ok = ok
+    }
+}
+
+public struct FavoriteDetail: Hashable, Sendable, Identifiable {
+    public var summary: FavoriteSummary
+    public var id: String { summary.id }
+    /// Text, URL or code for textual kinds.
+    public var body: String?
+    public var notes: String
+    public var tags: [String]
+    public var filename: String?
+    public var mime: String?
+    /// Extra display info such as "2:14" or "2400×1200".
+    public var info: String?
+    /// Local file URL when `summary.localState == .local`.
+    public var fileURL: URL?
+    public var keepOffline: Bool
+    public var createdAt: Date
+    public var originDeviceName: String
+    public var deliveries: [DeviceDelivery]
+    public var conflict: ConflictInfo?
+
+    public init(summary: FavoriteSummary, body: String?, notes: String, tags: [String], filename: String?, mime: String?, info: String?,
+                fileURL: URL?, keepOffline: Bool, createdAt: Date, originDeviceName: String, deliveries: [DeviceDelivery], conflict: ConflictInfo?) {
+        self.summary = summary; self.body = body; self.notes = notes; self.tags = tags; self.filename = filename; self.mime = mime
+        self.info = info; self.fileURL = fileURL; self.keepOffline = keepOffline; self.createdAt = createdAt
+        self.originDeviceName = originDeviceName; self.deliveries = deliveries; self.conflict = conflict
+    }
+}
+
+public struct CollectionInfo: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var name: String
+    public var parentId: String?
+    /// Index into `LPPalette.collectionColors`.
+    public var colorIndex: Int
+    public var count: Int
+    public init(id: String, name: String, parentId: String?, colorIndex: Int, count: Int) {
+        self.id = id; self.name = name; self.parentId = parentId; self.colorIndex = colorIndex; self.count = count
+    }
+}
+
+public struct TrashItem: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var kind: FavoriteKind
+    public var title: String
+    public var deletedAt: Date
+    public var daysLeft: Int
+    public init(id: String, kind: FavoriteKind, title: String, deletedAt: Date, daysLeft: Int) {
+        self.id = id; self.kind = kind; self.title = title; self.deletedAt = deletedAt; self.daysLeft = daysLeft
+    }
+}
+
+/// Result of saving a file or a history clip.
+public struct SaveResult: Hashable, Sendable {
+    public var favoriteId: String
+    /// Set when the same bytes were already saved; name of a collection that holds them.
+    public var alreadyIn: String?
+    public init(favoriteId: String, alreadyIn: String?) { self.favoriteId = favoriteId; self.alreadyIn = alreadyIn }
+}
+
+// MARK: History
+
+public struct HistoryClip: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var kind: FavoriteKind
+    /// Text, URL, or the file name for files.
+    public var text: String
+    public var sourceApp: String?
+    public var copiedAt: Date
+    public var byteSize: Int64?
+    /// "Text · 41 bytes", "Reference only · 0 bytes copied", "Temporary copy · 1.2 MB"…
+    public var storedAs: String
+    public var pinned: Bool
+    /// The original file was moved or deleted; it cannot be saved.
+    public var sourceMissing: Bool
+    /// Already saved as a favorite.
+    public var favorited: Bool
+    public init(id: String, kind: FavoriteKind, text: String, sourceApp: String?, copiedAt: Date, byteSize: Int64?, storedAs: String,
+                pinned: Bool, sourceMissing: Bool, favorited: Bool) {
+        self.id = id; self.kind = kind; self.text = text; self.sourceApp = sourceApp; self.copiedAt = copiedAt; self.byteSize = byteSize
+        self.storedAs = storedAs; self.pinned = pinned; self.sourceMissing = sourceMissing; self.favorited = favorited
+    }
+}
+
+/// A clip captured by the platform clipboard monitor.
+public struct NewClip: Sendable {
+    public enum Content: Sendable {
+        case text(String)
+        case link(String)
+        case code(String)
+        /// Image bytes with no file behind them (screenshot); cached under the size cap.
+        case imageData(Data, mime: String)
+        /// A file reference. `bookmark` is a security-scoped bookmark when available.
+        case file(url: URL, bookmark: Data?, nameOnly: Bool)
+    }
+    public var content: Content
+    public var sourceApp: String?
+    public init(content: Content, sourceApp: String?) { self.content = content; self.sourceApp = sourceApp }
+}
+
+// MARK: Group & sync
+
+public enum DeviceKind: String, Codable, Sendable {
+    case mac, iphone, ipad, windows, android, other
+}
+
+public struct DeviceInfo: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var name: String
+    public var kind: DeviceKind
+    public var isThisDevice: Bool
+    public var online: Bool
+    /// "Nearby · up to date", "Off Wi-Fi · catches up when it is back", "Receiving Product demo.mp4 · 62%"…
+    public var status: String
+    public var favoriteCount: Int?
+    public init(id: String, name: String, kind: DeviceKind, isThisDevice: Bool, online: Bool, status: String, favoriteCount: Int?) {
+        self.id = id; self.name = name; self.kind = kind; self.isThisDevice = isThisDevice; self.online = online
+        self.status = status; self.favoriteCount = favoriteCount
+    }
+}
+
+public struct GroupState: Hashable, Sendable {
+    public var hasGroup: Bool
+    public var members: [DeviceInfo]
+    /// A device was removed and the password has not been changed since.
+    public var passwordChangeRecommended: Bool
+    /// This device was removed from its group by another member.
+    public var removedFromGroup: Bool
+    public init(hasGroup: Bool, members: [DeviceInfo], passwordChangeRecommended: Bool, removedFromGroup: Bool) {
+        self.hasGroup = hasGroup; self.members = members
+        self.passwordChangeRecommended = passwordChangeRecommended; self.removedFromGroup = removedFromGroup
+    }
+}
+
+/// A LocalPocket instance found on the local network (from Bonjour) or typed by the user.
+public struct PeerEndpoint: Identifiable, Hashable, Sendable {
+    public var id: String { "\(host):\(port)" }
+    public var host: String
+    public var port: UInt16
+    /// Display name, e.g. "MacBook".
+    public var name: String
+    public var kind: DeviceKind
+    /// Short code shown on both devices so the user can pick the right one.
+    public var shortCode: String?
+    /// Rotating group tag from the TXT record, if the device is in a group.
+    public var groupTag: String?
+    public init(host: String, port: UInt16, name: String, kind: DeviceKind, shortCode: String?, groupTag: String?) {
+        self.host = host; self.port = port; self.name = name; self.kind = kind; self.shortCode = shortCode; self.groupTag = groupTag
+    }
+}
+
+/// What the platform must advertise over Bonjour for this device.
+public struct DiscoveryInfo: Hashable, Sendable {
+    public var serviceType: String      // "_localpocket._tcp"
+    public var instanceName: String
+    public var port: UInt16
+    public var txt: [String: String]
+    public init(serviceType: String, instanceName: String, port: UInt16, txt: [String: String]) {
+        self.serviceType = serviceType; self.instanceName = instanceName; self.port = port; self.txt = txt
+    }
+}
+
+public enum SyncPhase: String, Sendable {
+    case noGroup, paused, offline, waitingForWiFi, idle, syncing
+}
+
+public struct SyncStatus: Hashable, Sendable {
+    public var phase: SyncPhase
+    public var onlinePeers: Int
+    public var totalPeers: Int
+    /// Local changes not yet acknowledged by every member.
+    public var pendingChanges: Int
+    public init(phase: SyncPhase, onlinePeers: Int, totalPeers: Int, pendingChanges: Int) {
+        self.phase = phase; self.onlinePeers = onlinePeers; self.totalPeers = totalPeers; self.pendingChanges = pendingChanges
+    }
+}
+
+public struct StorageReport: Hashable, Sendable {
+    public var favoritesBytes: Int64
+    public var historyCacheBytes: Int64
+    public var historyCacheLimitBytes: Int64
+    public var trashBytes: Int64
+    public var partialBytes: Int64
+    public var databaseBytes: Int64
+    public init(favoritesBytes: Int64, historyCacheBytes: Int64, historyCacheLimitBytes: Int64, trashBytes: Int64, partialBytes: Int64, databaseBytes: Int64) {
+        self.favoritesBytes = favoritesBytes; self.historyCacheBytes = historyCacheBytes; self.historyCacheLimitBytes = historyCacheLimitBytes
+        self.trashBytes = trashBytes; self.partialBytes = partialBytes; self.databaseBytes = databaseBytes
+    }
+}
+
+public struct DuplicateGroup: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var favoriteIds: [String]
+    public var title: String
+    public init(id: String, favoriteIds: [String], title: String) { self.id = id; self.favoriteIds = favoriteIds; self.title = title }
+}
+
+public struct Settings: Hashable, Sendable {
+    public var historyEnabled: Bool
+    public var historyRetentionDays: Int          // 7, 30, 90, 0 = forever
+    public var historyCacheLimitMB: Int           // 200, 500, 1024, 2048
+    public var skipConcealed: Bool                // password managers
+    public var excludedApps: [String]             // bundle ids
+    public var phoneAutoDownloadMB: Int           // 5, 20, 100, -1 = always
+    public var checkClipboardOnOpen: Bool         // iPhone
+    public var syncPaused: Bool
+    public init(historyEnabled: Bool = true, historyRetentionDays: Int = 30, historyCacheLimitMB: Int = 500, skipConcealed: Bool = true,
+                excludedApps: [String] = [], phoneAutoDownloadMB: Int = 20, checkClipboardOnOpen: Bool = true, syncPaused: Bool = false) {
+        self.historyEnabled = historyEnabled; self.historyRetentionDays = historyRetentionDays; self.historyCacheLimitMB = historyCacheLimitMB
+        self.skipConcealed = skipConcealed; self.excludedApps = excludedApps; self.phoneAutoDownloadMB = phoneAutoDownloadMB
+        self.checkClipboardOnOpen = checkClipboardOnOpen; self.syncPaused = syncPaused
+    }
+}
+
+// MARK: Events and errors
+
+public enum CoreEvent: Sendable, Equatable {
+    case libraryChanged
+    case historyChanged
+    case membersChanged
+    case syncStatusChanged
+    /// A favorite made on another device arrived here.
+    case itemArrived(id: String, title: String, fromDevice: String)
+    case transferProgress(favoriteId: String?, done: Int64, total: Int64)
+    case transferFinished(favoriteId: String?, ok: Bool)
+    case versionMismatch(deviceName: String)
+    case removedFromGroup
+}
+
+public enum CoreError: Error, Equatable, Sendable, LocalizedError {
+    case noSpace(neededBytes: Int64)
+    case sourceMissing
+    case notFound
+    case corrupt
+    case wrongPassword(attemptsLeft: Int?)
+    case tooManyAttempts(retryAfterSeconds: Int)
+    case versionMismatch
+    case notMember
+    case noGroup
+    case networkNotAllowed
+    case invalid(String)
+    case other(String)
+
+    /// User-facing wording (PRD §14). Apps may localize these keys.
+    public var errorDescription: String? {
+        switch self {
+        case .noSpace(let n): return "Not enough free space. Free up \(ByteCountFormatter.string(fromByteCount: n, countStyle: .file)) and try again."
+        case .sourceMissing: return "The original file is missing, so it can't be saved. Find the file and copy it again."
+        case .notFound: return "This item no longer exists."
+        case .corrupt: return "The file didn't pass its integrity check. It will be downloaded again."
+        case .wrongPassword(let left):
+            if let left { return "That password didn't work. \(left) tries left before a short wait." }
+            return "That password didn't work."
+        case .tooManyAttempts(let s): return "Too many tries. Wait \(max(1, s / 60)) minutes, then try again."
+        case .versionMismatch: return "Update LocalPocket on all your devices to keep syncing."
+        case .notMember: return "This device isn't in your sync group."
+        case .noGroup: return "Set up your sync group first."
+        case .networkNotAllowed: return "Sync waits for Wi-Fi. Nothing uses mobile data."
+        case .invalid(let m): return m
+        case .other(let m): return m
+        }
+    }
+}

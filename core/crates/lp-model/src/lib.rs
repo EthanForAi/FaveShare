@@ -1,0 +1,41 @@
+//! Shared data model and interfaces for the LocalPocket core.
+//!
+//! This crate is the contract between the other crates:
+//! - `lp-store` implements [`SyncStore`] and [`AssetStore`] on SQLite and the file system.
+//! - `lp-sync` merges [`SyncRecord`]s and runs sync sessions over a [`FrameSender`]/[`FrameReceiver`] pair.
+//! - `lp-crypto` turns a raw frame pair into an encrypted one and verifies [`MemberEntry`]s.
+//! - `lp-net` provides frame pairs over TCP.
+//!
+//! Change this crate only with care: every other crate compiles against it.
+
+pub mod bytes;
+pub mod clock;
+pub mod error;
+pub mod events;
+pub mod ids;
+pub mod records;
+pub mod traits;
+pub mod vv;
+
+pub use clock::{wall_ms, Hlc, HlcClock};
+pub use error::{CoreError, Result};
+pub use events::{CoreEvent, EventSink, NullSink};
+pub use ids::{AssetHash, DeviceId, RecordId};
+pub use records::*;
+pub use traits::*;
+pub use vv::{Causality, Dot, VersionVector};
+
+/// Wire protocol version spoken by this build. `lp-sync` negotiates with peers.
+pub const PROTOCOL_VERSION: u32 = 1;
+/// Lowest protocol version this build can still talk to.
+pub const MIN_PROTOCOL_VERSION: u32 = 1;
+/// Largest frame any channel accepts (bytes, after decryption).
+pub const MAX_FRAME_BYTES: usize = 2 * 1024 * 1024;
+/// Size of one file-transfer chunk.
+pub const CHUNK_BYTES: usize = 1024 * 1024;
+/// How long deleted favorites stay in Recently Deleted.
+pub const TRASH_RETENTION_MS: u64 = 30 * 24 * 60 * 60 * 1000;
+/// A member not seen for this long is stale and must do a full reconciliation.
+pub const STALE_MEMBER_MS: u64 = 90 * 24 * 60 * 60 * 1000;
+/// Files larger than this download on demand on phones (default; user setting).
+pub const PHONE_AUTO_DOWNLOAD_BYTES: u64 = 20 * 1024 * 1024;
