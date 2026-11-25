@@ -1,0 +1,11 @@
+.DS_Store
+core/target/
+apple/**/build/
+apple/**/DerivedData/
+apple/**/*.xcodeproj/xcuserdata/
+apple/**/*.xcworkspace/xcuserdata/
+apple/Packages/*/.build/
+apple/Packages/*/.swiftpm/
+apple/Generated/
+*.xcframework
+~$*

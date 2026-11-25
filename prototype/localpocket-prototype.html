@@ -1,0 +1,974 @@
+<title>LocalPocket Web Prototype</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one stage with two live devices, a Mac window and an iPhone, joined by a stitched sync wire.
+   What you do on one device travels along the wire and lands on the other. A row of things to try sits above. */
+:root {
+  --bg: #F3F1FB; --surface: #FFFFFF; --surface-2: #F8F6FF; --line: #E3DEF6;
+  --ink: #1F1A3D; --muted: #655F8A;
+  --primary: #5B43E8; --on-primary: #FFFFFF;
+  --sun: #FFC531; --on-sun: #3B2A00;
+  --mint: #0E9F7B; --coral: #E8504A; --sky: #2B86DB; --grape: #9146D8; --tang: #D97A14; --danger: #C93434;
+  --bezel: #1F1A3D; --on-media: #FFFFFF; --shadow: 0 26px 50px -26px rgba(54, 38, 140, .38);
+  --display: 'Bricolage Grotesque', 'Avenir Next', 'Segoe UI', sans-serif;
+  --body: 'Figtree', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131026; --surface: #1D1936; --surface-2: #19152F; --line: #332D58;
+    --ink: #F2EFFF; --muted: #A9A2D0;
+    --primary: #9483FF; --on-primary: #141028;
+    --sun: #FFCF4D; --on-sun: #3B2A00;
+    --mint: #3DD9B0; --coral: #FF8078; --sky: #62B4FF; --grape: #C08BFF; --tang: #FFA54D; --danger: #FF7A7A;
+    --bezel: #060412; --on-media: #1A1030; --shadow: 0 26px 50px -26px rgba(0, 0, 0, .7);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #131026; --surface: #1D1936; --surface-2: #19152F; --line: #332D58;
+  --ink: #F2EFFF; --muted: #A9A2D0;
+  --primary: #9483FF; --on-primary: #141028;
+  --sun: #FFCF4D; --on-sun: #3B2A00;
+  --mint: #3DD9B0; --coral: #FF8078; --sky: #62B4FF; --grape: #C08BFF; --tang: #FFA54D; --danger: #FF7A7A;
+  --bezel: #060412; --on-media: #1A1030; --shadow: 0 26px 50px -26px rgba(0, 0, 0, .7);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--body); font-size: 14px; line-height: 1.45; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; }
+:focus-visible { outline: 3px solid color-mix(in srgb, var(--primary) 55%, transparent); outline-offset: 2px; border-radius: 8px; }
+h1, h2, h3, p { margin: 0; }
+.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.ic.sm { width: 14px; height: 14px; }
+.ic.lg { width: 24px; height: 24px; }
+.ic.fill { fill: currentColor; }
+
+.page { max-width: 1420px; margin: 0 auto; padding-block: 18px 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 14px; }
+
+/* top */
+.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.mark { width: 42px; height: 42px; border-radius: 13px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; position: relative; transform: rotate(-6deg); }
+.mark::after { content: ""; position: absolute; inset: 4px; border: 1.5px dashed color-mix(in srgb, var(--on-primary) 70%, transparent); border-radius: 9px; }
+.brand h1 { font-family: var(--display); font-weight: 800; font-size: 24px; letter-spacing: -.02em; line-height: 1; }
+.brand p { color: var(--muted); font-size: 13px; margin-top: 3px; }
+.grow { flex: 1; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 36px; padding: 0 14px; border-radius: 999px; font-weight: 600; transition: transform .15s ease, background .15s ease, box-shadow .15s ease; white-space: nowrap; }
+.btn:active { transform: scale(.96); }
+.btn.pri { background: var(--primary); color: var(--on-primary); box-shadow: 0 6px 14px -8px var(--primary); }
+.btn.pri:hover { transform: translateY(-1px); }
+.btn.sun { background: var(--sun); color: var(--on-sun); }
+.btn.ghost { background: var(--surface); border: 1px solid var(--line); }
+.btn.ghost:hover { background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.btn.danger { background: var(--danger); color: var(--surface); }
+.btn.text { color: var(--primary); padding: 0 8px; }
+.btn.sq { width: 36px; padding: 0; }
+.btn.big { min-height: 48px; font-size: 16px; border-radius: 16px; }
+
+/* things to try */
+.try { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.try > span { font-weight: 700; font-family: var(--display); font-size: 15px; }
+.task { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 0 12px 0 8px; border-radius: 999px; background: var(--surface); border: 1.5px dashed color-mix(in srgb, var(--primary) 45%, var(--line)); font-weight: 500; font-size: 13px; transition: transform .15s ease, background .2s ease; }
+.task:hover { transform: translateY(-1px); }
+.task i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; color: transparent; flex: none; }
+.task.done { background: color-mix(in srgb, var(--mint) 14%, var(--surface)); border-style: solid; border-color: color-mix(in srgb, var(--mint) 50%, var(--line)); }
+.task.done i { background: var(--mint); border-color: var(--mint); color: var(--surface); animation: pop .45s cubic-bezier(.3, 1.6, .5, 1); }
+
+/* stage */
+.switch { display: none; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 4px; gap: 4px; align-self: center; }
+.switch button { min-height: 36px; padding: 0 18px; border-radius: 999px; font-weight: 600; position: relative; }
+.switch button.on { background: var(--ink); color: var(--bg); }
+.switch button.ping::after { content: ""; position: absolute; top: 6px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--sun); box-shadow: 0 0 0 3px var(--surface); }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 148px 340px; align-items: center; }
+
+/* wire */
+.wire { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 6px; text-align: center; }
+.wire-chip { font-size: 12px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--mint) 16%, var(--surface)); color: var(--ink); display: inline-flex; gap: 6px; align-items: center; }
+.wire-chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--mint); }
+.wire.down .wire-chip { background: color-mix(in srgb, var(--tang) 18%, var(--surface)); }
+.wire.down .wire-chip::before { background: var(--tang); }
+.wire.off .wire-chip { background: var(--surface); }
+.wire.off .wire-chip::before { background: var(--muted); }
+.wire-line { position: relative; width: 100%; height: 22px; }
+.wire-line::before { content: ""; position: absolute; left: 0; right: 0; top: 10px; border-top: 2.5px dashed color-mix(in srgb, var(--primary) 55%, var(--line)); }
+.wire.down .wire-line::before, .wire.off .wire-line::before { border-color: var(--line); }
+.pkt { position: absolute; top: 3px; left: 0; width: 16px; height: 16px; border-radius: 6px; background: var(--sun); opacity: 0; transform: rotate(12deg); }
+.wire.fly-r .pkt { animation: flyR 1s cubic-bezier(.5, 0, .3, 1) forwards; }
+.wire.fly-l .pkt { animation: flyL 1s cubic-bezier(.5, 0, .3, 1) forwards; }
+.wire-note { font-size: 12px; color: var(--muted); min-height: 34px; }
+.wifi-btn { font-size: 12px; min-height: 32px; padding: 4px 10px; white-space: normal; line-height: 1.2; }
+
+/* mac */
+.mac { height: clamp(540px, calc(100vh - 200px), 700px); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow); display: flex; flex-direction: column; overflow: hidden; position: relative; min-width: 0; }
+.m-bar { height: 50px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.lights { display: flex; gap: 6px; }
+.lights span { width: 11px; height: 11px; border-radius: 50%; }
+.m-bar b { font-family: var(--display); font-size: 15px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--c, var(--mint)) 15%, var(--surface)); }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--mint)); }
+.kbd { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--on-primary) 22%, transparent); }
+.m-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 196px minmax(0, 1fr) 300px; }
+.m-body.wide { grid-template-columns: 196px minmax(0, 1fr); }
+.m-body.wide .m-detail { display: none; }
+.m-side { background: var(--surface-2); border-right: 1px solid var(--line); padding: 10px 8px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+.m-side h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 10px 10px 4px; font-weight: 700; }
+.nav { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 0 10px; border-radius: 11px; font-weight: 500; text-align: left; width: 100%; transition: background .15s ease, transform .15s ease; flex: none; }
+.nav:hover { background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.nav.on { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+.nav .n { margin-left: auto; font-size: 12px; opacity: .75; font-variant-numeric: tabular-nums; }
+.dot { width: 10px; height: 10px; border-radius: 4px; background: var(--c); flex: none; transform: rotate(8deg); }
+.m-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.m-main > .view { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: fadeUp .28s ease both; }
+.m-head { display: flex; align-items: center; gap: 10px; padding: 16px 18px 10px; flex-wrap: wrap; }
+.m-head h2 { font-family: var(--display); font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+.m-head small { color: var(--muted); font-size: 13px; }
+.search { display: flex; align-items: center; gap: 8px; margin: 0 18px; min-height: 40px; padding: 0 12px; border-radius: 13px; background: var(--surface-2); border: 1.5px solid var(--line); color: var(--muted); transition: border-color .15s ease; }
+.search:focus-within { border-color: var(--primary); }
+.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--ink); }
+.chips { display: flex; gap: 6px; padding: 10px 18px 6px; flex-wrap: wrap; }
+.chip { min-height: 30px; padding: 0 12px; border-radius: 999px; border: 1.5px solid var(--line); font-size: 13px; font-weight: 600; background: var(--surface); transition: all .15s ease; white-space: nowrap; flex: none; }
+.chip.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.list { flex: 1; min-height: 0; overflow: auto; padding: 6px 10px 18px; display: flex; flex-direction: column; gap: 4px; }
+.row { display: flex; align-items: center; gap: 12px; padding: 9px 10px; border-radius: 14px; text-align: left; width: 100%; border: 1.5px solid transparent; transition: background .15s ease, transform .15s ease, border-color .15s ease; flex: none; animation: fadeUp .3s ease both; animation-delay: calc(var(--i, 0) * 28ms); }
+.row:hover { background: color-mix(in srgb, var(--primary) 6%, transparent); }
+.row.on { background: color-mix(in srgb, var(--primary) 10%, var(--surface)); border-color: color-mix(in srgb, var(--primary) 40%, var(--line)); }
+.still .row:not(.fresh), .still .prow:not(.fresh) { animation: none; }
+.row.fresh { animation: arrive 1.1s cubic-bezier(.3, 1.4, .5, 1) both; }
+.tile { width: 40px; height: 40px; border-radius: 13px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--c) 17%, var(--surface)); color: var(--c); }
+.tile.lg { width: 52px; height: 52px; border-radius: 16px; }
+.row-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.row-t b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; }
+.row-t b > span { overflow: hidden; text-overflow: ellipsis; }
+.row-t small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pin { color: var(--sun); flex: none; }
+.st { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; flex: none; color: var(--muted); }
+.st.ok { color: var(--mint); }
+.st.wait { color: var(--tang); }
+.st.pick { color: var(--coral); }
+.st.send { color: var(--primary); }
+.dots::after { content: "..."; display: inline-block; width: 1.2em; text-align: left; animation: dots 1s steps(4, end) infinite; overflow: hidden; vertical-align: bottom; }
+.star { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); flex: none; transition: transform .15s ease, background .15s ease; }
+.star:hover { background: color-mix(in srgb, var(--sun) 25%, transparent); transform: scale(1.1) rotate(-8deg); }
+.star.on { color: var(--sun); }
+.star.on .ic { fill: currentColor; animation: burst .55s cubic-bezier(.3, 1.8, .5, 1); }
+.star.off { opacity: .4; }
+.note { margin: 4px 18px 6px; padding: 10px 12px; border-radius: 13px; background: color-mix(in srgb, var(--c, var(--sky)) 12%, var(--surface)); display: flex; gap: 10px; align-items: center; font-size: 13px; }
+.empty { margin: 30px auto; text-align: center; color: var(--muted); max-width: 260px; }
+.empty b { display: block; color: var(--ink); font-family: var(--display); font-size: 17px; margin-bottom: 4px; }
+
+.m-detail { background: var(--surface-2); border-left: 1px solid var(--line); overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.m-detail > *, .pg-scroll > * { flex-shrink: 0; }
+.m-detail .inner { display: flex; flex-direction: column; gap: 14px; animation: fadeUp .25s ease both; }
+.d-close { display: none; }
+.prev { border-radius: 16px; background: var(--surface); border: 1px solid var(--line); padding: 14px; white-space: pre-wrap; word-break: break-word; max-height: 190px; overflow: auto; }
+.prev.code { font-family: var(--mono); font-size: 13px; }
+.prev.media { height: 150px; padding: 14px; border: 0; display: flex; flex-direction: column; justify-content: flex-end; color: var(--on-media); background: var(--c); position: relative; overflow: hidden; }
+.prev.media::before { content: ""; position: absolute; width: 150px; height: 150px; border-radius: 40px; right: -34px; top: -44px; background: color-mix(in srgb, var(--on-media) 18%, transparent); transform: rotate(18deg); }
+.prev.media b { font-family: var(--display); font-size: 20px; position: relative; }
+.prev.media small { opacity: .9; position: relative; }
+.prev.media .playb { position: absolute; left: 14px; top: 14px; width: 40px; height: 40px; border-radius: 50%; background: color-mix(in srgb, var(--on-media) 25%, transparent); display: grid; place-items: center; }
+.d-title { font-family: var(--display); font-size: 19px; font-weight: 700; letter-spacing: -.01em; word-break: break-word; }
+.d-meta { color: var(--muted); font-size: 13px; }
+.acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.acts .btn:not(.sq) { padding: 0 12px; }
+.kv { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 8px 10px; font-size: 13px; align-items: center; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; min-width: 0; }
+.kv select { width: 100%; min-height: 32px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--surface); padding: 0 8px; }
+.tag { display: inline-block; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 12%, var(--surface)); font-size: 12px; font-weight: 600; margin-right: 4px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.card h3 { font-size: 13px; font-weight: 700; }
+.dev { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.dev .ic { color: var(--muted); }
+.dev span { flex: 1; font-weight: 600; }
+.clash { border: 1.5px dashed var(--coral); background: color-mix(in srgb, var(--coral) 9%, var(--surface)); border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.clash h3 { font-size: 14px; font-weight: 700; }
+.ver { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.ver small { color: var(--muted); font-weight: 600; }
+.bar { height: 8px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--primary); border-radius: 999px; }
+.bar.go i { animation: fill 1.8s cubic-bezier(.4, 0, .2, 1) forwards; }
+
+.devcards { padding: 4px 18px 18px; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
+.devcard { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); flex-wrap: wrap; }
+.devcard .t { flex: 1; min-width: 160px; }
+.devcard .t b { display: block; font-size: 15px; }
+.devcard .t small { color: var(--muted); }
+.pw { font-family: var(--mono); padding: 8px 12px; border-radius: 10px; background: var(--surface-2); border: 1.5px dashed color-mix(in srgb, var(--primary) 45%, var(--line)); letter-spacing: .04em; }
+
+/* overlays shared */
+.veil { position: absolute; inset: 0; background: color-mix(in srgb, var(--bezel) 45%, transparent); display: flex; z-index: 5; animation: fade .2s ease both; }
+.veil.bye { animation: fadeOut .2s ease both; }
+.modal { margin: 70px auto auto; width: min(440px, calc(100% - 32px)); background: var(--surface); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow); animation: modalIn .28s cubic-bezier(.3, 1.4, .5, 1) both; max-height: calc(100% - 100px); overflow: auto; }
+.modal h3 { font-family: var(--display); font-size: 19px; font-weight: 700; }
+.modal p { color: var(--muted); }
+.field { display: flex; flex-direction: column; gap: 5px; font-weight: 600; font-size: 13px; }
+.field input, .field textarea, .field select { min-height: 40px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface-2); padding: 8px 12px; font-weight: 400; font-size: 14px; resize: vertical; }
+.field input:focus, .field textarea:focus { outline: 0; border-color: var(--primary); }
+.end { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.qrow { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 12px; text-align: left; width: 100%; }
+.qrow.on { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); }
+.qrow > span:not(.tile) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.qrow small { color: var(--muted); font-size: 12px; }
+.toast { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 30px); opacity: 0; pointer-events: none; background: var(--ink); color: var(--bg); padding: 10px 14px; border-radius: 14px; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 10px; max-width: calc(100% - 28px); transition: transform .3s cubic-bezier(.3, 1.4, .5, 1), opacity .2s ease; z-index: 6; }
+#ph-toast { top: 46px; bottom: auto; transform: translate(-50%, -30px); width: calc(100% - 28px); }
+#ph-toast.show { transform: translate(-50%, 0); }
+.toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.toast button { color: var(--sun); font-weight: 700; }
+
+/* phone */
+.phone { width: 340px; max-width: 100%; height: clamp(540px, calc(100vh - 200px), 700px); background: var(--bezel); border-radius: 50px; padding: 10px; box-shadow: var(--shadow); justify-self: center; }
+.ph-screen { position: relative; height: 100%; border-radius: 40px; overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
+.island { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); width: 92px; height: 26px; border-radius: 999px; background: var(--bezel); z-index: 7; }
+#ph-pages { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.pg { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--bg); }
+.pg.in-push { animation: inPush .32s cubic-bezier(.2, .8, .2, 1) both; }
+.pg.out-push { animation: outPush .32s cubic-bezier(.2, .8, .2, 1) both; }
+.pg.in-pop { animation: inPop .32s cubic-bezier(.2, .8, .2, 1) both; }
+.pg.out-pop { animation: outPop .32s cubic-bezier(.2, .8, .2, 1) both; z-index: 2; }
+.pg.in-tab { animation: fadeUp .24s ease both; }
+.pg.out-tab { animation: fadeOut .15s ease both; }
+.pg-scroll { flex: 1; min-height: 0; overflow: auto; padding: 50px 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.pg h2 { font-family: var(--display); font-size: 30px; font-weight: 800; letter-spacing: -.02em; }
+.ph-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.hscroll { display: flex; gap: 6px; overflow-x: auto; margin: 0 -14px; padding: 2px 14px; scrollbar-width: none; }
+.prow { display: flex; align-items: center; gap: 11px; padding: 11px; border-radius: 18px; background: var(--surface); text-align: left; width: 100%; transition: transform .15s ease; animation: fadeUp .3s ease both; animation-delay: calc(var(--i, 0) * 30ms); }
+.prow:active { transform: scale(.98); }
+.prow.fresh { animation: arrive 1.1s cubic-bezier(.3, 1.4, .5, 1) both; }
+.fab { position: absolute; right: 16px; bottom: 86px; width: 58px; height: 58px; border-radius: 20px; background: var(--sun); color: var(--on-sun); display: grid; place-items: center; box-shadow: 0 10px 22px -10px var(--sun); z-index: 3; transition: transform .2s cubic-bezier(.3, 1.6, .5, 1); transform: rotate(-4deg); }
+.fab:hover { transform: rotate(8deg) scale(1.06); }
+.fab:active { transform: scale(.92); }
+.tabs { flex: none; display: flex; padding: 8px 10px 16px; background: var(--surface); border-top: 1px solid var(--line); }
+.tabs button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--muted); min-height: 44px; border-radius: 12px; transition: color .15s ease, transform .15s ease; }
+.tabs button.on { color: var(--primary); }
+.tabs button.on .ic { animation: pop .4s cubic-bezier(.3, 1.6, .5, 1); }
+.pg-top { display: flex; align-items: center; gap: 4px; padding: 44px 8px 6px; background: var(--surface); flex: none; }
+.pg-top b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.iconbtn { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; transition: background .15s ease, transform .15s ease; }
+.iconbtn:hover { background: color-mix(in srgb, var(--primary) 9%, transparent); }
+.iconbtn:active { transform: scale(.9); }
+.pg-acts { flex: none; display: flex; gap: 10px; padding: 10px 14px 18px; background: var(--surface); border-top: 1px solid var(--line); }
+.pg-acts .btn { flex: 1; }
+.pg-top + .pg-scroll { padding-top: 14px; }
+.sheet { margin-top: auto; width: 100%; background: var(--surface); border-radius: 26px 26px 0 0; padding: 10px 16px 22px; display: flex; flex-direction: column; gap: 12px; animation: sheetUp .32s cubic-bezier(.2, .9, .2, 1) both; max-height: 86%; overflow: auto; }
+.veil.bye .sheet { animation: sheetDown .2s ease both; }
+.sheet::before { content: ""; align-self: center; width: 40px; height: 5px; border-radius: 3px; background: var(--line); flex: none; }
+.sheet h3 { font-family: var(--display); font-size: 19px; font-weight: 700; }
+.opt { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 0 12px; border-radius: 16px; background: var(--surface-2); text-align: left; width: 100%; font-weight: 600; transition: transform .15s ease; flex: none; }
+.opt:active { transform: scale(.98); }
+.opt small { margin-left: auto; color: var(--muted); font-weight: 400; }
+.targets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 6px; }
+.targets button { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; transition: transform .15s ease; }
+.targets button:hover { transform: translateY(-3px); }
+.targets i { width: 54px; height: 54px; border-radius: 18px; background: var(--c); color: var(--on-media); display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 15px; }
+.targets.blocked { opacity: .4; }
+.join { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 60px 22px 24px; }
+.join h2 { font-size: 28px; line-height: 1.1; text-wrap: balance; }
+.join p { color: var(--muted); font-size: 15px; }
+.join .grow { flex: 1; }
+.bigmark { width: 64px; height: 64px; border-radius: 20px; }
+.found { display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; background: var(--surface); border: 1.5px dashed color-mix(in srgb, var(--primary) 45%, var(--line)); text-align: left; width: 100%; animation: arrive .7s cubic-bezier(.3, 1.4, .5, 1) both; }
+.radar { width: 54px; height: 54px; border-radius: 50%; background: color-mix(in srgb, var(--primary) 16%, var(--surface)); color: var(--primary); display: grid; place-items: center; animation: pulse 1.2s ease-in-out infinite; }
+.err { color: var(--danger); font-weight: 600; font-size: 13px; }
+
+@keyframes fill { from { width: 0 } to { width: 100% } }
+@keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+@keyframes fadeOut { from { opacity: 1 } to { opacity: 0 } }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
+@keyframes pop { 0% { transform: scale(.4) } 100% { transform: scale(1) } }
+@keyframes burst { 0% { transform: scale(.3) rotate(-40deg) } 60% { transform: scale(1.5) rotate(14deg) } 100% { transform: scale(1) rotate(0) } }
+@keyframes arrive { 0% { opacity: 0; transform: scale(.86) translateY(-8px); box-shadow: 0 0 0 0 var(--sun) } 45% { opacity: 1; transform: scale(1.02); box-shadow: 0 0 0 5px color-mix(in srgb, var(--sun) 70%, transparent) } 100% { transform: none; box-shadow: 0 0 0 0 transparent } }
+@keyframes flyR { 0% { left: 0; opacity: 0 } 15% { opacity: 1 } 85% { opacity: 1 } 100% { left: calc(100% - 16px); opacity: 0; transform: rotate(200deg) } }
+@keyframes flyL { 0% { left: calc(100% - 16px); opacity: 0 } 15% { opacity: 1 } 85% { opacity: 1 } 100% { left: 0; opacity: 0; transform: rotate(-200deg) } }
+@keyframes dots { from { width: 0 } to { width: 1.2em } }
+@keyframes modalIn { from { opacity: 0; transform: translateY(14px) scale(.95) } to { opacity: 1; transform: none } }
+@keyframes sheetUp { from { transform: translateY(100%) } to { transform: none } }
+@keyframes sheetDown { from { transform: none } to { transform: translateY(100%) } }
+@keyframes inPush { from { transform: translateX(100%) } to { transform: none } }
+@keyframes outPush { from { transform: none; opacity: 1 } to { transform: translateX(-28%); opacity: .4 } }
+@keyframes inPop { from { transform: translateX(-28%); opacity: .4 } to { transform: none; opacity: 1 } }
+@keyframes outPop { from { transform: none } to { transform: translateX(100%) } }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--primary) 40%, transparent) } 50% { box-shadow: 0 0 0 16px transparent } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }
+
+@media (max-width: 1279px) {
+  .switch { display: inline-flex; }
+  .stage { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .wire { flex-direction: row; flex-wrap: wrap; justify-content: center; order: -1; }
+  .wire-line { width: 90px; }
+  .wire-note { min-height: 0; }
+  .stage[data-show="mac"] .phone, .stage[data-show="phone"] .mac { display: none; }
+}
+@media (max-width: 860px) {
+  .m-body, .m-body.wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .m-side { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); padding: 8px; overflow-x: auto; }
+  .m-side h3 { display: none; }
+  .nav { width: auto; white-space: nowrap; }
+  .nav .n { margin-left: 4px; }
+  .m-detail { position: absolute; left: 0; right: 0; bottom: 0; max-height: 82%; border-left: 0; border-top: 1px solid var(--line); border-radius: 22px 22px 0 0; transform: translateY(105%); transition: transform .3s cubic-bezier(.2, .9, .2, 1); z-index: 4; box-shadow: var(--shadow); }
+  .mac.detail-open .m-detail { transform: none; }
+  .d-close { display: inline-flex; align-self: flex-end; }
+  .m-bar .hide-s { display: none; }
+}
+</style>
+
+<div class="page">
+  <header class="top">
+    <div class="mark"><svg class="ic lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v7a7 7 0 0 1-14 0z"/><path d="M9 10l3 3 3-3"/></svg></div>
+    <div class="brand">
+      <h1>LocalPocket</h1>
+      <p>Clickable prototype. Your Mac and iPhone, synced over your own Wi-Fi.</p>
+    </div>
+    <div class="grow"></div>
+    <button class="btn ghost" data-act="replay">Replay first-time setup</button>
+    <button class="btn ghost" data-act="reset">Reset demo</button>
+  </header>
+
+  <div class="try" id="try"></div>
+
+  <div class="switch" id="switch" role="group" aria-label="Device">
+    <button data-act="show" data-dev="mac">Mac</button>
+    <button data-act="show" data-dev="phone">iPhone</button>
+  </div>
+
+  <main class="stage" id="stage" data-show="mac">
+    <section class="mac" id="mac" aria-label="LocalPocket on Mac">
+      <div class="m-bar">
+        <div class="lights" aria-hidden="true"><span style="background:var(--coral)"></span><span style="background:var(--sun)"></span><span style="background:var(--mint)"></span></div>
+        <b class="hide-s">LocalPocket</b>
+        <div class="grow"></div>
+        <span id="m-pill"></span>
+        <button class="btn pri" data-act="m-quick">Quick panel <span class="kbd hide-s">⌘⇧V</span></button>
+      </div>
+      <div class="m-body" id="m-body">
+        <nav class="m-side" id="m-side" aria-label="Library"></nav>
+        <div class="m-main" id="m-main"></div>
+        <aside class="m-detail" id="m-detail" aria-label="Details"></aside>
+      </div>
+      <div id="m-veil"></div>
+      <div class="toast" id="m-toast" role="status"></div>
+    </section>
+
+    <div class="wire" id="wire"></div>
+
+    <section class="phone" id="phone" aria-label="LocalPocket on iPhone">
+      <div class="ph-screen">
+        <div class="island" aria-hidden="true"></div>
+        <div id="ph-pages"></div>
+        <button class="fab" id="ph-fab" data-act="p-fab" aria-label="Add to favorites"><svg class="ic lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <nav class="tabs" id="ph-tabs" aria-label="Tabs"></nav>
+        <div id="ph-veil"></div>
+        <div class="toast" id="ph-toast" role="status"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const short = (s, n = 34) => (s.length > n ? s.slice(0, n) + '…' : s);
+
+const ICON = {
+  text: '<path d="M5 7h14M5 12h14M5 17h9"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3A4 4 0 0 0 13 5.3l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.700l1-1"/>',
+  image: '<rect x="4" y="5" width="16" height="14" rx="3"/><circle cx="9" cy="10" r="1.5"/><path d="M4 16l4.5-4 4 4 3-3L20 16"/>',
+  play: '<path d="M8 5.500v13l11-6.500z"/>',
+  file: '<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/>',
+  code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
+  star: '<path d="M12 3.500l2.6 5.3 5.9.900-4.3 4.1 1 5.800L12 16.900l-5.2 2.7 1-5.8-4.3-4.1 5.9-.900z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  devices: '<rect x="3" y="5" width="13" height="10" rx="2"/><path d="M6 19h7"/><rect x="17" y="9" width="4.5" height="10" rx="1.5"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M4 16V6a2 2 0 0 1 2-2h10"/>',
+  share: '<path d="M12 3v13M7 8l5-5 5 5M5 14v5a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-5"/>',
+  pin: '<path d="M9 3h6l-1 6 4 3v2H6v-2l4-3zM12 14v7"/>',
+  check: '<path d="M5 12l5 5 9-10"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  wifi: '<path d="M2 9a15 15 0 0 1 20 0M5 12.500a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M12 19.500h.01"/>',
+  down: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  mac: '<rect x="3" y="5" width="18" height="11" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="3"/><path d="M11 18h2"/>',
+  paste: '<rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9 5V3h6v2"/>',
+  alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>'
+};
+const ic = (n, cls = '') => `<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+
+const TYPES = {
+  text: { n: 'Text', i: 'text', c: 'sky' }, link: { n: 'Link', i: 'link', c: 'primary' },
+  image: { n: 'Image', i: 'image', c: 'coral' }, video: { n: 'Video', i: 'play', c: 'grape' },
+  pdf: { n: 'PDF', i: 'file', c: 'tang' }, code: { n: 'Code', i: 'code', c: 'mint' }
+};
+const COLLS = [
+  { id: 'sales', n: 'Sales kit', c: 'coral' }, { id: 'replies', n: 'Quick replies', c: 'mint' },
+  { id: 'images', n: 'Product images', c: 'sky' }, { id: 'code', n: 'Snippets', c: 'grape' },
+  { id: 'inbox', n: 'Unsorted', c: 'muted' }
+];
+const coll = (id) => COLLS.find((c) => c.id === id) || COLLS[4];
+const DEV = { mac: 'MacBook', phone: 'iPhone' };
+const other = (d) => (d === 'mac' ? 'phone' : 'mac');
+const FILTERS = [['all', 'All'], ['text', 'Text'], ['link', 'Links'], ['image', 'Images'], ['file', 'Files']];
+const matchType = (t, f) => f === 'all' || (f === 'text' && (t === 'text' || t === 'code')) || (f === 'file' && (t === 'pdf' || t === 'video')) || t === f;
+const CLIPS = [
+  { type: 'text', text: 'Your order ships tomorrow morning.', app: 'Messages' },
+  { type: 'link', text: 'https://northwind.example/catalog-2026', app: 'Safari' },
+  { type: 'text', text: '周三下午两点见，地址稍后发你。', app: 'WeChat' },
+  { type: 'code', text: 'ssh deploy@staging.northwind.example', app: 'Terminal' }
+];
+const TASKS = [
+  ['t1', 'Star a copy on the Mac'], ['t2', 'Save a note on the iPhone'], ['t3', 'Share to WeChat'],
+  ['t4', 'Copy with the quick panel'], ['t5', 'Save off Wi-Fi, then reconnect']
+];
+const PWS = ['harbor-maple-71', 'sunny-kite-48', 'velvet-otter-63'];
+
+function seedLib() {
+  const A = 'Orders ship within 2 business days. You will get a tracking link by email.';
+  const B = 'Orders ship within 1–2 business days, and express delivery is available.';
+  return [
+    { id: 'f1', type: 'text', title: 'Company intro, short', body: 'Northwind Studio designs and builds custom furniture for offices and homes. We handle measuring, production and installation, usually within 3–4 weeks.', coll: 'sales', tags: ['intro'], pin: true, from: 'MacBook', when: 'Nov 12' },
+    { id: 'f2', type: 'pdf', title: 'Price list 2026 Q4.pdf', size: '2.4 MB', info: 'PDF · 6 pages', coll: 'sales', tags: ['pricing'], pin: true, from: 'MacBook', when: 'Nov 3' },
+    { id: 'f3', type: 'video', title: 'Product demo.mp4', size: '486 MB', info: 'Video · 2:14', big: true, coll: 'sales', tags: ['demo'], pin: false, from: 'MacBook', when: 'Today' },
+    { id: 'f4', type: 'image', title: 'Winter promo banner.png', size: '3.1 MB', info: 'Image · 2400×1200', coll: 'images', tags: ['promo'], pin: false, from: 'iPhone', when: 'Nov 20' },
+    { id: 'f5', type: 'text', title: 'Reply: shipping times', body: A, coll: 'replies', tags: ['support'], pin: false, from: 'MacBook', when: 'Oct 28', clash: { mac: A, phone: B } },
+    { id: 'f6', type: 'text', title: '课程介绍（家长版）', body: '我们的课程每周两次，每次 90 分钟，小班教学（不超过 8 人）。试听课免费，欢迎预约。', coll: 'replies', tags: ['zh'], pin: false, from: 'iPhone', when: 'Nov 18' },
+    { id: 'f7', type: 'link', title: 'Pricing page', body: 'https://northwind.example/pricing', coll: 'sales', tags: [], pin: false, from: 'MacBook', when: 'Nov 2' },
+    { id: 'f8', type: 'code', title: 'Deploy command', body: 'git pull && npm ci && npm run build', coll: 'code', tags: ['ops'], pin: false, from: 'MacBook', when: 'Sep 30' }
+  ];
+}
+const clone = (f) => ({ ...f, tags: [...(f.tags || [])], clash: f.clash ? { ...f.clash } : undefined });
+
+let S;
+function fresh() {
+  const mac = seedLib();
+  const phone = seedLib().map((f) => { const c = clone(f); if (c.big) c.local = 'meta'; if (c.clash) c.body = c.clash.phone; return c; });
+  return {
+    lib: { mac, phone }, trash: { mac: [], phone: [] },
+    hist: {
+      mac: [
+        { id: 'h1', type: 'link', text: 'https://docs.northwind.example/onboarding', app: 'Safari', when: '2 min ago' },
+        { id: 'h2', type: 'text', text: 'Thanks for reaching out! Our team will get back to you within one business day.', app: 'Mail', when: '6 min ago' },
+        { id: 'h3', type: 'image', text: 'Screenshot 10.42.png', app: 'Screenshot', when: '14 min ago', size: '1.2 MB', info: 'Image · 1440×900' },
+        { id: 'h4', type: 'video', text: 'Showroom walkthrough.mov', app: 'Finder', when: '1 h ago', size: '1.3 GB', info: 'Video · 5:02', big: true },
+        { id: 'h5', type: 'code', text: 'npm run build', app: 'Terminal', when: '2 h ago' },
+        { id: 'h6', type: 'pdf', text: 'Meeting notes.pdf', app: 'Finder', when: 'Yesterday', gone: true }
+      ],
+      phone: [
+        { id: 'p1', type: 'text', text: 'Can you send me the price list?', when: '3 min ago' },
+        { id: 'p2', type: 'link', text: 'https://maps.example/northwind-showroom', when: '1 h ago' }
+      ]
+    },
+    ops: [], flying: [], busy: false, wifi: true, joined: true, pw: 0, seq: 0, clip: 0,
+    mac: { view: 'fav', coll: 'all', q: '', filter: 'all', sel: 'f1', qi: 0, qq: '', nudge: false },
+    ph: { tab: 'fav', stack: [], coll: 'all', q: '', onboard: false, step: 'welcome', err: '', tries: 5, kind: 'text', ccoll: 'inbox', dl: null },
+    fresh: { mac: new Set(), phone: new Set() }, done: new Set(), undo: {}, show: 'mac'
+  };
+}
+
+/* ---------- sync engine: each device has its own library; changes travel as ops ---------- */
+const linkUp = () => S.joined && S.wifi;
+const find = (d, id) => S.lib[d].find((f) => f.id === id);
+function send(from, id, run, meta = {}) {
+  if (!S.joined) { wire(); return; }
+  S.ops.push({ to: other(from), id, run, offline: !linkUp(), ...meta });
+  pump();
+}
+function pump() {
+  wire();
+  if (!linkUp() || S.busy || !S.ops.length) return;
+  S.busy = true;
+  const batch = S.ops.splice(0);
+  S.flying = batch;
+  const el = $('#wire');
+  el.classList.remove('fly-r', 'fly-l');
+  void el.offsetWidth;
+  el.classList.add(batch.some((o) => o.to === 'phone') ? 'fly-r' : 'fly-l');
+  refresh('mac'); refresh('phone');
+  setTimeout(() => {
+    batch.forEach((o) => { o.run(S.lib[o.to], o.to); if (o.done) tick(o.done); if (o.offline) tick('t5'); });
+    S.flying = []; S.busy = false;
+    ['mac', 'phone'].forEach((d) => {
+      const got = batch.filter((o) => o.to === d && o.msg);
+      if (got.length === 1) toast(d, got[0].msg);
+      else if (got.length > 1) toast(d, got.length + ' changes arrived from your ' + DEV[other(d)]);
+      if (batch.some((o) => o.to === d) && d !== S.show) $(`#switch [data-dev="${d}"]`).classList.add('ping');
+    });
+    refresh('mac'); refresh('phone');
+    setTimeout(() => { S.fresh.mac.clear(); S.fresh.phone.clear(); }, 1200);
+    pump();
+  }, 1050);
+}
+function status(d, f) {
+  if (f.clash) return 'pick';
+  const mine = (o) => o.id === f.id && o.to === other(d);
+  if (S.flying.some(mine)) return 'send';
+  if (S.ops.some(mine)) return linkUp() ? 'send' : 'wait';
+  return S.joined ? 'ok' : 'solo';
+}
+function statusHTML(d, f, long) {
+  const s = status(d, f);
+  const o = DEV[other(d)];
+  if (s === 'pick') return `<span class="st pick">${ic('alert', 'sm')}Pick a version</span>`;
+  if (s === 'send') return `<span class="st send"><span class="dots">Sending</span></span>`;
+  if (s === 'wait') return `<span class="st wait">${ic('wifi', 'sm')}${long ? 'Waiting for Wi-Fi' : 'Waiting'}</span>`;
+  if (s === 'solo') return `<span class="st">Only here</span>`;
+  return `<span class="st ok">${ic('check', 'sm')}${long ? 'On Mac + iPhone' : (d === 'phone' && f.local === 'meta' ? f.size : 'Synced')}</span>`;
+}
+function addFav(d, f, meta = {}) {
+  const item = { id: 'n' + (++S.seq), tags: [], pin: false, from: DEV[d], when: 'Just now', ...f };
+  S.lib[d].unshift(item);
+  S.fresh[d].add(item.id);
+  send(d, item.id, (lib, to) => {
+    const c = clone(item);
+    if (to === 'phone' && c.big) c.local = 'meta';
+    lib.unshift(c); S.fresh[to].add(c.id);
+  }, { msg: `“${short(item.title, 26)}” arrived from your ${DEV[d]}`, ...meta });
+  return item;
+}
+function patch(d, id, p) {
+  const f = find(d, id); if (!f) return;
+  Object.assign(f, p);
+  send(d, id, (lib) => { const t = lib.find((x) => x.id === id); if (t) Object.assign(t, p); });
+}
+function remove(d, id) {
+  const take = (dev) => { const i = S.lib[dev].findIndex((x) => x.id === id); if (i >= 0) S.trash[dev].unshift(S.lib[dev].splice(i, 1)[0]); };
+  take(d);
+  send(d, id, (lib, to) => take(to));
+}
+function restore(d, id) {
+  const put = (dev) => { const i = S.trash[dev].findIndex((x) => x.id === id); if (i >= 0) { const f = S.trash[dev].splice(i, 1)[0]; S.lib[dev].unshift(f); S.fresh[dev].add(id); } };
+  put(d);
+  send(d, id, (lib, to) => put(to));
+}
+function tick(id) {
+  if (S.done.has(id)) return;
+  S.done.add(id); tasks();
+}
+function copyText(t) { try { navigator.clipboard.writeText(t).catch(() => {}); } catch (e) { /* preview frames may refuse */ } }
+
+/* ---------- small shared pieces ---------- */
+function toast(d, text, undo) {
+  const el = $(d === 'mac' ? '#m-toast' : '#ph-toast');
+  S.undo[d] = undo || null;
+  el.innerHTML = `<span>${esc(text)}</span>${undo ? `<button data-act="undo" data-dev="${d}">Undo</button>` : ''}`;
+  el.classList.add('show');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.remove('show'), 3600);
+}
+function veil(d, html) {
+  const host = $(d === 'mac' ? '#m-veil' : '#ph-veil');
+  host.innerHTML = `<div class="veil" data-act="veil-x" data-dev="${d}">${html}</div>`;
+  const f = host.querySelector('[autofocus]'); if (f) setTimeout(() => f.focus(), 60);
+}
+function unveil(d) {
+  const host = $(d === 'mac' ? '#m-veil' : '#ph-veil');
+  const v = host.firstElementChild; if (!v) return;
+  v.classList.add('bye');
+  setTimeout(() => { if (host.firstElementChild === v) host.innerHTML = ''; }, 200);
+}
+const tile = (type, cls = '') => `<span class="tile ${cls}" style="--c:var(--${TYPES[type].c})">${ic(TYPES[type].i)}</span>`;
+const sub = (f) => f.info ? `${f.info} · ${f.size}` : (f.body || '').replace(/\s+/g, ' ');
+function preview(f) {
+  const t = TYPES[f.type];
+  if (f.type === 'image' || f.type === 'video') return `<div class="prev media" style="--c:var(--${t.c})">${f.type === 'video' ? `<span class="playb">${ic('play', 'fill')}</span>` : ''}<b>${esc(f.title.replace(/\.[a-z0-9]+$/i, ''))}</b><small>${esc(f.info)} · ${esc(f.size)}</small></div>`;
+  if (f.type === 'pdf') return `<div class="prev" style="display:flex;gap:12px;align-items:center">${tile('pdf', 'lg')}<div><b>${esc(f.title)}</b><br><small style="color:var(--muted)">${esc(f.info)} · ${esc(f.size)}</small></div></div>`;
+  return `<div class="prev ${f.type === 'code' ? 'code' : ''}">${esc(f.body)}</div>`;
+}
+function clashHTML(f, p) {
+  return `<div class="clash"><h3>Edited on both devices</h3><p style="font-size:13px;color:var(--muted)">Both versions are safe. Choose the one to keep.</p>
+    <div class="ver"><small>MacBook · today 10:02</small>${esc(f.clash.mac)}<button class="btn ghost" data-act="${p}-keep" data-side="mac">Keep this one</button></div>
+    <div class="ver"><small>iPhone · today 10:05</small>${esc(f.clash.phone)}<button class="btn ghost" data-act="${p}-keep" data-side="phone">Keep this one</button></div></div>`;
+}
+function keep(d, id, side) {
+  const f = find(d, id); if (!f || !f.clash) return;
+  patch(d, id, { body: f.clash[side], clash: undefined });
+  toast(d, `Kept the ${DEV[side]} version on both devices`);
+}
+function tasks() {
+  $('#try').innerHTML = '<span>Things to try</span>' + TASKS.map(([id, n]) => `<button class="task ${S.done.has(id) ? 'done' : ''}" data-act="task" data-id="${id}"><i>${ic('check', 'sm')}</i>${n}</button>`).join('');
+}
+function wire() {
+  const el = $('#wire');
+  const waiting = S.ops.length;
+  el.classList.toggle('down', S.joined && !S.wifi);
+  el.classList.toggle('off', !S.joined);
+  const chip = !S.joined ? 'Not paired' : S.wifi ? 'Home Wi-Fi' : 'Off Wi-Fi';
+  const note = !S.joined ? 'The iPhone has not joined yet.' : S.wifi ? (S.busy ? 'Sending, encrypted…' : 'Encrypted, device to device.') : (waiting ? waiting + (waiting === 1 ? ' change is' : ' changes are') + ' waiting for Wi-Fi.' : 'Sync waits. Nothing uses mobile data.');
+  if (!el.firstElementChild) el.innerHTML = '<span class="wire-chip"></span><div class="wire-line"><span class="pkt"></span></div><div class="wire-note"></div><button class="btn ghost wifi-btn" data-act="wifi"></button>';
+  $('.wire-chip', el).textContent = chip;
+  $('.wire-note', el).textContent = note;
+  const b = $('.wifi-btn', el);
+  b.hidden = !S.joined;
+  b.innerHTML = ic('wifi', 'sm') + (S.wifi ? 'Leave Wi-Fi' : 'Rejoin Wi-Fi');
+  $('#m-pill').innerHTML = !S.joined ? '<span class="pill" style="--c:var(--muted)">iPhone not paired</span>' : S.wifi ? '<span class="pill">iPhone nearby</span>' : '<span class="pill" style="--c:var(--tang)">iPhone away</span>';
+}
+function refresh(d) { if (d === 'mac') macRefresh(); else phRefresh(); }
+
+/* ---------- Mac ---------- */
+function macList() {
+  const m = S.mac, q = m.q.trim().toLowerCase();
+  return S.lib.mac.filter((f) => (m.coll === 'all' || f.coll === m.coll) && matchType(f.type, m.filter) && (!q || (f.title + ' ' + (f.body || '') + ' ' + f.tags.join(' ') + ' ' + coll(f.coll).n).toLowerCase().includes(q)))
+    .sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0));
+}
+function macSide() {
+  const m = S.mac, L = S.lib.mac;
+  const nav = (view, c, inner, n) => `<button class="nav ${m.view === view && (!c || m.coll === c) ? 'on' : ''}" data-act="m-nav" data-view="${view}" ${c ? `data-coll="${c}"` : ''}>${inner}<span class="n">${n}</span></button>`;
+  $('#m-side').innerHTML = '<h3>Favorites</h3>' + nav('fav', 'all', ic('star') + 'All', L.length) +
+    COLLS.map((c) => nav('fav', c.id, `<span class="dot" style="--c:var(--${c.c})"></span>${c.n}`, L.filter((f) => f.coll === c.id).length)).join('') +
+    '<h3>Only on this Mac</h3>' + nav('hist', '', ic('clock') + 'History', S.hist.mac.length) + nav('trash', '', ic('trash') + 'Recently deleted', S.trash.mac.length) +
+    '<h3>Sync</h3>' + nav('dev', '', ic('devices') + 'Devices', S.joined ? 2 : 1);
+}
+function macRows(still) {
+  const host = $('#m-list'); if (!host) return;
+  host.classList.toggle('still', !!still);
+  const m = S.mac;
+  if (m.view === 'fav') {
+    const list = macList();
+    if (!list.some((f) => f.id === m.sel)) m.sel = list[0] ? list[0].id : null;
+    $('#m-count').textContent = list.length + (list.length === 1 ? ' item' : ' items');
+    host.innerHTML = list.map((f, i) => `<button class="row ${f.id === m.sel ? 'on' : ''} ${S.fresh.mac.has(f.id) ? 'fresh' : ''}" style="--i:${i}" data-act="m-sel" data-id="${f.id}">${tile(f.type)}<span class="row-t"><b><span>${esc(f.title)}</span>${f.pin ? `<span class="pin">${ic('pin', 'sm fill')}</span>` : ''}</b><small>${esc(sub(f))}</small></span>${statusHTML('mac', f)}</button>`).join('') ||
+      '<div class="empty"><b>Nothing here yet</b>Star something in History, or make a new favorite.</div>';
+  } else if (m.view === 'hist') {
+    $('#m-count').textContent = S.hist.mac.length + ' copies';
+    host.innerHTML = S.hist.mac.map((h, i) => `<div class="row ${S.fresh.mac.has(h.id) ? 'fresh' : ''}" style="--i:${i}">${tile(h.type)}<span class="row-t"><b><span>${esc(h.text)}</span></b><small style="${h.gone ? 'color:var(--danger)' : ''}">${h.gone ? 'Original file is missing' : esc(h.when + ' · ' + h.app + (h.big ? ' · reference only, 0 bytes copied' : ''))}</small></span><button class="star ${h.starred ? 'on' : ''} ${h.gone ? 'off' : ''}" data-act="m-star" data-id="${h.id}" aria-label="${h.starred ? 'In favorites' : 'Save to favorites'}">${ic('star', 'lg')}</button></div>`).join('') ||
+      '<div class="empty"><b>History is empty</b>Press “Copy something” to add a clip.</div>';
+  } else if (m.view === 'trash') {
+    $('#m-count').textContent = S.trash.mac.length + (S.trash.mac.length === 1 ? ' item' : ' items');
+    host.innerHTML = S.trash.mac.map((f, i) => `<div class="row" style="--i:${i}">${tile(f.type)}<span class="row-t"><b><span>${esc(f.title)}</span></b><small>30 days left</small></span><button class="btn ghost" data-act="m-restore" data-id="${f.id}">Restore</button></div>`).join('') ||
+      '<div class="empty"><b>Nothing deleted</b>Deleted favorites wait here for 30 days on both devices.</div>';
+  }
+}
+function macMain() {
+  const m = S.mac;
+  const body = $('#m-body');
+  body.classList.toggle('wide', m.view === 'trash' || m.view === 'dev');
+  let h = '';
+  if (m.view === 'fav') {
+    h = `<div class="m-head"><h2>${m.coll === 'all' ? 'All favorites' : esc(coll(m.coll).n)}</h2><small id="m-count"></small><div class="grow"></div><button class="btn sun" data-act="m-new">${ic('plus', 'sm')}New</button></div>
+      <label class="search">${ic('search')}<input id="m-q" placeholder="Search titles, text, tags" aria-label="Search favorites" value="${esc(m.q)}"></label>
+      <div class="chips" id="m-chips"></div><div class="list" id="m-list"></div>`;
+  } else if (m.view === 'hist') {
+    h = `<div class="m-head"><h2>History</h2><small id="m-count"></small><div class="grow"></div><button class="btn sun" data-act="m-clip">${ic('copy', 'sm')}Copy something</button></div>
+      <div class="note">${ic('lock')}<span><b>History stays on this Mac.</b> Tap a star to keep an item and send it to your iPhone.</span></div><div class="list" id="m-list"></div>`;
+  } else if (m.view === 'trash') {
+    h = `<div class="m-head"><h2>Recently deleted</h2><small id="m-count"></small></div><div class="list" id="m-list"></div>`;
+  } else {
+    h = `<div class="m-head"><h2>Devices</h2></div><div class="devcards" id="m-devs"></div>`;
+  }
+  $('#m-main').innerHTML = `<div class="view">${h}</div>`;
+  macChips(); macRows(); macDevs();
+}
+function macChips() {
+  const host = $('#m-chips'); if (!host) return;
+  host.innerHTML = FILTERS.map(([id, n]) => `<button class="chip ${S.mac.filter === id ? 'on' : ''}" data-act="m-filter" data-id="${id}">${n}</button>`).join('');
+}
+function macDevs() {
+  const host = $('#m-devs'); if (!host) return;
+  const pw = PWS[S.pw];
+  host.innerHTML = `
+    ${S.mac.nudge ? `<div class="note" style="--c:var(--tang);margin:0">${ic('alert')}<span style="flex:1">The iPhone was removed. Change the password so it cannot rejoin.</span><button class="btn pri" data-act="m-newpw">Change it</button></div>` : ''}
+    <div class="devcard"><span class="tile" style="--c:var(--primary)">${ic('mac')}</span><div class="t"><b>MacBook</b><small>This Mac · ${S.lib.mac.length} favorites</small></div><span class="pill">Here</span></div>
+    <div class="devcard"><span class="tile" style="--c:var(--${S.joined ? 'mint' : 'muted'})">${ic('phone')}</span><div class="t"><b>iPhone</b><small>${S.joined ? (S.wifi ? 'Nearby on Home Wi-Fi · up to date' : 'Off Wi-Fi · catches up when it is back') : 'Not in your sync group'}</small></div>${S.joined ? '<button class="btn ghost" data-act="m-remove">Remove</button>' : '<span class="pill" style="--c:var(--muted)">Not paired</span>'}</div>
+    <div class="devcard"><div class="t"><b>Group password</b><small>Type it once on each new device. Anyone on your network who knows it can join.</small></div><span class="pw">${S.mac.showpw ? esc(pw) : '•••••••••••••••'}</span><button class="btn ghost" data-act="m-showpw">${S.mac.showpw ? 'Hide' : 'Show'}</button></div>
+    <div class="note" style="margin:0">${ic('wifi')}<span>Sync runs only on your own network. iPhone syncs on Wi-Fi, never on mobile data.</span></div>`;
+}
+function macDetail(anim) {
+  const host = $('#m-detail'), m = S.mac;
+  if (m.view === 'hist') { host.innerHTML = `<div class="inner"><button class="btn ghost sq d-close" data-act="m-dclose" aria-label="Close">${ic('x')}</button><div class="card"><h3>How History works</h3><p style="font-size:13px;color:var(--muted)">Everything you copy lands here for 30 days. Big files are kept as a pointer, so a 1.3 GB video costs 0 bytes.</p></div><div class="card"><h3>Starring keeps it</h3><p style="font-size:13px;color:var(--muted)">A star makes a full copy in Favorites. It stays even if you delete the original, and it travels to your iPhone.</p></div></div>`; return; }
+  const f = m.view === 'fav' && find('mac', m.sel);
+  if (!f) { host.innerHTML = '<div class="empty">Select a favorite to see it here.</div>'; return; }
+  const text = f.type === 'text' || f.type === 'code' || f.type === 'link';
+  const phoneSt = !S.joined ? 'Not paired' : status('mac', f) === 'ok' ? (f.big ? 'Has a preview, downloads when opened' : 'Up to date') : status('mac', f) === 'wait' ? 'Waiting for Wi-Fi' : status('mac', f) === 'pick' ? 'Has a different version' : 'Sending…';
+  host.innerHTML = `<div class="inner" ${anim ? '' : 'style="animation:none"'}>
+    <button class="btn ghost sq d-close" data-act="m-dclose" aria-label="Close">${ic('x')}</button>
+    ${preview(f)}
+    <div><div class="d-title">${esc(f.title)}</div><div class="d-meta">${TYPES[f.type].n} · added ${esc(f.when)} on ${esc(f.from)}</div></div>
+    <div class="acts"><button class="btn pri" data-act="m-copy">${ic('copy', 'sm')}${text ? 'Copy' : 'Copy file'}</button><button class="btn ghost sq" data-act="m-share" aria-label="Share" title="Share">${ic('share', 'sm')}</button>
+      <button class="btn ghost sq" data-act="m-pin" aria-label="${f.pin ? 'Unpin' : 'Pin to top'}" title="${f.pin ? 'Unpin' : 'Pin to top'}" style="${f.pin ? 'color:var(--sun)' : ''}">${ic('pin', 'sm' + (f.pin ? ' fill' : ''))}</button>
+      <button class="btn ghost sq" data-act="m-del" aria-label="Delete" title="Delete" style="color:var(--danger)">${ic('trash', 'sm')}</button></div>
+    ${f.clash ? clashHTML(f, 'm') : ''}
+    <dl class="kv"><dt>Collection</dt><dd><select id="m-move" aria-label="Collection">${COLLS.map((c) => `<option value="${c.id}" ${c.id === f.coll ? 'selected' : ''}>${c.n}</option>`).join('')}</select></dd>
+      <dt>Tags</dt><dd>${f.tags.map((t) => `<span class="tag">#${esc(t)}</span>`).join('') || '<span style="color:var(--muted)">None</span>'}</dd>
+      <dt>Size</dt><dd>${esc(f.size || (f.body || '').length + ' characters')}</dd></dl>
+    <div class="card"><h3>Where it lives</h3>
+      <div class="dev">${ic('mac')}<span>MacBook</span><span class="st ok">${ic('check', 'sm')}Saved here</span></div>
+      <div class="dev">${ic('phone')}<span>iPhone</span>${status('mac', f) === 'ok' ? `<span class="st ok">${ic('check', 'sm')}${phoneSt}</span>` : `<span class="st ${status('mac', f)}">${phoneSt}</span>`}</div></div></div>`;
+}
+function macRefresh() { macSide(); macRows(true); macDevs(); macDetail(false); wire(); }
+function macAll() { macSide(); macMain(); macDetail(true); wire(); }
+function quickList() {
+  const q = S.mac.qq.trim().toLowerCase();
+  return S.lib.mac.filter((f) => !q || (f.title + ' ' + (f.body || '') + ' ' + f.tags.join(' ')).toLowerCase().includes(q)).sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0)).slice(0, 6);
+}
+function quickRows() {
+  const host = $('#qp-list'); if (!host) return;
+  const list = quickList();
+  S.mac.qi = Math.max(0, Math.min(S.mac.qi, list.length - 1));
+  host.innerHTML = list.map((f, i) => `<button class="qrow ${i === S.mac.qi ? 'on' : ''}" data-act="m-qpick" data-id="${f.id}">${tile(f.type)}<span>${esc(f.title)}</span>${i === S.mac.qi ? '<small>Enter</small>' : ''}</button>`).join('') || '<div class="empty">No match</div>';
+}
+function quickPick(id) {
+  const f = find('mac', id); if (!f) return;
+  copyText(f.body || f.title); unveil('mac'); tick('t4');
+  toast('mac', `Copied “${short(f.title, 26)}”. Paste it anywhere.`);
+}
+
+/* ---------- iPhone ---------- */
+function phRoute() { if (S.ph.onboard) return { name: 'join' }; const st = S.ph.stack; return st.length ? st[st.length - 1] : { name: S.ph.tab }; }
+function phList() {
+  const p = S.ph, q = p.q.trim().toLowerCase();
+  return S.lib.phone.filter((f) => (p.coll === 'all' || f.coll === p.coll) && (!q || (f.title + ' ' + (f.body || '') + ' ' + f.tags.join(' ')).toLowerCase().includes(q))).sort((a, b) => (b.pin ? 1 : 0) - (a.pin ? 1 : 0));
+}
+function phRows(still) {
+  const host = $('#ph-list'); if (!host) return;
+  host.classList.toggle('still', !!still);
+  host.innerHTML = phList().map((f, i) => `<button class="prow ${S.fresh.phone.has(f.id) ? 'fresh' : ''}" style="--i:${i}" data-act="p-open" data-id="${f.id}">${tile(f.type)}<span class="row-t"><b><span>${esc(f.title)}</span>${f.pin ? `<span class="pin">${ic('pin', 'sm fill')}</span>` : ''}</b><small>${esc(sub(f))}</small></span>${f.local === 'meta' && status('phone', f) === 'ok' ? `<span class="st">${ic('down', 'sm')}${esc(f.size)}</span>` : statusHTML('phone', f)}</button>`).join('') ||
+    '<div class="empty"><b>No favorites here</b>Tap the yellow button to add one.</div>';
+}
+function phHTML(r) {
+  const p = S.ph;
+  if (r.name === 'fav') {
+    return `<div class="pg-scroll"><div class="ph-head"><h2>Favorites</h2>${!S.wifi ? '<span class="pill" style="--c:var(--tang)">Off Wi-Fi</span>' : '<span class="pill">Synced</span>'}</div>
+      <label class="search" style="margin:0">${ic('search')}<input id="ph-q" placeholder="Search" aria-label="Search favorites" value="${esc(p.q)}"></label>
+      <div class="hscroll" id="ph-colls">${[{ id: 'all', n: 'All' }].concat(COLLS).map((c) => `<button class="chip ${p.coll === c.id ? 'on' : ''}" data-act="p-coll" data-id="${c.id}">${c.n}</button>`).join('')}</div>
+      <div id="ph-list" style="display:flex;flex-direction:column;gap:8px;padding-bottom:70px"></div></div>`;
+  }
+  if (r.name === 'hist') {
+    return `<div class="pg-scroll"><h2>History</h2>
+      <div class="note" style="margin:0">${ic('lock')}<span><b>Only on this iPhone.</b> Star to keep and sync.</span></div>
+      <div class="card" style="flex-direction:row;align-items:center"><span style="flex:1;font-size:13px;color:var(--muted)">iPhone lets apps read the clipboard only when you ask. Tap Paste to add your latest copy.</span><button class="btn pri" data-act="p-paste">${ic('paste', 'sm')}Paste</button></div>
+      ${S.hist.phone.map((h, i) => `<div class="prow ${S.fresh.phone.has(h.id) ? 'fresh' : ''}" style="--i:${i}">${tile(h.type)}<span class="row-t"><b><span>${esc(h.text)}</span></b><small>${esc(h.when)}</small></span><button class="star ${h.starred ? 'on' : ''}" data-act="p-star" data-id="${h.id}" aria-label="${h.starred ? 'In favorites' : 'Save to favorites'}">${ic('star', 'lg')}</button></div>`).join('')}</div>`;
+  }
+  if (r.name === 'sync') {
+    return `<div class="pg-scroll"><h2>Devices</h2>
+      <div class="card"><h3>${S.wifi ? 'Connected on Home Wi-Fi' : 'On mobile data'}</h3><p style="font-size:13px;color:var(--muted)">${S.wifi ? 'Your MacBook is nearby. Changes sync in a moment, encrypted.' : 'Sync is waiting for Wi-Fi. Everything you saved still works offline.'}</p><button class="btn ghost" data-act="wifi">${ic('wifi', 'sm')}${S.wifi ? 'Leave Wi-Fi (demo)' : 'Reconnect Wi-Fi'}</button></div>
+      <div class="devcard"><span class="tile" style="--c:var(--primary)">${ic('phone')}</span><div class="t"><b>iPhone</b><small>This phone · ${S.lib.phone.length} favorites</small></div></div>
+      <div class="devcard"><span class="tile" style="--c:var(--${S.wifi ? 'mint' : 'muted'})">${ic('mac')}</span><div class="t"><b>MacBook</b><small>${S.wifi ? 'Nearby · up to date' : 'Out of reach on mobile data'}</small></div></div>
+      <div class="note" style="margin:0">${ic('down')}<span>Files over 20 MB download when you open them, so your phone stays light.</span></div></div>`;
+  }
+  if (r.name === 'detail') {
+    const f = find('phone', r.id);
+    if (!f) return '<div class="pg-top"><button class="iconbtn" data-act="p-back" aria-label="Back">' + ic('back') + '</button><b>Deleted</b></div><div class="pg-scroll"><div class="empty"><b>This favorite was deleted</b>It is in Recently deleted on your Mac for 30 days.</div></div>';
+    const meta = f.local === 'meta';
+    return `<div class="pg-top"><button class="iconbtn" data-act="p-back" aria-label="Back">${ic('back')}</button><b>${esc(f.title)}</b>
+        <button class="iconbtn" data-act="p-pin" aria-label="${f.pin ? 'Unpin' : 'Pin to top'}" style="${f.pin ? 'color:var(--sun)' : ''}">${ic('pin', f.pin ? 'fill' : '')}</button>
+        <button class="iconbtn" data-act="p-del" aria-label="Delete" style="color:var(--danger)">${ic('trash')}</button></div>
+      <div class="pg-scroll">${preview(f)}
+        ${meta ? `<div class="card"><h3>Not on this iPhone yet</h3><p style="font-size:13px;color:var(--muted)">${esc(f.size)}, stored on your MacBook.</p>${p.dl === f.id ? '<div class="bar go" id="ph-bar"><i></i></div><small style="color:var(--muted)">Downloading from MacBook…</small>' : `<button class="btn pri" data-act="p-dl">${ic('down', 'sm')}${S.wifi ? 'Download' : 'Download on Wi-Fi'}</button>`}</div>` : ''}
+        ${f.clash ? clashHTML(f, 'p') : ''}
+        <div class="card"><dl class="kv"><dt>Collection</dt><dd><span class="dot" style="--c:var(--${coll(f.coll).c});display:inline-block;margin-right:6px"></span>${esc(coll(f.coll).n)}</dd><dt>Added</dt><dd>${esc(f.when)} on ${esc(f.from)}</dd><dt>Sync</dt><dd>${statusHTML('phone', f, true)}</dd></dl></div></div>
+      <div class="pg-acts"><button class="btn ghost big" data-act="p-copy">${ic('copy')}Copy</button><button class="btn pri big" data-act="p-share">${ic('share')}Share</button></div>`;
+  }
+  if (r.name === 'compose') {
+    const link = p.kind === 'link';
+    return `<div class="pg-top"><button class="btn text" data-act="p-back">Cancel</button><b style="text-align:center">${link ? 'New link' : 'New note'}</b><button class="btn text" data-act="p-save" style="font-weight:700">Save</button></div>
+      <div class="pg-scroll"><label class="field">Title<input id="c-title" placeholder="Optional"></label>
+        <label class="field">${link ? 'Link' : 'Text'}<textarea id="c-body" rows="6" placeholder="${link ? 'https://' : 'Write the text you reuse'}"></textarea></label>
+        <div class="err" id="c-err" hidden></div>
+        <div class="field">Save to<div class="chips" style="padding:0" id="c-colls">${COLLS.map((c) => `<button class="chip ${p.ccoll === c.id ? 'on' : ''}" data-act="p-ccoll" data-id="${c.id}">${c.n}</button>`).join('')}</div></div></div>`;
+  }
+  /* onboarding */
+  const logo = '<div class="mark bigmark"><svg class="ic lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v7a7 7 0 0 1-14 0z"/><path d="M9 10l3 3 3-3"/></svg></div>';
+  if (p.step === 'welcome') return `<div class="join">${logo}<h2>Your favorites on your Mac and iPhone</h2><p>Save the text, photos and files you reuse. They sync over your own Wi-Fi. No account, no cloud.</p><div class="grow"></div><button class="btn pri big" data-act="j-find">Find my Mac</button></div>`;
+  if (p.step === 'removed') return `<div class="join">${logo}<h2>This iPhone was removed</h2><p>Your Mac stopped syncing with it. Favorites already saved here stay on this phone.</p><div class="grow"></div><button class="btn pri big" data-act="j-find">Join again</button></div>`;
+  if (p.step === 'find') return `<div class="join"><div class="radar">${ic('wifi', 'lg')}</div><h2>Finding your Mac</h2><p>iPhone asks once to let LocalPocket see devices on your network. Nothing goes to the internet.</p><div id="j-found"></div><div class="grow"></div><button class="btn text" data-act="j-pick">Not showing? Enter the Mac address</button></div>`;
+  if (p.step === 'pw') return `<div class="join"><button class="iconbtn" data-act="j-find" aria-label="Back" style="margin-left:-10px">${ic('back')}</button><h2>Enter your group password</h2><p>You can see it on your Mac under Devices.</p><label class="field">Group password<input id="j-pw" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="err" id="j-err" ${p.err ? '' : 'hidden'}>${esc(p.err)}</div><small style="color:var(--muted)">Demo password: ${esc(PWS[S.pw])}</small><div class="grow"></div><button class="btn pri big" data-act="j-join">Join</button></div>`;
+  return `<div class="join"><div class="radar" style="animation:none;background:color-mix(in srgb,var(--mint) 20%,var(--surface));color:var(--mint)">${ic('check', 'lg')}</div><h2>You are in</h2><p>Your MacBook and this iPhone now trust each other.</p><div class="card"><h3>${S.lib.phone.length} favorites on this iPhone</h3><div class="bar go"><i></i></div><small style="color:var(--muted)">Text and previews first. Big files download when you open them.</small></div><div class="grow"></div><button class="btn pri big" data-act="j-open">Open LocalPocket</button></div>`;
+}
+function phChrome() {
+  const r = phRoute(), root = !S.ph.onboard && !S.ph.stack.length;
+  $('#ph-tabs').hidden = !root;
+  $('#ph-fab').hidden = !(root && r.name === 'fav');
+  $('#ph-tabs').innerHTML = [['fav', 'Favorites', 'star'], ['hist', 'History', 'clock'], ['sync', 'Devices', 'devices']].map(([id, n, i]) => `<button class="${S.ph.tab === id ? 'on' : ''}" data-act="p-tab" data-id="${id}">${ic(i, 'lg')}${n}</button>`).join('');
+}
+function phGo(mode) {
+  const host = $('#ph-pages'), r = phRoute();
+  const next = document.createElement('div');
+  next.className = 'pg in-' + mode + (r.name === 'detail' ? ' pg-detail' : '');
+  next.dataset.route = r.name;
+  next.innerHTML = phHTML(r);
+  const old = [...host.children];
+  host.appendChild(next);
+  old.forEach((o) => { o.className = 'pg out-' + mode; setTimeout(() => o.remove(), 330); });
+  phChrome(); phRows();
+}
+function phRefresh() {
+  const host = $('#ph-pages'), cur = host.lastElementChild, r = phRoute();
+  if (!cur || cur.dataset.route !== r.name) { phGo('tab'); return; }
+  if (r.name === 'compose' || (r.name === 'join' && S.ph.step === 'pw')) { phChrome(); return; }
+  if (r.name === 'fav') { phRows(true); const pill = $('.ph-head .pill', cur); if (pill) pill.outerHTML = !S.wifi ? '<span class="pill" style="--c:var(--tang)">Off Wi-Fi</span>' : '<span class="pill">Synced</span>'; phChrome(); return; }
+  const sc = $('.pg-scroll', cur), y = sc ? sc.scrollTop : 0;
+  cur.innerHTML = phHTML(r);
+  const sc2 = $('.pg-scroll', cur); if (sc2) sc2.scrollTop = y;
+  cur.querySelectorAll('.prow, .inner').forEach((e) => { if (!e.classList.contains('fresh')) e.style.animation = 'none'; });
+  phChrome();
+}
+function phDetail() { const r = phRoute(); return r.name === 'detail' ? find('phone', r.id) : null; }
+function show(d) {
+  S.show = d;
+  $('#stage').dataset.show = d;
+  document.querySelectorAll('#switch button').forEach((b) => { b.classList.toggle('on', b.dataset.dev === d); if (b.dataset.dev === d) b.classList.remove('ping'); });
+}
+function fromHistory(d, h) {
+  const texty = h.type === 'text' || h.type === 'link' || h.type === 'code';
+  return { type: h.type, title: texty ? short(h.text, 40) : h.text, body: texty ? h.text : undefined, size: h.size, info: h.info, big: h.big, coll: 'inbox' };
+}
+function joinNow() {
+  S.joined = true; S.mac.nudge = false;
+  const have = new Set(S.lib.phone.map((f) => f.id));
+  S.lib.mac.slice().reverse().forEach((f) => { if (!have.has(f.id)) send('mac', f.id, (lib) => { const c = clone(f); if (c.big) c.local = 'meta'; lib.unshift(c); }); });
+  const macHave = new Set(S.lib.mac.map((f) => f.id));
+  S.lib.phone.forEach((f) => { if (!macHave.has(f.id)) send('phone', f.id, (lib) => { lib.unshift(clone(f)); S.fresh.mac.add(f.id); }); });
+  pump();
+}
+
+/* ---------- actions ---------- */
+const A = {
+  'show': (d) => show(d.dev),
+  'undo': (d) => { const u = S.undo[d.dev]; if (u) u(); $(d.dev === 'mac' ? '#m-toast' : '#ph-toast').classList.remove('show'); },
+  'veil-x': (d, el, ev) => { if (ev.target === el) unveil(d.dev); },
+  'x': (d) => unveil(d.dev),
+  'wifi': () => { S.wifi = !S.wifi; toast('phone', S.wifi ? 'Back on Home Wi-Fi' : 'On mobile data. Sync is waiting.'); macRefresh(); phRefresh(); pump(); },
+  'reset': () => { S = fresh(); boot(); toast('mac', 'Demo reset'); },
+  'replay': () => {
+    S.joined = false; S.ops = []; S.lib.phone = []; S.trash.phone = []; S.ph.onboard = true; S.ph.step = 'welcome'; S.ph.stack = []; S.ph.err = ''; S.ph.tries = 5;
+    unveil('phone'); show('phone'); macRefresh(); phGo('tab');
+  },
+  'task': (d) => {
+    if (d.id === 't1') { show('mac'); S.mac.view = 'hist'; macAll(); }
+    else if (d.id === 't2') { show('phone'); if (!S.ph.onboard) { S.ph.stack = []; S.ph.tab = 'fav'; phGo('tab'); A['p-fab'](); } }
+    else if (d.id === 't3') { show('phone'); if (!S.ph.onboard && S.lib.phone[0]) { S.ph.tab = 'fav'; S.ph.stack = [{ name: 'detail', id: S.lib.phone[0].id }]; phGo('push'); } }
+    else if (d.id === 't4') { show('mac'); A['m-quick'](); }
+    else { toast('phone', 'Tap “Leave Wi-Fi”, save something, then rejoin.'); }
+  },
+
+  'm-nav': (d) => { const m = S.mac; m.view = d.view; if (d.coll) m.coll = d.coll; m.q = ''; m.filter = 'all'; $('#mac').classList.remove('detail-open'); macAll(); },
+  'm-sel': (d) => { S.mac.sel = d.id; $('#mac').classList.add('detail-open'); document.querySelectorAll('#m-list .row').forEach((r) => r.classList.toggle('on', r.dataset.id === d.id)); macDetail(true); $('#m-detail').scrollTop = 0; },
+  'm-dclose': () => $('#mac').classList.remove('detail-open'),
+  'm-filter': (d) => { S.mac.filter = d.id; macChips(); macRows(); macDetail(true); },
+  'm-new': () => veil('mac', `<form class="modal" id="m-form"><h3>New favorite</h3>
+      <label class="field">Title<input id="n-title" placeholder="Reply: refund policy" autofocus></label>
+      <label class="field">Text or link<textarea id="n-body" rows="4" placeholder="Write or paste what you reuse"></textarea></label>
+      <label class="field">Collection<select id="n-coll">${COLLS.map((c) => `<option value="${c.id}" ${c.id === (S.mac.coll === 'all' ? 'inbox' : S.mac.coll) ? 'selected' : ''}>${c.n}</option>`).join('')}</select></label>
+      <div class="err" id="n-err" hidden>Add some text or a link first.</div>
+      <div class="end"><button type="button" class="btn ghost" data-act="x" data-dev="mac">Cancel</button><button class="btn pri">Save to Favorites</button></div></form>`),
+  'm-copy': () => { const f = find('mac', S.mac.sel); if (!f) return; copyText(f.body || f.title); toast('mac', `Copied “${short(f.title, 26)}”. Paste it anywhere.`); },
+  'm-share': () => toast('mac', 'The Mac share menu opens: Mail, Messages, AirDrop, WeChat.'),
+  'm-pin': () => { const f = find('mac', S.mac.sel); if (!f) return; patch('mac', f.id, { pin: !f.pin }); toast('mac', f.pin ? 'Pinned to the top on both devices' : 'Unpinned'); macRefresh(); },
+  'm-del': () => { const f = find('mac', S.mac.sel); if (!f) return; veil('mac', `<div class="modal"><h3>Delete “${esc(short(f.title, 30))}”?</h3><p>It leaves your Mac and your iPhone. You can restore it from Recently deleted for 30 days.</p><div class="end"><button class="btn ghost" data-act="x" data-dev="mac">Cancel</button><button class="btn danger" data-act="m-del-yes">Delete on both</button></div></div>`); },
+  'm-del-yes': () => { const id = S.mac.sel; unveil('mac'); remove('mac', id); $('#mac').classList.remove('detail-open'); macRefresh(); toast('mac', 'Deleted on both devices', () => { restore('mac', id); S.mac.sel = id; macRefresh(); }); },
+  'm-keep': (d) => { keep('mac', S.mac.sel, d.side); macRefresh(); },
+  'm-star': (d) => {
+    const h = S.hist.mac.find((x) => x.id === d.id); if (!h) return;
+    if (h.gone) { toast('mac', 'The original file is missing, so it cannot be saved. Find the file and copy it again.'); return; }
+    if (h.starred) { toast('mac', 'Already in Favorites'); return; }
+    h.starred = true;
+    addFav('mac', fromHistory('mac', h), { done: 't1' });
+    macRefresh();
+    toast('mac', S.joined ? (S.wifi ? 'Saved. On its way to your iPhone.' : 'Saved. It will reach your iPhone on Wi-Fi.') : 'Saved to Favorites');
+  },
+  'm-clip': () => { const c = CLIPS[S.clip++ % CLIPS.length]; const h = { id: 'c' + S.clip, ...c, when: 'Just now' }; S.hist.mac.unshift(h); S.fresh.mac.add(h.id); macRefresh(); setTimeout(() => S.fresh.mac.delete(h.id), 1200); },
+  'm-restore': (d) => { restore('mac', d.id); macRefresh(); toast('mac', 'Restored on both devices'); },
+  'm-quick': () => { S.mac.qq = ''; S.mac.qi = 0; veil('mac', `<div class="modal"><label class="search" style="margin:0">${ic('search')}<input id="qp-q" placeholder="Search your favorites" aria-label="Search favorites" autofocus></label><div id="qp-list"></div><small style="color:var(--muted)">↑ ↓ to move · Enter to copy · Esc to close</small></div>`); quickRows(); },
+  'm-qpick': (d) => quickPick(d.id),
+  'm-showpw': () => { S.mac.showpw = !S.mac.showpw; macDevs(); },
+  'm-remove': () => veil('mac', `<div class="modal"><h3>Remove the iPhone?</h3><p>Sync stops right away. Favorites already on the iPhone stay there and cannot be erased from here. Change the group password next so it cannot rejoin.</p><div class="end"><button class="btn ghost" data-act="x" data-dev="mac">Cancel</button><button class="btn danger" data-act="m-remove-yes">Remove</button></div></div>`),
+  'm-remove-yes': () => { unveil('mac'); S.joined = false; S.ops = []; S.mac.nudge = true; S.ph.onboard = true; S.ph.step = 'removed'; S.ph.stack = []; unveil('phone'); macRefresh(); phGo('tab'); toast('mac', 'iPhone removed from your sync group'); },
+  'm-newpw': () => { S.pw = (S.pw + 1) % PWS.length; S.mac.nudge = false; S.mac.showpw = true; macDevs(); toast('mac', 'Group password changed'); },
+
+  'p-tab': (d) => { if (S.ph.tab === d.id) return; S.ph.tab = d.id; phGo('tab'); },
+  'p-open': (d) => { S.ph.stack.push({ name: 'detail', id: d.id }); phGo('push'); },
+  'p-back': () => { S.ph.stack.pop(); phGo('pop'); },
+  'p-coll': (d) => { S.ph.coll = d.id; document.querySelectorAll('#ph-colls .chip').forEach((c) => c.classList.toggle('on', c.dataset.id === d.id)); phRows(); },
+  'p-fab': () => veil('phone', `<div class="sheet"><h3>Add to Favorites</h3>
+      <button class="opt" data-act="p-add" data-kind="paste">${tile('text')}Paste from clipboard</button>
+      <button class="opt" data-act="p-add" data-kind="photo">${tile('image')}Photo or video<small>from Photos</small></button>
+      <button class="opt" data-act="p-add" data-kind="text">${tile('code')}Write a note</button>
+      <button class="opt" data-act="p-add" data-kind="link">${tile('link')}Add a link</button>
+      <small style="color:var(--muted)">In WeChat, Photos or Files you can also tap Share, then LocalPocket.</small></div>`),
+  'p-add': (d) => {
+    unveil('phone');
+    if (d.kind === 'paste') { const c = CLIPS[S.clip++ % CLIPS.length]; addFav('phone', { type: c.type, title: short(c.text, 40), body: c.text, coll: 'inbox' }, { done: 't2' }); S.ph.coll = 'all'; phRefresh(); toast('phone', 'Pasted into Favorites'); }
+    else if (d.kind === 'photo') { addFav('phone', { type: 'image', title: 'IMG_2041.jpg', size: '2.8 MB', info: 'Image · original quality', coll: 'inbox' }, { done: 't2' }); S.ph.coll = 'all'; phRefresh(); toast('phone', 'Photo saved in full quality'); }
+    else { S.ph.kind = d.kind; S.ph.ccoll = 'inbox'; S.ph.stack.push({ name: 'compose' }); phGo('push'); setTimeout(() => { const b = $('#c-body'); if (b) b.focus(); }, 340); }
+  },
+  'p-ccoll': (d) => { S.ph.ccoll = d.id; document.querySelectorAll('#c-colls .chip').forEach((c) => c.classList.toggle('on', c.dataset.id === d.id)); },
+  'p-save': () => {
+    const body = $('#c-body').value.trim(), title = $('#c-title').value.trim();
+    if (!body) { const e = $('#c-err'); e.hidden = false; e.textContent = S.ph.kind === 'link' ? 'Add a link first.' : 'Write something first.'; return; }
+    addFav('phone', { type: S.ph.kind === 'link' ? 'link' : 'text', title: title || short(body, 40), body, coll: S.ph.ccoll }, { done: 't2' });
+    S.ph.stack.pop(); S.ph.tab = 'fav'; S.ph.coll = 'all'; phGo('pop');
+    toast('phone', S.wifi ? 'Saved. On its way to your Mac.' : 'Saved. It will reach your Mac on Wi-Fi.');
+  },
+  'p-copy': () => { const f = phDetail(); if (!f) return; if (f.local === 'meta') { toast('phone', 'Download it first to copy the file.'); return; } copyText(f.body || f.title); toast('phone', 'Copied. Paste it in any app.'); },
+  'p-share': () => { const f = phDetail(); if (!f) return; const blocked = f.local === 'meta';
+    veil('phone', `<div class="sheet"><h3>Share “${esc(short(f.title, 24))}”</h3>${blocked ? `<div class="note" style="--c:var(--tang);margin:0">${ic('down')}<span>Download it first (${esc(f.size)}) to share the full file.</span></div>` : ''}
+      <div class="targets ${blocked ? 'blocked' : ''}">${[['WeChat', 'mint', 'We'], ['WhatsApp', 'mint', 'Wa'], ['Telegram', 'sky', 'Tg'], ['Mail', 'primary', 'M'], ['Messages', 'mint', 'Ms'], ['AirDrop', 'sky', 'Ad'], ['Files', 'tang', 'F'], ['More', 'muted', '…']].map(([n, c, a]) => `<button data-act="p-target" data-n="${n}"><i style="--c:var(--${c})">${a}</i>${n}</button>`).join('')}</div>
+      <small style="color:var(--muted)">You choose the chat and press send in that app. LocalPocket never sends for you.</small></div>`); },
+  'p-target': (d) => { const f = phDetail(); if (f && f.local === 'meta') { toast('phone', 'Download the file first.'); return; } unveil('phone'); if (d.n === 'WeChat') tick('t3'); toast('phone', d.n === 'Files' ? 'Saved to Files' : `Opening ${d.n}. Pick the chat there.`); },
+  'p-pin': () => { const f = phDetail(); if (!f) return; patch('phone', f.id, { pin: !f.pin }); phRefresh(); toast('phone', f.pin ? 'Pinned on both devices' : 'Unpinned'); },
+  'p-del': () => { const f = phDetail(); if (!f) return; veil('phone', `<div class="sheet"><h3>Delete “${esc(short(f.title, 24))}”?</h3><p style="color:var(--muted)">It leaves your iPhone and your Mac. You can restore it for 30 days.</p><button class="btn danger big" data-act="p-del-yes">Delete on both</button><button class="btn ghost big" data-act="x" data-dev="phone">Cancel</button></div>`); },
+  'p-del-yes': () => { const f = phDetail(); if (!f) return; const id = f.id; unveil('phone'); remove('phone', id); S.ph.stack.pop(); phGo('pop'); toast('phone', 'Deleted on both devices', () => { restore('phone', id); phRefresh(); }); },
+  'p-dl': () => { const f = phDetail(); if (!f) return; if (!S.wifi) { toast('phone', 'Downloads wait for Wi-Fi.'); return; } S.ph.dl = f.id; phRefresh(); setTimeout(() => { const t = find('phone', f.id); if (t) t.local = 'full'; S.ph.dl = null; phRefresh(); toast('phone', 'Downloaded and checked. Ready offline.'); }, 1900); },
+  'p-keep': (d) => { const f = phDetail(); if (!f) return; keep('phone', f.id, d.side); phRefresh(); },
+  'p-paste': () => { const c = CLIPS[S.clip++ % CLIPS.length]; const h = { id: 'q' + S.clip, type: c.type, text: c.text, when: 'Just now' }; S.hist.phone.unshift(h); S.fresh.phone.add(h.id); phRefresh(); setTimeout(() => S.fresh.phone.delete(h.id), 1200); },
+  'p-star': (d) => { const h = S.hist.phone.find((x) => x.id === d.id); if (!h) return; if (h.starred) { toast('phone', 'Already in Favorites'); return; } h.starred = true; addFav('phone', fromHistory('phone', h), { done: 't2' }); phRefresh(); toast('phone', S.wifi ? 'Saved. On its way to your Mac.' : 'Saved. It will reach your Mac on Wi-Fi.'); },
+
+  'j-find': () => { S.ph.step = 'find'; S.ph.err = ''; phGo('push'); setTimeout(() => { const h = $('#j-found'); if (h) h.innerHTML = `<button class="found" data-act="j-pick"><span class="tile" style="--c:var(--primary)">${ic('mac')}</span><span class="row-t"><b>MacBook</b><small>Nearby on Home Wi-Fi</small></span>${ic('back', '').replace('<svg', '<svg style="transform:rotate(180deg)"')}</button>`; }, 1300); },
+  'j-pick': () => { S.ph.step = 'pw'; phGo('push'); setTimeout(() => { const i = $('#j-pw'); if (i) i.focus(); }, 340); },
+  'j-join': () => {
+    const v = $('#j-pw').value.trim();
+    if (v !== PWS[S.pw]) { S.ph.tries -= 1; S.ph.err = S.ph.tries > 0 ? `That password did not work. ${S.ph.tries} tries left before a short wait.` : 'Too many tries. Wait 5 minutes, then try again.'; const e = $('#j-err'); e.hidden = false; e.textContent = S.ph.err; return; }
+    S.ph.step = 'done'; S.ph.err = ''; phGo('push'); joinNow(); macRefresh();
+  },
+  'j-open': () => { S.ph.onboard = false; S.ph.tab = 'fav'; S.ph.coll = 'all'; S.ph.q = ''; phGo('push'); }
+};
+
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]'); if (!el) return;
+  const fn = A[el.dataset.act]; if (fn) fn(el.dataset, el, ev);
+});
+document.addEventListener('input', (ev) => {
+  const t = ev.target;
+  if (t.id === 'm-q') { S.mac.q = t.value; macRows(true); macDetail(false); }
+  else if (t.id === 'ph-q') { S.ph.q = t.value; phRows(true); }
+  else if (t.id === 'qp-q') { S.mac.qq = t.value; S.mac.qi = 0; quickRows(); }
+});
+document.addEventListener('change', (ev) => {
+  if (ev.target.id === 'm-move') { patch('mac', S.mac.sel, { coll: ev.target.value }); macRefresh(); toast('mac', `Moved to “${coll(ev.target.value).n}”`); }
+});
+document.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  if (ev.target.id !== 'm-form') return;
+  const body = $('#n-body').value.trim(), title = $('#n-title').value.trim();
+  if (!body) { $('#n-err').hidden = false; return; }
+  const f = addFav('mac', { type: /^https?:\/\//.test(body) ? 'link' : 'text', title: title || short(body, 40), body, coll: $('#n-coll').value });
+  unveil('mac'); S.mac.view = 'fav'; S.mac.coll = 'all'; S.mac.filter = 'all'; S.mac.q = ''; S.mac.sel = f.id; macAll();
+  toast('mac', S.joined && S.wifi ? 'Saved. On its way to your iPhone.' : 'Saved to Favorites');
+});
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') { if ($('#m-veil').firstElementChild) unveil('mac'); if ($('#ph-veil').firstElementChild) unveil('phone'); return; }
+  if (ev.target.id === 'qp-q') {
+    const list = quickList();
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); S.mac.qi = Math.min(list.length - 1, S.mac.qi + 1); quickRows(); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); S.mac.qi = Math.max(0, S.mac.qi - 1); quickRows(); }
+    else if (ev.key === 'Enter') { ev.preventDefault(); if (list[S.mac.qi]) quickPick(list[S.mac.qi].id); }
+  } else if (ev.target.id === 'j-pw' && ev.key === 'Enter') { ev.preventDefault(); A['j-join'](); }
+});
+
+function boot() {
+  $('#m-veil').innerHTML = ''; $('#ph-veil').innerHTML = ''; $('#ph-pages').innerHTML = '';
+  $('#mac').classList.remove('detail-open');
+  tasks(); show(S.show); macAll(); phGo('tab');
+}
+S = fresh();
+boot();
+})();
+</script>
