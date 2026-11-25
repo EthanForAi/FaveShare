@@ -90,9 +90,13 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     func counts() async throws -> LibraryCounts
     /// The content of a history clip, for copying it again.
     func clipContent(id: String) async throws -> ClipContent
+    /// Connect to a device by address (manual entry when Bonjour is blocked). Kept across restarts.
+    func addPeer(host: String, port: UInt16) async throws
 }
 
 public extension LocalPocketCore {
+    func addPeer(host: String, port: UInt16) async throws {}
+
     func counts() async throws -> LibraryCounts {
         let all = try await favorites(FavoriteQuery(limit: Int.max))
         var by: [String: Int] = [:]

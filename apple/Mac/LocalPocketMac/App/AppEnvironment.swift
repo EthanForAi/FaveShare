@@ -134,6 +134,10 @@ final class AppEnvironment {
             library.transferProgress(favoriteId: id, done: done, total: total)
         case .transferFinished(let id, let ok):
             library.transferFinished(favoriteId: id, ok: ok)
+        case .transferPaused(_, let reason):
+            if case .noSpace(let needed) = reason {
+                toasts.show(String(localized: "Download paused. Free up \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) on this Mac."), style: .warning)
+            }
         case .versionMismatch(let name):
             devices.versionMismatchDevice = name
             toasts.show(String(localized: "Update LocalPocket on \(name) to keep syncing."), style: .warning)

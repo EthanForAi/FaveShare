@@ -301,7 +301,7 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
                                       status: "This device", favoriteCount: all), at: 0)
         }
         return GroupState(hasGroup: g.inGroup && !g.removed, members: members,
-                          passwordChangeRecommended: g.passwordChangeRecommended, removedFromGroup: g.removed)
+                          passwordChangeRecommended: g.passwordChangeRecommended, removedFromGroup: g.removed, shortCode: g.shortCode)
     }
 
     public func createGroup(password: String) async throws {
@@ -357,6 +357,11 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
 
     public func discoveryInfo() async -> DiscoveryInfo? {
         node.discoveryInfo().map(Map.discovery)
+    }
+
+    public func addPeer(host: String, port: UInt16) async throws {
+        try await ffi { try node.addStaticPeer(host: host, port: port) }
+        emit(.syncStatusChanged)
     }
 
     public func peersChanged(_ endpoints: [PeerEndpoint]) async {

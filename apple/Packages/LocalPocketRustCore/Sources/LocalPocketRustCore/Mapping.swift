@@ -130,9 +130,9 @@ enum Map {
         case .upToDate: return (.upToDate, "Up to date", true)
         case .sending: return (.sending, "Sending…", false)
         case .waitingForNetwork: return (.waitingForWiFi, "Waiting for Wi-Fi", false)
-        case .paused: return (.other, "Sync paused", false)
+        case .paused: return (.paused, "Sync paused", false)
         case .offline: return (.offline, "Offline · catches up when it is back", false)
-        case .updateRequired: return (.other, "Needs a LocalPocket update", false)
+        case .updateRequired: return (.updateRequired, "Needs a LocalPocket update", false)
         }
     }
 
@@ -282,7 +282,14 @@ enum Map {
             return thumb ? [] : [.transferProgress(favoriteId: fav, done: Int64(clamping: done), total: Int64(clamping: total))]
         case .transferFinished(_, let fav, let thumb, let ok, _):
             return thumb ? [.libraryChanged] : [.transferFinished(favoriteId: fav, ok: ok), .libraryChanged, .syncStatusChanged]
-        case .transferPaused: return [.libraryChanged, .syncStatusChanged]
+        case .transferPaused(_, let fav, let reason, let needed):
+            let r: TransferPauseReason
+            switch reason {
+            case .noSpace: r = .noSpace(neededBytes: Int64(clamping: needed))
+            case .networkNotAllowed: r = .networkNotAllowed
+            case .disconnected: r = .disconnected
+            }
+            return [.transferPaused(favoriteId: fav, reason: r), .libraryChanged, .syncStatusChanged]
         case .versionMismatch(_, let name, _): return [.versionMismatch(deviceName: name), .syncStatusChanged]
         case .removedFromGroup: return [.removedFromGroup, .membersChanged, .syncStatusChanged]
         case .joinAttemptFailed: return [.membersChanged]

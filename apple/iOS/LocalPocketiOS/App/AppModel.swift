@@ -150,6 +150,18 @@ final class AppModel {
             libraryVersion += 1
             show(ok ? String(localized: "Downloaded and checked. Ready offline.") : String(localized: "The download didn't finish. It will try again."),
                  icon: ok ? "checkmark.seal.fill" : "exclamationmark.triangle.fill", tint: ok ? LP.mint : LP.tang)
+        case let .transferPaused(fid, reason):
+            if let fid { transfers[fid] = nil }
+            libraryVersion += 1
+            switch reason {
+            case .noSpace(let needed):
+                show(String(localized: "Download paused. Free up \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) on this iPhone."),
+                     icon: "externaldrive.badge.exclamationmark", tint: LP.tang)
+            case .networkNotAllowed:
+                show(String(localized: "Download paused until you're on Wi-Fi."), icon: "wifi.exclamationmark", tint: LP.tang)
+            case .disconnected:
+                break
+            }
         case let .versionMismatch(name):
             show(String(localized: "Update LocalPocket on \(name) to keep syncing."), icon: "arrow.triangle.2.circlepath", tint: LP.tang)
         case .removedFromGroup:

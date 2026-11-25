@@ -130,7 +130,7 @@ public struct DeviceDelivery: Hashable, Sendable, Identifiable {
 
 /// Per-device delivery state behind `DeviceDelivery.status`.
 public enum DeliveryCode: String, Codable, Sendable {
-    case savedHere, upToDate, sending, waitingForWiFi, offline, downloadsWhenOpened, downloading, differentVersion, notPaired, other
+    case savedHere, upToDate, sending, waitingForWiFi, offline, downloadsWhenOpened, downloading, differentVersion, notPaired, paused, updateRequired, other
 }
 
 public struct FavoriteDetail: Hashable, Sendable, Identifiable {
@@ -282,9 +282,11 @@ public struct GroupState: Hashable, Sendable {
     public var passwordChangeRecommended: Bool
     /// This device was removed from its group by another member.
     public var removedFromGroup: Bool
-    public init(hasGroup: Bool, members: [DeviceInfo], passwordChangeRecommended: Bool, removedFromGroup: Bool) {
+    /// Short code this device shows during setup, so the user can pick it on the new device.
+    public var shortCode: String?
+    public init(hasGroup: Bool, members: [DeviceInfo], passwordChangeRecommended: Bool, removedFromGroup: Bool, shortCode: String? = nil) {
         self.hasGroup = hasGroup; self.members = members
-        self.passwordChangeRecommended = passwordChangeRecommended; self.removedFromGroup = removedFromGroup
+        self.passwordChangeRecommended = passwordChangeRecommended; self.removedFromGroup = removedFromGroup; self.shortCode = shortCode
     }
 }
 
@@ -382,8 +384,19 @@ public enum CoreEvent: Sendable, Equatable {
     case itemArrived(id: String, title: String, fromDevice: String)
     case transferProgress(favoriteId: String?, done: Int64, total: Int64)
     case transferFinished(favoriteId: String?, ok: Bool)
+    /// An incoming transfer stopped and will resume later (the partial file is kept).
+    case transferPaused(favoriteId: String?, reason: TransferPauseReason)
     case versionMismatch(deviceName: String)
     case removedFromGroup
+}
+
+public enum TransferPauseReason: Sendable, Equatable {
+    /// Free up `neededBytes` to continue.
+    case noSpace(neededBytes: Int64)
+    /// Waiting for Wi-Fi, or sync is paused.
+    case networkNotAllowed
+    /// The other device went away; resumes when it is back.
+    case disconnected
 }
 
 public enum CoreError: Error, Equatable, Sendable, LocalizedError {
