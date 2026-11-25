@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LocalPocket for iPhone — your favorites in your pocket</title>
+<meta name="description" content="LocalPocket for iPhone: every favorite from your Mac, searchable and shareable to WeChat, WhatsApp, Telegram and Mail. Share Extension, Paste button, on-demand downloads for big files and Wi-Fi-only sync. No account, no cloud.">
+<meta property="og:title" content="LocalPocket for iPhone">
+<meta property="og:description" content="Your favorites in your pocket. Synced from your Mac over your own Wi-Fi.">
+<meta property="og:image" content="assets/img/iphone-favorites.png">
+<meta name="theme-color" content="#5B43E8">
+<link rel="icon" type="image/png" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  .page-hero { overflow-x: clip; }
+  .ph-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 64px); align-items: center; }
+  .ph-hero .phones { justify-content: flex-end; }
+  @media (max-width: 900px) { .ph-hero { grid-template-columns: minmax(0, 1fr); } .ph-hero .phones { justify-content: center; } }
+  .one-phone { display: flex; justify-content: center; }
+  .apps { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .apps span { font-weight: 700; font-size: 14px; padding: 7px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+  .thresholds { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); width: fit-content; margin-top: 18px; }
+  .thresholds button { min-height: 36px; padding: 0 16px; border-radius: 999px; border: 0; background: none; font-weight: 700; font-size: 14px; }
+  .thresholds button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+  .thr-out { margin-top: 12px; font-size: 15.5px; color: var(--muted); min-height: 48px; }
+  .ondemand { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: var(--shadow); padding: 20px; display: grid; gap: 14px; max-width: 420px; justify-self: center; width: 100%; }
+  .od-file { display: flex; gap: 12px; align-items: center; }
+  .od-file .tile { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--grape) 16%, var(--surface)); color: var(--grape); flex: none; }
+  .od-file b { display: block; }
+  .od-file small { color: var(--muted); }
+  .od-card { border: 1px solid var(--line); border-radius: 16px; padding: 14px; display: grid; gap: 10px; background: var(--surface-2); }
+  .od-card p { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; }
+  .od-card p .ic { color: var(--primary); margin-top: 2px; }
+  .od-btn { min-height: 46px; border-radius: 14px; border: 0; background: var(--primary); color: var(--on-primary); font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; }
+  .od-track { height: 10px; border-radius: 999px; background: var(--line); overflow: hidden; display: none; }
+  .od-track i { display: block; height: 100%; width: 0; background: var(--primary); border-radius: 999px; transition: width .2s linear; }
+  .ondemand.loading .od-track { display: block; }
+  .ondemand.done .od-card { border-color: color-mix(in srgb, var(--mint) 50%, var(--line)); background: color-mix(in srgb, var(--mint) 10%, var(--surface)); }
+  .od-keep { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; font-size: 15px; }
+  .od-keep small { display: block; color: var(--muted); font-size: 13px; }
+  .switch { width: 50px; height: 30px; border-radius: 999px; background: var(--line); border: 0; position: relative; flex: none; transition: background .2s ease; }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: transform .2s ease; }
+  .switch[aria-checked="true"] { background: var(--mint); }
+  .switch[aria-checked="true"]::after { transform: translateX(20px); }
+  .onb-steps { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 12px; counter-reset: s; }
+  .onb-steps li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 12px; align-items: start; }
+  .onb-steps li::before { counter-increment: s; content: counter(s); width: 32px; height: 32px; border-radius: 10px; background: var(--sun); color: var(--on-sun); font-family: var(--display); font-weight: 800; display: grid; place-items: center; }
+  .onb-steps b { display: block; }
+  .onb-steps span { color: var(--muted); font-size: 15.5px; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="index.html" aria-label="LocalPocket home">
+      <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>
+      LocalPocket
+    </a>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="features.html">Features</a>
+      <a href="mac.html">Mac</a>
+      <a href="iphone.html" aria-current="page">iPhone</a>
+      <a href="security.html">Privacy &amp; security</a>
+      <a href="support.html">Support</a>
+    </nav>
+    <div class="head-tools">
+      <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme"><svg class="ic sm sun-i" aria-hidden="true"><use href="#i-sun"/></svg><svg class="ic sm moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      <a class="btn pri sm" href="download.html">Download</a>
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-controls="nav" aria-expanded="false"><svg class="ic sm" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="page-hero">
+  <div class="blob a"></div><div class="blob b"></div>
+  <div class="wrap ph-hero">
+    <div>
+      <span class="pill" style="--c:var(--mint)">LocalPocket for iPhone</span>
+      <h1 style="margin-top:18px">Your favorites, in your pocket.</h1>
+      <p class="lede">Everything you saved on your Mac is on your iPhone too — the reply you send ten times a day, the price list, the product video. Search it, share it, keep it offline. Synced over your own Wi-Fi, with no account and no cloud.</p>
+      <div class="btn-row">
+        <a class="btn pri" href="download.html"><svg class="ic sm" aria-hidden="true"><use href="#i-apple"/></svg>Get LocalPocket for iPhone</a>
+        <a class="btn ghost" href="#setup">How setup works</a>
+      </div>
+    </div>
+    <div class="phones reveal">
+      <div class="phone-frame sm"><img src="assets/img/iphone-favorites.png" width="644" height="1400" alt="The Favorites tab: search, collection chips, and a list of favorites with Synced badges." fetchpriority="high"></div>
+      <div class="phone-frame sm"><img src="assets/img/iphone-detail-video.png" width="644" height="1400" alt="Detail of a 509.6 MB video stored on the MacBook: Not on this iPhone yet, Download, Keep offline, and Copy and Share buttons."></div>
+    </div>
+  </div>
+</section>
+
+<!-- Favorites tab -->
+<section class="section alt">
+  <div class="wrap">
+    <div class="split">
+      <div class="reveal">
+        <span class="eyebrow">Favorites first</span>
+        <h2>Opens right where you need it.</h2>
+        <p class="lede">Favorites is the first tab, and it opens by default. The sync pill at the top tells you at a glance whether you're up to date.</p>
+        <ul class="checks">
+          <li><span><b>Search and filter</b> by type, or tap a collection chip.</span></li>
+          <li><span><b>Swipe</b> to pin or delete. <b>Pull down</b> to sync now.</span></li>
+          <li><span><b>New arrivals glow</b> for a moment, so you see what just came from the Mac.</span></li>
+          <li><span>The yellow <b>+</b> adds a note, link, photo, file or whatever is on your clipboard.</span></li>
+        </ul>
+      </div>
+      <div class="one-phone reveal"><div class="phone-frame"><img src="assets/img/iphone-favorites.png" width="644" height="1400" alt="Favorites tab with a green Synced pill, search field, collection chips and three synced favorites." loading="lazy"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Add sheet + share extension -->
+<section class="section">
+  <div class="wrap">
+    <div class="split rev">
+      <div class="reveal">
+        <span class="eyebrow">Getting things in</span>
+        <h2>Save from anywhere. Even from inside other apps.</h2>
+        <p class="lede">Tap <b>+</b> for the Add sheet, or tap Share in any app and choose LocalPocket.</p>
+        <ul class="checks">
+          <li><span><b>Paste</b> uses Apple's Paste button — no “Allow Paste?” prompt.</span></li>
+          <li><span><b>Photo or video</b> from Photos, saved as the original file.</span></li>
+          <li><span><b>Any file</b> from Files, or write a note or add a link.</span></li>
+          <li><span><b>Share Extension</b> in Safari, Photos, Files, WeChat and more: pick a collection, tap Save. Large videos are streamed, so the extension doesn't run out of memory.</span></li>
+        </ul>
+        <div class="apps" aria-label="Apps you can share from"><span>Safari</span><span>Photos</span><span>Files</span><span>WeChat</span><span>Mail</span><span>…any app with Share</span></div>
+      </div>
+      <div class="one-phone reveal"><div class="phone-frame"><img src="assets/img/iphone-add-sheet.png" width="644" height="1400" alt="Add to Favorites sheet with Paste from clipboard, Photo or video, File, Write a note and Add a link. A hint says you can also tap Share then LocalPocket in WeChat, Photos or Files." loading="lazy"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Detail & sharing -->
+<section class="section alt" id="sharing">
+  <div class="wrap">
+    <div class="split">
+      <div class="reveal">
+        <span class="eyebrow">Sharing</span>
+        <h2>Two taps to WeChat, WhatsApp, Telegram or Mail.</h2>
+        <p class="lede">Open a favorite and tap Share. The original image, video or document goes into the share sheet — correctly named, not a thumbnail. You pick the chat and press send in that app.</p>
+        <ul class="checks">
+          <li><span><b>Copy</b> text, links or files to paste anywhere.</span></li>
+          <li><span><b>Preview</b> text and code, open links, view full images, play videos and read PDFs.</span></li>
+          <li><span><b>Edit</b> the title, text, tags and notes, move it to another collection, or pin it.</span></li>
+          <li><span><b>Where it lives</b> shows which of your devices have the file.</span></li>
+        </ul>
+        <div class="apps" aria-label="Share destinations"><span>WeChat</span><span>WhatsApp</span><span>Telegram</span><span>Mail</span><span>Messages</span><span>AirDrop</span></div>
+      </div>
+      <div class="one-phone reveal"><div class="phone-frame"><img src="assets/img/iphone-detail-video.png" width="644" height="1400" alt="Video detail screen: purple cover, Not on this iPhone yet card with Download 509.6 MB, Keep offline switch, collection Sales kit, and Copy and Share buttons." loading="lazy"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- On demand -->
+<section class="section" id="on-demand">
+  <div class="wrap">
+    <div class="split rev">
+      <div class="reveal">
+        <span class="eyebrow">Big files, light phone</span>
+        <h2>Your whole library. Not your whole disk.</h2>
+        <p class="lede">Your iPhone always has every favorite's title, text and thumbnail. Files up to 20 MB download automatically; bigger ones download when you open them — with the size shown first.</p>
+        <ul class="checks">
+          <li><span><b>Keep offline</b> a favorite before a trip and it stays, even when space runs low and with your Mac switched off.</span></li>
+          <li><span><b>Make room safely.</b> When storage is tight, downloaded big files you haven't opened in a while can be removed from the phone. The favorite itself is never deleted — download it again any time.</span></li>
+          <li><span><b>Verified downloads.</b> Every file is checked byte for byte before you can open it.</span></li>
+        </ul>
+        <p class="sp-top-s" style="font-weight:700">Auto-download files up to:</p>
+        <div class="thresholds" role="group" aria-label="Auto-download threshold">
+          <button type="button" data-t="5" aria-pressed="false">5 MB</button>
+          <button type="button" data-t="20" aria-pressed="true">20 MB</button>
+          <button type="button" data-t="100" aria-pressed="false">100 MB</button>
+          <button type="button" data-t="all" aria-pressed="false">Always</button>
+        </div>
+        <p class="thr-out" aria-live="polite">Default. Photos and documents arrive by themselves; videos wait until you open them.</p>
+      </div>
+      <div class="ondemand reveal" id="od" aria-label="Try an on-demand download">
+        <div class="od-file"><div class="tile"><svg class="ic" aria-hidden="true"><use href="#i-video"/></svg></div><div><b>Product demo.mp4</b><small>Video · 2:14 · 509.6 MB</small></div></div>
+        <div class="od-card">
+          <p class="od-msg"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span><b>Not on this iPhone yet</b><br>509.6 MB, stored on your MacBook.</span></p>
+          <div class="od-track"><i></i></div>
+          <button class="od-btn" type="button"><svg class="ic sm" aria-hidden="true"><use href="#i-download"/></svg><span>Download · 509.6 MB</span></button>
+        </div>
+        <div class="od-keep"><span>Keep offline<small>Stays on this iPhone even when space runs low.</small></span><button class="switch" type="button" role="switch" aria-checked="false" aria-label="Keep offline"></button></div>
+        <p class="muted" style="font-size:13px">Try it — this is a simulation.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- History on iPhone -->
+<section class="section alt">
+  <div class="wrap">
+    <div class="split">
+      <div class="reveal">
+        <span class="eyebrow">History on iPhone</span>
+        <h2>Your latest copy, when you ask for it.</h2>
+        <p class="lede">iOS doesn't let apps watch the clipboard in the background — and LocalPocket doesn't try. Instead, History picks up what you copied when you open the app, and the Paste button adds your latest copy any time.</p>
+        <ul class="checks">
+          <li><span><b>Only on this iPhone.</b> History never syncs. Star an item to keep it and send it to your Mac.</span></li>
+          <li><span><b>Copy it again</b> or star it with one tap.</span></li>
+          <li><span><b>Your call.</b> Turn off the check on open in Settings if you prefer to only use Paste.</span></li>
+          <li><span>Copies made while LocalPocket was closed aren't captured — we'd rather say so than pretend.</span></li>
+        </ul>
+      </div>
+      <div class="one-phone reveal"><div class="phone-frame"><img src="assets/img/iphone-history.png" width="644" height="1400" alt="iPhone History tab: Only on this iPhone, star to keep and sync; a card explaining iPhone lets apps read the clipboard only when you ask, with a Paste button; and one copied text." loading="lazy"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- Sync honesty -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Sync on iPhone</span>
+      <h2>Wi-Fi only. Honest about it.</h2>
+      <p class="lede">Your iPhone syncs with your Mac over Wi-Fi — a personal hotspot counts — and never over mobile data. It always tells you what is and isn't on the phone.</p>
+    </div>
+    <div class="grid c3">
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></div><h3>Syncs while open</h3><p>Open LocalPocket and it catches up in moments. Work in progress finishes in the short time iOS allows after you switch away.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-wifioff"/></svg></div><h3>Waiting for Wi-Fi</h3><p>On mobile data, save and edit as usual. Changes queue up and go out as soon as you're back on Wi-Fi.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></div><h3>Force-quit safe</h3><p>Quit the app mid-transfer and it resumes from where it stopped the next time you open it.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Setup -->
+<section class="section alt" id="setup">
+  <div class="wrap">
+    <div class="split rev">
+      <div class="reveal">
+        <span class="eyebrow">Setup</span>
+        <h2>Join your Mac in under a minute.</h2>
+        <p class="lede">No sign-up, no email, no verification code. Just your group password.</p>
+        <ol class="onb-steps">
+          <li><div><b>Tap Find my Mac</b><span>Allow Local Network when iOS asks — that's how your iPhone finds your Mac on Wi-Fi.</span></div></li>
+          <li><div><b>Check the code</b><span>Pick your Mac and make sure the short code matches the one on the Mac's Devices screen.</span></div></li>
+          <li><div><b>Type the group password</b><span>You're in. Your favorites start arriving right away.</span></div></li>
+        </ol>
+        <p class="muted sp-top-s" style="font-size:15px">Mac not showing up? Type its address instead — it's shown on the Mac. Starting on the iPhone? Tap <b>This is my first device</b> to create a group.</p>
+      </div>
+      <div class="phones reveal">
+        <div class="phone-frame sm"><img src="assets/img/iphone-onboarding.png" width="644" height="1400" alt="Welcome screen: Your favorites on your Mac and iPhone, with Find my Mac and This is my first device." loading="lazy"></div>
+        <div class="phone-frame sm"><img src="assets/img/iphone-devices.png" width="644" height="1400" alt="Devices tab: Connected on Wi-Fi with Sync now, the iPhone and MacBook in the sync group, Add a device, and notes that files over 20 MB download when opened and sync is Wi-Fi only." loading="lazy"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Made well -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Made with care</span>
+      <h2>Feels like it belongs on your iPhone.</h2>
+    </div>
+    <div class="grid c4">
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></div><h3>Three languages</h3><p>English, 简体中文 and 繁體中文 — follow the system or choose in Settings.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-text"/></svg></div><h3>Dynamic Type</h3><p>Text grows with your system text size setting.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></div><h3>VoiceOver</h3><p>Every button is labelled, and every row reads as one clear item.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg></div><h3>Reduce Motion</h3><p>Animations calm down when you've asked iOS for less motion.</p></div>
+    </div>
+    <div class="split sp-top" style="margin-top:64px">
+      <div class="reveal">
+        <h3 style="font-size:clamp(24px,2.8vw,32px)">中文界面，一样顺手。</h3>
+        <p class="lede" style="margin-top:12px">The whole app — and search — works in Chinese. Two-character words like 报价 find what you mean.</p>
+      </div>
+      <div class="one-phone reveal"><div class="phone-frame sm"><img src="assets/img/iphone-zh-hans.png" width="644" height="1400" alt="Favorites tab in Simplified Chinese." loading="lazy" lang="zh-Hans"></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="cta reveal">
+    <div>
+      <h2>Put your favorites in your pocket.</h2>
+      <p>Requires iOS 17 or later. Works best with LocalPocket for Mac on the same Wi-Fi.</p>
+      <div class="btn-row sp-top">
+        <a class="btn sun" href="download.html">Get LocalPocket</a>
+        <a class="btn ghost" href="mac.html">See the Mac app</a>
+      </div>
+    </div>
+    <img class="cta-icon" src="assets/img/app-icon.png" width="256" height="256" alt="">
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>LocalPocket</a>
+        <p>Clipboard history and favorites for Mac and iPhone, synced over your own network. No account, no cloud.</p>
+      </div>
+      <div><h4>Product</h4><ul><li><a href="features.html">Features</a></li><li><a href="mac.html">Mac</a></li><li><a href="iphone.html">iPhone</a></li><li><a href="download.html">Download</a></li></ul></div>
+      <div><h4>Trust</h4><ul><li><a href="security.html">Privacy &amp; security</a></li><li><a href="security.html#architecture">How it's built</a></li><li><a href="privacy.html">Privacy policy</a></li></ul></div>
+      <div><h4>Help</h4><ul><li><a href="support.html">Support &amp; FAQ</a></li><li><a href="support.html#troubleshooting">Sync troubleshooting</a></li><li><a href="download.html#requirements">System requirements</a></li></ul></div>
+    </div>
+    <div class="foot-base"><span>© 2026 LocalPocket</span><span>Your favorites stay on your devices.</span></div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+<script>
+/* Page-only interactions: auto-download threshold and the on-demand download simulation. */
+(function () {
+  var msgs = {
+    '5': 'Only small files arrive by themselves. Most photos and every video wait until you open them.',
+    '20': 'Default. Photos and documents arrive by themselves; videos wait until you open them.',
+    '100': 'Most files arrive by themselves. Only the largest videos wait.',
+    'all': 'Everything downloads automatically, like on the Mac. Needs the most space.'
+  };
+  var out = document.querySelector('.thr-out');
+  document.querySelectorAll('.thresholds button').forEach(function (b, _, all) {
+    b.addEventListener('click', function () {
+      all.forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+      out.textContent = msgs[b.dataset.t];
+    });
+  });
+
+  var od = document.getElementById('od');
+  if (!od) return;
+  var btn = od.querySelector('.od-btn'), label = btn.querySelector('span'), fill = od.querySelector('.od-track i'), msg = od.querySelector('.od-msg span');
+  var sw = od.querySelector('.switch'), timer = null;
+  btn.addEventListener('click', function () {
+    if (od.classList.contains('done')) {
+      od.classList.remove('done'); fill.style.width = '0';
+      msg.innerHTML = '<b>Not on this iPhone yet</b><br>509.6 MB, stored on your MacBook.';
+      label.textContent = 'Download · 509.6 MB'; return;
+    }
+    if (timer) return;
+    od.classList.add('loading'); btn.disabled = true;
+    var p = 0, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    timer = setInterval(function () {
+      p = Math.min(100, p + (reduce ? 100 : 7 + Math.random() * 9));
+      fill.style.width = p + '%';
+      label.textContent = 'Downloading · ' + Math.round(509.6 * p / 100) + ' of 509.6 MB';
+      if (p >= 100) {
+        clearInterval(timer); timer = null;
+        od.classList.remove('loading'); od.classList.add('done'); btn.disabled = false;
+        msg.innerHTML = '<b>On this iPhone</b><br>Verified · ' + (sw.getAttribute('aria-checked') === 'true' ? 'kept offline.' : 'may be removed later if space runs low.');
+        label.textContent = 'Reset demo';
+      }
+    }, 120);
+  });
+  sw.addEventListener('click', function () {
+    var on = sw.getAttribute('aria-checked') !== 'true';
+    sw.setAttribute('aria-checked', on ? 'true' : 'false');
+    if (od.classList.contains('done')) msg.innerHTML = '<b>On this iPhone</b><br>Verified · ' + (on ? 'kept offline.' : 'may be removed later if space runs low.');
+  });
+})();
+</script>
+</body>
+</html>

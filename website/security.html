@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Privacy &amp; security — LocalPocket</title>
+<meta name="description" content="How LocalPocket keeps your clipboard and favorites private: History never leaves the device, favorites sync only between your own devices over an end-to-end encrypted LAN connection, with no account, no cloud and no analytics.">
+<meta property="og:title" content="Privacy &amp; security — LocalPocket">
+<meta property="og:description" content="Your favorites never touch a server. Device-to-device sync over your own network, end-to-end encrypted.">
+<meta property="og:image" content="assets/img/mac-favorites.png">
+<meta name="theme-color" content="#5B43E8">
+<link rel="icon" type="image/png" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  .page-hero { overflow-x: clip; }
+  .boundary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .boundary .card { padding: 28px; }
+  .boundary .card h3 { display: flex; align-items: center; gap: 12px; }
+  .boundary ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+  .boundary li { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; }
+  .boundary li .ic { width: 18px; height: 18px; margin-top: 3px; }
+  .boundary .syncs { border-top: 4px solid var(--mint); }
+  .boundary .syncs li .ic { color: var(--mint); }
+  .boundary .stays { border-top: 4px solid var(--sky); }
+  .boundary .stays li .ic { color: var(--sky); }
+  .steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; counter-reset: s; }
+  .steps li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 18px 20px; }
+  .steps li::before { counter-increment: s; content: counter(s); width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-family: var(--display); font-weight: 800; }
+  .steps b { display: block; font-size: 17px; margin-bottom: 4px; }
+  .steps p { color: var(--muted); font-size: 15.5px; }
+  .tech { font-family: var(--mono); font-size: 13px; color: var(--primary); background: color-mix(in srgb, var(--primary) 9%, var(--surface)); padding: 2px 7px; border-radius: 7px; white-space: nowrap; }
+  .arch-arrow { text-align: center; color: var(--muted); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .arch-arrow::before, .arch-arrow::after { content: ""; flex: 0 0 40px; border-top: 2px dashed var(--line); }
+  .decisions .card h3 { font-size: 19px; }
+  .verify-list { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 15.5px; }
+  @media (max-width: 760px) { .boundary { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="index.html" aria-label="LocalPocket home">
+      <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>
+      LocalPocket
+    </a>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="features.html">Features</a>
+      <a href="mac.html">Mac</a>
+      <a href="iphone.html">iPhone</a>
+      <a href="security.html" aria-current="page">Privacy &amp; security</a>
+      <a href="support.html">Support</a>
+    </nav>
+    <div class="head-tools">
+      <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme"><svg class="ic sm sun-i" aria-hidden="true"><use href="#i-sun"/></svg><svg class="ic sm moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      <a class="btn pri sm" href="download.html">Download</a>
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-controls="nav" aria-expanded="false"><svg class="ic sm" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="page-hero">
+  <div class="blob a"></div>
+  <div class="wrap">
+    <span class="eyebrow">Privacy &amp; security</span>
+    <h1>Your favorites never touch a server.</h1>
+    <p class="lede">LocalPocket has no account, no cloud and no analytics. What you copy stays on the device where you copied it. What you star travels only between your own devices, over your own network, encrypted from one end to the other.</p>
+    <div class="hero-meta">
+      <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>No sign-up, no servers</span>
+      <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works with no internet at all</span>
+      <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>No remote analytics</span>
+      <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Keys stay in your Keychain</span>
+    </div>
+  </div>
+</section>
+
+<!-- Data boundary -->
+<section class="section tight">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">The data boundary</span>
+      <h2>What syncs, and what never does.</h2>
+      <p class="lede">One rule runs through the whole product: History stays local; only Favorites and what they need travel between your devices.</p>
+    </div>
+    <div class="boundary">
+      <div class="card syncs reveal">
+        <h3><span class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span>Syncs to your group</h3>
+        <ul>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Favorites: text, links, code, images, video and files, in full</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Titles, collections, tags, notes and favorite pins</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Thumbnails, so a phone can show a file before downloading it</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Recently deleted, so a delete or restore applies everywhere</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>The signed list of group members</li>
+        </ul>
+      </div>
+      <div class="card stays reveal">
+        <h3><span class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span>Never leaves the device</h3>
+        <ul>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Clipboard History, including History pins</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>The History image cache and anything you copied but didn't star</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Private device keys</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Settings, shortcuts and window layout</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>File paths on your Mac</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout sp-top reveal" style="--c:var(--primary)">
+      <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
+      <p><b>History is kept apart by construction, not by a filter.</b> It lives in its own database file, and the sync engine is never given access to it. Pre-release tests inspect every message that crosses the network to confirm that no History item is ever in it.</p>
+    </div>
+    <div class="callout sp-top-s reveal" style="--c:var(--tang)">
+      <svg class="ic" aria-hidden="true"><use href="#i-devices"/></svg>
+      <p><b>Everyone in the group sees every favorite.</b> In this version there is one personal group, and all favorites go to every device in it. Only add devices you own.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Joining -->
+<section class="section alt">
+  <div class="wrap">
+    <div class="split">
+      <div class="reveal">
+        <span class="eyebrow">Joining your group</span>
+        <h2>One password. Never sent over the network.</h2>
+        <p class="lede">Your first device creates a personal sync group, and you choose a group password once. To add another device, you type that password on it while it can reach any device already in the group.</p>
+        <ul class="checks">
+          <li><span><b>Nothing to eavesdrop.</b> The password is checked with a password-authenticated key exchange (<span class="tech">SPAKE2</span>, with the password stretched by <span class="tech">Argon2id</span>). Someone recording your Wi-Fi learns neither the password nor anything they could use to guess it offline.</span></li>
+          <li><span><b>Guessing is slow.</b> After 5 wrong tries a device stops answering for 5 minutes, then 10, 20 and so on, up to a day. No more than 20 wrong tries an hour are allowed in total.</span></li>
+          <li><span><b>Strong by default.</b> LocalPocket asks for a password of at least 8 characters, rejects common ones, and shows a strength meter and a suggestion.</span></li>
+          <li><span><b>Forgot it?</b> Any device already in the group can set a new password. Existing members stay joined.</span></li>
+        </ul>
+      </div>
+      <ol class="steps reveal">
+        <li><div><b>Find a member</b><p>The new device finds your Mac with Bonjour, or you type its address. Both screens show the same short code, so you know you picked the right one.</p></div></li>
+        <li><div><b>Prove the password</b><p>Both sides run the key exchange. It only succeeds if they used the same password, and each side confirms the other.</p></div></li>
+        <li><div><b>Exchange device keys</b><p>Inside that confirmed channel, the new device receives the group settings and the member list, and is added to the list with its own public keys.</p></div></li>
+        <li><div><b>From then on, keys, not passwords</b><p>Every later connection is authenticated by device keys. The password isn't used again for syncing.</p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- After joining -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Every connection after that</span>
+      <h2>Mutual authentication, end-to-end encryption.</h2>
+      <p class="lede">Devices in your group talk to each other directly. Nothing sits in the middle, so there is nothing in the middle to trust.</p>
+    </div>
+    <div class="grid c3">
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></div><h3>Device keys</h3><p>Each device creates its own signing and encryption keys on first launch. They are stored in the Keychain for this device only, and never synced to iCloud.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></div><h3>Encrypted sessions</h3><p>Sync runs in a <span class="tech">Noise XX</span> session (X25519, ChaCha20-Poly1305, BLAKE2s). Both devices prove who they are, and a device from another group can't complete the handshake.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></div><h3>LAN only</h3><p>Sync happens on your Wi-Fi or Ethernet, and it works without an internet connection. iPhones sync on Wi-Fi only, never on mobile data.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></div><h3>Quiet discovery</h3><p>Bonjour adverts carry only what's needed to connect: a device name and type, a short pairing code and a group tag that changes every day. Never a favorite, never History.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-cloudoff"/></svg></div><h3>No account, no analytics</h3><p>There is no LocalPocket server to sign in to, and nothing is reported back to us. Logs never contain the text of what you copied or saved.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></div><h3>Checked on arrival</h3><p>Every device checks the type, size and path of whatever it receives, so a member can't write files outside LocalPocket's own folders.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Membership -->
+<section class="section alt">
+  <div class="wrap">
+    <div class="split rev">
+      <div class="reveal">
+        <span class="eyebrow">Who's in the group</span>
+        <h2>A signed member list, and removal that sticks.</h2>
+        <p class="lede">Membership is a list that every member signs and shares. A device admitted by any member is trusted by all — and a device removed by any member is removed everywhere.</p>
+        <ul class="checks">
+          <li><span><b>Group-wide removal.</b> Remove a device on any member. Online members apply it at once; offline ones as soon as they reconnect to anyone in the group.</span></li>
+          <li><span><b>Change the password next.</b> After a removal, LocalPocket asks you to change the group password, because whoever had that device may know it. The removed device can't rejoin with the new one.</span></li>
+          <li><span><b>Removed devices can't come back in.</b> Changes a removed device sends after the group knows about the removal are rejected, even if it tries to back-date them.</span></li>
+        </ul>
+      </div>
+      <div class="reveal">
+        <div class="callout" style="--c:var(--tang)">
+          <svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>
+          <div>
+            <p><b>What removal doesn't do.</b> There is no remote erase. A removed device stops syncing, but it keeps the favorites it had already received. If a device is lost or stolen, remove it and change the password — and treat what was on it as exposed.</p>
+          </div>
+        </div>
+        <figure class="sp-top">
+          <div class="phone-frame sm" style="margin:0 auto"><img src="assets/img/iphone-devices.png" width="644" height="1400" alt="The Devices tab on the iPhone: connected on Wi-Fi, the iPhone and a MacBook in the sync group, and Add a device." loading="lazy"></div>
+          <figcaption>Devices on the iPhone: who's in your group, whether they're nearby, and Add a device.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Integrity -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Nothing lost, nothing corrupted</span>
+      <h2>Built so a sync can never quietly break your library.</h2>
+    </div>
+    <div class="grid c2">
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></div><h3>Every file verified</h3><p>Files are stored by their SHA-256 fingerprint, so identical files are kept once. Transfers stream in chunks, resume where they stopped, and a file only counts as saved once its fingerprint matches. Running out of disk pauses a transfer; it never leaves a broken favorite.</p></div>
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-split"/></svg></div><h3>Both versions kept</h3><p>Each favorite carries a version vector stamped with a hybrid logical clock, so LocalPocket can tell a later edit from one made at the same time, without trusting device clocks. If two devices edit the same note while apart, you get “Edited on both devices” and choose — nothing is silently overwritten.</p></div>
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></div><h3>Deletions stay deleted</h3><p>Deleted favorites sit in Recently deleted for 30 days on every device. Permanent deletions leave a durable marker, so a device that was offline for weeks can't bring them back. A device away for 90 days or more fully reconciles before it sends any changes.</p></div>
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></div><h3>Mixed versions welcome</h3><p>Devices agree on a protocol version when they connect and keep fields they don't understand. If two devices have no version in common, sync with that device pauses and asks you to update LocalPocket — data is never dropped or rewritten.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Architecture -->
+<section class="section alt" id="architecture">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">How it's built</span>
+      <h2>Native apps on a shared, tested core.</h2>
+      <p class="lede">The Mac and iPhone apps are native SwiftUI. Everything that has to behave identically on every device — storage, search, sync and cryptography — is one Rust library that both apps share.</p>
+    </div>
+    <div class="arch reveal">
+      <div class="arch-layer">
+        <b>Apps<small>Swift · SwiftUI · AppKit</small></b>
+        <div class="mods"><span>Mac: library window, History, quick panel, menu bar</span><span>iPhone: tabs, detail, onboarding</span><span>Share Extension</span></div>
+      </div>
+      <div class="arch-layer">
+        <b>Platform services<small>Swift</small></b>
+        <div class="mods"><span>Clipboard monitor</span><span>Bonjour discovery</span><span>Keychain</span><span>Network monitor</span><span>Thumbnails</span><span>File bookmarks</span><span>Background tasks</span></div>
+      </div>
+      <p class="arch-arrow">generated Swift bindings (UniFFI)</p>
+      <div class="arch-layer core">
+        <b>LocalPocket core<small>Rust · same code on both</small></b>
+        <div class="mods">
+          <span><code>lp-model</code> records, clocks, version vectors</span>
+          <span><code>lp-store</code> SQLite, files, search</span>
+          <span><code>lp-crypto</code> keys, join, sessions, members</span>
+          <span><code>lp-sync</code> merge, conflicts, transfer</span>
+          <span><code>lp-net</code> TCP transport</span>
+          <span><code>lp-node</code> the running core</span>
+          <span><code>lp-ffi</code> the app interface</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid c3 decisions sp-top">
+      <div class="card mini reveal"><h3>One sync engine, written once</h3><p>The sync engine is the hardest part to get right. Writing it once in Rust means the Mac, the iPhone — and future Windows and Android apps — run exactly the same logic.</p></div>
+      <div class="card mini reveal"><h3>Two databases</h3><p>Your favorites library and your History are separate files. The sync engine can only open the library, which is why History can't leak into sync.</p></div>
+      <div class="card mini reveal"><h3>State-based sync</h3><p>Devices exchange the current state of changed records rather than a log of operations, so receiving the same change twice is harmless and any device can relay another's changes.</p></div>
+      <div class="card mini reveal"><h3>Content-addressed files</h3><p>Files are stored once under their SHA-256. That gives deduplication, integrity checks and resumable transfers, and lets a phone hold a favorite's details without the file.</p></div>
+      <div class="card mini reveal"><h3>Foreground-first on iPhone</h3><p>iOS doesn't allow a phone to run a network service all the time. The iPhone syncs while LocalPocket is open and says plainly what is and isn't on the phone.</p></div>
+      <div class="card mini reveal"><h3>No primary device</h3><p>Any two members can sync. After your Mac syncs with your iPhone, the iPhone can pass those changes on to another Mac — even with the first one switched off.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Testing -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Tested before you trust it</span>
+      <h2>Pre-release testing, in numbers.</h2>
+    </div>
+    <div class="stats">
+      <div class="stat reveal"><b>1,089,233</b><span>random steps in a deterministic multi-device sync simulator — no divergence, no lost record</span></div>
+      <div class="stat reveal"><b>45</b><span>acceptance scenarios in the product requirements, from interrupted transfers to removed devices</span></div>
+      <div class="stat reveal"><b>9 / 9</b><span>steps of the full Mac + iPhone scenario passing: join, sync, files, delete and restore, conflicts, removal</span></div>
+      <div class="stat reveal"><b>0</b><span>History items found in sync traffic when every message was inspected</span></div>
+    </div>
+
+    <div class="callout sp-top reveal" style="--c:var(--tang)">
+      <svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>
+      <div>
+        <p><b>What we're still verifying before release.</b> We'd rather tell you than have you find out:</p>
+        <ul class="verify-list">
+          <li>An <b>external security review</b> of the join protocol, encrypted sessions and member list hasn't happened yet. It is a release requirement.</li>
+          <li>The cross-device scenario has run with the real Mac app and the real iPhone app in the iPhone simulator. Runs on physical iPhones over real Wi-Fi are still to come.</li>
+          <li>Performance at full scale (100,000 favorites, 200 GB) on reference hardware hasn't been measured yet.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="cta reveal">
+    <div>
+      <h2>Private by design, not by setting.</h2>
+      <p>No account to create, nothing to opt out of. Set up your group with one password and keep your favorites on your own devices.</p>
+      <div class="btn-row sp-top">
+        <a class="btn sun" href="download.html">Get LocalPocket</a>
+        <a class="btn ghost" href="privacy.html">Read the privacy policy</a>
+      </div>
+    </div>
+    <img class="cta-icon" src="assets/img/app-icon.png" width="256" height="256" alt="">
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>LocalPocket</a>
+        <p>Clipboard history and favorites for Mac and iPhone, synced over your own network. No account, no cloud.</p>
+      </div>
+      <div><h4>Product</h4><ul><li><a href="features.html">Features</a></li><li><a href="mac.html">Mac</a></li><li><a href="iphone.html">iPhone</a></li><li><a href="download.html">Download</a></li></ul></div>
+      <div><h4>Trust</h4><ul><li><a href="security.html">Privacy &amp; security</a></li><li><a href="security.html#architecture">How it's built</a></li><li><a href="privacy.html">Privacy policy</a></li></ul></div>
+      <div><h4>Help</h4><ul><li><a href="support.html">Support &amp; FAQ</a></li><li><a href="support.html#troubleshooting">Sync troubleshooting</a></li><li><a href="download.html#requirements">System requirements</a></li></ul></div>
+    </div>
+    <div class="foot-base"><span>© 2026 LocalPocket</span><span>Your favorites stay on your devices.</span></div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

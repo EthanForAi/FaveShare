@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LocalPocket for Mac — clipboard history, favorites and a quick panel</title>
+<meta name="description" content="LocalPocket for Mac: clipboard History that stores files as references, durable Favorites in a three-column library, a ⌘⇧V quick panel, drag-out, menu bar and encrypted LAN sync with your iPhone.">
+<meta property="og:title" content="LocalPocket for Mac">
+<meta property="og:description" content="Your clipboard, with a memory. Quick panel, History, Favorites and LAN sync.">
+<meta property="og:image" content="assets/img/mac-favorites.png">
+<meta name="theme-color" content="#5B43E8">
+<link rel="icon" type="image/png" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  .page-hero { overflow-x: clip; }
+  .hero-shot { margin-top: clamp(36px, 5vw, 56px); position: relative; }
+  .hero-shot .float-chip.a { left: -12px; bottom: 18%; }
+  .hero-shot .float-chip.b { right: -10px; top: 14%; }
+  @media (max-width: 760px) { .hero-shot .float-chip { display: none; } }
+  .qp-stage { position: relative; border-radius: var(--r-xl); padding: clamp(24px, 5vw, 56px); background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 22%, var(--surface-2)), color-mix(in srgb, var(--sun) 20%, var(--surface-2))); border: 1px solid var(--line); display: grid; place-items: center; }
+  .qp-stage img { border-radius: 18px; box-shadow: var(--shadow); max-width: 460px; width: 100%; border: 1px solid var(--line); background: #fff; }
+  .qp-keys { position: absolute; top: 16px; left: 16px; display: flex; gap: 6px; }
+  .qp-keys kbd { font-size: 15px; padding: 3px 10px; }
+  .press { animation: press 2.4s ease-in-out infinite; }
+  .press:nth-child(2) { animation-delay: .12s; } .press:nth-child(3) { animation-delay: .24s; }
+  @keyframes press { 0%, 70%, 100% { transform: none; } 78% { transform: translateY(2px); border-bottom-width: 1px; } }
+  .shortcuts td:first-child { white-space: nowrap; width: 1%; }
+  .shortcuts kbd { margin-right: 2px; }
+  .dev-mock { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: var(--shadow); padding: 22px; display: grid; gap: 12px; }
+  .dev-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); }
+  .dev-row .badge-ic { width: 42px; height: 42px; border-radius: 12px; }
+  .dev-row > div:not(.badge-ic) { flex: 1; min-width: 0; }
+  .dev-row b { display: block; font-size: 15.5px; }
+  .dev-row small { color: var(--muted); font-size: 13.5px; }
+  .dev-row .mini-btn { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; font-size: 13px; }
+  .pw { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pw .dots { flex: 1; min-width: 160px; padding: 8px 12px; border: 1.5px dashed color-mix(in srgb, var(--primary) 50%, var(--line)); border-radius: 12px; letter-spacing: 3px; font-weight: 700; }
+  .meter { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 2px; }
+  .meter i { height: 6px; border-radius: 6px; background: var(--mint); }
+  .meter i:last-child { background: var(--line); }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 15px; }
+  .steps li { display: flex; gap: 10px; align-items: center; }
+  .steps li span { width: 22px; height: 22px; border-radius: 50%; background: var(--sun); color: var(--on-sun); font-weight: 800; font-size: 13px; display: grid; place-items: center; flex: none; }
+  .nudge { border-radius: 14px; padding: 12px 14px; font-size: 14.5px; background: color-mix(in srgb, var(--tang) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--tang) 35%, var(--line)); display: flex; gap: 10px; align-items: flex-start; }
+  .nudge .ic { color: var(--tang); margin-top: 2px; }
+  .build-card ul { margin: 0; padding-left: 20px; color: var(--muted); display: grid; gap: 6px; font-size: 15.5px; }
+  .anchor { scroll-margin-top: 84px; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="index.html" aria-label="LocalPocket home">
+      <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>
+      LocalPocket
+    </a>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="features.html">Features</a>
+      <a href="mac.html" aria-current="page">Mac</a>
+      <a href="iphone.html">iPhone</a>
+      <a href="security.html">Privacy &amp; security</a>
+      <a href="support.html">Support</a>
+    </nav>
+    <div class="head-tools">
+      <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme"><svg class="ic sm sun-i" aria-hidden="true"><use href="#i-sun"/></svg><svg class="ic sm moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      <a class="btn pri sm" href="download.html">Download</a>
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-controls="nav" aria-expanded="false"><svg class="ic sm" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="page-hero">
+  <div class="blob a"></div><div class="blob b"></div>
+  <div class="wrap">
+    <span class="pill" style="--c:var(--primary)">LocalPocket for Mac</span>
+    <h1 style="margin-top:18px">Your clipboard, with a memory.</h1>
+    <p class="lede">A History of everything you copy, a library of everything you keep, and a quick panel that is never more than <span class="kbd-row"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>V</kbd></span> away. Native on macOS, built for Apple silicon.</p>
+    <div class="btn-row">
+      <a class="btn pri" href="download.html"><svg class="ic sm" aria-hidden="true"><use href="#i-apple"/></svg>Get LocalPocket for Mac</a>
+      <a class="btn ghost" href="#builds">App Store or direct download?</a>
+    </div>
+    <figure class="hero-shot reveal">
+      <div class="mac-frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/img/mac-favorites.png" width="1180" height="740" alt="LocalPocket on the Mac: sidebar with Favorites collections, History, Recently deleted, Devices and Settings; a list of synced favorites; and a detail panel." fetchpriority="high"></div>
+      <div class="float-chip a"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Synced to your iPhone</div>
+      <div class="float-chip b"><svg class="ic" style="color:var(--primary)" aria-hidden="true"><use href="#i-keyboard"/></svg>Quick panel <kbd>⌘⇧V</kbd></div>
+    </figure>
+  </div>
+</section>
+
+<!-- Library -->
+<section class="section alt">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">The library</span>
+      <h2>Three columns. Zero hunting.</h2>
+      <p class="lede">Collections on the left, your list in the middle, everything about the selected item on the right.</p>
+    </div>
+    <div class="grid c3">
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg></div><h3>Sidebar</h3><p>All favorites, Unsorted and your colour-coded collections. Below them, what lives only on this Mac — History and Recently deleted — then Devices and Settings.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></div><h3>List</h3><p>Search as you type, filter by Text, Links, Images or Files, select several to copy, share, move or delete. Each row shows whether it is synced, sending or needs you.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg></div><h3>Detail</h3><p>Preview text, code, links, images, video and PDFs. Edit text, set the collection, tags and notes, pin it, and see “Where it lives” across your devices.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- History -->
+<section class="section">
+  <div class="wrap">
+    <div class="split">
+      <div class="reveal">
+        <span class="eyebrow">History</span>
+        <h2>Every copy, remembered — not duplicated.</h2>
+        <p class="lede">Text, links, code, screenshots and files land in History as you copy them. A star turns any of them into a Favorite.</p>
+        <ul class="checks">
+          <li><span><b>Files are references.</b> A 1.3 GB video copied in Finder costs 0 bytes in History.</span></li>
+          <li><span><b>Pictures get thumbnails.</b> Images copied from a chat app or a screenshot are kept as a temporary copy with a preview, so they don't vanish when the other app cleans up.</span></li>
+          <li><span><b>Shows the source app</b> and when you copied it. Missing originals are flagged, never silently broken.</span></li>
+          <li><span><b>Only on this Mac.</b> History never syncs — not even to your own iPhone.</span></li>
+        </ul>
+      </div>
+      <figure class="reveal">
+        <div class="mac-frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/img/mac-history-dark.png" width="1180" height="740" alt="Mac History in dark mode listing a link from Safari, a reply from Mail, a screenshot kept as a temporary copy, a video from Finder kept as a reference with 0 bytes copied, a Terminal command, and a PDF whose original file is missing." loading="lazy"></div>
+        <figcaption>History, in dark mode. Star anything to keep it.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- Quick panel -->
+<section class="section alt" id="quick-panel">
+  <div class="wrap">
+    <div class="split rev">
+      <div class="reveal">
+        <span class="eyebrow">Quick panel</span>
+        <h2>Type two letters. Press Enter. Paste.</h2>
+        <p class="lede">The quick panel floats over whatever you're doing — even full-screen apps — right next to your pointer. Find a favorite and it is on your clipboard before your hands leave the keyboard.</p>
+        <ul class="checks">
+          <li><span><span class="kbd-row"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>V</kbd></span> opens it from anywhere. Change the shortcut in Settings.</span></li>
+          <li><span><kbd>↑</kbd> <kbd>↓</kbd> to move, <kbd>Enter</kbd> to copy, <kbd>Esc</kbd> to close.</span></li>
+          <li><span>Image favorites show their picture, so you pick the right banner the first time.</span></li>
+        </ul>
+      </div>
+      <figure class="qp-stage reveal">
+        <div class="qp-keys" aria-hidden="true"><kbd class="press">⌘</kbd><kbd class="press">⇧</kbd><kbd class="press">V</kbd></div>
+        <img src="assets/img/mac-quickpanel-upright.png" width="560" height="440" alt="The quick panel: a search field with “price” typed and one result, Price list 2026 Q4.pdf, with Enter to copy. Footer: arrows to move, Enter to copy, Esc to close, Open LocalPocket." loading="lazy">
+      </figure>
+    </div>
+  </div>
+</section>
+
+<!-- Mac-native -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Feels at home on macOS</span>
+      <h2>The Mac things, done the Mac way.</h2>
+    </div>
+    <div class="grid c4">
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-hand"/></svg></div><h3>Drag out</h3><p>Drag one or several favorites into Mail, Slack or a chat window. Files arrive with their original names.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></div><h3>Drop in</h3><p>Drop files on the window, or use Save Files <kbd>⌘O</kbd>. Saving the same file twice stores it once.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-menubar"/></svg></div><h3>Menu bar</h3><p>Sync status, Sync now, pause sync and the quick panel, right from the menu bar. Close the window and LocalPocket keeps working.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-power"/></svg></div><h3>Start at login</h3><p>So History and sync are running before you need them. One switch in Settings.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg></div><h3>Share menu</h3><p>Send a favorite through any macOS share service — Mail, Messages, AirDrop and more.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-video"/></svg></div><h3>Real previews</h3><p>Play videos, page through PDFs and preview documents right in the detail panel.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-sun"/></svg></div><h3>Light and dark</h3><p>Follows your system appearance, in the same violet-and-sunshine style as the iPhone app.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></div><h3>Three languages</h3><p>English, 简体中文 and 繁體中文 — follow the system or choose in Settings.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Shortcuts -->
+<section class="section alt">
+  <div class="wrap">
+    <div class="split">
+      <div class="reveal">
+        <span class="eyebrow">Keyboard</span>
+        <h2>Hands on the keys.</h2>
+        <p class="lede">Every common action has a shortcut. The quick panel shortcut works system-wide and can be changed to whatever suits you.</p>
+      </div>
+      <div class="table-wrap reveal">
+        <table class="shortcuts" style="min-width:0">
+          <thead><tr><th scope="col">Shortcut</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            <tr><td><kbd>⌘</kbd><kbd>⇧</kbd><kbd>V</kbd></td><td>Open the quick panel from any app <span class="muted">(customizable)</span></td></tr>
+            <tr><td><kbd>⌘</kbd><kbd>⇧</kbd><kbd>S</kbd></td><td>Save what's on the clipboard to Favorites</td></tr>
+            <tr><td><kbd>⌘</kbd><kbd>N</kbd></td><td>New favorite — a note, a link or a snippet</td></tr>
+            <tr><td><kbd>⌘</kbd><kbd>O</kbd></td><td>Save files to Favorites</td></tr>
+            <tr><td><kbd>⌘</kbd><kbd>⇧</kbd><kbd>N</kbd></td><td>New collection</td></tr>
+            <tr><td><kbd>⌘</kbd><kbd>⇧</kbd><kbd>C</kbd></td><td>Copy the selected favorite</td></tr>
+            <tr><td><kbd>⌘</kbd><kbd>F</kbd></td><td>Search</td></tr>
+            <tr><td><kbd>⌘</kbd><kbd>1</kbd> – <kbd>4</kbd></td><td>All favorites · History · Recently deleted · Devices</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Devices -->
+<section class="section" id="devices">
+  <div class="wrap">
+    <div class="split">
+      <div class="reveal">
+        <span class="eyebrow">Devices &amp; sync</span>
+        <h2>Your Mac is the easiest place to start a group.</h2>
+        <p class="lede">Create your sync group on the Mac with a single password, then add your iPhone (or another Mac) in three steps.</p>
+        <ul class="checks">
+          <li><span><b>Password strength meter</b> and a suggestion if you'd like one. You type it once per new device — never again.</span></li>
+          <li><span><b>A matching code</b> on both screens tells you the iPhone found the right Mac. If discovery is blocked, type the Mac's address instead.</span></li>
+          <li><span><b>See every member</b>, whether it is online, and sync on demand.</span></li>
+          <li><span><b>Remove a device</b> and it is removed from the whole group. LocalPocket then suggests changing the password so it can't rejoin.</span></li>
+        </ul>
+      </div>
+      <div class="dev-mock reveal" aria-label="Illustration of the Devices screen on the Mac">
+        <h3 style="font-size:24px">Devices</h3>
+        <div class="dev-row"><div class="badge-ic"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></div><div><b>MacBook Pro</b><small>This Mac · 8 favorites</small></div><span class="pill" style="--c:var(--primary)">Here</span></div>
+        <div class="dev-row"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg></div><div><b>iPhone</b><small>Nearby · up to date</small></div><span class="pill">Online</span><button class="mini-btn" type="button" tabindex="-1">Remove</button></div>
+        <div class="dev-row" style="display:grid;gap:8px">
+          <b>Group password</b>
+          <div class="pw"><span class="dots" aria-label="hidden password">••••••••••••••</span><button class="mini-btn" type="button" tabindex="-1">Show</button><button class="mini-btn" type="button" tabindex="-1">Change…</button></div>
+          <div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="dev-row" style="display:grid;gap:10px">
+          <b>Add a device</b>
+          <ol class="steps">
+            <li><span>1</span>Install LocalPocket on your iPhone, on this Wi-Fi.</li>
+            <li><span>2</span>Open it and tap <b>Find my Mac</b>.</li>
+            <li><span>3</span>Type the group password. That's it.</li>
+          </ol>
+          <small>Not showing up? Enter this Mac's address on the iPhone.</small>
+        </div>
+        <div class="nudge"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg><span>A device was removed. Change the password so it cannot rejoin.</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Privacy on Mac -->
+<section class="section alt">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Clipboard privacy</span>
+      <h2>Reads your clipboard only after you say so.</h2>
+      <p class="lede">Newer versions of macOS ask before an app reads what you copied in other apps. LocalPocket explains what History does first, and only asks macOS when you tap <b>Turn on</b>.</p>
+    </div>
+    <div class="grid c3">
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></div><h3>Skips secrets</h3><p>Passwords and other items that password managers mark as private or temporary are not recorded.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></div><h3>Exclude apps</h3><p>Pick apps whose copies should never land in History — your banking app, a password manager, anything.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></div><h3>Pause any time</h3><p>Turn History off for a while, clear it, or change how long it keeps things. Settings shows macOS's current permission.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Builds -->
+<section class="section anchor" id="builds">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Two ways to install</span>
+      <h2>Mac App Store or direct download.</h2>
+      <p class="lede">Both builds share the same library, sync and design. They differ in one place: what History can do with files you copy in Finder.</p>
+    </div>
+    <div class="grid c2">
+      <div class="card build-card dl-card featured reveal">
+        <span class="pill" style="--c:var(--primary)">Full features</span>
+        <h3>Direct download</h3>
+        <ul>
+          <li>Signed with Developer ID and notarized by Apple.</li>
+          <li>History keeps a live reference to files copied in Finder, so you can star them later and they are saved in full.</li>
+          <li>Downloaded from this website.</li>
+        </ul>
+      </div>
+      <div class="card build-card dl-card reveal">
+        <span class="pill" style="--c:var(--sky)">Sandboxed</span>
+        <h3>Mac App Store</h3>
+        <ul>
+          <li>Runs in Apple's App Sandbox; updates through the App Store.</li>
+          <li>A file copied in Finder is recorded in History by <b>name only</b> — the sandbox can't read it later.</li>
+          <li>To keep such a file, drag it onto LocalPocket or choose it with Save Files <kbd>⌘O</kbd>: it is saved in full.</li>
+        </ul>
+      </div>
+    </div>
+    <p class="sp-top-s"><a href="download.html">Compare the builds and system requirements →</a></p>
+  </div>
+</section>
+
+<!-- Languages -->
+<section class="section alt">
+  <div class="wrap">
+    <div class="split rev">
+      <div class="reveal">
+        <span class="eyebrow">Languages</span>
+        <h2>English, 简体中文, 繁體中文.</h2>
+        <p class="lede">The whole app is translated. Follow your Mac's language, or pick one in Settings without changing the rest of your system.</p>
+        <div class="lang-strip sp-top-s"><span>English</span><span>简体中文</span><span>繁體中文</span></div>
+      </div>
+      <figure class="reveal">
+        <div class="mac-frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/img/mac-zh-hant.png" width="1180" height="740" alt="Mac History screen in Traditional Chinese, with sidebar labels 收藏, 歷史記錄, 最近刪除 and 裝置." loading="lazy" lang="zh-Hant"></div>
+        <figcaption>History in Traditional Chinese.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="cta reveal">
+    <div>
+      <h2>Give your Mac's clipboard a pocket.</h2>
+      <p>Requires macOS 14 Sonoma or later on a Mac with Apple silicon. Pairs with LocalPocket for iPhone.</p>
+      <div class="btn-row sp-top">
+        <a class="btn sun" href="download.html">Get LocalPocket</a>
+        <a class="btn ghost" href="iphone.html">See the iPhone app</a>
+      </div>
+    </div>
+    <img class="cta-icon" src="assets/img/app-icon.png" width="256" height="256" alt="">
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>LocalPocket</a>
+        <p>Clipboard history and favorites for Mac and iPhone, synced over your own network. No account, no cloud.</p>
+      </div>
+      <div><h4>Product</h4><ul><li><a href="features.html">Features</a></li><li><a href="mac.html">Mac</a></li><li><a href="iphone.html">iPhone</a></li><li><a href="download.html">Download</a></li></ul></div>
+      <div><h4>Trust</h4><ul><li><a href="security.html">Privacy &amp; security</a></li><li><a href="security.html#architecture">How it's built</a></li><li><a href="privacy.html">Privacy policy</a></li></ul></div>
+      <div><h4>Help</h4><ul><li><a href="support.html">Support &amp; FAQ</a></li><li><a href="support.html#troubleshooting">Sync troubleshooting</a></li><li><a href="download.html#requirements">System requirements</a></li></ul></div>
+    </div>
+    <div class="foot-base"><span>© 2026 LocalPocket</span><span>Your favorites stay on your devices.</span></div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

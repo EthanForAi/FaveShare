@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Support &amp; FAQ — LocalPocket</title>
+<meta name="description" content="Answers about LocalPocket: getting started, clipboard History, Favorites, sync and devices, the iPhone app, privacy, and troubleshooting when devices can't see each other.">
+<meta property="og:title" content="Support &amp; FAQ — LocalPocket">
+<meta property="og:description" content="Getting started, History, Favorites, sync and troubleshooting for LocalPocket on Mac and iPhone.">
+<meta property="og:image" content="assets/img/mac-favorites.png">
+<meta name="theme-color" content="#5B43E8">
+<link rel="icon" type="image/png" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  .page-hero { overflow-x: clip; }
+  .support-grid { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: clamp(28px, 5vw, 60px); align-items: start; }
+  .toc { position: sticky; top: 92px; display: grid; gap: 4px; }
+  .toc b { font-family: var(--display); font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  .toc a { color: var(--ink); text-decoration: none; font-weight: 600; font-size: 15px; padding: 8px 12px; border-radius: 10px; display: flex; align-items: center; gap: 9px; }
+  .toc a:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+  .toc a .ic { width: 17px; height: 17px; color: var(--primary); }
+  .faq-group { scroll-margin-top: 90px; }
+  .faq details { scroll-margin-top: 90px; }
+  .faq-group > h3 { display: flex; align-items: center; gap: 12px; }
+  .faq-group > h3 .badge-ic { width: 40px; height: 40px; border-radius: 12px; }
+  .faq-group > h3 .badge-ic .ic { width: 20px; height: 20px; }
+  .faq .ans b { color: var(--ink); }
+  .faq .ans code { color: var(--ink); background: var(--surface-2); padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); }
+  .faq-group.trouble { border-radius: var(--r-xl); padding: clamp(18px, 3vw, 28px); background: color-mix(in srgb, var(--tang) 7%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--tang) 22%, var(--line)); }
+  .contact-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; }
+  @media (max-width: 900px) { .support-grid { grid-template-columns: minmax(0, 1fr); } .toc { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); } .toc b { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="index.html" aria-label="LocalPocket home">
+      <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>
+      LocalPocket
+    </a>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="features.html">Features</a>
+      <a href="mac.html">Mac</a>
+      <a href="iphone.html">iPhone</a>
+      <a href="security.html">Privacy &amp; security</a>
+      <a href="support.html" aria-current="page">Support</a>
+    </nav>
+    <div class="head-tools">
+      <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme"><svg class="ic sm sun-i" aria-hidden="true"><use href="#i-sun"/></svg><svg class="ic sm moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      <a class="btn pri sm" href="download.html">Download</a>
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-controls="nav" aria-expanded="false"><svg class="ic sm" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="page-hero">
+  <div class="blob a"></div>
+  <div class="wrap">
+    <span class="eyebrow">Support</span>
+    <h1>How can we help?</h1>
+    <p class="lede">Answers about History, Favorites and keeping your Mac and iPhone in sync — and what to do when they can't see each other.</p>
+    <label class="search-box sp-top" for="faq-search">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+      <span class="visually-hidden">Search the FAQ</span>
+      <input id="faq-search" type="search" placeholder="Search, e.g. “Wi-Fi”, “password”, “video”" autocomplete="off">
+    </label>
+  </div>
+</section>
+
+<section class="section tight" style="padding-top:0">
+  <div class="wrap support-grid">
+    <nav class="toc" aria-label="FAQ topics">
+      <b>Topics</b>
+      <a href="#start"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg>Getting started</a>
+      <a href="#history"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>History</a>
+      <a href="#favorites"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>Favorites</a>
+      <a href="#sync"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg>Sync &amp; devices</a>
+      <a href="#iphone"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>iPhone</a>
+      <a href="#privacy"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>Privacy</a>
+      <a href="#troubleshooting"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>Troubleshooting</a>
+    </nav>
+
+    <div class="faq">
+      <p class="no-hits">No answers match that search. Try fewer words, or browse the topics.</p>
+
+      <div class="faq-group" id="start">
+        <h3><span class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg></span>Getting started</h3>
+        <details id="what-is">
+          <summary>What is LocalPocket?</summary>
+          <div class="ans">
+            <p>LocalPocket keeps the things you copy and the things you want to keep. <b>History</b> lists what you copy on your Mac (and what's on your iPhone clipboard when you open the app). <b>Favorites</b> are the items you star or save: kept in full, organized in collections and synced between your own devices over your own network.</p>
+          </div>
+        </details>
+        <details id="account">
+          <summary>Do I need an account?</summary>
+          <div class="ans">
+            <p>No. There's no sign-up and no LocalPocket server. Your devices form a private <b>sync group</b> protected by a group password you choose once.</p>
+          </div>
+        </details>
+        <details id="first-group">
+          <summary>How do I set up sync between my Mac and iPhone?</summary>
+          <div class="ans">
+            <ol>
+              <li>On the Mac, open <b>Devices</b> and choose <b>Create your sync group</b>. Pick a group password.</li>
+              <li>On the iPhone, open LocalPocket and tap <b>Find my Mac</b>. Pick the Mac whose code matches the code shown on the Mac's Devices screen.</li>
+              <li>Type the group password. When you see <b>You are in</b>, your favorites start syncing.</li>
+            </ol>
+            <p>To add more devices, do the same on each one, from any device already in the group.</p>
+          </div>
+        </details>
+        <details id="languages">
+          <summary>Which languages does LocalPocket support?</summary>
+          <div class="ans">
+            <p>English, Simplified Chinese and Traditional Chinese. By default LocalPocket follows your system language; you can also pick one in Settings. Search works for English and Chinese text.</p>
+          </div>
+        </details>
+        <details id="which-build">
+          <summary>Which Mac version should I install?</summary>
+          <div class="ans">
+            <p>The <b>direct download</b> has every feature. The <b>Mac App Store</b> version runs in Apple's sandbox, so a file copied in Finder is recorded in History by name only — drag it onto LocalPocket or use Add files to save it. Everything else is the same. <a href="download.html#which-mac">Compare the two builds</a>.</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="history">
+        <h3><span class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span>History</h3>
+        <details id="history-sync">
+          <summary>Does my clipboard History sync to my other devices?</summary>
+          <div class="ans">
+            <p>Never. History stays on the device where you copied it. Only items you star or save as Favorites sync.</p>
+          </div>
+        </details>
+        <details id="history-files">
+          <summary>Does copying a big video fill up my disk?</summary>
+          <div class="ans">
+            <p>No. When you copy a file, History keeps a reference to it (its name, type and size), not a copy. A 500 MB video costs nothing extra. If you star it, LocalPocket saves a full copy as a Favorite, so it survives even if you delete the original.</p>
+            <p>Copied images that have no file of their own — screenshots, or pictures copied in a chat app — are kept in a small temporary cache (up to 500 MB, for 7 days) so you can still see and star them.</p>
+          </div>
+        </details>
+        <details id="history-permission">
+          <summary>Why does macOS ask whether LocalPocket may read the clipboard?</summary>
+          <div class="ans">
+            <p>Newer versions of macOS ask before an app reads the clipboard by itself. LocalPocket doesn't read anything until you tap <b>Turn on</b> on the History card; macOS then asks you once. If you chose not to allow it, History shows how to change it in System Settings › Privacy &amp; Security. Favorites and sync work either way.</p>
+          </div>
+        </details>
+        <details id="history-passwords">
+          <summary>Does History record passwords?</summary>
+          <div class="ans">
+            <p>LocalPocket skips items that password managers and other apps mark as concealed or temporary, and you can exclude whole apps in Settings. No detection is perfect, so you can also pause History at any time, or remove a single item.</p>
+          </div>
+        </details>
+        <details id="history-retention">
+          <summary>How long is History kept?</summary>
+          <div class="ans">
+            <p>By default, 30 days or 10,000 items, whichever comes first — you can change both in Settings. Pinned History items are kept until you unpin them. Clearing History never touches your Favorites.</p>
+          </div>
+        </details>
+        <details id="missing-original">
+          <summary>A History item says the original file is missing.</summary>
+          <div class="ans">
+            <p>The file was moved, renamed or deleted after you copied it, so History's reference no longer points anywhere. LocalPocket never creates an empty favorite from it. If you still have the file, drag it onto LocalPocket to save it.</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="favorites">
+        <h3><span class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span>Favorites</h3>
+        <details id="save-favorite">
+          <summary>How do I save something as a Favorite?</summary>
+          <div class="ans">
+            <ul>
+              <li><b>Mac:</b> star it in History, drag files onto the window, use <b>Add files</b> or <b>New</b>, or save the current clipboard with <kbd>⇧⌘S</kbd>.</li>
+              <li><b>iPhone:</b> tap the yellow <b>+</b> to paste, pick photos or files, or write a note or link — or choose LocalPocket in the share sheet of any app.</li>
+            </ul>
+          </div>
+        </details>
+        <details id="already-saved">
+          <summary>What does “Already saved in …” mean?</summary>
+          <div class="ans">
+            <p>You saved a file that's already a Favorite. LocalPocket still creates the new favorite, but stores the bytes only once, and tells you where the other one lives.</p>
+          </div>
+        </details>
+        <details id="deleted">
+          <summary>I deleted a favorite by mistake. Can I get it back?</summary>
+          <div class="ans">
+            <p>Yes. Deleted favorites go to <b>Recently deleted</b> for 30 days, on every device in your group. Restore it on any device and it comes back everywhere, with its collection and tags. After 30 days it's gone for good.</p>
+          </div>
+        </details>
+        <details id="delete-collection">
+          <summary>What happens to favorites when I delete a collection?</summary>
+          <div class="ans">
+            <p>You choose: move them to <b>Unsorted</b>, or delete them too (they go to Recently deleted). LocalPocket never deletes favorites silently along with a collection.</p>
+          </div>
+        </details>
+        <details id="search">
+          <summary>What does search look at?</summary>
+          <div class="ans">
+            <p>Titles, text, file names, tags and notes, in English and Chinese — including short two-character Chinese words. You can combine a search with type filters (Text, Links, Images, Files) and collections.</p>
+          </div>
+        </details>
+        <details id="size-limit">
+          <summary>Is there a limit on how much I can save?</summary>
+          <div class="ans">
+            <p>No library size limit. Each Mac keeps a full copy of every file, so it needs as much free disk as your library uses. iPhones keep the details and thumbnails of everything, and download large files only when needed.</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="sync">
+        <h3><span class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span>Sync &amp; devices</h3>
+        <details id="internet">
+          <summary>Does sync need the internet?</summary>
+          <div class="ans">
+            <p>No. Devices sync directly with each other over your Wi-Fi or Ethernet network. It works on a network with no internet connection at all.</p>
+          </div>
+        </details>
+        <details id="both-online">
+          <summary>Do all my devices need to be on at the same time?</summary>
+          <div class="ans">
+            <p>No. Changes wait and catch up when devices meet. There's no main device: if your Mac syncs with your iPhone, the iPhone can later pass those changes on to another Mac — even with the first Mac switched off.</p>
+          </div>
+        </details>
+        <details id="conflict">
+          <summary>What does “Edited on both devices” mean?</summary>
+          <div class="ans">
+            <p>The same favorite was edited on two devices while they couldn't reach each other. LocalPocket keeps both versions safe and shows them side by side. Choose <b>Keep this one</b>, or <b>Keep both as separate favorites</b>. Your choice applies on every device.</p>
+          </div>
+        </details>
+        <details id="first-merge">
+          <summary>I already had favorites on both devices. Will joining overwrite them?</summary>
+          <div class="ans">
+            <p>No. When a device joins, both libraries are merged and nothing is overwritten. If LocalPocket spots likely duplicates (the same file, or the same title and text), it suggests them so you can decide — it never merges them on its own.</p>
+          </div>
+        </details>
+        <details id="add-device">
+          <summary>How do I add another device?</summary>
+          <div class="ans">
+            <p>Install LocalPocket on it, choose to join a group, and enter the group password while it can reach any device already in your group. On the Mac, <b>Devices › Add a device</b> shows the steps and this Mac's address.</p>
+          </div>
+        </details>
+        <details id="remove-device">
+          <summary>How do I remove a device, and what happens to its data?</summary>
+          <div class="ans">
+            <p>On any device in the group, open <b>Devices</b> and choose <b>Remove</b> next to it. It's removed from the whole group: it stops syncing and can't reconnect. It keeps the favorites it already had — there's no remote erase.</p>
+            <p>LocalPocket then asks you to change the group password, so the removed device can't rejoin with the old one.</p>
+          </div>
+        </details>
+        <details id="forgot-password">
+          <summary>I forgot the group password.</summary>
+          <div class="ans">
+            <p>Set a new one from any device already in the group (in <b>Devices</b>). Devices already in the group stay joined; you only need the new password to add a device.</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="iphone">
+        <h3><span class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg></span>iPhone</h3>
+        <details id="iphone-history">
+          <summary>Why doesn't my iPhone record everything I copy?</summary>
+          <div class="ans">
+            <p>iOS doesn't let apps watch the clipboard in the background. LocalPocket records the clipboard once each time you open the app (iOS may ask “Allow Paste”), and you can tap the <b>Paste</b> button in History any time — that one never asks. Copies made while the app was closed aren't captured. You can turn off the check on open in Settings.</p>
+          </div>
+        </details>
+        <details id="not-on-iphone">
+          <summary>A favorite says “Not on this iPhone yet”.</summary>
+          <div class="ans">
+            <p>Files larger than 20 MB download when you open them, to save space on your phone. Tap <b>Download</b> while your iPhone is on the same Wi-Fi as a device that has the file. Turn on <b>Keep offline</b> to keep it on the iPhone even when space runs low. You can change the 20 MB threshold (5 MB, 20 MB, 100 MB or Always) in Settings.</p>
+          </div>
+        </details>
+        <details id="waiting-wifi">
+          <summary>The iPhone says “Waiting for Wi-Fi”.</summary>
+          <div class="ans">
+            <p>iPhones sync only on Wi-Fi — a personal hotspot counts — and never on mobile data. Your changes are saved on the phone and sync as soon as you're back on the same Wi-Fi as another device in your group.</p>
+          </div>
+        </details>
+        <details id="background">
+          <summary>Does the iPhone sync in the background?</summary>
+          <div class="ans">
+            <p>Mostly while LocalPocket is open. iOS gives apps only short, occasional background time, so LocalPocket finishes what it's doing when you leave and catches up as soon as you open it again — even after the app was force-quit.</p>
+          </div>
+        </details>
+        <details id="share-sheet">
+          <summary>How do I save from other apps, or send a favorite to WeChat, WhatsApp or Mail?</summary>
+          <div class="ans">
+            <p><b>To save:</b> in Safari, Photos, Files, WeChat or any app, tap Share and choose LocalPocket. Pick a collection and tap Save; large videos are fine.</p>
+            <p><b>To send:</b> open a favorite and tap <b>Share</b>, then pick the app. Text, links, images and files go out in full; the receiving app decides what it accepts and you confirm sending there.</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="privacy">
+        <h3><span class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span>Privacy</h3>
+        <details id="data-collected">
+          <summary>What data does LocalPocket collect?</summary>
+          <div class="ans">
+            <p>None. There's no account, no server and no analytics. Your History and Favorites stay on your devices; Favorites go only to devices in your own group. <a href="privacy.html">Read the privacy policy</a>.</p>
+          </div>
+        </details>
+        <details id="encryption">
+          <summary>Is sync encrypted?</summary>
+          <div class="ans">
+            <p>Yes, end to end between your devices. Joining uses a password-authenticated key exchange, so the password never travels over the network; after that, devices authenticate each other with their own keys. <a href="security.html">How sync stays private</a>.</p>
+          </div>
+        </details>
+        <details id="who-sees">
+          <summary>Who can see my favorites?</summary>
+          <div class="ans">
+            <p>Every device in your sync group, and nobody else. In this version all favorites go to every device in the group, so only add devices you own.</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group trouble" id="troubleshooting">
+        <h3><span class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg></span>Troubleshooting</h3>
+        <details id="cant-see">
+          <summary>My devices can't see each other.</summary>
+          <div class="ans">
+            <p>Being on a network with the same name isn't always enough. Check these in order:</p>
+            <ol>
+              <li><b>Same network.</b> Both devices on the same Wi-Fi (or the Mac on Ethernet in the same network). The iPhone must be on Wi-Fi, not mobile data.</li>
+              <li><b>Local Network permission.</b> On iPhone: Settings › Privacy &amp; Security › Local Network › LocalPocket. On Mac: System Settings › Privacy &amp; Security › Local Network. LocalPocket shows a banner if it was denied.</li>
+              <li><b>Guest or hotel Wi-Fi.</b> Many guest networks keep devices apart (“client isolation”). Try your home or office network, or the iPhone's personal hotspot.</li>
+              <li><b>VPN.</b> A VPN on either device can hide the local network. Pause it and try again.</li>
+              <li><b>Discovery blocked.</b> Some routers block Bonjour (multicast). Connect by address instead — see below.</li>
+            </ol>
+          </div>
+        </details>
+        <details id="manual-address">
+          <summary>How do I connect by address instead?</summary>
+          <div class="ans">
+            <p>On the Mac, open <b>Devices</b>; its address is shown there (for example <code>192.168.1.20:47700</code>). On the iPhone, while finding your Mac, choose to enter an address and type it in, then enter the group password as usual.</p>
+          </div>
+        </details>
+        <details id="wrong-password">
+          <summary>“Wrong password” — and now I have to wait.</summary>
+          <div class="ans">
+            <p>To stop guessing, the device you're joining through allows 5 wrong tries, then waits 5 minutes. Each further lockout doubles the wait (10, 20 minutes and so on). The screen shows how many tries are left and how long to wait. Check the password on a device already in the group, or set a new one there.</p>
+          </div>
+        </details>
+        <details id="removed">
+          <summary>My device says it was removed from the group.</summary>
+          <div class="ans">
+            <p>Someone removed it on another device in the group. It keeps the favorites it already has, but stops syncing. To join again, choose <b>Join again</b> and enter the group password — if it was changed after the removal, you'll need the new one.</p>
+          </div>
+        </details>
+        <details id="update-banner">
+          <summary>LocalPocket asks me to update to keep syncing.</summary>
+          <div class="ans">
+            <p>Two of your devices run versions of LocalPocket too far apart to sync. Sync with that device pauses — nothing is lost or rewritten — until you update LocalPocket on the older one.</p>
+          </div>
+        </details>
+        <details id="name-only">
+          <summary>Mac App Store version: “File name only · drag it in to save”.</summary>
+          <div class="ans">
+            <p>The App Store version can't open files copied in Finder after the fact, so History records just the name. To save the file, drag it onto LocalPocket or use <b>Add files</b>. The direct-download version doesn't have this limit.</p>
+          </div>
+        </details>
+        <details id="download-stuck">
+          <summary>A download on the iPhone doesn't finish.</summary>
+          <div class="ans">
+            <p>Large files need a device that has them to be reachable on the same Wi-Fi. If the connection drops, the download resumes where it stopped next time. If your iPhone is low on space, the download pauses rather than leaving a broken file — free up some space and it continues.</p>
+          </div>
+        </details>
+        <details id="slow-sync">
+          <summary>A change hasn't arrived on my other device.</summary>
+          <div class="ans">
+            <ul>
+              <li>Open LocalPocket on the iPhone — it syncs mainly while open.</li>
+              <li>Check the sync status: “Waiting for Wi-Fi” or “Mac away” means the devices can't reach each other right now.</li>
+              <li>Pull down on Favorites (iPhone) or use <b>Sync now</b> in Devices.</li>
+              <li>Still stuck? Work through <a href="#cant-see">My devices can't see each other</a>.</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="card contact-card reveal">
+      <div class="badge-ic tilt" style="--c:var(--primary)"><svg class="ic lg" aria-hidden="true"><use href="#i-help"/></svg></div>
+      <div>
+        <h3>Still need help?</h3>
+        <p>LocalPocket is in final testing. Support channels will be listed here at launch.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="cta reveal">
+    <div>
+      <h2>Ready to give your clipboard a pocket?</h2>
+      <p>Mac (App Store or direct download) and iPhone. One password, no account.</p>
+      <div class="btn-row sp-top">
+        <a class="btn sun" href="download.html">Get LocalPocket</a>
+        <a class="btn ghost" href="security.html">How sync stays private</a>
+      </div>
+    </div>
+    <img class="cta-icon" src="assets/img/app-icon.png" width="256" height="256" alt="">
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>LocalPocket</a>
+        <p>Clipboard history and favorites for Mac and iPhone, synced over your own network. No account, no cloud.</p>
+      </div>
+      <div><h4>Product</h4><ul><li><a href="features.html">Features</a></li><li><a href="mac.html">Mac</a></li><li><a href="iphone.html">iPhone</a></li><li><a href="download.html">Download</a></li></ul></div>
+      <div><h4>Trust</h4><ul><li><a href="security.html">Privacy &amp; security</a></li><li><a href="security.html#architecture">How it's built</a></li><li><a href="privacy.html">Privacy policy</a></li></ul></div>
+      <div><h4>Help</h4><ul><li><a href="support.html">Support &amp; FAQ</a></li><li><a href="support.html#troubleshooting">Sync troubleshooting</a></li><li><a href="download.html#requirements">System requirements</a></li></ul></div>
+    </div>
+    <div class="foot-base"><span>© 2026 LocalPocket</span><span>Your favorites stay on your devices.</span></div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>

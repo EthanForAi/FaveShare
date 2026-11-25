@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LocalPocket — Clipboard history and favorites that sync over your own Wi-Fi</title>
+<meta name="description" content="LocalPocket keeps what you copy and what you want to keep. Clipboard history on your Mac, durable favorites on Mac and iPhone, synced device to device over your own Wi-Fi. No account, no cloud.">
+<meta property="og:title" content="LocalPocket — your pocket for everything you copy">
+<meta property="og:description" content="Clipboard history and favorites for Mac and iPhone, synced over your own Wi-Fi. No account. No cloud.">
+<meta property="og:image" content="assets/img/mac-favorites.png">
+<meta name="theme-color" content="#5B43E8">
+<link rel="icon" type="image/png" href="assets/img/favicon.png">
+<link rel="apple-touch-icon" href="assets/img/app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="index.html" aria-label="LocalPocket home">
+      <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>
+      LocalPocket
+    </a>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="features.html">Features</a>
+      <a href="mac.html">Mac</a>
+      <a href="iphone.html">iPhone</a>
+      <a href="security.html">Privacy &amp; security</a>
+      <a href="support.html">Support</a>
+    </nav>
+    <div class="head-tools">
+      <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme"><svg class="ic sm sun-i" aria-hidden="true"><use href="#i-sun"/></svg><svg class="ic sm moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      <a class="btn pri sm" href="download.html">Download</a>
+      <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-controls="nav" aria-expanded="false"><svg class="ic sm" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <div class="blob a"></div><div class="blob b"></div>
+  <div class="wrap">
+    <div class="hero-copy">
+      <span class="pill" style="--c:var(--sun)">For Mac and iPhone</span>
+      <h1 style="margin-top:18px">Everything you copy. <span class="hl">Kept</span> where you can find it.</h1>
+      <p class="lede">LocalPocket remembers what you copy on your Mac, keeps the things you star for good, and puts your favorites on your iPhone too — straight over your own Wi-Fi. No account. No cloud. Nobody in the middle.</p>
+      <div class="btn-row">
+        <a class="btn pri" href="download.html"><svg class="ic sm" aria-hidden="true"><use href="#i-apple"/></svg>Get LocalPocket</a>
+        <a class="btn ghost" href="#demo">Try it right here <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </div>
+      <div class="hero-meta">
+        <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>No sign-up</span>
+        <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works without internet</span>
+        <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>End-to-end encrypted sync</span>
+        <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>English · 简体中文 · 繁體中文</span>
+      </div>
+    </div>
+
+    <!-- Live demo: a Mac and an iPhone in one sync group -->
+    <div class="demo" id="demo" aria-label="Interactive demo of LocalPocket sync">
+      <div class="demo-top">
+        <h3>See it work <span class="tag">Interactive</span></h3>
+        <div class="demo-actions">
+          <button class="chipbtn" type="button" data-act="copy"><svg class="ic sm" aria-hidden="true"><use href="#i-copy"/></svg>Copy on the Mac</button>
+          <button class="chipbtn" type="button" data-act="star"><svg class="ic sm" aria-hidden="true"><use href="#i-star"/></svg>Star it</button>
+          <button class="chipbtn" type="button" data-act="note"><svg class="ic sm" aria-hidden="true"><use href="#i-phone"/></svg>Save on the iPhone</button>
+          <button class="chipbtn" type="button" data-act="video"><svg class="ic sm" aria-hidden="true"><use href="#i-video"/></svg>Save a 486 MB video</button>
+          <button class="chipbtn" type="button" data-act="wifi"><svg class="ic sm" aria-hidden="true"><use href="#i-wifioff"/></svg><span>iPhone leaves Wi-Fi</span></button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="d-mac" aria-label="Mac app">
+          <div class="d-bar">
+            <div class="lights"><i></i><i></i><i></i></div>
+            <b>LocalPocket</b>
+            <span class="pill" data-mac-pill>iPhone nearby</span>
+          </div>
+          <div class="d-body">
+            <div class="d-side" aria-hidden="true">
+              <small>Favorites</small>
+              <span class="on"><span class="dot" style="--c:var(--sun)"></span>All</span>
+              <span><span class="dot" style="--c:var(--coral)"></span>Sales kit</span>
+              <span><span class="dot" style="--c:var(--mint)"></span>Quick replies</span>
+              <span><span class="dot" style="--c:var(--grape)"></span>Snippets</span>
+              <small>Only on this Mac</small>
+              <span><svg class="ic sm" style="color:var(--sky)"><use href="#i-clock"/></svg>History</span>
+              <span><svg class="ic sm" style="color:var(--coral)"><use href="#i-trash"/></svg>Recently deleted</span>
+            </div>
+            <div class="d-list" data-mac-list aria-live="polite">
+              <div class="row"><div class="tile" style="--c:var(--tang)"><svg class="ic"><use href="#i-file"/></svg></div><div class="txt"><b>Price list 2026 Q4.pdf</b><small>PDF · 6 pages · 2.4 MB</small></div><span class="st"><svg class="ic sm"><use href="#i-check"/></svg>Synced</span></div>
+              <div class="row"><div class="tile" style="--c:var(--sky)"><svg class="ic"><use href="#i-text"/></svg></div><div class="txt"><b>Company intro, short</b><small>Northwind Studio designs and builds custom furniture…</small></div><span class="st"><svg class="ic sm"><use href="#i-check"/></svg>Synced</span></div>
+              <div class="row"><div class="tile" style="--c:var(--primary)"><svg class="ic"><use href="#i-link"/></svg></div><div class="txt"><b>Booking page</b><small>https://northwind.example/book</small></div><span class="st"><svg class="ic sm"><use href="#i-check"/></svg>Synced</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wire" aria-hidden="true">
+          <span class="wire-chip">Same Wi-Fi</span>
+          <div class="wire-line"><span class="pkt"></span></div>
+          <p class="wire-note">Encrypted, device to device</p>
+        </div>
+
+        <div class="d-phone" aria-label="iPhone app">
+          <div class="d-screen">
+            <div class="d-notch"></div>
+            <div class="d-ph-head"><h4>Favorites</h4><span class="pill" data-phone-pill>Synced</span></div>
+            <div class="d-ph-list" data-phone-list aria-live="polite">
+              <div class="row"><div class="tile" style="--c:var(--tang)"><svg class="ic"><use href="#i-file"/></svg></div><div class="txt"><b>Price list 2026 Q4.pdf</b><small>PDF · 2.4 MB</small></div><span class="st"><svg class="ic sm"><use href="#i-check"/></svg></span></div>
+              <div class="row"><div class="tile" style="--c:var(--sky)"><svg class="ic"><use href="#i-text"/></svg></div><div class="txt"><b>Company intro, short</b><small>Northwind Studio designs…</small></div><span class="st"><svg class="ic sm"><use href="#i-check"/></svg></span></div>
+              <div class="row"><div class="tile" style="--c:var(--primary)"><svg class="ic"><use href="#i-link"/></svg></div><div class="txt"><b>Booking page</b><small>northwind.example/book</small></div><span class="st"><svg class="ic sm"><use href="#i-check"/></svg></span></div>
+            </div>
+            <button class="d-fab" type="button" data-act="note" aria-label="Save on the iPhone"><svg class="ic"><use href="#i-x" transform="rotate(45 12 12)"/></svg></button>
+            <div class="d-tabs" aria-hidden="true"><span class="on">Favorites</span><span>History</span><span>Devices</span><span>Settings</span></div>
+          </div>
+        </div>
+      </div>
+      <p class="demo-log" role="status">Tap the buttons above. What you do on one device travels to the other.</p>
+      <div class="demo-foot">
+        <span><b>History</b> stays on the device it was copied on.</span>
+        <span><b>Favorites</b> sync to every device in your group.</span>
+        <span><b>Offline?</b> Changes wait and catch up.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- The core rule -->
+<section class="section tight">
+  <div class="wrap">
+    <p class="big-rule reveal">Copying is <em>temporary</em>. Starring is <mark>forever</mark>. And only what you star ever leaves your device — over your own network, to your own devices.</p>
+  </div>
+</section>
+
+<!-- Three pillars -->
+<section class="section alt" id="pillars">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Three things, done well</span>
+      <h2>History. Favorites. Sync.</h2>
+      <p class="lede">LocalPocket separates the stream of things you copy from the small library of things you actually want to keep — and treats them very differently.</p>
+    </div>
+    <div class="grid c3">
+      <article class="card pillar lift reveal" style="--c:var(--sky)">
+        <div class="badge-ic tilt"><svg class="ic lg" aria-hidden="true"><use href="#i-clock"/></svg></div>
+        <h3>Clipboard History</h3>
+        <span class="rule"><svg class="ic sm" aria-hidden="true"><use href="#i-lock"/></svg>Never leaves the device</span>
+        <ul>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Every text, link, image and file you copy on the Mac</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Files kept as references — a 500 MB video costs 0 bytes</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Skips passwords and apps you exclude</li>
+        </ul>
+        <a class="more" href="features.html#history">How History works <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </article>
+      <article class="card pillar lift reveal" style="--c:var(--tang)">
+        <div class="badge-ic tilt" style="--c:var(--sun)"><svg class="ic lg" aria-hidden="true" style="color:var(--tang)"><use href="#i-star"/></svg></div>
+        <h3>Favorites</h3>
+        <span class="rule"><svg class="ic sm" aria-hidden="true"><use href="#i-check"/></svg>Kept in full, for good</span>
+        <ul>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Survive deleting the original file</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Collections, tags, notes, pins</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Fast search in English and Chinese</li>
+        </ul>
+        <a class="more" href="features.html#favorites">All about Favorites <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </article>
+      <article class="card pillar lift reveal" style="--c:var(--mint)">
+        <div class="badge-ic tilt"><svg class="ic lg" aria-hidden="true"><use href="#i-wifi"/></svg></div>
+        <h3>LAN sync</h3>
+        <span class="rule"><svg class="ic sm" aria-hidden="true"><use href="#i-shield"/></svg>Your network, your devices</span>
+        <ul>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Device to device, end-to-end encrypted</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>One group password — no account</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works with no internet at all</li>
+        </ul>
+        <a class="more" href="security.html">How sync stays private <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- Mac -->
+<section class="section">
+  <div class="wrap">
+    <div class="split">
+      <div class="reveal">
+        <span class="eyebrow">LocalPocket for Mac</span>
+        <h2>Your clipboard, with a memory.</h2>
+        <p class="lede">A three-column library for everything you keep, a History of everything you copied, and a quick panel that is always one shortcut away.</p>
+        <ul class="checks">
+          <li><span><b>Quick panel</b> — press <span class="kbd-row"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>V</kbd></span>, type, Enter. It is on your clipboard.</span></li>
+          <li><span><b>Drag out</b> any favorite into Mail, Slack or a chat window, with its original file name.</span></li>
+          <li><span><b>Menu bar</b> and start at login, so History and sync run quietly in the background.</span></li>
+        </ul>
+        <div class="btn-row sp-top"><a class="btn ghost" href="mac.html">Explore the Mac app <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+      </div>
+      <figure class="shot reveal">
+        <div class="mac-frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/img/mac-favorites.png" width="1180" height="740" alt="LocalPocket on the Mac: a sidebar with collections, a list of favorites marked Synced, and a detail panel showing a conflict card with both versions of a reply." loading="lazy"></div>
+      </figure>
+    </div>
+
+    <div class="split rev">
+      <div class="reveal">
+        <span class="eyebrow">LocalPocket for iPhone</span>
+        <h2>Your favorites, in your pocket.</h2>
+        <p class="lede">Everything you saved on the Mac is on your iPhone too — searchable, shareable, and ready when you are offline.</p>
+        <ul class="checks">
+          <li><span><b>Share to LocalPocket</b> from Safari, Photos, Files, WeChat or any app.</span></li>
+          <li><span><b>Share out</b> to WhatsApp, Telegram, WeChat or Mail in two taps.</span></li>
+          <li><span><b>Big files on demand</b> — over 20 MB downloads only when you open it, or mark it <i>Keep offline</i>.</span></li>
+        </ul>
+        <div class="btn-row sp-top"><a class="btn ghost" href="iphone.html">Explore the iPhone app <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
+      </div>
+      <div class="phones reveal">
+        <div class="phone-frame sm"><img src="assets/img/iphone-favorites.png" width="644" height="1400" alt="iPhone Favorites tab with search, collection chips and a list of favorites." loading="lazy"></div>
+        <div class="phone-frame sm"><img src="assets/img/iphone-detail-video.png" width="644" height="1400" alt="iPhone detail of a 509.6 MB video: Not on this iPhone yet, with a Download button and a Keep offline switch." loading="lazy"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- How it flows -->
+<section class="section alt">
+  <div class="wrap">
+    <div class="section-head center">
+      <span class="eyebrow">How it flows</span>
+      <h2>From a quick copy to a library you trust.</h2>
+    </div>
+    <ol class="flow">
+      <li class="reveal"><h4>Copy anything</h4><p>Text, links, code, screenshots, files. On the Mac it lands in History automatically.</p></li>
+      <li class="reveal"><h4>Star what matters</h4><p>One click makes it a Favorite: the full content is stored, independent of the original.</p></li>
+      <li class="reveal"><h4>It syncs itself</h4><p>Every device in your group gets it over Wi-Fi or Ethernet, verified byte for byte.</p></li>
+      <li class="reveal"><h4>Reuse in a second</h4><p>Copy, paste, drag or share it — from the quick panel on the Mac or the share sheet on the iPhone.</p></li>
+    </ol>
+  </div>
+</section>
+
+<!-- Trust stats -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Built to not lose things</span>
+      <h2>A sync engine tested a million different ways.</h2>
+      <p class="lede">LocalPocket's core is written once in Rust and shared by both apps. Before release it is run through a deterministic simulator of devices going offline, editing at the same time and crashing mid-transfer.</p>
+    </div>
+    <div class="stats">
+      <div class="stat reveal"><b>1,089,233</b><span>random sync steps simulated — zero divergence, zero lost records</span></div>
+      <div class="stat reveal"><b>SHA-256</b><span>every transferred file verified before it counts as saved</span></div>
+      <div class="stat reveal"><b>≤ 39 ms</b><span>search across 100,000 favorites in internal tests</span></div>
+      <div class="stat reveal"><b>~0.2 s</b><span>typical note delivery between Mac and iPhone on a LAN</span></div>
+    </div>
+    <p class="muted sp-top-s" style="font-size:14px">Figures from pre-release testing on Apple-silicon Macs and the iPhone simulator. Your network and devices will vary.</p>
+  </div>
+</section>
+
+<!-- Comparison -->
+<section class="section alt">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Why LocalPocket</span>
+      <h2>Not just another clipboard manager.</h2>
+      <p class="lede">Most tools do one of these things. LocalPocket turns what you choose to keep into a durable, replicated, cloud-free personal library.</p>
+    </div>
+    <div class="table-wrap reveal">
+      <table>
+        <thead><tr><th scope="col">Capability</th><th scope="col">Clipboard tools</th><th scope="col">LAN file transfer</th><th scope="col">Cloud notes &amp; favorites</th><th scope="col" class="us">LocalPocket</th></tr></thead>
+        <tbody>
+          <tr><td>Clipboard history</td><td class="y">Usually</td><td class="n">Usually not</td><td class="n">Usually not</td><td class="y us">Yes</td></tr>
+          <tr><td>Durable favorites, kept after the source is deleted</td><td class="p">Some</td><td class="n">Not core</td><td class="y">Yes</td><td class="y us">Yes</td></tr>
+          <tr><td>Favorites sync automatically</td><td class="p">Some</td><td class="n">Usually not</td><td class="y">Yes</td><td class="y us">Yes</td></tr>
+          <tr><td>No account or cloud needed</td><td class="p">Some</td><td class="y">Usually</td><td class="n">Usually not</td><td class="y us">Yes</td></tr>
+          <tr><td>Syncs with no internet connection</td><td class="p">Some</td><td class="y">Yes</td><td class="p">Varies</td><td class="y us">Yes</td></tr>
+          <tr><td>Quick forwarding to chat and mail</td><td class="p">Some</td><td class="p">Some</td><td class="p">Some</td><td class="y us">Core</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted sp-top-s" style="font-size:14px">A comparison of product categories, not of specific products.</p>
+  </div>
+</section>
+
+<!-- Who it's for -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Made for the things you send every day</span>
+      <h2>Who uses a pocket like this?</h2>
+    </div>
+    <div class="grid c4">
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg></div><h3>Sales &amp; operations</h3><p>Company intros, price lists, product photos and demo videos — on the Mac and in your pocket at the client's.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-text"/></svg></div><h3>Support teams</h3><p>Reusable replies in a Quick replies collection. <kbd>⌘⇧V</kbd>, type two letters, Enter.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></div><h3>Developers</h3><p>Commands, snippets and config you copy a hundred times — searchable, pinned, never lost to a reboot.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></div><h3>Educators &amp; consultants</h3><p>Course descriptions, forms and package details in English and Chinese, always the current version.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="wrap">
+  <div class="cta reveal">
+    <div>
+      <h2>Give your clipboard a pocket.</h2>
+      <p>LocalPocket for Mac (App Store and direct download) and iPhone. Set up a sync group in under a minute — just one password.</p>
+      <div class="btn-row sp-top">
+        <a class="btn sun" href="download.html">Get LocalPocket</a>
+        <a class="btn ghost" href="features.html">See every feature</a>
+      </div>
+    </div>
+    <img class="cta-icon" src="assets/img/app-icon.png" width="256" height="256" alt="">
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>LocalPocket</a>
+        <p>Clipboard history and favorites for Mac and iPhone, synced over your own network. No account, no cloud.</p>
+      </div>
+      <div><h4>Product</h4><ul><li><a href="features.html">Features</a></li><li><a href="mac.html">Mac</a></li><li><a href="iphone.html">iPhone</a></li><li><a href="download.html">Download</a></li></ul></div>
+      <div><h4>Trust</h4><ul><li><a href="security.html">Privacy &amp; security</a></li><li><a href="security.html#architecture">How it's built</a></li><li><a href="privacy.html">Privacy policy</a></li></ul></div>
+      <div><h4>Help</h4><ul><li><a href="support.html">Support &amp; FAQ</a></li><li><a href="support.html#troubleshooting">Sync troubleshooting</a></li><li><a href="download.html#requirements">System requirements</a></li></ul></div>
+    </div>
+    <div class="foot-base"><span>© 2026 LocalPocket</span><span>Your favorites stay on your devices.</span></div>
+  </div>
+</footer>
+<script src="assets/site.js"></script>
+</body>
+</html>
