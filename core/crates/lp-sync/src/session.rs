@@ -1,0 +1,1355 @@
+//! One sync session with an authenticated peer (architecture §6.3, §7.1).
+//!
+//! [`run_session`] drives the whole conversation over a frame channel:
+//!
+//! 1. `Hello` both ways, version negotiation (TC41).
+//! 2. `Members` both ways: verified entries are appended; if this device was removed the
+//!    session ends with [`EndReason::RemovedFromGroup`].
+//! 3. `GroupConfig` both ways (newest password epoch wins).
+//! 4. If the peer is no longer a member: `Bye` and [`CoreError::NotMember`].
+//! 5. `SyncState` both ways. If either side needs a full reconciliation (stale member or
+//!    lost cursor, TC43), both send their `Index` and request what they lack.
+//! 6. Records stream both ways from the peer cursor, in batches, each acked; the cursor
+//!    advances only on ack. Incoming records are merged ([`crate::merge`]) and stored.
+//! 7. Files: this device asks for the assets it wants (`AssetWant` with resume offset) and
+//!    serves the peer's requests with a sliding window. Records always go before chunks.
+//! 8. The session stays open, waking on local changes (sent after `batch_delay`), until
+//!    `Bye`, cancellation or channel close. In [`SessionMode::UntilIdle`] it ends by itself
+//!    once both sides are idle.
+//!
+//! Everything needed to resume lives in the stores (cursors, partial files), so a session
+//! can be cut at any point and the next one carries on (TC25).
+
+use crate::cancel::CancelToken;
+use crate::claims::{Claim, DownloadClaims};
+use crate::delivery::is_stale;
+use crate::merge::{
+    collection_max_hlc, conflicts_of, favorite_max_hlc, merge_collection, merge_favorite, purge_favorite,
+    validate_collection, validate_favorite,
+};
+use crate::protocol::{decode, negotiate, Decoded, Hello, IndexEntry, Message, CAPABILITIES};
+use lp_model::bytes::to_cbor;
+use lp_model::{
+    AssetHash, AssetPresence, AssetStore, CoreError, CoreEvent, DeviceId, EventSink, FrameReceiver, FrameSender,
+    GroupAuthority, MemberEntry, PeerCursor, RecordId, RecordKind, Result, SyncRecord, SyncStore, CHUNK_BYTES,
+    MAX_FRAME_BYTES, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION,
+};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::{mpsc, Notify};
+use tokio::time::Instant;
+
+/// How long a session lives.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SessionMode {
+    /// Stay connected and keep syncing until `Bye`, cancellation or channel close.
+    Persistent,
+    /// End with `Bye` as soon as both sides are idle (nothing to send, ack, request or
+    /// download). For background windows, the CLI and the simulator.
+    UntilIdle,
+}
+
+/// Tunables. The defaults follow the architecture.
+#[derive(Clone, Debug)]
+pub struct SessionConfig {
+    /// Maximum records per `Records` frame (halved automatically if a frame gets too big).
+    pub batch_size: usize,
+    /// Delay after a local change before sending, so a burst becomes one batch.
+    pub batch_delay: Duration,
+    /// Record batches sent but not yet acked.
+    pub max_inflight_batches: usize,
+    /// File chunks sent but not yet acked (sliding window).
+    pub chunk_window: usize,
+    /// Bytes per file chunk.
+    pub chunk_bytes: usize,
+    /// Send a `Ping` after this long without sending anything.
+    pub idle_ping: Duration,
+    /// End with `CoreError::Timeout` after this long without receiving anything.
+    pub idle_timeout: Option<Duration>,
+    pub mode: SessionMode,
+    /// Protocol range announced in `Hello`.
+    pub proto_min: u32,
+    pub proto_max: u32,
+    /// Run store calls on tokio's blocking pool (`spawn_blocking`). Turn off for in-memory
+    /// stores in deterministic tests.
+    pub offload_blocking: bool,
+    /// Download assets this device wants from the peer.
+    pub download_assets: bool,
+    /// Serve the peer's asset requests.
+    pub serve_assets: bool,
+    /// Free-space headroom required before a download, in percent of the file size.
+    pub free_space_headroom_pct: u64,
+}
+
+impl Default for SessionConfig {
+    fn default() -> Self {
+        SessionConfig {
+            batch_size: 200,
+            batch_delay: Duration::from_millis(300),
+            max_inflight_batches: 4,
+            chunk_window: 8,
+            chunk_bytes: CHUNK_BYTES,
+            idle_ping: Duration::from_secs(20),
+            idle_timeout: Some(Duration::from_secs(75)),
+            mode: SessionMode::Persistent,
+            proto_min: MIN_PROTOCOL_VERSION,
+            proto_max: PROTOCOL_VERSION,
+            offload_blocking: true,
+            download_assets: true,
+            serve_assets: true,
+            free_space_headroom_pct: 10,
+        }
+    }
+}
+
+/// Everything a session needs. The peer must already be authenticated by the caller.
+#[derive(Clone)]
+pub struct SessionCtx {
+    pub store: Arc<dyn SyncStore>,
+    pub assets: Arc<dyn AssetStore>,
+    pub authority: Arc<dyn GroupAuthority>,
+    /// The authenticated peer.
+    pub peer: DeviceId,
+    pub events: Arc<dyn EventSink>,
+    /// Notify (`notify_one`) after a local change to the library.
+    pub local_changes: Arc<Notify>,
+    /// Notify (`notify_one`) when the set of wanted assets changed (e.g. the user opened a file).
+    /// Also clears this session's "unavailable / failed / paused" memory.
+    pub asset_requests: Arc<Notify>,
+    pub cancel: CancelToken,
+    /// Downloads in progress on this device. Share one instance between all sessions of a
+    /// device so two sessions never download the same file at once.
+    pub downloads: DownloadClaims,
+    pub config: SessionConfig,
+}
+
+/// Why a session ended without an error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum EndReason {
+    /// The peer sent `Bye`.
+    PeerBye,
+    /// The local side cancelled (a `Bye` was sent).
+    Cancelled,
+    /// [`SessionMode::UntilIdle`] and both sides were idle (a `Bye` was sent).
+    Idle,
+    /// The channel closed.
+    #[default]
+    ChannelClosed,
+    /// This device was removed from the group (a `RemovedFromGroup` event was emitted).
+    RemovedFromGroup,
+}
+
+/// What happened in a session.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SessionOutcome {
+    pub reason: EndReason,
+    /// Negotiated protocol version (0 if negotiation did not finish).
+    pub version: u32,
+    pub records_sent: u64,
+    pub records_received: u64,
+    /// Incoming records that changed the local store.
+    pub records_changed: u64,
+    /// A full reconciliation ran in this session.
+    pub full_reconcile: bool,
+    /// Favorites turned into tombstones because the peer had collected them (TC43).
+    pub purged_by_reconcile: u64,
+    pub assets_received: Vec<AssetHash>,
+    pub assets_sent: Vec<AssetHash>,
+    /// Downloads that failed verification twice.
+    pub assets_failed: Vec<AssetHash>,
+    /// Downloads paused for lack of space, with the bytes needed.
+    pub assets_paused: Vec<(AssetHash, u64)>,
+    /// Assets the peer did not have.
+    pub assets_unavailable: Vec<AssetHash>,
+    pub bytes_received: u64,
+    pub bytes_sent: u64,
+}
+
+/// Run a sync session over a frame channel until it ends. See the module docs.
+pub async fn run_session<S: FrameSender, R: FrameReceiver>(tx: S, rx: R, ctx: SessionCtx) -> Result<SessionOutcome> {
+    let window = ctx.config.chunk_window.max(1);
+    let (ctrl_tx, ctrl_rx) = mpsc::unbounded_channel();
+    let (bulk_tx, bulk_rx) = mpsc::channel(window + 2);
+    let (in_tx, in_rx) = mpsc::channel(256);
+    let mut engine = Engine::new(ctx, ctrl_tx, bulk_tx, in_rx);
+    let main = async move {
+        let r = engine.run().await;
+        drop(engine);
+        r
+    };
+    let writer = writer_loop(tx, ctrl_rx, bulk_rx);
+    let reader = reader_loop(rx, in_tx);
+    tokio::pin!(reader);
+    let joined = async { tokio::join!(main, writer) };
+    tokio::select! {
+        biased;
+        (m, w) = joined => {
+            if let Err(e) = &w {
+                tracing::debug!(error = %e, "sync writer ended with error");
+            }
+            m
+        }
+        _ = &mut reader => Err(CoreError::Closed),
+    }
+}
+
+/// Sends frames, control frames first. Ends when the engine drops its control sender.
+async fn writer_loop<S: FrameSender>(
+    mut tx: S,
+    mut ctrl: mpsc::UnboundedReceiver<Vec<u8>>,
+    mut bulk: mpsc::Receiver<Vec<u8>>,
+) -> Result<()> {
+    loop {
+        let frame = tokio::select! {
+            biased;
+            f = ctrl.recv() => match f {
+                Some(f) => f,
+                None => return Ok(()),
+            },
+            Some(f) = bulk.recv() => f,
+        };
+        tx.send(frame).await?;
+    }
+}
+
+enum Incoming {
+    Msg(Message),
+    Closed,
+    Err(CoreError),
+}
+
+/// Reads and decodes frames. Never completes (parks after the channel ends).
+async fn reader_loop<R: FrameReceiver>(mut rx: R, tx: mpsc::Sender<Incoming>) {
+    loop {
+        let item = match rx.recv().await {
+            Ok(Some(f)) => match decode(&f) {
+                Ok(Decoded::Msg { msg, .. }) => Incoming::Msg(msg),
+                Ok(Decoded::Unknown { type_name, .. }) => {
+                    tracing::debug!(%type_name, "ignoring unknown sync message");
+                    continue;
+                }
+                Err(e) => Incoming::Err(e),
+            },
+            Ok(None) | Err(CoreError::Closed) => Incoming::Closed,
+            Err(e) => Incoming::Err(e),
+        };
+        let terminal = !matches!(item, Incoming::Msg(_));
+        if tx.send(item).await.is_err() || terminal {
+            break;
+        }
+    }
+    std::future::pending::<()>().await
+}
+
+enum Wake {
+    Cancel,
+    Local,
+    AssetReq,
+    ClaimReleased,
+    Flush,
+    Ping,
+    Timeout,
+    Closed,
+    In(Option<Incoming>),
+}
+
+#[derive(Clone)]
+struct Download {
+    hash: AssetHash,
+    size: u64,
+    have: u64,
+    chunks: u64,
+    _claim: Arc<Claim>,
+}
+
+#[derive(Clone, Debug)]
+struct Serve {
+    hash: AssetHash,
+    size: u64,
+    next: u64,
+    acked: u64,
+    done_sent: bool,
+    chunks: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Excl {
+    Unavailable,
+    Failed,
+    Paused,
+}
+
+const MAX_RECORDS_PER_FRAME: usize = 50_000;
+const MAX_INDEX_ENTRIES: usize = 10_000_000;
+const INDEX_ENTRIES_PER_FRAME: usize = 8_192;
+const IDS_PER_REQUEST: usize = 4_096;
+const FRAME_MARGIN: usize = 4_096;
+
+fn fingerprint(r: &SyncRecord) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+    let b = to_cbor(r).ok()?;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    b.hash(&mut h);
+    Some(h.finish())
+}
+
+async fn sleep_until_opt(t: Option<Instant>) {
+    match t {
+        Some(t) => tokio::time::sleep_until(t).await,
+        None => std::future::pending().await,
+    }
+}
+
+struct Engine {
+    ctx: SessionCtx,
+    local: DeviceId,
+    version: u32,
+    ctrl: mpsc::UnboundedSender<Vec<u8>>,
+    bulk: mpsc::Sender<Vec<u8>>,
+    inbox: mpsc::Receiver<Incoming>,
+    out: SessionOutcome,
+    cursor: PeerCursor,
+    // outgoing records
+    acked: u64,
+    sent_upto: u64,
+    seen_updated: bool,
+    inflight: usize,
+    send_wanted: bool,
+    initial_sent: bool,
+    flush_at: Option<Instant>,
+    /// Fingerprint of the last version of each record the peer sent us (echo suppression).
+    peer_known: BTreeMap<RecordId, u64>,
+    // incoming records
+    peer_caught_up: bool,
+    // full reconciliation
+    full: bool,
+    peer_index: Vec<IndexEntry>,
+    index_done: bool,
+    outstanding_requests: usize,
+    full_cleared: bool,
+    // idle detection
+    idle_sent: bool,
+    peer_idle: bool,
+    // downloads
+    dl: Option<Download>,
+    excluded: BTreeMap<AssetHash, Excl>,
+    retried: BTreeSet<AssetHash>,
+    assets_dirty: bool,
+    downloads_idle: bool,
+    claims_generation: u64,
+    // uploads
+    serve: Option<Serve>,
+    serve_queue: VecDeque<(AssetHash, u64)>,
+    // timers
+    last_sent: Instant,
+    last_recv: Instant,
+}
+
+impl Engine {
+    fn new(
+        ctx: SessionCtx,
+        ctrl: mpsc::UnboundedSender<Vec<u8>>,
+        bulk: mpsc::Sender<Vec<u8>>,
+        inbox: mpsc::Receiver<Incoming>,
+    ) -> Self {
+        let local = ctx.store.local_device();
+        let now = Instant::now();
+        Engine {
+            version: ctx.config.proto_max,
+            ctx,
+            local,
+            ctrl,
+            bulk,
+            inbox,
+            out: SessionOutcome::default(),
+            cursor: PeerCursor::default(),
+            acked: 0,
+            sent_upto: 0,
+            seen_updated: false,
+            inflight: 0,
+            send_wanted: true,
+            initial_sent: false,
+            flush_at: None,
+            peer_known: BTreeMap::new(),
+            peer_caught_up: false,
+            full: false,
+            peer_index: Vec::new(),
+            index_done: false,
+            outstanding_requests: 0,
+            full_cleared: false,
+            idle_sent: false,
+            peer_idle: false,
+            dl: None,
+            excluded: BTreeMap::new(),
+            retried: BTreeSet::new(),
+            assets_dirty: true,
+            downloads_idle: false,
+            claims_generation: 0,
+            serve: None,
+            serve_queue: VecDeque::new(),
+            last_sent: now,
+            last_recv: now,
+        }
+    }
+
+    // ---------- plumbing ----------
+
+    fn emit(&self, e: CoreEvent) {
+        self.ctx.events.emit(e);
+    }
+
+    fn send(&mut self, m: &Message) -> Result<()> {
+        let f = m.encode(self.version)?;
+        self.ctrl.send(f).map_err(|_| CoreError::Closed)?;
+        self.last_sent = Instant::now();
+        Ok(())
+    }
+
+    fn send_frame(&mut self, f: Vec<u8>) -> Result<()> {
+        self.ctrl.send(f).map_err(|_| CoreError::Closed)?;
+        self.last_sent = Instant::now();
+        Ok(())
+    }
+
+    async fn send_bulk(&mut self, m: &Message) -> Result<()> {
+        let f = m.encode(self.version)?;
+        self.bulk.send(f).await.map_err(|_| CoreError::Closed)?;
+        self.last_sent = Instant::now();
+        Ok(())
+    }
+
+    async fn st<T, F>(&self, f: F) -> Result<T>
+    where
+        T: Send + 'static,
+        F: FnOnce(&dyn SyncStore) -> Result<T> + Send + 'static,
+    {
+        let s = self.ctx.store.clone();
+        if self.ctx.config.offload_blocking {
+            tokio::task::spawn_blocking(move || f(s.as_ref()))
+                .await
+                .map_err(|e| CoreError::Io(format!("blocking task failed: {e}")))?
+        } else {
+            f(s.as_ref())
+        }
+    }
+
+    async fn at<T, F>(&self, f: F) -> Result<T>
+    where
+        T: Send + 'static,
+        F: FnOnce(&dyn AssetStore) -> Result<T> + Send + 'static,
+    {
+        let a = self.ctx.assets.clone();
+        if self.ctx.config.offload_blocking {
+            tokio::task::spawn_blocking(move || f(a.as_ref()))
+                .await
+                .map_err(|e| CoreError::Io(format!("blocking task failed: {e}")))?
+        } else {
+            f(a.as_ref())
+        }
+    }
+
+    fn schedule_flush(&mut self) {
+        if self.flush_at.is_none() {
+            self.flush_at = Some(Instant::now() + self.ctx.config.batch_delay);
+        }
+    }
+
+    // ---------- top level ----------
+
+    async fn run(&mut self) -> Result<SessionOutcome> {
+        let r = self.run_inner().await;
+        match r {
+            Ok(reason) => {
+                self.out.reason = reason;
+                Ok(self.out.clone())
+            }
+            Err(CoreError::Closed) => {
+                self.out.reason = EndReason::ChannelClosed;
+                Ok(self.out.clone())
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    async fn run_inner(&mut self) -> Result<EndReason> {
+        if let Some(r) = self.handshake().await? {
+            return Ok(r);
+        }
+        loop {
+            if let Some(r) = self.pump().await? {
+                return Ok(r);
+            }
+            let wake = self.wait().await;
+            if let Some(r) = self.on_wake(wake).await? {
+                return Ok(r);
+            }
+        }
+    }
+
+    async fn wait(&mut self) -> Wake {
+        let cancel = self.ctx.cancel.clone();
+        let lc = self.ctx.local_changes.clone();
+        let ar = self.ctx.asset_requests.clone();
+        let claims = self.ctx.downloads.clone();
+        let watch_claims = self.ctx.config.download_assets && self.peer_caught_up && self.dl.is_none();
+        let flush_at = self.flush_at;
+        let ping_at = self.last_sent + self.ctx.config.idle_ping;
+        let timeout_at = self.ctx.config.idle_timeout.map(|t| self.last_recv + t);
+        let ctrl = self.ctrl.clone();
+        tokio::select! {
+            biased;
+            _ = cancel.cancelled() => Wake::Cancel,
+            _ = lc.notified() => Wake::Local,
+            _ = ar.notified() => Wake::AssetReq,
+            _ = claims.released(), if watch_claims => Wake::ClaimReleased,
+            _ = sleep_until_opt(flush_at) => Wake::Flush,
+            _ = tokio::time::sleep_until(ping_at) => Wake::Ping,
+            _ = sleep_until_opt(timeout_at) => Wake::Timeout,
+            _ = ctrl.closed() => Wake::Closed,
+            m = self.inbox.recv() => Wake::In(m),
+        }
+    }
+
+    async fn on_wake(&mut self, w: Wake) -> Result<Option<EndReason>> {
+        match w {
+            Wake::Cancel => {
+                let _ = self.send(&Message::Bye);
+                Ok(Some(EndReason::Cancelled))
+            }
+            Wake::Local => {
+                self.schedule_flush();
+                Ok(None)
+            }
+            Wake::ClaimReleased => {
+                self.assets_dirty = true;
+                Ok(None)
+            }
+            Wake::AssetReq => {
+                self.excluded.clear();
+                self.retried.clear();
+                self.assets_dirty = true;
+                Ok(None)
+            }
+            Wake::Flush => {
+                self.flush_at = None;
+                self.send_wanted = true;
+                Ok(None)
+            }
+            Wake::Ping => {
+                self.send(&Message::Ping)?;
+                Ok(None)
+            }
+            Wake::Timeout => Err(CoreError::Timeout),
+            Wake::Closed | Wake::In(None) | Wake::In(Some(Incoming::Closed)) => Ok(Some(EndReason::ChannelClosed)),
+            Wake::In(Some(Incoming::Err(e))) => Err(e),
+            Wake::In(Some(Incoming::Msg(m))) => {
+                self.last_recv = Instant::now();
+                self.handle(m).await
+            }
+        }
+    }
+
+    // ---------- handshake ----------
+
+    /// Next message during the handshake. `Err(reason)` inside `Ok` means the session ends.
+    async fn next_handshake_msg(&mut self) -> Result<std::result::Result<Message, EndReason>> {
+        loop {
+            let cancel = self.ctx.cancel.clone();
+            let timeout_at = self.ctx.config.idle_timeout.map(|t| Instant::now() + t);
+            let inc = tokio::select! {
+                biased;
+                _ = cancel.cancelled() => {
+                    let _ = self.send(&Message::Bye);
+                    return Ok(Err(EndReason::Cancelled));
+                }
+                m = self.inbox.recv() => m,
+                _ = sleep_until_opt(timeout_at) => return Err(CoreError::Timeout),
+            };
+            self.last_recv = Instant::now();
+            match inc {
+                None | Some(Incoming::Closed) => return Err(CoreError::Closed),
+                Some(Incoming::Err(e)) => return Err(e),
+                Some(Incoming::Msg(m)) => match m {
+                    Message::Ping | Message::Idle => continue,
+                    Message::Bye => return Ok(Err(EndReason::PeerBye)),
+                    m => return Ok(Ok(m)),
+                },
+            }
+        }
+    }
+
+    async fn handshake(&mut self) -> Result<Option<EndReason>> {
+        let cfg = self.ctx.config.clone();
+        self.send(&Message::Hello(Hello {
+            proto_min: cfg.proto_min,
+            proto_max: cfg.proto_max,
+            device: self.local,
+            capabilities: CAPABILITIES.iter().map(|s| s.to_string()).collect(),
+        }))?;
+        let hello = match self.next_handshake_msg().await? {
+            Ok(Message::Hello(h)) => h,
+            Ok(other) => return Err(CoreError::Protocol(format!("expected hello, got {}", other.type_name()))),
+            Err(r) => return Ok(Some(r)),
+        };
+        if hello.device != self.ctx.peer {
+            return Err(CoreError::Protocol("hello from a different device than authenticated".into()));
+        }
+        let Some(v) = negotiate(cfg.proto_min, cfg.proto_max, hello.proto_min, hello.proto_max) else {
+            // TC41: pause sync with a clear state; the apps show "Update LocalPocket on <device>".
+            self.emit(CoreEvent::VersionMismatch { peer: self.ctx.peer, peer_max: hello.proto_max });
+            let _ = self.send(&Message::Bye);
+            return Err(CoreError::VersionMismatch {
+                peer_min: hello.proto_min,
+                peer_max: hello.proto_max,
+                ours_min: cfg.proto_min,
+                ours_max: cfg.proto_max,
+            });
+        };
+        self.version = v;
+        self.out.version = v;
+
+        // Membership first.
+        let log = self.st(|s| s.membership_log()).await?;
+        self.send(&Message::Members { entries: log.clone() })?;
+        let incoming = match self.next_handshake_msg().await? {
+            Ok(Message::Members { entries }) => entries,
+            Ok(other) => return Err(CoreError::Protocol(format!("expected members, got {}", other.type_name()))),
+            Err(r) => return Ok(Some(r)),
+        };
+        if let Some(r) = self.process_members(log, incoming).await? {
+            return Ok(Some(r));
+        }
+
+        // Group configuration.
+        let blob = self.ctx.authority.group_config();
+        self.send(&Message::GroupConfig { blob })?;
+        match self.next_handshake_msg().await? {
+            Ok(Message::GroupConfig { blob }) => self.apply_group_config(blob)?,
+            Ok(other) => return Err(CoreError::Protocol(format!("expected group_config, got {}", other.type_name()))),
+            Err(r) => return Ok(Some(r)),
+        }
+
+        // Cursor and full reconciliation decision.
+        let peer = self.ctx.peer;
+        let mut cursor = self.st(move |s| s.peer_cursor(&peer)).await?;
+        let now = self.ctx.store.now_hlc();
+        if is_stale(&cursor, now) && !cursor.needs_full_reconcile {
+            cursor.needs_full_reconcile = true;
+            let c = cursor.clone();
+            self.st(move |s| s.set_peer_cursor(&peer, &c)).await?;
+        }
+        self.send(&Message::SyncState { need_full: cursor.needs_full_reconcile })?;
+        let peer_full = match self.next_handshake_msg().await? {
+            Ok(Message::SyncState { need_full }) => need_full,
+            Ok(other) => return Err(CoreError::Protocol(format!("expected sync_state, got {}", other.type_name()))),
+            Err(r) => return Ok(Some(r)),
+        };
+        self.acked = cursor.sent_acked_seq;
+        self.sent_upto = cursor.sent_acked_seq;
+        self.full = cursor.needs_full_reconcile || peer_full;
+        self.cursor = cursor;
+        if self.full {
+            self.out.full_reconcile = true;
+            self.send_index().await?;
+        }
+        Ok(None)
+    }
+
+    /// Merge the peer's membership log. Ends the session if this device was removed, fails
+    /// with `NotMember` if the peer was.
+    async fn process_members(&mut self, log: Vec<MemberEntry>, incoming: Vec<MemberEntry>) -> Result<Option<EndReason>> {
+        let accepted = self.ctx.authority.accept_members(&log, &incoming);
+        let log = if accepted.is_empty() {
+            log
+        } else {
+            let acc = accepted.clone();
+            self.st(move |s| s.append_members(&acc)).await?;
+            self.emit(CoreEvent::MembersChanged);
+            self.st(|s| s.membership_log()).await?
+        };
+        if !self.ctx.authority.is_member(&log, &self.local) {
+            self.emit(CoreEvent::RemovedFromGroup);
+            let _ = self.send(&Message::Bye);
+            return Ok(Some(EndReason::RemovedFromGroup));
+        }
+        if !self.ctx.authority.is_member(&log, &self.ctx.peer) {
+            let _ = self.send(&Message::Bye);
+            return Err(CoreError::NotMember);
+        }
+        Ok(None)
+    }
+
+    fn apply_group_config(&mut self, blob: Option<Vec<u8>>) -> Result<()> {
+        if let Some(b) = blob {
+            if self.ctx.authority.apply_group_config(&b)? {
+                self.emit(CoreEvent::MembersChanged);
+            }
+        }
+        Ok(())
+    }
+
+    // ---------- message handling ----------
+
+    fn peer_activity(&mut self) {
+        // The peer sent something that may make us busy: it cleared its view of our idleness,
+        // so announce idle again once we are.
+        self.peer_idle = false;
+        self.idle_sent = false;
+    }
+
+    async fn handle(&mut self, m: Message) -> Result<Option<EndReason>> {
+        match m {
+            Message::Hello(_) | Message::SyncState { .. } => {
+                return Err(CoreError::Protocol(format!("unexpected {} after handshake", m.type_name())))
+            }
+            Message::Members { entries } => {
+                let log = self.st(|s| s.membership_log()).await?;
+                if let Some(r) = self.process_members(log, entries).await? {
+                    return Ok(Some(r));
+                }
+            }
+            Message::GroupConfig { blob } => self.apply_group_config(blob)?,
+            Message::Records { records, last_seq, more } => {
+                self.peer_activity();
+                self.on_records(records, last_seq, more).await?;
+            }
+            Message::Ack { seq } => self.on_ack(seq).await?,
+            Message::IndexRequest => {
+                self.peer_activity();
+                self.send_index().await?;
+            }
+            Message::Index { entries, more } => {
+                self.peer_activity();
+                if self.peer_index.len() + entries.len() > MAX_INDEX_ENTRIES {
+                    return Err(CoreError::Protocol("index too large".into()));
+                }
+                self.peer_index.extend(entries);
+                if !more {
+                    let idx = std::mem::take(&mut self.peer_index);
+                    self.process_index(idx).await?;
+                }
+            }
+            Message::RecordRequest { ids } => {
+                self.peer_activity();
+                self.on_record_request(ids).await?;
+            }
+            Message::RecordReply { records, done } => {
+                if records.len() > MAX_RECORDS_PER_FRAME {
+                    return Err(CoreError::Protocol("too many records in one frame".into()));
+                }
+                let mut changed = false;
+                for r in records {
+                    changed |= self.apply_remote(r).await?;
+                }
+                if changed {
+                    self.after_incoming_change();
+                }
+                if done {
+                    self.outstanding_requests = self.outstanding_requests.saturating_sub(1);
+                }
+            }
+            Message::AssetWant { hash, offset } => {
+                self.peer_activity();
+                self.on_asset_want(hash, offset)?;
+            }
+            Message::AssetChunk { hash, offset, data } => self.on_chunk(hash, offset, data).await?,
+            Message::AssetAck { hash, offset } => self.on_asset_ack(hash, offset),
+            Message::AssetDone { hash } => self.on_asset_done(hash).await?,
+            Message::AssetUnavailable { hash } => {
+                if self.dl.as_ref().is_some_and(|d| d.hash == hash) {
+                    self.dl = None;
+                    self.excluded.insert(hash, Excl::Unavailable);
+                    self.out.assets_unavailable.push(hash);
+                    self.assets_dirty = true;
+                }
+            }
+            Message::AssetCancel { hash } => {
+                if self.serve.as_ref().is_some_and(|s| s.hash == hash) {
+                    self.serve = None;
+                }
+                self.serve_queue.retain(|(h, _)| *h != hash);
+            }
+            Message::Idle => self.peer_idle = true,
+            Message::Ping => {}
+            Message::Bye => return Ok(Some(EndReason::PeerBye)),
+        }
+        Ok(None)
+    }
+
+    // ---------- records ----------
+
+    fn after_incoming_change(&mut self) {
+        // Our change log grew: relay (and let echo suppression drop what the peer has).
+        self.schedule_flush();
+        // New records may reference new files, and the peer may now have files it lacked.
+        self.excluded.retain(|_, e| *e != Excl::Unavailable);
+        self.assets_dirty = true;
+    }
+
+    async fn on_records(&mut self, records: Vec<SyncRecord>, last_seq: u64, more: bool) -> Result<()> {
+        if records.len() > MAX_RECORDS_PER_FRAME {
+            return Err(CoreError::Protocol("too many records in one frame".into()));
+        }
+        let n = records.len() as u64;
+        let mut changed = false;
+        for r in records {
+            changed |= self.apply_remote(r).await?;
+        }
+        self.out.records_received += n;
+        self.send(&Message::Ack { seq: last_seq })?;
+        if !more && !self.peer_caught_up {
+            self.peer_caught_up = true;
+            self.assets_dirty = true;
+        }
+        if changed {
+            self.after_incoming_change();
+        }
+        Ok(())
+    }
+
+    /// Merge one incoming record into the store. Returns whether the store changed.
+    async fn apply_remote(&mut self, rec: SyncRecord) -> Result<bool> {
+        let fp = fingerprint(&rec);
+        let id = rec.id();
+        let (changed, arrived) = match rec {
+            SyncRecord::Favorite(remote) => {
+                if !validate_favorite(&remote) {
+                    return Err(CoreError::Protocol("invalid favorite record".into()));
+                }
+                self.st(move |s| {
+                    s.observe_hlc(favorite_max_hlc(&remote));
+                    let local = match s.get(RecordKind::Favorite, &remote.id)? {
+                        Some(SyncRecord::Favorite(f)) => Some(f),
+                        Some(_) => return Err(CoreError::Protocol("record kind mismatch".into())),
+                        None => None,
+                    };
+                    let lc = local.as_ref().map(conflicts_of).unwrap_or_default();
+                    let res = merge_favorite(local.as_ref(), &remote, &lc);
+                    let arrived = (local.is_none() && res.record.is_live() && remote.origin_device != s.local_device())
+                        .then(|| (res.record.title.value.clone(), res.record.origin_device));
+                    let changed = res.changed;
+                    if changed {
+                        s.put_merged(SyncRecord::Favorite(res.record), res.conflicts)?;
+                    }
+                    Ok((changed, arrived))
+                })
+                .await?
+            }
+            SyncRecord::Collection(remote) => {
+                if !validate_collection(&remote) {
+                    return Err(CoreError::Protocol("invalid collection record".into()));
+                }
+                self.st(move |s| {
+                    s.observe_hlc(collection_max_hlc(&remote));
+                    let local = match s.get(RecordKind::Collection, &remote.id)? {
+                        Some(SyncRecord::Collection(c)) => Some(c),
+                        Some(_) => return Err(CoreError::Protocol("record kind mismatch".into())),
+                        None => None,
+                    };
+                    let merged = merge_collection(local.as_ref(), &remote);
+                    let changed = local.as_ref() != Some(&merged);
+                    if changed {
+                        s.put_merged(SyncRecord::Collection(merged), Vec::new())?;
+                    }
+                    Ok((changed, None))
+                })
+                .await?
+            }
+        };
+        if let Some(fp) = fp {
+            self.peer_known.insert(id, fp);
+        }
+        if changed {
+            self.out.records_changed += 1;
+        }
+        if let Some((title, from)) = arrived {
+            self.emit(CoreEvent::ItemArrived { id, title, from });
+        }
+        Ok(changed)
+    }
+
+    fn is_echo(&self, r: &SyncRecord) -> bool {
+        match (self.peer_known.get(&r.id()), fingerprint(r)) {
+            (Some(a), Some(b)) => *a == b,
+            _ => false,
+        }
+    }
+
+    async fn on_ack(&mut self, seq: u64) -> Result<()> {
+        let seq = seq.min(self.sent_upto);
+        self.inflight = self.inflight.saturating_sub(1);
+        self.send_wanted = true;
+        if seq > self.acked || !self.seen_updated {
+            self.seen_updated = true;
+            self.acked = self.acked.max(seq);
+            self.cursor.sent_acked_seq = self.acked;
+            self.cursor.last_seen = self.ctx.store.now_hlc();
+            let peer = self.ctx.peer;
+            let c = self.cursor.clone();
+            self.st(move |s| s.set_peer_cursor(&peer, &c)).await?;
+            self.emit(CoreEvent::DeliveryChanged { peer });
+        }
+        Ok(())
+    }
+
+    async fn pump_records(&mut self) -> Result<()> {
+        let max_inflight = self.ctx.config.max_inflight_batches.max(1);
+        let batch_size = self.ctx.config.batch_size.max(1);
+        while self.send_wanted && self.inflight < max_inflight {
+            let mut limit = batch_size;
+            loop {
+                let after = self.sent_upto;
+                let batch = self.st(move |s| s.changes_since(after, limit)).await?;
+                if self.initial_sent && batch.records.is_empty() && batch.last_seq <= self.sent_upto {
+                    self.send_wanted = false;
+                    return Ok(());
+                }
+                let fetched = batch.records.len();
+                let records: Vec<SyncRecord> = batch.records.into_iter().filter(|r| !self.is_echo(r)).collect();
+                let last_seq = batch.last_seq.max(self.sent_upto);
+                let n = records.len() as u64;
+                let msg = Message::Records { records, last_seq, more: batch.more };
+                let frame = msg.encode(self.version)?;
+                if frame.len() > MAX_FRAME_BYTES - FRAME_MARGIN {
+                    if fetched > 1 {
+                        limit = (fetched / 2).max(1);
+                        continue;
+                    }
+                    return Err(CoreError::Invalid("a record is larger than the maximum frame size".into()));
+                }
+                self.send_frame(frame)?;
+                self.out.records_sent += n;
+                self.sent_upto = last_seq;
+                self.inflight += 1;
+                self.initial_sent = true;
+                self.peer_idle = false;
+                if !batch.more {
+                    self.send_wanted = false;
+                }
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    // ---------- full reconciliation ----------
+
+    async fn send_index(&mut self) -> Result<()> {
+        let idx = self.st(|s| s.record_index()).await?;
+        if idx.is_empty() {
+            return self.send(&Message::Index { entries: Vec::new(), more: false });
+        }
+        let total = idx.len();
+        let mut sent = 0;
+        for chunk in idx.chunks(INDEX_ENTRIES_PER_FRAME) {
+            sent += chunk.len();
+            self.send(&Message::Index { entries: chunk.to_vec(), more: sent < total })?;
+        }
+        Ok(())
+    }
+
+    /// Compare the peer's index with ours: request what we lack or hold older, and turn into
+    /// tombstones the favorites the peer acknowledged earlier but no longer holds (it
+    /// collected their tombstones while we were away, TC43).
+    async fn process_index(&mut self, entries: Vec<IndexEntry>) -> Result<()> {
+        let local = self.st(|s| s.record_index()).await?;
+        let local_map: BTreeMap<RecordId, (RecordKind, lp_model::VersionVector)> =
+            local.into_iter().map(|(k, id, vv)| (id, (k, vv))).collect();
+        let mut peer_ids = BTreeSet::new();
+        let mut want: Vec<(RecordKind, RecordId)> = Vec::new();
+        for (k, id, vv) in entries {
+            peer_ids.insert(id);
+            match local_map.get(&id) {
+                None => want.push((k, id)),
+                Some((_, lvv)) if !lvv.dominates(&vv) => want.push((k, id)),
+                _ => {}
+            }
+        }
+        if self.full {
+            let missing: Vec<RecordId> = local_map
+                .iter()
+                .filter(|(id, (k, _))| *k == RecordKind::Favorite && !peer_ids.contains(id))
+                .map(|(id, _)| *id)
+                .collect();
+            if !missing.is_empty() {
+                let acked = self.acked;
+                let purged = self
+                    .st(move |s| {
+                        // Records the peer has not acknowledged yet are new to it, not collected.
+                        let mut unacked = BTreeSet::new();
+                        let mut after = acked;
+                        loop {
+                            let b = s.changes_since(after, 1000)?;
+                            unacked.extend(b.records.iter().map(|r| r.id()));
+                            if !b.more || b.last_seq <= after {
+                                break;
+                            }
+                            after = b.last_seq;
+                        }
+                        let mut n = 0u64;
+                        for id in missing {
+                            if unacked.contains(&id) {
+                                continue;
+                            }
+                            if let Some(SyncRecord::Favorite(mut f)) = s.get(RecordKind::Favorite, &id)? {
+                                if !f.purged {
+                                    purge_favorite(&mut f);
+                                    s.put_merged(SyncRecord::Favorite(f), Vec::new())?;
+                                    n += 1;
+                                }
+                            }
+                        }
+                        Ok(n)
+                    })
+                    .await?;
+                if purged > 0 {
+                    self.out.purged_by_reconcile += purged;
+                    self.schedule_flush();
+                }
+            }
+        }
+        for chunk in want.chunks(IDS_PER_REQUEST) {
+            self.send(&Message::RecordRequest { ids: chunk.to_vec() })?;
+            self.outstanding_requests += 1;
+            self.peer_idle = false;
+        }
+        self.index_done = true;
+        Ok(())
+    }
+
+    async fn on_record_request(&mut self, ids: Vec<(RecordKind, RecordId)>) -> Result<()> {
+        if ids.len() > IDS_PER_REQUEST * 4 {
+            return Err(CoreError::Protocol("record request too large".into()));
+        }
+        let records = self
+            .st(move |s| {
+                let mut out = Vec::new();
+                for (k, id) in ids {
+                    if let Some(r) = s.get(k, &id)? {
+                        out.push(r);
+                    }
+                }
+                Ok(out)
+            })
+            .await?;
+        self.out.records_sent += records.len() as u64;
+        // Split into frames that fit.
+        let mut rest = records;
+        loop {
+            let mut take = rest.len().min(self.ctx.config.batch_size.max(1));
+            loop {
+                let chunk: Vec<SyncRecord> = rest[..take].to_vec();
+                let done = take == rest.len();
+                let frame = Message::RecordReply { records: chunk, done }.encode(self.version)?;
+                if frame.len() > MAX_FRAME_BYTES - FRAME_MARGIN {
+                    if take > 1 {
+                        take /= 2;
+                        continue;
+                    }
+                    return Err(CoreError::Invalid("a record is larger than the maximum frame size".into()));
+                }
+                self.send_frame(frame)?;
+                break;
+            }
+            rest.drain(..take);
+            if rest.is_empty() {
+                break;
+            }
+        }
+        Ok(())
+    }
+
+    // ---------- downloads ----------
+
+    fn stop_download(&mut self, hash: AssetHash, why: Excl) {
+        self.dl = None;
+        self.excluded.insert(hash, why);
+        self.assets_dirty = true;
+    }
+
+    async fn pump_downloads(&mut self) -> Result<()> {
+        if !self.ctx.config.download_assets {
+            self.downloads_idle = true;
+            return Ok(());
+        }
+        if !self.peer_caught_up || self.dl.is_some() {
+            return Ok(());
+        }
+        let generation = self.ctx.downloads.generation();
+        if generation != self.claims_generation {
+            self.claims_generation = generation;
+            self.assets_dirty = true;
+        }
+        if !self.assets_dirty && self.downloads_idle {
+            return Ok(());
+        }
+        self.assets_dirty = false;
+        let wanted = self.at(|a| a.wanted()).await?;
+        let headroom_pct = self.ctx.config.free_space_headroom_pct;
+        for w in wanted {
+            if self.excluded.contains_key(&w.hash) {
+                continue;
+            }
+            let h = w.hash;
+            // Claim first, so presence cannot change under us; skip files another session
+            // of this device is downloading.
+            let Some(claim) = self.ctx.downloads.try_claim(h) else { continue };
+            let have = match self.at(move |a| a.presence(&h)).await? {
+                AssetPresence::Full { .. } => continue,
+                AssetPresence::Partial { have } if have <= w.size => have,
+                AssetPresence::Partial { .. } => {
+                    // Inconsistent partial: start over.
+                    self.at(move |a| a.discard_partial(&h)).await?;
+                    0
+                }
+                AssetPresence::Missing => 0,
+            };
+            // TC24: need the rest of the file plus headroom, or pause.
+            let headroom = (w.size as u128 * headroom_pct as u128 / 100) as u64;
+            let needed = (w.size - have).saturating_add(headroom);
+            let free = self.at(|a| a.free_space()).await?;
+            if free < needed {
+                self.excluded.insert(h, Excl::Paused);
+                self.out.assets_paused.push((h, needed));
+                self.emit(CoreEvent::TransferFinished { hash: h, ok: false, incoming: true });
+                continue;
+            }
+            self.send(&Message::AssetWant { hash: h, offset: have })?;
+            self.peer_idle = false;
+            self.dl = Some(Download { hash: h, size: w.size, have, chunks: 0, _claim: Arc::new(claim) });
+            self.downloads_idle = false;
+            self.emit(CoreEvent::TransferProgress { hash: h, done: have, total: w.size, incoming: true });
+            return Ok(());
+        }
+        self.downloads_idle = true;
+        Ok(())
+    }
+
+    async fn on_chunk(&mut self, hash: AssetHash, offset: u64, data: Vec<u8>) -> Result<()> {
+        let Some(dl) = self.dl.clone() else { return Ok(()) };
+        if dl.hash != hash || offset != dl.have {
+            return Ok(()); // stale chunk from a cancelled or restarted transfer
+        }
+        let len = data.len() as u64;
+        if len == 0 || dl.have + len > dl.size {
+            // The peer sends more than the record says: drop the download.
+            let _ = self.send(&Message::AssetCancel { hash });
+            self.at(move |a| a.discard_partial(&hash)).await?;
+            self.stop_download(hash, Excl::Failed);
+            self.out.assets_failed.push(hash);
+            self.emit(CoreEvent::TransferFinished { hash, ok: false, incoming: true });
+            return Ok(());
+        }
+        let r = self.at(move |a| a.write_chunk(&hash, offset, &data)).await;
+        match r {
+            Ok(()) => {
+                let have = dl.have + len;
+                let chunks = dl.chunks + 1;
+                self.dl = Some(Download { have, chunks, ..dl.clone() });
+                self.out.bytes_received += len;
+                self.send(&Message::AssetAck { hash, offset: have })?;
+                if have == dl.size || chunks % self.ctx.config.chunk_window.max(1) as u64 == 0 {
+                    self.emit(CoreEvent::TransferProgress { hash, done: have, total: dl.size, incoming: true });
+                }
+            }
+            Err(CoreError::NoSpace { needed }) => {
+                // TC24: pause; the partial file stays for a later resume; nothing is shown as complete.
+                let _ = self.send(&Message::AssetCancel { hash });
+                self.stop_download(hash, Excl::Paused);
+                self.out.assets_paused.push((hash, needed));
+                self.emit(CoreEvent::TransferFinished { hash, ok: false, incoming: true });
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "asset write failed");
+                let _ = self.send(&Message::AssetCancel { hash });
+                self.stop_download(hash, Excl::Failed);
+                self.out.assets_failed.push(hash);
+                self.emit(CoreEvent::TransferFinished { hash, ok: false, incoming: true });
+            }
+        }
+        Ok(())
+    }
+
+    async fn on_asset_done(&mut self, hash: AssetHash) -> Result<()> {
+        let Some(dl) = self.dl.clone() else { return Ok(()) };
+        if dl.hash != hash {
+            return Ok(());
+        }
+        self.dl = None;
+        self.assets_dirty = true;
+        let size = dl.size;
+        let r = self.at(move |a| a.finish(&hash, size)).await;
+        match r {
+            Ok(true) => {
+                self.out.assets_received.push(hash);
+                self.emit(CoreEvent::TransferFinished { hash, ok: true, incoming: true });
+            }
+            Ok(false) if self.retried.insert(hash) => {
+                // TC12: verification failed, the partial file is gone; retry once from zero.
+                tracing::info!("asset failed verification; retrying once");
+                self.emit(CoreEvent::TransferProgress { hash, done: 0, total: size, incoming: true });
+            }
+            Ok(false) => {
+                self.excluded.insert(hash, Excl::Failed);
+                self.out.assets_failed.push(hash);
+                self.emit(CoreEvent::TransferFinished { hash, ok: false, incoming: true });
+            }
+            Err(e) => {
+                tracing::warn!(error = %e, "asset finish failed");
+                let _ = self.at(move |a| a.discard_partial(&hash)).await;
+                self.excluded.insert(hash, Excl::Failed);
+                self.out.assets_failed.push(hash);
+                self.emit(CoreEvent::TransferFinished { hash, ok: false, incoming: true });
+            }
+        }
+        Ok(())
+    }
+
+    // ---------- uploads ----------
+
+    fn on_asset_want(&mut self, hash: AssetHash, offset: u64) -> Result<()> {
+        if !self.ctx.config.serve_assets {
+            return self.send(&Message::AssetUnavailable { hash });
+        }
+        if let Some(s) = self.serve.as_mut() {
+            if s.hash == hash {
+                // The receiver restarted (e.g. after a failed verification).
+                s.next = offset.min(s.size);
+                s.acked = s.next;
+                s.done_sent = false;
+                return Ok(());
+            }
+        }
+        if let Some(q) = self.serve_queue.iter_mut().find(|(h, _)| *h == hash) {
+            q.1 = offset;
+        } else {
+            if self.serve_queue.len() > 100_000 {
+                return Err(CoreError::Protocol("too many asset requests".into()));
+            }
+            self.serve_queue.push_back((hash, offset));
+        }
+        Ok(())
+    }
+
+    fn on_asset_ack(&mut self, hash: AssetHash, offset: u64) {
+        let window = self.ctx.config.chunk_window.max(1) as u64;
+        let Some(s) = self.serve.as_mut() else { return };
+        if s.hash != hash {
+            return;
+        }
+        if offset > s.acked {
+            s.acked = offset.min(s.next);
+            s.chunks += 1;
+        }
+        let (done, size, acked, chunks) = (s.done_sent && s.acked >= s.size, s.size, s.acked, s.chunks);
+        if done {
+            self.serve = None;
+            self.out.assets_sent.push(hash);
+            self.emit(CoreEvent::TransferFinished { hash, ok: true, incoming: false });
+        } else if chunks % window == 0 {
+            self.emit(CoreEvent::TransferProgress { hash, done: acked, total: size, incoming: false });
+        }
+    }
+
+    async fn pump_serving(&mut self) -> Result<()> {
+        let chunk = self.ctx.config.chunk_bytes.clamp(1, MAX_FRAME_BYTES - FRAME_MARGIN) as u64;
+        let window = self.ctx.config.chunk_window.max(1) as u64;
+        loop {
+            if self.serve.is_none() {
+                let Some((hash, offset)) = self.serve_queue.pop_front() else { return Ok(()) };
+                let pres = self.at(move |a| a.presence(&hash)).await;
+                match pres {
+                    Ok(AssetPresence::Full { size }) if offset <= size => {
+                        self.serve = Some(Serve { hash, size, next: offset, acked: offset, done_sent: false, chunks: 0 });
+                    }
+                    _ => {
+                        self.send(&Message::AssetUnavailable { hash })?;
+                        continue;
+                    }
+                }
+            }
+            let Some(mut s) = self.serve.clone() else { return Ok(()) };
+            while s.next < s.size && s.next - s.acked < window * chunk {
+                let len = chunk.min(s.size - s.next) as usize;
+                let (h, off) = (s.hash, s.next);
+                let data = self.at(move |a| a.read_chunk(&h, off, len)).await;
+                match data {
+                    Ok(d) if d.len() == len => {
+                        self.send_bulk(&Message::AssetChunk { hash: h, offset: off, data: d }).await?;
+                        s.next += len as u64;
+                        self.out.bytes_sent += len as u64;
+                    }
+                    _ => {
+                        tracing::warn!("cannot read asset for peer");
+                        self.serve = None;
+                        self.send(&Message::AssetUnavailable { hash: h })?;
+                        return Ok(());
+                    }
+                }
+            }
+            if s.next >= s.size && !s.done_sent {
+                self.send_bulk(&Message::AssetDone { hash: s.hash }).await?;
+                s.done_sent = true;
+            }
+            if s.done_sent && s.acked >= s.size {
+                self.serve = None;
+                self.out.assets_sent.push(s.hash);
+                self.emit(CoreEvent::TransferFinished { hash: s.hash, ok: true, incoming: false });
+                continue;
+            }
+            self.serve = Some(s);
+            return Ok(());
+        }
+    }
+
+    // ---------- idle ----------
+
+    async fn pump(&mut self) -> Result<Option<EndReason>> {
+        self.pump_records().await?;
+        self.pump_downloads().await?;
+        self.pump_serving().await?;
+        self.check_idle().await
+    }
+
+    async fn check_idle(&mut self) -> Result<Option<EndReason>> {
+        let mut idle = self.inflight == 0
+            && !self.send_wanted
+            && self.flush_at.is_none()
+            && self.peer_caught_up
+            && (!self.full || (self.index_done && self.outstanding_requests == 0))
+            && self.dl.is_none()
+            && self.downloads_idle;
+        if idle {
+            let cur = self.st(|s| s.current_seq()).await?;
+            if cur > self.acked {
+                // Changes we were not told about: send them now.
+                idle = false;
+                self.send_wanted = true;
+                self.pump_records().await?;
+            }
+        }
+        if !idle {
+            self.idle_sent = false;
+            return Ok(None);
+        }
+        if !self.idle_sent {
+            self.send(&Message::Idle)?;
+            self.idle_sent = true;
+        }
+        if self.peer_idle && self.full && !self.full_cleared {
+            // Both sides finished the full reconciliation.
+            self.full_cleared = true;
+            self.cursor.needs_full_reconcile = false;
+            self.cursor.last_seen = self.ctx.store.now_hlc();
+            let peer = self.ctx.peer;
+            let c = self.cursor.clone();
+            self.st(move |s| s.set_peer_cursor(&peer, &c)).await?;
+        }
+        if self.ctx.config.mode == SessionMode::UntilIdle && self.peer_idle {
+            self.send(&Message::Bye)?;
+            return Ok(Some(EndReason::Idle));
+        }
+        Ok(None)
+    }
+}

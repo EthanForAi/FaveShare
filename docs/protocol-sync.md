@@ -1,0 +1,226 @@
+# LocalPocket sync and transfer protocol (v1)
+
+Owner: core-sync (`core/crates/lp-sync`). Implements architecture §6 and §7.
+
+This protocol runs **inside** an already authenticated, encrypted session between two group
+members (Noise, `lp-crypto`) over a frame channel (`lp-net`). It never sees passwords, keys or
+clipboard History. One frame = one message, at most `MAX_FRAME_BYTES` (2 MiB).
+
+## 1. Framing
+
+Every frame is a CBOR map (the envelope):
+
+| Key | Type | Meaning |
+|---|---|---|
+| `v` | uint | Protocol version the payload is encoded with (the negotiated version; `proto_max` for `hello`). |
+| `t` | text | Message type (table in §3). |
+| `m` | bytes | The CBOR-encoded message body. |
+
+Rules:
+
+- A frame larger than 2 MiB or that is not valid CBOR is a protocol error; the session ends.
+- An envelope with an **unknown `t` is ignored**. Newer versions may add message types.
+- Unknown keys inside a body are ignored. Unknown fields inside **records** are kept (`extra`
+  in `lp-model`) and sent back untouched, so an older app never strips data written by a newer one.
+- Records use `lp-model`'s serde form: `SyncRecord` = `{ "t": "favorite" | "collection", "r": record }`.
+  Ids are 16-byte byte strings, asset hashes 32-byte byte strings, HLCs u64
+  (48 bits of milliseconds, 16-bit counter), version vectors maps `device → counter`.
+
+> Architecture §6.6 mentions Protocol Buffers. The core uses CBOR (ciborium, already used by
+> `lp-model`), which gives the same forward-compatibility properties with less tooling.
+
+## 2. Session flow
+
+```mermaid
+sequenceDiagram
+  participant A
+  participant B
+  A->>B: hello
+  B->>A: hello
+  Note over A,B: version = max of the overlap; none → version_mismatch
+  A->>B: members (whole log)
+  B->>A: members
+  Note over A,B: append verified new entries; removed? → RemovedFromGroup / NotMember
+  A->>B: group_config
+  B->>A: group_config
+  A->>B: sync_state{need_full}
+  B->>A: sync_state{need_full}
+  opt either side needs a full reconciliation
+    A->>B: index … (more)
+    B->>A: index … (more)
+    A->>B: record_request
+    B->>A: record_reply (done)
+  end
+  par both directions
+    A->>B: records(last_seq, more)
+    B->>A: ack(last_seq)
+  and
+    B->>A: asset_want(hash, offset)
+    A->>B: asset_chunk × window
+    B->>A: asset_ack(offset) …
+    A->>B: asset_done
+  end
+  Note over A,B: idle ↔ idle; stays open (persistent) or bye (until-idle)
+```
+
+The handshake is lock-step: each side sends `hello`, `members`, `group_config`, `sync_state`
+in that order and reads the peer's message of the same kind before going on. `ping` and `idle`
+are skipped during the handshake; `bye` ends it. Anything else out of order is a protocol error.
+
+### 2.1 Version negotiation (TC41)
+
+`hello.proto_min..=proto_max` of both sides are intersected. If they overlap, the session uses
+the highest common version. Otherwise both sides emit `CoreEvent::VersionMismatch{peer, peer_max}`,
+send `bye` and end with `CoreError::VersionMismatch`; the apps show
+"Update LocalPocket on *device*". This build speaks `1..=1` (`lp_model::{MIN_PROTOCOL_VERSION, PROTOCOL_VERSION}`).
+`hello.device` must equal the device the transport authenticated, or the session ends.
+
+### 2.2 Membership and group configuration
+
+- `members` carries the sender's whole membership log (it is small). The receiver passes it to
+  `GroupAuthority::accept_members` (signature and authorship checks live in `lp-crypto`), appends
+  what is returned and emits `MembersChanged`.
+- If the merged log says **this device** is no longer a member, it emits `RemovedFromGroup`,
+  sends `bye` and ends (`EndReason::RemovedFromGroup`). If it says the **peer** is no longer a
+  member, it sends `bye` and fails with `CoreError::NotMember` (TC18, TC26).
+- `group_config{blob?}` carries the opaque configuration from `GroupAuthority::group_config`;
+  the receiver calls `apply_group_config` (newest password epoch wins) and emits
+  `MembersChanged` if it changed (TC33).
+- A `members` or `group_config` message received later in the session is processed the same way.
+
+### 2.3 Records stream
+
+For each peer the store keeps a `PeerCursor{sent_acked_seq, last_seen, needs_full_reconcile}`.
+
+- The sender reads `changes_since(sent_upto, batch_size)` and sends
+  `records{records, last_seq, more}`: the **current state** of each record changed after the
+  cursor (each at most once). The first batch of a session is always sent, even when empty, so
+  the peer learns when it is caught up (`more = false`).
+- Up to `max_inflight_batches` (4) batches may be unacked. A batch that does not fit in a
+  frame is halved; a single record larger than a frame is an error.
+- The receiver merges every record (§4), stores changed ones with `put_merged`, advances its
+  clock past every HLC it saw, then sends `ack{seq: last_seq}`.
+- The sender moves `sent_acked_seq` **only on ack** and persists it, and emits
+  `DeliveryChanged{peer}`. A record is *Synced* for a peer when its latest change
+  `seq ≤ sent_acked_seq` (`lp_sync::is_delivered`).
+- After a local change (`local_changes` notify) the sender waits `batch_delay` (300 ms) and
+  sends what changed. Records merged from the peer are relayed the same way; a record identical
+  to the version the peer just sent is filtered out (echo suppression), the batch is still sent
+  so the ack covers it.
+- Invalid records (a field's dot not covered by the record's version vector) are a protocol error.
+
+### 2.4 Full reconciliation (TC16, TC43)
+
+A side sets `sync_state.need_full = true` if its cursor says `needs_full_reconcile` (lost
+cursor) or the peer was last seen more than 90 days ago (`STALE_MEMBER_MS`); the flag is
+persisted before sending. If either side asks, **both** do:
+
+1. Send `index{entries: [(kind, id, vv)], more}` (8,192 entries per frame).
+2. On the complete peer index: request (`record_request{ids}`, ≤ 4,096 per frame) every record
+   missing locally or whose local `vv` does not dominate the peer's. The peer answers each
+   request with one or more `record_reply{records, done}` frames (`done` on the last). Replies
+   are merged like stream records but not acked.
+3. Favorites that this side holds, that the peer had **acknowledged** earlier
+   (not in `changes_since(sent_acked_seq)`) and that are **missing from the peer's index** were
+   collected as tombstones by the peer while this device was away. They are turned into purged
+   tombstones locally, so they are not resurrected (`SessionOutcome::purged_by_reconcile`).
+   Because the index is sent before any ack and frames are ordered, this happens before the
+   peer's `record_request` for the same ids is answered.
+4. When both sides are idle (§2.6) the cursor's `needs_full_reconcile` is cleared.
+
+### 2.5 Files (TC11, TC12, TC24, TC25)
+
+Files are requested by hash, one download at a time per session, smallest first
+(`AssetStore::wanted()`); a device-wide `DownloadClaims` registry keeps two sessions from
+downloading the same file.
+
+| Step | Receiver | Sender |
+|---|---|---|
+| Start | Checks `free_space ≥ (size − have) + 10 % of size`, else pauses (§ below). Sends `asset_want{hash, offset = have}` (`Partial{have}` resumes). | Unknown or incomplete file, or `offset > size` → `asset_unavailable{hash}`. |
+| Stream | Writes each `asset_chunk` at its offset, then `asset_ack{hash, offset = bytes held}`. Chunks for another hash or at the wrong offset are ignored (stale). | Sends `asset_chunk{hash, offset, data}` while `next − acked < chunk_window × chunk_bytes` (8 × 1 MiB). After the last chunk: `asset_done{hash}`. |
+| Finish | `finish(hash, size)` hashes the whole file. OK → `TransferFinished{ok: true}`. Mismatch → partial deleted, **retried once from 0**, then `TransferFinished{ok: false}` (TC12). | Done when the final ack arrives → `TransferFinished{incoming: false}`. |
+| Restart | A new `asset_want` for the same hash restarts from its offset. | Resets its window. |
+| Stop | `asset_cancel{hash}` (no space mid-transfer, write error, bad data). | Drops the transfer. |
+
+- Chunks travel on a lower-priority queue than every other message: a record batch waits at most
+  for the chunk currently being written (XFER-01).
+- **Free space (TC24):** not enough space before starting, or `NoSpace` from `write_chunk`,
+  pauses the download: `asset_cancel` is sent, the partial file (if any) is kept, nothing is
+  shown as complete, `TransferFinished{ok: false, incoming: true}` is emitted and the hash is
+  listed in `SessionOutcome::assets_paused` with the bytes needed. It is retried on the next
+  `asset_requests` notify or session.
+- Progress: `TransferProgress` at start, every `chunk_window` chunks and at the end.
+- Everything needed to resume is in the stores (partial file length, cursors), so a session can
+  be cut at any frame (TC25).
+
+### 2.6 Idle, keep-alive and the end of a session
+
+- A side is **idle** when: no unacked batch, nothing left in its change log beyond the acked
+  cursor, the peer's catch-up batch (`more = false`) was received, any full reconciliation it
+  takes part in is complete, and no download is running or startable. It then sends `idle`
+  once; it sends it again after the peer sends something that could have made it busy
+  (`records`, `index`, `index_request`, `record_request`, `asset_want`).
+- A side that sends one of those messages forgets the peer's last `idle`.
+- `SessionMode::UntilIdle`: once both sides are idle, `bye` and end (`EndReason::Idle`).
+- `SessionMode::Persistent`: stay open; `ping` after 20 s without sending; the session fails with
+  `Timeout` after 75 s without receiving anything.
+- `bye`: the sender is leaving; the receiver ends with `EndReason::PeerBye`. Cancelling sends
+  `bye` (`EndReason::Cancelled`). A closed channel ends with `EndReason::ChannelClosed`. None of
+  these lose data: unacked work is resent next time.
+
+## 3. Messages
+
+| `t` | Body (CBOR map) | Notes |
+|---|---|---|
+| `hello` | `proto_min: u32, proto_max: u32, device: bytes16, capabilities: [text]` | Capabilities of v1: `records`, `assets`, `reconcile`, `idle` (informational). |
+| `members` | `entries: [MemberEntry]` | Whole log. |
+| `group_config` | `blob: bytes \| null` | Opaque, from `GroupAuthority`. |
+| `sync_state` | `need_full: bool` | |
+| `records` | `records: [SyncRecord], last_seq: u64, more: bool` | Ack with `last_seq`. |
+| `ack` | `seq: u64` | |
+| `index_request` | `{}` | Answer with `index`. |
+| `index` | `entries: [[kind, id, vv]], more: bool` | `kind` = `"favorite"`/`"collection"`. |
+| `record_request` | `ids: [[kind, id]]` | |
+| `record_reply` | `records: [SyncRecord], done: bool` | |
+| `asset_want` | `hash: bytes32, offset: u64` | |
+| `asset_chunk` | `hash: bytes32, offset: u64, data: bytes` | |
+| `asset_ack` | `hash: bytes32, offset: u64` | Flow control. |
+| `asset_done` | `hash: bytes32` | Same queue as chunks, so it never overtakes them. |
+| `asset_unavailable` | `hash: bytes32` | |
+| `asset_cancel` | `hash: bytes32` | Receiver stops a download. |
+| `idle` | `{}` | |
+| `ping` | `{}` | |
+| `bye` | `{}` | |
+
+`index_request`, `record_reply`, `asset_ack`, `asset_cancel` and `idle` are additions to the
+list in the architecture; `index` gained `more` and `record_reply` replaces "records as reply".
+
+## 4. Merge rules (summary)
+
+Implemented in `lp_sync::merge`, property-tested (TC15, TC28):
+
+- `title`, `body`, `asset`: multi-value registers. Concurrent writes are all kept as siblings;
+  the live value is last-writer-wins by `(hlc, device)`; two or more siblings = a conflict
+  (`ConflictCopy`, side `a` = live value). Siblings travel inside the record in
+  `extra["_lp_siblings"]` (CBOR bytes) so every replica shows the same conflicts. A newer write
+  that has seen both sides (e.g. "keep this one") clears the conflict everywhere.
+- `collection`, `pinned`, `notes`, `deleted`, and all collection fields: the write the other side
+  has already seen loses; concurrent writes: last-writer-wins by `(hlc, device)`.
+- Tags: add-wins observed-remove set. `vv` = point-wise max. `purged` dominates (content cleared).
+- Delete vs. concurrent edit: the record stays in Recently Deleted with the edit merged in
+  (restoring brings the edited version back); it is never resurrected automatically.
+- Unknown fields: union; on a clash the strictly newer version vector wins, else the later write.
+- Collection parent cycles and parents that are deleted or missing are repaired **when read**
+  (`lp_sync::collections::effective_parents`): a missing parent means top level; in each cycle
+  the move with the lowest `(hlc, device)` is undone (that collection goes to the top level).
+  Every replica with the same records shows the same tree (TC36).
+
+## 5. Limits
+
+| Limit | Value |
+|---|---|
+| Frame | 2 MiB |
+| Records per frame | 50,000 (and the frame limit) |
+| Index entries per session | 10,000,000 |
+| Ids per `record_request` | 16,384 accepted, 4,096 sent |
+| Queued asset requests | 100,000 |
