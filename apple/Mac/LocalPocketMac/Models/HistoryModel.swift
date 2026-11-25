@@ -155,6 +155,38 @@ final class HistoryModel {
         }
     }
 
+    /// Reveals the clip's file in Finder: the original for references, or LocalPocket's
+    /// temporary copy for cached images.
+    func showInFinder(_ clip: HistoryClip) async {
+        if clip.nameOnly {
+            toasts.show(String(localized: "Only the file name was kept. Copy the file in Finder again."), style: .warning)
+            return
+        }
+        do {
+            switch try await core.clipContent(id: clip.id) {
+            case .file(let url):
+                if FileManager.default.fileExists(atPath: url.path) {
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                } else {
+                    toasts.show(String(localized: "The original is gone, so it can't be shown."), style: .warning)
+                    await refresh()
+                }
+            case .text:
+                break
+            case .unavailable:
+                toasts.show(String(localized: "The original is gone, so it can't be shown."), style: .warning)
+                await refresh()
+            }
+        } catch {
+            toasts.show(error: error)
+        }
+    }
+
+    /// Whether "Show in Finder" applies to a clip.
+    static func canShowInFinder(_ clip: HistoryClip) -> Bool {
+        !clip.kind.isTextual && !clip.nameOnly && !clip.sourceMissing
+    }
+
     /// Second line of a row: "2 min ago · Safari · Reference only · 0 bytes copied".
     static func subtitle(_ clip: HistoryClip, now: Date = Date()) -> String {
         if clip.sourceMissing { return String(localized: "Original file is missing") }

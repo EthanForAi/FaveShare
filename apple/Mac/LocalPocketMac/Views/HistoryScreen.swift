@@ -111,6 +111,9 @@ struct HistoryScreen: View {
                 let selected = clips.filter { ids.contains($0.id) }
                 if selected.count == 1, let c = selected.first {
                     Button("Copy") { Task { await h.copy(c) } }.disabled(c.nameOnly || c.sourceMissing)
+                    if HistoryModel.canShowInFinder(c) {
+                        Button("Show in Finder") { Task { await h.showInFinder(c) } }
+                    }
                     Button(c.favorited ? "In Favorites" : "Save to Favorites") { Task { await h.star(c) } }
                         .disabled(c.favorited || c.sourceMissing)
                     Button(c.pinned ? "Unpin" : "Pin") { Task { await h.togglePin(c) } }
@@ -229,6 +232,12 @@ struct HistoryPreviewCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(clip.text).font(.system(size: 13, weight: .semibold)).lineLimit(2).truncationMode(.middle)
                         Text(clip.storedAs).font(.system(size: 12)).foregroundStyle(LP.muted).lineLimit(2)
+                    }
+                    if HistoryModel.canShowInFinder(clip) {
+                        Button { Task { await env.history.showInFinder(clip) } } label: {
+                            Label("Show in Finder", systemImage: "folder")
+                        }
+                        .buttonStyle(.ghostPill)
                     }
                 }
             } else {
