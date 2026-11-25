@@ -894,9 +894,12 @@ dependencies = [
 name = "lp-ffi"
 version = "0.1.0"
 dependencies = [
+ "lp-crypto",
  "lp-model",
  "lp-net",
- "rand 0.8.8",
+ "lp-node",
+ "lp-store",
+ "tempfile",
  "thiserror",
  "tokio",
  "uniffi",
