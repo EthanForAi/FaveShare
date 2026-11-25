@@ -95,14 +95,15 @@ public extension FavoriteKind {
         case .code: return "chevron.left.forwardslash.chevron.right"
         }
     }
+    /// Localized type name (looked up in the app's string catalog).
     var label: String {
         switch self {
-        case .text: return "Text"
-        case .link: return "Link"
-        case .image: return "Image"
-        case .video: return "Video"
-        case .file: return "File"
-        case .code: return "Code"
+        case .text: return NSLocalizedString("Text", comment: "Favorite type")
+        case .link: return NSLocalizedString("Link", comment: "Favorite type")
+        case .image: return NSLocalizedString("Image", comment: "Favorite type")
+        case .video: return NSLocalizedString("Video", comment: "Favorite type")
+        case .file: return NSLocalizedString("File", comment: "Favorite type")
+        case .code: return NSLocalizedString("Code", comment: "Favorite type")
         }
     }
 }
@@ -141,11 +142,11 @@ public struct DeliveryBadge: View {
     private var text: String {
         if localState == .remote, state == .synced, let b = byteSize { return ByteCountFormatter.string(fromByteCount: b, countStyle: .file) }
         switch state {
-        case .onlyHere: return "Only here"
-        case .synced: return "Synced"
-        case .sending: return "Sending…"
-        case .waiting: return "Waiting"
-        case .conflict: return "Pick a version"
+        case .onlyHere: return NSLocalizedString("Only here", comment: "Delivery badge")
+        case .synced: return NSLocalizedString("Synced", comment: "Delivery badge")
+        case .sending: return NSLocalizedString("Sending…", comment: "Delivery badge")
+        case .waiting: return NSLocalizedString("Waiting", comment: "Delivery badge")
+        case .conflict: return NSLocalizedString("Pick a version", comment: "Delivery badge")
         }
     }
     private var icon: String {

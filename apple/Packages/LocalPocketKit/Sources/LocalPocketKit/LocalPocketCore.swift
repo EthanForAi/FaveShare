@@ -84,4 +84,26 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     func storageReport() async throws -> StorageReport
     /// Run cleanup now (history retention, cache cap, trash purge, orphaned temp files).
     func runMaintenance() async throws
+
+    // MARK: Added in contract v1.1 (default implementations below)
+    /// Sidebar counts without listing rows.
+    func counts() async throws -> LibraryCounts
+    /// The content of a history clip, for copying it again.
+    func clipContent(id: String) async throws -> ClipContent
+}
+
+public extension LocalPocketCore {
+    func counts() async throws -> LibraryCounts {
+        let all = try await favorites(FavoriteQuery(limit: Int.max))
+        var by: [String: Int] = [:]
+        for f in all { if let c = f.collectionId { by[c, default: 0] += 1 } }
+        let hist = try await history(search: "").count
+        let tr = try await trash().count
+        return LibraryCounts(all: all.count, unsorted: all.filter { $0.collectionId == nil }.count, byCollection: by, history: hist, trash: tr)
+    }
+
+    func clipContent(id: String) async throws -> ClipContent {
+        guard let c = try await history(search: "").first(where: { $0.id == id }) else { throw CoreError.notFound }
+        return c.kind.isTextual ? .text(c.text) : .unavailable
+    }
 }

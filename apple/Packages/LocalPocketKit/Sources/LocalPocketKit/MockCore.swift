@@ -19,7 +19,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     private var _settings = Settings()
     private var networkAllowed = true
     private var foreground = true
-    private var hasGroup = true
+    private var hasGroup: Bool
     private var password: String? = "harbor-maple-71"
     private var pwNudge = false
     private var removed = false
@@ -42,7 +42,8 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         var origin: String
     }
 
-    public init(deviceName: String, kind: DeviceKind, seed: Bool = true) {
+    public init(deviceName: String, kind: DeviceKind, seed: Bool = true, hasGroup: Bool = true) {
+        self.hasGroup = hasGroup
         self.deviceId = UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
         self.deviceName = deviceName
         self.deviceKind = kind
@@ -125,7 +126,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         let all: [FavoriteSummary] = lock.withLock {
             favs.values.filter { f in
                 trashed[f.s.id] == nil
-                    && (q.collectionId == nil || f.s.collectionId == q.collectionId)
+                    && (q.collectionId == nil ? (!q.unsortedOnly || f.s.collectionId == nil) : f.s.collectionId == q.collectionId)
                     && q.kind.matches(f.s.kind)
                     && (needle.isEmpty || [f.s.title, f.body ?? "", f.notes, f.tags.joined(separator: " "), f.filename ?? ""]
                         .joined(separator: " ").lowercased().contains(needle))
@@ -349,12 +350,14 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     public func recordClip(_ clip: NewClip) async throws -> String? {
         guard _settings.historyEnabled else { return nil }
         let (kind, text, size, stored): (FavoriteKind, String, Int64?, String)
+        var isNameOnly = false
         switch clip.content {
         case .text(let t): (kind, text, size, stored) = (.text, t, Int64(t.utf8.count), "Text · \(t.count) characters")
         case .link(let t): (kind, text, size, stored) = (.link, t, Int64(t.utf8.count), "Text · \(t.utf8.count) bytes")
         case .code(let t): (kind, text, size, stored) = (.code, t, Int64(t.utf8.count), "Text · \(t.count) characters")
         case .imageData(let d, _): (kind, text, size, stored) = (.image, "Image", Int64(d.count), "Temporary copy · \(Self.bytes(Int64(d.count))) · cleared after 7 days")
         case .file(let url, _, let nameOnly):
+            isNameOnly = nameOnly
             let s = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.int64Value
             (kind, text, size, stored) = (Self.kind(forExtension: url.pathExtension), url.lastPathComponent, s,
                                           nameOnly ? "File name only · drag it in to save" : "Reference only · 0 bytes copied")
@@ -365,7 +368,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             return nil
         }
         let c = HistoryClip(id: Self.newId(), kind: kind, text: text, sourceApp: clip.sourceApp, copiedAt: Date(), byteSize: size,
-                            storedAs: stored, pinned: false, sourceMissing: false, favorited: false)
+                            storedAs: stored, pinned: false, sourceMissing: false, favorited: false, nameOnly: isNameOnly)
         lock.withLock { clips.insert(c, at: 0) }
         emit(.historyChanged)
         return c.id
@@ -502,6 +505,15 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     }
     public func runMaintenance() async throws {}
 
+    public func clipContent(id: String) async throws -> ClipContent {
+        guard let c = lock.withLock({ clips.first { $0.id == id } }) else { throw CoreError.notFound }
+        if c.kind.isTextual { return .text(c.text) }
+        if c.sourceMissing || c.nameOnly { return .unavailable }
+        let url = filesDir.appendingPathComponent(c.text)
+        if !FileManager.default.fileExists(atPath: url.path) { try? Data("LocalPocket sample clip".utf8).write(to: url) }
+        return .file(url)
+    }
+
     // MARK: Helpers
 
     static func newId() -> String { UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "") }
@@ -540,9 +552,9 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         }
         let intro = "Northwind Studio designs and builds custom furniture for offices and homes. We handle measuring, production and installation, usually within 3–4 weeks."
         f(1, .text, "Company intro, short", oneLine(intro), sales, body: intro, pinned: true, tags: ["intro"], ageDays: 13)
-        f(2, .file, "Price list 2026 Q4.pdf", "PDF · 6 pages · 2.4 MB", sales, size: 2_516_582, file: "Price list 2026 Q4.pdf", info: "6 pages", pinned: true, tags: ["pricing"], ageDays: 22)
-        f(3, .video, "Product demo.mp4", "Video · 2:14 · 486 MB", sales, size: 509_607_936, file: "Product demo.mp4", info: "2:14", tags: ["demo"], ageDays: 0.1)
-        f(4, .image, "Winter promo banner.png", "Image · 2400×1200 · 3.1 MB", images, size: 3_250_585, file: "Winter promo banner.png", info: "2400×1200", tags: ["promo"], origin: "iPhone", ageDays: 5)
+        f(2, .file, "Price list 2026 Q4.pdf", "PDF · 6 pages · 2.4 MB", sales, size: 2_400_000, file: "Price list 2026 Q4.pdf", info: "6 pages", pinned: true, tags: ["pricing"], ageDays: 22)
+        f(3, .video, "Product demo.mp4", "Video · 2:14 · 486 MB", sales, size: 486_000_000, file: "Product demo.mp4", info: "2:14", tags: ["demo"], ageDays: 0.1)
+        f(4, .image, "Winter promo banner.png", "Image · 2400×1200 · 3.1 MB", images, size: 3_100_000, file: "Winter promo banner.png", info: "2400×1200", tags: ["promo"], origin: "iPhone", ageDays: 5)
         let a = "Orders ship within 2 business days. You will get a tracking link by email."
         let b = "Orders ship within 1–2 business days, and express delivery is available."
         f(5, .text, "Reply: shipping times", a, replies, body: a, tags: ["support"], ageDays: 28)
@@ -560,8 +572,8 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             clips = [
                 HistoryClip(id: Self.newId(), kind: .link, text: "https://docs.northwind.example/onboarding", sourceApp: "Safari", copiedAt: now.addingTimeInterval(-120), byteSize: 41, storedAs: "Text · 41 bytes", pinned: false, sourceMissing: false, favorited: false),
                 HistoryClip(id: Self.newId(), kind: .text, text: "Thanks for reaching out! Our team will get back to you within one business day.", sourceApp: "Mail", copiedAt: now.addingTimeInterval(-360), byteSize: 79, storedAs: "Text · 79 characters", pinned: false, sourceMissing: false, favorited: false),
-                HistoryClip(id: Self.newId(), kind: .image, text: "Screenshot 10.42.png", sourceApp: "Screenshot", copiedAt: now.addingTimeInterval(-840), byteSize: 1_258_291, storedAs: "Temporary copy · 1.2 MB · cleared after 7 days", pinned: false, sourceMissing: false, favorited: false),
-                HistoryClip(id: Self.newId(), kind: .video, text: "Showroom walkthrough.mov", sourceApp: "Finder", copiedAt: now.addingTimeInterval(-3600), byteSize: 1_395_864_371, storedAs: "Reference only · 0 bytes copied", pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .image, text: "Screenshot 10.42.png", sourceApp: "Screenshot", copiedAt: now.addingTimeInterval(-840), byteSize: 1_200_000, storedAs: "Temporary copy · 1.2 MB · cleared after 7 days", pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .video, text: "Showroom walkthrough.mov", sourceApp: "Finder", copiedAt: now.addingTimeInterval(-3600), byteSize: 1_300_000_000, storedAs: "Reference only · 0 bytes copied", pinned: false, sourceMissing: false, favorited: false),
                 HistoryClip(id: Self.newId(), kind: .code, text: "npm run build", sourceApp: "Terminal", copiedAt: now.addingTimeInterval(-7200), byteSize: 13, storedAs: "Text · 13 characters", pinned: false, sourceMissing: false, favorited: false),
                 HistoryClip(id: Self.newId(), kind: .file, text: "Meeting notes.pdf", sourceApp: "Finder", copiedAt: now.addingTimeInterval(-90000), byteSize: nil, storedAs: "Reference — source missing", pinned: false, sourceMissing: true, favorited: false),
             ]

@@ -56,13 +56,16 @@ public struct FavoriteQuery: Sendable, Equatable {
     public var kind: KindFilter
     public var offset: Int
     public var limit: Int
+    /// Only favorites in no collection ("Unsorted"). Ignored when `collectionId` is set.
+    public var unsortedOnly: Bool
 
-    public init(text: String = "", collectionId: String? = nil, kind: KindFilter = .all, offset: Int = 0, limit: Int = 200) {
+    public init(text: String = "", collectionId: String? = nil, kind: KindFilter = .all, offset: Int = 0, limit: Int = 200, unsortedOnly: Bool = false) {
         self.text = text
         self.collectionId = collectionId
         self.kind = kind
         self.offset = offset
         self.limit = limit
+        self.unsortedOnly = unsortedOnly
     }
 }
 
@@ -117,10 +120,17 @@ public struct DeviceDelivery: Hashable, Sendable, Identifiable {
     /// e.g. "Saved here", "Up to date", "Sending…", "Waiting for Wi-Fi", "Downloads when opened".
     public var status: String
     public var ok: Bool
-    public init(deviceId: String, deviceName: String, deviceKind: DeviceKind, isThisDevice: Bool, status: String, ok: Bool) {
+    /// Machine-readable form of `status`, for localized wording in the apps.
+    public var code: DeliveryCode
+    public init(deviceId: String, deviceName: String, deviceKind: DeviceKind, isThisDevice: Bool, status: String, ok: Bool, code: DeliveryCode = .other) {
         self.deviceId = deviceId; self.deviceName = deviceName; self.deviceKind = deviceKind
-        self.isThisDevice = isThisDevice; self.status = status; self.ok = ok
+        self.isThisDevice = isThisDevice; self.status = status; self.ok = ok; self.code = code
     }
+}
+
+/// Per-device delivery state behind `DeviceDelivery.status`.
+public enum DeliveryCode: String, Codable, Sendable {
+    case savedHere, upToDate, sending, waitingForWiFi, offline, downloadsWhenOpened, downloading, differentVersion, notPaired, other
 }
 
 public struct FavoriteDetail: Hashable, Sendable, Identifiable {
@@ -198,10 +208,33 @@ public struct HistoryClip: Identifiable, Hashable, Sendable {
     public var sourceMissing: Bool
     /// Already saved as a favorite.
     public var favorited: Bool
+    /// Only the file name was recorded (Mac App Store build): drag the file in to save it.
+    public var nameOnly: Bool
     public init(id: String, kind: FavoriteKind, text: String, sourceApp: String?, copiedAt: Date, byteSize: Int64?, storedAs: String,
-                pinned: Bool, sourceMissing: Bool, favorited: Bool) {
+                pinned: Bool, sourceMissing: Bool, favorited: Bool, nameOnly: Bool = false) {
         self.id = id; self.kind = kind; self.text = text; self.sourceApp = sourceApp; self.copiedAt = copiedAt; self.byteSize = byteSize
-        self.storedAs = storedAs; self.pinned = pinned; self.sourceMissing = sourceMissing; self.favorited = favorited
+        self.storedAs = storedAs; self.pinned = pinned; self.sourceMissing = sourceMissing; self.favorited = favorited; self.nameOnly = nameOnly
+    }
+}
+
+/// What a history clip holds, for copying it again.
+public enum ClipContent: Sendable, Equatable {
+    case text(String)
+    /// A file on disk (original reference or cached copy).
+    case file(URL)
+    /// The content is gone (source moved, cache expired, or name-only reference).
+    case unavailable
+}
+
+/// Counts for the sidebar, computed by the core without listing rows.
+public struct LibraryCounts: Hashable, Sendable {
+    public var all: Int
+    public var unsorted: Int
+    public var byCollection: [String: Int]
+    public var history: Int
+    public var trash: Int
+    public init(all: Int, unsorted: Int, byCollection: [String: Int], history: Int, trash: Int) {
+        self.all = all; self.unsorted = unsorted; self.byCollection = byCollection; self.history = history; self.trash = trash
     }
 }
 
@@ -267,8 +300,11 @@ public struct PeerEndpoint: Identifiable, Hashable, Sendable {
     public var shortCode: String?
     /// Rotating group tag from the TXT record, if the device is in a group.
     public var groupTag: String?
-    public init(host: String, port: UInt16, name: String, kind: DeviceKind, shortCode: String?, groupTag: String?) {
+    /// Bonjour service instance name, if found by browsing.
+    public var instanceName: String?
+    public init(host: String, port: UInt16, name: String, kind: DeviceKind, shortCode: String?, groupTag: String?, instanceName: String? = nil) {
         self.host = host; self.port = port; self.name = name; self.kind = kind; self.shortCode = shortCode; self.groupTag = groupTag
+        self.instanceName = instanceName
     }
 }
 
