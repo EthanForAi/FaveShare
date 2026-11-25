@@ -1,0 +1,246 @@
+# LocalPocket wire protocol — security layer (v1, draft for external review)
+
+Status: implemented in `core/crates/lp-crypto` (plan tasks SEC-01…SEC-05). The sync
+messages that run *inside* the secure channel are specified separately in
+`docs/protocol-sync.md`. This document covers: keys and secrets, the join handshake,
+the member-to-member secure channel, the membership log, discovery tags, and the threat model.
+
+All structured messages are **CBOR** (RFC 8949) produced by `serde` + `ciborium`:
+structs are maps with text keys; enums are externally tagged (`{"Variant": {...}}`, unit
+variants as a text string); fixed-size byte arrays and `bytes` fields are CBOR byte strings;
+`DeviceId`/`RecordId` are 16-byte strings, `Key32` 32-byte strings, `Hlc` an unsigned integer.
+In the join handshake an unknown, unexpected or malformed message aborts the attempt.
+
+## 1. Primitives
+
+| Purpose | Primitive | Crate |
+|---|---|---|
+| Password stretching | Argon2id v1.3, 32-byte output | `argon2` 0.5 |
+| PAKE | SPAKE2 over Ed25519 (`spake2::Ed25519Group`) | `spake2` 0.4 |
+| Join key schedule | HKDF-SHA-256, HMAC-SHA-256 | `hkdf` 0.12, `hmac` 0.12 |
+| Join payload encryption | ChaCha20-Poly1305 (IETF, 96-bit nonce) | `chacha20poly1305` 0.10 |
+| Member sessions | Noise `Noise_XX_25519_ChaChaPoly_BLAKE2s` | `snow` 0.9 |
+| Device signatures | Ed25519 (strict verification) | `ed25519-dalek` 2 |
+| Noise static key | X25519 | `x25519-dalek` 2 |
+| Discovery tag | HMAC-SHA-256 | `hmac` |
+| Randomness | OS CSPRNG (`OsRng`) | `rand` 0.8 |
+
+## 2. Keys and secrets
+
+| Secret | Size | Created | Stored as (SecretStore name) |
+|---|---|---|---|
+| Ed25519 signing seed | 32 B | first launch, per device id | `lp.identity` (CBOR `{device, sign_seed, dh_secret}`) |
+| X25519 static secret | 32 B | first launch | same blob |
+| Group configuration | — | create group / join / password change | `lp.group.config` (CBOR `GroupConfig`) |
+| Plain password | — | only on the device where it was typed | `lp.group.password` (UTF-8) |
+
+`GroupConfig` = `{ group_id: bytes16, epoch: u32, salt: bytes16, kdf: {m_kib, t, p},
+password_verifier: bytes32, group_secret: bytes32 }`.
+
+- `group_id` is the id of the founder's membership entry (binds the configuration to the log).
+- `epoch` starts at 1 and increases with each password change.
+- `password_verifier = Argon2id(password, salt, kdf)`; it is the PAKE input. **It is
+  password-equivalent for joining** (SPAKE2 is a balanced PAKE); Argon2id only protects the
+  plain password if a member's Keychain is extracted.
+- `group_secret` is 32 random bytes, rotated on every password change.
+- The plain password is deleted when a newer epoch arrives from another member.
+
+On Apple platforms the `SecretStore` is the Keychain with
+`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly` and `kSecAttrSynchronizable = false`
+(apps implement this via FFI). `FileSecretStore` (0700 directory, 0600 files, atomic
+rename) is for the CLI and tests only.
+
+### 2.1 Argon2id parameters
+
+| Set | m (KiB) | t | p | Measured (release, Apple M4 Pro) |
+|---|---|---|---|---|
+| `DEFAULT` | 65 536 (64 MiB) | 8 | 1 | ~170 ms |
+| `MIN` (floor for new configs) | 19 456 | 2 | 1 | ~11 ms |
+| `MAX` (ceiling a joiner accepts) | 524 288 | 16 | 8 | — |
+
+64 MiB keeps memory acceptable on iPhone (the Share Extension never runs the KDF).
+Older M-series Macs and iPhones should land between 170 and 300 ms; confirm on devices
+(open item O7). Parameters travel in `GroupConfig.kdf` and in the join challenge, so they
+can be raised later; a password change keeps the group's parameters (or upgrades below-floor
+ones to `DEFAULT`). Salt: 16 random bytes, new on every password change.
+
+Password rule: at least 10 Unicode scalar values (`CoreError::Invalid` otherwise).
+
+## 3. Join handshake
+
+Runs over a plain (unencrypted) frame channel — one CBOR message per frame — before any
+Noise session. Roles: **J** = joining device, **A** = admitting member.
+
+```
+J -> A  JoinerMsg::Hello    { v: 1 }
+A -> J  AdmitterMsg::Challenge { v: 1, group_id, epoch, salt, kdf, name }
+          | AdmitterMsg::Refused { code, retry_after_secs }
+J       w = Argon2id(password, salt, kdf)
+J -> A  JoinerMsg::Pake     { msg: X }                 X = SPAKE2 A-side message (33 B)
+A -> J  AdmitterMsg::Pake   { msg: Y, mac: MAC_A }     Y = SPAKE2 B-side message (33 B)
+J       verify MAC_A — on mismatch: J -> A JoinerMsg::Abort, J fails with WrongPassword
+J -> A  JoinerMsg::Confirm  { mac: MAC_J, sealed: AEAD(k_seal_j, JoinerInfo) }
+A       verify MAC_J — on mismatch: Refused{WrongPassword}, A fails with WrongPassword
+A -> J  AdmitterMsg::Welcome { sealed: AEAD(k_seal_a, Welcome) }
+          | AdmitterMsg::Refused { code: Invalid }
+```
+
+`RefuseCode` ∈ `TooManyAttempts | NoGroup | Version | WrongPassword | Invalid`.
+`TooManyAttempts` maps to `CoreError::TooManyAttempts { retry_after_secs }` on the joiner.
+
+### 3.1 SPAKE2
+
+- Group: Ed25519 (`spake2::Ed25519Group`, the crate's standard M/N constants).
+- Password input: the 32-byte `password_verifier` `w`.
+- Identities: `idA = "lp-join-v1 joiner" || group_id || epoch_be32`,
+  `idB = "lp-join-v1 admitter" || group_id || epoch_be32`. A different group or epoch therefore
+  yields a different key.
+- Output `K` (32 B) = SHA-256(SHA-256(w) ‖ SHA-256(idA) ‖ SHA-256(idB) ‖ X ‖ Y ‖ Z) per the crate.
+
+### 3.2 Transcript and key schedule
+
+`th = SHA-256( lp(“lp-join-v1”) ‖ lp(Hello frame) ‖ lp(Challenge frame) ‖ lp(X) ‖ lp(Y) )`,
+where `lp(x) = u32_be(len(x)) ‖ x` and frames are hashed as the exact bytes received.
+
+`HKDF-SHA-256(salt = th, ikm = K)`, 32-byte outputs with these `info` labels:
+
+| Key | info |
+|---|---|
+| `k_conf_a` | `lp-join-v1 confirm admitter` |
+| `k_conf_j` | `lp-join-v1 confirm joiner` |
+| `k_seal_j` | `lp-join-v1 seal joiner` |
+| `k_seal_a` | `lp-join-v1 seal admitter` |
+
+`MAC_A = HMAC-SHA-256(k_conf_a, th)`, `MAC_J = HMAC-SHA-256(k_conf_j, th)`; compared in
+constant time. AEAD: ChaCha20-Poly1305, nonce = 12 zero bytes (each key encrypts exactly one
+message), AAD = `th`.
+
+### 3.3 Sealed payloads
+
+`JoinerInfo = { device, name, kind, sign_pub, dh_pub, pop }` where
+`pop = Ed25519_sign(sign_key, "lp-join-v1 pop" || th)` proves possession of `sign_pub`.
+A sanitises `name` (control characters removed, at most 64 characters).
+
+`Welcome = { config: GroupConfig, log: [MemberEntry] }` — the full log including the new
+`Add` entry for J, signed by A. J checks that `config` matches the challenge (`group_id`,
+`epoch`, `salt`, `kdf`), that `config.password_verifier == w`, that the log is valid with
+founder id = `group_id` (§5), and that the log lists J as a current member with J's keys.
+
+A refuses (`Invalid`) when: the proof of possession fails; A is not itself a current member;
+J's device id is a current member with different keys; J's `dh_pub` is already used by
+another member. If J's device id is already a member with the same keys (a retried join), A
+returns the existing `Add` entry instead of making a second one. Before sending `Welcome`, A
+calls the optional `persist` hook so the new entry is stored before J learns it was admitted.
+
+### 3.4 Attempt limits
+
+Kept by A, keyed by J's IP address (not port):
+
+- 5 failures → address locked 5 min; each further lockout doubles (10, 20, … min, cap 24 h);
+  state is forgotten after 24 h without failures; a successful join resets the address.
+- Global: at most 20 failures in any sliding 60 min across all addresses.
+- An attempt is **counted as a failure when A accepts the Hello**, and withdrawn only when
+  `MAC_J` verifies. A joiner that disconnects after reading `MAC_A` (which would tell it
+  whether its one guess was right) has still paid for the guess.
+- While locked, A answers `Hello` with `Refused { TooManyAttempts, retry_after_secs }`.
+
+Every step has a 30 s receive timeout; pre-authentication messages from J are limited to
+16 KiB, the `Welcome` to `MAX_FRAME_BYTES`.
+
+## 4. Secure channel between members
+
+- Pattern: `Noise_XX_25519_ChaChaPoly_BLAKE2s` with the device's X25519 static key. Handshake
+  payloads are empty. Each handshake message is one frame (≤ 65 535 B); 15 s per step.
+- Prologue: `"localpocket-v1" || group_id` — devices of different groups fail at message 2.
+- After the handshake each side maps the peer's static key to a member with
+  `authenticate_member(log, peer_static)`: it must be the `dh_pub` of a current (not removed)
+  member, else `CoreError::NotMember` and the connection is closed (TC17).
+- Transport: `snow::StatelessTransportState` shared by an independent sender and receiver,
+  each with its own explicit 64-bit nonce counter starting at 0 (TCP gives in-order delivery).
+  A failed decryption permanently fails the receiver.
+- Fragmentation: an application frame (≤ `MAX_FRAME_BYTES` = 2 MiB) is split into chunks of at
+  most 65 518 bytes. Each Noise plaintext is `flag ‖ chunk`, `flag = 0x01` (more follows) or
+  `0x00` (last). An empty frame is one message with flag `0x00`. Receivers reject other flags,
+  reassembled frames over 2 MiB, and EOF inside a frame. Senders reject frames over 2 MiB.
+- `send` is not cancellation-safe (a frame cancelled midway desynchronises the stream); callers
+  should not race `send` inside `select!` without dropping the connection.
+- No rekeying in v1 (2^64 messages per direction per session; sessions are short-lived).
+
+## 5. Membership log
+
+`MemberEntry = { id: RecordId(UUIDv7), op, author: DeviceId, hlc: Hlc, sig: bytes64 }`,
+`op ∈ Add{device, name, kind, sign_pub, dh_pub} | Remove{device} | Rename{device, name} |
+PasswordChanged{epoch}`. `sig = Ed25519(author_sign_key, "localpocket-member-v1" ||
+CBOR([id, op, author, hlc]))` (`MemberEntry::signing_bytes` in `lp-model`).
+
+Deriving membership (`membership::derive`): de-duplicate by id, sort by `(hlc, id)`, then
+
+1. The first entry must be a self-signed `Add` (author = device, verified with the `sign_pub`
+   in the entry). Its id is the `group_id`. Otherwise the log is invalid (no members).
+2. Each later entry is valid only if its author is a current member at that point and the
+   signature verifies with the author's `sign_pub`. Invalid entries are skipped.
+3. `Add` of a current member: no-op. `Add` of a removed device: re-admits it with the entry's
+   keys. `Add` whose `dh_pub` belongs to another current member: invalid. Names > 128 bytes:
+   invalid.
+4. `Remove` of a removed or unknown device: no-op (still valid). `Rename` of a removed device:
+   no-op. `PasswordChanged{epoch}`: the log's epoch is the maximum seen.
+
+Accepting entries from a peer (`accept_members`, the `GroupAuthority` method), additionally:
+
+- entries already present (same id) are skipped;
+- with a non-empty local log, entries sorting before the local founder entry are rejected
+  (no replacement founder);
+- entries authored by a device that is **already removed locally** are rejected, whatever
+  their timestamp (a removed device still holds its signing key and could back-date entries);
+- the rest is derived together with the local log; only valid entries are returned, in
+  `(hlc, id)` order.
+
+Group configuration exchange (`GroupAuthority::group_config` / `apply_group_config`): the
+CBOR `GroupConfig` is sent only inside an authenticated Noise session; the receiver accepts it
+only for the same `group_id` and only if its epoch is strictly newer (newest epoch wins).
+
+## 6. Discovery tag
+
+`tag(day) = hex(HMAC-SHA-256(group_secret, "tag" || u64_be(day))[0..8])` (16 hex chars),
+`day = floor(unix_ms / 86 400 000)` (UTC). A browser accepts `day − 1`, `day`, `day + 1`
+(clock skew), comparing in constant time. Rotating `group_secret` on password change means a
+removed device can no longer recognise the group.
+
+## 7. Threat model (summary)
+
+Assets: favorites and files; the group password; membership (who may sync).
+
+| Adversary | Can | Cannot (by design) |
+|---|---|---|
+| Passive LAN observer | see Bonjour adverts, join traffic, Noise ciphertext, sizes and timing | learn the password or verifier, test password guesses offline (SPAKE2), read or link sessions to a group across days (tag rotates daily) |
+| Active LAN attacker without the password | connect to a member and try passwords online; MITM a join | make more than 5 guesses per address per lockout window or 20/hour in total; complete a join or a Noise session as a member; learn anything from a failed MITM beyond one guess per session |
+| Device of another group | find our devices | complete the Noise handshake (prologue binds group id) |
+| Removed member | keep the data it already had; keep the old password, verifier and its keys | re-join after a password change (TC33); recognise new discovery tags; be accepted by members that have seen its removal (including back-dated entries); open sessions with members (NotMember) |
+| Current member (malicious) | everything a member can do: add/remove devices, change the password | (out of scope: members are trusted) |
+| Stolen unlocked device / extracted Keychain | obtain the verifier (password-equivalent for joining) and keys | recover the plain password cheaply (Argon2id) unless it was stored for "Show password" on that device |
+
+## 8. Open items for the external review
+
+- **O1 Back-dated entries vs. un-informed members.** A removed device can sign entries with an
+  `hlc` before its removal. Members that already know the removal reject them; a member that
+  learns the removal and the back-dated entry in the same batch accepts the entry (it is valid
+  in `(hlc, id)` order). Fixing this fully needs causal links in `MemberEntry` (e.g. the ids of
+  the author's latest known entries); proposed as a contract change for v2.
+- **O2 Divergence from the "already removed" rule.** A legitimate entry by X that reaches a
+  member only after that member saw X's removal is rejected there but accepted elsewhere. Safe
+  (conservative) but the logs differ; the same fix as O1 resolves it.
+- **O3 Balanced PAKE.** The verifier is password-equivalent; an augmented PAKE (OPAQUE) or
+  CPace with a separate member credential could reduce the impact of a stolen Keychain.
+- **O4 Pre-auth disclosure.** The `Challenge` reveals `group_id`, `epoch`, `salt`, KDF
+  parameters and the admitter's display name to anyone who connects while the member accepts
+  joins. Consider sending only a hash of the group id and showing the name after confirmation;
+  accept joins only while the user has "Add device" open.
+- **O5 spake2 crate.** `spake2` 0.4 is not formally audited; review its constant handling and
+  the `Ed25519Group` hash-to-scalar of the password.
+- **O6 Rate limiting by IP.** On a LAN an attacker can change addresses; the global cap bounds
+  the total at 20 guesses per hour per admitting device. Consider persisting limiter state
+  across restarts and showing the "repeated failures" notice from the counter.
+- **O7 Argon2id cost on devices.** Measure `DEFAULT` on the oldest supported iPhone and Mac.
+- **O8 No Noise rekey and no session lifetime limit** in v1.
+- **O9 Join channel is unencrypted until confirmation**; a network observer sees which device
+  joins when (not who it is: `JoinerInfo` is encrypted).

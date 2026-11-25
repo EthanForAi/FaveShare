@@ -1,0 +1,392 @@
+//! The signed membership log.
+//!
+//! Rules (see `docs/protocol.md` §5):
+//! - Entries are applied in `(hlc, id)` order; duplicates (same id) count once.
+//! - The first entry must be a self-signed `Add` (the founder). Its id is the group id.
+//! - Every later entry is valid only if its author is a current (not removed) member at the
+//!   point where it is applied and the signature verifies with the author's `sign_pub`.
+//! - `Add` of a current member is a no-op; `Add` of a removed device re-admits it (with the
+//!   keys in the entry). `Remove` of a removed or unknown device is a no-op.
+//! - When entries arrive from a peer ([`accept_members`]) two extra checks apply: nothing
+//!   may sort before the local founder entry, and nothing new is accepted from a device that
+//!   is already removed locally (a removed device could otherwise back-date entries).
+
+use crate::identity::{verify_signature, DeviceIdentity};
+use lp_model::ids::Key32;
+use lp_model::{CoreError, DeviceId, Hlc, Member, MemberEntry, MemberOp, RecordId, Result};
+use std::collections::{HashMap, HashSet};
+
+/// Longest device name accepted in a membership entry (bytes).
+pub const MAX_NAME_BYTES: usize = 128;
+
+/// Create and sign a new entry authored by `identity`.
+pub fn sign_entry(identity: &DeviceIdentity, op: MemberOp, hlc: Hlc) -> MemberEntry {
+    sign_entry_with_id(identity, RecordId::new(), op, hlc)
+}
+
+/// Like [`sign_entry`] with a chosen id.
+pub fn sign_entry_with_id(identity: &DeviceIdentity, id: RecordId, op: MemberOp, hlc: Hlc) -> MemberEntry {
+    let author = identity.device();
+    let sig = identity.sign(&MemberEntry::signing_bytes(&id, &op, &author, hlc)).to_vec();
+    MemberEntry { id, op, author, hlc, sig }
+}
+
+/// Whether `entry.sig` is a valid signature by `sign_pub`.
+pub fn signature_valid(entry: &MemberEntry, sign_pub: &Key32) -> bool {
+    let msg = MemberEntry::signing_bytes(&entry.id, &entry.op, &entry.author, entry.hlc);
+    verify_signature(sign_pub, &msg, &entry.sig)
+}
+
+fn order_key(e: &MemberEntry) -> (Hlc, RecordId) {
+    (e.hlc, e.id)
+}
+
+/// Group membership derived from a log.
+#[derive(Clone, Debug, Default)]
+pub struct MembershipState {
+    /// Every device ever added, in order of first admission (removed ones flagged).
+    pub members: Vec<Member>,
+    /// Highest `PasswordChanged` epoch in the log (1 if none: the founding epoch).
+    pub epoch: u32,
+    /// The founder entry's id (= group id), if the log is valid.
+    pub genesis: Option<(Hlc, RecordId)>,
+    /// Ids of entries that are valid under the rules.
+    pub valid: HashSet<RecordId>,
+    index: HashMap<DeviceId, usize>,
+}
+
+impl MembershipState {
+    pub fn member(&self, device: &DeviceId) -> Option<&Member> {
+        self.index.get(device).map(|&i| &self.members[i])
+    }
+    /// Whether `device` is a current (not removed) member.
+    pub fn is_member(&self, device: &DeviceId) -> bool {
+        self.member(device).map(|m| !m.removed).unwrap_or(false)
+    }
+    /// Whether `device` was a member and has been removed.
+    pub fn is_removed(&self, device: &DeviceId) -> bool {
+        self.member(device).map(|m| m.removed).unwrap_or(false)
+    }
+    /// The current member whose Noise static key is `key`.
+    pub fn by_dh_key(&self, key: &Key32) -> Option<&Member> {
+        self.members.iter().find(|m| !m.removed && m.dh_pub == *key)
+    }
+
+    fn apply(&mut self, e: &MemberEntry) -> bool {
+        match &e.op {
+            MemberOp::Add { device, name, kind, sign_pub, dh_pub } => {
+                if name.len() > MAX_NAME_BYTES {
+                    return false;
+                }
+                // A Noise key must identify exactly one current member.
+                if self.members.iter().any(|m| !m.removed && m.dh_pub == *dh_pub && m.device != *device) {
+                    return false;
+                }
+                let m = Member {
+                    device: *device,
+                    name: name.clone(),
+                    kind: *kind,
+                    sign_pub: *sign_pub,
+                    dh_pub: *dh_pub,
+                    removed: false,
+                };
+                match self.index.get(device) {
+                    Some(&i) if !self.members[i].removed => {} // already a member: no-op
+                    Some(&i) => self.members[i] = m,         // re-admission
+                    None => {
+                        self.index.insert(*device, self.members.len());
+                        self.members.push(m);
+                    }
+                }
+            }
+            MemberOp::Remove { device } => {
+                if let Some(&i) = self.index.get(device) {
+                    self.members[i].removed = true;
+                }
+            }
+            MemberOp::Rename { device, name } => {
+                if name.len() > MAX_NAME_BYTES {
+                    return false;
+                }
+                if let Some(&i) = self.index.get(device) {
+                    if !self.members[i].removed {
+                        self.members[i].name = name.clone();
+                    }
+                }
+            }
+            MemberOp::PasswordChanged { epoch } => {
+                self.epoch = self.epoch.max(*epoch);
+            }
+        }
+        true
+    }
+}
+
+/// Sort and de-duplicate (first occurrence of an id wins).
+fn ordered(entries: &[&MemberEntry]) -> Vec<MemberEntry> {
+    let mut seen = HashSet::new();
+    let mut v: Vec<MemberEntry> = entries.iter().filter(|e| seen.insert(e.id)).map(|e| (*e).clone()).collect();
+    v.sort_by_key(order_key);
+    v
+}
+
+fn derive_refs(entries: &[&MemberEntry]) -> MembershipState {
+    let mut st = MembershipState { epoch: 1, ..Default::default() };
+    let sorted = ordered(entries);
+    let mut iter = sorted.iter();
+    let Some(first) = iter.next() else { return st };
+    match &first.op {
+        MemberOp::Add { device, sign_pub, .. } if *device == first.author && signature_valid(first, sign_pub) => {
+            if !st.apply(first) {
+                return st;
+            }
+            st.valid.insert(first.id);
+            st.genesis = Some(order_key(first));
+        }
+        _ => return st,
+    }
+    for e in iter {
+        let Some(author) = st.member(&e.author) else { continue };
+        if author.removed || !signature_valid(e, &author.sign_pub) {
+            continue;
+        }
+        if st.apply(e) {
+            st.valid.insert(e.id);
+        }
+    }
+    st
+}
+
+/// Derive membership from a log (any order).
+pub fn derive(log: &[MemberEntry]) -> MembershipState {
+    let refs: Vec<&MemberEntry> = log.iter().collect();
+    derive_refs(&refs)
+}
+
+/// Every device in the log, removed ones flagged.
+pub fn members(log: &[MemberEntry]) -> Vec<Member> {
+    derive(log).members
+}
+
+/// The current member whose Noise static key is `key`.
+pub fn member_by_dh_key(log: &[MemberEntry], key: &Key32) -> Option<DeviceId> {
+    derive(log).by_dh_key(key).map(|m| m.device)
+}
+
+/// Whether `device` is a current member.
+pub fn is_member(log: &[MemberEntry], device: &DeviceId) -> bool {
+    derive(log).is_member(device)
+}
+
+/// After a Noise handshake: the member that owns `peer_static`, or `NotMember` (TC17).
+pub fn authenticate_member(log: &[MemberEntry], peer_static: &Key32) -> Result<DeviceId> {
+    member_by_dh_key(log, peer_static).ok_or(CoreError::NotMember)
+}
+
+/// Check a complete log received from an admitter: the founder entry must have id
+/// `group_id` and every entry must be valid.
+pub fn verify_log(group_id: &[u8; 16], log: &[MemberEntry]) -> Result<MembershipState> {
+    let st = derive(log);
+    match st.genesis {
+        Some((_, id)) if id.0 == *group_id => {}
+        _ => return Err(CoreError::Corrupt("membership log has the wrong founder".into())),
+    }
+    if log.iter().any(|e| !st.valid.contains(&e.id)) {
+        return Err(CoreError::Corrupt("membership log has invalid entries".into()));
+    }
+    Ok(st)
+}
+
+/// Verify `incoming` entries against `local_log` and return the valid ones that are not yet
+/// in `local_log`, in `(hlc, id)` order (ready to append).
+pub fn accept_members(local_log: &[MemberEntry], incoming: &[MemberEntry]) -> Vec<MemberEntry> {
+    let local_ids: HashSet<RecordId> = local_log.iter().map(|e| e.id).collect();
+    let local_state = derive(local_log);
+    let mut seen = HashSet::new();
+    let candidates: Vec<&MemberEntry> = incoming
+        .iter()
+        .filter(|e| !local_ids.contains(&e.id) && seen.insert(e.id))
+        .filter(|e| match local_state.genesis {
+            // A group exists locally: nothing may precede the founder, and nothing new is
+            // taken from a device we already know was removed (back-dating defence).
+            Some(g) => order_key(e) > g && !local_state.is_removed(&e.author),
+            None => local_log.is_empty(),
+        })
+        .collect();
+    if candidates.is_empty() {
+        return Vec::new();
+    }
+    let mut all: Vec<&MemberEntry> = local_log.iter().collect();
+    all.extend(candidates.iter().copied());
+    let st = derive_refs(&all);
+    let mut out: Vec<MemberEntry> = candidates.into_iter().filter(|e| st.valid.contains(&e.id)).cloned().collect();
+    out.sort_by_key(order_key);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lp_model::DeviceKind;
+
+    pub(crate) fn add_op(id: &DeviceIdentity, name: &str) -> MemberOp {
+        MemberOp::Add {
+            device: id.device(),
+            name: name.into(),
+            kind: DeviceKind::Mac,
+            sign_pub: id.sign_pub(),
+            dh_pub: id.dh_pub(),
+        }
+    }
+
+    fn dev(n: u8) -> DeviceIdentity {
+        DeviceIdentity::generate(DeviceId([n; 16]))
+    }
+
+    fn h(ms: u64) -> Hlc {
+        Hlc::new(ms, 0)
+    }
+
+    #[test]
+    fn founder_add_remove() {
+        let a = dev(1);
+        let b = dev(2);
+        let genesis = sign_entry(&a, add_op(&a, "A"), h(1));
+        let add_b = sign_entry(&a, add_op(&b, "B"), h(2));
+        let log = vec![genesis.clone(), add_b.clone()];
+        assert!(is_member(&log, &b.device()));
+        assert_eq!(member_by_dh_key(&log, &b.dh_pub()), Some(b.device()));
+        assert_eq!(authenticate_member(&log, &b.dh_pub()), Ok(b.device()));
+        verify_log(&genesis.id.0, &log).unwrap();
+        assert!(verify_log(&[0; 16], &log).is_err());
+
+        let rm_b = sign_entry(&a, MemberOp::Remove { device: b.device() }, h(3));
+        let mut log2 = log.clone();
+        log2.push(rm_b.clone());
+        assert!(!is_member(&log2, &b.device()));
+        let ms = members(&log2);
+        assert_eq!(ms.len(), 2);
+        assert!(ms[1].removed);
+        // TC17: a removed device's Noise key no longer authenticates.
+        assert_eq!(authenticate_member(&log2, &b.dh_pub()), Err(CoreError::NotMember));
+        // Removing again is a no-op but valid.
+        let rm_again = sign_entry(&a, MemberOp::Remove { device: b.device() }, h(4));
+        assert_eq!(accept_members(&log2, std::slice::from_ref(&rm_again)), vec![rm_again]);
+    }
+
+    #[test]
+    fn first_entry_must_be_self_signed_add() {
+        let a = dev(1);
+        let b = dev(2);
+        // Founder entry signed by someone else.
+        let bad = sign_entry(&b, add_op(&a, "A"), h(1));
+        assert!(members(&[bad]).is_empty());
+        // Founder entry that is not an Add.
+        let bad = sign_entry(&a, MemberOp::PasswordChanged { epoch: 2 }, h(1));
+        assert!(members(&[bad]).is_empty());
+        // A joiner with an empty log accepts a valid log.
+        let g = sign_entry(&a, add_op(&a, "A"), h(1));
+        assert_eq!(accept_members(&[], std::slice::from_ref(&g)), vec![g]);
+    }
+
+    // TC18 / TC26: a removed device's later entries are rejected everywhere.
+    #[test]
+    fn removed_device_entries_rejected() {
+        let a = dev(1);
+        let b = dev(2);
+        let c = dev(3);
+        let g = sign_entry(&a, add_op(&a, "A"), h(1));
+        let add_b = sign_entry(&a, add_op(&b, "B"), h(2));
+        let rm_b = sign_entry(&a, MemberOp::Remove { device: b.device() }, h(10));
+        // B, after removal, tries to add C — once normally, once back-dated.
+        let late = sign_entry(&b, add_op(&c, "C"), h(11));
+        let backdated = sign_entry(&b, add_op(&c, "C2"), h(5));
+
+        let local = vec![g.clone(), add_b.clone(), rm_b.clone()];
+        assert!(accept_members(&local, std::slice::from_ref(&late)).is_empty());
+        assert!(accept_members(&local, std::slice::from_ref(&backdated)).is_empty());
+        assert!(!is_member(&[local.clone(), vec![late.clone()]].concat(), &c.device()));
+
+        // A member that had not yet seen the removal receives remove + late entry together.
+        let other = vec![g.clone(), add_b.clone()];
+        let acc = accept_members(&other, &[late.clone(), rm_b.clone()]);
+        assert_eq!(acc, vec![rm_b.clone()]);
+    }
+
+    // TC18: forged signatures are rejected.
+    #[test]
+    fn forged_signature_rejected() {
+        let a = dev(1);
+        let b = dev(2);
+        let mallory = dev(9);
+        let g = sign_entry(&a, add_op(&a, "A"), h(1));
+        let add_b = sign_entry(&a, add_op(&b, "B"), h(2));
+        let local = vec![g.clone(), add_b];
+
+        // Mallory claims A authored "add Mallory" but signs with her own key.
+        let mut forged = sign_entry(&mallory, add_op(&mallory, "M"), h(3));
+        forged.author = a.device();
+        assert!(accept_members(&local, &[forged]).is_empty());
+
+        // A valid entry whose body was changed after signing.
+        let mut tampered = sign_entry(&a, MemberOp::Rename { device: b.device(), name: "B2".into() }, h(4));
+        tampered.op = MemberOp::Remove { device: b.device() };
+        assert!(accept_members(&local, &[tampered]).is_empty());
+
+        // Non-member author.
+        let outsider = sign_entry(&mallory, MemberOp::Remove { device: b.device() }, h(5));
+        assert!(accept_members(&local, &[outsider]).is_empty());
+
+        // A self-signed back-dated "founder" cannot replace the real one.
+        let fake_genesis = sign_entry(&mallory, add_op(&mallory, "M"), Hlc::new(0, 0));
+        assert!(accept_members(&local, &[fake_genesis]).is_empty());
+    }
+
+    #[test]
+    fn concurrent_entries_kept_and_chained() {
+        let a = dev(1);
+        let b = dev(2);
+        let c = dev(3);
+        let d = dev(4);
+        let g = sign_entry(&a, add_op(&a, "A"), h(1));
+        let add_b = sign_entry(&a, add_op(&b, "B"), h(2));
+        // Concurrently: A adds C, B adds D; then D renames itself.
+        let add_c = sign_entry(&a, add_op(&c, "C"), h(5));
+        let add_d = sign_entry(&b, add_op(&d, "D"), h(5));
+        let ren_d = sign_entry(&d, MemberOp::Rename { device: d.device(), name: "Dee".into() }, h(6));
+        let local = vec![g.clone(), add_b.clone(), add_c.clone()];
+        let acc = accept_members(&local, &[ren_d.clone(), add_d.clone(), add_c.clone()]);
+        assert_eq!(acc, vec![add_d.clone(), ren_d.clone()]);
+        let full = [local, acc].concat();
+        let st = derive(&full);
+        assert!(st.is_member(&c.device()) && st.is_member(&d.device()));
+        assert_eq!(st.member(&d.device()).unwrap().name, "Dee");
+        // Order of the log does not matter.
+        let mut rev = full.clone();
+        rev.reverse();
+        assert_eq!(members(&rev), members(&full));
+    }
+
+    #[test]
+    fn duplicate_dh_key_rejected() {
+        let a = dev(1);
+        let b = dev(2);
+        let g = sign_entry(&a, add_op(&a, "A"), h(1));
+        let mut op = add_op(&b, "B");
+        if let MemberOp::Add { dh_pub, .. } = &mut op {
+            *dh_pub = a.dh_pub();
+        }
+        let e = sign_entry(&a, op, h(2));
+        assert!(accept_members(&[g], &[e]).is_empty());
+    }
+
+    #[test]
+    fn password_epoch_tracked() {
+        let a = dev(1);
+        let g = sign_entry(&a, add_op(&a, "A"), h(1));
+        let p3 = sign_entry(&a, MemberOp::PasswordChanged { epoch: 3 }, h(3));
+        let p2 = sign_entry(&a, MemberOp::PasswordChanged { epoch: 2 }, h(2));
+        assert_eq!(derive(std::slice::from_ref(&g)).epoch, 1);
+        assert_eq!(derive(&[g, p3, p2]).epoch, 3);
+    }
+}

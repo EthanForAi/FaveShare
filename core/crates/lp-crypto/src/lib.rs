@@ -1,1 +1,32 @@
-//! lp-crypto — placeholder; see docs/agents/ for ownership.
+//! LocalPocket security layer.
+//!
+//! - [`secret_store`]: where keys and group secrets live ([`SecretStore`]; Keychain in the apps).
+//! - [`identity`]: the device's Ed25519 signing key and X25519 Noise key.
+//! - [`group`]: group configuration, creation, password change, discovery tags, and the
+//!   [`GroupAuthority`](lp_model::GroupAuthority) implementation ([`GroupManager`]).
+//! - [`membership`]: signing, verifying and deriving the membership log.
+//! - [`join`]: SPAKE2-based join protocol ([`join()`](join::join) / [`admit`]) with attempt limits ([`ratelimit`]).
+//! - [`channel`]: Noise XX sessions between members ([`secure_initiate`] / [`secure_respond`]).
+//!
+//! The wire formats are specified in `docs/protocol.md`.
+
+pub mod channel;
+pub mod group;
+pub mod identity;
+pub mod join;
+pub mod kdf;
+pub mod membership;
+pub mod ratelimit;
+pub mod secret_store;
+
+pub use channel::{secure_initiate, secure_respond, session_prologue, SecureReceiver, SecureSender};
+pub use group::{day_number, discovery_tag, tag_matches, GroupConfig, GroupManager};
+pub use identity::DeviceIdentity;
+pub use join::{admit, join, AdmitContext, AdmitOutcome, JoinOutcome};
+pub use kdf::{check_password_rules, KdfParams};
+pub use membership::{accept_members, authenticate_member, is_member, member_by_dh_key, members, sign_entry, verify_log};
+pub use ratelimit::{Clock, ManualClock, RateLimitConfig, RateLimiter, SystemClock};
+pub use secret_store::{FileSecretStore, MemorySecretStore, SecretStore};
+
+#[cfg(test)]
+mod tests;
