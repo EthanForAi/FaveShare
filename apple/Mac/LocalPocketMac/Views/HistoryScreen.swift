@@ -257,20 +257,57 @@ struct HistoryPreviewCard: View {
 
 /// Right column of History: the selected clip's preview, how it works (prototype cards), plus the
 /// App Store build note.
+/// Full text of a selected text, link or code clip, selectable, with Copy and Save.
+struct HistoryTextCard: View {
+    @Environment(AppEnvironment.self) private var env
+    let clip: HistoryClip
+
+    var body: some View {
+        let h = env.history
+        Card(title: "Content") {
+            Group {
+                if clip.kind == .link, let url = URL(string: clip.text) {
+                    Link(clip.text, destination: url).font(.system(size: 13))
+                } else {
+                    Text(clip.text)
+                        .font(clip.kind == .code ? .system(size: 12.5, design: .monospaced) : .system(size: 13.5))
+                        .foregroundStyle(LP.ink)
+                }
+            }
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Text(HistoryModel.subtitle(clip) + " · " + String(localized: "\(clip.text.count) characters"))
+                .font(.system(size: 12)).foregroundStyle(LP.muted)
+            HStack(spacing: 8) {
+                Button { Task { await h.copy(clip) } } label: { Label("Copy", systemImage: "doc.on.doc") }
+                    .buttonStyle(.ghostPill)
+                Button { Task { await h.star(clip) } } label: {
+                    Label(clip.favorited ? "In Favorites" : "Save to Favorites", systemImage: clip.favorited ? "star.fill" : "star")
+                }
+                .buttonStyle(.ghostPill)
+                .disabled(clip.favorited)
+            }
+        }
+    }
+}
+
 struct HistoryInfoPanel: View {
     @Environment(AppEnvironment.self) private var env
 
     /// The selected clip when it has a preview (image, video, PDF…); the panel shows only then.
     static func previewClip(_ h: HistoryModel) -> HistoryClip? {
         guard h.selection.count == 1, let id = h.selection.first,
-              let clip = h.clips.first(where: { $0.id == id }), HistoryThumbnails.applies(to: clip) else { return nil }
-        return clip
+              let clip = h.clips.first(where: { $0.id == id }) else { return nil }
+        if clip.kind.isTextual { return clip }
+        return HistoryThumbnails.applies(to: clip) ? clip : nil
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if let clip = Self.previewClip(env.history) { HistoryPreviewCard(clip: clip) }
+                if let clip = Self.previewClip(env.history) {
+                    if clip.kind.isTextual { HistoryTextCard(clip: clip) } else { HistoryPreviewCard(clip: clip) }
+                }
             }
             .padding(16)
         }
