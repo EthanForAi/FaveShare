@@ -135,7 +135,31 @@ final class ClipboardMonitor {
         let front = NSWorkspace.shared.frontmostApplication
         if let id = front?.bundleIdentifier, s.excludedApps.contains(id) { return }
         guard let captured = ClipboardReader.read(pasteboard) else { return }
-        let clips = ClipboardReader.clips(from: captured, sourceApp: front?.localizedName, fullFileAccess: fullFileAccess)
-        Task { for clip in clips { await record(clip) } }
+        var sourceApp = front?.localizedName
+        var pasteboardImage: (data: Data, mime: String)?
+        if case .files(let urls) = captured {
+            // Chat apps copy pictures as a file in their own temp/container folder, often with the
+            // image data alongside. Read that data now (the pasteboard may change before the
+            // background step); it is used if the file can't be read.
+            if urls.count == 1, TemporaryImages.isTemporaryImage(urls[0]) {
+                pasteboardImage = ClipboardReader.pasteboardImage(pasteboard)
+            }
+            // Finder (or LocalPocket) in front while the file sits in another app's folder:
+            // name that app instead ("WeChat", not "Finder").
+            if TemporaryImages.shouldAttributeToOwner(frontmostBundleId: front?.bundleIdentifier),
+               let owner = urls.lazy.filter(TemporaryImages.isTemporary).compactMap({ TemporaryImages.owningAppName(for: $0) }).first {
+                sourceApp = owner
+            }
+        }
+        let full = fullFileAccess
+        let source = sourceApp
+        let image = pasteboardImage
+        Task {
+            // Temporary images are read from disk (≤ 50 MB each): keep that off the main thread.
+            let clips = await Task.detached(priority: .userInitiated) {
+                ClipboardReader.clips(from: captured, sourceApp: source, fullFileAccess: full, pasteboardImage: image)
+            }.value
+            for clip in clips { await record(clip) }
+        }
     }
 }

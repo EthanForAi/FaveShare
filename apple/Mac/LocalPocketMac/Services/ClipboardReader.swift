@@ -65,6 +65,12 @@ enum ClipboardReader {
         return nil
     }
 
+    /// Image data the pasteboard carries (PNG, JPEG or TIFF→PNG), regardless of other types. Used
+    /// next to a temporary image file URL (chat apps put both), when the file itself can't be read.
+    static func pasteboardImage(_ pb: NSPasteboard) -> (data: Data, mime: String)? {
+        imageData(pb, types: pb.types ?? [])
+    }
+
     private static func imageData(_ pb: NSPasteboard, types: [NSPasteboard.PasteboardType]) -> (data: Data, mime: String)? {
         if types.contains(.png), let d = pb.data(forType: .png), !d.isEmpty { return (d, "image/png") }
         let jpeg = NSPasteboard.PasteboardType(UTType.jpeg.identifier)
@@ -125,10 +131,18 @@ enum ClipboardReader {
 
     /// Converts a capture into History clips for the core.
     /// Direct build: file clips carry a bookmark. App Store build: file name only (TC44).
-    static func clips(from captured: Captured, sourceApp: String?, fullFileAccess: Bool) -> [NewClip] {
+    /// Image files in temporary/cache/app-private places become temporary copies instead
+    /// (`TemporaryImages`); `pasteboardImage` is the image data copied next to a single file URL.
+    /// Reads files (≤ 50 MB each), so call it off the main thread.
+    static func clips(from captured: Captured, sourceApp: String?, fullFileAccess: Bool,
+                      pasteboardImage: (data: Data, mime: String)? = nil) -> [NewClip] {
         switch captured {
         case .files(let urls):
-            return urls.prefix(20).map { url in
+            let list = Array(urls.prefix(20))
+            return list.map { url in
+                if case .cache(let data, let mime) = TemporaryImages.decide(for: url, pasteboardImage: list.count == 1 ? pasteboardImage : nil) {
+                    return NewClip(content: .imageData(data, mime: mime), sourceApp: sourceApp)
+                }
                 // Security-scoped where possible; RustCore resolves it when the clip is starred or copied.
                 let bookmark = fullFileAccess ? Bookmarks.make(for: url) : nil
                 return NewClip(content: .file(url: url, bookmark: bookmark, nameOnly: !fullFileAccess), sourceApp: sourceApp)

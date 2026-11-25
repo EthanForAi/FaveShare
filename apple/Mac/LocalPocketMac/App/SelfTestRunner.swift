@@ -146,6 +146,7 @@ final class SelfTestRunner {
         case "join": await join()
         case "reopen": await reopen()
         case "e2e": await crossDevice()
+        case "images": await historyImages()
         default: await solo()
         }
         log("RESULT: \(failures == 0 ? "PASS" : "FAIL") (\(checks) checks, \(failures) failed)")
@@ -388,6 +389,172 @@ final class SelfTestRunner {
         await snap("07-favorites-dark", .all, select: imageId, dark: true)
         NSApp.appearance = nil
         try? FileManager.default.removeItem(at: work)
+    }
+
+    // MARK: History images (temporary copies and thumbnails)
+
+    /// Image files and raw image data put on the general pasteboard the way other apps do.
+    /// `-LPUserFolder <dir>`: a folder outside temp/cache places that stands in for Desktop.
+    private func historyImages() async {
+        let fm = FileManager.default
+        NSApp.activate(ignoringOtherApps: true)
+        env.clipboard.assumeConsent = true
+        env.clipboard.updateAccess()
+        check("clipboard monitor running", env.clipboard.access == .running, "\(env.clipboard.access)")
+        let tag = String(UUID().uuidString.prefix(6))
+        let tmpDir = fm.temporaryDirectory.appendingPathComponent("LocalPocket-ImgTest-\(tag)", isDirectory: true)
+        let containerTmp = out.appendingPathComponent("fake-home/Library/Containers/com.apple.Preview/Data/tmp", isDirectory: true)
+        let userDir = URL(fileURLWithPath: defaults.string(forKey: "LPUserFolder") ?? out.appendingPathComponent("UserFolder").path, isDirectory: true)
+        for d in [tmpDir, containerTmp, userDir] { try? fm.createDirectory(at: d, withIntermediateDirectories: true) }
+        defer { try? fm.removeItem(at: tmpDir); try? fm.removeItem(at: out.appendingPathComponent("fake-home")) }
+
+        check("path rules: temp folder is temporary", TemporaryImages.isTemporary(tmpDir.appendingPathComponent("a.png")))
+        check("path rules: app container is temporary", TemporaryImages.isTemporary(containerTmp.appendingPathComponent("a.png")))
+        check("path rules: user folder is not temporary", !TemporaryImages.isTemporary(userDir.appendingPathComponent("a.png")), userDir.path)
+        check("path rules: Desktop/Documents/Downloads/iCloud/volumes are not temporary",
+              ["~/Desktop/a.png", "~/Documents/a.png", "~/Downloads/a.png", "~/Pictures/a.png",
+               "~/Library/Mobile Documents/com~apple~CloudDocs/a.png", "/Volumes/USB/a.png"]
+                .allSatisfy { !TemporaryImages.isTemporary(URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath)) })
+        check("path rules: caches, group containers, /tmp are temporary",
+              ["~/Library/Caches/com.example/a.jpg", "~/Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat/a.jpg",
+               "/tmp/a.png", "/var/folders/ab/cd/T/a.png"]
+                .allSatisfy { TemporaryImages.isTemporary(URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath)) })
+        check("group container names its app id",
+              TemporaryImages.candidateBundleIds(in: URL(fileURLWithPath: "/Users/x/Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat/a.jpg")).first == "com.tencent.xinWeChat")
+
+        func ids() async -> Set<String> { Set(((try? await core.history(search: "")) ?? []).map(\.id)) }
+        func newClip(after known: Set<String>, _ seconds: Double = 6) async -> HistoryClip? {
+            var found: HistoryClip?
+            _ = await wait(seconds) {
+                found = ((try? await self.core.history(search: "")) ?? []).first { !known.contains($0.id) }
+                return found != nil
+            }
+            return found
+        }
+        func cachedPath(_ c: HistoryClip) async -> URL? {
+            if case .file(let u)? = try? await core.clipContent(id: c.id) { return u }
+            return nil
+        }
+        // The stored-as wording is localized; compare with the catalog's form.
+        let cachedPrefix = CoreText.storedCachedCopy("§").components(separatedBy: "§").first ?? "Temporary copy"
+        func isCachedCopy(_ c: HistoryClip?) -> Bool { c?.kind == .image && c?.storedAs.hasPrefix(cachedPrefix) == true }
+        func thumb(_ c: HistoryClip, _ px: Int = HistoryThumbnails.rowPixels) async -> NSImage? {
+            await HistoryThumbnails.shared.thumbnail(for: c, core: core, maxPixel: px)
+        }
+
+        // A. Image file in the temporary folder (chat-app style) → temporary copy.
+        let tmpImage = tmpDir.appendingPathComponent("msg_picture_\(tag).png")
+        _ = Self.writeTestPNG(to: tmpImage, width: 1200, height: 800)
+        let tmpSha = Self.sha256(of: tmpImage)
+        let tmpSize = (try? fm.attributesOfItem(atPath: tmpImage.path)[.size] as? NSNumber)?.int64Value ?? 0
+        var known = await ids()
+        DebugPasteboard.putFiles([tmpImage])
+        let a = await newClip(after: known)
+        check("temp image recorded as an image", a?.kind == .image, "\(String(describing: a?.kind))")
+        check("temp image kept as a temporary copy", isCachedCopy(a), a?.storedAs ?? "nil")
+        info("temp image row: \(a.map { HistoryModel.subtitle($0) } ?? "nil")")
+        if let a {
+            let p = await cachedPath(a)
+            check("temp copy lives in history-cache with the same bytes",
+                  p?.path.contains("/history-cache/") == true && p.flatMap { Self.sha256(of: $0) } == tmpSha,
+                  "\(p?.lastPathComponent ?? "nil"), \(tmpSize) bytes")
+            let t = await thumb(a)
+            check("temp copy has a row thumbnail", t != nil, t.map { "\(Int($0.size.width))×\(Int($0.size.height))" } ?? "nil")
+            let big = await thumb(a, HistoryThumbnails.previewPixels)
+            check("temp copy has a preview", (big?.size.width ?? 0) > (t?.size.width ?? 0), big.map { "\(Int($0.size.width))×\(Int($0.size.height))" } ?? "nil")
+        }
+
+        // B. Image inside another app's container → temporary copy, attributed to that app.
+        let contImage = containerTmp.appendingPathComponent("15BD7A34-\(tag)_1_105_c.jpeg")
+        if let rep = NSBitmapImageRep(data: (try? Data(contentsOf: tmpImage)) ?? Data()),
+           let jpeg = rep.representation(using: .jpeg, properties: [.compressionFactor: 0.8]) {
+            try? jpeg.write(to: contImage)
+        }
+        known = await ids()
+        DebugPasteboard.putFiles([contImage])
+        let b = await newClip(after: known)
+        check("container image kept as a temporary copy", isCachedCopy(b), b?.storedAs ?? "nil")
+        if TemporaryImages.shouldAttributeToOwner(frontmostBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
+            let expected = TemporaryImages.owningAppName(for: contImage)
+            check("container image attributed to the container's app (Preview)", expected != nil && b?.sourceApp == expected, b?.sourceApp ?? "nil")
+        } else {
+            info("another app is in front; source stays \(b?.sourceApp ?? "nil")")
+        }
+        if let b { check("container copy has a thumbnail", await thumb(b) != nil) }
+
+        // C. Image in a user folder → reference (0 bytes copied), still with a thumbnail.
+        let userImage = userDir.appendingPathComponent("Holiday \(tag).png")
+        _ = Self.writeTestPNG(to: userImage, width: 900, height: 600)
+        known = await ids()
+        DebugPasteboard.putFiles([userImage])
+        let c = await newClip(after: known)
+        check("user-folder image stays a reference", c?.kind == .image && c?.storedAs == CoreText.storedReference, c?.storedAs ?? "nil")
+        if let c { check("user-folder reference has a thumbnail", await thumb(c) != nil) }
+
+        // D. Raw image data (screenshot to clipboard) → temporary copy.
+        let shot = tmpDir.appendingPathComponent("shot.png")
+        _ = Self.writeTestPNG(to: shot, width: 1440, height: 900)
+        let shotData = (try? Data(contentsOf: shot)) ?? Data()
+        known = await ids()
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setData(shotData, forType: .png)
+        let d = await newClip(after: known)
+        check("raw image data kept as a temporary copy", isCachedCopy(d), d?.storedAs ?? "nil")
+        if let d { check("raw image data has a thumbnail", await thumb(d) != nil) }
+
+        // E. Unreadable temp file + image data on the pasteboard → the pasteboard's data is kept.
+        let locked = tmpDir.appendingPathComponent("locked_\(tag).png")
+        _ = Self.writeTestPNG(to: locked, width: 300, height: 300)
+        try? fm.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        let pbFile = tmpDir.appendingPathComponent("pasteboard.png")
+        _ = Self.writeTestPNG(to: pbFile, width: 640, height: 400)
+        let pbImage = (try? Data(contentsOf: pbFile)) ?? Data()  // differs from the locked file's bytes
+        let item = NSPasteboardItem()
+        item.setString(locked.absoluteString, forType: .fileURL)
+        item.setData(pbImage, forType: .png)
+        known = await ids()
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.writeObjects([item])
+        let e = await newClip(after: known)
+        var eBytesMatch = false
+        if let e, let p = await cachedPath(e) { eBytesMatch = (try? Data(contentsOf: p)) == pbImage }
+        check("unreadable temp file falls back to the pasteboard image", isCachedCopy(e) && eBytesMatch, e?.storedAs ?? "nil")
+        try? fm.setAttributes([.posixPermissions: 0o644], ofItemAtPath: locked.path)
+
+        // F. A temp image over the 50 MB cap keeps the reference.
+        let huge = tmpDir.appendingPathComponent("huge_\(tag).tiff")
+        _ = Self.writeTestTIFF(to: huge, width: 4000, height: 3600)
+        let hugeSize = (try? fm.attributesOfItem(atPath: huge.path)[.size] as? NSNumber)?.int64Value ?? 0
+        known = await ids()
+        DebugPasteboard.putFiles([huge])
+        let f = await newClip(after: known, 10)
+        check("temp image over 50 MB stays a reference", hugeSize > TemporaryImages.maxCachedBytes && f?.storedAs == CoreText.storedReference,
+              "\(Fmt.bytes(hugeSize)) → \(f?.storedAs ?? "nil")")
+        try? fm.removeItem(at: huge)
+
+        // G. The temp source disappears; the cached clip can still be starred into Favorites.
+        try? fm.removeItem(at: tmpImage)
+        if let a {
+            let content = try? await core.clipContent(id: a.id)
+            check("cached clip still available after the source is deleted", { if case .file = content { return true }; return false }())
+            await env.history.star(a)
+            let starred = ((try? await core.history(search: "")) ?? []).first { $0.id == a.id }
+            check("star saves the cached image", starred?.favorited == true)
+            let favs = (try? await core.favorites(FavoriteQuery(limit: 20))) ?? []
+            var favSha: String?
+            for s in favs where s.kind == .image {
+                if let u = (try? await core.favorite(id: s.id))?.fileURL, let h = Self.sha256(of: u), h == tmpSha { favSha = h }
+            }
+            check("favorite holds the original image bytes", favSha != nil && favSha == tmpSha)
+        }
+
+        // Screens: History with an image selected (preview in the right column).
+        await env.history.refresh()
+        if let sel = b?.id ?? a?.id { env.history.selection = [sel] }
+        await snap("history-images-light", .history)
+        await snap("history-images-dark", .history, dark: true)
+        NSApp.appearance = nil
+        try? fm.removeItem(at: userImage)
     }
 
     /// Second launch on the same folder: the library, group and secrets persist.

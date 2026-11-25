@@ -136,7 +136,7 @@ struct HistoryRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            KindTile(clip.kind, size: 40)
+            HistoryThumb(clip: clip, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(oneLine).font(.system(size: 14, weight: .semibold)).lineLimit(1)
@@ -167,13 +167,99 @@ struct HistoryRow: View {
     }
 }
 
-/// Right column of History: how it works (prototype cards), plus the App Store build note.
+/// A History clip's picture: a thumbnail of the image, video or document (rounded like the
+/// KindTile it replaces), or the KindTile when there is none (text, name-only, missing source).
+struct HistoryThumb: View {
+    @Environment(AppEnvironment.self) private var env
+    let clip: HistoryClip
+    var size: CGFloat = 40
+    @State private var image: NSImage?
+
+    private var corner: CGFloat { size * 0.3 }
+
+    var body: some View {
+        Group {
+            if HistoryThumbnails.applies(to: clip),
+               let image = image ?? HistoryThumbnails.shared.cached(clip, maxPixel: HistoryThumbnails.rowPixels) {
+                if clip.kind == .image || clip.kind == .video {
+                    Image(nsImage: image).resizable().scaledToFill()
+                        .frame(width: size, height: size)
+                        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(LP.line.opacity(0.6), lineWidth: 0.5))
+                        .overlay(alignment: .bottomTrailing) {
+                            if clip.kind == .video {
+                                Image(systemName: "play.fill").font(.system(size: size * 0.22, weight: .bold)).foregroundStyle(.white)
+                                    .shadow(radius: 1.5).padding(size * 0.08)
+                            }
+                        }
+                } else {
+                    // Documents: show the whole page.
+                    Image(nsImage: image).resizable().scaledToFit()
+                        .padding(3)
+                        .frame(width: size, height: size)
+                        .background(LP.surface2, in: RoundedRectangle(cornerRadius: corner, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: corner, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+                }
+            } else {
+                KindTile(clip.kind, size: size)
+            }
+        }
+        .accessibilityLabel(Text(clip.kind.localizedName))
+        .task(id: "\(clip.id)|\(clip.sourceMissing)") {
+            image = await HistoryThumbnails.shared.thumbnail(for: clip, core: env.core, maxPixel: HistoryThumbnails.rowPixels)
+        }
+    }
+}
+
+/// Larger picture of the selected clip, at the top of History's right column.
+struct HistoryPreviewCard: View {
+    @Environment(AppEnvironment.self) private var env
+    let clip: HistoryClip
+    @State private var image: NSImage?
+    @State private var loadedId: String?
+
+    var body: some View {
+        Group {
+            if let image, loadedId == clip.id {
+                Card(title: "Preview") {
+                    Image(nsImage: image).resizable().scaledToFit()
+                        .frame(maxWidth: .infinity, maxHeight: 220)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .accessibilityLabel(Text(clip.kind.localizedName))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(clip.text).font(.system(size: 13, weight: .semibold)).lineLimit(2).truncationMode(.middle)
+                        Text(clip.storedAs).font(.system(size: 12)).foregroundStyle(LP.muted).lineLimit(2)
+                    }
+                }
+            } else {
+                // A real (zero-height) view, so `.task` runs while the picture loads.
+                Color.clear.frame(height: 0)
+            }
+        }
+        .task(id: clip.id) {
+            let img = await HistoryThumbnails.shared.thumbnail(for: clip, core: env.core, maxPixel: HistoryThumbnails.previewPixels)
+            image = img
+            loadedId = clip.id
+        }
+    }
+}
+
+/// Right column of History: the selected clip's preview, how it works (prototype cards), plus the
+/// App Store build note.
 struct HistoryInfoPanel: View {
     @Environment(AppEnvironment.self) private var env
+
+    private var selectedClip: HistoryClip? {
+        let h = env.history
+        guard h.selection.count == 1, let id = h.selection.first,
+              let clip = h.clips.first(where: { $0.id == id }), HistoryThumbnails.applies(to: clip) else { return nil }
+        return clip
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if let clip = selectedClip { HistoryPreviewCard(clip: clip) }
                 Card(title: "How History works") {
                     Text("Everything you copy lands here for \(retention). Big files are kept as a pointer, so a 1.3 GB video costs 0 bytes.")
                         .font(.system(size: 13)).foregroundStyle(LP.muted)

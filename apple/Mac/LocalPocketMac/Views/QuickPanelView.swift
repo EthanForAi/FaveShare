@@ -68,7 +68,7 @@ private struct QuickRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            KindTile(item.kind, size: 34)
+            Thumb(item: item, size: 34)
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
                 Text(item.subtitle).font(.system(size: 12)).foregroundStyle(LP.muted).lineLimit(1)
