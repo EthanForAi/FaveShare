@@ -19,10 +19,15 @@
 //! `LP_SIM_SEEDS=n` changes the number of seeds of `sim_many_seeds` (default 200); the ignored
 //! test `sim_long_run` runs 10,000 seeds.
 
-use lp_model::{AssetPresence, AssetStore, DeviceId, FavoriteKind, RecordId, SyncRecord, SyncStore, STALE_MEMBER_MS};
+use lp_model::{
+    AssetPresence, AssetStore, DeviceId, FavoriteKind, RecordId, SyncRecord, SyncStore,
+    STALE_MEMBER_MS,
+};
 use lp_sync::collections::effective_parents;
 use lp_sync::testkit::{link_with, LinkOptions, MemAssets, MemStore, TestAuthority};
-use lp_sync::{run_session, safe_tombstone_seq, CancelToken, SessionConfig, SessionCtx, SessionMode};
+use lp_sync::{
+    run_session, safe_tombstone_seq, CancelToken, SessionConfig, SessionCtx, SessionMode,
+};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Duration;
@@ -89,6 +94,8 @@ impl Rep {
 
 #[derive(Default, Debug, Clone, PartialEq)]
 struct Stats {
+    /// Random steps run (local edits, sessions, partitions, clock changes, collections).
+    steps: u64,
     sessions: u64,
     cut: u64,
     records_changed: u64,
@@ -114,6 +121,7 @@ impl Stats {
         self.purged_by_reconcile += o.purged_by_reconcile;
     }
     fn merge(&mut self, o: &Stats) {
+        self.steps += o.steps;
         self.sessions += o.sessions;
         self.cut += o.cut;
         self.records_changed += o.records_changed;
@@ -167,7 +175,14 @@ impl World {
                 }
             })
             .collect();
-        World { stats: Stats::default(), reps, rng, group: vec![0; n], purged: BTreeSet::new(), trace: Vec::new() }
+        World {
+            stats: Stats::default(),
+            reps,
+            rng,
+            group: vec![0; n],
+            purged: BTreeSet::new(),
+            trace: Vec::new(),
+        }
     }
 
     fn log(&mut self, s: String) {
@@ -183,21 +198,35 @@ impl World {
     fn local_op(&mut self) {
         let i = self.rng.below(self.reps.len() as u64) as usize;
         let r = self.reps[i].clone();
-        let favs: Vec<RecordId> = r.store.favorites().iter().filter(|f| !f.purged).map(|f| f.id).collect();
+        let favs: Vec<RecordId> = r
+            .store
+            .favorites()
+            .iter()
+            .filter(|f| !f.purged)
+            .map(|f| f.id)
+            .collect();
         let cols: Vec<RecordId> = r.store.collections().iter().map(|c| c.id).collect();
         let pick_fav = |rng: &mut Rng| rng.pick(&favs);
         let op = self.rng.below(22);
         let rng = &mut self.rng;
         let desc = match op {
             0 | 1 => {
-                let id = r.store.create_text(&format!("t{}", rng.below(5)), &format!("b{}", rng.below(5)));
+                let id = r
+                    .store
+                    .create_text(&format!("t{}", rng.below(5)), &format!("b{}", rng.below(5)));
                 format!("r{i} create text {id:?}")
             }
             2 => {
                 let len = 1 + rng.below(60_000) as usize;
                 let a = r.assets.add_file(rng.bytes(len), "f");
-                let col = if rng.chance(30) { rng.pick(&cols) } else { None };
-                let id = r.store.create(FavoriteKind::File, "file", None, Some(a), col);
+                let col = if rng.chance(30) {
+                    rng.pick(&cols)
+                } else {
+                    None
+                };
+                let id = r
+                    .store
+                    .create(FavoriteKind::File, "file", None, Some(a), col);
                 format!("r{i} create file {id:?} ({len} B)")
             }
             3 | 4 => match pick_fav(rng) {
@@ -258,7 +287,13 @@ impl World {
                 None => String::new(),
             },
             13 => {
-                let trash: Vec<RecordId> = r.store.favorites().iter().filter(|f| f.in_trash()).map(|f| f.id).collect();
+                let trash: Vec<RecordId> = r
+                    .store
+                    .favorites()
+                    .iter()
+                    .filter(|f| f.in_trash())
+                    .map(|f| f.id)
+                    .collect();
                 match rng.pick(&trash) {
                     Some(id) => {
                         let _ = r.store.purge(&id);
@@ -270,7 +305,11 @@ impl World {
             }
             14 => match pick_fav(rng) {
                 Some(id) => {
-                    let c = if rng.chance(70) { rng.pick(&cols) } else { None };
+                    let c = if rng.chance(70) {
+                        rng.pick(&cols)
+                    } else {
+                        None
+                    };
                     let _ = r.store.move_to(&id, c);
                     format!("r{i} move fav {id:?}")
                 }
@@ -287,13 +326,23 @@ impl World {
                 }
             }
             16 | 17 => {
-                let parent = if rng.chance(50) { rng.pick(&cols) } else { None };
-                let id = r.store.create_collection(&format!("c{}", rng.below(4)), parent);
+                let parent = if rng.chance(50) {
+                    rng.pick(&cols)
+                } else {
+                    None
+                };
+                let id = r
+                    .store
+                    .create_collection(&format!("c{}", rng.below(4)), parent);
                 format!("r{i} create collection {id:?}")
             }
             18 | 19 => match rng.pick(&cols) {
                 Some(id) => {
-                    let parent = if rng.chance(80) { rng.pick(&cols) } else { None };
+                    let parent = if rng.chance(80) {
+                        rng.pick(&cols)
+                    } else {
+                        None
+                    };
                     let _ = r.store.move_collection(&id, parent);
                     format!("r{i} move collection {id:?} -> {parent:?}")
                 }
@@ -301,7 +350,9 @@ impl World {
             },
             20 => match rng.pick(&cols) {
                 Some(id) => {
-                    let _ = r.store.rename_collection(&id, &format!("c{}", rng.below(4)));
+                    let _ = r
+                        .store
+                        .rename_collection(&id, &format!("c{}", rng.below(4)));
                     format!("r{i} rename collection {id:?}")
                 }
                 None => String::new(),
@@ -361,23 +412,41 @@ impl World {
         }
         let mut set = tokio::task::JoinSet::new();
         for (i, j) in pairs {
-            let budget = if self.rng.chance(40) { Some(1 + self.rng.below(300)) } else { None };
+            let budget = if self.rng.chance(40) {
+                Some(1 + self.rng.below(300))
+            } else {
+                None
+            };
             let persistent = self.rng.chance(20);
-            let mode = if persistent { SessionMode::Persistent } else { SessionMode::UntilIdle };
+            let mode = if persistent {
+                SessionMode::Persistent
+            } else {
+                SessionMode::UntilIdle
+            };
             let cfg_a = sim_config(mode, &mut self.rng);
             let cfg_b = sim_config(mode, &mut self.rng);
             let stop_after = Duration::from_millis(self.rng.below(5_000));
             if self.rng.chance(5) {
                 // Corrupt the next chunk of something j wants.
-                if let Some(w) = self.reps[j].assets.wanted().ok().and_then(|w| w.first().cloned()) {
+                if let Some(w) = self.reps[j]
+                    .assets
+                    .wanted()
+                    .ok()
+                    .and_then(|w| w.first().cloned())
+                {
                     self.reps[j].assets.corrupt_next_writes(w.hash, 1);
                     self.log(format!("r{j} will corrupt next chunk of {:?}", w.hash));
                 }
             }
-            self.log(format!("session r{i}<->r{j} budget={budget:?} persistent={persistent}"));
+            self.log(format!(
+                "session r{i}<->r{j} budget={budget:?} persistent={persistent}"
+            ));
             let (a, b) = (self.reps[i].clone(), self.reps[j].clone());
             set.spawn(async move {
-                let ((atx, arx), (btx, brx), _cut) = link_with(LinkOptions { frame_budget: budget, ..Default::default() });
+                let ((atx, arx), (btx, brx), _cut) = link_with(LinkOptions {
+                    frame_budget: budget,
+                    ..Default::default()
+                });
                 let cancel = CancelToken::new();
                 let ca = a.ctx(b.dev, cfg_a, cancel.clone());
                 let cb = b.ctx(a.dev, cfg_b, CancelToken::new());
@@ -387,11 +456,21 @@ impl World {
                         cancel.cancel();
                     }
                 };
-                let run = async { tokio::join!(run_session(atx, arx, ca), run_session(btx, brx, cb), stopper) };
+                let run = async {
+                    tokio::join!(
+                        run_session(atx, arx, ca),
+                        run_session(btx, brx, cb),
+                        stopper
+                    )
+                };
                 match tokio::time::timeout(Duration::from_secs(24 * 3600), run).await {
                     Ok((ra, rb, ())) => match (ra, rb) {
                         (Ok(x), Ok(y)) => Ok((x, y)),
-                        (ra, rb) => Err(format!("session r{i}<->r{j} failed: {:?} / {:?}", ra.err(), rb.err())),
+                        (ra, rb) => Err(format!(
+                            "session r{i}<->r{j} failed: {:?} / {:?}",
+                            ra.err(),
+                            rb.err()
+                        )),
                     },
                     Err(_) => Err(format!("session r{i}<->r{j} hung")),
                 }
@@ -409,8 +488,16 @@ impl World {
         let (a, b) = (self.reps[i].clone(), self.reps[j].clone());
         let ((atx, arx), (btx, brx), _) = link_with(LinkOptions::default());
         let mut rng = Rng(self.rng.next());
-        let ca = a.ctx(b.dev, sim_config(SessionMode::UntilIdle, &mut rng), CancelToken::new());
-        let cb = b.ctx(a.dev, sim_config(SessionMode::UntilIdle, &mut rng), CancelToken::new());
+        let ca = a.ctx(
+            b.dev,
+            sim_config(SessionMode::UntilIdle, &mut rng),
+            CancelToken::new(),
+        );
+        let cb = b.ctx(
+            a.dev,
+            sim_config(SessionMode::UntilIdle, &mut rng),
+            CancelToken::new(),
+        );
         let run = async { tokio::join!(run_session(atx, arx, ca), run_session(btx, brx, cb)) };
         match tokio::time::timeout(Duration::from_secs(24 * 3600), run).await {
             Ok((Ok(x), Ok(y))) => {
@@ -418,19 +505,33 @@ impl World {
                 self.stats.add(&y);
                 Ok(())
             }
-            Ok((ra, rb)) => Err(format!("final session r{i}<->r{j} failed: {:?} / {:?}", ra.err(), rb.err())),
+            Ok((ra, rb)) => Err(format!(
+                "final session r{i}<->r{j} failed: {:?} / {:?}",
+                ra.err(),
+                rb.err()
+            )),
             Err(_) => Err(format!("final session r{i}<->r{j} hung")),
         }
     }
 
-    fn state(r: &Rep) -> (BTreeMap<RecordId, SyncRecord>, BTreeMap<RecordId, Vec<lp_model::ConflictCopy>>) {
+    fn state(
+        r: &Rep,
+    ) -> (
+        BTreeMap<RecordId, SyncRecord>,
+        BTreeMap<RecordId, Vec<lp_model::ConflictCopy>>,
+    ) {
         let recs: BTreeMap<_, _> = r
             .store
             .all_records()
             .into_iter()
             .filter(|(_, r)| !matches!(r, SyncRecord::Favorite(f) if f.purged))
             .collect();
-        let conf = r.store.all_conflicts().into_iter().filter(|(id, _)| recs.contains_key(id)).collect();
+        let conf = r
+            .store
+            .all_conflicts()
+            .into_iter()
+            .filter(|(id, _)| recs.contains_key(id))
+            .collect();
         (recs, conf)
     }
 
@@ -448,7 +549,10 @@ impl World {
                     .take(3)
                     .map(|id| format!("{id:?}: r0={:?}\n  r{k}={:?}", r0.get(id), rk.get(id)))
                     .collect();
-                return Err(format!("records differ between r0 and r{k}:\n{}", diff.join("\n")));
+                return Err(format!(
+                    "records differ between r0 and r{k}:\n{}",
+                    diff.join("\n")
+                ));
             }
             if ck != c0 {
                 return Err(format!("conflicts differ between r0 and r{k}"));
@@ -483,7 +587,10 @@ impl World {
             // Conflicts stored match the records.
             for f in r.store.favorites() {
                 if lp_sync::conflicts_of(&f) != r.store.conflicts(&f.id) {
-                    return Err(format!("r{k} stored conflicts of {:?} disagree with the record", f.id));
+                    return Err(format!(
+                        "r{k} stored conflicts of {:?} disagree with the record",
+                        f.id
+                    ));
                 }
             }
             // TC36: the effective collection tree has no cycle and no orphan.
@@ -522,6 +629,7 @@ async fn simulate(seed: u64) -> Result<World, Box<(World, String)>> {
         r.store.create_text("seed", "x");
     }
     for _ in 0..steps {
+        w.stats.steps += 1;
         let ms = 1 + w.rng.below(2000);
         w.advance(ms);
         let roll = w.rng.below(100);
@@ -630,13 +738,13 @@ fn run_many(start: u64, count: u64) {
         match run_seed(seed) {
             Ok(st) => total.merge(&st),
             Err(e) => {
-            eprintln!(
+                eprintln!(
                 "SIM FAILED seed={seed}\n{e}\nreplay: LP_SIM_SEED={seed} cargo test -p lp-sync --features testkit --test sim -- sim_replay --nocapture"
             );
-            failures.push(seed);
-            if failures.len() >= 3 {
-                break;
-            }
+                failures.push(seed);
+                if failures.len() >= 3 {
+                    break;
+                }
             }
         }
     }
@@ -646,13 +754,19 @@ fn run_many(start: u64, count: u64) {
 
 #[test]
 fn sim_many_seeds() {
-    let n = std::env::var("LP_SIM_SEEDS").ok().and_then(|s| s.parse().ok()).unwrap_or(200);
+    let n = std::env::var("LP_SIM_SEEDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(200);
     run_many(0, n);
 }
 
 #[test]
 fn sim_replay() {
-    let Some(seed) = std::env::var("LP_SIM_SEED").ok().and_then(|s| s.parse::<u64>().ok()) else {
+    let Some(seed) = std::env::var("LP_SIM_SEED")
+        .ok()
+        .and_then(|s| s.parse::<u64>().ok())
+    else {
         return;
     };
     if let Err(e) = run_seed(seed) {
@@ -664,10 +778,22 @@ fn sim_replay() {
 
 #[test]
 fn sim_is_deterministic() {
-    let rt = || tokio::runtime::Builder::new_current_thread().enable_time().start_paused(true).build().unwrap();
+    let rt = || {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .start_paused(true)
+            .build()
+            .unwrap()
+    };
     for seed in [3u64, 17, 42] {
-        let a = rt().block_on(simulate(seed)).ok().map(|w| (w.trace.clone(), World::state(&w.reps[0])));
-        let b = rt().block_on(simulate(seed)).ok().map(|w| (w.trace.clone(), World::state(&w.reps[0])));
+        let a = rt()
+            .block_on(simulate(seed))
+            .ok()
+            .map(|w| (w.trace.clone(), World::state(&w.reps[0])));
+        let b = rt()
+            .block_on(simulate(seed))
+            .ok()
+            .map(|w| (w.trace.clone(), World::state(&w.reps[0])));
         assert_eq!(a, b, "seed {seed} replays identically");
     }
 }
@@ -675,6 +801,9 @@ fn sim_is_deterministic() {
 #[test]
 #[ignore]
 fn sim_long_run() {
-    let n = std::env::var("LP_SIM_SEEDS").ok().and_then(|s| s.parse().ok()).unwrap_or(10_000);
+    let n = std::env::var("LP_SIM_SEEDS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(10_000);
     run_many(1_000_000, n);
 }

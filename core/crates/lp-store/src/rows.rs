@@ -5,8 +5,8 @@ use crate::util::{prefix_chars, sha256, DbExt};
 use crate::WriteCtx;
 use lp_model::bytes::{from_cbor, to_cbor};
 use lp_model::{
-    AssetHash, CollectionRecord, ConflictCopy, ConflictField, ConflictValue, CoreEvent, FavoriteRecord, Hlc, RecordId,
-    Result, VersionVector,
+    AssetHash, CollectionRecord, ConflictCopy, ConflictField, ConflictValue, CoreEvent,
+    FavoriteRecord, Hlc, RecordId, Result, VersionVector,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -23,7 +23,10 @@ pub(crate) fn load_favorite(conn: &Connection, id: &RecordId) -> Result<Option<F
     blob.map(|b| from_cbor(&b)).transpose()
 }
 
-pub(crate) fn load_collection(conn: &Connection, id: &RecordId) -> Result<Option<CollectionRecord>> {
+pub(crate) fn load_collection(
+    conn: &Connection,
+    id: &RecordId,
+) -> Result<Option<CollectionRecord>> {
     let blob: Option<Vec<u8>> = conn
         .prepare_cached("SELECT rec FROM collection WHERE id = ?1")
         .db()?
@@ -34,7 +37,9 @@ pub(crate) fn load_collection(conn: &Connection, id: &RecordId) -> Result<Option
 }
 
 pub(crate) fn load_conflicts(conn: &Connection, id: &RecordId) -> Result<Vec<ConflictCopy>> {
-    let mut st = conn.prepare_cached("SELECT data FROM conflict WHERE favorite_id = ?1 ORDER BY idx").db()?;
+    let mut st = conn
+        .prepare_cached("SELECT data FROM conflict WHERE favorite_id = ?1 ORDER BY idx")
+        .db()?;
     let rows = st.query_map([&id.0[..]], |r| r.get::<_, Vec<u8>>(0)).db()?;
     let mut out = Vec::new();
     for b in rows {
@@ -62,10 +67,16 @@ pub(crate) fn favorite_updated(rec: &FavoriteRecord) -> Hlc {
 
 /// Newest timestamp anywhere in a record (for advancing the local clock).
 pub(crate) fn collection_updated(rec: &CollectionRecord) -> Hlc {
-    [rec.name.hlc, rec.parent.hlc, rec.sort_key.hlc, rec.color.hlc, rec.deleted.hlc]
-        .into_iter()
-        .max()
-        .unwrap_or(Hlc::ZERO)
+    [
+        rec.name.hlc,
+        rec.parent.hlc,
+        rec.sort_key.hlc,
+        rec.color.hlc,
+        rec.deleted.hlc,
+    ]
+    .into_iter()
+    .max()
+    .unwrap_or(Hlc::ZERO)
 }
 
 fn conflict_hashes(c: &ConflictCopy) -> Vec<AssetHash> {
@@ -98,15 +109,28 @@ pub(crate) fn append_change(conn: &Connection, kind: &str, id: &RecordId, hlc: H
 }
 
 /// Write a favorite row, its search rows and its conflicts. `seq` is its change-log entry.
-fn write_favorite_row(conn: &Connection, rec: &FavoriteRecord, conflicts: &[ConflictCopy], seq: u64) -> Result<()> {
+fn write_favorite_row(
+    conn: &Connection,
+    rec: &FavoriteRecord,
+    conflicts: &[ConflictCopy],
+    seq: u64,
+) -> Result<()> {
     let body = rec.body.value.as_deref().unwrap_or("");
     let asset = rec.asset.value.as_ref();
     let tags = rec.tags.tags();
     let tags_joined = tags.join(" ");
-    let excerpt = if rec.kind.is_textual() { Some(prefix_chars(body, 200).to_string()) } else { None };
+    let excerpt = if rec.kind.is_textual() {
+        Some(prefix_chars(body, 200).to_string())
+    } else {
+        None
+    };
     let dup_key: Option<Vec<u8>> = if rec.kind.is_textual() && !body.trim().is_empty() {
         let norm = crate::util::normalize_text(body);
-        Some(sha256(format!("{}\n{}", rec.kind.as_str(), norm).as_bytes()).0.to_vec())
+        Some(
+            sha256(format!("{}\n{}", rec.kind.as_str(), norm).as_bytes())
+                .0
+                .to_vec(),
+        )
     } else {
         None
     };
@@ -160,9 +184,15 @@ fn write_favorite_row(conn: &Connection, rec: &FavoriteRecord, conflicts: &[Conf
         .query_row([&rec.id.0[..]], |r| r.get(0))
         .db()?;
 
-    conn.prepare_cached("DELETE FROM favorite_fts WHERE rowid = ?1").db()?.execute([rid]).db()?;
+    conn.prepare_cached("DELETE FROM favorite_fts WHERE rowid = ?1")
+        .db()?
+        .execute([rid])
+        .db()?;
     if rec.purged {
-        conn.prepare_cached("DELETE FROM fav_short WHERE rid = ?1").db()?.execute([rid]).db()?;
+        conn.prepare_cached("DELETE FROM fav_short WHERE rid = ?1")
+            .db()?
+            .execute([rid])
+            .db()?;
     } else {
         let filename = asset.map(|a| a.filename.as_str()).unwrap_or("");
         conn.prepare_cached(
@@ -171,20 +201,39 @@ fn write_favorite_row(conn: &Connection, rec: &FavoriteRecord, conflicts: &[Conf
         .db()?
         .execute(params![rid, rec.title.value, body, filename, tags_joined, rec.notes.value])
         .db()?;
-        let short = format!("{}\n{}\n{}\n{}", rec.title.value, tags_joined, filename, prefix_chars(body, 200));
+        let short = format!(
+            "{}\n{}\n{}\n{}",
+            rec.title.value,
+            tags_joined,
+            filename,
+            prefix_chars(body, 200)
+        );
         conn.prepare_cached("INSERT OR REPLACE INTO fav_short(rid, txt) VALUES (?1, ?2)")
             .db()?
             .execute(params![rid, short])
             .db()?;
     }
 
-    conn.prepare_cached("DELETE FROM conflict WHERE favorite_id = ?1").db()?.execute([&rec.id.0[..]]).db()?;
-    conn.prepare_cached("DELETE FROM conflict_ref WHERE favorite_id = ?1").db()?.execute([&rec.id.0[..]]).db()?;
+    conn.prepare_cached("DELETE FROM conflict WHERE favorite_id = ?1")
+        .db()?
+        .execute([&rec.id.0[..]])
+        .db()?;
+    conn.prepare_cached("DELETE FROM conflict_ref WHERE favorite_id = ?1")
+        .db()?
+        .execute([&rec.id.0[..]])
+        .db()?;
     for (i, c) in conflicts.iter().enumerate() {
-        conn.prepare_cached("INSERT INTO conflict(favorite_id, idx, field, data) VALUES (?1, ?2, ?3, ?4)")
-            .db()?
-            .execute(params![&rec.id.0[..], i as i64, field_name(c.field), to_cbor(c)?])
-            .db()?;
+        conn.prepare_cached(
+            "INSERT INTO conflict(favorite_id, idx, field, data) VALUES (?1, ?2, ?3, ?4)",
+        )
+        .db()?
+        .execute(params![
+            &rec.id.0[..],
+            i as i64,
+            field_name(c.field),
+            to_cbor(c)?
+        ])
+        .db()?;
         for h in conflict_hashes(c) {
             conn.prepare_cached("INSERT INTO conflict_ref(favorite_id, hash) VALUES (?1, ?2)")
                 .db()?
@@ -266,10 +315,12 @@ impl WriteCtx<'_> {
     }
 
     pub(crate) fn favorite(&self, id: &RecordId) -> Result<FavoriteRecord> {
-        load_favorite(&self.tx, id)?.ok_or_else(|| lp_model::CoreError::NotFound(format!("favorite {id}")))
+        load_favorite(&self.tx, id)?
+            .ok_or_else(|| lp_model::CoreError::NotFound(format!("favorite {id}")))
     }
 
     pub(crate) fn collection(&self, id: &RecordId) -> Result<CollectionRecord> {
-        load_collection(&self.tx, id)?.ok_or_else(|| lp_model::CoreError::NotFound(format!("collection {id}")))
+        load_collection(&self.tx, id)?
+            .ok_or_else(|| lp_model::CoreError::NotFound(format!("collection {id}")))
     }
 }

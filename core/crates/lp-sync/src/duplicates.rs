@@ -25,7 +25,11 @@ pub struct DuplicateGroup {
 /// Normalize text for comparison: trim, collapse whitespace, lower-case; links also lose a
 /// trailing `/`.
 pub fn normalize_text(kind: FavoriteKind, s: &str) -> String {
-    let mut out = s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    let mut out = s
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
     if kind == FavoriteKind::Link {
         while out.ends_with('/') {
             out.pop();
@@ -55,12 +59,18 @@ pub fn find_duplicates(favorites: &[FavoriteRecord]) -> Vec<DuplicateGroup> {
     let mut out: Vec<DuplicateGroup> = Vec::new();
     for (h, v) in by_file {
         if v.len() > 1 {
-            out.push(DuplicateGroup { reason: DuplicateReason::SameFile(h), ids: ids(v) });
+            out.push(DuplicateGroup {
+                reason: DuplicateReason::SameFile(h),
+                ids: ids(v),
+            });
         }
     }
     for (_, v) in by_text {
         if v.len() > 1 {
-            out.push(DuplicateGroup { reason: DuplicateReason::SameText, ids: ids(v) });
+            out.push(DuplicateGroup {
+                reason: DuplicateReason::SameText,
+                ids: ids(v),
+            });
         }
     }
     out.sort_by(|a, b| (a.ids.first(), &a.reason).cmp(&(b.ids.first(), &b.reason)));
@@ -72,7 +82,12 @@ mod tests {
     use super::*;
     use lp_model::{AssetRef, DeviceId, Hlc};
 
-    fn fav(n: u8, kind: FavoriteKind, body: Option<&str>, asset: Option<AssetHash>) -> FavoriteRecord {
+    fn fav(
+        n: u8,
+        kind: FavoriteKind,
+        body: Option<&str>,
+        asset: Option<AssetHash>,
+    ) -> FavoriteRecord {
         FavoriteRecord::new(
             RecordId([n; 16]),
             kind,
@@ -80,7 +95,15 @@ mod tests {
             Hlc::new(n as u64, 0),
             format!("t{n}"),
             body.map(str::to_string),
-            asset.map(|hash| AssetRef { hash, size: 1, mime: "x".into(), filename: "f".into(), thumb: None, info: None, thumb_size: None }),
+            asset.map(|hash| AssetRef {
+                hash,
+                size: 1,
+                mime: "x".into(),
+                filename: "f".into(),
+                thumb: None,
+                info: None,
+                thumb_size: None,
+            }),
             None,
         )
     }

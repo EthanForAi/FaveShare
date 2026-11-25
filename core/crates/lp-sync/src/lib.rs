@@ -29,8 +29,10 @@ pub mod testkit;
 pub use cancel::CancelToken;
 pub use claims::DownloadClaims;
 pub use collections::{effective_parents, resolve_cycles, FixReason, ParentFix};
-pub use duplicates::{find_duplicates, DuplicateGroup, DuplicateReason};
 pub use delivery::{delivery_state, is_delivered, safe_tombstone_seq, DeliveryState};
+pub use duplicates::{find_duplicates, DuplicateGroup, DuplicateReason};
 pub use merge::{conflicts_of, merge_collection, merge_favorite, MergeResult};
 pub use protocol::{negotiate, Message};
-pub use session::{run_session, EndReason, SessionConfig, SessionControl, SessionCtx, SessionMode, SessionOutcome};
+pub use session::{
+    run_session, EndReason, SessionConfig, SessionControl, SessionCtx, SessionMode, SessionOutcome,
+};

@@ -38,7 +38,10 @@ impl VersionVector {
     pub fn next_dot(&mut self, device: DeviceId) -> Dot {
         let c = self.0.entry(device).or_insert(0);
         *c += 1;
-        Dot { device, counter: *c }
+        Dot {
+            device,
+            counter: *c,
+        }
     }
     /// Whether this vector already includes the write `dot`.
     pub fn covers(&self, dot: &Dot) -> bool {
@@ -100,7 +103,13 @@ mod tests {
         assert_eq!(x.compare(&y), Causality::Concurrent);
         let m = x.merged(&y);
         assert!(m.dominates(&x) && m.dominates(&y));
-        assert!(m.covers(&Dot { device: b, counter: 1 }));
-        assert!(!m.covers(&Dot { device: b, counter: 2 }));
+        assert!(m.covers(&Dot {
+            device: b,
+            counter: 1
+        }));
+        assert!(!m.covers(&Dot {
+            device: b,
+            counter: 2
+        }));
     }
 }

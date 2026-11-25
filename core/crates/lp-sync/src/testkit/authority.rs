@@ -18,7 +18,9 @@ impl TestAuthority {
     }
     /// With an initial group configuration.
     pub fn with_config(blob: Vec<u8>) -> Self {
-        TestAuthority { config: Mutex::new(Some(blob)) }
+        TestAuthority {
+            config: Mutex::new(Some(blob)),
+        }
     }
     /// Current configuration.
     pub fn config(&self) -> Option<Vec<u8>> {
@@ -36,9 +38,17 @@ impl TestAuthority {
 }
 
 impl GroupAuthority for TestAuthority {
-    fn accept_members(&self, local_log: &[MemberEntry], incoming: &[MemberEntry]) -> Vec<MemberEntry> {
+    fn accept_members(
+        &self,
+        local_log: &[MemberEntry],
+        incoming: &[MemberEntry],
+    ) -> Vec<MemberEntry> {
         let mut seen: BTreeSet<_> = local_log.iter().map(|e| e.id).collect();
-        incoming.iter().filter(|e| seen.insert(e.id)).cloned().collect()
+        incoming
+            .iter()
+            .filter(|e| seen.insert(e.id))
+            .cloned()
+            .collect()
     }
 
     fn is_member(&self, log: &[MemberEntry], device: &DeviceId) -> bool {
@@ -61,8 +71,12 @@ impl GroupAuthority for TestAuthority {
     }
 
     fn apply_group_config(&self, blob: &[u8]) -> Result<bool> {
-        let new = Self::epoch(blob).ok_or_else(|| lp_model::CoreError::Invalid("bad group config".into()))?;
-        let mut c = self.config.lock().map_err(|_| lp_model::CoreError::Invalid("lock".into()))?;
+        let new = Self::epoch(blob)
+            .ok_or_else(|| lp_model::CoreError::Invalid("bad group config".into()))?;
+        let mut c = self
+            .config
+            .lock()
+            .map_err(|_| lp_model::CoreError::Invalid("lock".into()))?;
         let cur = c.as_deref().and_then(Self::epoch);
         if cur.is_none_or(|e| new > e) {
             *c = Some(blob.to_vec());

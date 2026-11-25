@@ -120,7 +120,7 @@ private struct MemberCard: View {
             let count = member.favoriteCount.map { String(localized: " · \($0) favorites") } ?? ""
             return String(localized: "This Mac") + count
         }
-        return member.status
+        return Fmt.memberLine(member)
     }
 }
 

@@ -42,7 +42,10 @@ pub fn hash_bytes(b: &[u8]) -> AssetHash {
 impl Default for MemAssets {
     fn default() -> Self {
         MemAssets {
-            inner: Mutex::new(Inner { free: u64::MAX / 4, ..Inner::default() }),
+            inner: Mutex::new(Inner {
+                free: u64::MAX / 4,
+                ..Inner::default()
+            }),
             store: Mutex::new(None),
             bytes_read: AtomicU64::new(0),
             bytes_written: AtomicU64::new(0),
@@ -77,7 +80,15 @@ impl MemAssets {
         let hash = hash_bytes(&bytes);
         let size = bytes.len() as u64;
         self.lock().full.insert(hash, Arc::new(bytes));
-        AssetRef { hash, size, mime: "application/octet-stream".into(), filename: filename.into(), thumb: None, info: None, thumb_size: None }
+        AssetRef {
+            hash,
+            size,
+            mime: "application/octet-stream".into(),
+            filename: filename.into(),
+            thumb: None,
+            info: None,
+            thumb_size: None,
+        }
     }
 
     /// The complete bytes of an asset, if held.
@@ -124,9 +135,13 @@ impl AssetStore for MemAssets {
     fn presence(&self, hash: &AssetHash) -> Result<AssetPresence> {
         let g = self.lock();
         Ok(if let Some(b) = g.full.get(hash) {
-            AssetPresence::Full { size: b.len() as u64 }
+            AssetPresence::Full {
+                size: b.len() as u64,
+            }
         } else if let Some(p) = g.partial.get(hash) {
-            AssetPresence::Partial { have: p.len() as u64 }
+            AssetPresence::Partial {
+                have: p.len() as u64,
+            }
         } else {
             AssetPresence::Missing
         })
@@ -137,13 +152,17 @@ impl AssetStore for MemAssets {
         if g.unreadable.contains(hash) {
             return Err(CoreError::SourceMissing);
         }
-        let b = g.full.get(hash).ok_or_else(|| CoreError::NotFound("asset".into()))?;
+        let b = g
+            .full
+            .get(hash)
+            .ok_or_else(|| CoreError::NotFound("asset".into()))?;
         let start = usize::try_from(offset).map_err(|_| CoreError::Invalid("offset".into()))?;
         if start > b.len() {
             return Err(CoreError::Invalid("offset beyond end".into()));
         }
         let end = start.saturating_add(len).min(b.len());
-        self.bytes_read.fetch_add((end - start) as u64, Ordering::Relaxed);
+        self.bytes_read
+            .fetch_add((end - start) as u64, Ordering::Relaxed);
         Ok(b[start..end].to_vec())
     }
 
@@ -151,15 +170,21 @@ impl AssetStore for MemAssets {
         let mut g = self.lock();
         let have = g.partial.get(hash).map(|p| p.len() as u64).unwrap_or(0);
         if offset != have {
-            return Err(CoreError::Invalid(format!("write at {offset}, have {have}")));
+            return Err(CoreError::Invalid(format!(
+                "write at {offset}, have {have}"
+            )));
         }
         if let Some(limit) = g.no_space_at.get(hash) {
             if offset + data.len() as u64 > *limit {
-                return Err(CoreError::NoSpace { needed: data.len() as u64 });
+                return Err(CoreError::NoSpace {
+                    needed: data.len() as u64,
+                });
             }
         }
         if (data.len() as u64) > g.free {
-            return Err(CoreError::NoSpace { needed: data.len() as u64 });
+            return Err(CoreError::NoSpace {
+                needed: data.len() as u64,
+            });
         }
         let mut data = data.to_vec();
         if let Some(n) = g.corrupt_writes.get_mut(hash) {
@@ -170,13 +195,17 @@ impl AssetStore for MemAssets {
         }
         g.free -= data.len() as u64;
         g.partial.entry(*hash).or_default().extend_from_slice(&data);
-        self.bytes_written.fetch_add(data.len() as u64, Ordering::Relaxed);
+        self.bytes_written
+            .fetch_add(data.len() as u64, Ordering::Relaxed);
         Ok(())
     }
 
     fn finish(&self, hash: &AssetHash, expected_size: u64) -> Result<bool> {
         let mut g = self.lock();
-        let p = g.partial.remove(hash).ok_or_else(|| CoreError::NotFound("partial asset".into()))?;
+        let p = g
+            .partial
+            .remove(hash)
+            .ok_or_else(|| CoreError::NotFound("partial asset".into()))?;
         if p.len() as u64 == expected_size && hash_bytes(&p) == *hash {
             g.full.insert(*hash, Arc::new(p));
             g.explicit_wants.remove(hash);

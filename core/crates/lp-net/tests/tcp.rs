@@ -52,11 +52,18 @@ async fn max_wire_frame_is_accepted_and_one_more_byte_is_not() {
     let max = vec![1u8; MAX_WIRE_FRAME_BYTES];
     let t = tokio::spawn(async move {
         a.sender.send(max).await.unwrap();
-        let err = a.sender.send(vec![0u8; MAX_WIRE_FRAME_BYTES + 1]).await.unwrap_err();
+        let err = a
+            .sender
+            .send(vec![0u8; MAX_WIRE_FRAME_BYTES + 1])
+            .await
+            .unwrap_err();
         assert!(matches!(err, CoreError::Invalid(_)));
         a
     });
-    assert_eq!(b.receiver.recv().await.unwrap().unwrap().len(), MAX_WIRE_FRAME_BYTES);
+    assert_eq!(
+        b.receiver.recv().await.unwrap().unwrap().len(),
+        MAX_WIRE_FRAME_BYTES
+    );
     t.await.unwrap();
 }
 
@@ -67,8 +74,13 @@ async fn oversize_announcement_from_peer_is_rejected() {
     let addr = listener.local_addr();
     let mut raw = tokio::net::TcpStream::connect(addr).await.unwrap();
     let mut conn = listener.accept().await.unwrap();
-    raw.write_all(&((MAX_WIRE_FRAME_BYTES + 1) as u32).to_be_bytes()).await.unwrap();
-    assert!(matches!(conn.receiver.recv().await, Err(CoreError::Protocol(_))));
+    raw.write_all(&((MAX_WIRE_FRAME_BYTES + 1) as u32).to_be_bytes())
+        .await
+        .unwrap();
+    assert!(matches!(
+        conn.receiver.recv().await,
+        Err(CoreError::Protocol(_))
+    ));
     // A failed reader stays failed.
     assert_eq!(conn.receiver.recv().await, Err(CoreError::Closed));
 }
@@ -142,7 +154,10 @@ async fn dial_refused_is_an_error_not_a_hang() {
     let addr = l.local_addr();
     drop(l);
     let err = dial(addr, Duration::from_secs(2)).await.unwrap_err();
-    assert!(matches!(err, CoreError::Io(_) | CoreError::Closed), "{err:?}");
+    assert!(
+        matches!(err, CoreError::Io(_) | CoreError::Closed),
+        "{err:?}"
+    );
 }
 
 #[tokio::test]
@@ -153,7 +168,11 @@ async fn dial_timeout_is_bounded() {
     // deterministically by the unit test `listener::tests::dial_times_out`.
     let t0 = Instant::now();
     let res = dial("192.0.2.1:9".parse().unwrap(), Duration::from_millis(300)).await;
-    assert!(t0.elapsed() < Duration::from_secs(2), "took {:?}", t0.elapsed());
+    assert!(
+        t0.elapsed() < Duration::from_secs(2),
+        "took {:?}",
+        t0.elapsed()
+    );
     if t0.elapsed() >= Duration::from_millis(290) {
         assert_eq!(res.unwrap_err(), CoreError::Timeout);
     }
@@ -164,7 +183,10 @@ async fn dial_endpoint_by_name() {
     let l = Listener::bind(any_port()).await.unwrap();
     let ep = Endpoint::new("localhost", l.port()).unwrap();
     let opts = SocketOptions::default();
-    let (c, s) = tokio::join!(dial_endpoint(&ep, Duration::from_secs(2), &opts), l.accept());
+    let (c, s) = tokio::join!(
+        dial_endpoint(&ep, Duration::from_secs(2), &opts),
+        l.accept()
+    );
     let mut c = c.unwrap();
     let mut s = s.unwrap();
     c.sender.send(vec![1, 2, 3]).await.unwrap();
@@ -182,7 +204,10 @@ async fn socket_options_are_applied() {
 
 #[tokio::test]
 async fn read_idle_timeout() {
-    let opts = SocketOptions { read_idle_timeout: Some(Duration::from_millis(100)), ..Default::default() };
+    let opts = SocketOptions {
+        read_idle_timeout: Some(Duration::from_millis(100)),
+        ..Default::default()
+    };
     let l = Listener::bind_with(any_port(), opts).await.unwrap();
     let (c, s) = tokio::join!(dial(l.local_addr(), Duration::from_secs(2)), l.accept());
     let mut c = c.unwrap();
@@ -209,7 +234,8 @@ async fn listener_is_a_stream() {
 #[tokio::test]
 async fn listener_service_follows_the_gate() {
     let gate = NetworkGate::new(false);
-    let (svc, mut conns) = ListenerService::spawn(any_port(), SocketOptions::default(), gate.clone());
+    let (svc, mut conns) =
+        ListenerService::spawn(any_port(), SocketOptions::default(), gate.clone());
     tokio::time::sleep(Duration::from_millis(50)).await;
     assert_eq!(svc.port(), None);
 
@@ -224,7 +250,10 @@ async fn listener_service_follows_the_gate() {
 
     gate.set_allowed(false);
     ports.wait_for(|p| p.is_none()).await.unwrap();
-    assert!(dial(addr, Duration::from_secs(1)).await.is_err(), "socket must be closed");
+    assert!(
+        dial(addr, Duration::from_secs(1)).await.is_err(),
+        "socket must be closed"
+    );
 
     // Re-opening rebinds the same port so the advertised address stays valid.
     gate.set_allowed(true);
@@ -247,10 +276,17 @@ async fn peer_dialer_retries_until_peer_appears_then_reconnects() {
     };
     let (dialer, mut conns) = PeerDialer::spawn(vec![ep], gate.clone(), cfg);
     let mut st = dialer.status_watch();
-    st.wait_for(|s| matches!(s, DialerStatus::BackingOff { attempt, .. } if *attempt >= 2)).await.unwrap();
+    st.wait_for(|s| matches!(s, DialerStatus::BackingOff { attempt, .. } if *attempt >= 2))
+        .await
+        .unwrap();
 
-    let l = Listener::bind(format!("127.0.0.1:{port}").parse().unwrap()).await.unwrap();
-    let mut c = tokio::time::timeout(Duration::from_secs(3), conns.recv()).await.unwrap().unwrap();
+    let l = Listener::bind(format!("127.0.0.1:{port}").parse().unwrap())
+        .await
+        .unwrap();
+    let mut c = tokio::time::timeout(Duration::from_secs(3), conns.recv())
+        .await
+        .unwrap()
+        .unwrap();
     let mut s = l.accept().await.unwrap();
     assert_eq!(dialer.status(), DialerStatus::Connected);
     c.sender.send(vec![9]).await.unwrap();
@@ -263,7 +299,10 @@ async fn peer_dialer_retries_until_peer_appears_then_reconnects() {
     // After the owner reports the loss it reconnects.
     drop(c);
     dialer.connection_lost();
-    let _c2 = tokio::time::timeout(Duration::from_secs(3), conns.recv()).await.unwrap().unwrap();
+    let _c2 = tokio::time::timeout(Duration::from_secs(3), conns.recv())
+        .await
+        .unwrap()
+        .unwrap();
     let _s2 = l.accept().await.unwrap();
     dialer.shutdown().await;
 }
@@ -281,10 +320,16 @@ async fn peer_dialer_obeys_the_gate_and_endpoint_updates() {
     assert_eq!(dialer.status(), DialerStatus::Idle);
     assert!(conns.try_recv().is_err());
     let accept = tokio::time::timeout(Duration::from_millis(100), l.accept()).await;
-    assert!(accept.is_err(), "nothing may connect while the gate is closed");
+    assert!(
+        accept.is_err(),
+        "nothing may connect while the gate is closed"
+    );
 
     gate.set_allowed(true);
-    let _c = tokio::time::timeout(Duration::from_secs(3), conns.recv()).await.unwrap().unwrap();
+    let _c = tokio::time::timeout(Duration::from_secs(3), conns.recv())
+        .await
+        .unwrap()
+        .unwrap();
     let _s = l.accept().await.unwrap();
 }
 
@@ -293,9 +338,15 @@ async fn peer_dialer_tries_each_endpoint() {
     let gate = NetworkGate::new(true);
     let dead = Listener::bind(any_port()).await.unwrap().port();
     let l = Listener::bind(any_port()).await.unwrap();
-    let eps = vec![Endpoint::new("127.0.0.1", dead).unwrap(), Endpoint::new("127.0.0.1", l.port()).unwrap()];
+    let eps = vec![
+        Endpoint::new("127.0.0.1", dead).unwrap(),
+        Endpoint::new("127.0.0.1", l.port()).unwrap(),
+    ];
     let (_dialer, mut conns) = PeerDialer::spawn(eps, gate, DialerConfig::default());
-    let c = tokio::time::timeout(Duration::from_secs(3), conns.recv()).await.unwrap().unwrap();
+    let c = tokio::time::timeout(Duration::from_secs(3), conns.recv())
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(c.peer_addr.port(), l.port());
 }
 
@@ -313,7 +364,10 @@ async fn peer_dialer_resolves_host_names() {
     assert_eq!(ep.host, "localhost");
     assert!(ep.socket_addr().is_none(), "a name, not an IP literal");
     let (_dialer, mut conns) = PeerDialer::spawn(vec![ep], gate, DialerConfig::default());
-    let mut c = tokio::time::timeout(Duration::from_secs(3), conns.recv()).await.unwrap().unwrap();
+    let mut c = tokio::time::timeout(Duration::from_secs(3), conns.recv())
+        .await
+        .unwrap()
+        .unwrap();
     let mut s = l.accept().await.unwrap();
     c.sender.send(vec![4, 2]).await.unwrap();
     assert_eq!(s.receiver.recv().await.unwrap(), Some(vec![4, 2]));

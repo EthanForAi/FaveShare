@@ -24,15 +24,16 @@ use crate::cancel::CancelToken;
 use crate::claims::{Claim, DownloadClaims};
 use crate::delivery::is_stale;
 use crate::merge::{
-    collection_max_hlc, conflicts_of, favorite_max_hlc, merge_collection, merge_favorite, purge_favorite,
-    validate_collection, validate_favorite,
+    collection_max_hlc, conflicts_of, favorite_max_hlc, merge_collection, merge_favorite,
+    purge_favorite, validate_collection, validate_favorite,
 };
 use crate::protocol::{decode, negotiate, Decoded, Hello, IndexEntry, Message, CAPABILITIES};
 use lp_model::bytes::to_cbor;
 use lp_model::{
-    AssetHash, AssetPresence, AssetStore, CoreError, CoreEvent, DeviceId, EventSink, FrameReceiver, FrameSender,
-    GroupAuthority, MemberEntry, MergeBase, PauseReason, PeerCursor, RecordId, RecordKind, Result, SyncRecord, SyncStore, CHUNK_BYTES,
-    MAX_FRAME_BYTES, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION,
+    AssetHash, AssetPresence, AssetStore, CoreError, CoreEvent, DeviceId, EventSink, FrameReceiver,
+    FrameSender, GroupAuthority, MemberEntry, MergeBase, PauseReason, PeerCursor, RecordId,
+    RecordKind, Result, SyncRecord, SyncStore, CHUNK_BYTES, MAX_FRAME_BYTES, MIN_PROTOCOL_VERSION,
+    PROTOCOL_VERSION,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -181,7 +182,11 @@ pub struct SessionOutcome {
 }
 
 /// Run a sync session over a frame channel until it ends. See the module docs.
-pub async fn run_session<S: FrameSender, R: FrameReceiver>(tx: S, rx: R, ctx: SessionCtx) -> Result<SessionOutcome> {
+pub async fn run_session<S: FrameSender, R: FrameReceiver>(
+    tx: S,
+    rx: R,
+    ctx: SessionCtx,
+) -> Result<SessionOutcome> {
     let window = ctx.config.chunk_window.max(1);
     let (ctrl_tx, ctrl_rx) = mpsc::unbounded_channel();
     let (bulk_tx, bulk_rx) = mpsc::channel(window + 2);
@@ -514,7 +519,8 @@ impl Engine {
         let lc = self.ctx.local_changes.clone();
         let ar = self.ctx.asset_requests.clone();
         let claims = self.ctx.downloads.clone();
-        let watch_claims = self.ctx.config.download_assets && self.peer_caught_up && self.dl.is_none();
+        let watch_claims =
+            self.ctx.config.download_assets && self.peer_caught_up && self.dl.is_none();
         let flush_at = self.flush_at;
         let ping_at = self.last_sent + self.ctx.config.idle_ping;
         let timeout_at = self.ctx.config.idle_timeout.map(|t| self.last_recv + t);
@@ -574,7 +580,9 @@ impl Engine {
                 Ok(None)
             }
             Wake::Timeout => Err(CoreError::Timeout),
-            Wake::Closed | Wake::In(None) | Wake::In(Some(Incoming::Closed)) => Ok(Some(EndReason::ChannelClosed)),
+            Wake::Closed | Wake::In(None) | Wake::In(Some(Incoming::Closed)) => {
+                Ok(Some(EndReason::ChannelClosed))
+            }
             Wake::In(Some(Incoming::Err(e))) => Err(e),
             Wake::In(Some(Incoming::Msg(m))) => {
                 self.last_recv = Instant::now();
@@ -622,15 +630,30 @@ impl Engine {
         }))?;
         let hello = match self.next_handshake_msg().await? {
             Ok(Message::Hello(h)) => h,
-            Ok(other) => return Err(CoreError::Protocol(format!("expected hello, got {}", other.type_name()))),
+            Ok(other) => {
+                return Err(CoreError::Protocol(format!(
+                    "expected hello, got {}",
+                    other.type_name()
+                )))
+            }
             Err(r) => return Ok(Some(r)),
         };
         if hello.device != self.ctx.peer {
-            return Err(CoreError::Protocol("hello from a different device than authenticated".into()));
+            return Err(CoreError::Protocol(
+                "hello from a different device than authenticated".into(),
+            ));
         }
-        let Some(v) = negotiate(cfg.proto_min, cfg.proto_max, hello.proto_min, hello.proto_max) else {
+        let Some(v) = negotiate(
+            cfg.proto_min,
+            cfg.proto_max,
+            hello.proto_min,
+            hello.proto_max,
+        ) else {
             // TC41: pause sync with a clear state; the apps show "Update LocalPocket on <device>".
-            self.emit(CoreEvent::VersionMismatch { peer: self.ctx.peer, peer_max: hello.proto_max });
+            self.emit(CoreEvent::VersionMismatch {
+                peer: self.ctx.peer,
+                peer_max: hello.proto_max,
+            });
             let _ = self.send(&Message::Bye);
             return Err(CoreError::VersionMismatch {
                 peer_min: hello.proto_min,
@@ -644,10 +667,17 @@ impl Engine {
 
         // Membership first.
         let log = self.st(|s| s.membership_log()).await?;
-        self.send(&Message::Members { entries: log.clone() })?;
+        self.send(&Message::Members {
+            entries: log.clone(),
+        })?;
         let incoming = match self.next_handshake_msg().await? {
             Ok(Message::Members { entries }) => entries,
-            Ok(other) => return Err(CoreError::Protocol(format!("expected members, got {}", other.type_name()))),
+            Ok(other) => {
+                return Err(CoreError::Protocol(format!(
+                    "expected members, got {}",
+                    other.type_name()
+                )))
+            }
             Err(r) => return Ok(Some(r)),
         };
         if let Some(r) = self.process_members(log, incoming).await? {
@@ -659,7 +689,12 @@ impl Engine {
         self.send(&Message::GroupConfig { blob })?;
         match self.next_handshake_msg().await? {
             Ok(Message::GroupConfig { blob }) => self.apply_group_config(blob)?,
-            Ok(other) => return Err(CoreError::Protocol(format!("expected group_config, got {}", other.type_name()))),
+            Ok(other) => {
+                return Err(CoreError::Protocol(format!(
+                    "expected group_config, got {}",
+                    other.type_name()
+                )))
+            }
             Err(r) => return Ok(Some(r)),
         }
 
@@ -672,10 +707,17 @@ impl Engine {
             let c = cursor.clone();
             self.st(move |s| s.set_peer_cursor(&peer, &c)).await?;
         }
-        self.send(&Message::SyncState { need_full: cursor.needs_full_reconcile })?;
+        self.send(&Message::SyncState {
+            need_full: cursor.needs_full_reconcile,
+        })?;
         let peer_full = match self.next_handshake_msg().await? {
             Ok(Message::SyncState { need_full }) => need_full,
-            Ok(other) => return Err(CoreError::Protocol(format!("expected sync_state, got {}", other.type_name()))),
+            Ok(other) => {
+                return Err(CoreError::Protocol(format!(
+                    "expected sync_state, got {}",
+                    other.type_name()
+                )))
+            }
             Err(r) => return Ok(Some(r)),
         };
         self.acked = cursor.sent_acked_seq;
@@ -691,7 +733,11 @@ impl Engine {
 
     /// Merge the peer's membership log. Ends the session if this device was removed, fails
     /// with `NotMember` if the peer was.
-    async fn process_members(&mut self, log: Vec<MemberEntry>, incoming: Vec<MemberEntry>) -> Result<Option<EndReason>> {
+    async fn process_members(
+        &mut self,
+        log: Vec<MemberEntry>,
+        incoming: Vec<MemberEntry>,
+    ) -> Result<Option<EndReason>> {
         let accepted = self.ctx.authority.accept_members(&log, &incoming);
         let log = if accepted.is_empty() {
             log
@@ -717,7 +763,9 @@ impl Engine {
     /// Ends the session if the peer is no longer a member.
     async fn push_membership(&mut self) -> Result<Option<EndReason>> {
         let log = self.st(|s| s.membership_log()).await?;
-        self.send(&Message::Members { entries: log.clone() })?;
+        self.send(&Message::Members {
+            entries: log.clone(),
+        })?;
         let blob = self.ctx.authority.group_config();
         self.send(&Message::GroupConfig { blob })?;
         if !self.ctx.authority.is_member(&log, &self.local) {
@@ -754,7 +802,10 @@ impl Engine {
     async fn handle(&mut self, m: Message) -> Result<Option<EndReason>> {
         match m {
             Message::Hello(_) | Message::SyncState { .. } => {
-                return Err(CoreError::Protocol(format!("unexpected {} after handshake", m.type_name())))
+                return Err(CoreError::Protocol(format!(
+                    "unexpected {} after handshake",
+                    m.type_name()
+                )))
             }
             Message::Members { entries } => {
                 let log = self.st(|s| s.membership_log()).await?;
@@ -763,7 +814,11 @@ impl Engine {
                 }
             }
             Message::GroupConfig { blob } => self.apply_group_config(blob)?,
-            Message::Records { records, last_seq, more } => {
+            Message::Records {
+                records,
+                last_seq,
+                more,
+            } => {
                 self.peer_activity();
                 self.on_records(records, last_seq, more).await?;
             }
@@ -840,7 +895,12 @@ impl Engine {
         self.assets_dirty = true;
     }
 
-    async fn on_records(&mut self, records: Vec<SyncRecord>, last_seq: u64, more: bool) -> Result<()> {
+    async fn on_records(
+        &mut self,
+        records: Vec<SyncRecord>,
+        last_seq: u64,
+        more: bool,
+    ) -> Result<()> {
         if records.len() > MAX_RECORDS_PER_FRAME {
             return Err(CoreError::Protocol("too many records in one frame".into()));
         }
@@ -874,32 +934,42 @@ impl Engine {
                     s.observe_hlc(favorite_max_hlc(&remote));
                     let local_dev = s.local_device();
                     let mut arrived = None;
-                    let changed = s.merge_put(RecordKind::Favorite, &remote.id, &mut |base: &MergeBase<'_>| {
-                        let local = match base.local {
-                            Some(SyncRecord::Favorite(f)) => Some(f),
-                            Some(_) => return Err(CoreError::Protocol("record kind mismatch".into())),
-                            None => None,
-                        };
-                        if local.is_none() && base.collected {
-                            // We collected this favorite's tombstone; the peer was away and still
-                            // holds it (TC16/TC43). Never resurrect it: keep a purged tombstone,
-                            // which also purges it on the peer when relayed.
-                            if remote.purged {
+                    let changed = s.merge_put(
+                        RecordKind::Favorite,
+                        &remote.id,
+                        &mut |base: &MergeBase<'_>| {
+                            let local = match base.local {
+                                Some(SyncRecord::Favorite(f)) => Some(f),
+                                Some(_) => {
+                                    return Err(CoreError::Protocol("record kind mismatch".into()))
+                                }
+                                None => None,
+                            };
+                            if local.is_none() && base.collected {
+                                // We collected this favorite's tombstone; the peer was away and still
+                                // holds it (TC16/TC43). Never resurrect it: keep a purged tombstone,
+                                // which also purges it on the peer when relayed.
+                                if remote.purged {
+                                    return Ok(None);
+                                }
+                                let mut t = remote.clone();
+                                purge_favorite(&mut t);
+                                return Ok(Some((SyncRecord::Favorite(t), Vec::new())));
+                            }
+                            let lc = local.map(conflicts_of).unwrap_or_default();
+                            let res = merge_favorite(local, &remote, &lc);
+                            arrived = (local.is_none()
+                                && res.record.is_live()
+                                && remote.origin_device != local_dev)
+                                .then(|| {
+                                    (res.record.title.value.clone(), res.record.origin_device)
+                                });
+                            if !res.changed {
                                 return Ok(None);
                             }
-                            let mut t = remote.clone();
-                            purge_favorite(&mut t);
-                            return Ok(Some((SyncRecord::Favorite(t), Vec::new())));
-                        }
-                        let lc = local.map(conflicts_of).unwrap_or_default();
-                        let res = merge_favorite(local, &remote, &lc);
-                        arrived = (local.is_none() && res.record.is_live() && remote.origin_device != local_dev)
-                            .then(|| (res.record.title.value.clone(), res.record.origin_device));
-                        if !res.changed {
-                            return Ok(None);
-                        }
-                        Ok(Some((SyncRecord::Favorite(res.record), res.conflicts)))
-                    })?;
+                            Ok(Some((SyncRecord::Favorite(res.record), res.conflicts)))
+                        },
+                    )?;
                     Ok((changed, if changed { arrived } else { None }))
                 })
                 .await?
@@ -910,18 +980,24 @@ impl Engine {
                 }
                 self.st(move |s| {
                     s.observe_hlc(collection_max_hlc(&remote));
-                    let changed = s.merge_put(RecordKind::Collection, &remote.id, &mut |base: &MergeBase<'_>| {
-                        let local = match base.local {
-                            Some(SyncRecord::Collection(c)) => Some(c),
-                            Some(_) => return Err(CoreError::Protocol("record kind mismatch".into())),
-                            None => None,
-                        };
-                        let merged = merge_collection(local, &remote);
-                        if local == Some(&merged) {
-                            return Ok(None);
-                        }
-                        Ok(Some((SyncRecord::Collection(merged), Vec::new())))
-                    })?;
+                    let changed = s.merge_put(
+                        RecordKind::Collection,
+                        &remote.id,
+                        &mut |base: &MergeBase<'_>| {
+                            let local = match base.local {
+                                Some(SyncRecord::Collection(c)) => Some(c),
+                                Some(_) => {
+                                    return Err(CoreError::Protocol("record kind mismatch".into()))
+                                }
+                                None => None,
+                            };
+                            let merged = merge_collection(local, &remote);
+                            if local == Some(&merged) {
+                                return Ok(None);
+                            }
+                            Ok(Some((SyncRecord::Collection(merged), Vec::new())))
+                        },
+                    )?;
                     Ok((changed, None))
                 })
                 .await?
@@ -971,22 +1047,33 @@ impl Engine {
             loop {
                 let after = self.sent_upto;
                 let batch = self.st(move |s| s.changes_since(after, limit)).await?;
-                if self.initial_sent && batch.records.is_empty() && batch.last_seq <= self.sent_upto {
+                if self.initial_sent && batch.records.is_empty() && batch.last_seq <= self.sent_upto
+                {
                     self.send_wanted = false;
                     return Ok(());
                 }
                 let fetched = batch.records.len();
-                let records: Vec<SyncRecord> = batch.records.into_iter().filter(|r| !self.is_echo(r)).collect();
+                let records: Vec<SyncRecord> = batch
+                    .records
+                    .into_iter()
+                    .filter(|r| !self.is_echo(r))
+                    .collect();
                 let last_seq = batch.last_seq.max(self.sent_upto);
                 let n = records.len() as u64;
-                let msg = Message::Records { records, last_seq, more: batch.more };
+                let msg = Message::Records {
+                    records,
+                    last_seq,
+                    more: batch.more,
+                };
                 let frame = msg.encode(self.version)?;
                 if frame.len() > MAX_FRAME_BYTES - FRAME_MARGIN {
                     if fetched > 1 {
                         limit = (fetched / 2).max(1);
                         continue;
                     }
-                    return Err(CoreError::Invalid("a record is larger than the maximum frame size".into()));
+                    return Err(CoreError::Invalid(
+                        "a record is larger than the maximum frame size".into(),
+                    ));
                 }
                 self.send_frame(frame)?;
                 self.out.records_sent += n;
@@ -1008,13 +1095,19 @@ impl Engine {
     async fn send_index(&mut self) -> Result<()> {
         let idx = self.st(|s| s.record_index()).await?;
         if idx.is_empty() {
-            return self.send(&Message::Index { entries: Vec::new(), more: false });
+            return self.send(&Message::Index {
+                entries: Vec::new(),
+                more: false,
+            });
         }
         let total = idx.len();
         let mut sent = 0;
         for chunk in idx.chunks(INDEX_ENTRIES_PER_FRAME) {
             sent += chunk.len();
-            self.send(&Message::Index { entries: chunk.to_vec(), more: sent < total })?;
+            self.send(&Message::Index {
+                entries: chunk.to_vec(),
+                more: sent < total,
+            })?;
         }
         Ok(())
     }
@@ -1062,16 +1155,18 @@ impl Engine {
                             if unacked.contains(&id) {
                                 continue;
                             }
-                            let purged = s.merge_put(RecordKind::Favorite, &id, &mut |base: &MergeBase<'_>| {
-                                match base.local {
+                            let purged = s.merge_put(
+                                RecordKind::Favorite,
+                                &id,
+                                &mut |base: &MergeBase<'_>| match base.local {
                                     Some(SyncRecord::Favorite(f)) if !f.purged => {
                                         let mut f = f.clone();
                                         purge_favorite(&mut f);
                                         Ok(Some((SyncRecord::Favorite(f), Vec::new())))
                                     }
                                     _ => Ok(None),
-                                }
-                            })?;
+                                },
+                            )?;
                             if purged {
                                 n += 1;
                             }
@@ -1086,7 +1181,9 @@ impl Engine {
             }
         }
         for chunk in want.chunks(IDS_PER_REQUEST) {
-            self.send(&Message::RecordRequest { ids: chunk.to_vec() })?;
+            self.send(&Message::RecordRequest {
+                ids: chunk.to_vec(),
+            })?;
             self.outstanding_requests += 1;
             self.peer_idle = false;
         }
@@ -1117,13 +1214,19 @@ impl Engine {
             loop {
                 let chunk: Vec<SyncRecord> = rest[..take].to_vec();
                 let done = take == rest.len();
-                let frame = Message::RecordReply { records: chunk, done }.encode(self.version)?;
+                let frame = Message::RecordReply {
+                    records: chunk,
+                    done,
+                }
+                .encode(self.version)?;
                 if frame.len() > MAX_FRAME_BYTES - FRAME_MARGIN {
                     if take > 1 {
                         take /= 2;
                         continue;
                     }
-                    return Err(CoreError::Invalid("a record is larger than the maximum frame size".into()));
+                    return Err(CoreError::Invalid(
+                        "a record is larger than the maximum frame size".into(),
+                    ));
                 }
                 self.send_frame(frame)?;
                 break;
@@ -1174,7 +1277,9 @@ impl Engine {
             let h = w.hash;
             // Claim first, so presence cannot change under us; skip files another session
             // of this device is downloading.
-            let Some(claim) = self.ctx.downloads.try_claim(h) else { continue };
+            let Some(claim) = self.ctx.downloads.try_claim(h) else {
+                continue;
+            };
             let have = match self.at(move |a| a.presence(&h)).await? {
                 AssetPresence::Full { .. } => continue,
                 AssetPresence::Partial { have } if have <= w.size => have,
@@ -1192,14 +1297,31 @@ impl Engine {
             if free < needed {
                 self.excluded.insert(h, Excl::Paused);
                 self.out.assets_paused.push((h, needed));
-                self.emit(CoreEvent::TransferPaused { hash: h, reason: PauseReason::NoSpace { needed } });
+                self.emit(CoreEvent::TransferPaused {
+                    hash: h,
+                    reason: PauseReason::NoSpace { needed },
+                });
                 continue;
             }
-            self.send(&Message::AssetWant { hash: h, offset: have })?;
+            self.send(&Message::AssetWant {
+                hash: h,
+                offset: have,
+            })?;
             self.peer_idle = false;
-            self.dl = Some(Download { hash: h, size: w.size, have, chunks: 0, _claim: Arc::new(claim) });
+            self.dl = Some(Download {
+                hash: h,
+                size: w.size,
+                have,
+                chunks: 0,
+                _claim: Arc::new(claim),
+            });
             self.downloads_idle = false;
-            self.emit(CoreEvent::TransferProgress { hash: h, done: have, total: w.size, incoming: true });
+            self.emit(CoreEvent::TransferProgress {
+                hash: h,
+                done: have,
+                total: w.size,
+                incoming: true,
+            });
             return Ok(());
         }
         self.downloads_idle = true;
@@ -1207,7 +1329,9 @@ impl Engine {
     }
 
     async fn on_chunk(&mut self, hash: AssetHash, offset: u64, data: Vec<u8>) -> Result<()> {
-        let Some(dl) = self.dl.clone() else { return Ok(()) };
+        let Some(dl) = self.dl.clone() else {
+            return Ok(());
+        };
         if dl.hash != hash || offset != dl.have {
             return Ok(()); // stale chunk from a cancelled or restarted transfer
         }
@@ -1218,7 +1342,11 @@ impl Engine {
             self.at(move |a| a.discard_partial(&hash)).await?;
             self.stop_download(hash, Excl::Failed);
             self.out.assets_failed.push(hash);
-            self.emit(CoreEvent::TransferFinished { hash, ok: false, incoming: true });
+            self.emit(CoreEvent::TransferFinished {
+                hash,
+                ok: false,
+                incoming: true,
+            });
             return Ok(());
         }
         let r = self.at(move |a| a.write_chunk(&hash, offset, &data)).await;
@@ -1226,11 +1354,20 @@ impl Engine {
             Ok(()) => {
                 let have = dl.have + len;
                 let chunks = dl.chunks + 1;
-                self.dl = Some(Download { have, chunks, ..dl.clone() });
+                self.dl = Some(Download {
+                    have,
+                    chunks,
+                    ..dl.clone()
+                });
                 self.out.bytes_received += len;
                 self.send(&Message::AssetAck { hash, offset: have })?;
                 if have == dl.size || chunks % self.ctx.config.chunk_window.max(1) as u64 == 0 {
-                    self.emit(CoreEvent::TransferProgress { hash, done: have, total: dl.size, incoming: true });
+                    self.emit(CoreEvent::TransferProgress {
+                        hash,
+                        done: have,
+                        total: dl.size,
+                        incoming: true,
+                    });
                 }
             }
             Err(CoreError::NoSpace { needed }) => {
@@ -1238,21 +1375,30 @@ impl Engine {
                 let _ = self.send(&Message::AssetCancel { hash });
                 self.stop_download(hash, Excl::Paused);
                 self.out.assets_paused.push((hash, needed));
-                self.emit(CoreEvent::TransferPaused { hash, reason: PauseReason::NoSpace { needed } });
+                self.emit(CoreEvent::TransferPaused {
+                    hash,
+                    reason: PauseReason::NoSpace { needed },
+                });
             }
             Err(e) => {
                 tracing::warn!(error = %e, "asset write failed");
                 let _ = self.send(&Message::AssetCancel { hash });
                 self.stop_download(hash, Excl::Failed);
                 self.out.assets_failed.push(hash);
-                self.emit(CoreEvent::TransferFinished { hash, ok: false, incoming: true });
+                self.emit(CoreEvent::TransferFinished {
+                    hash,
+                    ok: false,
+                    incoming: true,
+                });
             }
         }
         Ok(())
     }
 
     async fn on_asset_done(&mut self, hash: AssetHash) -> Result<()> {
-        let Some(dl) = self.dl.clone() else { return Ok(()) };
+        let Some(dl) = self.dl.clone() else {
+            return Ok(());
+        };
         if dl.hash != hash {
             return Ok(());
         }
@@ -1263,24 +1409,41 @@ impl Engine {
         match r {
             Ok(true) => {
                 self.out.assets_received.push(hash);
-                self.emit(CoreEvent::TransferFinished { hash, ok: true, incoming: true });
+                self.emit(CoreEvent::TransferFinished {
+                    hash,
+                    ok: true,
+                    incoming: true,
+                });
             }
             Ok(false) if self.retried.insert(hash) => {
                 // TC12: verification failed, the partial file is gone; retry once from zero.
                 tracing::info!("asset failed verification; retrying once");
-                self.emit(CoreEvent::TransferProgress { hash, done: 0, total: size, incoming: true });
+                self.emit(CoreEvent::TransferProgress {
+                    hash,
+                    done: 0,
+                    total: size,
+                    incoming: true,
+                });
             }
             Ok(false) => {
                 self.excluded.insert(hash, Excl::Failed);
                 self.out.assets_failed.push(hash);
-                self.emit(CoreEvent::TransferFinished { hash, ok: false, incoming: true });
+                self.emit(CoreEvent::TransferFinished {
+                    hash,
+                    ok: false,
+                    incoming: true,
+                });
             }
             Err(e) => {
                 tracing::warn!(error = %e, "asset finish failed");
                 let _ = self.at(move |a| a.discard_partial(&hash)).await;
                 self.excluded.insert(hash, Excl::Failed);
                 self.out.assets_failed.push(hash);
-                self.emit(CoreEvent::TransferFinished { hash, ok: false, incoming: true });
+                self.emit(CoreEvent::TransferFinished {
+                    hash,
+                    ok: false,
+                    incoming: true,
+                });
             }
         }
         Ok(())
@@ -1322,26 +1485,49 @@ impl Engine {
             s.acked = offset.min(s.next);
             s.chunks += 1;
         }
-        let (done, size, acked, chunks) = (s.done_sent && s.acked >= s.size, s.size, s.acked, s.chunks);
+        let (done, size, acked, chunks) =
+            (s.done_sent && s.acked >= s.size, s.size, s.acked, s.chunks);
         if done {
             self.serve = None;
             self.out.assets_sent.push(hash);
-            self.emit(CoreEvent::TransferFinished { hash, ok: true, incoming: false });
+            self.emit(CoreEvent::TransferFinished {
+                hash,
+                ok: true,
+                incoming: false,
+            });
         } else if chunks % window == 0 {
-            self.emit(CoreEvent::TransferProgress { hash, done: acked, total: size, incoming: false });
+            self.emit(CoreEvent::TransferProgress {
+                hash,
+                done: acked,
+                total: size,
+                incoming: false,
+            });
         }
     }
 
     async fn pump_serving(&mut self) -> Result<()> {
-        let chunk = self.ctx.config.chunk_bytes.clamp(1, MAX_FRAME_BYTES - FRAME_MARGIN) as u64;
+        let chunk = self
+            .ctx
+            .config
+            .chunk_bytes
+            .clamp(1, MAX_FRAME_BYTES - FRAME_MARGIN) as u64;
         let window = self.ctx.config.chunk_window.max(1) as u64;
         loop {
             if self.serve.is_none() {
-                let Some((hash, offset)) = self.serve_queue.pop_front() else { return Ok(()) };
+                let Some((hash, offset)) = self.serve_queue.pop_front() else {
+                    return Ok(());
+                };
                 let pres = self.at(move |a| a.presence(&hash)).await;
                 match pres {
                     Ok(AssetPresence::Full { size }) if offset <= size => {
-                        self.serve = Some(Serve { hash, size, next: offset, acked: offset, done_sent: false, chunks: 0 });
+                        self.serve = Some(Serve {
+                            hash,
+                            size,
+                            next: offset,
+                            acked: offset,
+                            done_sent: false,
+                            chunks: 0,
+                        });
                     }
                     _ => {
                         self.send(&Message::AssetUnavailable { hash })?;
@@ -1349,14 +1535,21 @@ impl Engine {
                     }
                 }
             }
-            let Some(mut s) = self.serve.clone() else { return Ok(()) };
+            let Some(mut s) = self.serve.clone() else {
+                return Ok(());
+            };
             while s.next < s.size && s.next - s.acked < window * chunk {
                 let len = chunk.min(s.size - s.next) as usize;
                 let (h, off) = (s.hash, s.next);
                 let data = self.at(move |a| a.read_chunk(&h, off, len)).await;
                 match data {
                     Ok(d) if d.len() == len => {
-                        self.send_bulk(&Message::AssetChunk { hash: h, offset: off, data: d }).await?;
+                        self.send_bulk(&Message::AssetChunk {
+                            hash: h,
+                            offset: off,
+                            data: d,
+                        })
+                        .await?;
                         s.next += len as u64;
                         self.out.bytes_sent += len as u64;
                     }
@@ -1375,7 +1568,11 @@ impl Engine {
             if s.done_sent && s.acked >= s.size {
                 self.serve = None;
                 self.out.assets_sent.push(s.hash);
-                self.emit(CoreEvent::TransferFinished { hash: s.hash, ok: true, incoming: false });
+                self.emit(CoreEvent::TransferFinished {
+                    hash: s.hash,
+                    ok: true,
+                    incoming: false,
+                });
                 continue;
             }
             self.serve = Some(s);

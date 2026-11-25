@@ -20,14 +20,19 @@ impl CoreRuntime {
             .thread_name("lp-core")
             .enable_all()
             .build()
-            .map_err(|e| FfiError::Internal { detail: format!("cannot start runtime: {e}") })?;
+            .map_err(|e| FfiError::Internal {
+                detail: format!("cannot start runtime: {e}"),
+            })?;
         Ok(Self { rt: Some(rt) })
     }
 
     /// Handle for spawning background tasks.
     pub fn handle(&self) -> &Handle {
         // `rt` is only taken in `drop`.
-        self.rt.as_ref().map(Runtime::handle).expect("runtime is alive until drop")
+        self.rt
+            .as_ref()
+            .map(Runtime::handle)
+            .expect("runtime is alive until drop")
     }
 
     /// Runs `fut` on the runtime and waits for its result from any executor.
@@ -39,7 +44,9 @@ impl CoreRuntime {
         match self.handle().spawn(fut).await {
             Ok(r) => r,
             Err(e) if e.is_cancelled() => Err(FfiError::Closed),
-            Err(_) => Err(FfiError::Internal { detail: "core task panicked".into() }),
+            Err(_) => Err(FfiError::Internal {
+                detail: "core task panicked".into(),
+            }),
         }
     }
 }

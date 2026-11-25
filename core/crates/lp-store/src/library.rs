@@ -5,8 +5,8 @@ use crate::rows::{self, load_conflicts};
 use crate::util::{derive_title, DbExt};
 use crate::{Store, WriteCtx};
 use lp_model::{
-    AssetHash, CollectionRecord, ConflictCopy, CoreError, DeviceId, FavoriteKind, FavoriteRecord, Hlc, RecordId, Result,
-    VersionVector, TRASH_RETENTION_MS,
+    AssetHash, CollectionRecord, ConflictCopy, CoreError, DeviceId, FavoriteKind, FavoriteRecord,
+    Hlc, RecordId, Result, VersionVector, TRASH_RETENTION_MS,
 };
 use rusqlite::{params, OptionalExtension, Row};
 use std::path::PathBuf;
@@ -168,11 +168,14 @@ impl Store {
                 .optional()
                 .db()?
                 .ok_or_else(|| CoreError::NotFound(format!("favorite {id}")))?;
-            let rec = rows::load_favorite(c, id)?.ok_or_else(|| CoreError::NotFound(format!("favorite {id}")))?;
+            let rec = rows::load_favorite(c, id)?
+                .ok_or_else(|| CoreError::NotFound(format!("favorite {id}")))?;
             let keep_offline: bool = c
-                .query_row("SELECT keep_offline FROM favorite_local WHERE favorite_id = ?1", [&id.0[..]], |r| {
-                    r.get::<_, i64>(0)
-                })
+                .query_row(
+                    "SELECT keep_offline FROM favorite_local WHERE favorite_id = ?1",
+                    [&id.0[..]],
+                    |r| r.get::<_, i64>(0),
+                )
                 .optional()
                 .db()?
                 .unwrap_or(0)
@@ -199,10 +202,14 @@ impl Store {
     /// Change-log sequence of a favorite's latest change (for per-peer delivery status).
     pub fn last_change_seq(&self, id: &RecordId) -> Result<Option<u64>> {
         self.read(|c| {
-            c.query_row("SELECT last_change_seq FROM favorite WHERE id = ?1", [&id.0[..]], |r| r.get::<_, i64>(0))
-                .optional()
-                .db()
-                .map(|o| o.map(|s| s as u64))
+            c.query_row(
+                "SELECT last_change_seq FROM favorite WHERE id = ?1",
+                [&id.0[..]],
+                |r| r.get::<_, i64>(0),
+            )
+            .optional()
+            .db()
+            .map(|o| o.map(|s| s as u64))
         })
     }
 
@@ -309,7 +316,13 @@ impl Store {
     }
 
     /// Edit title, body (textual kinds) and/or notes. `None` leaves a field unchanged.
-    pub fn update(&self, id: &RecordId, title: Option<&str>, body: Option<&str>, notes: Option<&str>) -> Result<()> {
+    pub fn update(
+        &self,
+        id: &RecordId,
+        title: Option<&str>,
+        body: Option<&str>,
+        notes: Option<&str>,
+    ) -> Result<()> {
         self.write(|ctx| {
             Self::edit_in(ctx, id, |rec, dot, hlc| {
                 if rec.purged {
@@ -424,7 +437,10 @@ impl Store {
         self.write(|ctx| {
             for id in ids {
                 let coll_gone = match ctx.favorite(id)?.collection.value {
-                    Some(c) => ctx.collection(&c).map(|c| c.deleted.value.is_some()).unwrap_or(true),
+                    Some(c) => ctx
+                        .collection(&c)
+                        .map(|c| c.deleted.value.is_some())
+                        .unwrap_or(true),
                     None => false,
                 };
                 Self::edit_in(ctx, id, |rec, dot, hlc| {
@@ -458,7 +474,12 @@ impl Store {
             Ok(true)
         })?;
         if changed {
-            ctx.tx.execute("DELETE FROM favorite_local WHERE favorite_id = ?1", [&id.0[..]]).db()?;
+            ctx.tx
+                .execute(
+                    "DELETE FROM favorite_local WHERE favorite_id = ?1",
+                    [&id.0[..]],
+                )
+                .db()?;
         }
         Ok(changed)
     }
@@ -507,18 +528,45 @@ impl Store {
             for id in ids {
                 let rid: Option<i64> = ctx
                     .tx
-                    .query_row("SELECT rid FROM favorite WHERE id = ?1 AND purged = 1", [&id.0[..]], |r| r.get(0))
+                    .query_row(
+                        "SELECT rid FROM favorite WHERE id = ?1 AND purged = 1",
+                        [&id.0[..]],
+                        |r| r.get(0),
+                    )
                     .optional()
                     .db()?;
                 let Some(rid) = rid else { continue };
                 // Remember the id so a member that was away cannot bring it back (TC16/TC43).
-                ctx.tx.execute("INSERT OR IGNORE INTO collected(id) VALUES (?1)", [&id.0[..]]).db()?;
-                ctx.tx.execute("DELETE FROM favorite WHERE rid = ?1", [rid]).db()?;
-                ctx.tx.execute("DELETE FROM fav_short WHERE rid = ?1", [rid]).db()?;
-                ctx.tx.execute("DELETE FROM favorite_fts WHERE rowid = ?1", [rid]).db()?;
-                ctx.tx.execute("DELETE FROM conflict WHERE favorite_id = ?1", [&id.0[..]]).db()?;
-                ctx.tx.execute("DELETE FROM conflict_ref WHERE favorite_id = ?1", [&id.0[..]]).db()?;
-                ctx.tx.execute("DELETE FROM favorite_local WHERE favorite_id = ?1", [&id.0[..]]).db()?;
+                ctx.tx
+                    .execute(
+                        "INSERT OR IGNORE INTO collected(id) VALUES (?1)",
+                        [&id.0[..]],
+                    )
+                    .db()?;
+                ctx.tx
+                    .execute("DELETE FROM favorite WHERE rid = ?1", [rid])
+                    .db()?;
+                ctx.tx
+                    .execute("DELETE FROM fav_short WHERE rid = ?1", [rid])
+                    .db()?;
+                ctx.tx
+                    .execute("DELETE FROM favorite_fts WHERE rowid = ?1", [rid])
+                    .db()?;
+                ctx.tx
+                    .execute("DELETE FROM conflict WHERE favorite_id = ?1", [&id.0[..]])
+                    .db()?;
+                ctx.tx
+                    .execute(
+                        "DELETE FROM conflict_ref WHERE favorite_id = ?1",
+                        [&id.0[..]],
+                    )
+                    .db()?;
+                ctx.tx
+                    .execute(
+                        "DELETE FROM favorite_local WHERE favorite_id = ?1",
+                        [&id.0[..]],
+                    )
+                    .db()?;
                 n += 1;
             }
             Ok(n)
@@ -529,8 +577,12 @@ impl Store {
     /// [`Store::drop_tombstones`] once every current member acknowledged `max_seq`).
     pub fn collectable_tombstones(&self, max_seq: u64) -> Result<Vec<RecordId>> {
         self.read(|c| {
-            let mut st = c.prepare("SELECT id FROM favorite WHERE purged = 1 AND last_change_seq <= ?1").db()?;
-            let rows = st.query_map([max_seq as i64], |r| r.get::<_, Vec<u8>>(0)).db()?;
+            let mut st = c
+                .prepare("SELECT id FROM favorite WHERE purged = 1 AND last_change_seq <= ?1")
+                .db()?;
+            let rows = st
+                .query_map([max_seq as i64], |r| r.get::<_, Vec<u8>>(0))
+                .db()?;
             let mut out = Vec::new();
             for r in rows {
                 if let Some(a) = blob16(Some(r.db()?)) {
@@ -557,7 +609,8 @@ impl Store {
                     let left_ms = purge_at.saturating_sub(now_ms);
                     Ok(TrashItem {
                         id: RecordId(blob16(r.get(0)?).unwrap_or_default()),
-                        kind: FavoriteKind::parse(&r.get::<_, String>(1)?).unwrap_or(FavoriteKind::File),
+                        kind: FavoriteKind::parse(&r.get::<_, String>(1)?)
+                            .unwrap_or(FavoriteKind::File),
                         title: r.get(2)?,
                         deleted_at: deleted,
                         days_left: left_ms.div_ceil(DAY_MS) as u32,
@@ -662,7 +715,9 @@ impl Store {
             let mut steps = 0;
             while let Some(p) = cur {
                 if p == *id || steps > 10_000 {
-                    return Err(CoreError::Invalid("a collection cannot contain itself".into()));
+                    return Err(CoreError::Invalid(
+                        "a collection cannot contain itself".into(),
+                    ));
                 }
                 let pc = ctx.collection(&p)?;
                 if pc.deleted.value.is_some() {
@@ -807,7 +862,13 @@ impl Store {
                    COALESCE(SUM(purged), 0)
                  FROM favorite",
                 params![],
-                |r| Ok((r.get::<_, i64>(0)? as u64, r.get::<_, i64>(1)? as u64, r.get::<_, i64>(2)? as u64)),
+                |r| {
+                    Ok((
+                        r.get::<_, i64>(0)? as u64,
+                        r.get::<_, i64>(1)? as u64,
+                        r.get::<_, i64>(2)? as u64,
+                    ))
+                },
             )
             .db()
         })

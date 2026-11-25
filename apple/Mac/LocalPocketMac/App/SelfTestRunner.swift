@@ -43,6 +43,8 @@ enum DebugPasteboard {
 ///     LocalPocketMac -LPDataDir /tmp/lp-j -LPSelfTest /tmp/out-j -LPSelfTestRole join -LPTestPassword <pw> \
 ///         -LPDeviceName "Test Mac 2" -LPJoinInfo /tmp/out-h/host.json
 ///     LocalPocketMac -LPDataDir /tmp/lp-a -LPSelfTest /tmp/out-a2 -LPSelfTestRole reopen   # after solo
+///     LocalPocketMac -LPDataDir /tmp/lp-m -LPSelfTest /tmp/out-m -LPSelfTestRole e2e -LPE2EDir /tmp/chan \
+///         -LPDeviceName "QA Mac"     # with the iPhone app in the simulator launched with -LPE2EDir /tmp/chan
 ///
 /// Writes `selftest.log` (one `PASS`/`FAIL`/`INFO` line per check, last line `RESULT: …`) and PNGs
 /// of the screens into the output folder, then quits (`-LPStayOpen YES` keeps it running).
@@ -54,6 +56,8 @@ final class SelfTestRunner {
     private var failures = 0
     private var checks = 0
     private var arrivals: [(id: String, title: String, from: String)] = []
+    /// favoriteId → when `itemArrived` was seen (ms since 1970).
+    private var arrivalTimes: [String: Int64] = [:]
     private var eventTask: Task<Void, Never>?
     private let defaults = UserDefaults.standard
     private lazy var role = defaults.string(forKey: "LPSelfTestRole") ?? "solo"
@@ -70,7 +74,7 @@ final class SelfTestRunner {
         try? FileManager.default.removeItem(at: out.appendingPathComponent("selftest.log"))
         let runner = SelfTestRunner(out: out, env: env)
         // A watchdog on another queue, in case the main thread ever blocks (e.g. a system prompt).
-        let limit: Double = runner.role == "solo" || runner.role == "reopen" ? 120 : 300
+        let limit: Double = runner.role == "solo" || runner.role == "reopen" ? 120 : (runner.role == "e2e" ? 1800 : 300)
         let logURL = out.appendingPathComponent("selftest.log")
         DispatchQueue.global().asyncAfter(deadline: .now() + limit) {
             if let h = try? FileHandle(forWritingTo: logURL) {
@@ -125,7 +129,10 @@ final class SelfTestRunner {
         let stream = core.events()
         eventTask = Task { [weak self] in
             for await e in stream {
-                if case .itemArrived(let id, let title, let from) = e { self?.arrivals.append((id, title, from)) }
+                if case .itemArrived(let id, let title, let from) = e {
+                    self?.arrivals.append((id, title, from))
+                    self?.arrivalTimes[id] = Int64(Date().timeIntervalSince1970 * 1000)
+                }
             }
         }
         await pause(1.5)
@@ -138,6 +145,7 @@ final class SelfTestRunner {
         case "host": await host()
         case "join": await join()
         case "reopen": await reopen()
+        case "e2e": await crossDevice()
         default: await solo()
         }
         log("RESULT: \(failures == 0 ? "PASS" : "FAIL") (\(checks) checks, \(failures) failed)")
@@ -195,7 +203,7 @@ final class SelfTestRunner {
         let code = await env.library.createText(title: "", body: "git push origin main", collectionId: nil)
         let codeKind = try? await core.favorite(id: code ?? "").summary.kind
         check("command detected as code", codeKind == .code, "\(String(describing: codeKind))")
-        var counts = try? await core.counts()
+        let counts = try? await core.counts()
         check("counts: 3 favorites, 3 unsorted", counts?.all == 3 && counts?.unsorted == 3, "\(String(describing: counts))")
 
         // Search (English + Chinese two characters)
@@ -508,6 +516,338 @@ final class SelfTestRunner {
         await snap("join-favorites", .all, select: file?.id)
         await snap("join-devices", .devices)
         try? Data().write(to: infoURL.deletingLastPathComponent().appendingPathComponent("join.done"))
+    }
+
+    // MARK: Cross-device: this Mac + the iPhone app in the simulator
+
+    /// Folder shared with the iPhone app's `E2EAgent` (`-LPE2EDir` on both sides).
+    private lazy var e2eDir = URL(fileURLWithPath: defaults.string(forKey: "LPE2EDir") ?? out.appendingPathComponent("chan").path, isDirectory: true)
+    private var nextCommand = 1
+
+    /// Runs one command on the iPhone (see `E2EAgent` in the iPhone app) and returns its `data`.
+    @discardableResult
+    private func phone(_ op: String, _ args: [String: Any] = [:], timeout: Double = 30) async -> Any? {
+        let id = nextCommand
+        nextCommand += 1
+        let cmd: [String: Any] = ["id": id, "op": op, "args": args]
+        guard let data = try? JSONSerialization.data(withJSONObject: cmd) else { return nil }
+        let name = String(format: "cmd-%05d.json", id)
+        let tmp = e2eDir.appendingPathComponent(".\(name).tmp")
+        try? data.write(to: tmp)
+        try? FileManager.default.moveItem(at: tmp, to: e2eDir.appendingPathComponent(name))
+        let resURL = e2eDir.appendingPathComponent("res-\(id).json")
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if let d = try? Data(contentsOf: resURL), let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any] {
+                try? FileManager.default.removeItem(at: resURL)
+                try? FileManager.default.removeItem(at: e2eDir.appendingPathComponent(name))
+                if obj["ok"] as? Bool == true { return obj["data"] }
+                info("phone \(op) failed: \(obj["error"] ?? "?")")
+                return nil
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        info("phone \(op): no answer in \(Int(timeout)) s")
+        return nil
+    }
+
+    private func phoneDict(_ op: String, _ args: [String: Any] = [:]) async -> [String: Any] {
+        (await phone(op, args) as? [String: Any]) ?? [:]
+    }
+
+    private func phoneFind(_ text: String) async -> [[String: Any]] {
+        (await phone("find", ["text": text]) as? [[String: Any]]) ?? []
+    }
+
+    /// Polls the iPhone until `cond` holds for one of the favorites matching `text`.
+    private func waitPhoneItem(_ text: String, _ seconds: Double, _ cond: @escaping ([String: Any]) -> Bool) async -> [String: Any]? {
+        var hit: [String: Any]?
+        _ = await wait(seconds) {
+            hit = await self.phoneFind(text).first(where: cond)
+            return hit != nil
+        }
+        return hit
+    }
+
+    /// Screenshot of the simulator (the iPhone app as the user sees it).
+    private func phoneShot(_ name: String) async {
+        let url = out.appendingPathComponent("\(name).png")
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
+        p.arguments = ["simctl", "io", defaults.string(forKey: "LPSimulator") ?? "booted", "screenshot", "--type=png", url.path]
+        p.standardOutput = FileHandle.nullDevice
+        p.standardError = FileHandle.nullDevice
+        do {
+            try p.run()
+            p.waitUntilExit()
+            info("snapshot \(name).png (iPhone)")
+        } catch { info("simctl screenshot failed: \(error)") }
+    }
+
+    private static func ms(_ d: TimeInterval) -> Int { Int(d * 1000) }
+    private static func nowMs() -> Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+
+    private static func sha256(of url: URL) -> String? {
+        guard let d = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+        return SHA256.hash(data: d).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func crossDevice() async {
+        try? FileManager.default.createDirectory(at: e2eDir, withIntermediateDirectories: true)
+        let tag = String(UUID().uuidString.prefix(4)).lowercased()
+        let work = out.appendingPathComponent("files", isDirectory: true)
+        try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+
+        // 1. Group on the Mac; the code the iPhone must show for this Mac.
+        let err = await env.devices.createGroup(password: password)
+        check("e2e 1: create the group on the Mac", err == nil, err ?? "")
+        let g0 = try? await core.groupState()
+        let macCode = g0?.shortCode ?? ""
+        let disc = await core.discoveryInfo()
+        info("Mac code \(macCode), port \(disc?.port ?? 0), addresses \(env.devices.manualAddresses.joined(separator: ", "))")
+        try? JSONSerialization.data(withJSONObject: ["code": macCode, "port": Int(disc?.port ?? 0), "password": password])
+            .write(to: e2eDir.appendingPathComponent("mac.json"), options: .atomic)
+        await snap("e2e-mac-devices-code", .devices)
+
+        // 2. The iPhone joins through its onboarding (driven in the simulator UI).
+        info("waiting for the iPhone app (phone-ready.json) and for it to join")
+        let ready = await wait(600) { FileManager.default.fileExists(atPath: self.e2eDir.appendingPathComponent("phone-ready.json").path) }
+        check("e2e 2: iPhone app running with the e2e agent", ready)
+        let tJoinWait = Date()
+        let joined = await wait(1200) { ((try? await self.core.groupState())?.members.count ?? 0) >= 2 }
+        let members = (try? await core.groupState())?.members ?? []
+        check("e2e 2: iPhone joined the Mac's group", joined, members.map(\.name).joined(separator: ", ") + " after \(Int(Date().timeIntervalSince(tJoinWait))) s")
+        guard joined, let phoneMember = members.first(where: { !$0.isThisDevice }) else { return }
+        let ps = await phoneDict("state")
+        let found = (ps["discovered"] as? [[String: Any]]) ?? []
+        check("e2e 2: iPhone in the group (2 members)", ps["hasGroup"] as? Bool == true && (ps["members"] as? [Any])?.count == 2, "\(ps["members"] ?? "")")
+        info("iPhone Bonjour list: \(found.map { "\($0["name"] ?? "")@\($0["host"] ?? ""):\($0["port"] ?? "") code \($0["code"] ?? "")" })")
+        check("e2e 2: iPhone's Bonjour list shows this Mac's code", found.contains { $0["code"] as? String == macCode && $0["port"] as? Int == Int(disc?.port ?? 0) })
+        _ = await wait(20) { ((try? await self.core.groupState())?.members.first { !$0.isThisDevice }?.online) == true }
+        // The tester taps "Open LocalPocket" on the iPhone ("You are in"), so later screenshots show the app.
+        let opened = await wait(300) { await self.phoneDict("state")["onboarding"] as? String == "none" }
+        check("e2e 2: iPhone onboarding finished (\"Open LocalPocket\")", opened)
+
+        // 3. Notes both ways (≤ 5 s).
+        let phoneNote = "Pickup code \(tag) from the iPhone"
+        let created = await phoneDict("createText", ["title": "", "body": phoneNote + ". Studio is open Saturday from 10am to 4pm, closed on Sunday."])
+        let tSent = Date()
+        var macHit: FavoriteSummary?
+        let gotOnMac = await wait(15) {
+            macHit = ((try? await self.core.favorites(FavoriteQuery(text: "Pickup code \(tag)", limit: 5))) ?? []).first
+            return macHit != nil
+        }
+        let dt1 = Date().timeIntervalSince(tSent)
+        check("e2e 3: note iPhone → Mac", gotOnMac, "\(Self.ms(dt1)) ms")
+        check("e2e 3: note iPhone → Mac in ≤ 5 s", gotOnMac && dt1 <= 5, "\(Self.ms(dt1)) ms")
+        check("e2e 3: default title ends at a word boundary", macHit.map { $0.title.hasSuffix("…") && $0.title.count <= 41 && !$0.title.contains("Satur…") } ?? false, macHit?.title ?? "")
+        let phoneNoteId = created["id"] as? String ?? macHit?.id ?? ""
+        let macNoteText = "Mac note \(tag): the spring catalog ships on Monday."
+        let tMac = Date()
+        let macNoteId = await env.library.createText(title: "Spring catalog \(tag)", body: macNoteText, collectionId: nil) ?? ""
+        let onPhone = await waitPhoneItem("Spring catalog \(tag)", 15) { _ in true }
+        let dt2 = Date().timeIntervalSince(tMac)
+        check("e2e 3: note Mac → iPhone", onPhone != nil, "\(Self.ms(dt2)) ms (incl. ≤ 0.2 s polling)")
+        check("e2e 3: note Mac → iPhone in ≤ 5 s", onPhone != nil && dt2 <= 5, "\(Self.ms(dt2)) ms")
+
+        // 3b. Latency distribution: 5 notes each way, measured from the core's itemArrived event on the receiver.
+        var toMac: [Int] = [], toPhone: [Int] = []
+        for n in 1...5 {
+            let body = "Latency \(tag) phone \(n)"
+            let r = await phoneDict("createText", ["title": body, "body": body])
+            let sentAt = r["t"] as? Int64 ?? Self.nowMs()
+            let id = r["id"] as? String ?? ""
+            if await wait(10, { self.arrivalTimes[id] != nil }), let at = arrivalTimes[id] { toMac.append(Int(at - sentAt)) }
+            let t0 = Self.nowMs()
+            let mid = await env.library.createText(title: "Latency \(tag) mac \(n)", body: "mac \(n)", collectionId: nil) ?? ""
+            var at: Int64 = 0
+            _ = await wait(10) {
+                at = (await self.phoneDict("arrived", ["id": mid])["t"] as? Int64) ?? 0
+                return at > 0
+            }
+            if at > 0 { toPhone.append(Int(at - t0)) }
+            await pause(1)
+        }
+        info("latency iPhone → Mac ms: \(toMac), Mac → iPhone ms: \(toPhone)")
+        check("e2e 3b: 5 notes each way, all ≤ 5 s", toMac.count == 5 && toPhone.count == 5 && (toMac + toPhone).allSatisfy { $0 <= 5000 },
+              "max iPhone → Mac \(toMac.max() ?? -1) ms, Mac → iPhone \(toPhone.max() ?? -1) ms")
+
+        // 4. Files imported on the Mac: thumbnail made on the Mac reaches the iPhone; > 20 MB stays on the Mac until Download.
+        let png = work.appendingPathComponent("Shop window \(tag).png")
+        _ = Self.writeTestPNG(to: png, width: 1600, height: 900)
+        let big = work.appendingPathComponent("Poster \(tag).tiff")
+        check("e2e 4: make a 27 MB TIFF", Self.writeTestTIFF(to: big, width: 2800, height: 2400))
+        let bigSize = ((try? FileManager.default.attributesOfItem(atPath: big.path))?[.size] as? NSNumber)?.int64Value ?? 0
+        await env.library.importFiles([png])
+        await env.library.importFiles([big])
+        await (core as? RustCore)?.waitForThumbnails()
+        let macBig = ((try? await core.favorites(FavoriteQuery(text: "Poster \(tag)", limit: 5))) ?? []).first
+        check("e2e 4: Mac made thumbnails", macBig?.thumbnailURL != nil, "big file \(bigSize) bytes")
+        let smallOnPhone = await waitPhoneItem("Shop window \(tag)", 30) { $0["hasThumb"] as? Bool == true && $0["localState"] as? String == "local" }
+        check("e2e 4: small image on the iPhone with the Mac's thumbnail, downloaded automatically", smallOnPhone != nil)
+        let bigOnPhone = await waitPhoneItem("Poster \(tag)", 30) { $0["hasThumb"] as? Bool == true }
+        check("e2e 4: > 20 MB file: thumbnail on the iPhone, file not downloaded", bigOnPhone?["localState"] as? String == "remote", "\(bigOnPhone ?? [:])")
+        let bigId = bigOnPhone?["id"] as? String ?? macBig?.id ?? ""
+        let bigDetail = await phoneDict("detail", ["id": bigId])
+        let phoneLine = (bigDetail["deliveries"] as? [[String: Any]])?.first { $0["this"] as? Bool == true }?["code"] as? String
+        check("e2e 4: iPhone line says it downloads when opened (\"Not on this iPhone yet\")", phoneLine == "downloadsWhenOpened", phoneLine ?? "nil")
+        await phone("ui", ["detail": bigId, "dismissToast": true])
+        await phoneShot("e2e-iphone-not-on-this-iphone-yet")
+        let tDl = Date()
+        await phone("download", ["id": bigId])
+        let downloaded = await waitPhoneItem("Poster \(tag)", 90) { $0["localState"] as? String == "local" }
+        check("e2e 4: Download on the iPhone", downloaded != nil, "\(Self.ms(Date().timeIntervalSince(tDl))) ms for \(bigSize) bytes")
+        let pf = await phoneDict("file", ["id": bigId])
+        check("e2e 4: downloaded bytes match the Mac's file", pf["sha256"] as? String == Self.sha256(of: big) && pf["name"] as? String == big.lastPathComponent,
+              "\(pf["name"] ?? "-") \(pf["size"] ?? "-") bytes")
+        let settled = await waitPhoneItem("Poster \(tag)", 15) { $0["delivery"] as? String == "synced" }
+        let badge = await phoneFind("Poster \(tag)").first?["delivery"] as? String ?? "-"
+        check("e2e 4: Mac's file shows Synced on the iPhone", settled != nil, badge)
+        await phone("ui", ["tab": "favorites"])
+
+        // 5. A photo and a file added on the iPhone arrive on the Mac (thumbnail made on the iPhone).
+        let photo = e2eDir.appendingPathComponent("IMG_\(tag).png")
+        _ = Self.writeTestPNG(to: photo, width: 1200, height: 1600)
+        let pdfLike = e2eDir.appendingPathComponent("Receipt \(tag).txt")
+        try? String(repeating: "Receipt line, 12.50\n", count: 300).write(to: pdfLike, atomically: true, encoding: .utf8)
+        let tPh = Date()
+        await phone("importFile", ["path": photo.path])
+        await phone("importFile", ["path": pdfLike.path])
+        var macPhoto: FavoriteSummary?
+        let photoArrived = await wait(30) {
+            macPhoto = ((try? await self.core.favorites(FavoriteQuery(text: "IMG_\(tag)", limit: 5))) ?? []).first { $0.localState == .local }
+            return macPhoto != nil
+        }
+        check("e2e 5: photo from the iPhone on the Mac", photoArrived, "\(Self.ms(Date().timeIntervalSince(tPh))) ms")
+        if let macPhoto, let u = try? await core.fileURL(favoriteId: macPhoto.id) {
+            check("e2e 5: photo bytes identical, name kept", Self.sha256(of: u) == Self.sha256(of: photo) && u.lastPathComponent == photo.lastPathComponent, u.lastPathComponent)
+        }
+        let thumbArrived = await wait(20) {
+            ((try? await self.core.favorites(FavoriteQuery(text: "IMG_\(tag)", limit: 5))) ?? []).first?.thumbnailURL != nil
+        }
+        check("e2e 5: iPhone-made thumbnail on the Mac", thumbArrived)
+        var macFile: FavoriteSummary?
+        let fileArrived = await wait(30) {
+            macFile = ((try? await self.core.favorites(FavoriteQuery(text: "Receipt \(tag)", limit: 5))) ?? []).first { $0.localState == .local }
+            return macFile != nil
+        }
+        if let macFile, let u = try? await core.fileURL(favoriteId: macFile.id) {
+            check("e2e 5: file from the iPhone on the Mac, bytes identical", fileArrived && Self.sha256(of: u) == Self.sha256(of: pdfLike), u.lastPathComponent)
+        } else { check("e2e 5: file from the iPhone on the Mac", false) }
+        await snap("e2e-mac-from-iphone", .all, select: macPhoto?.id)
+
+        // 6. Delete on the iPhone → Recently deleted on both → restore on the Mac.
+        await phone("delete", ["id": phoneNoteId])
+        let tDel = Date()
+        let inMacTrash = await wait(15) { ((try? await self.core.trash()) ?? []).contains { $0.id == phoneNoteId } }
+        check("e2e 6: deleted on the iPhone → Recently deleted on the Mac", inMacTrash, "\(Self.ms(Date().timeIntervalSince(tDel))) ms")
+        let phoneTrash = (await phone("trash") as? [[String: Any]]) ?? []
+        check("e2e 6: … and in Recently deleted on the iPhone", phoneTrash.contains { $0["id"] as? String == phoneNoteId })
+        await env.library.restore(ids: [phoneNoteId])
+        let restoredOnPhone = await waitPhoneItem("Pickup code \(tag)", 15) { $0["id"] as? String == phoneNoteId }
+        let phoneTrash2 = (await phone("trash") as? [[String: Any]]) ?? []
+        let macTrash2 = (try? await core.trash()) ?? []
+        check("e2e 6: restored on the Mac → back on the iPhone, trash empty on both", restoredOnPhone != nil
+              && !phoneTrash2.contains { $0["id"] as? String == phoneNoteId } && !macTrash2.contains { $0.id == phoneNoteId })
+
+        // 7. Concurrent edits while the iPhone is off the network → conflict on both → resolve → cleared on both.
+        let off = await phoneDict("network", ["allowed": false])
+        check("e2e 7: iPhone network gate off", off["networkAllowed"] as? Bool == false)
+        _ = await wait(10) { ((try? await self.core.groupState())?.members.first { !$0.isThisDevice }?.online) == false }
+        let macEdit = "Mac edit \(tag): catalog ships Tuesday."
+        let phoneEdit = "iPhone edit \(tag): catalog ships Wednesday."
+        await env.library.updateBody(id: macNoteId, body: macEdit)
+        await phone("updateBody", ["id": macNoteId, "body": phoneEdit])
+        await pause(1)
+        let on = await phoneDict("network", ["allowed": true])
+        check("e2e 7: iPhone network gate on again", on["networkAllowed"] as? Bool == true)
+        let tConf = Date()
+        var macConflict: ConflictInfo?
+        let conflictMac = await wait(30) {
+            macConflict = (try? await self.core.favorite(id: macNoteId))?.conflict
+            return macConflict != nil
+        }
+        var phoneConflict: [String: Any]?
+        let conflictPhone = await wait(30) {
+            phoneConflict = await self.phoneDict("detail", ["id": macNoteId])["conflict"] as? [String: Any]
+            return phoneConflict != nil
+        }
+        check("e2e 7: conflict card on the Mac", conflictMac && Set([macConflict?.a.text, macConflict?.b.text].compactMap { $0 }) == Set([macEdit, phoneEdit]),
+              "field \(macConflict?.field ?? "-") after \(Self.ms(Date().timeIntervalSince(tConf))) ms")
+        check("e2e 7: conflict card on the iPhone", conflictPhone, "\(phoneConflict?["field"] ?? "-")")
+        await phone("ui", ["detail": macNoteId, "dismissToast": true])
+        await phoneShot("e2e-iphone-conflict")
+        await snap("e2e-mac-conflict", .all, select: macNoteId)
+        // Keep the iPhone's version.
+        let choice: ConflictChoice = macConflict?.a.text == phoneEdit ? .a : .b
+        await env.library.resolveConflict(id: macNoteId, choice: choice)
+        let clearedMac = await wait(10) { (try? await self.core.favorite(id: macNoteId))?.conflict == nil }
+        var phoneBody = ""
+        let clearedPhone = await wait(20) {
+            let d = await self.phoneDict("detail", ["id": macNoteId])
+            phoneBody = d["body"] as? String ?? ""
+            return d["conflict"] == nil && phoneBody == phoneEdit
+        }
+        let macBody = (try? await core.favorite(id: macNoteId))?.body ?? ""
+        check("e2e 7: resolved on the Mac → cleared on both, same text", clearedMac && clearedPhone && macBody == phoneEdit, "Mac \"\(macBody)\" / iPhone \"\(phoneBody)\"")
+        await phone("ui", ["tab": "favorites"])
+
+        // 8. History clips stay on their device.
+        env.clipboard.assumeConsent = true
+        env.clipboard.updateAccess()
+        let macClip = "Mac clipboard \(tag) private"
+        let phoneClip = "iPhone clipboard \(tag) private"
+        DebugPasteboard.putText(macClip)
+        let macRecorded = await wait(5) { ((try? await self.core.history(search: macClip)) ?? []).count == 1 }
+        await phone("recordClip", ["text": phoneClip])
+        let phoneRecorded = ((await phoneDict("history", ["text": phoneClip]))["count"] as? Int) == 1
+        check("e2e 8: History clip recorded on each device", macRecorded && phoneRecorded)
+        // A note after the clips proves a sync round ran since.
+        let marker = await env.library.createText(title: "After clips \(tag)", body: "sync round marker", collectionId: nil)
+        let markerOnPhone = await waitPhoneItem("After clips \(tag)", 15) { _ in true }
+        await core.syncNow()
+        await pause(2)
+        let macSeesPhoneClip = ((try? await core.history(search: phoneClip)) ?? []).count + ((try? await core.favorites(FavoriteQuery(text: phoneClip, limit: 5))) ?? []).count
+        let phoneSeesMacClip = (((await phoneDict("history", ["text": macClip]))["count"] as? Int) ?? -1) + (await phoneFind(macClip)).count
+        check("e2e 8: History never crosses (TC09/TC27)", marker != nil && markerOnPhone != nil && macSeesPhoneClip == 0 && phoneSeesMacClip == 0,
+              "Mac sees iPhone clip \(macSeesPhoneClip)×, iPhone sees Mac clip \(phoneSeesMacClip)×")
+
+        // 9. The Mac removes the iPhone.
+        env.devices.memberToRemove = phoneMember
+        await env.devices.confirmRemove()
+        let tRm = Date()
+        var st: [String: Any] = [:]
+        let removedOnPhone = await wait(20) {
+            st = await self.phoneDict("state")
+            return st["onboarding"] as? String == "removed"
+        }
+        check("e2e 9: iPhone shows \"This iPhone was removed\"", removedOnPhone, "\(Self.ms(Date().timeIntervalSince(tRm))) ms, removed=\(st["removed"] ?? "-")")
+        let g9 = try? await core.groupState()
+        check("e2e 9: Mac recommends a password change", g9?.passwordChangeRecommended == true && g9?.members.count == 1)
+        let keptOnPhone = (await phoneFind("Spring catalog \(tag)")).count
+        check("e2e 9: removed iPhone keeps its favorites", keptOnPhone == 1)
+        await pause(1)
+        await phoneShot("e2e-iphone-removed")
+        await env.devices.refresh()
+        await snap("e2e-mac-password-recommended", .devices)
+        NSApp.appearance = nil
+    }
+
+    /// An uncompressed TIFF (about width × height × 4 bytes).
+    static func writeTestTIFF(to url: URL, width: Int, height: Int) -> Bool {
+        guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        let colors = [CGColor(red: 0.1, green: 0.55, blue: 0.5, alpha: 1), CGColor(red: 0.95, green: 0.45, blue: 0.35, alpha: 1)] as CFArray
+        if let g = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors, locations: [0, 1]) {
+            ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: width, y: height), options: [])
+        }
+        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.5))
+        ctx.fillEllipse(in: CGRect(x: width / 4, y: height / 4, width: width / 2, height: height / 2))
+        guard let img = ctx.makeImage(),
+              let dest = CGImageDestinationCreateWithURL(url as CFURL, UTType.tiff.identifier as CFString, 1, nil) else { return false }
+        let props: [CFString: Any] = [kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFCompression: 1]]
+        CGImageDestinationAddImage(dest, img, props as CFDictionary)
+        return CGImageDestinationFinalize(dest)
     }
 
     // MARK: Test files

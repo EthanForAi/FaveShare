@@ -7,7 +7,9 @@
 
 use crate::assets::{ImportOptions, SaveResult};
 use crate::schema;
-use crate::util::{detect_kind, ext_for_mime, file_len, io_err, like_escape, lock, sha256, utc_stamp, DbExt};
+use crate::util::{
+    detect_kind, ext_for_mime, file_len, io_err, like_escape, lock, sha256, utc_stamp, DbExt,
+};
 use crate::Store;
 use lp_model::{wall_ms, CoreError, CoreEvent, EventSink, FavoriteKind, RecordId, Result};
 use rusqlite::{params, Connection, OptionalExtension, Row};
@@ -25,11 +27,19 @@ pub enum ClipContent {
     Link(String),
     Code(String),
     /// Image bytes with no file behind them (screenshot); cached under the size cap.
-    Image { bytes: Vec<u8>, mime: String },
+    Image {
+        bytes: Vec<u8>,
+        mime: String,
+    },
     /// A file reference: 0 bytes are copied. `bookmark` is a security-scoped bookmark;
     /// `name_only` (Mac App Store build) records only the name. `byte_size` defaults to the
     /// file's current size when readable.
-    File { path: PathBuf, bookmark: Option<Vec<u8>>, name_only: bool, byte_size: Option<u64> },
+    File {
+        path: PathBuf,
+        bookmark: Option<Vec<u8>>,
+        name_only: bool,
+        byte_size: Option<u64>,
+    },
 }
 
 /// A clip captured by the platform clipboard monitor.
@@ -43,7 +53,11 @@ pub struct NewClip {
 
 impl NewClip {
     pub fn text(s: &str) -> Self {
-        NewClip { content: ClipContent::Text(s.to_string()), source_app: None, copied_at_ms: None }
+        NewClip {
+            content: ClipContent::Text(s.to_string()),
+            source_app: None,
+            copied_at_ms: None,
+        }
     }
 }
 
@@ -118,7 +132,8 @@ pub struct HistoryStore {
     events: Arc<dyn EventSink>,
 }
 
-const CLIP_COLS: &str = "id, kind, text, file_path, file_bookmark, name_only, file_name, byte_size, mime, cache_name, \
+const CLIP_COLS: &str =
+    "id, kind, text, file_path, file_bookmark, name_only, file_name, byte_size, mime, cache_name, \
      cache_bytes, source_app, copied_at, pinned, source_missing, favorited_as";
 
 fn rid(b: Vec<u8>) -> RecordId {
@@ -130,7 +145,11 @@ impl HistoryStore {
         let mut conn = schema::open_conn(db)?;
         schema::migrate(&mut conn, schema::HISTORY_MIGRATIONS)?;
         fs::create_dir_all(&cache_dir).map_err(io_err)?;
-        Ok(HistoryStore { conn: Mutex::new(conn), cache_dir, events })
+        Ok(HistoryStore {
+            conn: Mutex::new(conn),
+            cache_dir,
+            events,
+        })
     }
 
     fn clip_from_row(&self, r: &Row<'_>) -> rusqlite::Result<HistoryClip> {
@@ -142,19 +161,29 @@ impl HistoryStore {
         let byte_size: Option<i64> = r.get(7)?;
         let cache_name: Option<String> = r.get(9)?;
         let cache_bytes: i64 = r.get(10)?;
-        let cache_path = cache_name.map(|n| self.cache_dir.join(n)).filter(|p| p.is_file());
+        let cache_path = cache_name
+            .map(|n| self.cache_dir.join(n))
+            .filter(|p| p.is_file());
         let stored_as = if kind.is_textual() {
-            StoredAs::Text { bytes: text.as_ref().map(|t| t.len() as u64).unwrap_or(0) }
+            StoredAs::Text {
+                bytes: text.as_ref().map(|t| t.len() as u64).unwrap_or(0),
+            }
         } else if file_path.is_some() {
             StoredAs::Reference
         } else if name_only {
             StoredAs::NameOnly
         } else if cache_path.is_some() {
-            StoredAs::CachedCopy { bytes: cache_bytes as u64 }
+            StoredAs::CachedCopy {
+                bytes: cache_bytes as u64,
+            }
         } else {
             StoredAs::Expired
         };
-        let text = if kind.is_textual() { text.unwrap_or_default() } else { file_name.unwrap_or_default() };
+        let text = if kind.is_textual() {
+            text.unwrap_or_default()
+        } else {
+            file_name.unwrap_or_default()
+        };
         Ok(HistoryClip {
             id: rid(r.get(0)?),
             kind,
@@ -182,13 +211,31 @@ impl HistoryStore {
     pub fn record(&self, clip: NewClip, policy: &HistoryPolicy) -> Result<Option<RecordId>> {
         let now = clip.copied_at_ms.unwrap_or_else(wall_ms);
         let (kind, key_material): (FavoriteKind, Vec<u8>) = match &clip.content {
-            ClipContent::Text(t) => (FavoriteKind::Text, [b"t:".as_slice(), t.as_bytes()].concat()),
-            ClipContent::Link(t) => (FavoriteKind::Link, [b"l:".as_slice(), t.as_bytes()].concat()),
-            ClipContent::Code(t) => (FavoriteKind::Code, [b"c:".as_slice(), t.as_bytes()].concat()),
-            ClipContent::Image { bytes, .. } => (FavoriteKind::Image, [b"i:".as_slice(), &sha256(bytes).0].concat()),
+            ClipContent::Text(t) => (
+                FavoriteKind::Text,
+                [b"t:".as_slice(), t.as_bytes()].concat(),
+            ),
+            ClipContent::Link(t) => (
+                FavoriteKind::Link,
+                [b"l:".as_slice(), t.as_bytes()].concat(),
+            ),
+            ClipContent::Code(t) => (
+                FavoriteKind::Code,
+                [b"c:".as_slice(), t.as_bytes()].concat(),
+            ),
+            ClipContent::Image { bytes, .. } => (
+                FavoriteKind::Image,
+                [b"i:".as_slice(), &sha256(bytes).0].concat(),
+            ),
             ClipContent::File { path, .. } => {
-                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-                (detect_kind(&name).0, [b"f:".as_slice(), path.to_string_lossy().as_bytes()].concat())
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
+                (
+                    detect_kind(&name).0,
+                    [b"f:".as_slice(), path.to_string_lossy().as_bytes()].concat(),
+                )
             }
         };
         if let ClipContent::Text(t) | ClipContent::Link(t) | ClipContent::Code(t) = &clip.content {
@@ -199,9 +246,11 @@ impl HistoryStore {
         let key = sha256(&key_material).0.to_vec();
         let conn = lock(&self.conn);
         let latest: Option<(Vec<u8>, Vec<u8>)> = conn
-            .query_row("SELECT id, content_key FROM clip ORDER BY copied_at DESC, rowid DESC LIMIT 1", [], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
+            .query_row(
+                "SELECT id, content_key FROM clip ORDER BY copied_at DESC, rowid DESC LIMIT 1",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
             .optional()
             .db()?;
         if let Some((id, k)) = latest {
@@ -254,8 +303,16 @@ impl HistoryStore {
                 }
                 mime = Some(m);
             }
-            ClipContent::File { path, bookmark: bm, name_only: no, byte_size: bs } => {
-                let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            ClipContent::File {
+                path,
+                bookmark: bm,
+                name_only: no,
+                byte_size: bs,
+            } => {
+                let name = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
                 mime = Some(detect_kind(&name).1.to_string());
                 file_name = Some(name);
                 name_only = no;
@@ -307,28 +364,39 @@ impl HistoryStore {
         );
         let mut st = conn.prepare_cached(&sql).db()?;
         let rows = st
-            .query_map(params![pattern, limit as i64, offset as i64], |r| self.clip_from_row(r))
+            .query_map(params![pattern, limit as i64, offset as i64], |r| {
+                self.clip_from_row(r)
+            })
             .db()?;
         rows.collect::<rusqlite::Result<Vec<_>>>().db()
     }
 
     pub fn get(&self, id: &RecordId) -> Result<HistoryClip> {
         let conn = lock(&self.conn);
-        conn.query_row(&format!("SELECT {CLIP_COLS} FROM clip WHERE id = ?1"), [&id.0[..]], |r| self.clip_from_row(r))
-            .optional()
-            .db()?
-            .ok_or_else(|| CoreError::NotFound(format!("clip {id}")))
+        conn.query_row(
+            &format!("SELECT {CLIP_COLS} FROM clip WHERE id = ?1"),
+            [&id.0[..]],
+            |r| self.clip_from_row(r),
+        )
+        .optional()
+        .db()?
+        .ok_or_else(|| CoreError::NotFound(format!("clip {id}")))
     }
 
     pub fn count(&self) -> Result<u64> {
         let conn = lock(&self.conn);
-        conn.query_row("SELECT COUNT(*) FROM clip", [], |r| r.get::<_, i64>(0)).db().map(|n| n as u64)
+        conn.query_row("SELECT COUNT(*) FROM clip", [], |r| r.get::<_, i64>(0))
+            .db()
+            .map(|n| n as u64)
     }
 
     /// Pin a clip (local ordering and retention only; never synced).
     pub fn set_pinned(&self, id: &RecordId, pinned: bool) -> Result<()> {
         let n = lock(&self.conn)
-            .execute("UPDATE clip SET pinned = ?2 WHERE id = ?1", params![&id.0[..], pinned as i64])
+            .execute(
+                "UPDATE clip SET pinned = ?2 WHERE id = ?1",
+                params![&id.0[..], pinned as i64],
+            )
             .db()?;
         if n == 0 {
             return Err(CoreError::NotFound(format!("clip {id}")));
@@ -340,7 +408,10 @@ impl HistoryStore {
     /// Mark (or clear) "source unavailable" on a file clip.
     pub fn mark_source_missing(&self, id: &RecordId, missing: bool) -> Result<()> {
         lock(&self.conn)
-            .execute("UPDATE clip SET source_missing = ?2 WHERE id = ?1", params![&id.0[..], missing as i64])
+            .execute(
+                "UPDATE clip SET source_missing = ?2 WHERE id = ?1",
+                params![&id.0[..], missing as i64],
+            )
             .db()?;
         self.changed();
         Ok(())
@@ -348,16 +419,26 @@ impl HistoryStore {
 
     pub(crate) fn mark_favorited(&self, id: &RecordId, favorite: &RecordId) -> Result<()> {
         lock(&self.conn)
-            .execute("UPDATE clip SET favorited_as = ?2 WHERE id = ?1", params![&id.0[..], &favorite.0[..]])
+            .execute(
+                "UPDATE clip SET favorited_as = ?2 WHERE id = ?1",
+                params![&id.0[..], &favorite.0[..]],
+            )
             .db()?;
         self.changed();
         Ok(())
     }
 
-    fn delete_where(&self, conn: &Connection, filter: &str, args: &[&dyn rusqlite::ToSql]) -> Result<CleanupReport> {
+    fn delete_where(
+        &self,
+        conn: &Connection,
+        filter: &str,
+        args: &[&dyn rusqlite::ToSql],
+    ) -> Result<CleanupReport> {
         let mut rep = CleanupReport::default();
         let names: Vec<(Vec<u8>, Option<String>)> = {
-            let mut st = conn.prepare(&format!("SELECT id, cache_name FROM clip WHERE {filter}")).db()?;
+            let mut st = conn
+                .prepare(&format!("SELECT id, cache_name FROM clip WHERE {filter}"))
+                .db()?;
             let rows = st.query_map(args, |r| Ok((r.get(0)?, r.get(1)?))).db()?;
             rows.collect::<rusqlite::Result<_>>().db()?
         };
@@ -388,7 +469,9 @@ impl HistoryStore {
         let conn = lock(&self.conn);
         let mut n = 0;
         for id in ids {
-            n += self.delete_where(&conn, "id = ?1", &[&&id.0[..]])?.clips_removed;
+            n += self
+                .delete_where(&conn, "id = ?1", &[&&id.0[..]])?
+                .clips_removed;
         }
         drop(conn);
         self.changed();
@@ -425,7 +508,9 @@ impl HistoryStore {
             let r = self.delete_where(&conn, "pinned = 0 AND copied_at < ?1", &[&cutoff])?;
             merge(&mut rep, r);
         }
-        let total: i64 = conn.query_row("SELECT COUNT(*) FROM clip", [], |r| r.get(0)).db()?;
+        let total: i64 = conn
+            .query_row("SELECT COUNT(*) FROM clip", [], |r| r.get(0))
+            .db()?;
         if total as usize > policy.max_entries {
             let excess = total - policy.max_entries as i64;
             let r = self.delete_where(
@@ -441,23 +526,36 @@ impl HistoryStore {
             let mut st = conn
                 .prepare("SELECT id, cache_name FROM clip WHERE cache_name IS NOT NULL AND cached_at < ?1")
                 .db()?;
-            let rows = st.query_map([age_cutoff], |r| Ok((r.get(0)?, r.get(1)?))).db()?;
+            let rows = st
+                .query_map([age_cutoff], |r| Ok((r.get(0)?, r.get(1)?)))
+                .db()?;
             rows.collect::<rusqlite::Result<_>>().db()?
         };
         for (id, name) in expired {
             rep.cache_bytes_freed += self.remove_cache_file(&name);
             rep.cache_files_removed += 1;
-            conn.execute("UPDATE clip SET cache_name = NULL, cache_bytes = 0 WHERE id = ?1", [id]).db()?;
+            conn.execute(
+                "UPDATE clip SET cache_name = NULL, cache_bytes = 0 WHERE id = ?1",
+                [id],
+            )
+            .db()?;
         }
         // Cache cap, oldest first.
-        let mut cached: i64 =
-            conn.query_row("SELECT COALESCE(SUM(cache_bytes), 0) FROM clip WHERE cache_name IS NOT NULL", [], |r| r.get(0)).db()?;
+        let mut cached: i64 = conn
+            .query_row(
+                "SELECT COALESCE(SUM(cache_bytes), 0) FROM clip WHERE cache_name IS NOT NULL",
+                [],
+                |r| r.get(0),
+            )
+            .db()?;
         if cached as u64 > policy.cache_cap_bytes {
             let list: Vec<(Vec<u8>, String, i64)> = {
                 let mut st = conn
                     .prepare("SELECT id, cache_name, cache_bytes FROM clip WHERE cache_name IS NOT NULL ORDER BY cached_at ASC")
                     .db()?;
-                let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).db()?;
+                let rows = st
+                    .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+                    .db()?;
                 rows.collect::<rusqlite::Result<_>>().db()?
             };
             for (id, name, bytes) in list {
@@ -467,12 +565,18 @@ impl HistoryStore {
                 rep.cache_bytes_freed += self.remove_cache_file(&name);
                 rep.cache_files_removed += 1;
                 cached -= bytes;
-                conn.execute("UPDATE clip SET cache_name = NULL, cache_bytes = 0 WHERE id = ?1", [id]).db()?;
+                conn.execute(
+                    "UPDATE clip SET cache_name = NULL, cache_bytes = 0 WHERE id = ?1",
+                    [id],
+                )
+                .db()?;
             }
         }
         // Orphaned cache files (e.g. after a crash between write and insert).
         let known: std::collections::HashSet<String> = {
-            let mut st = conn.prepare("SELECT cache_name FROM clip WHERE cache_name IS NOT NULL").db()?;
+            let mut st = conn
+                .prepare("SELECT cache_name FROM clip WHERE cache_name IS NOT NULL")
+                .db()?;
             let rows = st.query_map([], |r| r.get::<_, String>(0)).db()?;
             rows.collect::<rusqlite::Result<_>>().db()?
         };
@@ -502,10 +606,16 @@ impl Store {
             cache_cap_bytes: s.history_cache_limit_mb.saturating_mul(1024 * 1024),
             ..HistoryPolicy::default()
         };
-        if let Some(n) = self.get_setting("history.max_entries")?.and_then(|v| v.as_u64()) {
+        if let Some(n) = self
+            .get_setting("history.max_entries")?
+            .and_then(|v| v.as_u64())
+        {
             p.max_entries = n as usize;
         }
-        if let Some(d) = self.get_setting("history.cache_max_age_days")?.and_then(|v| v.as_u64()) {
+        if let Some(d) = self
+            .get_setting("history.cache_max_age_days")?
+            .and_then(|v| v.as_u64())
+        {
             p.cache_max_age_ms = d * DAY_MS;
         }
         Ok(p)
@@ -518,7 +628,11 @@ impl Store {
         if !settings.history_enabled {
             return Ok(None);
         }
-        if clip.source_app.as_ref().is_some_and(|a| settings.excluded_apps.contains(a)) {
+        if clip
+            .source_app
+            .as_ref()
+            .is_some_and(|a| settings.excluded_apps.contains(a))
+        {
             return Ok(None);
         }
         let policy = self.history_policy()?;
@@ -530,30 +644,50 @@ impl Store {
     /// Text kinds become text favorites; a cached image is imported; a file is imported from
     /// `resolved_path` (the app resolves bookmarks) or the recorded path. If the source is
     /// gone, the clip is marked and `SourceMissing` is returned; nothing is created (TC05).
-    pub fn favorite_from_history(&self, clip_id: &RecordId, resolved_path: Option<PathBuf>) -> Result<SaveResult> {
+    pub fn favorite_from_history(
+        &self,
+        clip_id: &RecordId,
+        resolved_path: Option<PathBuf>,
+    ) -> Result<SaveResult> {
         let clip = self.history.get(clip_id)?;
         if let Some(fav) = clip.favorited_as {
             if let Some(rec) = self.favorite_record(&fav)? {
                 if rec.is_live() {
-                    return Ok(SaveResult { favorite_id: fav, already_in: None });
+                    return Ok(SaveResult {
+                        favorite_id: fav,
+                        already_in: None,
+                    });
                 }
             }
         }
         let result = match clip.kind {
             k if k.is_textual() => {
                 let id = self.create_text(k, None, &clip.text, None)?;
-                SaveResult { favorite_id: id, already_in: None }
+                SaveResult {
+                    favorite_id: id,
+                    already_in: None,
+                }
             }
-            _ if clip.cache_path.is_some() || (clip.file_path.is_none() && resolved_path.is_none()) => {
+            _ if clip.cache_path.is_some()
+                || (clip.file_path.is_none() && resolved_path.is_none()) =>
+            {
                 let Some(cache) = clip.cache_path.clone() else {
                     self.history.mark_source_missing(clip_id, true)?;
                     return Err(CoreError::SourceMissing);
                 };
                 let mime = clip.mime.clone().unwrap_or_else(|| "image/png".into());
-                let filename = format!("Image {}.{}", utc_stamp(clip.copied_at_ms), ext_for_mime(&mime));
+                let filename = format!(
+                    "Image {}.{}",
+                    utc_stamp(clip.copied_at_ms),
+                    ext_for_mime(&mime)
+                );
                 self.import_file_with(
                     &cache,
-                    ImportOptions { filename: Some(filename), mime: Some(mime), ..Default::default() },
+                    ImportOptions {
+                        filename: Some(filename),
+                        mime: Some(mime),
+                        ..Default::default()
+                    },
                 )?
             }
             _ => {
@@ -562,8 +696,18 @@ impl Store {
                     self.history.mark_source_missing(clip_id, true)?;
                     return Err(CoreError::SourceMissing);
                 };
-                let filename = if clip.text.is_empty() { None } else { Some(clip.text.clone()) };
-                match self.import_file_with(&path, ImportOptions { filename, ..Default::default() }) {
+                let filename = if clip.text.is_empty() {
+                    None
+                } else {
+                    Some(clip.text.clone())
+                };
+                match self.import_file_with(
+                    &path,
+                    ImportOptions {
+                        filename,
+                        ..Default::default()
+                    },
+                ) {
                     Err(CoreError::SourceMissing) => {
                         self.history.mark_source_missing(clip_id, true)?;
                         return Err(CoreError::SourceMissing);

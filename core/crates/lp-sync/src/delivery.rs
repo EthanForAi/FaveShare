@@ -20,7 +20,11 @@ pub fn is_delivered(last_change_seq: u64, sent_acked_seq: u64) -> bool {
 }
 
 /// Delivery state of one record for one peer.
-pub fn delivery_state(last_change_seq: u64, sent_acked_seq: u64, session_active: bool) -> DeliveryState {
+pub fn delivery_state(
+    last_change_seq: u64,
+    sent_acked_seq: u64,
+    session_active: bool,
+) -> DeliveryState {
     if is_delivered(last_change_seq, sent_acked_seq) {
         DeliveryState::Synced
     } else if session_active {
@@ -33,7 +37,8 @@ pub fn delivery_state(last_change_seq: u64, sent_acked_seq: u64, session_active:
 /// Whether a member has not been seen for longer than [`STALE_MEMBER_MS`]. A member never
 /// seen (`last_seen == 0`) is not stale.
 pub fn is_stale(cursor: &PeerCursor, now: Hlc) -> bool {
-    cursor.last_seen != Hlc::ZERO && now.millis().saturating_sub(cursor.last_seen.millis()) > STALE_MEMBER_MS
+    cursor.last_seen != Hlc::ZERO
+        && now.millis().saturating_sub(cursor.last_seen.millis()) > STALE_MEMBER_MS
 }
 
 /// Highest local change-log sequence number whose tombstones may be collected: every current,
@@ -66,12 +71,30 @@ mod tests {
     #[test]
     fn tombstone_seq_ignores_stale_members() {
         let now = Hlc::new(STALE_MEMBER_MS * 3, 0);
-        let fresh = PeerCursor { sent_acked_seq: 40, last_seen: Hlc::new(STALE_MEMBER_MS * 3 - 1000, 0), needs_full_reconcile: false };
-        let fresh2 = PeerCursor { sent_acked_seq: 25, last_seen: Hlc::new(STALE_MEMBER_MS * 3 - 5, 0), needs_full_reconcile: false };
-        let stale = PeerCursor { sent_acked_seq: 2, last_seen: Hlc::new(STALE_MEMBER_MS, 0), needs_full_reconcile: false };
+        let fresh = PeerCursor {
+            sent_acked_seq: 40,
+            last_seen: Hlc::new(STALE_MEMBER_MS * 3 - 1000, 0),
+            needs_full_reconcile: false,
+        };
+        let fresh2 = PeerCursor {
+            sent_acked_seq: 25,
+            last_seen: Hlc::new(STALE_MEMBER_MS * 3 - 5, 0),
+            needs_full_reconcile: false,
+        };
+        let stale = PeerCursor {
+            sent_acked_seq: 2,
+            last_seen: Hlc::new(STALE_MEMBER_MS, 0),
+            needs_full_reconcile: false,
+        };
         let never = PeerCursor::default();
-        assert_eq!(safe_tombstone_seq(&[fresh.clone(), fresh2.clone(), stale.clone()], now, 50), 25);
-        assert_eq!(safe_tombstone_seq(std::slice::from_ref(&stale), now, 50), 50);
+        assert_eq!(
+            safe_tombstone_seq(&[fresh.clone(), fresh2.clone(), stale.clone()], now, 50),
+            25
+        );
+        assert_eq!(
+            safe_tombstone_seq(std::slice::from_ref(&stale), now, 50),
+            50
+        );
         assert_eq!(safe_tombstone_seq(&[], now, 50), 50);
         assert_eq!(safe_tombstone_seq(&[fresh, never], now, 50), 0);
         assert!(is_stale(&stale, now));

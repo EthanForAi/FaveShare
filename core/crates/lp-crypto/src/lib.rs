@@ -19,12 +19,17 @@ pub mod membership;
 pub mod ratelimit;
 pub mod secret_store;
 
-pub use channel::{secure_initiate, secure_respond, session_prologue, SecureReceiver, SecureSender};
+pub use channel::{
+    secure_initiate, secure_respond, session_prologue, SecureReceiver, SecureSender,
+};
 pub use group::{day_number, discovery_tag, tag_matches, GroupConfig, GroupManager};
 pub use identity::DeviceIdentity;
 pub use join::{admit, join, AdmitContext, AdmitOutcome, JoinOutcome};
 pub use kdf::{check_password_rules, KdfParams};
-pub use membership::{accept_members, authenticate_member, is_member, member_by_dh_key, members, sign_entry, verify_log};
+pub use membership::{
+    accept_members, authenticate_member, is_member, member_by_dh_key, members, sign_entry,
+    verify_log,
+};
 pub use ratelimit::{Clock, ManualClock, RateLimitConfig, RateLimiter, SystemClock};
 pub use secret_store::{FileSecretStore, MemorySecretStore, SecretStore};
 

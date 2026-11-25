@@ -25,7 +25,8 @@ pub use backoff::Backoff;
 pub use dialer::{DialerConfig, DialerStatus, PeerDialer};
 pub use endpoint::Endpoint;
 pub use framing::{
-    FrameReader, FrameWriter, TcpFrameReceiver, TcpFrameSender, FRAME_OVERHEAD_BYTES, MAX_WIRE_FRAME_BYTES,
+    FrameReader, FrameWriter, TcpFrameReceiver, TcpFrameSender, FRAME_OVERHEAD_BYTES,
+    MAX_WIRE_FRAME_BYTES,
 };
 pub use gate::NetworkGate;
 pub use listener::{dial, dial_endpoint, dial_with, Connection, Listener, ListenerService};

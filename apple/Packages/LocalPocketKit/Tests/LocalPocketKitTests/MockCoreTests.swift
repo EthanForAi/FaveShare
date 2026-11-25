@@ -26,4 +26,18 @@ final class MockCoreTests: XCTestCase {
         onMac = try await mac.favorites(FavoriteQuery(text: "Trial class"))
         XCTAssertEqual(onMac.first?.id, id)
     }
+
+    func testDefaultTitleMatchesTheCore() async throws {
+        XCTAssertEqual(MockCore.defaultTitle("Studio is open   Saturday"), "Studio is open Saturday")
+        XCTAssertEqual(MockCore.defaultTitle("Studio is open Saturday from 10am to 4pm, closed on Sunday and holidays."),
+                       "Studio is open Saturday from 10am to 4pm…")
+        XCTAssertEqual(MockCore.defaultTitle("The quarterly report for the northern region is attached here"),
+                       "The quarterly report for the northern…")
+        let core = MockCore(deviceName: "Mac", kind: .mac)
+        let id = try await core.createText(title: nil, body: "\n  First line of a long note that keeps going and going\nsecond", kind: .text, collectionId: nil)
+        let t = try await core.favorite(id: id).summary.title
+        XCTAssertEqual(t, "First line of a long note that keeps…")
+        let state = try await core.ensureLocal(favoriteId: id)
+        XCTAssertEqual(state, AssetLocalState.none)
+    }
 }

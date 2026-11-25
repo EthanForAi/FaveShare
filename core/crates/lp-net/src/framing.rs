@@ -32,7 +32,9 @@ pub type TcpFrameReceiver = FrameReader<BufReader<OwnedReadHalf>>;
 pub(crate) fn map_io(e: io::Error) -> CoreError {
     use io::ErrorKind::*;
     match e.kind() {
-        BrokenPipe | ConnectionReset | ConnectionAborted | UnexpectedEof | NotConnected => CoreError::Closed,
+        BrokenPipe | ConnectionReset | ConnectionAborted | UnexpectedEof | NotConnected => {
+            CoreError::Closed
+        }
         TimedOut => CoreError::Timeout,
         _ => CoreError::Io(e.to_string()),
     }
@@ -51,7 +53,11 @@ pub struct FrameWriter<W> {
 impl<W: AsyncWrite + Unpin + Send + 'static> FrameWriter<W> {
     /// Wraps a byte stream. The limit defaults to [`MAX_WIRE_FRAME_BYTES`].
     pub fn new(io: W) -> Self {
-        Self { io, max_frame: MAX_WIRE_FRAME_BYTES, write_timeout: None }
+        Self {
+            io,
+            max_frame: MAX_WIRE_FRAME_BYTES,
+            write_timeout: None,
+        }
     }
 
     /// Sets the largest frame this writer will send.
@@ -76,7 +82,9 @@ impl<W: AsyncWrite + Unpin + Send + 'static> FrameWriter<W> {
             )));
         }
         match self.write_timeout {
-            Some(t) => tokio::time::timeout(t, self.write_raw(frame)).await.map_err(|_| CoreError::Timeout)?,
+            Some(t) => tokio::time::timeout(t, self.write_raw(frame))
+                .await
+                .map_err(|_| CoreError::Timeout)?,
             None => self.write_raw(frame).await,
         }
     }
@@ -179,7 +187,9 @@ impl<R: AsyncRead + Unpin + Send + 'static> FrameReader<R> {
         };
         let fut = self.io.read(buf);
         let r = match self.idle_timeout {
-            Some(t) => tokio::time::timeout(t, fut).await.map_err(|_| CoreError::Timeout)?,
+            Some(t) => tokio::time::timeout(t, fut)
+                .await
+                .map_err(|_| CoreError::Timeout)?,
             None => fut.await,
         };
         r.map_err(|e| {
@@ -257,8 +267,14 @@ impl<R: AsyncRead + Unpin + Send + 'static> FrameReceiver for FrameReader<R> {
 }
 
 /// Builds the TCP halves from an owned split.
-pub(crate) fn tcp_halves(read: OwnedReadHalf, write: OwnedWriteHalf) -> (TcpFrameSender, TcpFrameReceiver) {
-    (FrameWriter::new(write), FrameReader::new(BufReader::with_capacity(READ_BUF_CAPACITY, read)))
+pub(crate) fn tcp_halves(
+    read: OwnedReadHalf,
+    write: OwnedWriteHalf,
+) -> (TcpFrameSender, TcpFrameReceiver) {
+    (
+        FrameWriter::new(write),
+        FrameReader::new(BufReader::with_capacity(READ_BUF_CAPACITY, read)),
+    )
 }
 
 #[cfg(test)]
@@ -310,7 +326,10 @@ mod tests {
     async fn oversize_send_is_rejected_without_writing() {
         let (a, _b) = tokio::io::duplex(64);
         let mut w = FrameWriter::new(a).with_max_frame(10);
-        assert!(matches!(w.send(vec![0; 11]).await, Err(CoreError::Invalid(_))));
+        assert!(matches!(
+            w.send(vec![0; 11]).await,
+            Err(CoreError::Invalid(_))
+        ));
     }
 
     #[tokio::test]

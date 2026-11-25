@@ -9,8 +9,8 @@ mod sync;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use lp_model::{wall_ms, CoreError, FavoriteKind, RecordId, SyncStore};
 use lp_store::{
-    ClipContent, CollectionFilter, FavoriteSummary, KindFilter, ListQuery, LocalState, NewClip, Profile, Store,
-    StoreOptions,
+    ClipContent, CollectionFilter, FavoriteSummary, KindFilter, ListQuery, LocalState, NewClip,
+    Profile, Store, StoreOptions,
 };
 use serde_json::{json, Value};
 use std::path::PathBuf;
@@ -199,7 +199,10 @@ enum CollectionCmd {
         #[arg(long)]
         parent: Option<String>,
     },
-    Rename { id: String, name: String },
+    Rename {
+        id: String,
+        name: String,
+    },
     Delete {
         id: String,
         /// Move its favorites to Recently Deleted instead of Unsorted.
@@ -245,7 +248,9 @@ enum HistoryCmd {
         #[arg(long)]
         off: bool,
     },
-    Remove { ids: Vec<String> },
+    Remove {
+        ids: Vec<String>,
+    },
     /// Clear history (pinned clips stay).
     Clear,
 }
@@ -298,7 +303,9 @@ fn main() -> ExitCode {
 }
 
 fn open(cli: &Cli, name: Option<&str>) -> lp_model::Result<Store> {
-    let host = name.map(str::to_string).unwrap_or_else(|| "lp-cli".to_string());
+    let host = name
+        .map(str::to_string)
+        .unwrap_or_else(|| "lp-cli".to_string());
     let mut opts = StoreOptions::desktop(&host);
     if cli.phone {
         opts.profile = Profile::Phone;
@@ -307,7 +314,13 @@ fn open(cli: &Cli, name: Option<&str>) -> lp_model::Result<Store> {
     Store::open(&cli.dir, opts)
 }
 
-fn node_opts(cli: &Cli, network: bool, port: Option<u16>, bind: Option<std::net::IpAddr>, events: bool) -> sync::NodeOpts<'_> {
+fn node_opts(
+    cli: &Cli,
+    network: bool,
+    port: Option<u16>,
+    bind: Option<std::net::IpAddr>,
+    events: bool,
+) -> sync::NodeOpts<'_> {
     sync::NodeOpts {
         dir: &cli.dir,
         phone: cli.phone,
@@ -371,7 +384,10 @@ fn summary_json(f: &FavoriteSummary) -> Value {
 
 fn print_summaries(cli: &Cli, v: &[FavoriteSummary]) {
     if cli.json {
-        println!("{}", Value::from(v.iter().map(summary_json).collect::<Vec<_>>()));
+        println!(
+            "{}",
+            Value::from(v.iter().map(summary_json).collect::<Vec<_>>())
+        );
         return;
     }
     for f in v {
@@ -396,9 +412,11 @@ fn run(cli: Cli) -> lp_model::Result<()> {
             if s.device_name() != *name {
                 s.set_device_name(name)?;
             }
-            out(&cli, json!({ "device_id": s.device_id().to_hex(), "name": s.device_name() }), || {
-                format!("{} {}", s.device_id(), s.device_name())
-            });
+            out(
+                &cli,
+                json!({ "device_id": s.device_id().to_hex(), "name": s.device_name() }),
+                || format!("{} {}", s.device_id(), s.device_name()),
+            );
         }
         Command::Info => {
             let s = open(&cli, None)?;
@@ -410,11 +428,22 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                 "history": s.history().count()?,
                 "current_seq": s.current_seq()?,
             });
-            out(&cli, v.clone(), || serde_json::to_string_pretty(&v).unwrap_or_default());
+            out(&cli, v.clone(), || {
+                serde_json::to_string_pretty(&v).unwrap_or_default()
+            });
         }
-        Command::AddText { body, title, kind, collection, tags } => {
+        Command::AddText {
+            body,
+            title,
+            kind,
+            collection,
+            tags,
+        } => {
             let s = open(&cli, None)?;
-            let coll = collection.as_deref().map(|c| resolve_collection(&s, c)).transpose()?;
+            let coll = collection
+                .as_deref()
+                .map(|c| resolve_collection(&s, c))
+                .transpose()?;
             let kind = match kind {
                 TextKind::Text => FavoriteKind::Text,
                 TextKind::Link => FavoriteKind::Link,
@@ -426,15 +455,30 @@ fn run(cli: Cli) -> lp_model::Result<()> {
             }
             out(&cli, json!({ "id": id.to_hex() }), || id.to_hex());
         }
-        Command::Import { path, title, collection } => {
+        Command::Import {
+            path,
+            title,
+            collection,
+        } => {
             let s = open(&cli, None)?;
-            let coll = collection.as_deref().map(|c| resolve_collection(&s, c)).transpose()?;
+            let coll = collection
+                .as_deref()
+                .map(|c| resolve_collection(&s, c))
+                .transpose()?;
             let r = s.import_file(path, title.as_deref(), coll)?;
-            let hint = r.already_in.as_ref().map(|h| h.collection_name.clone().unwrap_or_else(|| "Unsorted".into()));
-            out(&cli, json!({ "id": r.favorite_id.to_hex(), "already_in": hint }), || match &hint {
-                Some(c) => format!("{}  (Already saved in {c})", r.favorite_id),
-                None => r.favorite_id.to_hex(),
+            let hint = r.already_in.as_ref().map(|h| {
+                h.collection_name
+                    .clone()
+                    .unwrap_or_else(|| "Unsorted".into())
             });
+            out(
+                &cli,
+                json!({ "id": r.favorite_id.to_hex(), "already_in": hint }),
+                || match &hint {
+                    Some(c) => format!("{}  (Already saved in {c})", r.favorite_id),
+                    None => r.favorite_id.to_hex(),
+                },
+            );
         }
         Command::List(a) => {
             let s = open(&cli, None)?;
@@ -450,7 +494,13 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                 KindArg::Images => KindFilter::Images,
                 KindArg::Files => KindFilter::Files,
             };
-            let q = ListQuery { text: a.q.clone().unwrap_or_default(), collection, kind, offset: a.offset, limit: a.limit };
+            let q = ListQuery {
+                text: a.q.clone().unwrap_or_default(),
+                collection,
+                kind,
+                offset: a.offset,
+                limit: a.limit,
+            };
             print_summaries(&cli, &s.list(&q)?);
         }
         Command::Search { text, limit } => {
@@ -475,17 +525,32 @@ fn run(cli: Cli) -> lp_model::Result<()> {
             v["deleted_ms"] = json!(d.deleted_at.map(|h| h.millis()));
             v["conflicts"] = json!(d.conflicts.len());
             v["origin_device"] = json!(d.summary.origin_device.to_hex());
-            out(&cli, v.clone(), || serde_json::to_string_pretty(&v).unwrap_or_default());
+            out(&cli, v.clone(), || {
+                serde_json::to_string_pretty(&v).unwrap_or_default()
+            });
         }
-        Command::Edit { id, title, body, notes } => {
+        Command::Edit {
+            id,
+            title,
+            body,
+            notes,
+        } => {
             let s = open(&cli, None)?;
-            s.update(&parse_id(id)?, title.as_deref(), body.as_deref(), notes.as_deref())?;
+            s.update(
+                &parse_id(id)?,
+                title.as_deref(),
+                body.as_deref(),
+                notes.as_deref(),
+            )?;
         }
         Command::Tag { id, tags } => open(&cli, None)?.set_tags(&parse_id(id)?, tags)?,
         Command::Pin { id, off } => open(&cli, None)?.set_pinned(&parse_id(id)?, !off)?,
         Command::Move { ids, to } => {
             let s = open(&cli, None)?;
-            let coll = to.as_deref().map(|c| resolve_collection(&s, c)).transpose()?;
+            let coll = to
+                .as_deref()
+                .map(|c| resolve_collection(&s, c))
+                .transpose()?;
             s.move_to(&parse_ids(ids)?, coll)?;
         }
         Command::Delete { ids } => open(&cli, None)?.delete(&parse_ids(ids)?)?,
@@ -499,7 +564,10 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                 .map(|i| json!({ "id": i.id.to_hex(), "kind": i.kind.as_str(), "title": i.title, "days_left": i.days_left }))
                 .collect();
             out(&cli, Value::from(v), || {
-                t.iter().map(|i| format!("{} {:>2}d  {}", i.id, i.days_left, i.title)).collect::<Vec<_>>().join("\n")
+                t.iter()
+                    .map(|i| format!("{} {:>2}d  {}", i.id, i.days_left, i.title))
+                    .collect::<Vec<_>>()
+                    .join("\n")
             });
         }
         Command::Collection(c) => {
@@ -512,15 +580,23 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                         .map(|c| json!({ "id": c.id.to_hex(), "name": c.name, "parent": c.parent.map(|p| p.to_hex()), "count": c.count }))
                         .collect();
                     out(&cli, Value::from(v), || {
-                        cs.iter().map(|c| format!("{} {:>6}  {}", c.id, c.count, c.name)).collect::<Vec<_>>().join("\n")
+                        cs.iter()
+                            .map(|c| format!("{} {:>6}  {}", c.id, c.count, c.name))
+                            .collect::<Vec<_>>()
+                            .join("\n")
                     });
                 }
                 CollectionCmd::Add { name, parent } => {
-                    let p = parent.as_deref().map(|p| resolve_collection(&s, p)).transpose()?;
+                    let p = parent
+                        .as_deref()
+                        .map(|p| resolve_collection(&s, p))
+                        .transpose()?;
                     let id = s.create_collection(name, p)?;
                     out(&cli, json!({ "id": id.to_hex() }), || id.to_hex());
                 }
-                CollectionCmd::Rename { id, name } => s.rename_collection(&resolve_collection(&s, id)?, name)?,
+                CollectionCmd::Rename { id, name } => {
+                    s.rename_collection(&resolve_collection(&s, id)?, name)?
+                }
                 CollectionCmd::Delete { id, with_contents } => {
                     s.delete_collection(&resolve_collection(&s, id)?, *with_contents)?
                 }
@@ -529,15 +605,36 @@ fn run(cli: Cli) -> lp_model::Result<()> {
         Command::History(h) => {
             let s = open(&cli, None)?;
             match h {
-                HistoryCmd::Add { text, link, code, file, image, app } => {
+                HistoryCmd::Add {
+                    text,
+                    link,
+                    code,
+                    file,
+                    image,
+                    app,
+                } => {
                     let content = if let Some(p) = file {
-                        ClipContent::File { path: p.clone(), bookmark: None, name_only: false, byte_size: None }
+                        ClipContent::File {
+                            path: p.clone(),
+                            bookmark: None,
+                            name_only: false,
+                            byte_size: None,
+                        }
                     } else if let Some(p) = image {
                         let bytes = std::fs::read(p).map_err(|_| CoreError::SourceMissing)?;
-                        let mime = if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) { "image/png" } else { "image/jpeg" };
-                        ClipContent::Image { bytes, mime: mime.into() }
+                        let mime = if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("png")) {
+                            "image/png"
+                        } else {
+                            "image/jpeg"
+                        };
+                        ClipContent::Image {
+                            bytes,
+                            mime: mime.into(),
+                        }
                     } else {
-                        let t = text.clone().ok_or_else(|| CoreError::Invalid("text, --file or --image required".into()))?;
+                        let t = text.clone().ok_or_else(|| {
+                            CoreError::Invalid("text, --file or --image required".into())
+                        })?;
                         if *link {
                             ClipContent::Link(t)
                         } else if *code {
@@ -546,9 +643,14 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                             ClipContent::Text(t)
                         }
                     };
-                    let id = s.record_clip(NewClip { content, source_app: app.clone(), copied_at_ms: None })?;
+                    let id = s.record_clip(NewClip {
+                        content,
+                        source_app: app.clone(),
+                        copied_at_ms: None,
+                    })?;
                     out(&cli, json!({ "id": id.map(|i| i.to_hex()) }), || {
-                        id.map(|i| i.to_hex()).unwrap_or_else(|| "(repeat of the latest clip)".into())
+                        id.map(|i| i.to_hex())
+                            .unwrap_or_else(|| "(repeat of the latest clip)".into())
                     });
                 }
                 HistoryCmd::List { q, limit } => {
@@ -569,7 +671,12 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                             .map(|c| {
                                 let pin = if c.pinned { "*" } else { " " };
                                 let star = if c.favorited_as.is_some() { "★" } else { " " };
-                                format!("{} {pin}{star} {:<5} {}", c.id, c.kind.as_str(), c.text.lines().next().unwrap_or(""))
+                                format!(
+                                    "{} {pin}{star} {:<5} {}",
+                                    c.id,
+                                    c.kind.as_str(),
+                                    c.text.lines().next().unwrap_or("")
+                                )
                             })
                             .collect::<Vec<_>>()
                             .join("\n")
@@ -577,7 +684,9 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                 }
                 HistoryCmd::Star { id, path } => {
                     let r = s.favorite_from_history(&parse_id(id)?, path.clone())?;
-                    out(&cli, json!({ "id": r.favorite_id.to_hex() }), || r.favorite_id.to_hex());
+                    out(&cli, json!({ "id": r.favorite_id.to_hex() }), || {
+                        r.favorite_id.to_hex()
+                    });
                 }
                 HistoryCmd::Pin { id, off } => s.history().set_pinned(&parse_id(id)?, !off)?,
                 HistoryCmd::Remove { ids } => {
@@ -613,13 +722,30 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                 let _ = std::fs::remove_dir(&tmp);
             }
             let ms = t.elapsed().as_millis();
-            out(&cli, json!({ "created": count + files, "ms": ms }), || format!("created {} favorites in {ms} ms", count + files));
+            out(&cli, json!({ "created": count + files, "ms": ms }), || {
+                format!("created {} favorites in {ms} ms", count + files)
+            });
         }
         Command::Bench { queries } => {
             let s = open(&cli, None)?;
-            let default: Vec<String> =
-                ["invoice", "report", "服务器", "销售报告", "销售", "菜", "qu", "鲸鱼"].iter().map(|q| q.to_string()).collect();
-            let qs = if queries.is_empty() { &default } else { queries };
+            let default: Vec<String> = [
+                "invoice",
+                "report",
+                "服务器",
+                "销售报告",
+                "销售",
+                "菜",
+                "qu",
+                "鲸鱼",
+            ]
+            .iter()
+            .map(|q| q.to_string())
+            .collect();
+            let qs = if queries.is_empty() {
+                &default
+            } else {
+                queries
+            };
             let mut rows = Vec::new();
             for q in qs {
                 let _ = s.search(q, 200)?;
@@ -646,7 +772,9 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                 "partial_bytes": r.partial_bytes,
                 "database_bytes": r.database_bytes,
             });
-            out(&cli, v.clone(), || serde_json::to_string_pretty(&v).unwrap_or_default());
+            out(&cli, v.clone(), || {
+                serde_json::to_string_pretty(&v).unwrap_or_default()
+            });
         }
         Command::Duplicates => {
             let s = open(&cli, None)?;
@@ -656,21 +784,34 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                 .map(|g| json!({ "key": g.key, "title": g.title, "ids": g.favorite_ids.iter().map(|i| i.to_hex()).collect::<Vec<_>>() }))
                 .collect();
             out(&cli, Value::from(v), || {
-                g.iter().map(|g| format!("{} × {}", g.favorite_ids.len(), g.title)).collect::<Vec<_>>().join("\n")
+                g.iter()
+                    .map(|g| format!("{} × {}", g.favorite_ids.len(), g.title))
+                    .collect::<Vec<_>>()
+                    .join("\n")
             });
         }
         Command::Maintenance => {
             let s = open(&cli, None)?;
             let r = s.run_maintenance(None)?;
-            out(&cli, json!({ "trash_purged": r.trash_purged, "clips_removed": r.history.clips_removed, "assets_removed": r.gc.assets_removed }), || {
-                format!("{r:?}")
-            });
+            out(
+                &cli,
+                json!({ "trash_purged": r.trash_purged, "clips_removed": r.history.clips_removed, "assets_removed": r.gc.assets_removed }),
+                || format!("{r:?}"),
+            );
         }
-        Command::Serve { port, bind, peers, until_stdin_closes } => {
+        Command::Serve {
+            port,
+            bind,
+            peers,
+            until_stdin_closes,
+        } => {
             let o = node_opts(&cli, true, Some(*port), *bind, true);
             sync::runtime()?.block_on(sync::serve(&o, peers, *until_stdin_closes))?;
         }
-        Command::Group(GroupCmd::Create { password, insecure_test_kdf }) => {
+        Command::Group(GroupCmd::Create {
+            password,
+            insecure_test_kdf,
+        }) => {
             let mut o = node_opts(&cli, false, None, None, false);
             if *insecure_test_kdf {
                 o.kdf = lp_node::KdfParams::INSECURE_TEST;
@@ -694,7 +835,10 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                 let pw = node.reveal_password();
                 node.shutdown().await;
                 let pw = pw?;
-                out(&cli, json!({"password": pw}), || pw.clone().unwrap_or_else(|| "(not known on this device)".into()));
+                out(&cli, json!({"password": pw}), || {
+                    pw.clone()
+                        .unwrap_or_else(|| "(not known on this device)".into())
+                });
                 Ok::<_, CoreError>(())
             })?;
         }
@@ -744,12 +888,15 @@ fn run(cli: Cli) -> lp_model::Result<()> {
             let o = node_opts(&cli, false, None, None, false);
             sync::runtime()?.block_on(async {
                 let node = sync::start(&o).await?;
-                let r = sync::resolve_device(&node, device).and_then(|d| node.remove_member(&d).map(|_| d));
+                let r = sync::resolve_device(&node, device)
+                    .and_then(|d| node.remove_member(&d).map(|_| d));
                 node.shutdown().await;
                 let d = r?;
-                out(&cli, json!({"removed": d.to_hex(), "password_change_recommended": true}), || {
-                    format!("removed {d}; change the group password with `lp passwd`")
-                });
+                out(
+                    &cli,
+                    json!({"removed": d.to_hex(), "password_change_recommended": true}),
+                    || format!("removed {d}; change the group password with `lp passwd`"),
+                );
                 Ok::<_, CoreError>(())
             })?;
         }
@@ -774,7 +921,9 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                 .map(|r| json!({ "kind": format!("{:?}", r.kind()).to_lowercase(), "id": r.id().to_hex() }))
                 .collect();
             let v = json!({ "records": ids, "last_seq": b.last_seq, "more": b.more });
-            out(&cli, v.clone(), || serde_json::to_string_pretty(&v).unwrap_or_default());
+            out(&cli, v.clone(), || {
+                serde_json::to_string_pretty(&v).unwrap_or_default()
+            });
         }
     }
     Ok(())

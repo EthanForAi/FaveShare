@@ -18,9 +18,18 @@ struct PrintSink {
 
 fn event_json(e: &CoreEvent) -> Value {
     match e {
-        CoreEvent::ItemArrived { id, from, .. } => json!({"event": "item_arrived", "id": id.to_hex(), "from": from.to_hex()}),
-        CoreEvent::PeerStatus { peer, online } => json!({"event": "peer_status", "peer": peer.to_hex(), "online": online}),
-        CoreEvent::TransferProgress { hash, done, total, incoming } => {
+        CoreEvent::ItemArrived { id, from, .. } => {
+            json!({"event": "item_arrived", "id": id.to_hex(), "from": from.to_hex()})
+        }
+        CoreEvent::PeerStatus { peer, online } => {
+            json!({"event": "peer_status", "peer": peer.to_hex(), "online": online})
+        }
+        CoreEvent::TransferProgress {
+            hash,
+            done,
+            total,
+            incoming,
+        } => {
             json!({"event": "transfer_progress", "hash": hash.to_hex(), "done": done, "total": total, "incoming": incoming})
         }
         CoreEvent::TransferFinished { hash, ok, incoming } => {
@@ -29,11 +38,15 @@ fn event_json(e: &CoreEvent) -> Value {
         CoreEvent::TransferPaused { hash, reason } => {
             json!({"event": "transfer_paused", "hash": hash.to_hex(), "reason": format!("{reason:?}")})
         }
-        CoreEvent::DeliveryChanged { peer } => json!({"event": "delivery_changed", "peer": peer.to_hex()}),
+        CoreEvent::DeliveryChanged { peer } => {
+            json!({"event": "delivery_changed", "peer": peer.to_hex()})
+        }
         CoreEvent::VersionMismatch { peer, peer_max } => {
             json!({"event": "version_mismatch", "peer": peer.to_hex(), "peer_max": peer_max})
         }
-        CoreEvent::JoinAttemptFailed { attempts } => json!({"event": "join_attempt_failed", "attempts": attempts}),
+        CoreEvent::JoinAttemptFailed { attempts } => {
+            json!({"event": "join_attempt_failed", "attempts": attempts})
+        }
         // Titles are user content: never printed.
         other => json!({"event": format!("{other:?}").to_lowercase()}),
     }
@@ -41,7 +54,11 @@ fn event_json(e: &CoreEvent) -> Value {
 
 impl EventSink for PrintSink {
     fn emit(&self, e: CoreEvent) {
-        if matches!(e, CoreEvent::LibraryChanged | CoreEvent::DeliveryChanged { .. }) && !self.json {
+        if matches!(
+            e,
+            CoreEvent::LibraryChanged | CoreEvent::DeliveryChanged { .. }
+        ) && !self.json
+        {
             return; // noisy in text mode
         }
         let v = event_json(&e);
@@ -75,17 +92,31 @@ pub fn runtime() -> Result<tokio::runtime::Runtime> {
 pub async fn start(o: &NodeOpts<'_>) -> Result<Node> {
     std::fs::create_dir_all(o.dir)?;
     let secrets = Arc::new(FileSecretStore::open(o.dir.join("secrets"))?);
-    let events: Arc<dyn EventSink> =
-        if o.print_events { Arc::new(PrintSink { json: o.json }) } else { Arc::new(lp_model::NullSink) };
-    let mut tuning = Tuning { kdf: o.kdf, ..Tuning::default() };
+    let events: Arc<dyn EventSink> = if o.print_events {
+        Arc::new(PrintSink { json: o.json })
+    } else {
+        Arc::new(lp_model::NullSink)
+    };
+    let mut tuning = Tuning {
+        kdf: o.kdf,
+        ..Tuning::default()
+    };
     if !o.network {
         tuning.maintenance_interval = None;
     }
     let cfg = NodeConfig {
         data_dir: o.dir.to_path_buf(),
         device_name: "lp-cli".to_string(),
-        device_kind: if o.phone { lp_model::DeviceKind::Iphone } else { lp_model::DeviceKind::Mac },
-        profile: if o.phone { Profile::Phone } else { Profile::Desktop },
+        device_kind: if o.phone {
+            lp_model::DeviceKind::Iphone
+        } else {
+            lp_model::DeviceKind::Mac
+        },
+        profile: if o.phone {
+            Profile::Phone
+        } else {
+            Profile::Desktop
+        },
         secrets,
         events,
         listen_port: o.port,
@@ -103,12 +134,21 @@ pub async fn serve(o: &NodeOpts<'_>, peers: &[String], until_stdin_closes: bool)
     for p in peers {
         node.add_static_peer(p)?;
     }
-    let port = node.wait_listening(Duration::from_secs(10)).await.ok_or(CoreError::NetworkNotAllowed)?;
+    let port = node
+        .wait_listening(Duration::from_secs(10))
+        .await
+        .ok_or(CoreError::NetworkNotAllowed)?;
     let id = node.device_id().to_hex();
     if o.json {
-        println!("{}", json!({"listening": port, "device": id, "code": node.short_code()}));
+        println!(
+            "{}",
+            json!({"listening": port, "device": id, "code": node.short_code()})
+        );
     } else {
-        println!("listening on port {port} (device {id}, code {})", node.short_code());
+        println!(
+            "listening on port {port} (device {id}, code {})",
+            node.short_code()
+        );
     }
     let poll = {
         let node = node.clone();
@@ -170,8 +210,11 @@ pub fn resolve_device(node: &Node, s: &str) -> Result<DeviceId> {
         return Ok(d);
     }
     let lower = s.to_lowercase();
-    let hits: Vec<&MemberInfo> =
-        st.members.iter().filter(|m| m.device.to_hex().starts_with(&lower) || m.name == s).collect();
+    let hits: Vec<&MemberInfo> = st
+        .members
+        .iter()
+        .filter(|m| m.device.to_hex().starts_with(&lower) || m.name == s)
+        .collect();
     match hits.as_slice() {
         [one] => Ok(one.device),
         [] => Err(CoreError::NotFound(format!("device {s}"))),

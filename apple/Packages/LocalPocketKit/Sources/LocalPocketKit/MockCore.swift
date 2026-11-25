@@ -181,8 +181,23 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     public func createText(title: String?, body: String, kind: FavoriteKind, collectionId: String?) async throws -> String {
         let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw CoreError.invalid(kind == .link ? "Add a link first." : "Write something first.") }
-        let t = (title?.isEmpty == false ? title! : String(trimmed.prefix(40)))
+        let t = (title?.isEmpty == false ? title! : Self.defaultTitle(trimmed))
         return add(Fav(s: summary(kind: kind, title: t, subtitle: oneLine(trimmed), coll: collectionId), body: trimmed, origin: deviceName))
+    }
+
+    /// Same rule as the core: first non-empty line, at most 40 characters, cut at a word boundary + "…".
+    static func defaultTitle(_ body: String) -> String {
+        let first = body.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty } ?? ""
+        let line = first.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard line.count > 40 else { return line }
+        let hard = String(line.prefix(40))
+        let next = line[line.index(line.startIndex, offsetBy: 40)]
+        var cut = Substring(hard)
+        if next.isLetter || next.isNumber, let sp = hard.lastIndex(of: " "), hard.distance(from: hard.startIndex, to: sp) >= 20 {
+            cut = hard[..<sp]
+        }
+        while let last = cut.last, last.isWhitespace || ",;:-–—.，、；：".contains(last) { cut = cut.dropLast() }
+        return cut + "…"
     }
 
     public func importFile(at url: URL, title: String?, collectionId: String?) async throws -> SaveResult {
@@ -312,9 +327,11 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
 
     // MARK: Files
 
-    public func ensureLocal(favoriteId: String) async throws {
+    @discardableResult
+    public func ensureLocal(favoriteId: String) async throws -> AssetLocalState {
         guard networkAllowed else { throw CoreError.networkNotAllowed }
-        guard let f = lock.withLock({ favs[favoriteId] }), f.s.localState == .remote else { return }
+        guard let f = lock.withLock({ favs[favoriteId] }) else { throw CoreError.notFound }
+        guard f.s.localState == .remote else { return f.s.localState }
         lock.withLock { favs[favoriteId]?.s.localState = .downloading }
         emit(.libraryChanged)
         let total = f.s.byteSize ?? 1
@@ -327,6 +344,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             emit(.transferFinished(favoriteId: favoriteId, ok: true))
             emit(.libraryChanged)
         }
+        return .downloading
     }
 
     public func setKeepOffline(favoriteId: String, keep: Bool) async throws {

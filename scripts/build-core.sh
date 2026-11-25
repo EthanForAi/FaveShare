@@ -2,7 +2,13 @@
 # Builds the Rust core (crate lp-ffi) for Apple platforms, generates the Swift bindings with
 # UniFFI (library mode) and assembles apple/Packages/LocalPocketCoreFFI/LocalPocketCoreFFI.xcframework.
 #
-#   scripts/build-core.sh [debug|release]
+#   scripts/build-core.sh [debug|release|auto] [--if-needed]
+#
+#   auto         the profile of the last build (release when there is none)
+#   --if-needed  do nothing (in well under a second) when the XCFramework and the generated Swift
+#                file exist and are newer than every core source (crates/**, Cargo.toml, Cargo.lock).
+#                Used by the Xcode scheme pre-actions and by `xcodegen generate` (preGenCommand), so
+#                the apps build from a clean checkout and pick up core changes.
 #
 # Environment overrides:
 #   LP_FFI_TARGET_DIR   cargo target dir (default core/target/ffi)
@@ -16,14 +22,49 @@
 # when its content changes, so SwiftPM/Xcode do not recompile it needlessly.
 set -euo pipefail
 
-PROFILE="${1:-debug}"
+PROFILE=debug
+IF_NEEDED=0
+for arg in "$@"; do
+  case "$arg" in
+    --if-needed) IF_NEEDED=1 ;;
+    *) PROFILE="$arg" ;;
+  esac
+done
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+PKG="$ROOT/apple/Packages/LocalPocketCoreFFI"
+SWIFT_OUT="$PKG/Sources/LocalPocketCoreFFI"
+XCF="$PKG/LocalPocketCoreFFI.xcframework"
+PROFILE_MARK="$PKG/.build-core-profile"   # last profile built (not checked in)
+
+if [[ "$PROFILE" == auto ]]; then
+  PROFILE="$(cat "$PROFILE_MARK" 2>/dev/null || echo release)"
+fi
+
+if [[ $IF_NEEDED == 1 ]]; then
+  if [[ -f "$XCF/Info.plist" && -f "$SWIFT_OUT/LocalPocketCoreFFI.swift" ]]; then
+    newer="$(find "$ROOT/core/crates" "$ROOT/core/Cargo.toml" "$ROOT/core/Cargo.lock" -newer "$XCF/Info.plist" \
+      \( -name '*.rs' -o -name '*.toml' -o -name 'Cargo.lock' -o -name '*.proto' \) -not -path '*/target/*' -not -path '*/tests/*' -not -path '*/benches/*' -print -quit 2>/dev/null)"
+    if [[ -z "$newer" ]]; then
+      echo "==> build-core: up to date ($XCF)"
+      exit 0
+    fi
+    echo "==> build-core: $newer changed since the last build"
+  else
+    echo "==> build-core: no XCFramework yet"
+  fi
+  # Called from Xcode (scheme pre-action): drop the app's build settings so cargo/cc build every
+  # target with its own SDK.
+  unset SDKROOT ARCHS PLATFORM_NAME EFFECTIVE_PLATFORM_NAME TOOLCHAINS LD CC CXX CPLUSPLUS LDPLUSPLUS LIBTOOL \
+        LLVM_TARGET_TRIPLE_SUFFIX DEPLOYMENT_TARGET_SETTING_NAME CLANG_MODULES_BUILD_SESSION_FILE 2>/dev/null || true
+fi
+
 case "$PROFILE" in
   debug) PROFILE_FLAG=""; PROFILE_DIR=debug ;;
   release) PROFILE_FLAG="--release"; PROFILE_DIR=release ;;
-  *) echo "usage: $0 [debug|release]" >&2; exit 2 ;;
+  *) echo "usage: $0 [debug|release|auto] [--if-needed]" >&2; exit 2 ;;
 esac
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=env.sh
 source "$ROOT/scripts/env.sh"
 
@@ -32,9 +73,6 @@ export IPHONEOS_DEPLOYMENT_TARGET=17.0
 export MACOSX_DEPLOYMENT_TARGET=14.0
 read -r -a TARGETS <<< "${LP_TARGETS:-aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim}"
 
-PKG="$ROOT/apple/Packages/LocalPocketCoreFFI"
-SWIFT_OUT="$PKG/Sources/LocalPocketCoreFFI"
-XCF="$PKG/LocalPocketCoreFFI.xcframework"
 STAGE="$CARGO_TARGET_DIR/apple-staging/$PROFILE_DIR"
 LIB=liblp_ffi.a
 FFI_MODULE=LocalPocketCoreRust   # must match ffi_module_name in core/crates/lp-ffi/uniffi.toml
@@ -108,6 +146,7 @@ done
 rm -rf "$XCF"
 xcodebuild -create-xcframework "${XCF_ARGS[@]}" -output "$XCF" > /dev/null
 step "xcframework"
+echo "$PROFILE" > "$PROFILE_MARK"
 
 printf '  %-34s %6.1f s\n' "total" "$(echo "$(now) - $T_START" | bc)"
 echo "==> $XCF ($(du -sh "$XCF" | cut -f1))"

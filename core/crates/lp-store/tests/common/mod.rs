@@ -27,7 +27,11 @@ pub fn open_with(dir: &Path, name: &str, profile: Profile) -> (Store, Arc<Record
         dir,
         StoreOptions {
             device_name: name.to_string(),
-            device_kind: if profile == Profile::Phone { DeviceKind::Iphone } else { DeviceKind::Mac },
+            device_kind: if profile == Profile::Phone {
+                DeviceKind::Iphone
+            } else {
+                DeviceKind::Mac
+            },
             profile,
             events: rec.clone(),
         },

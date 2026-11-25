@@ -116,7 +116,13 @@ final class LocalTests: RustCoreTestCase {
         XCTAssertEqual(d.summary.byteSize, 300_000)
         XCTAssertEqual(d.summary.subtitle, "PDF · \(ByteCountFormatter.string(fromByteCount: 300_000, countStyle: .file))")
         XCTAssertEqual(d.filename, "Price list.pdf")
-        try await core.ensureLocal(favoriteId: r1.favoriteId)
+        let state = try await core.ensureLocal(favoriteId: r1.favoriteId)
+        XCTAssertEqual(state, .local, "a file imported here needs no download")
+        let longNote = try await core.createText(title: nil, body: "Studio is open Saturday from 10am to 4pm, closed on Sunday and holidays.", kind: .text, collectionId: nil)
+        let textState = try await core.ensureLocal(favoriteId: longNote)
+        XCTAssertEqual(textState, AssetLocalState.none)
+        let title = try await core.favorite(id: longNote).summary.title
+        XCTAssertEqual(title, "Studio is open Saturday from 10am to 4pm…", "default title: ≤ 40 characters at a word boundary")
         try await core.setKeepOffline(favoriteId: r1.favoriteId, keep: true)
         let v6 = try await core.favorite(id: r1.favoriteId).keepOffline
         XCTAssertTrue(v6)

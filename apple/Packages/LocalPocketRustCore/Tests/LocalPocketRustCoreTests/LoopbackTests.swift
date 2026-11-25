@@ -36,6 +36,13 @@ final class LoopbackTests: RustCoreTestCase {
         XCTAssertTrue(g.hasGroup)
         XCTAssertEqual(Set(g.members.map(\.name)), ["Studio Mac", "MacBook Air"])
         await eventually("A sees B online") { try await a.groupState().members.contains { !$0.isThisDevice && $0.online } }
+        // Member lines carry a code (localized by the apps), not only English text.
+        let me = try await a.groupState().members.first { $0.isThisDevice }
+        XCTAssertEqual(me?.statusCode, .thisDevice)
+        await eventually("B's line on A has a code") {
+            let other = try await a.groupState().members.first { !$0.isThisDevice }
+            return other?.statusCode == .upToDate || other?.statusCode == .connected
+        }
         return (a, b, ea, eb)
     }
 

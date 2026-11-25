@@ -35,15 +35,23 @@ pub struct ParentFix {
 /// Parent fixes for a set of collections. Deleted collections are ignored. Deterministic:
 /// the result does not depend on input order.
 pub fn resolve_cycles(collections: &[CollectionRecord]) -> Vec<ParentFix> {
-    let live: BTreeMap<RecordId, &CollectionRecord> =
-        collections.iter().filter(|c| c.deleted.value.is_none()).map(|c| (c.id, c)).collect();
+    let live: BTreeMap<RecordId, &CollectionRecord> = collections
+        .iter()
+        .filter(|c| c.deleted.value.is_none())
+        .map(|c| (c.id, c))
+        .collect();
     let mut fixes = Vec::new();
     let mut parent: BTreeMap<RecordId, Option<RecordId>> = BTreeMap::new();
     for (id, c) in &live {
         let p = c.parent.value;
         match p {
             Some(pid) if pid == *id => {
-                fixes.push(ParentFix { id: *id, stored_parent: p, effective_parent: None, reason: FixReason::Cycle });
+                fixes.push(ParentFix {
+                    id: *id,
+                    stored_parent: p,
+                    effective_parent: None,
+                    reason: FixReason::Cycle,
+                });
                 parent.insert(*id, None);
             }
             Some(pid) if !live.contains_key(&pid) => {
@@ -118,9 +126,15 @@ pub fn effective_parents(collections: &[CollectionRecord]) -> BTreeMap<RecordId,
 
 /// The collection a favorite is shown in: its stored collection if that exists and is not
 /// deleted, otherwise Unsorted (`None`).
-pub fn effective_collection(fav: &FavoriteRecord, collections: &[CollectionRecord]) -> Option<RecordId> {
+pub fn effective_collection(
+    fav: &FavoriteRecord,
+    collections: &[CollectionRecord],
+) -> Option<RecordId> {
     let c = fav.collection.value?;
-    collections.iter().find(|x| x.id == c && x.deleted.value.is_none()).map(|x| x.id)
+    collections
+        .iter()
+        .find(|x| x.id == c && x.deleted.value.is_none())
+        .map(|x| x.id)
 }
 
 #[cfg(test)]
@@ -134,7 +148,14 @@ mod tests {
         DeviceId([n; 16])
     }
     fn col(id: u8, parent: Option<u8>, hlc: u64) -> CollectionRecord {
-        CollectionRecord::new(RecordId([id; 16]), dev(1), Hlc::new(hlc, 0), format!("c{id}"), parent.map(|p| RecordId([p; 16])), 0)
+        CollectionRecord::new(
+            RecordId([id; 16]),
+            dev(1),
+            Hlc::new(hlc, 0),
+            format!("c{id}"),
+            parent.map(|p| RecordId([p; 16])),
+            0,
+        )
     }
 
     fn assert_acyclic(cols: &[CollectionRecord]) {
@@ -175,7 +196,10 @@ mod tests {
         rev.reverse();
         assert_eq!(resolve_cycles(&rev), fixes);
         assert_acyclic(&on1);
-        assert_eq!(effective_parents(&on1)[&RecordId([2; 16])], Some(RecordId([1; 16])));
+        assert_eq!(
+            effective_parents(&on1)[&RecordId([2; 16])],
+            Some(RecordId([1; 16]))
+        );
     }
 
     #[test]
@@ -187,15 +211,29 @@ mod tests {
         let cols = vec![p, c, orphan];
         let fixes = resolve_cycles(&cols);
         assert_eq!(fixes.len(), 2);
-        assert!(fixes.iter().all(|f| f.reason == FixReason::MissingParent && f.effective_parent.is_none()));
+        assert!(fixes
+            .iter()
+            .all(|f| f.reason == FixReason::MissingParent && f.effective_parent.is_none()));
         assert_acyclic(&cols);
     }
 
     #[test]
     fn long_cycle_and_self_loop() {
-        let cols = vec![col(1, Some(2), 5), col(2, Some(3), 3), col(3, Some(1), 7), col(4, Some(4), 1), col(5, Some(1), 9)];
+        let cols = vec![
+            col(1, Some(2), 5),
+            col(2, Some(3), 3),
+            col(3, Some(1), 7),
+            col(4, Some(4), 1),
+            col(5, Some(1), 9),
+        ];
         let fixes = resolve_cycles(&cols);
-        assert_eq!(fixes.iter().filter(|f| f.reason == FixReason::Cycle).count(), 2);
+        assert_eq!(
+            fixes
+                .iter()
+                .filter(|f| f.reason == FixReason::Cycle)
+                .count(),
+            2
+        );
         assert!(fixes.iter().any(|f| f.id == RecordId([2; 16])));
         assert!(fixes.iter().any(|f| f.id == RecordId([4; 16])));
         assert_acyclic(&cols);

@@ -9,7 +9,10 @@ use crate::membership::{self, authenticate_member, sign_entry};
 use crate::ratelimit::{ManualClock, RateLimitConfig, RateLimiter};
 use crate::secret_store::{MemorySecretStore, SecretStore};
 use lp_model::bytes::{from_cbor, to_cbor};
-use lp_model::{CoreError, DeviceId, DeviceKind, FrameReceiver, FrameSender, Hlc, MemberEntry, MemberOp, Result, MAX_FRAME_BYTES};
+use lp_model::{
+    CoreError, DeviceId, DeviceKind, FrameReceiver, FrameSender, Hlc, MemberEntry, MemberOp,
+    Result, MAX_FRAME_BYTES,
+};
 use rand::rngs::OsRng;
 use spake2::{Ed25519Group, Password, Spake2};
 use std::net::IpAddr;
@@ -22,7 +25,10 @@ const WRONG: &str = "incorrect horse battery";
 
 // ------------------------------------------------------------------ test channels
 
-struct TSender(mpsc::UnboundedSender<Vec<u8>>, Option<Arc<Mutex<Vec<Vec<u8>>>>>);
+struct TSender(
+    mpsc::UnboundedSender<Vec<u8>>,
+    Option<Arc<Mutex<Vec<Vec<u8>>>>>,
+);
 struct TReceiver(mpsc::UnboundedReceiver<Vec<u8>>);
 
 impl FrameSender for TSender {
@@ -41,10 +47,15 @@ impl FrameReceiver for TReceiver {
 }
 
 /// Two connected endpoints; every frame sent by either side is also recorded in `tap`.
-fn tapped_pair(tap: Option<Arc<Mutex<Vec<Vec<u8>>>>>) -> ((TSender, TReceiver), (TSender, TReceiver)) {
+fn tapped_pair(
+    tap: Option<Arc<Mutex<Vec<Vec<u8>>>>>,
+) -> ((TSender, TReceiver), (TSender, TReceiver)) {
     let (atx, brx) = mpsc::unbounded_channel();
     let (btx, arx) = mpsc::unbounded_channel();
-    ((TSender(atx, tap.clone()), TReceiver(arx)), (TSender(btx, tap), TReceiver(brx)))
+    (
+        (TSender(atx, tap.clone()), TReceiver(arx)),
+        (TSender(btx, tap), TReceiver(brx)),
+    )
 }
 
 fn pair() -> ((TSender, TReceiver), (TSender, TReceiver)) {
@@ -68,14 +79,27 @@ fn new_manager(n: u8) -> GroupManager {
 fn founder() -> Founder {
     let mgr = new_manager(1);
     let (config, entry) = mgr
-        .create_group_with_params(PW, "Studio Mac", DeviceKind::Mac, Hlc::new(1_000, 0), KdfParams::INSECURE_TEST)
+        .create_group_with_params(
+            PW,
+            "Studio Mac",
+            DeviceKind::Mac,
+            Hlc::new(1_000, 0),
+            KdfParams::INSECURE_TEST,
+        )
         .unwrap();
-    Founder { mgr, config, log: vec![entry] }
+    Founder {
+        mgr,
+        config,
+        log: vec![entry],
+    }
 }
 
 fn limiter() -> (Arc<ManualClock>, RateLimiter) {
     let clock = Arc::new(ManualClock::new());
-    (clock.clone(), RateLimiter::new(RateLimitConfig::default(), clock))
+    (
+        clock.clone(),
+        RateLimiter::new(RateLimitConfig::default(), clock),
+    )
 }
 
 fn addr() -> IpAddr {
@@ -89,7 +113,11 @@ async fn attempt(
     password: &str,
     rl: &RateLimiter,
     tap: Option<Arc<Mutex<Vec<Vec<u8>>>>>,
-) -> (Result<join::JoinOutcome>, Result<join::AdmitOutcome>, Vec<MemberEntry>) {
+) -> (
+    Result<join::JoinOutcome>,
+    Result<join::AdmitOutcome>,
+    Vec<MemberEntry>,
+) {
     let ((mut jtx, mut jrx), (mut atx, mut arx)) = tapped_pair(tap);
     let persisted = Mutex::new(Vec::new());
     let persist = |e: &MemberEntry| -> Result<()> {
@@ -108,7 +136,15 @@ async fn attempt(
     };
     let (j, a) = tokio::join!(
         async {
-            let r = join(&mut jtx, &mut jrx, password, joiner, "Wen's iPhone", DeviceKind::Iphone).await;
+            let r = join(
+                &mut jtx,
+                &mut jrx,
+                password,
+                joiner,
+                "Wen's iPhone",
+                DeviceKind::Iphone,
+            )
+            .await;
             drop(jtx);
             r
         },
@@ -144,16 +180,32 @@ async fn successful_join() {
     assert_eq!(adm.member.kind, DeviceKind::Iphone);
     // Both sides now agree on membership.
     let admitter_log = [f.log.clone(), vec![adm.new_entry.clone()]].concat();
-    assert_eq!(membership::members(&admitter_log), membership::members(&out.log));
-    assert_eq!(authenticate_member(&out.log, &phone.dh_pub()), Ok(phone.device()));
+    assert_eq!(
+        membership::members(&admitter_log),
+        membership::members(&out.log)
+    );
+    assert_eq!(
+        authenticate_member(&out.log, &phone.dh_pub()),
+        Ok(phone.device())
+    );
 
     // The joiner stores the configuration; discovery tags now match.
-    let jm = GroupManager::new(Arc::new(MemorySecretStore::new()), Arc::new(DeviceIdentity::generate(DeviceId([2; 16]))));
+    let jm = GroupManager::new(
+        Arc::new(MemorySecretStore::new()),
+        Arc::new(DeviceIdentity::generate(DeviceId([2; 16]))),
+    );
     jm.store_joined(&out.config, PW).unwrap();
-    assert_eq!(jm.discovery_tag(20_000).unwrap(), f.mgr.discovery_tag(20_000).unwrap());
+    assert_eq!(
+        jm.discovery_tag(20_000).unwrap(),
+        f.mgr.discovery_tag(20_000).unwrap()
+    );
 
     // A retried join (welcome lost) returns the same entry instead of a second one.
-    let f2 = Founder { mgr: f.mgr, config: f.config.clone(), log: admitter_log.clone() };
+    let f2 = Founder {
+        mgr: f.mgr,
+        config: f.config.clone(),
+        log: admitter_log.clone(),
+    };
     let (j2, a2, _) = attempt(&f2, &phone, PW, &rl, None).await;
     assert_eq!(a2.unwrap().new_entry, adm.new_entry);
     assert_eq!(j2.unwrap().log.len(), admitter_log.len());
@@ -183,12 +235,27 @@ async fn rate_limit_after_five_failures_and_expiry() {
     }
     // Even the right password is refused during the lockout.
     let (j, a, p) = attempt(&f, &phone, PW, &rl, None).await;
-    assert_eq!(j.unwrap_err(), CoreError::TooManyAttempts { retry_after_secs: 300 });
-    assert_eq!(a.unwrap_err(), CoreError::TooManyAttempts { retry_after_secs: 300 });
+    assert_eq!(
+        j.unwrap_err(),
+        CoreError::TooManyAttempts {
+            retry_after_secs: 300
+        }
+    );
+    assert_eq!(
+        a.unwrap_err(),
+        CoreError::TooManyAttempts {
+            retry_after_secs: 300
+        }
+    );
     assert!(p.is_empty());
     clock.advance(Duration::from_secs(120));
     let (j, _, _) = attempt(&f, &phone, PW, &rl, None).await;
-    assert_eq!(j.unwrap_err(), CoreError::TooManyAttempts { retry_after_secs: 180 });
+    assert_eq!(
+        j.unwrap_err(),
+        CoreError::TooManyAttempts {
+            retry_after_secs: 180
+        }
+    );
     clock.advance(Duration::from_secs(180));
     let (j, a, _) = attempt(&f, &phone, PW, &rl, None).await;
     j.unwrap();
@@ -248,19 +315,49 @@ async fn mitm_with_own_spake_fails_confirmation() {
         let challenge = m_arx.recv().await.unwrap().unwrap();
         th_j.add(&challenge);
         th_a.add(&challenge);
-        let AdmitterMsg::Challenge { group_id, epoch, salt, kdf, .. } = from_cbor(&challenge).unwrap() else { panic!() };
+        let AdmitterMsg::Challenge {
+            group_id,
+            epoch,
+            salt,
+            kdf,
+            ..
+        } = from_cbor(&challenge).unwrap()
+        else {
+            panic!()
+        };
         m_jtx.send(challenge).await.unwrap();
 
         let guess = derive_verifier("my best guess here", &salt, kdf).unwrap();
         let (id_j, id_a) = join::spake_ids(&group_id, epoch);
-        let JoinerMsg::Pake { msg: pake_j } = from_cbor(&m_jrx.recv().await.unwrap().unwrap()).unwrap() else { panic!() };
+        let JoinerMsg::Pake { msg: pake_j } =
+            from_cbor(&m_jrx.recv().await.unwrap().unwrap()).unwrap()
+        else {
+            panic!()
+        };
         // Towards the joiner we play the admitter; towards the admitter we play the joiner.
-        let (as_b, msg_b) = Spake2::<Ed25519Group>::start_b_with_rng(&Password::new(guess.as_slice()), &id_j, &id_a, OsRng);
-        let (as_a, msg_a) = Spake2::<Ed25519Group>::start_a_with_rng(&Password::new(guess.as_slice()), &id_j, &id_a, OsRng);
-        m_atx.send(to_cbor(&JoinerMsg::Pake { msg: msg_a.clone() }).unwrap()).await.unwrap();
+        let (as_b, msg_b) = Spake2::<Ed25519Group>::start_b_with_rng(
+            &Password::new(guess.as_slice()),
+            &id_j,
+            &id_a,
+            OsRng,
+        );
+        let (as_a, msg_a) = Spake2::<Ed25519Group>::start_a_with_rng(
+            &Password::new(guess.as_slice()),
+            &id_j,
+            &id_a,
+            OsRng,
+        );
+        m_atx
+            .send(to_cbor(&JoinerMsg::Pake { msg: msg_a.clone() }).unwrap())
+            .await
+            .unwrap();
         th_a.add(&msg_a);
 
-        let AdmitterMsg::Pake { msg: pake_adm, .. } = from_cbor(&m_arx.recv().await.unwrap().unwrap()).unwrap() else { panic!() };
+        let AdmitterMsg::Pake { msg: pake_adm, .. } =
+            from_cbor(&m_arx.recv().await.unwrap().unwrap()).unwrap()
+        else {
+            panic!()
+        };
         th_a.add(&pake_adm);
         let k_a = as_a.finish(&pake_adm).unwrap();
         let keys_a = join::derive_keys(&k_a, &th_a.hash()).unwrap();
@@ -271,12 +368,24 @@ async fn mitm_with_own_spake_fails_confirmation() {
         let th_jh = th_j.hash();
         let keys_b = join::derive_keys(&k_b, &th_jh).unwrap();
         let mac = join::confirm_mac(&keys_b.confirm_admitter, &th_jh);
-        m_jtx.send(to_cbor(&AdmitterMsg::Pake { msg: msg_b, mac }).unwrap()).await.unwrap();
+        m_jtx
+            .send(to_cbor(&AdmitterMsg::Pake { msg: msg_b, mac }).unwrap())
+            .await
+            .unwrap();
 
         // Best effort towards the admitter: a confirmation from the MITM's own key.
         let th_ah = th_a.hash();
         let mac = join::confirm_mac(&keys_a.confirm_joiner, &th_ah);
-        m_atx.send(to_cbor(&JoinerMsg::Confirm { mac, sealed: vec![0; 64] }).unwrap()).await.unwrap();
+        m_atx
+            .send(
+                to_cbor(&JoinerMsg::Confirm {
+                    mac,
+                    sealed: vec![0; 64],
+                })
+                .unwrap(),
+            )
+            .await
+            .unwrap();
         // Joiner's reaction.
         let from_joiner: JoinerMsg = from_cbor(&m_jrx.recv().await.unwrap().unwrap()).unwrap();
         assert!(matches!(from_joiner, JoinerMsg::Abort));
@@ -303,8 +412,17 @@ async fn removed_device_cannot_rejoin_after_password_change() {
     f.log.push(a.unwrap().new_entry);
 
     // Remove the phone, then change the password.
-    f.log.push(sign_entry(f.mgr.identity(), MemberOp::Remove { device: phone.device() }, Hlc::new(3_000, 0)));
-    let (cfg2, pw_entry) = f.mgr.change_password("a brand new password", Hlc::new(3_001, 0)).unwrap();
+    f.log.push(sign_entry(
+        f.mgr.identity(),
+        MemberOp::Remove {
+            device: phone.device(),
+        },
+        Hlc::new(3_000, 0),
+    ));
+    let (cfg2, pw_entry) = f
+        .mgr
+        .change_password("a brand new password", Hlc::new(3_001, 0))
+        .unwrap();
     f.log.push(pw_entry);
     f.config = cfg2;
     assert!(!membership::is_member(&f.log, &phone.device()));
@@ -318,7 +436,9 @@ async fn removed_device_cannot_rejoin_after_password_change() {
     assert!(p.is_empty());
     assert_ne!(joined.config.group_secret, f.config.group_secret);
     // Its old discovery tag no longer matches.
-    assert!(!f.config.tag_matches(&joined.config.discovery_tag(20_000), 20_000));
+    assert!(!f
+        .config
+        .tag_matches(&joined.config.discovery_tag(20_000), 20_000));
 
     let laptop = DeviceIdentity::generate(DeviceId([3; 16]));
     let (j, a, _) = attempt(&f, &laptop, "a brand new password", &rl, None).await;
@@ -334,7 +454,13 @@ async fn admitter_that_is_not_a_member_refuses() {
     let other = DeviceIdentity::generate(DeviceId([7; 16]));
     let g = sign_entry(
         &other,
-        MemberOp::Add { device: other.device(), name: "X".into(), kind: DeviceKind::Mac, sign_pub: other.sign_pub(), dh_pub: other.dh_pub() },
+        MemberOp::Add {
+            device: other.device(),
+            name: "X".into(),
+            kind: DeviceKind::Mac,
+            sign_pub: other.sign_pub(),
+            dh_pub: other.dh_pub(),
+        },
         Hlc::new(1, 0),
     );
     f.log = vec![g];
@@ -353,11 +479,22 @@ async fn handshake(
     pa: &[u8],
     pb: &[u8],
 ) -> (
-    Result<(crate::SecureSender<TSender>, crate::SecureReceiver<TReceiver>, lp_model::ids::Key32)>,
-    Result<(crate::SecureSender<TSender>, crate::SecureReceiver<TReceiver>, lp_model::ids::Key32)>,
+    Result<(
+        crate::SecureSender<TSender>,
+        crate::SecureReceiver<TReceiver>,
+        lp_model::ids::Key32,
+    )>,
+    Result<(
+        crate::SecureSender<TSender>,
+        crate::SecureReceiver<TReceiver>,
+        lp_model::ids::Key32,
+    )>,
 ) {
     let ((atx, arx), (btx, brx)) = pair();
-    tokio::join!(secure_initiate(atx, arx, a, pa), secure_respond(btx, brx, b, pb))
+    tokio::join!(
+        secure_initiate(atx, arx, a, pa),
+        secure_respond(btx, brx, b, pb)
+    )
 }
 
 #[tokio::test]
@@ -372,7 +509,13 @@ async fn noise_round_trip_fragmented_and_concurrent() {
     assert_eq!(b_peer, a.dh_pub());
 
     let big: Vec<u8> = (0..MAX_FRAME_BYTES).map(|i| (i % 251) as u8).collect();
-    let frames = vec![big.clone(), Vec::new(), vec![7u8; MAX_FRAGMENT], vec![8u8; MAX_FRAGMENT + 1], b"hello".to_vec()];
+    let frames = vec![
+        big.clone(),
+        Vec::new(),
+        vec![7u8; MAX_FRAGMENT],
+        vec![8u8; MAX_FRAGMENT + 1],
+        b"hello".to_vec(),
+    ];
 
     // Each side sends and receives at the same time from separate tasks.
     let fa = frames.clone();
@@ -413,7 +556,10 @@ async fn noise_round_trip_fragmented_and_concurrent() {
 
     // Oversize frames are refused by the sender.
     let too_big = vec![0u8; MAX_FRAME_BYTES + 1];
-    assert!(matches!(a_tx.send(too_big).await, Err(CoreError::Invalid(_))));
+    assert!(matches!(
+        a_tx.send(too_big).await,
+        Err(CoreError::Invalid(_))
+    ));
     // Clean close.
     drop(a_tx);
     assert_eq!(b_rx.recv().await.unwrap(), None);
@@ -445,7 +591,10 @@ async fn noise_ciphertext_hides_plaintext_and_rejects_tampering() {
             }
         }
     });
-    let (ra, rb) = tokio::join!(secure_initiate(atx, arx, &a, &p), secure_respond(btx, TReceiver(inj_rx), &b, &p));
+    let (ra, rb) = tokio::join!(
+        secure_initiate(atx, arx, &a, &p),
+        secure_respond(btx, TReceiver(inj_rx), &b, &p)
+    );
     let (mut a_tx, _a_rx, _) = ra.unwrap();
     let (_b_tx, mut b_rx, _) = rb.unwrap();
     a_tx.send(b"secret clipboard text".to_vec()).await.unwrap();
@@ -463,7 +612,13 @@ async fn noise_ciphertext_hides_plaintext_and_rejects_tampering() {
 async fn handshake_fails_across_groups() {
     let a = DeviceIdentity::generate(DeviceId([1; 16]));
     let b = DeviceIdentity::generate(DeviceId([2; 16]));
-    let (ra, rb) = handshake(&a, &b, &session_prologue(&[1; 16]), &session_prologue(&[2; 16])).await;
+    let (ra, rb) = handshake(
+        &a,
+        &b,
+        &session_prologue(&[1; 16]),
+        &session_prologue(&[2; 16]),
+    )
+    .await;
     assert!(matches!(ra, Err(CoreError::Crypto(_))));
     assert!(rb.is_err());
 }
@@ -477,8 +632,14 @@ async fn non_member_static_key_is_refused() {
     let (ra, rb) = handshake(&stranger, f.mgr.identity(), &p, &p).await;
     let (_, _, peer_of_founder) = ra.unwrap();
     let (_, _, peer_of_stranger) = rb.unwrap();
-    assert_eq!(authenticate_member(&f.log, &peer_of_stranger), Err(CoreError::NotMember));
-    assert_eq!(authenticate_member(&f.log, &peer_of_founder), Ok(f.mgr.device()));
+    assert_eq!(
+        authenticate_member(&f.log, &peer_of_stranger),
+        Err(CoreError::NotMember)
+    );
+    assert_eq!(
+        authenticate_member(&f.log, &peer_of_founder),
+        Ok(f.mgr.device())
+    );
 }
 
 // TC18 / TC26 end-to-end: a removal reaches a member that syncs with the remover, after
@@ -496,17 +657,36 @@ async fn removal_propagates_through_accept_members() {
     let mut laptop_log = j.unwrap().log;
     f.log.push(a.unwrap().new_entry);
 
-    let rm = sign_entry(f.mgr.identity(), MemberOp::Remove { device: phone.device() }, Hlc::new(5_000, 0));
+    let rm = sign_entry(
+        f.mgr.identity(),
+        MemberOp::Remove {
+            device: phone.device(),
+        },
+        Hlc::new(5_000, 0),
+    );
     f.log.push(rm.clone());
     // The laptop receives the founder's whole log during its next session.
     let new = f.mgr_accept(&laptop_log, &f.log);
     assert_eq!(new, vec![rm]);
     laptop_log.extend(new);
-    assert_eq!(authenticate_member(&laptop_log, &phone.dh_pub()), Err(CoreError::NotMember));
-    assert_eq!(authenticate_member(&laptop_log, &laptop.dh_pub()), Ok(laptop.device()));
+    assert_eq!(
+        authenticate_member(&laptop_log, &phone.dh_pub()),
+        Err(CoreError::NotMember)
+    );
+    assert_eq!(
+        authenticate_member(&laptop_log, &laptop.dh_pub()),
+        Ok(laptop.device())
+    );
 
     // The removed phone's later entry is rejected by the laptop.
-    let late = sign_entry(&phone, MemberOp::Rename { device: phone.device(), name: "x".into() }, Hlc::new(6_000, 0));
+    let late = sign_entry(
+        &phone,
+        MemberOp::Rename {
+            device: phone.device(),
+            name: "x".into(),
+        },
+        Hlc::new(6_000, 0),
+    );
     assert!(f.mgr_accept(&laptop_log, &[late]).is_empty());
 }
 

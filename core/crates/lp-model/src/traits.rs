@@ -41,7 +41,8 @@ pub struct MergeBase<'a> {
 }
 
 /// Merge function for [`SyncStore::merge_put`]: `Ok(None)` = write nothing.
-pub type MergeFn<'f> = dyn FnMut(&MergeBase<'_>) -> Result<Option<(SyncRecord, Vec<ConflictCopy>)>> + 'f;
+pub type MergeFn<'f> =
+    dyn FnMut(&MergeBase<'_>) -> Result<Option<(SyncRecord, Vec<ConflictCopy>)>> + 'f;
 
 /// Storage operations the sync engine needs. Implemented by `lp-store`, and by an
 /// in-memory store in `lp-sync` tests. All methods are synchronous and thread-safe;
@@ -70,10 +71,14 @@ pub trait SyncStore: Send + Sync + 'static {
         let (kind, id) = (record.kind(), record.id());
         let mut slot = Some((record, conflicts));
         self.merge_put(kind, &id, &mut |base: &MergeBase<'_>| {
-            let (record, conflicts) = slot.take().ok_or_else(|| CoreError::Invalid("merge called twice".into()))?;
+            let (record, conflicts) = slot
+                .take()
+                .ok_or_else(|| CoreError::Invalid("merge called twice".into()))?;
             if let Some(local) = base.local {
                 if !record.vv().dominates(local.vv()) {
-                    return Err(CoreError::Invalid("stale merge: record changed locally; merge again".into()));
+                    return Err(CoreError::Invalid(
+                        "stale merge: record changed locally; merge again".into(),
+                    ));
                 }
             }
             Ok(Some((record, conflicts)))
@@ -102,9 +107,13 @@ pub trait SyncStore: Send + Sync + 'static {
 pub enum AssetPresence {
     Missing,
     /// Some bytes of an incomplete download are on disk.
-    Partial { have: u64 },
+    Partial {
+        have: u64,
+    },
     /// Complete and verified.
-    Full { size: u64 },
+    Full {
+        size: u64,
+    },
 }
 
 /// An asset this device wants to download now.
@@ -141,7 +150,11 @@ pub trait AssetStore: Send + Sync + 'static {
 pub trait GroupAuthority: Send + Sync + 'static {
     /// Verify `incoming` entries against `local_log` (signatures, authorship rules) and return
     /// the valid entries that are not yet in `local_log`, in an order that can be appended.
-    fn accept_members(&self, local_log: &[MemberEntry], incoming: &[MemberEntry]) -> Vec<MemberEntry>;
+    fn accept_members(
+        &self,
+        local_log: &[MemberEntry],
+        incoming: &[MemberEntry],
+    ) -> Vec<MemberEntry>;
     /// Whether `device` is a current (not removed) member according to `log`.
     fn is_member(&self, log: &[MemberEntry], device: &DeviceId) -> bool;
     /// Opaque group configuration (password verifier, salt, epoch, group secret) to give to an
@@ -196,7 +209,10 @@ pub mod memory {
         struct Y(bool);
         impl Future for Y {
             type Output = ();
-            fn poll(mut self: std::pin::Pin<&mut Self>, cx: &mut std::task::Context<'_>) -> std::task::Poll<()> {
+            fn poll(
+                mut self: std::pin::Pin<&mut Self>,
+                cx: &mut std::task::Context<'_>,
+            ) -> std::task::Poll<()> {
                 if self.0 {
                     std::task::Poll::Ready(())
                 } else {

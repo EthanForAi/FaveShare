@@ -33,7 +33,10 @@ pub(crate) struct Hub {
 
 impl Hub {
     pub fn new(user: Arc<dyn EventSink>) -> Arc<Hub> {
-        Arc::new(Hub { user, sessions: Mutex::new(HashMap::new()) })
+        Arc::new(Hub {
+            user,
+            sessions: Mutex::new(HashMap::new()),
+        })
     }
 
     pub fn register(&self, conn: u64, w: SessionWakers) {
@@ -94,7 +97,10 @@ pub(crate) struct SessionSink {
 
 impl SessionSink {
     pub fn new(hub: Arc<Hub>) -> Arc<Self> {
-        Arc::new(SessionSink { hub, inflight: Mutex::new(BTreeSet::new()) })
+        Arc::new(SessionSink {
+            hub,
+            inflight: Mutex::new(BTreeSet::new()),
+        })
     }
 
     pub fn inflight(&self) -> usize {
@@ -103,7 +109,9 @@ impl SessionSink {
 
     /// The session ended: every download still in progress is paused.
     pub fn finish(&self, reason: PauseReason) {
-        let left: Vec<AssetHash> = std::mem::take(&mut *lock(&self.inflight)).into_iter().collect();
+        let left: Vec<AssetHash> = std::mem::take(&mut *lock(&self.inflight))
+            .into_iter()
+            .collect();
         for hash in left {
             self.hub.emit(CoreEvent::TransferPaused { hash, reason });
         }
@@ -113,7 +121,12 @@ impl SessionSink {
 impl EventSink for SessionSink {
     fn emit(&self, event: CoreEvent) {
         match &event {
-            CoreEvent::TransferProgress { hash, done, total, incoming: true } => {
+            CoreEvent::TransferProgress {
+                hash,
+                done,
+                total,
+                incoming: true,
+            } => {
                 let mut g = lock(&self.inflight);
                 if done < total {
                     g.insert(*hash);
@@ -121,7 +134,12 @@ impl EventSink for SessionSink {
                     g.remove(hash);
                 }
             }
-            CoreEvent::TransferFinished { hash, incoming: true, .. } | CoreEvent::TransferPaused { hash, .. } => {
+            CoreEvent::TransferFinished {
+                hash,
+                incoming: true,
+                ..
+            }
+            | CoreEvent::TransferPaused { hash, .. } => {
                 lock(&self.inflight).remove(hash);
             }
             _ => {}

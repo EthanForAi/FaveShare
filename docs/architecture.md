@@ -601,3 +601,6 @@ Recorded when the core crates were joined into `lp-node`; details in `docs/agent
 | Discovery TXT | Keys `v`, `k`, `n`, `c`, `g`, matching the apps. `n` is the generic kind name. Static peers, including the member a device joined through, are remembered. |
 | Phone background | New connections stop at once. Running sessions finish in-flight work (`wind_down`) and are closed after a grace period (25 s by default). |
 | Deferred to v2 | `MemberEntry.prev` (causal links in the membership log, protocol.md O1/O2). It needs new signing bytes and the external review. |
+| Secrets that outlive the library (release QA) | iOS keeps Keychain items when the app is deleted. At start, a group configuration with an empty membership log is treated as left over from an earlier install and forgotten, so a reinstalled app can join or create a group again. The device identity is already re-made when its device id doesn't match the database. |
+| Default titles (release QA) | A text favorite saved without a title gets the first non-empty line, at most 40 characters, cut at a word boundary (hard cut for text without spaces) with "…". |
+| Member status codes (release QA) | `DeviceInfo.statusCode` (`MemberStatusCode`) carries the member line as a code; the apps word and localize it. The English `status` text remains as a fallback. |

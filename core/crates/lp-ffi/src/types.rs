@@ -5,7 +5,8 @@
 
 use crate::error::FfiError;
 use lp_model::{
-    AssetHash, ConflictCopy, ConflictField, ConflictValue, DeviceId, DeviceKind, FavoriteKind, Hlc, RecordId,
+    AssetHash, ConflictCopy, ConflictField, ConflictValue, DeviceId, DeviceKind, FavoriteKind, Hlc,
+    RecordId,
 };
 use lp_node as node;
 use lp_store as store;
@@ -15,7 +16,9 @@ use std::path::Path;
 // ------------------------------------------------------------------ ids and times
 
 pub(crate) fn rid(s: &str) -> Result<RecordId, FfiError> {
-    RecordId::from_hex(s.trim()).ok_or_else(|| FfiError::NotFound { what: format!("id {s}") })
+    RecordId::from_hex(s.trim()).ok_or_else(|| FfiError::NotFound {
+        what: format!("id {s}"),
+    })
 }
 
 pub(crate) fn rids(v: &[String]) -> Result<Vec<RecordId>, FfiError> {
@@ -23,11 +26,16 @@ pub(crate) fn rids(v: &[String]) -> Result<Vec<RecordId>, FfiError> {
 }
 
 pub(crate) fn opt_rid(s: &Option<String>) -> Result<Option<RecordId>, FfiError> {
-    s.as_deref().filter(|s| !s.trim().is_empty()).map(rid).transpose()
+    s.as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(rid)
+        .transpose()
 }
 
 pub(crate) fn did(s: &str) -> Result<DeviceId, FfiError> {
-    DeviceId::from_hex(s.trim()).ok_or_else(|| FfiError::NotFound { what: format!("device {s}") })
+    DeviceId::from_hex(s.trim()).ok_or_else(|| FfiError::NotFound {
+        what: format!("device {s}"),
+    })
 }
 
 pub(crate) fn ms(h: Hlc) -> i64 {
@@ -341,7 +349,11 @@ pub struct FfiFavoriteSummary {
     pub updated_ms: i64,
 }
 
-pub(crate) fn summary(s: store::FavoriteSummary, delivery: node::DeliveryState, me: DeviceId) -> FfiFavoriteSummary {
+pub(crate) fn summary(
+    s: store::FavoriteSummary,
+    delivery: node::DeliveryState,
+    me: DeviceId,
+) -> FfiFavoriteSummary {
     FfiFavoriteSummary {
         id: s.id.to_hex(),
         kind: s.kind.into(),
@@ -634,14 +646,28 @@ impl From<store::HistoryClip> for FfiHistoryClip {
 /// What the clipboard monitor captured.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiClipInput {
-    Text { text: String },
-    Link { text: String },
-    Code { text: String },
+    Text {
+        text: String,
+    },
+    Link {
+        text: String,
+    },
+    Code {
+        text: String,
+    },
     /// Image bytes with no file behind them (screenshot); cached under the size cap.
-    Image { bytes: Vec<u8>, mime: String },
+    Image {
+        bytes: Vec<u8>,
+        mime: String,
+    },
     /// A file reference (0 bytes copied). `bookmark`: security-scoped bookmark data;
     /// `name_only`: only the name is recorded (Mac App Store build).
-    File { path: String, bookmark: Option<Vec<u8>>, name_only: bool, byte_size: Option<u64> },
+    File {
+        path: String,
+        bookmark: Option<Vec<u8>>,
+        name_only: bool,
+        byte_size: Option<u64>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -658,23 +684,42 @@ impl From<FfiNewClip> for store::NewClip {
             FfiClipInput::Link { text } => C::Link(text),
             FfiClipInput::Code { text } => C::Code(text),
             FfiClipInput::Image { bytes, mime } => C::Image { bytes, mime },
-            FfiClipInput::File { path, bookmark, name_only, byte_size } => {
-                C::File { path: path.into(), bookmark, name_only, byte_size }
-            }
+            FfiClipInput::File {
+                path,
+                bookmark,
+                name_only,
+                byte_size,
+            } => C::File {
+                path: path.into(),
+                bookmark,
+                name_only,
+                byte_size,
+            },
         };
-        store::NewClip { content, source_app: c.source_app.filter(|s| !s.is_empty()), copied_at_ms: None }
+        store::NewClip {
+            content,
+            source_app: c.source_app.filter(|s| !s.is_empty()),
+            copied_at_ms: None,
+        }
     }
 }
 
 /// A clip's content, for copying it again.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiClipContent {
-    Text { text: String },
+    Text {
+        text: String,
+    },
     /// A cached copy owned by the core (pathless image).
-    File { path: String },
+    File {
+        path: String,
+    },
     /// The original file. When `bookmark` is set the app resolves it (security scope) and
     /// uses `path` only as a fallback.
-    Reference { path: String, bookmark: Option<Vec<u8>> },
+    Reference {
+        path: String,
+        bookmark: Option<Vec<u8>>,
+    },
     /// Gone: source moved, cache expired, or name-only.
     Unavailable,
 }
@@ -689,7 +734,10 @@ pub(crate) fn clip_content(c: store::HistoryClip) -> FfiClipContent {
             None => FfiClipContent::Unavailable,
         },
         store::StoredAs::Reference if !c.source_missing => match c.file_path {
-            Some(p) => FfiClipContent::Reference { path: path_str(&p), bookmark: c.bookmark },
+            Some(p) => FfiClipContent::Reference {
+                path: path_str(&p),
+                bookmark: c.bookmark,
+            },
             None => FfiClipContent::Unavailable,
         },
         _ => FfiClipContent::Unavailable,
@@ -948,7 +996,9 @@ pub(crate) fn endpoint(host: &str, port: u16) -> String {
 
 #[allow(dead_code)]
 pub(crate) fn hash(s: &str) -> Result<AssetHash, FfiError> {
-    AssetHash::from_hex(s.trim()).ok_or_else(|| FfiError::NotFound { what: format!("hash {s}") })
+    AssetHash::from_hex(s.trim()).ok_or_else(|| FfiError::NotFound {
+        what: format!("hash {s}"),
+    })
 }
 
 #[cfg(test)]
@@ -975,15 +1025,36 @@ mod tests {
 
     #[test]
     fn enums_round_trip() {
-        for k in [FavoriteKind::Text, FavoriteKind::Link, FavoriteKind::Image, FavoriteKind::Video, FavoriteKind::File, FavoriteKind::Code] {
+        for k in [
+            FavoriteKind::Text,
+            FavoriteKind::Link,
+            FavoriteKind::Image,
+            FavoriteKind::Video,
+            FavoriteKind::File,
+            FavoriteKind::Code,
+        ] {
             assert_eq!(FavoriteKind::from(FfiFavoriteKind::from(k)), k);
         }
-        for k in [DeviceKind::Mac, DeviceKind::Iphone, DeviceKind::Ipad, DeviceKind::Windows, DeviceKind::Android, DeviceKind::Other] {
+        for k in [
+            DeviceKind::Mac,
+            DeviceKind::Iphone,
+            DeviceKind::Ipad,
+            DeviceKind::Windows,
+            DeviceKind::Android,
+            DeviceKind::Other,
+        ] {
             assert_eq!(DeviceKind::from(FfiDeviceKind::from(k)), k);
         }
-        let s = store::Settings { excluded_apps: vec!["com.x".into()], phone_auto_download_mb: -1, ..Default::default() };
+        let s = store::Settings {
+            excluded_apps: vec!["com.x".into()],
+            phone_auto_download_mb: -1,
+            ..Default::default()
+        };
         assert_eq!(store::Settings::from(FfiSettings::from(s.clone())), s);
-        assert_eq!(FfiLocalState::from(store::LocalState::Downloading { have: 3 }), FfiLocalState::Downloading { have: 3 });
+        assert_eq!(
+            FfiLocalState::from(store::LocalState::Downloading { have: 3 }),
+            FfiLocalState::Downloading { have: 3 }
+        );
     }
 
     #[test]
@@ -1006,16 +1077,34 @@ mod tests {
         };
         assert_eq!(
             clip_content(base.clone()),
-            FfiClipContent::Reference { path: "/tmp/a.pdf".into(), bookmark: Some(vec![1, 2]) }
+            FfiClipContent::Reference {
+                path: "/tmp/a.pdf".into(),
+                bookmark: Some(vec![1, 2])
+            }
         );
-        assert_eq!(clip_content(store::HistoryClip { source_missing: true, ..base.clone() }), FfiClipContent::Unavailable);
         assert_eq!(
-            clip_content(store::HistoryClip { stored_as: store::StoredAs::NameOnly, ..base.clone() }),
+            clip_content(store::HistoryClip {
+                source_missing: true,
+                ..base.clone()
+            }),
             FfiClipContent::Unavailable
         );
         assert_eq!(
-            clip_content(store::HistoryClip { kind: FavoriteKind::Link, text: "https://x".into(), ..base }),
-            FfiClipContent::Text { text: "https://x".into() }
+            clip_content(store::HistoryClip {
+                stored_as: store::StoredAs::NameOnly,
+                ..base.clone()
+            }),
+            FfiClipContent::Unavailable
+        );
+        assert_eq!(
+            clip_content(store::HistoryClip {
+                kind: FavoriteKind::Link,
+                text: "https://x".into(),
+                ..base
+            }),
+            FfiClipContent::Text {
+                text: "https://x".into()
+            }
         );
     }
 }

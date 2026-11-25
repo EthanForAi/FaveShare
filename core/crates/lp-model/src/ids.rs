@@ -34,19 +34,23 @@ macro_rules! byte_id {
 
 byte_id!(
     /// A device, chosen at random at first launch.
-    DeviceId, 16
+    DeviceId,
+    16
 );
 byte_id!(
     /// A favorite, collection, member entry or conflict. UUIDv7, so it sorts by creation time.
-    RecordId, 16
+    RecordId,
+    16
 );
 byte_id!(
     /// SHA-256 of a file's bytes. Files are stored and transferred by this hash.
-    AssetHash, 32
+    AssetHash,
+    32
 );
 byte_id!(
     /// A 32-byte public key.
-    Key32, 32
+    Key32,
+    32
 );
 
 impl DeviceId {

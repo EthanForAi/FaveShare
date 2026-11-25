@@ -17,7 +17,12 @@ pub enum CoreError {
     #[error("too many attempts; retry after {retry_after_secs} s")]
     TooManyAttempts { retry_after_secs: u64 },
     #[error("peer speaks protocol {peer_min}..={peer_max}, we speak {ours_min}..={ours_max}")]
-    VersionMismatch { peer_min: u32, peer_max: u32, ours_min: u32, ours_max: u32 },
+    VersionMismatch {
+        peer_min: u32,
+        peer_max: u32,
+        ours_min: u32,
+        ours_max: u32,
+    },
     #[error("device is not a member of this group")]
     NotMember,
     #[error("no sync group on this device")]

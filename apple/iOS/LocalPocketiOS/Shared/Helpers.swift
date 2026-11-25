@@ -55,6 +55,23 @@ enum Fmt {
         return f.localizedString(for: d, relativeTo: Date())
     }
 
+    /// Localized member line (Devices) from `DeviceInfo.statusCode`; the core's English text only
+    /// when no code is known.
+    static func memberLine(_ m: DeviceInfo) -> String {
+        switch m.statusCode {
+        case .upToDate?: return m.online ? String(localized: "Nearby · up to date") : String(localized: "Up to date")
+        case .sending?:
+            return m.pendingChanges > 0 ? String(localized: "Nearby · sending \(m.pendingChanges) changes") : String(localized: "Nearby · sending…")
+        case .waitingForNetwork?: return String(localized: "Off Wi-Fi · catches up when it is back")
+        case .paused?: return String(localized: "Sync paused")
+        case .offline?: return String(localized: "Not nearby · catches up when it is back")
+        case .updateRequired?: return String(localized: "Needs a LocalPocket update")
+        case .receiving?: return String(localized: "Receiving…")
+        case .connected?: return String(localized: "Nearby")
+        case .thisDevice?, nil: return m.status
+        }
+    }
+
     static func day(_ d: Date) -> String {
         if Calendar.current.isDateInToday(d) { return String(localized: "Today") + " " + d.formatted(date: .omitted, time: .shortened) }
         return d.formatted(date: .abbreviated, time: .omitted)

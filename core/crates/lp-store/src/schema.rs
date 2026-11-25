@@ -9,7 +9,8 @@ use rusqlite::Connection;
 
 /// `library.sqlite`. Synced records are stored as CBOR (`rec`) plus denormalized query columns;
 /// tables after the `-- local only` marker never leave the device.
-pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[r#"
+pub(crate) const LIBRARY_MIGRATIONS: &[&str] = &[
+    r#"
 CREATE TABLE meta(key TEXT PRIMARY KEY, value) WITHOUT ROWID;
 
 CREATE TABLE favorite(
@@ -92,12 +93,13 @@ CREATE TABLE asset_local(
 );
 CREATE TABLE setting(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 "#,
-// 2: thumbnail size (AssetRef.thumb_size) and ids of collected tombstones (TC16/TC43).
-r#"
+    // 2: thumbnail size (AssetRef.thumb_size) and ids of collected tombstones (TC16/TC43).
+    r#"
 ALTER TABLE favorite ADD COLUMN thumb_size INTEGER;
 -- local only: favorites whose tombstone was removed for good; never resurrect them.
 CREATE TABLE collected(id BLOB PRIMARY KEY) WITHOUT ROWID;
-"#];
+"#,
+];
 
 /// `history.sqlite`. Never synced, never opened by sync code.
 pub(crate) const HISTORY_MIGRATIONS: &[&str] = &[r#"
@@ -126,8 +128,15 @@ CREATE INDEX clip_time ON clip(copied_at);
 
 /// Apply pending migrations.
 pub(crate) fn migrate(conn: &mut Connection, migrations: &[&str]) -> Result<()> {
-    conn.execute_batch("CREATE TABLE IF NOT EXISTS schema_version(version INTEGER NOT NULL)").db()?;
-    let current: i64 = conn.query_row("SELECT COALESCE(MAX(version), 0) FROM schema_version", [], |r| r.get(0)).db()?;
+    conn.execute_batch("CREATE TABLE IF NOT EXISTS schema_version(version INTEGER NOT NULL)")
+        .db()?;
+    let current: i64 = conn
+        .query_row(
+            "SELECT COALESCE(MAX(version), 0) FROM schema_version",
+            [],
+            |r| r.get(0),
+        )
+        .db()?;
     if current as usize > migrations.len() {
         return Err(CoreError::Invalid(format!(
             "database schema {current} is newer than this build ({})",
@@ -137,7 +146,11 @@ pub(crate) fn migrate(conn: &mut Connection, migrations: &[&str]) -> Result<()> 
     for (i, sql) in migrations.iter().enumerate().skip(current as usize) {
         let tx = conn.transaction().db()?;
         tx.execute_batch(sql).db()?;
-        tx.execute("INSERT INTO schema_version(version) VALUES (?1)", [(i + 1) as i64]).db()?;
+        tx.execute(
+            "INSERT INTO schema_version(version) VALUES (?1)",
+            [(i + 1) as i64],
+        )
+        .db()?;
         tx.commit().db()?;
     }
     Ok(())
@@ -147,7 +160,12 @@ pub(crate) fn migrate(conn: &mut Connection, migrations: &[&str]) -> Result<()> 
 pub(crate) fn open_conn(path: &std::path::Path) -> Result<Connection> {
     let conn = Connection::open(path).db()?;
     conn.busy_timeout(std::time::Duration::from_secs(10)).db()?;
-    let _mode: String = conn.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0)).db()?;
-    conn.execute_batch("PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=OFF; PRAGMA temp_store=MEMORY;").db()?;
+    let _mode: String = conn
+        .query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))
+        .db()?;
+    conn.execute_batch(
+        "PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=OFF; PRAGMA temp_store=MEMORY;",
+    )
+    .db()?;
     Ok(conn)
 }

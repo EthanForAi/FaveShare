@@ -30,7 +30,10 @@ impl Endpoint {
 
     /// The literal socket address if `host` is an IP literal without a scope id.
     pub fn socket_addr(&self) -> Option<SocketAddr> {
-        self.host.parse::<IpAddr>().ok().map(|ip| SocketAddr::new(ip, self.port))
+        self.host
+            .parse::<IpAddr>()
+            .ok()
+            .map(|ip| SocketAddr::new(ip, self.port))
     }
 
     /// Resolves the endpoint to socket addresses (DNS / mDNS through the OS resolver).
@@ -56,15 +59,22 @@ fn validate_host(host: &str) -> Result<()> {
     if host.len() > MAX_HOST_LEN {
         return Err(CoreError::Invalid("host name too long".into()));
     }
-    if host.chars().any(|c| c.is_whitespace() || c.is_control() || matches!(c, '/' | '[' | ']' | '@')) {
-        return Err(CoreError::Invalid("host contains invalid characters".into()));
+    if host
+        .chars()
+        .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '/' | '[' | ']' | '@'))
+    {
+        return Err(CoreError::Invalid(
+            "host contains invalid characters".into(),
+        ));
     }
     Ok(())
 }
 
 fn parse_port(s: &str) -> Result<u16> {
     match s.parse::<u16>() {
-        Ok(0) | Err(_) => Err(CoreError::Invalid("port must be a number from 1 to 65535".into())),
+        Ok(0) | Err(_) => Err(CoreError::Invalid(
+            "port must be a number from 1 to 65535".into(),
+        )),
         Ok(p) => Ok(p),
     }
 }
@@ -91,7 +101,9 @@ impl FromStr for Endpoint {
             .rsplit_once(':')
             .ok_or_else(|| CoreError::Invalid("expected host:port".into()))?;
         if host.contains(':') {
-            return Err(CoreError::Invalid("IPv6 addresses must be written as [addr]:port".into()));
+            return Err(CoreError::Invalid(
+                "IPv6 addresses must be written as [addr]:port".into(),
+            ));
         }
         Endpoint::new(host, parse_port(port)?)
     }
@@ -109,7 +121,10 @@ impl fmt::Display for Endpoint {
 
 impl From<SocketAddr> for Endpoint {
     fn from(a: SocketAddr) -> Self {
-        Self { host: a.ip().to_string(), port: a.port() }
+        Self {
+            host: a.ip().to_string(),
+            port: a.port(),
+        }
     }
 }
 
@@ -120,7 +135,13 @@ mod tests {
     #[test]
     fn parses_common_forms() {
         let e: Endpoint = "192.168.1.20:52011".parse().unwrap();
-        assert_eq!(e, Endpoint { host: "192.168.1.20".into(), port: 52011 });
+        assert_eq!(
+            e,
+            Endpoint {
+                host: "192.168.1.20".into(),
+                port: 52011
+            }
+        );
         assert_eq!(e.socket_addr(), Some("192.168.1.20:52011".parse().unwrap()));
 
         let e: Endpoint = "Wens-Mac.local:7000".parse().unwrap();
@@ -138,10 +159,26 @@ mod tests {
 
     #[test]
     fn rejects_bad_input() {
-        for bad in ["", "host", "host:", "host:0", "host:65536", "host:x", ":80", "::1:80", "[::1]", "[::1]80",
-            "[nope]:80", "a b:80", "a/b:80", "user@host:80"]
-        {
-            assert!(bad.parse::<Endpoint>().is_err(), "{bad:?} should be rejected");
+        for bad in [
+            "",
+            "host",
+            "host:",
+            "host:0",
+            "host:65536",
+            "host:x",
+            ":80",
+            "::1:80",
+            "[::1]",
+            "[::1]80",
+            "[nope]:80",
+            "a b:80",
+            "a/b:80",
+            "user@host:80",
+        ] {
+            assert!(
+                bad.parse::<Endpoint>().is_err(),
+                "{bad:?} should be rejected"
+            );
         }
         assert!(Endpoint::new("x".repeat(254), 1).is_err());
     }
@@ -158,7 +195,10 @@ mod tests {
     #[tokio::test]
     async fn resolves_literals_and_localhost() {
         let e: Endpoint = "127.0.0.1:9".parse().unwrap();
-        assert_eq!(e.resolve().await.unwrap(), vec!["127.0.0.1:9".parse::<SocketAddr>().unwrap()]);
+        assert_eq!(
+            e.resolve().await.unwrap(),
+            vec!["127.0.0.1:9".parse::<SocketAddr>().unwrap()]
+        );
         let e: Endpoint = "localhost:9".parse().unwrap();
         let addrs = e.resolve().await.unwrap();
         assert!(addrs.iter().all(|a| a.ip().is_loopback() && a.port() == 9));

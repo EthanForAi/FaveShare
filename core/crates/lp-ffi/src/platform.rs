@@ -30,7 +30,9 @@ fn to_core(e: FfiError) -> CoreError {
     match e {
         FfiError::NotFound { what } => CoreError::NotFound(what),
         FfiError::Invalid { detail } => CoreError::Invalid(detail),
-        FfiError::Io { detail } | FfiError::Internal { detail } => CoreError::Io(format!("keychain: {detail}")),
+        FfiError::Io { detail } | FfiError::Internal { detail } => {
+            CoreError::Io(format!("keychain: {detail}"))
+        }
         other => CoreError::Io(format!("keychain: {other}")),
     }
 }
@@ -42,7 +44,9 @@ impl lp_node::SecretStore for SecretsAdapter {
     }
     fn set(&self, name: &str, value: &[u8]) -> Result<()> {
         lp_crypto::secret_store::validate_name(name)?;
-        self.0.set(name.to_string(), value.to_vec()).map_err(to_core)
+        self.0
+            .set(name.to_string(), value.to_vec())
+            .map_err(to_core)
     }
     fn delete(&self, name: &str) -> Result<()> {
         lp_crypto::secret_store::validate_name(name)?;

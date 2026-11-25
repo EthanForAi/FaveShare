@@ -23,7 +23,11 @@ pub struct DialerConfig {
 
 impl Default for DialerConfig {
     fn default() -> Self {
-        Self { connect_timeout: Duration::from_secs(5), backoff: Backoff::default(), socket: SocketOptions::default() }
+        Self {
+            connect_timeout: Duration::from_secs(5),
+            backoff: Backoff::default(),
+            socket: SocketOptions::default(),
+        }
     }
 }
 
@@ -54,13 +58,32 @@ pub struct PeerDialer {
 
 impl PeerDialer {
     /// Starts dialing `endpoints` (may be empty; see [`set_endpoints`](Self::set_endpoints)).
-    pub fn spawn(endpoints: Vec<Endpoint>, gate: NetworkGate, cfg: DialerConfig) -> (Self, mpsc::Receiver<Connection>) {
+    pub fn spawn(
+        endpoints: Vec<Endpoint>,
+        gate: NetworkGate,
+        cfg: DialerConfig,
+    ) -> (Self, mpsc::Receiver<Connection>) {
         let (ep_tx, ep_rx) = watch::channel(endpoints);
         let (status_tx, status_rx) = watch::channel(DialerStatus::Idle);
         let (conn_tx, conn_rx) = mpsc::channel(1);
         let lost = Arc::new(Notify::new());
-        let task = tokio::spawn(run_dialer(ep_rx, gate, cfg, lost.clone(), status_tx, conn_tx));
-        (Self { endpoints: ep_tx, lost, status: status_rx, task }, conn_rx)
+        let task = tokio::spawn(run_dialer(
+            ep_rx,
+            gate,
+            cfg,
+            lost.clone(),
+            status_tx,
+            conn_tx,
+        ));
+        (
+            Self {
+                endpoints: ep_tx,
+                lost,
+                status: status_rx,
+                task,
+            },
+            conn_rx,
+        )
     }
 
     /// Replaces the endpoints (e.g. new Bonjour results). Resets the back-off.
@@ -122,7 +145,9 @@ async fn run_dialer(
             }
         };
 
-        status.send_replace(DialerStatus::Dialing { attempt: backoff.attempt() });
+        status.send_replace(DialerStatus::Dialing {
+            attempt: backoff.attempt(),
+        });
         let mut connected = None;
         let mut interrupted = false;
         for ep in &endpoints {
@@ -154,7 +179,10 @@ async fn run_dialer(
 
         let attempt = backoff.attempt();
         let delay = backoff.next_delay();
-        status.send_replace(DialerStatus::BackingOff { attempt: attempt + 1, delay });
+        status.send_replace(DialerStatus::BackingOff {
+            attempt: attempt + 1,
+            delay,
+        });
         tokio::select! {
             _ = tokio::time::sleep(delay) => {}
             r = gate_rx.changed() => if r.is_err() { return },

@@ -30,14 +30,21 @@ impl DownloadClaims {
     pub fn try_claim(&self, hash: AssetHash) -> Option<Claim> {
         let mut held = self.inner.held.lock().unwrap_or_else(|p| p.into_inner());
         if held.insert(hash) {
-            Some(Claim { claims: self.clone(), hash })
+            Some(Claim {
+                claims: self.clone(),
+                hash,
+            })
         } else {
             None
         }
     }
 
     pub fn is_claimed(&self, hash: &AssetHash) -> bool {
-        self.inner.held.lock().unwrap_or_else(|p| p.into_inner()).contains(hash)
+        self.inner
+            .held
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .contains(hash)
     }
 
     /// Increases every time a claim is released.
@@ -60,7 +67,11 @@ pub struct Claim {
 impl Drop for Claim {
     fn drop(&mut self) {
         let inner = &self.claims.inner;
-        inner.held.lock().unwrap_or_else(|p| p.into_inner()).remove(&self.hash);
+        inner
+            .held
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(&self.hash);
         inner.generation.fetch_add(1, Ordering::SeqCst);
         inner.released.notify_waiters();
     }

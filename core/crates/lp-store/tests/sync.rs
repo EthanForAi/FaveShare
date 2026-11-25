@@ -1,11 +1,12 @@
 mod common;
 
 use common::*;
-use lp_model::{
-    ConflictCopy, ConflictField, ConflictSide, ConflictValue, CoreError, CoreEvent, DeviceId, DeviceKind, Field,
-    FavoriteKind, Hlc, MemberEntry, MemberOp, PeerCursor, RecordId, RecordKind, SyncRecord, SyncStore,
-};
 use lp_model::ids::Key32;
+use lp_model::{
+    ConflictCopy, ConflictField, ConflictSide, ConflictValue, CoreError, CoreEvent, DeviceId,
+    DeviceKind, FavoriteKind, Field, Hlc, MemberEntry, MemberOp, PeerCursor, RecordId, RecordKind,
+    SyncRecord, SyncStore,
+};
 use lp_store::{ConflictChoice, ListQuery, Profile, Store};
 
 /// Naive one-way sync for tests: send everything `from` changed since the cursor; the
@@ -44,7 +45,10 @@ fn round_trip_converges() {
     let c = a.create_collection("Work", None).unwrap();
     let mut ids = Vec::new();
     for i in 0..7 {
-        ids.push(a.create_text(FavoriteKind::Text, None, &format!("note {i}"), Some(c)).unwrap());
+        ids.push(
+            a.create_text(FavoriteKind::Text, None, &format!("note {i}"), Some(c))
+                .unwrap(),
+        );
     }
     a.update(&ids[0], Some("first"), None, None).unwrap();
     a.set_tags(&ids[1], &["x".into()]).unwrap();
@@ -56,17 +60,28 @@ fn round_trip_converges() {
     assert_eq!(first.records.len(), 3);
     assert!(first.more);
     let all = a.changes_since(0, 100).unwrap();
-    assert_eq!(all.records.len(), 8, "1 collection + 7 favorites, each once");
+    assert_eq!(
+        all.records.len(),
+        8,
+        "1 collection + 7 favorites, each once"
+    );
     assert_eq!(all.last_seq, 11);
     assert!(!all.more);
-    let SyncRecord::Favorite(f0) = all.records.iter().find(|r| r.id() == ids[0]).unwrap() else { panic!() };
+    let SyncRecord::Favorite(f0) = all.records.iter().find(|r| r.id() == ids[0]).unwrap() else {
+        panic!()
+    };
     assert_eq!(f0.title.value, "first");
 
     assert_eq!(push(&a, &b), 8);
     let ev = events_b.take();
     assert!(ev.contains(&CoreEvent::LibraryChanged));
     // ItemArrived is emitted by the sync engine (lp-sync), not by the store.
-    assert_eq!(ev.iter().filter(|e| matches!(e, CoreEvent::ItemArrived { .. })).count(), 0);
+    assert_eq!(
+        ev.iter()
+            .filter(|e| matches!(e, CoreEvent::ItemArrived { .. }))
+            .count(),
+        0
+    );
     assert_eq!(b.list(&ListQuery::default()).unwrap().len(), 6);
     assert_eq!(b.trash(lp_model::wall_ms()).unwrap().len(), 1);
     assert_eq!(b.favorite(&ids[1]).unwrap().tags, vec!["x".to_string()]);
@@ -80,14 +95,22 @@ fn round_trip_converges() {
     assert_eq!(a.current_seq().unwrap(), seq_a);
     // Storing an identical record writes nothing.
     let seq_b = b.current_seq().unwrap();
-    b.put_merged(a.get(RecordKind::Favorite, &ids[0]).unwrap().unwrap(), vec![]).unwrap();
+    b.put_merged(
+        a.get(RecordKind::Favorite, &ids[0]).unwrap().unwrap(),
+        vec![],
+    )
+    .unwrap();
     assert_eq!(b.current_seq().unwrap(), seq_b);
 
     // B edits and restores; A catches up. Clock on A advances past B's timestamps.
-    b.update(&ids[3], None, Some("edited on phone"), None).unwrap();
+    b.update(&ids[3], None, Some("edited on phone"), None)
+        .unwrap();
     b.restore(&[ids[2]]).unwrap();
     assert_eq!(push(&b, &a), 2);
-    assert_eq!(a.favorite(&ids[3]).unwrap().body.as_deref(), Some("edited on phone"));
+    assert_eq!(
+        a.favorite(&ids[3]).unwrap().body.as_deref(),
+        Some("edited on phone")
+    );
     assert!(a.favorite(&ids[2]).unwrap().deleted_at.is_none());
     let mut ia = a.record_index().unwrap();
     let mut ib = b.record_index().unwrap();
@@ -112,7 +135,10 @@ fn stale_put_is_rejected() {
     let snapshot = b.get(RecordKind::Favorite, &id).unwrap().unwrap();
     b.update(&id, Some("local edit"), None, None).unwrap();
     // A merge computed from the old snapshot would lose the local edit.
-    assert!(matches!(b.put_merged(snapshot, vec![]), Err(CoreError::Invalid(_))));
+    assert!(matches!(
+        b.put_merged(snapshot, vec![]),
+        Err(CoreError::Invalid(_))
+    ));
     assert_eq!(b.favorite(&id).unwrap().summary.title, "local edit");
 }
 
@@ -134,12 +160,27 @@ fn membership_log_and_cursors() {
     let phone = DeviceId([5; 16]);
     let e1 = MemberEntry {
         id: RecordId::new(),
-        op: MemberOp::Add { device: phone, name: "iPhone".into(), kind: DeviceKind::Iphone, sign_pub: Key32([1; 32]), dh_pub: Key32([2; 32]) },
+        op: MemberOp::Add {
+            device: phone,
+            name: "iPhone".into(),
+            kind: DeviceKind::Iphone,
+            sign_pub: Key32([1; 32]),
+            dh_pub: Key32([2; 32]),
+        },
         author: s.device_id(),
         hlc: Hlc::new(1000, 0),
         sig: vec![0; 64],
     };
-    let e2 = MemberEntry { id: RecordId::new(), op: MemberOp::Rename { device: phone, name: "Wen's iPhone".into() }, author: phone, hlc: Hlc::new(2000, 0), sig: vec![1; 64] };
+    let e2 = MemberEntry {
+        id: RecordId::new(),
+        op: MemberOp::Rename {
+            device: phone,
+            name: "Wen's iPhone".into(),
+        },
+        author: phone,
+        hlc: Hlc::new(2000, 0),
+        sig: vec![1; 64],
+    };
     s.append_members(std::slice::from_ref(&e1)).unwrap();
     s.append_members(&[e1.clone(), e2.clone()]).unwrap();
     assert_eq!(s.membership_log().unwrap(), vec![e1, e2]);
@@ -147,35 +188,53 @@ fn membership_log_and_cursors() {
     assert_eq!(s.device_display_name(&phone), "Wen's iPhone");
 
     assert_eq!(s.peer_cursor(&phone).unwrap(), PeerCursor::default());
-    let c = PeerCursor { sent_acked_seq: 42, last_seen: Hlc::new(5, 0), needs_full_reconcile: true };
+    let c = PeerCursor {
+        sent_acked_seq: 42,
+        last_seen: Hlc::new(5, 0),
+        needs_full_reconcile: true,
+    };
     s.set_peer_cursor(&phone, &c).unwrap();
     assert_eq!(s.peer_cursor(&phone).unwrap(), c);
     assert_eq!(s.peer_cursors().unwrap(), vec![(phone, c)]);
 }
 
 fn text_side(v: &str, dev: DeviceId, counter: u64, hlc: Hlc) -> ConflictSide {
-    ConflictSide { value: ConflictValue::Text(Some(v.into())), dot: lp_model::Dot { device: dev, counter }, hlc }
+    ConflictSide {
+        value: ConflictValue::Text(Some(v.into())),
+        dot: lp_model::Dot {
+            device: dev,
+            counter,
+        },
+        hlc,
+    }
 }
 
 /// Build the state lp-sync would produce after merging concurrent body edits from A and B.
 fn conflicted(s: &Store, other: DeviceId) -> (RecordId, lp_model::FavoriteRecord) {
-    let id = s.create_text(FavoriteKind::Text, Some("Plan"), "base", None).unwrap();
+    let id = s
+        .create_text(FavoriteKind::Text, Some("Plan"), "base", None)
+        .unwrap();
     let mut rec = s.favorite_record(&id).unwrap().unwrap();
     let me = s.device_id();
     let h1 = s.now_hlc();
     let (dot_a, _) = rec.begin_edit(me, h1);
     let h2 = s.now_hlc();
     rec.vv.0.insert(other, 1);
-    let dot_b = lp_model::Dot { device: other, counter: 1 };
+    let dot_b = lp_model::Dot {
+        device: other,
+        counter: 1,
+    };
     rec.body = Field::new(Some("version from phone".into()), dot_b, h2); // LWW side live
-    rec.extra.insert("_lp_siblings".into(), ciborium::Value::Bytes(vec![1, 2, 3])); // as lp-sync stores them
+    rec.extra
+        .insert("_lp_siblings".into(), ciborium::Value::Bytes(vec![1, 2, 3])); // as lp-sync stores them
     let c = ConflictCopy {
         favorite_id: id,
         field: ConflictField::Body,
         a: text_side("version from mac", me, dot_a.counter, h1),
         b: text_side("version from phone", other, 1, h2),
     };
-    s.put_merged(SyncRecord::Favorite(rec.clone()), vec![c]).unwrap();
+    s.put_merged(SyncRecord::Favorite(rec.clone()), vec![c])
+        .unwrap();
     (id, rec)
 }
 
@@ -186,7 +245,13 @@ fn resolve_conflict_choices() {
     let phone = DeviceId([5; 16]);
     s.append_members(&[MemberEntry {
         id: RecordId::new(),
-        op: MemberOp::Add { device: phone, name: "iPhone".into(), kind: DeviceKind::Iphone, sign_pub: Key32([1; 32]), dh_pub: Key32([2; 32]) },
+        op: MemberOp::Add {
+            device: phone,
+            name: "iPhone".into(),
+            kind: DeviceKind::Iphone,
+            sign_pub: Key32([1; 32]),
+            dh_pub: Key32([2; 32]),
+        },
         author: phone,
         hlc: Hlc::new(1, 0),
         sig: vec![],
@@ -205,17 +270,29 @@ fn resolve_conflict_choices() {
     assert!(after.vv.get(&s.device_id()) > merged.vv.get(&s.device_id()));
     assert!(s.conflicts(&id).unwrap().is_empty());
     assert!(!s.favorite(&id).unwrap().summary.has_conflict);
-    assert!(!after.extra.contains_key("_lp_siblings"), "siblings dropped after resolution");
+    assert!(
+        !after.extra.contains_key("_lp_siblings"),
+        "siblings dropped after resolution"
+    );
 
     // Choose B.
     let (id, _) = conflicted(&s, phone);
     s.resolve_conflict(&id, ConflictChoice::B).unwrap();
-    assert_eq!(s.favorite(&id).unwrap().body.as_deref(), Some("version from phone"));
+    assert_eq!(
+        s.favorite(&id).unwrap().body.as_deref(),
+        Some("version from phone")
+    );
 
     // Keep both: A stays, B becomes a new favorite named after the other device.
     let (id, _) = conflicted(&s, phone);
-    let copy = s.resolve_conflict(&id, ConflictChoice::KeepBoth).unwrap().unwrap();
-    assert_eq!(s.favorite(&id).unwrap().body.as_deref(), Some("version from mac"));
+    let copy = s
+        .resolve_conflict(&id, ConflictChoice::KeepBoth)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        s.favorite(&id).unwrap().body.as_deref(),
+        Some("version from mac")
+    );
     let c = s.favorite(&copy).unwrap();
     assert_eq!(c.summary.title, "Plan (iPhone version)");
     assert_eq!(c.body.as_deref(), Some("version from phone"));
@@ -231,9 +308,14 @@ fn duplicate_suggestions_never_merge() {
     // TC42
     let d = tempfile::tempdir().unwrap();
     let s = open(d.path());
-    let a = s.create_text(FavoriteKind::Text, None, "Hello   World", None).unwrap();
-    let b = s.create_text(FavoriteKind::Text, Some("other title"), "hello world", None).unwrap();
-    s.create_text(FavoriteKind::Text, None, "different", None).unwrap();
+    let a = s
+        .create_text(FavoriteKind::Text, None, "Hello   World", None)
+        .unwrap();
+    let b = s
+        .create_text(FavoriteKind::Text, Some("other title"), "hello world", None)
+        .unwrap();
+    s.create_text(FavoriteKind::Text, None, "different", None)
+        .unwrap();
     let p = write_file(d.path(), "x.bin", b"same");
     let f1 = s.import_file(&p, None, None).unwrap().favorite_id;
     let f2 = s.import_file(&p, None, None).unwrap().favorite_id;
@@ -252,7 +334,10 @@ fn storage_report_counts() {
     let p = write_file(d.path(), "x.bin", &[1u8; 1000]);
     s.import_file(&p, None, None).unwrap();
     s.record_clip(lp_store::NewClip {
-        content: lp_store::ClipContent::Image { bytes: vec![1; 300], mime: "image/png".into() },
+        content: lp_store::ClipContent::Image {
+            bytes: vec![1; 300],
+            mime: "image/png".into(),
+        },
         source_app: None,
         copied_at_ms: None,
     })

@@ -6483,6 +6483,118 @@
           }
         }
       }
+    },
+    "Nearby · up to date": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在附近 · 已是最新"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在附近 · 已是最新"
+          }
+        }
+      }
+    },
+    "Nearby · sending %lld changes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在附近 · 正在发送 %lld 项更改"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在附近 · 正在傳送 %lld 項變更"
+          }
+        }
+      }
+    },
+    "Nearby · sending…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在附近 · 正在发送…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在附近 · 正在傳送…"
+          }
+        }
+      }
+    },
+    "Off Wi-Fi · catches up when it is back": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未连接 Wi-Fi · 恢复后自动补上"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未連接 Wi-Fi · 恢復後自動補上"
+          }
+        }
+      }
+    },
+    "Not nearby · catches up when it is back": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不在附近 · 回来后自动补上"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不在附近 · 回來後自動補上"
+          }
+        }
+      }
+    },
+    "Receiving…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在接收…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在接收…"
+          }
+        }
+      }
+    },
+    "Nearby": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在附近"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在附近"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -27,7 +27,9 @@ pub fn validate_name(name: &str) -> Result<()> {
     let ok = !name.is_empty()
         && name.len() <= 128
         && !name.starts_with('.')
-        && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'-');
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'_' || b == b'-');
     if ok {
         Ok(())
     } else {
@@ -46,7 +48,9 @@ impl MemorySecretStore {
         Self::default()
     }
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, HashMap<String, Vec<u8>>>> {
-        self.map.lock().map_err(|_| CoreError::Io("secret store lock poisoned".into()))
+        self.map
+            .lock()
+            .map_err(|_| CoreError::Io("secret store lock poisoned".into()))
     }
 }
 
@@ -99,7 +103,10 @@ impl FileSecretStore {
             use std::os::unix::fs::PermissionsExt;
             fs::set_permissions(&dir, fs::Permissions::from_mode(0o700))?;
         }
-        Ok(FileSecretStore { dir, lock: Mutex::new(()) })
+        Ok(FileSecretStore {
+            dir,
+            lock: Mutex::new(()),
+        })
     }
 
     fn path(&self, name: &str) -> Result<PathBuf> {
@@ -108,7 +115,9 @@ impl FileSecretStore {
     }
 
     fn guard(&self) -> Result<std::sync::MutexGuard<'_, ()>> {
-        self.lock.lock().map_err(|_| CoreError::Io("secret store lock poisoned".into()))
+        self.lock
+            .lock()
+            .map_err(|_| CoreError::Io("secret store lock poisoned".into()))
     }
 }
 
@@ -184,7 +193,8 @@ mod tests {
 
     #[test]
     fn file_store_round_trip_and_permissions() {
-        let dir = std::env::temp_dir().join(format!("lp-crypto-secrets-{}", lp_model::RecordId::new()));
+        let dir =
+            std::env::temp_dir().join(format!("lp-crypto-secrets-{}", lp_model::RecordId::new()));
         let s = FileSecretStore::open(&dir).unwrap();
         exercise(&s);
         s.set("k", b"secret").unwrap();

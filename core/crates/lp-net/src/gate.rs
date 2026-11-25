@@ -16,7 +16,9 @@ pub struct NetworkGate {
 impl NetworkGate {
     /// Creates a gate in the given state. Start with `false` until the platform reports.
     pub fn new(allowed: bool) -> Self {
-        Self { tx: Arc::new(watch::Sender::new(allowed)) }
+        Self {
+            tx: Arc::new(watch::Sender::new(allowed)),
+        }
     }
 
     /// Updates the flag; watchers wake only when the value actually changes.
@@ -68,7 +70,10 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(10)).await;
         assert!(!t.is_finished());
         gate.set_allowed(true);
-        tokio::time::timeout(Duration::from_secs(1), t).await.unwrap().unwrap();
+        tokio::time::timeout(Duration::from_secs(1), t)
+            .await
+            .unwrap()
+            .unwrap();
         assert!(gate.is_allowed());
     }
 }

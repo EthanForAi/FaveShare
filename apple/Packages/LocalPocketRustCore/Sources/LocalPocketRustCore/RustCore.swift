@@ -213,13 +213,16 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
 
     // MARK: Files on this device
 
-    public func ensureLocal(favoriteId: String) async throws {
+    @discardableResult
+    public func ensureLocal(favoriteId: String) async throws -> AssetLocalState {
         let state = try await ffi { try await node.ensureLocal(id: favoriteId) }
         switch state {
-        case .local, .none: return
+        case .local: return .local
+        case .none: return .none
         case .remote, .downloading:
             // Requested either way; say so when it has to wait for Wi-Fi.
             if (try? await node.syncStatus())?.phase == .waitingForNetwork { throw CoreError.networkNotAllowed }
+            return state == .remote ? .remote : .downloading
         }
     }
 
@@ -294,11 +297,12 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         let all = (try? await node.counts()).map { Int(clamping: $0.all) }
         var members = g.members.filter { $0.isThisDevice || !$0.removed }.map { m in
             DeviceInfo(id: m.deviceId, name: m.name, kind: Map.deviceKind(m.kind), isThisDevice: m.isThisDevice,
-                       online: m.isThisDevice || m.online, status: Map.memberStatus(m), favoriteCount: m.isThisDevice ? all : nil)
+                       online: m.isThisDevice || m.online, status: Map.memberStatus(m), favoriteCount: m.isThisDevice ? all : nil,
+                       statusCode: Map.memberStatusCode(m), pendingChanges: Int(clamping: m.pendingChanges))
         }
         if !members.contains(where: \.isThisDevice) {
             members.insert(DeviceInfo(id: deviceId, name: g.thisName, kind: deviceKind, isThisDevice: true, online: true,
-                                      status: "This device", favoriteCount: all), at: 0)
+                                      status: "This device", favoriteCount: all, statusCode: .thisDevice), at: 0)
         }
         return GroupState(hasGroup: g.inGroup && !g.removed, members: members,
                           passwordChangeRecommended: g.passwordChangeRecommended, removedFromGroup: g.removed, shortCode: g.shortCode)

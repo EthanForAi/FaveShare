@@ -45,7 +45,11 @@ impl Preamble {
         if f.len() != PREAMBLE_LEN || &f[..4] != MAGIC || f[5..8] != [0, 0, 0] {
             return Err(CoreError::Protocol("bad connection preamble".into()));
         }
-        let nonce = u64::from_be_bytes(f[8..16].try_into().map_err(|_| CoreError::Protocol("bad preamble".into()))?);
+        let nonce = u64::from_be_bytes(
+            f[8..16]
+                .try_into()
+                .map_err(|_| CoreError::Protocol("bad preamble".into()))?,
+        );
         match f[4] {
             b'J' => Ok(Preamble::Join),
             b'S' => Ok(Preamble::Sync { nonce }),
@@ -93,7 +97,13 @@ mod tests {
 
     #[test]
     fn preamble_round_trip() {
-        for p in [Preamble::Join, Preamble::Sync { nonce: 0 }, Preamble::Sync { nonce: u64::MAX - 7 }] {
+        for p in [
+            Preamble::Join,
+            Preamble::Sync { nonce: 0 },
+            Preamble::Sync {
+                nonce: u64::MAX - 7,
+            },
+        ] {
             let b = p.encode();
             assert_eq!(b.len(), PREAMBLE_LEN);
             assert_eq!(Preamble::decode(&b).unwrap(), p);

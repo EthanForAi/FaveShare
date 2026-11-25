@@ -40,7 +40,8 @@ pub(crate) fn is_no_space(e: &io::Error) -> bool {
 pub(crate) fn free_space(path: &Path) -> Result<u64> {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt;
-    let c = CString::new(path.as_os_str().as_bytes()).map_err(|_| CoreError::Invalid("path contains NUL".into()))?;
+    let c = CString::new(path.as_os_str().as_bytes())
+        .map_err(|_| CoreError::Invalid("path contains NUL".into()))?;
     // SAFETY: `statvfs` only writes into the zeroed struct we pass; `c` is a valid C string.
     unsafe {
         let mut s: libc::statvfs = std::mem::zeroed();
@@ -80,7 +81,10 @@ pub(crate) fn dir_size(dir: &Path) -> u64 {
 }
 
 pub(crate) fn file_len(path: &Path) -> Option<u64> {
-    fs::metadata(path).ok().filter(|m| m.is_file()).map(|m| m.len())
+    fs::metadata(path)
+        .ok()
+        .filter(|m| m.is_file())
+        .map(|m| m.len())
 }
 
 pub(crate) fn sha256(bytes: &[u8]) -> AssetHash {
@@ -135,11 +139,20 @@ pub(crate) fn detect_kind(filename: &str) -> (FavoriteKind, &'static str) {
         "json" => (File, "application/json"),
         "zip" => (File, "application/zip"),
         "doc" => (File, "application/msword"),
-        "docx" => (File, "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        "docx" => (
+            File,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ),
         "xls" => (File, "application/vnd.ms-excel"),
-        "xlsx" => (File, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+        "xlsx" => (
+            File,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ),
         "ppt" => (File, "application/vnd.ms-powerpoint"),
-        "pptx" => (File, "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+        "pptx" => (
+            File,
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+        ),
         "key" => (File, "application/x-iwork-keynote-sffkey"),
         "pages" => (File, "application/x-iwork-pages-sffpages"),
         "numbers" => (File, "application/x-iwork-numbers-sffnumbers"),
@@ -182,20 +195,53 @@ pub(crate) fn prefix_chars(s: &str, n: usize) -> &str {
     }
 }
 
-/// Title derived from a body: its first non-empty line, at most 80 characters.
+/// Longest default title, in characters (before the "…").
+pub(crate) const TITLE_MAX_CHARS: usize = 40;
+
+/// Title derived from a body: its first non-empty line. A line longer than
+/// [`TITLE_MAX_CHARS`] is cut at the last word boundary that keeps at least half of that length
+/// (a hard cut for text without spaces, such as Chinese or a URL), trailing punctuation and spaces
+/// are dropped and "…" is appended.
 pub(crate) fn derive_title(body: &str) -> String {
-    let line = body.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
-    let t = prefix_chars(line, 80);
-    if t.len() < line.len() {
-        format!("{t}…")
-    } else {
-        t.to_string()
+    let line = body
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .unwrap_or("");
+    let line = line.split_whitespace().collect::<Vec<_>>().join(" ");
+    if line.chars().count() <= TITLE_MAX_CHARS {
+        return line;
     }
+    let hard = prefix_chars(&line, TITLE_MAX_CHARS);
+    // The character right after the cut: a space or punctuation means the cut is on a boundary.
+    let on_boundary = line[hard.len()..]
+        .chars()
+        .next()
+        .is_some_and(|c| !c.is_alphanumeric());
+    let cut = if on_boundary {
+        hard
+    } else {
+        match hard.rfind(' ') {
+            Some(i) if hard[..i].chars().count() >= TITLE_MAX_CHARS / 2 => &hard[..i],
+            _ => hard,
+        }
+    };
+    let cut = cut.trim_end_matches(|c: char| {
+        c.is_whitespace()
+            || matches!(
+                c,
+                ',' | ';' | ':' | '-' | '–' | '—' | '.' | '，' | '、' | '；' | '：'
+            )
+    });
+    format!("{cut}…")
 }
 
 /// Lower-cased text with whitespace runs collapsed, for duplicate detection.
 pub(crate) fn normalize_text(s: &str) -> String {
-    s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+    s.split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
 }
 
 /// Escape `%`, `_` and `\` for `LIKE … ESCAPE '\'`.
@@ -226,7 +272,12 @@ pub(crate) fn utc_stamp(ms: u64) -> String {
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
     let y = if m <= 2 { y + 1 } else { y };
-    format!("{y:04}-{m:02}-{d:02} {:02}.{:02}.{:02}", rem / 3600, (rem % 3600) / 60, rem % 60)
+    format!(
+        "{y:04}-{m:02}-{d:02} {:02}.{:02}.{:02}",
+        rem / 3600,
+        (rem % 3600) / 60,
+        rem % 60
+    )
 }
 
 #[cfg(test)]
@@ -238,7 +289,26 @@ mod tests {
         assert_eq!(derive_title("\n  hello world \nsecond"), "hello world");
         assert_eq!(prefix_chars("销售季度报告", 2), "销售");
         let long = "x".repeat(100);
-        assert_eq!(derive_title(&long).chars().count(), 81);
+        assert_eq!(derive_title(&long).chars().count(), TITLE_MAX_CHARS + 1);
+        // Short lines are kept whole (whitespace runs collapsed).
+        assert_eq!(
+            derive_title("Studio is open   Saturday"),
+            "Studio is open Saturday"
+        );
+        // Long lines end at a word boundary with "…".
+        let t = derive_title(
+            "Studio is open Saturday from 10am to 4pm, closed on Sunday and holidays.",
+        );
+        assert_eq!(t, "Studio is open Saturday from 10am to 4pm…");
+        assert!(t.chars().count() <= TITLE_MAX_CHARS + 1);
+        let t = derive_title("The quarterly report for the northern region is attached here");
+        assert_eq!(t, "The quarterly report for the northern…");
+        // No spaces (Chinese, URLs): a hard cut.
+        let zh = "周三下午两点和客户开会讨论春季目录的设计方案以及下一季度的推广计划还有预算和人员安排的问题需要确认";
+        assert_eq!(
+            derive_title(zh),
+            format!("{}…", prefix_chars(zh, TITLE_MAX_CHARS))
+        );
         assert_eq!(normalize_text("  Hello\n\tWORLD  "), "hello world");
         assert_eq!(like_escape("50%_a\\"), "50\\%\\_a\\\\");
     }

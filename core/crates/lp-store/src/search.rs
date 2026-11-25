@@ -68,13 +68,22 @@ pub struct ListQuery {
 
 impl Default for ListQuery {
     fn default() -> Self {
-        ListQuery { text: String::new(), collection: CollectionFilter::All, kind: KindFilter::All, offset: 0, limit: 200 }
+        ListQuery {
+            text: String::new(),
+            collection: CollectionFilter::All,
+            kind: KindFilter::All,
+            offset: 0,
+            limit: 200,
+        }
     }
 }
 
 impl ListQuery {
     pub fn search(text: &str) -> Self {
-        ListQuery { text: text.to_string(), ..Default::default() }
+        ListQuery {
+            text: text.to_string(),
+            ..Default::default()
+        }
     }
 }
 
@@ -86,7 +95,9 @@ fn fts_phrase(term: &str) -> String {
 impl Store {
     /// Live favorites matching `q`, pinned first then newest first.
     pub fn list(&self, q: &ListQuery) -> Result<Vec<FavoriteSummary>> {
-        let mut sql = format!("SELECT {SUMMARY_COLS} FROM favorite f WHERE f.deleted_hlc IS NULL AND f.purged = 0");
+        let mut sql = format!(
+            "SELECT {SUMMARY_COLS} FROM favorite f WHERE f.deleted_hlc IS NULL AND f.purged = 0"
+        );
         let mut args: Vec<Value> = Vec::new();
         match q.collection {
             CollectionFilter::All => {}
@@ -128,13 +139,21 @@ impl Store {
 
         self.read(|c| {
             let mut st = c.prepare_cached(&sql).db()?;
-            let rows = st.query_map(rusqlite::params_from_iter(args.iter()), |r| self.summary_from_row(r)).db()?;
+            let rows = st
+                .query_map(rusqlite::params_from_iter(args.iter()), |r| {
+                    self.summary_from_row(r)
+                })
+                .db()?;
             rows.collect::<rusqlite::Result<Vec<_>>>().db()
         })
     }
 
     /// Shorthand for a text search over all live favorites.
     pub fn search(&self, text: &str, limit: usize) -> Result<Vec<FavoriteSummary>> {
-        self.list(&ListQuery { text: text.to_string(), limit, ..Default::default() })
+        self.list(&ListQuery {
+            text: text.to_string(),
+            limit,
+            ..Default::default()
+        })
     }
 }

@@ -83,7 +83,9 @@ impl LocalPocketNode {
             .run(async move {
                 tokio::task::spawn_blocking(move || f(&node))
                     .await
-                    .map_err(|_| FfiError::Internal { detail: "blocking task failed".into() })?
+                    .map_err(|_| FfiError::Internal {
+                        detail: "blocking task failed".into(),
+                    })?
             })
             .await
     }
@@ -113,7 +115,9 @@ impl LocalPocketNode {
         listener: Arc<dyn FfiEventListener>,
     ) -> Result<Arc<Self>, FfiError> {
         if config.data_dir.trim().is_empty() {
-            return Err(FfiError::Invalid { detail: "empty data directory".into() });
+            return Err(FfiError::Invalid {
+                detail: "empty data directory".into(),
+            });
         }
         let data_dir = PathBuf::from(&config.data_dir);
         std::fs::create_dir_all(&data_dir)?;
@@ -204,7 +208,10 @@ impl LocalPocketNode {
     // ------------------------------------------------------------------ favorites
 
     /// One page of live favorites (pinned first, then newest), with delivery badges.
-    pub async fn favorites(&self, query: FfiFavoriteQuery) -> Result<Vec<FfiFavoriteSummary>, FfiError> {
+    pub async fn favorites(
+        &self,
+        query: FfiFavoriteQuery,
+    ) -> Result<Vec<FfiFavoriteSummary>, FfiError> {
         self.blocking(move |n| {
             let collection = match opt_rid(&query.collection_id)? {
                 Some(c) => CollectionFilter::In(c),
@@ -225,7 +232,11 @@ impl LocalPocketNode {
             let ids: Vec<RecordId> = rows.iter().map(|r| r.id).collect();
             let states = n.delivery_states(&ids)?;
             let me = n.device_id();
-            Ok(rows.into_iter().zip(states).map(|(r, d)| summary(r, d, me)).collect())
+            Ok(rows
+                .into_iter()
+                .zip(states)
+                .map(|(r, d)| summary(r, d, me))
+                .collect())
         })
         .await
     }
@@ -254,7 +265,11 @@ impl LocalPocketNode {
                 origin_name: name(&d.summary.origin_device),
                 deleted_ms: d.deleted_at.map(ms),
                 delivery_lines: del.lines.into_iter().map(Into::into).collect(),
-                conflicts: d.conflicts.into_iter().map(|c| conflict(c, &name)).collect(),
+                conflicts: d
+                    .conflicts
+                    .into_iter()
+                    .map(|c| conflict(c, &name))
+                    .collect(),
                 summary: summary(d.summary, del.state, me),
             })
         })
@@ -272,7 +287,9 @@ impl LocalPocketNode {
         self.blocking(move |n| {
             let kind: FavoriteKind = kind.into();
             let title = title.filter(|t| !t.trim().is_empty());
-            Ok(n.store().create_text(kind, title.as_deref(), &body, opt_rid(&collection_id)?)?.to_hex())
+            Ok(n.store()
+                .create_text(kind, title.as_deref(), &body, opt_rid(&collection_id)?)?
+                .to_hex())
         })
         .await
     }
@@ -287,7 +304,13 @@ impl LocalPocketNode {
     ) -> Result<FfiSaveResult, FfiError> {
         self.blocking(move |n| {
             let title = title.filter(|t| !t.trim().is_empty());
-            Ok(n.store().import_file(PathBuf::from(path).as_path(), title.as_deref(), opt_rid(&collection_id)?)?.into())
+            Ok(n.store()
+                .import_file(
+                    PathBuf::from(path).as_path(),
+                    title.as_deref(),
+                    opt_rid(&collection_id)?,
+                )?
+                .into())
         })
         .await
     }
@@ -300,50 +323,90 @@ impl LocalPocketNode {
         body: Option<String>,
         notes: Option<String>,
     ) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().update(&rid(&id)?, title.as_deref(), body.as_deref(), notes.as_deref())?))
-            .await
+        self.blocking(move |n| {
+            Ok(n.store().update(
+                &rid(&id)?,
+                title.as_deref(),
+                body.as_deref(),
+                notes.as_deref(),
+            )?)
+        })
+        .await
     }
 
     pub async fn set_tags(&self, id: String, tags: Vec<String>) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().set_tags(&rid(&id)?, &tags)?)).await
+        self.blocking(move |n| Ok(n.store().set_tags(&rid(&id)?, &tags)?))
+            .await
     }
 
     /// Moves favorites to a collection (`None` = Unsorted).
-    pub async fn move_favorites(&self, ids: Vec<String>, collection_id: Option<String>) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().move_to(&rids(&ids)?, opt_rid(&collection_id)?)?)).await
+    pub async fn move_favorites(
+        &self,
+        ids: Vec<String>,
+        collection_id: Option<String>,
+    ) -> Result<(), FfiError> {
+        self.blocking(move |n| Ok(n.store().move_to(&rids(&ids)?, opt_rid(&collection_id)?)?))
+            .await
     }
 
     pub async fn set_pinned(&self, id: String, pinned: bool) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().set_pinned(&rid(&id)?, pinned)?)).await
+        self.blocking(move |n| Ok(n.store().set_pinned(&rid(&id)?, pinned)?))
+            .await
     }
 
     /// Moves to Recently Deleted (on every group device).
     pub async fn delete(&self, ids: Vec<String>) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().delete(&rids(&ids)?)?)).await
+        self.blocking(move |n| Ok(n.store().delete(&rids(&ids)?)?))
+            .await
     }
 
     pub async fn restore(&self, ids: Vec<String>) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().restore(&rids(&ids)?)?)).await
+        self.blocking(move |n| Ok(n.store().restore(&rids(&ids)?)?))
+            .await
     }
 
     /// Permanently deletes items that are in Recently Deleted.
     pub async fn purge(&self, ids: Vec<String>) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().purge(&rids(&ids)?)?)).await
+        self.blocking(move |n| Ok(n.store().purge(&rids(&ids)?)?))
+            .await
     }
 
     /// Recently Deleted, newest deletion first.
     pub async fn trash(&self) -> Result<Vec<FfiTrashItem>, FfiError> {
-        self.blocking(|n| Ok(n.store().trash(wall_ms())?.into_iter().map(Into::into).collect())).await
+        self.blocking(|n| {
+            Ok(n.store()
+                .trash(wall_ms())?
+                .into_iter()
+                .map(Into::into)
+                .collect())
+        })
+        .await
     }
 
     /// Resolves a favorite's conflicts. Returns the id of the copy made by `KeepBoth`.
-    pub async fn resolve_conflict(&self, id: String, choice: FfiConflictChoice) -> Result<Option<String>, FfiError> {
-        self.blocking(move |n| Ok(n.store().resolve_conflict(&rid(&id)?, choice.into())?.map(|c| c.to_hex()))).await
+    pub async fn resolve_conflict(
+        &self,
+        id: String,
+        choice: FfiConflictChoice,
+    ) -> Result<Option<String>, FfiError> {
+        self.blocking(move |n| {
+            Ok(n.store()
+                .resolve_conflict(&rid(&id)?, choice.into())?
+                .map(|c| c.to_hex()))
+        })
+        .await
     }
 
     /// Probable duplicates (same bytes or same text), never merged automatically.
     pub async fn duplicate_suggestions(&self) -> Result<Vec<FfiDuplicateGroup>, FfiError> {
-        self.blocking(|n| Ok(n.store().duplicate_suggestions()?.into_iter().map(Into::into).collect())).await
+        self.blocking(|n| {
+            Ok(n.store()
+                .duplicate_suggestions()?
+                .into_iter()
+                .map(Into::into)
+                .collect())
+        })
+        .await
     }
 
     /// Sidebar counts without listing rows.
@@ -351,8 +414,18 @@ impl LocalPocketNode {
         self.blocking(|n| {
             let s = n.store();
             let c = s.library_counts()?;
-            let by_collection = s.collections()?.into_iter().map(|c| (c.id.to_hex(), c.count)).collect();
-            Ok(FfiCounts { all: c.all, unsorted: c.unsorted, trash: c.trash, history: s.history().count()?, by_collection })
+            let by_collection = s
+                .collections()?
+                .into_iter()
+                .map(|c| (c.id.to_hex(), c.count))
+                .collect();
+            Ok(FfiCounts {
+                all: c.all,
+                unsorted: c.unsorted,
+                trash: c.trash,
+                history: s.history().count()?,
+                by_collection,
+            })
         })
         .await
     }
@@ -361,29 +434,60 @@ impl LocalPocketNode {
 
     /// Live collections (repaired tree) with counts, by name.
     pub async fn collections(&self) -> Result<Vec<FfiCollection>, FfiError> {
-        self.blocking(|n| Ok(n.store().collections()?.into_iter().map(Into::into).collect())).await
+        self.blocking(|n| {
+            Ok(n.store()
+                .collections()?
+                .into_iter()
+                .map(Into::into)
+                .collect())
+        })
+        .await
     }
 
-    pub async fn create_collection(&self, name: String, parent_id: Option<String>) -> Result<String, FfiError> {
-        self.blocking(move |n| Ok(n.store().create_collection(&name, opt_rid(&parent_id)?)?.to_hex())).await
+    pub async fn create_collection(
+        &self,
+        name: String,
+        parent_id: Option<String>,
+    ) -> Result<String, FfiError> {
+        self.blocking(move |n| {
+            Ok(n.store()
+                .create_collection(&name, opt_rid(&parent_id)?)?
+                .to_hex())
+        })
+        .await
     }
 
     pub async fn rename_collection(&self, id: String, name: String) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().rename_collection(&rid(&id)?, &name)?)).await
+        self.blocking(move |n| Ok(n.store().rename_collection(&rid(&id)?, &name)?))
+            .await
     }
 
     pub async fn set_collection_color(&self, id: String, color: u8) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().set_collection_color(&rid(&id)?, color)?)).await
+        self.blocking(move |n| Ok(n.store().set_collection_color(&rid(&id)?, color)?))
+            .await
     }
 
     /// Moves a collection under another (`None` = top level). Refuses cycles.
-    pub async fn set_collection_parent(&self, id: String, parent_id: Option<String>) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().set_collection_parent(&rid(&id)?, opt_rid(&parent_id)?)?)).await
+    pub async fn set_collection_parent(
+        &self,
+        id: String,
+        parent_id: Option<String>,
+    ) -> Result<(), FfiError> {
+        self.blocking(move |n| {
+            Ok(n.store()
+                .set_collection_parent(&rid(&id)?, opt_rid(&parent_id)?)?)
+        })
+        .await
     }
 
     /// `delete_contents == false` moves its favorites to Unsorted.
-    pub async fn delete_collection(&self, id: String, delete_contents: bool) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().delete_collection(&rid(&id)?, delete_contents)?)).await
+    pub async fn delete_collection(
+        &self,
+        id: String,
+        delete_contents: bool,
+    ) -> Result<(), FfiError> {
+        self.blocking(move |n| Ok(n.store().delete_collection(&rid(&id)?, delete_contents)?))
+            .await
     }
 
     // ------------------------------------------------------------------ files on this device
@@ -391,11 +495,13 @@ impl LocalPocketNode {
     /// Starts downloading a favorite's file (on-demand). Returns the current state; progress
     /// arrives as transfer events.
     pub async fn ensure_local(&self, id: String) -> Result<FfiLocalState, FfiError> {
-        self.blocking(move |n| Ok(n.ensure_local(&rid(&id)?)?.into())).await
+        self.blocking(move |n| Ok(n.ensure_local(&rid(&id)?)?.into()))
+            .await
     }
 
     pub async fn set_keep_offline(&self, id: String, keep: bool) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.set_keep_offline(&rid(&id)?, keep)?)).await
+        self.blocking(move |n| Ok(n.set_keep_offline(&rid(&id)?, keep)?))
+            .await
     }
 
     /// Path of the complete local file, or `None` if it is not on this device. Counts as
@@ -415,7 +521,8 @@ impl LocalPocketNode {
     /// Stores a JPEG thumbnail (≤ 512 px) for a favorite this device created. Returns its hash.
     /// Fails with `Invalid` for favorites created elsewhere (architecture §14).
     pub async fn set_thumbnail(&self, id: String, jpeg: Vec<u8>) -> Result<String, FfiError> {
-        self.blocking(move |n| Ok(n.store().set_thumbnail(&rid(&id)?, &jpeg)?.to_hex())).await
+        self.blocking(move |n| Ok(n.store().set_thumbnail(&rid(&id)?, &jpeg)?.to_hex()))
+            .await
     }
 
     /// Favorites created on this device whose file is here but that have no thumbnail yet
@@ -428,14 +535,22 @@ impl LocalPocketNode {
             for kind in [KindFilter::Images, KindFilter::Files] {
                 let mut offset = 0;
                 loop {
-                    let q = ListQuery { kind, offset, limit: 500, ..Default::default() };
+                    let q = ListQuery {
+                        kind,
+                        offset,
+                        limit: 500,
+                        ..Default::default()
+                    };
                     let page = s.list(&q)?;
                     let len = page.len();
                     for f in page {
                         if out.len() >= limit as usize {
                             return Ok(out);
                         }
-                        if f.origin_device != me || f.thumb.is_some() || f.local_state != LocalState::Local {
+                        if f.origin_device != me
+                            || f.thumb.is_some()
+                            || f.local_state != LocalState::Local
+                        {
                             continue;
                         }
                         if let Some(p) = f.asset.and_then(|h| s.file_path(&h)) {
@@ -462,9 +577,18 @@ impl LocalPocketNode {
     // ------------------------------------------------------------------ history
 
     /// Clipboard history (pinned first, then newest), filtered by text / file name.
-    pub async fn history(&self, search: String, offset: u32, limit: u32) -> Result<Vec<FfiHistoryClip>, FfiError> {
+    pub async fn history(
+        &self,
+        search: String,
+        offset: u32,
+        limit: u32,
+    ) -> Result<Vec<FfiHistoryClip>, FfiError> {
         self.blocking(move |n| {
-            let rows = n.store().history().list(&search, offset as usize, limit.min(MAX_PAGE * 5) as usize)?;
+            let rows = n.store().history().list(
+                &search,
+                offset as usize,
+                limit.min(MAX_PAGE * 5) as usize,
+            )?;
             Ok(rows.into_iter().map(Into::into).collect())
         })
         .await
@@ -473,7 +597,8 @@ impl LocalPocketNode {
     /// Records a clip. Returns its id, or `None` for a repeat of the latest clip, when history
     /// is off, or when the source app is excluded.
     pub async fn record_clip(&self, clip: FfiNewClip) -> Result<Option<String>, FfiError> {
-        self.blocking(move |n| Ok(n.store().record_clip(clip.into())?.map(|i| i.to_hex()))).await
+        self.blocking(move |n| Ok(n.store().record_clip(clip.into())?.map(|i| i.to_hex())))
+            .await
     }
 
     /// Saves a clip as a favorite. For file clips the app passes the path it resolved from
@@ -484,33 +609,48 @@ impl LocalPocketNode {
         resolved_path: Option<String>,
     ) -> Result<FfiSaveResult, FfiError> {
         self.blocking(move |n| {
-            Ok(n.store().favorite_from_history(&rid(&clip_id)?, resolved_path.map(PathBuf::from))?.into())
+            Ok(n.store()
+                .favorite_from_history(&rid(&clip_id)?, resolved_path.map(PathBuf::from))?
+                .into())
         })
         .await
     }
 
     /// A clip's content, for copying it again.
     pub async fn clip_content(&self, id: String) -> Result<FfiClipContent, FfiError> {
-        self.blocking(move |n| Ok(clip_content(n.store().history().get(&rid(&id)?)?))).await
+        self.blocking(move |n| Ok(clip_content(n.store().history().get(&rid(&id)?)?)))
+            .await
     }
 
     /// Marks (or clears) "source missing" on a file clip (e.g. its bookmark no longer resolves).
-    pub async fn mark_clip_source_missing(&self, id: String, missing: bool) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().history().mark_source_missing(&rid(&id)?, missing)?)).await
+    pub async fn mark_clip_source_missing(
+        &self,
+        id: String,
+        missing: bool,
+    ) -> Result<(), FfiError> {
+        self.blocking(move |n| {
+            Ok(n.store()
+                .history()
+                .mark_source_missing(&rid(&id)?, missing)?)
+        })
+        .await
     }
 
     pub async fn set_clip_pinned(&self, id: String, pinned: bool) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().history().set_pinned(&rid(&id)?, pinned)?)).await
+        self.blocking(move |n| Ok(n.store().history().set_pinned(&rid(&id)?, pinned)?))
+            .await
     }
 
     /// Removes clips; returns how many were removed.
     pub async fn remove_clips(&self, ids: Vec<String>) -> Result<u64, FfiError> {
-        self.blocking(move |n| Ok(n.store().history().remove(&rids(&ids)?)? as u64)).await
+        self.blocking(move |n| Ok(n.store().history().remove(&rids(&ids)?)? as u64))
+            .await
     }
 
     /// Clears history except pinned clips; returns how many were removed.
     pub async fn clear_history(&self) -> Result<u64, FfiError> {
-        self.blocking(|n| Ok(n.store().history().clear()? as u64)).await
+        self.blocking(|n| Ok(n.store().history().clear()? as u64))
+            .await
     }
 
     // ------------------------------------------------------------------ group
@@ -523,28 +663,43 @@ impl LocalPocketNode {
     pub async fn create_group(&self, password: String) -> Result<(), FfiError> {
         self.check_open()?;
         let node = self.node.clone();
-        self.rt.run(async move { Ok(node.create_group(&password).await?) }).await
+        self.rt
+            .run(async move { Ok(node.create_group(&password).await?) })
+            .await
     }
 
     /// Joins the group of the member at `host:port`. A wrong password throws
     /// `WrongPassword { attempts_left }`; a locked-out address `TooManyAttempts`.
-    pub async fn join(&self, host: String, port: u16, password: String) -> Result<FfiJoinResult, FfiError> {
+    pub async fn join(
+        &self,
+        host: String,
+        port: u16,
+        password: String,
+    ) -> Result<FfiJoinResult, FfiError> {
         self.check_open()?;
         let ep = endpoint(&host, port);
         let key = host.trim().trim_end_matches('.').to_lowercase();
         let node = self.node.clone();
-        let r = self.rt.run(async move { Ok(node.join(&ep, &password).await?) }).await;
+        let r = self
+            .rt
+            .run(async move { Ok(node.join(&ep, &password).await?) })
+            .await;
         let mut failures = self.join_failures.lock().unwrap_or_else(|p| p.into_inner());
         match r {
             Ok(j) => {
                 failures.remove(&key);
-                Ok(FfiJoinResult { admitter_name: j.admitter_name, members: j.members.into_iter().map(Into::into).collect() })
+                Ok(FfiJoinResult {
+                    admitter_name: j.admitter_name,
+                    members: j.members.into_iter().map(Into::into).collect(),
+                })
             }
             Err(FfiError::WrongPassword { .. }) => {
                 let n = failures.entry(key).or_insert(0);
                 *n += 1;
                 let per_lockout = lp_crypto::RateLimitConfig::default().failures_per_lockout;
-                Err(FfiError::WrongPassword { attempts_left: Some(per_lockout.saturating_sub(*n)) })
+                Err(FfiError::WrongPassword {
+                    attempts_left: Some(per_lockout.saturating_sub(*n)),
+                })
             }
             Err(e @ FfiError::TooManyAttempts { .. }) => {
                 failures.remove(&key);
@@ -556,13 +711,16 @@ impl LocalPocketNode {
 
     /// Removes another member; it is told at once if connected and keeps its data.
     pub async fn remove_member(&self, device_id: String) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.remove_member(&did(&device_id)?)?)).await
+        self.blocking(move |n| Ok(n.remove_member(&did(&device_id)?)?))
+            .await
     }
 
     pub async fn change_password(&self, new_password: String) -> Result<(), FfiError> {
         self.check_open()?;
         let node = self.node.clone();
-        self.rt.run(async move { Ok(node.change_password(&new_password).await?) }).await
+        self.rt
+            .run(async move { Ok(node.change_password(&new_password).await?) })
+            .await
     }
 
     /// The password as typed on this device, if known.
@@ -571,7 +729,8 @@ impl LocalPocketNode {
     }
 
     pub async fn rename_this_device(&self, name: String) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.rename_this_device(&name)?)).await
+        self.blocking(move |n| Ok(n.rename_this_device(&name)?))
+            .await
     }
 
     // ------------------------------------------------------------------ sync and platform
@@ -632,7 +791,8 @@ impl LocalPocketNode {
             return;
         }
         let _g = self.rt.handle().enter();
-        self.node.peers_changed(peers.into_iter().map(Into::into).collect());
+        self.node
+            .peers_changed(peers.into_iter().map(Into::into).collect());
     }
 
     /// Dials a fixed `host:port` in addition to Bonjour (remembered).
@@ -683,7 +843,8 @@ impl LocalPocketNode {
     }
 
     pub async fn storage_report(&self) -> Result<FfiStorageReport, FfiError> {
-        self.blocking(|n| Ok(n.store().storage_report()?.into())).await
+        self.blocking(|n| Ok(n.store().storage_report()?.into()))
+            .await
     }
 
     /// Cleanup now: trash expiry, history retention and cache cap, orphaned files, tombstones,
@@ -691,6 +852,8 @@ impl LocalPocketNode {
     pub async fn run_maintenance(&self) -> Result<FfiMaintenanceReport, FfiError> {
         self.check_open()?;
         let node = self.node.clone();
-        self.rt.run(async move { Ok(node.run_maintenance().await?.into()) }).await
+        self.rt
+            .run(async move { Ok(node.run_maintenance().await?.into()) })
+            .await
     }
 }

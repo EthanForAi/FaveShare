@@ -36,6 +36,10 @@ final class AppModel {
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
     @ObservationIgnored private var inboxObserver: InboxSignal.Observer?
     @ObservationIgnored private var startTask: Task<Void, Never>?
+    #if LP_DEMO
+    /// Debug: remote control for the cross-device end-to-end test (`-LPE2EDir`).
+    @ObservationIgnored private var e2eAgent: E2EAgent?
+    #endif
 
     // Observed state
     var groupState: GroupState?
@@ -104,6 +108,9 @@ final class AppModel {
         if launch.forceOnboarding || groupState?.hasGroup == false { onboarding = .welcome }
         if groupState?.removedFromGroup == true { onboarding = .removed }
         applyLaunchScreen()
+        #if LP_DEMO
+        e2eAgent = E2EAgent.startIfRequested(model: self)
+        #endif
     }
 
     /// Scene became active (also right after launch).
@@ -330,9 +337,11 @@ final class AppModel {
         pausedTransfers[id] = nil
         if transfers[id] == nil { transfers[id] = 0 }
         do {
-            try await core.ensureLocal(favoriteId: id)
+            let state = try await core.ensureLocal(favoriteId: id)
             // Already here (or finished before we got back): nothing more will arrive for it.
-            if let d = try? await core.favorite(id: id), d.summary.localState == .local {
+            var local = state == .local || state == .none
+            if !local, let d = try? await core.favorite(id: id) { local = d.summary.localState == .local }
+            if local {
                 transfers[id] = nil
                 requestedDownloads.remove(id)
                 libraryVersion += 1

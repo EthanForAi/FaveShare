@@ -5,9 +5,9 @@ use crate::util::{lock, DbExt};
 use crate::Store;
 use lp_model::bytes::{from_cbor, to_cbor};
 use lp_model::{
-    ChangeBatch, ConflictCopy, ConflictField, ConflictValue, CoreError, CoreEvent, DeviceId, Field, FavoriteRecord,
-    Hlc, MemberEntry, MemberOp, MergeBase, MergeFn, PeerCursor, RecordId, RecordKind, Result, SyncRecord, SyncStore,
-    VersionVector,
+    ChangeBatch, ConflictCopy, ConflictField, ConflictValue, CoreError, CoreEvent, DeviceId,
+    FavoriteRecord, Field, Hlc, MemberEntry, MemberOp, MergeBase, MergeFn, PeerCursor, RecordId,
+    RecordKind, Result, SyncRecord, SyncStore, VersionVector,
 };
 use rusqlite::{params, OptionalExtension};
 use std::collections::HashMap;
@@ -28,7 +28,9 @@ pub enum ConflictChoice {
 const SIBLINGS_KEY: &str = "_lp_siblings";
 
 fn id16(b: &[u8]) -> Result<RecordId> {
-    <[u8; 16]>::try_from(b).map(RecordId).map_err(|_| CoreError::Corrupt("record id".into()))
+    <[u8; 16]>::try_from(b)
+        .map(RecordId)
+        .map_err(|_| CoreError::Corrupt("record id".into()))
 }
 
 impl Store {
@@ -73,19 +75,32 @@ impl Store {
     /// Every peer cursor.
     pub fn peer_cursors(&self) -> Result<Vec<(DeviceId, PeerCursor)>> {
         self.read(|c| {
-            let mut st = c.prepare("SELECT peer_id, sent_acked_seq, last_seen, needs_full FROM peer_cursor").db()?;
+            let mut st = c
+                .prepare("SELECT peer_id, sent_acked_seq, last_seen, needs_full FROM peer_cursor")
+                .db()?;
             let rows = st
                 .query_map([], |r| {
-                    Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?, r.get::<_, i64>(3)?))
+                    Ok((
+                        r.get::<_, Vec<u8>>(0)?,
+                        r.get::<_, i64>(1)?,
+                        r.get::<_, i64>(2)?,
+                        r.get::<_, i64>(3)?,
+                    ))
                 })
                 .db()?;
             let mut out = Vec::new();
             for row in rows {
                 let (p, s, l, n) = row.db()?;
-                let Ok(arr) = <[u8; 16]>::try_from(p.as_slice()) else { continue };
+                let Ok(arr) = <[u8; 16]>::try_from(p.as_slice()) else {
+                    continue;
+                };
                 out.push((
                     DeviceId(arr),
-                    PeerCursor { sent_acked_seq: s as u64, last_seen: Hlc(l as u64), needs_full_reconcile: n != 0 },
+                    PeerCursor {
+                        sent_acked_seq: s as u64,
+                        last_seen: Hlc(l as u64),
+                        needs_full_reconcile: n != 0,
+                    },
                 ));
             }
             Ok(out)
@@ -95,7 +110,11 @@ impl Store {
     /// Resolve a favorite's conflicts. This is a local edit: each conflicting field gets the
     /// chosen side's value with a new dot, so the version vector covers both sides, and the
     /// stored conflicts are cleared.
-    pub fn resolve_conflict(&self, favorite_id: &RecordId, choice: ConflictChoice) -> Result<Option<RecordId>> {
+    pub fn resolve_conflict(
+        &self,
+        favorite_id: &RecordId,
+        choice: ConflictChoice,
+    ) -> Result<Option<RecordId>> {
         let names = self.member_names()?;
         self.write(|ctx| {
             let conflicts = load_conflicts(&ctx.tx, favorite_id)?;
@@ -125,8 +144,15 @@ impl Store {
                 return Ok(None);
             }
             let dev = other_device.unwrap_or(ctx.device);
-            let dev_name = names.get(&dev).cloned().unwrap_or_else(|| dev.to_hex()[..8].to_string());
-            let base = if other.title.value.trim().is_empty() { rec.title.value.clone() } else { other.title.value.clone() };
+            let dev_name = names
+                .get(&dev)
+                .cloned()
+                .unwrap_or_else(|| dev.to_hex()[..8].to_string());
+            let base = if other.title.value.trim().is_empty() {
+                rec.title.value.clone()
+            } else {
+                other.title.value.clone()
+            };
             let hlc2 = ctx.tick();
             let id = RecordId::new();
             let mut copy = FavoriteRecord::new(
@@ -154,13 +180,21 @@ impl Store {
     }
 }
 
-fn apply_side(rec: &mut FavoriteRecord, field: ConflictField, v: &ConflictValue, dot: lp_model::Dot, hlc: Hlc) {
+fn apply_side(
+    rec: &mut FavoriteRecord,
+    field: ConflictField,
+    v: &ConflictValue,
+    dot: lp_model::Dot,
+    hlc: Hlc,
+) {
     match (field, v) {
         (ConflictField::Title, ConflictValue::Text(t)) => {
             rec.title = Field::new(t.clone().unwrap_or_default(), dot, hlc);
         }
         (ConflictField::Body, ConflictValue::Text(t)) => rec.body = Field::new(t.clone(), dot, hlc),
-        (ConflictField::Asset, ConflictValue::Asset(a)) => rec.asset = Field::new(a.clone(), dot, hlc),
+        (ConflictField::Asset, ConflictValue::Asset(a)) => {
+            rec.asset = Field::new(a.clone(), dot, hlc)
+        }
         // Mismatched value type: keep the current value but restamp so the vv covers it.
         (ConflictField::Title, _) => rec.title.dot = dot,
         (ConflictField::Body, _) => rec.body.dot = dot,
@@ -175,10 +209,14 @@ impl SyncStore for Store {
 
     fn current_seq(&self) -> Result<u64> {
         self.read(|c| {
-            c.query_row("SELECT seq FROM sqlite_sequence WHERE name = 'change_log'", [], |r| r.get::<_, i64>(0))
-                .optional()
-                .db()
-                .map(|o| o.unwrap_or(0) as u64)
+            c.query_row(
+                "SELECT seq FROM sqlite_sequence WHERE name = 'change_log'",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
+            .optional()
+            .db()
+            .map(|o| o.unwrap_or(0) as u64)
         })
     }
 
@@ -188,7 +226,11 @@ impl SyncStore for Store {
         // One read transaction so records and `current_seq` are consistent.
         let tx = conn.unchecked_transaction().db()?;
         let current: u64 = tx
-            .query_row("SELECT seq FROM sqlite_sequence WHERE name = 'change_log'", [], |r| r.get::<_, i64>(0))
+            .query_row(
+                "SELECT seq FROM sqlite_sequence WHERE name = 'change_log'",
+                [],
+                |r| r.get::<_, i64>(0),
+            )
             .optional()
             .db()?
             .unwrap_or(0) as u64;
@@ -202,7 +244,11 @@ impl SyncStore for Store {
             .db()?;
         let rows = st
             .query_map(params![after_seq as i64, (limit + 1) as i64], |r| {
-                Ok((r.get::<_, String>(0)?, r.get::<_, Vec<u8>>(1)?, r.get::<_, i64>(2)?))
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, Vec<u8>>(1)?,
+                    r.get::<_, i64>(2)?,
+                ))
             })
             .db()?;
         let mut records = Vec::new();
@@ -227,7 +273,11 @@ impl SyncStore for Store {
             last_seq = last_seq.max(current);
         }
         tx.finish().db()?;
-        Ok(ChangeBatch { records, last_seq, more })
+        Ok(ChangeBatch {
+            records,
+            last_seq,
+            more,
+        })
     }
 
     fn get(&self, kind: RecordKind, id: &RecordId) -> Result<Option<SyncRecord>> {
@@ -247,7 +297,9 @@ impl SyncStore for Store {
         self.write(|ctx| {
             let local = match kind {
                 RecordKind::Favorite => rows::load_favorite(&ctx.tx, id)?.map(SyncRecord::Favorite),
-                RecordKind::Collection => rows::load_collection(&ctx.tx, id)?.map(SyncRecord::Collection),
+                RecordKind::Collection => {
+                    rows::load_collection(&ctx.tx, id)?.map(SyncRecord::Collection)
+                }
             };
             let stored = match kind {
                 RecordKind::Favorite => load_conflicts(&ctx.tx, id)?,
@@ -256,12 +308,20 @@ impl SyncStore for Store {
             let collected = local.is_none()
                 && ctx
                     .tx
-                    .query_row("SELECT 1 FROM collected WHERE id = ?1", [&id.0[..]], |_| Ok(()))
+                    .query_row("SELECT 1 FROM collected WHERE id = ?1", [&id.0[..]], |_| {
+                        Ok(())
+                    })
                     .optional()
                     .db()?
                     .is_some();
-            let base = MergeBase { local: local.as_ref(), conflicts: &stored, collected };
-            let Some((record, conflicts)) = merge(&base)? else { return Ok(false) };
+            let base = MergeBase {
+                local: local.as_ref(),
+                conflicts: &stored,
+                collected,
+            };
+            let Some((record, conflicts)) = merge(&base)? else {
+                return Ok(false);
+            };
             if record.id() != *id || record.kind() != kind {
                 return Err(CoreError::Invalid("merge returned another record".into()));
             }
@@ -309,7 +369,11 @@ impl SyncStore for Store {
                 (RecordKind::Collection, "SELECT id, vv FROM collection"),
             ] {
                 let mut st = c.prepare(sql).db()?;
-                let rows = st.query_map([], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, Vec<u8>>(1)?))).db()?;
+                let rows = st
+                    .query_map([], |r| {
+                        Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, Vec<u8>>(1)?))
+                    })
+                    .db()?;
                 for row in rows {
                     let (id, vv) = row.db()?;
                     out.push((kind, id16(&id)?, decode_vv(&vv)?));
@@ -365,19 +429,27 @@ impl SyncStore for Store {
             c.observe(hlc);
             c.last()
         };
-        let _ = conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('hlc', ?1)", [last.0 as i64]);
+        let _ = conn.execute(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES ('hlc', ?1)",
+            [last.0 as i64],
+        );
     }
 
     fn now_hlc(&self) -> Hlc {
         let conn = lock(&self.db);
         let h = lock(&self.clock).now();
-        let _ = conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('hlc', ?1)", [h.0 as i64]);
+        let _ = conn.execute(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES ('hlc', ?1)",
+            [h.0 as i64],
+        );
         h
     }
 
     fn membership_log(&self) -> Result<Vec<MemberEntry>> {
         self.read(|c| {
-            let mut st = c.prepare("SELECT entry FROM member_log ORDER BY pos").db()?;
+            let mut st = c
+                .prepare("SELECT entry FROM member_log ORDER BY pos")
+                .db()?;
             let rows = st.query_map([], |r| r.get::<_, Vec<u8>>(0)).db()?;
             let mut out = Vec::new();
             for r in rows {
@@ -394,13 +466,20 @@ impl SyncStore for Store {
             let mut added = 0;
             for e in entries {
                 added += tx
-                    .execute("INSERT OR IGNORE INTO member_log(id, entry) VALUES (?1, ?2)", params![&e.id.0[..], to_cbor(e)?])
+                    .execute(
+                        "INSERT OR IGNORE INTO member_log(id, entry) VALUES (?1, ?2)",
+                        params![&e.id.0[..], to_cbor(e)?],
+                    )
                     .db()?;
             }
             if let Some(max) = entries.iter().map(|e| e.hlc).max() {
                 let mut c = lock(&self.clock);
                 c.observe(max);
-                tx.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('hlc', ?1)", [c.last().0 as i64]).db()?;
+                tx.execute(
+                    "INSERT OR REPLACE INTO meta(key, value) VALUES ('hlc', ?1)",
+                    [c.last().0 as i64],
+                )
+                .db()?;
             }
             tx.commit().db()?;
             added

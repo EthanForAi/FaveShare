@@ -16,48 +16,119 @@ fn english_and_chinese_queries() {
     let dir = tempfile::tempdir().unwrap();
     let s = open(dir.path());
     let work = s.create_collection("工作", None).unwrap();
-    s.create_text(FavoriteKind::Text, Some("Quarterly Report"), "Revenue grew in Q3", Some(work)).unwrap();
-    s.create_text(FavoriteKind::Text, Some("销售报告"), "第三季度销售额增长了百分之十二", Some(work)).unwrap();
-    s.create_text(FavoriteKind::Link, Some("设计稿"), "https://example.com/设计", None).unwrap();
-    s.create_text(FavoriteKind::Code, Some("snippet"), "let total = price * qty;", None).unwrap();
-    let id = s.create_text(FavoriteKind::Text, Some("Notes"), "misc", None).unwrap();
+    s.create_text(
+        FavoriteKind::Text,
+        Some("Quarterly Report"),
+        "Revenue grew in Q3",
+        Some(work),
+    )
+    .unwrap();
+    s.create_text(
+        FavoriteKind::Text,
+        Some("销售报告"),
+        "第三季度销售额增长了百分之十二",
+        Some(work),
+    )
+    .unwrap();
+    s.create_text(
+        FavoriteKind::Link,
+        Some("设计稿"),
+        "https://example.com/设计",
+        None,
+    )
+    .unwrap();
+    s.create_text(
+        FavoriteKind::Code,
+        Some("snippet"),
+        "let total = price * qty;",
+        None,
+    )
+    .unwrap();
+    let id = s
+        .create_text(FavoriteKind::Text, Some("Notes"), "misc", None)
+        .unwrap();
     s.set_tags(&id, &["客户".into()]).unwrap();
-    s.update(&id, None, None, Some("remember the invoice")).unwrap();
+    s.update(&id, None, None, Some("remember the invoice"))
+        .unwrap();
 
     // English, case-insensitive, 3+ characters → FTS trigram.
-    assert_eq!(titles(&s.search("report", 50).unwrap()), vec!["Quarterly Report"]);
-    assert_eq!(titles(&s.search("REVENUE", 50).unwrap()), vec!["Quarterly Report"]);
-    assert_eq!(titles(&s.search("invoice", 50).unwrap()), vec!["Notes"], "notes are indexed");
+    assert_eq!(
+        titles(&s.search("report", 50).unwrap()),
+        vec!["Quarterly Report"]
+    );
+    assert_eq!(
+        titles(&s.search("REVENUE", 50).unwrap()),
+        vec!["Quarterly Report"]
+    );
+    assert_eq!(
+        titles(&s.search("invoice", 50).unwrap()),
+        vec!["Notes"],
+        "notes are indexed"
+    );
     assert_eq!(titles(&s.search("price * q", 50).unwrap()), vec!["snippet"]);
     // Chinese 3+ characters → FTS.
     assert_eq!(titles(&s.search("销售额", 50).unwrap()), vec!["销售报告"]);
     // Chinese 2 characters → LIKE fallback (title, tags, body prefix).
     assert_eq!(titles(&s.search("销售", 50).unwrap()), vec!["销售报告"]);
-    assert_eq!(titles(&s.search("客户", 50).unwrap()), vec!["Notes"], "tags");
-    assert_eq!(titles(&s.search("季度", 50).unwrap()), vec!["销售报告"], "body prefix");
+    assert_eq!(
+        titles(&s.search("客户", 50).unwrap()),
+        vec!["Notes"],
+        "tags"
+    );
+    assert_eq!(
+        titles(&s.search("季度", 50).unwrap()),
+        vec!["销售报告"],
+        "body prefix"
+    );
     assert_eq!(titles(&s.search("设计", 50).unwrap()), vec!["设计稿"]);
     // One character.
     assert_eq!(titles(&s.search("稿", 50).unwrap()), vec!["设计稿"]);
     // Mixed terms are ANDed.
-    assert_eq!(titles(&s.search("销售 增长了", 50).unwrap()), vec!["销售报告"]);
+    assert_eq!(
+        titles(&s.search("销售 增长了", 50).unwrap()),
+        vec!["销售报告"]
+    );
     assert!(s.search("销售 revenue", 50).unwrap().is_empty());
     // LIKE wildcards are literal.
     assert!(s.search("%", 50).unwrap().is_empty());
     assert!(s.search("\"", 50).unwrap().is_empty());
     // Combined with filters.
-    let q = ListQuery { text: "销售".into(), collection: CollectionFilter::In(work), ..Default::default() };
+    let q = ListQuery {
+        text: "销售".into(),
+        collection: CollectionFilter::In(work),
+        ..Default::default()
+    };
     assert_eq!(s.list(&q).unwrap().len(), 1);
-    let q = ListQuery { text: "设计".into(), collection: CollectionFilter::In(work), ..Default::default() };
+    let q = ListQuery {
+        text: "设计".into(),
+        collection: CollectionFilter::In(work),
+        ..Default::default()
+    };
     assert!(s.list(&q).unwrap().is_empty());
-    let q = ListQuery { text: "设计".into(), kind: KindFilter::Links, ..Default::default() };
+    let q = ListQuery {
+        text: "设计".into(),
+        kind: KindFilter::Links,
+        ..Default::default()
+    };
     assert_eq!(s.list(&q).unwrap().len(), 1);
     // Deleted items do not show.
     let all = s.search("report", 50).unwrap();
     s.delete(&[all[0].id]).unwrap();
     assert!(s.search("report", 50).unwrap().is_empty());
     // Paging.
-    let p1 = s.list(&ListQuery { limit: 2, ..Default::default() }).unwrap();
-    let p2 = s.list(&ListQuery { limit: 2, offset: 2, ..Default::default() }).unwrap();
+    let p1 = s
+        .list(&ListQuery {
+            limit: 2,
+            ..Default::default()
+        })
+        .unwrap();
+    let p2 = s
+        .list(&ListQuery {
+            limit: 2,
+            offset: 2,
+            ..Default::default()
+        })
+        .unwrap();
     assert_eq!(p1.len(), 2);
     assert_eq!(p2.len(), 2);
     assert!(p1.iter().all(|a| p2.iter().all(|b| a.id != b.id)));
@@ -106,7 +177,10 @@ fn run_bench(n: usize) -> u128 {
     }
     let t = Instant::now();
     let _ = s.list(&ListQuery::default()).unwrap();
-    println!("first page (no query)        {:>5} ms", t.elapsed().as_millis());
+    println!(
+        "first page (no query)        {:>5} ms",
+        t.elapsed().as_millis()
+    );
     worst
 }
 

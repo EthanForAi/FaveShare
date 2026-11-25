@@ -260,6 +260,25 @@ public enum DeviceKind: String, Codable, Sendable {
     case mac, iphone, ipad, windows, android, other
 }
 
+/// Machine-readable state of another member, so the apps can word (and localize) the member line.
+public enum MemberStatusCode: String, Codable, Sendable {
+    case thisDevice
+    /// Nothing waiting for it (`online` says whether it is nearby now).
+    case upToDate
+    /// Changes are on their way (`pendingChanges`).
+    case sending
+    /// This device is off Wi-Fi/Ethernet; it catches up later.
+    case waitingForNetwork
+    case paused
+    /// Not nearby; it catches up when it is back.
+    case offline
+    case updateRequired
+    /// A file is coming from it.
+    case receiving
+    /// Connected, no delivery state known.
+    case connected
+}
+
 public struct DeviceInfo: Identifiable, Hashable, Sendable {
     public var id: String
     public var name: String
@@ -267,11 +286,17 @@ public struct DeviceInfo: Identifiable, Hashable, Sendable {
     public var isThisDevice: Bool
     public var online: Bool
     /// "Nearby · up to date", "Off Wi-Fi · catches up when it is back", "Receiving Product demo.mp4 · 62%"…
+    /// English fallback; prefer `statusCode` for display.
     public var status: String
     public var favoriteCount: Int?
-    public init(id: String, name: String, kind: DeviceKind, isThisDevice: Bool, online: Bool, status: String, favoriteCount: Int?) {
+    /// Code for `status` (nil: only the text is known, e.g. MockCore).
+    public var statusCode: MemberStatusCode?
+    /// Changes of this device still waiting for that member.
+    public var pendingChanges: Int
+    public init(id: String, name: String, kind: DeviceKind, isThisDevice: Bool, online: Bool, status: String, favoriteCount: Int?,
+                statusCode: MemberStatusCode? = nil, pendingChanges: Int = 0) {
         self.id = id; self.name = name; self.kind = kind; self.isThisDevice = isThisDevice; self.online = online
-        self.status = status; self.favoriteCount = favoriteCount
+        self.status = status; self.favoriteCount = favoriteCount; self.statusCode = statusCode; self.pendingChanges = pendingChanges
     }
 }
 

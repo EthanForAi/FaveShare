@@ -25,10 +25,23 @@ pub fn sign_entry(identity: &DeviceIdentity, op: MemberOp, hlc: Hlc) -> MemberEn
 }
 
 /// Like [`sign_entry`] with a chosen id.
-pub fn sign_entry_with_id(identity: &DeviceIdentity, id: RecordId, op: MemberOp, hlc: Hlc) -> MemberEntry {
+pub fn sign_entry_with_id(
+    identity: &DeviceIdentity,
+    id: RecordId,
+    op: MemberOp,
+    hlc: Hlc,
+) -> MemberEntry {
     let author = identity.device();
-    let sig = identity.sign(&MemberEntry::signing_bytes(&id, &op, &author, hlc)).to_vec();
-    MemberEntry { id, op, author, hlc, sig }
+    let sig = identity
+        .sign(&MemberEntry::signing_bytes(&id, &op, &author, hlc))
+        .to_vec();
+    MemberEntry {
+        id,
+        op,
+        author,
+        hlc,
+        sig,
+    }
 }
 
 /// Whether `entry.sig` is a valid signature by `sign_pub`.
@@ -74,12 +87,22 @@ impl MembershipState {
 
     fn apply(&mut self, e: &MemberEntry) -> bool {
         match &e.op {
-            MemberOp::Add { device, name, kind, sign_pub, dh_pub } => {
+            MemberOp::Add {
+                device,
+                name,
+                kind,
+                sign_pub,
+                dh_pub,
+            } => {
                 if name.len() > MAX_NAME_BYTES {
                     return false;
                 }
                 // A Noise key must identify exactly one current member.
-                if self.members.iter().any(|m| !m.removed && m.dh_pub == *dh_pub && m.device != *device) {
+                if self
+                    .members
+                    .iter()
+                    .any(|m| !m.removed && m.dh_pub == *dh_pub && m.device != *device)
+                {
                     return false;
                 }
                 let m = Member {
@@ -92,7 +115,7 @@ impl MembershipState {
                 };
                 match self.index.get(device) {
                     Some(&i) if !self.members[i].removed => {} // already a member: no-op
-                    Some(&i) => self.members[i] = m,         // re-admission
+                    Some(&i) => self.members[i] = m,           // re-admission
                     None => {
                         self.index.insert(*device, self.members.len());
                         self.members.push(m);
@@ -125,18 +148,27 @@ impl MembershipState {
 /// Sort and de-duplicate (first occurrence of an id wins).
 fn ordered(entries: &[&MemberEntry]) -> Vec<MemberEntry> {
     let mut seen = HashSet::new();
-    let mut v: Vec<MemberEntry> = entries.iter().filter(|e| seen.insert(e.id)).map(|e| (*e).clone()).collect();
+    let mut v: Vec<MemberEntry> = entries
+        .iter()
+        .filter(|e| seen.insert(e.id))
+        .map(|e| (*e).clone())
+        .collect();
     v.sort_by_key(order_key);
     v
 }
 
 fn derive_refs(entries: &[&MemberEntry]) -> MembershipState {
-    let mut st = MembershipState { epoch: 1, ..Default::default() };
+    let mut st = MembershipState {
+        epoch: 1,
+        ..Default::default()
+    };
     let sorted = ordered(entries);
     let mut iter = sorted.iter();
     let Some(first) = iter.next() else { return st };
     match &first.op {
-        MemberOp::Add { device, sign_pub, .. } if *device == first.author && signature_valid(first, sign_pub) => {
+        MemberOp::Add {
+            device, sign_pub, ..
+        } if *device == first.author && signature_valid(first, sign_pub) => {
             if !st.apply(first) {
                 return st;
             }
@@ -146,7 +178,9 @@ fn derive_refs(entries: &[&MemberEntry]) -> MembershipState {
         _ => return st,
     }
     for e in iter {
-        let Some(author) = st.member(&e.author) else { continue };
+        let Some(author) = st.member(&e.author) else {
+            continue;
+        };
         if author.removed || !signature_valid(e, &author.sign_pub) {
             continue;
         }
@@ -189,10 +223,16 @@ pub fn verify_log(group_id: &[u8; 16], log: &[MemberEntry]) -> Result<Membership
     let st = derive(log);
     match st.genesis {
         Some((_, id)) if id.0 == *group_id => {}
-        _ => return Err(CoreError::Corrupt("membership log has the wrong founder".into())),
+        _ => {
+            return Err(CoreError::Corrupt(
+                "membership log has the wrong founder".into(),
+            ))
+        }
     }
     if log.iter().any(|e| !st.valid.contains(&e.id)) {
-        return Err(CoreError::Corrupt("membership log has invalid entries".into()));
+        return Err(CoreError::Corrupt(
+            "membership log has invalid entries".into(),
+        ));
     }
     Ok(st)
 }
@@ -219,7 +259,11 @@ pub fn accept_members(local_log: &[MemberEntry], incoming: &[MemberEntry]) -> Ve
     let mut all: Vec<&MemberEntry> = local_log.iter().collect();
     all.extend(candidates.iter().copied());
     let st = derive_refs(&all);
-    let mut out: Vec<MemberEntry> = candidates.into_iter().filter(|e| st.valid.contains(&e.id)).cloned().collect();
+    let mut out: Vec<MemberEntry> = candidates
+        .into_iter()
+        .filter(|e| st.valid.contains(&e.id))
+        .cloned()
+        .collect();
     out.sort_by_key(order_key);
     out
 }
@@ -268,10 +312,16 @@ mod tests {
         assert_eq!(ms.len(), 2);
         assert!(ms[1].removed);
         // TC17: a removed device's Noise key no longer authenticates.
-        assert_eq!(authenticate_member(&log2, &b.dh_pub()), Err(CoreError::NotMember));
+        assert_eq!(
+            authenticate_member(&log2, &b.dh_pub()),
+            Err(CoreError::NotMember)
+        );
         // Removing again is a no-op but valid.
         let rm_again = sign_entry(&a, MemberOp::Remove { device: b.device() }, h(4));
-        assert_eq!(accept_members(&log2, std::slice::from_ref(&rm_again)), vec![rm_again]);
+        assert_eq!(
+            accept_members(&log2, std::slice::from_ref(&rm_again)),
+            vec![rm_again]
+        );
     }
 
     #[test]
@@ -305,7 +355,10 @@ mod tests {
         let local = vec![g.clone(), add_b.clone(), rm_b.clone()];
         assert!(accept_members(&local, std::slice::from_ref(&late)).is_empty());
         assert!(accept_members(&local, std::slice::from_ref(&backdated)).is_empty());
-        assert!(!is_member(&[local.clone(), vec![late.clone()]].concat(), &c.device()));
+        assert!(!is_member(
+            &[local.clone(), vec![late.clone()]].concat(),
+            &c.device()
+        ));
 
         // A member that had not yet seen the removal receives remove + late entry together.
         let other = vec![g.clone(), add_b.clone()];
@@ -329,7 +382,14 @@ mod tests {
         assert!(accept_members(&local, &[forged]).is_empty());
 
         // A valid entry whose body was changed after signing.
-        let mut tampered = sign_entry(&a, MemberOp::Rename { device: b.device(), name: "B2".into() }, h(4));
+        let mut tampered = sign_entry(
+            &a,
+            MemberOp::Rename {
+                device: b.device(),
+                name: "B2".into(),
+            },
+            h(4),
+        );
         tampered.op = MemberOp::Remove { device: b.device() };
         assert!(accept_members(&local, &[tampered]).is_empty());
 
@@ -353,7 +413,14 @@ mod tests {
         // Concurrently: A adds C, B adds D; then D renames itself.
         let add_c = sign_entry(&a, add_op(&c, "C"), h(5));
         let add_d = sign_entry(&b, add_op(&d, "D"), h(5));
-        let ren_d = sign_entry(&d, MemberOp::Rename { device: d.device(), name: "Dee".into() }, h(6));
+        let ren_d = sign_entry(
+            &d,
+            MemberOp::Rename {
+                device: d.device(),
+                name: "Dee".into(),
+            },
+            h(6),
+        );
         let local = vec![g.clone(), add_b.clone(), add_c.clone()];
         let acc = accept_members(&local, &[ren_d.clone(), add_d.clone(), add_c.clone()]);
         assert_eq!(acc, vec![add_d.clone(), ren_d.clone()]);

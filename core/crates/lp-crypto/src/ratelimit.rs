@@ -106,7 +106,11 @@ fn ceil_secs(ms: u64) -> u64 {
 
 impl RateLimiter {
     pub fn new(cfg: RateLimitConfig, clock: Arc<dyn Clock>) -> Self {
-        RateLimiter { cfg, clock, inner: Mutex::new(Inner::default()) }
+        RateLimiter {
+            cfg,
+            clock,
+            inner: Mutex::new(Inner::default()),
+        }
     }
 
     /// Product limits on the system clock.
@@ -115,7 +119,9 @@ impl RateLimiter {
     }
 
     fn lock(&self) -> Result<std::sync::MutexGuard<'_, Inner>> {
-        self.inner.lock().map_err(|_| CoreError::Io("rate limiter lock poisoned".into()))
+        self.inner
+            .lock()
+            .map_err(|_| CoreError::Io("rate limiter lock poisoned".into()))
     }
 
     fn check_locked(&self, inner: &mut Inner, addr: IpAddr, now: u64) -> Result<()> {
@@ -129,11 +135,15 @@ impl RateLimiter {
         }
         if inner.global.len() >= self.cfg.global_failures {
             let oldest = inner.global.front().map(|&(t, _)| t).unwrap_or(now);
-            return Err(CoreError::TooManyAttempts { retry_after_secs: ceil_secs(oldest + window - now) });
+            return Err(CoreError::TooManyAttempts {
+                retry_after_secs: ceil_secs(oldest + window - now),
+            });
         }
         if let Some(st) = inner.addrs.get_mut(&addr) {
             if st.locked_until > now {
-                return Err(CoreError::TooManyAttempts { retry_after_secs: ceil_secs(st.locked_until - now) });
+                return Err(CoreError::TooManyAttempts {
+                    retry_after_secs: ceil_secs(st.locked_until - now),
+                });
             }
             if now.saturating_sub(st.last_failure) >= self.cfg.forget_after.as_millis() as u64 {
                 *st = AddrState::default();
@@ -174,7 +184,9 @@ impl RateLimiter {
         st.last_failure = now;
         if st.failures >= self.cfg.failures_per_lockout {
             let factor = 1u64.checked_shl(st.lockouts.min(32)).unwrap_or(u64::MAX);
-            let dur = (self.cfg.base_lockout.as_millis() as u64).saturating_mul(factor).min(self.cfg.max_lockout.as_millis() as u64);
+            let dur = (self.cfg.base_lockout.as_millis() as u64)
+                .saturating_mul(factor)
+                .min(self.cfg.max_lockout.as_millis() as u64);
             st.locked_until = now + dur;
             st.lockouts += 1;
             st.failures = 0;
@@ -209,16 +221,31 @@ mod tests {
         for _ in 0..5 {
             rl.begin(ip(1)).unwrap();
         }
-        assert_eq!(rl.begin(ip(1)), Err(CoreError::TooManyAttempts { retry_after_secs: 300 }));
+        assert_eq!(
+            rl.begin(ip(1)),
+            Err(CoreError::TooManyAttempts {
+                retry_after_secs: 300
+            })
+        );
         // Other addresses are unaffected.
         rl.check(ip(2)).unwrap();
         clock.advance(Duration::from_secs(299));
-        assert_eq!(rl.check(ip(1)), Err(CoreError::TooManyAttempts { retry_after_secs: 1 }));
+        assert_eq!(
+            rl.check(ip(1)),
+            Err(CoreError::TooManyAttempts {
+                retry_after_secs: 1
+            })
+        );
         clock.advance(Duration::from_secs(1));
         for _ in 0..5 {
             rl.begin(ip(1)).unwrap();
         }
-        assert_eq!(rl.check(ip(1)), Err(CoreError::TooManyAttempts { retry_after_secs: 600 }));
+        assert_eq!(
+            rl.check(ip(1)),
+            Err(CoreError::TooManyAttempts {
+                retry_after_secs: 600
+            })
+        );
         clock.advance(Duration::from_secs(600));
         rl.check(ip(1)).unwrap();
         // A success resets the address.
@@ -229,7 +256,12 @@ mod tests {
         }
         rl.check(ip(1)).unwrap();
         rl.begin(ip(1)).unwrap();
-        assert_eq!(rl.check(ip(1)), Err(CoreError::TooManyAttempts { retry_after_secs: 300 }));
+        assert_eq!(
+            rl.check(ip(1)),
+            Err(CoreError::TooManyAttempts {
+                retry_after_secs: 300
+            })
+        );
     }
 
     #[test]
@@ -242,7 +274,12 @@ mod tests {
         }
         // 20 failures within the hour: everyone waits until the oldest one ages out.
         let err = rl.begin(ip(200)).unwrap_err();
-        assert_eq!(err, CoreError::TooManyAttempts { retry_after_secs: 2400 });
+        assert_eq!(
+            err,
+            CoreError::TooManyAttempts {
+                retry_after_secs: 2400
+            }
+        );
         clock.advance(Duration::from_secs(2399));
         assert!(rl.check(ip(201)).is_err());
         clock.advance(Duration::from_secs(1));

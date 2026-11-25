@@ -12,7 +12,14 @@ fn create_read_update_with_change_log() {
     let (s, events) = open_with(dir.path(), "MacBook", Profile::Desktop);
     assert_eq!(s.current_seq().unwrap(), 0);
 
-    let id = s.create_text(FavoriteKind::Text, None, "Quarterly sales notes\nline two", None).unwrap();
+    let id = s
+        .create_text(
+            FavoriteKind::Text,
+            None,
+            "Quarterly sales notes\nline two",
+            None,
+        )
+        .unwrap();
     assert_eq!(s.current_seq().unwrap(), 1);
     assert!(events.take().contains(&CoreEvent::LibraryChanged));
 
@@ -22,7 +29,8 @@ fn create_read_update_with_change_log() {
     assert_eq!(d.summary.last_change_seq, 1);
     assert_eq!(d.summary.origin_device, s.device_id());
 
-    s.update(&id, Some("Sales"), None, Some("for Monday")).unwrap();
+    s.update(&id, Some("Sales"), None, Some("for Monday"))
+        .unwrap();
     let d2 = s.favorite(&id).unwrap();
     assert_eq!(d2.summary.title, "Sales");
     assert_eq!(d2.notes, "for Monday");
@@ -40,9 +48,18 @@ fn create_read_update_with_change_log() {
     assert_eq!(s.current_seq().unwrap(), 2);
 
     // Empty body is refused (never an empty favorite).
-    assert!(matches!(s.update(&id, None, Some("  "), None), Err(CoreError::Invalid(_))));
-    assert!(matches!(s.create_text(FavoriteKind::Text, None, "", None), Err(CoreError::Invalid(_))));
-    assert!(matches!(s.create_text(FavoriteKind::Image, None, "x", None), Err(CoreError::Invalid(_))));
+    assert!(matches!(
+        s.update(&id, None, Some("  "), None),
+        Err(CoreError::Invalid(_))
+    ));
+    assert!(matches!(
+        s.create_text(FavoriteKind::Text, None, "", None),
+        Err(CoreError::Invalid(_))
+    ));
+    assert!(matches!(
+        s.create_text(FavoriteKind::Image, None, "x", None),
+        Err(CoreError::Invalid(_))
+    ));
 }
 
 #[test]
@@ -67,11 +84,24 @@ fn tags_pin_move_and_collections() {
     let s = open(dir.path());
     let work = s.create_collection("Work", None).unwrap();
     let sub = s.create_collection("Clients", Some(work)).unwrap();
-    let a = s.create_text(FavoriteKind::Link, Some("Docs"), "https://example.com", Some(work)).unwrap();
-    let b = s.create_text(FavoriteKind::Code, None, "fn main() {}", None).unwrap();
+    let a = s
+        .create_text(
+            FavoriteKind::Link,
+            Some("Docs"),
+            "https://example.com",
+            Some(work),
+        )
+        .unwrap();
+    let b = s
+        .create_text(FavoriteKind::Code, None, "fn main() {}", None)
+        .unwrap();
 
-    s.set_tags(&a, &["sales".into(), " #q3 ".into(), "sales".into()]).unwrap();
-    assert_eq!(s.favorite(&a).unwrap().tags, vec!["q3".to_string(), "sales".to_string()]);
+    s.set_tags(&a, &["sales".into(), " #q3 ".into(), "sales".into()])
+        .unwrap();
+    assert_eq!(
+        s.favorite(&a).unwrap().tags,
+        vec!["q3".to_string(), "sales".to_string()]
+    );
     s.set_tags(&a, &["q3".into()]).unwrap();
     assert_eq!(s.favorite(&a).unwrap().tags, vec!["q3".to_string()]);
 
@@ -80,7 +110,12 @@ fn tags_pin_move_and_collections() {
     assert_eq!(all[0].id, b, "pinned first");
 
     s.move_to(&[a, b], Some(sub)).unwrap();
-    let in_sub = s.list(&ListQuery { collection: CollectionFilter::In(sub), ..Default::default() }).unwrap();
+    let in_sub = s
+        .list(&ListQuery {
+            collection: CollectionFilter::In(sub),
+            ..Default::default()
+        })
+        .unwrap();
     assert_eq!(in_sub.len(), 2);
     let cols = s.collections().unwrap();
     let c = cols.iter().find(|c| c.id == sub).unwrap();
@@ -88,22 +123,45 @@ fn tags_pin_move_and_collections() {
 
     s.rename_collection(&work, "Office").unwrap();
     s.set_collection_color(&work, 3).unwrap();
-    let w = s.collections().unwrap().into_iter().find(|c| c.id == work).unwrap();
+    let w = s
+        .collections()
+        .unwrap()
+        .into_iter()
+        .find(|c| c.id == work)
+        .unwrap();
     assert_eq!((w.name.as_str(), w.color), ("Office", 3));
 
     // Cycles are refused.
-    assert!(matches!(s.set_collection_parent(&work, Some(sub)), Err(CoreError::Invalid(_))));
+    assert!(matches!(
+        s.set_collection_parent(&work, Some(sub)),
+        Err(CoreError::Invalid(_))
+    ));
 
     // Kind filters.
-    let text = s.list(&ListQuery { kind: KindFilter::Text, ..Default::default() }).unwrap();
+    let text = s
+        .list(&ListQuery {
+            kind: KindFilter::Text,
+            ..Default::default()
+        })
+        .unwrap();
     assert_eq!(text.iter().map(|f| f.id).collect::<Vec<_>>(), vec![b]);
-    let links = s.list(&ListQuery { kind: KindFilter::Links, ..Default::default() }).unwrap();
+    let links = s
+        .list(&ListQuery {
+            kind: KindFilter::Links,
+            ..Default::default()
+        })
+        .unwrap();
     assert_eq!(links.len(), 1);
 
     // Delete without contents: favorites go to Unsorted; the sub-collection goes too.
     s.delete_collection(&work, false).unwrap();
     assert!(s.collections().unwrap().is_empty());
-    let unsorted = s.list(&ListQuery { collection: CollectionFilter::Unsorted, ..Default::default() }).unwrap();
+    let unsorted = s
+        .list(&ListQuery {
+            collection: CollectionFilter::Unsorted,
+            ..Default::default()
+        })
+        .unwrap();
     assert_eq!(unsorted.len(), 2);
     assert_eq!(s.library_counts().unwrap().all, 2);
 }
@@ -113,7 +171,9 @@ fn delete_collection_with_contents_moves_to_trash() {
     let dir = tempfile::tempdir().unwrap();
     let s = open(dir.path());
     let c = s.create_collection("Temp", None).unwrap();
-    let a = s.create_text(FavoriteKind::Text, None, "x", Some(c)).unwrap();
+    let a = s
+        .create_text(FavoriteKind::Text, None, "x", Some(c))
+        .unwrap();
     s.delete_collection(&c, true).unwrap();
     let t = s.trash(lp_model::wall_ms()).unwrap();
     assert_eq!(t.len(), 1);
@@ -128,9 +188,15 @@ fn trash_restore_purge_and_expiry() {
     // TC37/TC38 (local side)
     let dir = tempfile::tempdir().unwrap();
     let s = open(dir.path());
-    let a = s.create_text(FavoriteKind::Text, Some("A"), "alpha body", None).unwrap();
-    let b = s.create_text(FavoriteKind::Text, Some("B"), "beta body", None).unwrap();
-    let c = s.create_text(FavoriteKind::Text, Some("C"), "gamma body", None).unwrap();
+    let a = s
+        .create_text(FavoriteKind::Text, Some("A"), "alpha body", None)
+        .unwrap();
+    let b = s
+        .create_text(FavoriteKind::Text, Some("B"), "beta body", None)
+        .unwrap();
+    let c = s
+        .create_text(FavoriteKind::Text, Some("C"), "gamma body", None)
+        .unwrap();
 
     s.delete(&[a, b]).unwrap();
     assert_eq!(s.list(&ListQuery::default()).unwrap().len(), 1);
@@ -154,7 +220,10 @@ fn trash_restore_purge_and_expiry() {
     assert!(rec.purged);
     assert_eq!(rec.title.value, "");
     assert_eq!(rec.body.value, None);
-    assert!(rec.vv.get(&s.device_id()) >= 3, "tombstone keeps its version vector");
+    assert!(
+        rec.vv.get(&s.device_id()) >= 3,
+        "tombstone keeps its version vector"
+    );
     assert!(rec.extra.is_empty() && rec.tags.0.is_empty() && rec.deleted.value.is_some());
     assert!(s.trash(now).unwrap().is_empty());
     assert!(s.search("beta", 10).unwrap().is_empty());
@@ -183,7 +252,10 @@ fn hlc_and_device_survive_restart() {
         // Push the clock far ahead (as if a peer's clock were ahead).
         s.observe_hlc(lp_model::Hlc::new(lp_model::wall_ms() + 3_600_000, 5));
         s.update(&id, Some("y"), None, None).unwrap();
-        (s.device_id(), s.favorite_record(&id).unwrap().unwrap().title.hlc)
+        (
+            s.device_id(),
+            s.favorite_record(&id).unwrap().unwrap().title.hlc,
+        )
     };
     let s = Store::open(dir.path(), StoreOptions::desktop("Other name")).unwrap();
     assert_eq!(s.device_id(), dev);

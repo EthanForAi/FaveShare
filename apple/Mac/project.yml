@@ -14,6 +14,9 @@ options:
   developmentLanguage: en
   createIntermediateGroups: true
   groupSortPosition: top
+  # Build the Rust core (XCFramework + Swift bindings) before generating, so a clean checkout resolves
+  # the LocalPocketCoreFFI package. A fast no-op when the core is up to date.
+  preGenCommand: ../../scripts/build-core.sh auto --if-needed
 packages:
   LocalPocketKit:
     path: ../Packages/LocalPocketKit
@@ -106,6 +109,15 @@ schemes:
       targets:
         LocalPocketMac: all
         LocalPocketMacTests: [test]
+      # Rebuild the Rust core when its sources changed (no-op otherwise). A scheme pre-action, not a
+      # build phase: it must finish before the LocalPocketCoreFFI package copies the XCFramework, and
+      # cargo writes outside the project (user-script sandboxing). Log: core/target/build-core-xcode.log
+      preActions:
+        - name: Build Rust core if needed
+          settingsTarget: LocalPocketMac
+          script: |
+            mkdir -p "$SRCROOT/../../core/target"
+            "$SRCROOT/../../scripts/build-core.sh" auto --if-needed > "$SRCROOT/../../core/target/build-core-xcode.log" 2>&1
     run:
       config: Debug
     test:
@@ -123,6 +135,15 @@ schemes:
     build:
       targets:
         LocalPocketMacAppStore: all
+      # Rebuild the Rust core when its sources changed (no-op otherwise). A scheme pre-action, not a
+      # build phase: it must finish before the LocalPocketCoreFFI package copies the XCFramework, and
+      # cargo writes outside the project (user-script sandboxing). Log: core/target/build-core-xcode.log
+      preActions:
+        - name: Build Rust core if needed
+          settingsTarget: LocalPocketMacAppStore
+          script: |
+            mkdir -p "$SRCROOT/../../core/target"
+            "$SRCROOT/../../scripts/build-core.sh" auto --if-needed > "$SRCROOT/../../core/target/build-core-xcode.log" 2>&1
     run:
       config: Debug
     profile:

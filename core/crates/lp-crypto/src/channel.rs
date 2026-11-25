@@ -38,7 +38,9 @@ fn noise_err(e: snow::Error) -> CoreError {
 
 fn builder<'a>(identity: &'a DeviceIdentity, prologue: &'a [u8]) -> Result<snow::Builder<'a>> {
     let params = NOISE_PARAMS.parse().map_err(noise_err)?;
-    Ok(snow::Builder::new(params).local_private_key(identity.dh_secret()).prologue(prologue))
+    Ok(snow::Builder::new(params)
+        .local_private_key(identity.dh_secret())
+        .prologue(prologue))
 }
 
 async fn hs_recv<R: FrameReceiver>(rx: &mut R) -> Result<Vec<u8>> {
@@ -61,18 +63,36 @@ async fn hs_write<S: FrameSender>(hs: &mut HandshakeState, tx: &mut S) -> Result
 
 fn hs_read(hs: &mut HandshakeState, msg: &[u8]) -> Result<()> {
     let mut buf = vec![0u8; NOISE_MAX_MSG];
-    hs.read_message(msg, &mut buf)
-        .map(|_| ())
-        .map_err(|_| CoreError::Crypto("noise handshake failed (different group or bad key)".into()))
+    hs.read_message(msg, &mut buf).map(|_| ()).map_err(|_| {
+        CoreError::Crypto("noise handshake failed (different group or bad key)".into())
+    })
 }
 
-fn finish<S: FrameSender, R: FrameReceiver>(hs: HandshakeState, tx: S, rx: R) -> Result<(SecureSender<S>, SecureReceiver<R>, Key32)> {
-    let remote = hs.get_remote_static().ok_or_else(|| CoreError::Crypto("no remote static key".into()))?;
-    let peer: [u8; 32] = remote.try_into().map_err(|_| CoreError::Crypto("bad remote static key".into()))?;
+fn finish<S: FrameSender, R: FrameReceiver>(
+    hs: HandshakeState,
+    tx: S,
+    rx: R,
+) -> Result<(SecureSender<S>, SecureReceiver<R>, Key32)> {
+    let remote = hs
+        .get_remote_static()
+        .ok_or_else(|| CoreError::Crypto("no remote static key".into()))?;
+    let peer: [u8; 32] = remote
+        .try_into()
+        .map_err(|_| CoreError::Crypto("bad remote static key".into()))?;
     let state = Arc::new(hs.into_stateless_transport_mode().map_err(noise_err)?);
     Ok((
-        SecureSender { inner: tx, state: state.clone(), nonce: 0, broken: false },
-        SecureReceiver { inner: rx, state, nonce: 0, broken: false },
+        SecureSender {
+            inner: tx,
+            state: state.clone(),
+            nonce: 0,
+            broken: false,
+        },
+        SecureReceiver {
+            inner: rx,
+            state,
+            nonce: 0,
+            broken: false,
+        },
         Key32(peer),
     ))
 }
@@ -85,7 +105,9 @@ pub async fn secure_initiate<S: FrameSender, R: FrameReceiver>(
     identity: &DeviceIdentity,
     prologue: &[u8],
 ) -> Result<(SecureSender<S>, SecureReceiver<R>, Key32)> {
-    let mut hs = builder(identity, prologue)?.build_initiator().map_err(noise_err)?;
+    let mut hs = builder(identity, prologue)?
+        .build_initiator()
+        .map_err(noise_err)?;
     hs_write(&mut hs, &mut tx).await?; // -> e
     let m2 = hs_recv(&mut rx).await?; // <- e, ee, s, es
     hs_read(&mut hs, &m2)?;
@@ -100,7 +122,9 @@ pub async fn secure_respond<S: FrameSender, R: FrameReceiver>(
     identity: &DeviceIdentity,
     prologue: &[u8],
 ) -> Result<(SecureSender<S>, SecureReceiver<R>, Key32)> {
-    let mut hs = builder(identity, prologue)?.build_responder().map_err(noise_err)?;
+    let mut hs = builder(identity, prologue)?
+        .build_responder()
+        .map_err(noise_err)?;
     let m1 = hs_recv(&mut rx).await?;
     hs_read(&mut hs, &m1)?;
     hs_write(&mut hs, &mut tx).await?;
@@ -131,7 +155,10 @@ impl<S: FrameSender> SecureSender<S> {
             return Err(CoreError::Closed);
         }
         if frame.len() > MAX_FRAME_BYTES {
-            return Err(CoreError::Invalid(format!("frame of {} bytes exceeds the limit", frame.len())));
+            return Err(CoreError::Invalid(format!(
+                "frame of {} bytes exceeds the limit",
+                frame.len()
+            )));
         }
         let mut chunks: Vec<&[u8]> = frame.chunks(MAX_FRAGMENT).collect();
         if chunks.is_empty() {
@@ -148,10 +175,13 @@ impl<S: FrameSender> SecureSender<S> {
                 self.broken = true;
                 return Err(CoreError::Crypto("nonce exhausted".into()));
             }
-            let n = self.state.write_message(self.nonce, &plain, &mut out).map_err(|e| {
-                self.broken = true;
-                noise_err(e)
-            })?;
+            let n = self
+                .state
+                .write_message(self.nonce, &plain, &mut out)
+                .map_err(|e| {
+                    self.broken = true;
+                    noise_err(e)
+                })?;
             self.nonce += 1;
             out.truncate(n);
             if let Err(e) = self.inner.send(out).await {
@@ -181,7 +211,9 @@ impl<R: FrameReceiver> SecureReceiver<R> {
             let Some(msg) = self.inner.recv().await? else {
                 if started {
                     self.broken = true;
-                    return Err(CoreError::Protocol("connection closed inside a frame".into()));
+                    return Err(CoreError::Protocol(
+                        "connection closed inside a frame".into(),
+                    ));
                 }
                 return Ok(None);
             };

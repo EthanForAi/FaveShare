@@ -30,8 +30,12 @@ mod sync;
 pub mod testgen;
 mod util;
 
-pub use assets::{DedupeHint, GcReport, ImportOptions, LocalState, RecoveryReport, SaveResult, RECENT_OPEN_MS};
-pub use history::{CleanupReport, ClipContent, HistoryClip, HistoryPolicy, HistoryStore, NewClip, StoredAs};
+pub use assets::{
+    DedupeHint, GcReport, ImportOptions, LocalState, RecoveryReport, SaveResult, RECENT_OPEN_MS,
+};
+pub use history::{
+    CleanupReport, ClipContent, HistoryClip, HistoryPolicy, HistoryStore, NewClip, StoredAs,
+};
 pub use library::{
     CollectionInfo, FavoriteDetail, FavoriteSummary, LibraryCounts, NewText, TrashItem,
 };
@@ -139,32 +143,51 @@ impl Store {
     /// (orphaned import temp files, stale partial downloads).
     pub fn open(dir: impl AsRef<Path>, opts: StoreOptions) -> Result<Store> {
         let paths = Paths::new(dir.as_ref());
-        for d in [&paths.root, &paths.db_dir, &paths.assets, &paths.history_cache, &paths.partial, &paths.import_tmp] {
+        for d in [
+            &paths.root,
+            &paths.db_dir,
+            &paths.assets,
+            &paths.history_cache,
+            &paths.partial,
+            &paths.import_tmp,
+        ] {
             std::fs::create_dir_all(d).map_err(util::io_err)?;
         }
         let mut conn = schema::open_conn(&paths.library_db)?;
         schema::migrate(&mut conn, schema::LIBRARY_MIGRATIONS)?;
 
         let meta_get = |conn: &Connection, key: &str| -> Result<Option<rusqlite::types::Value>> {
-            conn.query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0)).optional().db()
+            conn.query_row("SELECT value FROM meta WHERE key = ?1", [key], |r| r.get(0))
+                .optional()
+                .db()
         };
         let device = match meta_get(&conn, "device_id")? {
             Some(rusqlite::types::Value::Blob(b)) => {
-                let arr: [u8; 16] = b.as_slice().try_into().map_err(|_| CoreError::Corrupt("device id".into()))?;
+                let arr: [u8; 16] = b
+                    .as_slice()
+                    .try_into()
+                    .map_err(|_| CoreError::Corrupt("device id".into()))?;
                 DeviceId(arr)
             }
             Some(_) => return Err(CoreError::Corrupt("device id".into())),
             None => {
                 let d = DeviceId::random();
-                conn.execute("INSERT INTO meta(key, value) VALUES ('device_id', ?1)", [d.0.to_vec()]).db()?;
+                conn.execute(
+                    "INSERT INTO meta(key, value) VALUES ('device_id', ?1)",
+                    [d.0.to_vec()],
+                )
+                .db()?;
                 d
             }
         };
         let device_name = match meta_get(&conn, "device_name")? {
             Some(rusqlite::types::Value::Text(s)) => s,
             _ => {
-                conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('device_name', ?1)", [&opts.device_name])
-                    .db()?;
+                conn.execute(
+                    "INSERT OR REPLACE INTO meta(key, value) VALUES ('device_name', ?1)",
+                    [&opts.device_name],
+                )
+                .db()?;
                 opts.device_name.clone()
             }
         };
@@ -174,9 +197,15 @@ impl Store {
         };
         let reader = schema::open_conn(&paths.library_db)?;
         // 16 MB page cache keeps the short-query side table and hot index pages in memory.
-        reader.execute_batch("PRAGMA query_only=1; PRAGMA cache_size=-16384;").db()?;
+        reader
+            .execute_batch("PRAGMA query_only=1; PRAGMA cache_size=-16384;")
+            .db()?;
 
-        let history = HistoryStore::open(&paths.history_db, paths.history_cache.clone(), opts.events.clone())?;
+        let history = HistoryStore::open(
+            &paths.history_db,
+            paths.history_cache.clone(),
+            opts.events.clone(),
+        )?;
 
         let store = Store {
             paths,
@@ -209,7 +238,11 @@ impl Store {
     /// Rename this device locally. (The group-wide name lives in the membership log.)
     pub fn set_device_name(&self, name: &str) -> Result<()> {
         let conn = lock(&self.db);
-        conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('device_name', ?1)", [name]).db()?;
+        conn.execute(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES ('device_name', ?1)",
+            [name],
+        )
+        .db()?;
         *lock(&self.device_name) = name.to_string();
         Ok(())
     }
@@ -238,7 +271,9 @@ impl Store {
     pub(crate) fn write<T>(&self, f: impl FnOnce(&mut WriteCtx<'_>) -> Result<T>) -> Result<T> {
         let mut conn = lock(&self.db);
         let (out, events, released) = {
-            let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate).db()?;
+            let tx = conn
+                .transaction_with_behavior(TransactionBehavior::Immediate)
+                .db()?;
             let mut ctx = WriteCtx {
                 tx,
                 device: self.device,
@@ -251,10 +286,18 @@ impl Store {
             if ctx.clock_dirty {
                 let last = lock(&self.clock).last();
                 ctx.tx
-                    .execute("INSERT OR REPLACE INTO meta(key, value) VALUES ('hlc', ?1)", [last.0 as i64])
+                    .execute(
+                        "INSERT OR REPLACE INTO meta(key, value) VALUES ('hlc', ?1)",
+                        [last.0 as i64],
+                    )
                     .db()?;
             }
-            let WriteCtx { tx, events, released, .. } = ctx;
+            let WriteCtx {
+                tx,
+                events,
+                released,
+                ..
+            } = ctx;
             tx.commit().db()?;
             (out, events, released)
         };

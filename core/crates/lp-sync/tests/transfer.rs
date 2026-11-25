@@ -31,13 +31,20 @@ async fn file_transfers_and_verifies() {
     let id = a.store.create_file("clip", r.clone());
     let (oa, ob) = sync(&a, &b).await;
     assert!(b.store.favorite(&id).is_some());
-    assert_eq!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Full { size: r.size });
+    assert_eq!(
+        b.assets.presence(&r.hash).unwrap(),
+        AssetPresence::Full { size: r.size }
+    );
     assert_eq!(hash_bytes(&b.assets.bytes(&r.hash).unwrap()), r.hash); // TC12
     assert_eq!(ob.assets_received, vec![r.hash]);
     assert_eq!(oa.assets_sent, vec![r.hash]);
     assert_eq!(finished(&b, true, true), 1);
     assert_eq!(finished(&a, true, false), 1);
-    assert!(b.sink.events().iter().any(|e| matches!(e, CoreEvent::TransferProgress { incoming: true, .. })));
+    assert!(b
+        .sink
+        .events()
+        .iter()
+        .any(|e| matches!(e, CoreEvent::TransferProgress { incoming: true, .. })));
     // Both directions at once.
     let d2 = bytes(2, MB / 2);
     let r2 = b.assets.add_file(d2, "photo.jpg");
@@ -46,8 +53,14 @@ async fn file_transfers_and_verifies() {
     let r3 = a.assets.add_file(d3, "doc.pdf");
     a.store.create_file("doc", r3.clone());
     sync(&a, &b).await;
-    assert!(matches!(a.assets.presence(&r2.hash).unwrap(), AssetPresence::Full { .. }));
-    assert!(matches!(b.assets.presence(&r3.hash).unwrap(), AssetPresence::Full { .. }));
+    assert!(matches!(
+        a.assets.presence(&r2.hash).unwrap(),
+        AssetPresence::Full { .. }
+    ));
+    assert!(matches!(
+        b.assets.presence(&r3.hash).unwrap(),
+        AssetPresence::Full { .. }
+    ));
 }
 
 // TC11, TC25: interrupt a large transfer; the next session resumes from the partial offset.
@@ -59,7 +72,10 @@ async fn interrupted_transfer_resumes_from_offset() {
     let r = a.assets.add_file(data, "big.mov");
     a.store.create_file("big", r.clone());
     let cfg = test_config(SessionMode::UntilIdle);
-    let opts = LinkOptions { frame_budget: Some(200), ..LinkOptions::default() };
+    let opts = LinkOptions {
+        frame_budget: Some(200),
+        ..LinkOptions::default()
+    };
     let (ra, rb, cut) = sync_with(&a, &b, cfg.clone(), cfg.clone(), opts).await;
     assert!(cut.is_cut());
     assert_eq!(ra.unwrap().reason, EndReason::ChannelClosed);
@@ -73,9 +89,16 @@ async fn interrupted_transfer_resumes_from_offset() {
     let (oa, ob) = sync(&a, &b).await;
     let read_after = a.assets.bytes_read.load(Ordering::SeqCst);
     assert_eq!(ob.assets_received, vec![r.hash]);
-    assert_eq!(oa.bytes_sent, r.size - have, "only the missing bytes are sent");
+    assert_eq!(
+        oa.bytes_sent,
+        r.size - have,
+        "only the missing bytes are sent"
+    );
     assert_eq!(read_after - read_before, r.size - have);
-    assert_eq!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Full { size: r.size });
+    assert_eq!(
+        b.assets.presence(&r.hash).unwrap(),
+        AssetPresence::Full { size: r.size }
+    );
     assert_eq!(hash_bytes(&b.assets.bytes(&r.hash).unwrap()), r.hash);
 }
 
@@ -110,7 +133,10 @@ async fn repeated_corruption_reports_failure() {
     // A later session (or an explicit request) tries again and succeeds once the fault is gone.
     b.assets.corrupt_next_writes(r.hash, 0);
     sync(&a, &b).await;
-    assert!(matches!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Full { .. }));
+    assert!(matches!(
+        b.assets.presence(&r.hash).unwrap(),
+        AssetPresence::Full { .. }
+    ));
 }
 
 // TC24: not enough space (size + 10 %) pauses the download: no partial, no complete file.
@@ -132,12 +158,23 @@ async fn low_free_space_pauses_download() {
         .sink
         .events()
         .into_iter()
-        .filter(|e| matches!(e, CoreEvent::TransferPaused { reason: PauseReason::NoSpace { .. }, .. }))
+        .filter(|e| {
+            matches!(
+                e,
+                CoreEvent::TransferPaused {
+                    reason: PauseReason::NoSpace { .. },
+                    ..
+                }
+            )
+        })
         .collect();
     assert_eq!(paused.len(), 1);
     b.assets.set_free_space(100 * MB as u64);
     sync(&a, &b).await;
-    assert!(matches!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Full { .. }));
+    assert!(matches!(
+        b.assets.presence(&r.hash).unwrap(),
+        AssetPresence::Full { .. }
+    ));
 }
 
 // TC24: the disk fills up mid-transfer: paused with the partial file kept, then resumed.
@@ -150,11 +187,17 @@ async fn disk_full_mid_transfer_keeps_partial_and_resumes() {
     b.assets.no_space_at(r.hash, MB as u64);
     let (_, ob) = sync(&a, &b).await;
     assert_eq!(ob.assets_paused.len(), 1);
-    assert_eq!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Partial { have: MB as u64 });
+    assert_eq!(
+        b.assets.presence(&r.hash).unwrap(),
+        AssetPresence::Partial { have: MB as u64 }
+    );
     b.assets.no_space_at(r.hash, u64::MAX);
     let (oa, _) = sync(&a, &b).await;
     assert_eq!(oa.bytes_sent, r.size - MB as u64);
-    assert!(matches!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Full { .. }));
+    assert!(matches!(
+        b.assets.presence(&r.hash).unwrap(),
+        AssetPresence::Full { .. }
+    ));
 }
 
 #[tokio::test(start_paused = true)]
@@ -181,14 +224,25 @@ async fn explicit_request_wakes_running_session() {
     a.store.create_file("x", r.clone());
     let ((atx, arx), (btx, brx), _) = link_with(LinkOptions::default());
     let cancel = CancelToken::new();
-    let ha = tokio::spawn(run_session(atx, arx, a.ctx(&b, test_config(SessionMode::Persistent), cancel.clone())));
-    let hb = tokio::spawn(run_session(btx, brx, b.ctx(&a, test_config(SessionMode::Persistent), CancelToken::new())));
+    let ha = tokio::spawn(run_session(
+        atx,
+        arx,
+        a.ctx(&b, test_config(SessionMode::Persistent), cancel.clone()),
+    ));
+    let hb = tokio::spawn(run_session(
+        btx,
+        brx,
+        b.ctx(&a, test_config(SessionMode::Persistent), CancelToken::new()),
+    ));
     tokio::time::sleep(Duration::from_secs(1)).await;
     assert_eq!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Missing);
     b.assets.want(r.hash, r.size);
     b.asset_req.notify_one();
     tokio::time::sleep(Duration::from_secs(1)).await;
-    assert!(matches!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Full { .. }));
+    assert!(matches!(
+        b.assets.presence(&r.hash).unwrap(),
+        AssetPresence::Full { .. }
+    ));
     cancel.cancel();
     ha.await.unwrap().unwrap();
     hb.await.unwrap().unwrap();
@@ -202,11 +256,18 @@ async fn text_note_overtakes_large_file() {
     let r = a.assets.add_file(bytes(15, 20 * MB), "video.mov");
     a.store.create_file("video", r.clone());
     // ~10 MB/s link: the file takes about 2 s of (virtual) time.
-    let opts = LinkOptions { bytes_per_ms: Some(10_000), ..LinkOptions::default() };
+    let opts = LinkOptions {
+        bytes_per_ms: Some(10_000),
+        ..LinkOptions::default()
+    };
     let ((atx, arx), (btx, brx), _) = link_with(opts);
     let cancel = CancelToken::new();
     let cfg = test_config(SessionMode::Persistent);
-    let ha = tokio::spawn(run_session(atx, arx, a.ctx(&b, cfg.clone(), cancel.clone())));
+    let ha = tokio::spawn(run_session(
+        atx,
+        arx,
+        a.ctx(&b, cfg.clone(), cancel.clone()),
+    ));
     let hb = tokio::spawn(run_session(btx, brx, b.ctx(&a, cfg, CancelToken::new())));
     // Wait until the transfer is under way.
     loop {
@@ -225,10 +286,16 @@ async fn text_note_overtakes_large_file() {
     let took = start.elapsed();
     assert!(took < Duration::from_millis(600), "note took {took:?}");
     assert!(
-        matches!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Partial { .. }),
+        matches!(
+            b.assets.presence(&r.hash).unwrap(),
+            AssetPresence::Partial { .. }
+        ),
         "the file is still streaming"
     );
-    while !matches!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Full { .. }) {
+    while !matches!(
+        b.assets.presence(&r.hash).unwrap(),
+        AssetPresence::Full { .. }
+    ) {
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     cancel.cancel();
@@ -244,11 +311,25 @@ async fn window_bounds_chunks_in_flight() {
     let b = Node::new(2);
     let r = a.assets.add_file(bytes(16, 5 * MB), "x");
     a.store.create_file("x", r.clone());
-    let opts = LinkOptions { latency: Duration::from_millis(5), ..LinkOptions::default() };
-    let cfg = SessionConfig { chunk_window: 4, ..test_config(SessionMode::UntilIdle) };
+    let opts = LinkOptions {
+        latency: Duration::from_millis(5),
+        ..LinkOptions::default()
+    };
+    let cfg = SessionConfig {
+        chunk_window: 4,
+        ..test_config(SessionMode::UntilIdle)
+    };
     let ((atx, arx), (btx, brx), _) = link_with(opts);
-    let ha = tokio::spawn(run_session(atx, arx, a.ctx(&b, cfg.clone(), CancelToken::new())));
-    let hb = tokio::spawn(run_session(btx, brx, b.ctx(&a, cfg.clone(), CancelToken::new())));
+    let ha = tokio::spawn(run_session(
+        atx,
+        arx,
+        a.ctx(&b, cfg.clone(), CancelToken::new()),
+    ));
+    let hb = tokio::spawn(run_session(
+        btx,
+        brx,
+        b.ctx(&a, cfg.clone(), CancelToken::new()),
+    ));
     let chunk = cfg.chunk_bytes as u64;
     let mut max_gap = 0;
     while !hb.is_finished() {
@@ -260,5 +341,8 @@ async fn window_bounds_chunks_in_flight() {
     ha.await.unwrap().unwrap();
     hb.await.unwrap().unwrap();
     assert!(max_gap <= 4 * chunk, "gap {max_gap} exceeds window");
-    assert!(matches!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Full { .. }));
+    assert!(matches!(
+        b.assets.presence(&r.hash).unwrap(),
+        AssetPresence::Full { .. }
+    ));
 }

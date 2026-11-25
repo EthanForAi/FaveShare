@@ -5,8 +5,8 @@
 
 use crate::merge::{normalize_favorite, side_of};
 use lp_model::{
-    AssetRef, CollectionRecord, ConflictCopy, ConflictField, ConflictValue, DeviceId, FavoriteRecord, Field, Hlc,
-    RecordId,
+    AssetRef, CollectionRecord, ConflictCopy, ConflictField, ConflictValue, DeviceId,
+    FavoriteRecord, Field, Hlc, RecordId,
 };
 
 /// Set the title.
@@ -43,7 +43,12 @@ pub fn set_pinned(rec: &mut FavoriteRecord, device: DeviceId, hlc: Hlc, pinned: 
 }
 
 /// Move to a collection (`None` = Unsorted).
-pub fn set_collection(rec: &mut FavoriteRecord, device: DeviceId, hlc: Hlc, collection: Option<RecordId>) {
+pub fn set_collection(
+    rec: &mut FavoriteRecord,
+    device: DeviceId,
+    hlc: Hlc,
+    collection: Option<RecordId>,
+) {
     let (dot, hlc) = rec.begin_edit(device, hlc);
     rec.collection = Field::new(collection, dot, hlc);
 }
@@ -75,10 +80,18 @@ pub fn remove_tag(rec: &mut FavoriteRecord, device: DeviceId, hlc: Hlc, tag: &st
 
 /// Resolve a conflict by writing the chosen side as a new value (a write that has seen both
 /// sides, so the conflict disappears on every device). `keep_b == false` keeps side `a`.
-pub fn resolve_conflict(rec: &mut FavoriteRecord, device: DeviceId, hlc: Hlc, c: &ConflictCopy, keep_b: bool) {
+pub fn resolve_conflict(
+    rec: &mut FavoriteRecord,
+    device: DeviceId,
+    hlc: Hlc,
+    c: &ConflictCopy,
+    keep_b: bool,
+) {
     let side = if keep_b { &c.b } else { &c.a };
     match (c.field, &side.value) {
-        (ConflictField::Title, ConflictValue::Text(t)) => set_title(rec, device, hlc, t.clone().unwrap_or_default()),
+        (ConflictField::Title, ConflictValue::Text(t)) => {
+            set_title(rec, device, hlc, t.clone().unwrap_or_default())
+        }
         (ConflictField::Body, ConflictValue::Text(t)) => set_body(rec, device, hlc, t.clone()),
         (ConflictField::Asset, ConflictValue::Asset(a)) => set_asset(rec, device, hlc, a.clone()),
         // Mismatched value kind: rewrite the current value, which also clears the conflict.
@@ -103,7 +116,12 @@ pub fn rename_collection(rec: &mut CollectionRecord, device: DeviceId, hlc: Hlc,
 }
 
 /// Move a collection under another one (`None` = top level).
-pub fn move_collection(rec: &mut CollectionRecord, device: DeviceId, hlc: Hlc, parent: Option<RecordId>) {
+pub fn move_collection(
+    rec: &mut CollectionRecord,
+    device: DeviceId,
+    hlc: Hlc,
+    parent: Option<RecordId>,
+) {
     let (dot, hlc) = rec.begin_edit(device, hlc);
     rec.parent = Field::new(parent, dot, hlc);
 }

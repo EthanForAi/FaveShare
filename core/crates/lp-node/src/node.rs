@@ -8,7 +8,8 @@ use crate::wire::{Preamble, TapRx, TapTx};
 use lp_crypto::membership;
 use lp_crypto::{day_number, sign_entry, DeviceIdentity, GroupManager, RateLimiter};
 use lp_model::{
-    wall_ms, CoreError, DeviceId, DeviceKind, FrameSender, MemberOp, RecordId, Result, SyncStore, PROTOCOL_VERSION,
+    wall_ms, CoreError, DeviceId, DeviceKind, FrameSender, MemberOp, RecordId, Result, SyncStore,
+    PROTOCOL_VERSION,
 };
 use lp_net::{dial_endpoint, Endpoint, ListenerService, NetworkGate, SocketOptions};
 use lp_store::{LocalState, Profile, Store, StoreOptions};
@@ -135,8 +136,12 @@ fn default_listen_addr() -> IpAddr {
     }
 }
 
-async fn blocking_on<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
-    tokio::task::spawn_blocking(f).await.map_err(|e| CoreError::Io(format!("blocking task failed: {e}")))?
+async fn blocking_on<T: Send + 'static>(
+    f: impl FnOnce() -> Result<T> + Send + 'static,
+) -> Result<T> {
+    tokio::task::spawn_blocking(f)
+        .await
+        .map_err(|e| CoreError::Io(format!("blocking task failed: {e}")))?
 }
 
 impl Node {
@@ -158,7 +163,10 @@ impl Node {
         let identity = Arc::new(DeviceIdentity::load_or_create(secrets.as_ref(), device)?);
         let group = Arc::new(GroupManager::new(secrets, identity.clone()));
 
-        let instance = match store.get_setting(SETTING_INSTANCE)?.and_then(|v| v.as_str().map(str::to_string)) {
+        let instance = match store
+            .get_setting(SETTING_INSTANCE)?
+            .and_then(|v| v.as_str().map(str::to_string))
+        {
             Some(s) => s,
             None => {
                 let s = format!("lp-{:012x}", rand::random::<u64>() & 0xffff_ffff_ffff);
@@ -168,14 +176,28 @@ impl Node {
         };
         let settings = store.settings()?;
         let log = store.membership_log()?;
-        let removed_flag = store.get_setting(SETTING_REMOVED)?.and_then(|v| v.as_bool()).unwrap_or(false);
+        // Secrets can outlive the library (iOS keeps Keychain items when the app is deleted, a
+        // reset data folder keeps them on the Mac). A group configuration without any membership
+        // entry belongs to an earlier install: forget it, or `create_group` / `join` would refuse
+        // with "already in a group" while the app shows onboarding.
+        if log.is_empty() && group.config()?.is_some() {
+            group.clear_group()?;
+        }
+        let removed_flag = store
+            .get_setting(SETTING_REMOVED)?
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false);
         let removed = group.config()?.is_some()
             && (removed_flag || (!log.is_empty() && !membership::is_member(&log, &device)));
 
-        let listen = SocketAddr::new(cfg.listen_addr.unwrap_or_else(default_listen_addr), cfg.listen_port.unwrap_or(0));
+        let listen = SocketAddr::new(
+            cfg.listen_addr.unwrap_or_else(default_listen_addr),
+            cfg.listen_port.unwrap_or(0),
+        );
         let gate = NetworkGate::new(false);
         let session_gate = NetworkGate::new(false);
-        let (listener, mut incoming) = ListenerService::spawn(listen, SocketOptions::default(), gate.clone());
+        let (listener, mut incoming) =
+            ListenerService::spawn(listen, SocketOptions::default(), gate.clone());
         let port = listener.port_watch();
 
         let mut tuning = cfg.tuning.clone();
@@ -265,7 +287,10 @@ impl Node {
         let mut gen = i.sessions_gen.subscribe();
         let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
         while !lock(&i.state).sessions.is_empty() {
-            if tokio::time::timeout_at(deadline, gen.changed()).await.is_err() {
+            if tokio::time::timeout_at(deadline, gen.changed())
+                .await
+                .is_err()
+            {
                 break;
             }
         }
@@ -315,7 +340,11 @@ impl Node {
     /// Wait until the listener is bound (or `timeout`); returns the port.
     pub async fn wait_listening(&self, timeout: Duration) -> Option<u16> {
         let mut rx = self.inner.port.clone();
-        let r = tokio::time::timeout(timeout, rx.wait_for(|p| p.is_some())).await.ok()?.ok().and_then(|p| *p);
+        let r = tokio::time::timeout(timeout, rx.wait_for(|p| p.is_some()))
+            .await
+            .ok()?
+            .ok()
+            .and_then(|p| *p);
         r
     }
 
@@ -338,7 +367,12 @@ impl Node {
                 txt.push(("g".to_string(), tag));
             }
         }
-        Some(DiscoveryInfo { service_type: SERVICE_TYPE.to_string(), instance_name: i.instance.clone(), port, txt })
+        Some(DiscoveryInfo {
+            service_type: SERVICE_TYPE.to_string(),
+            instance_name: i.instance.clone(),
+            port,
+            txt,
+        })
     }
 
     // ------------------------------------------------------------------ platform hooks
@@ -422,12 +456,19 @@ impl Node {
                 if p.instance_name.as_deref() == Some(i.instance.as_str()) {
                     continue;
                 }
-                let Some(tag) = p.group_tag.as_deref() else { continue };
+                let Some(tag) = p.group_tag.as_deref() else {
+                    continue;
+                };
                 if !matches!(i.group.tag_matches(tag, today), Ok(true)) {
                     continue;
                 }
-                let Ok(ep) = Endpoint::new(p.host.trim_end_matches('.'), p.port) else { continue };
-                let key = format!("mdns:{}", p.instance_name.clone().unwrap_or_else(|| ep.to_string()));
+                let Ok(ep) = Endpoint::new(p.host.trim_end_matches('.'), p.port) else {
+                    continue;
+                };
+                let key = format!(
+                    "mdns:{}",
+                    p.instance_name.clone().unwrap_or_else(|| ep.to_string())
+                );
                 let eps = wanted.entry(key).or_default();
                 if !eps.contains(&ep) {
                     eps.push(ep);
@@ -459,7 +500,9 @@ impl Node {
         let ep: Endpoint = endpoint.parse()?;
         let mut list = self.inner.static_peers()?;
         list.retain(|e| *e != ep.to_string());
-        self.inner.store.set_setting(SETTING_STATIC_PEERS, &serde_json::Value::from(list))?;
+        self.inner
+            .store
+            .set_setting(SETTING_STATIC_PEERS, &serde_json::Value::from(list))?;
         self.inner.remove_dialer(&format!("static:{ep}"));
         Ok(())
     }
@@ -528,19 +571,32 @@ impl Node {
         let i = self.inner.clone();
         let pw = password.to_string();
         let removed = lock(&i.state).removed;
-        let (store, group, kind, kdf) = (i.store.clone(), i.group.clone(), i.device_kind, i.tuning.kdf);
+        let (store, group, kind, kdf) = (
+            i.store.clone(),
+            i.group.clone(),
+            i.device_kind,
+            i.tuning.kdf,
+        );
         blocking_on(move || {
             lp_crypto::check_password_rules(&pw)?;
             if group.config()?.is_some() {
                 if !removed {
-                    return Err(CoreError::Invalid("this device is already in a group".into()));
+                    return Err(CoreError::Invalid(
+                        "this device is already in a group".into(),
+                    ));
                 }
                 group.clear_group()?;
             }
             if !store.membership_log()?.is_empty() {
                 store.clear_membership_log()?;
             }
-            let (_cfg, entry) = group.create_group_with_params(&pw, &store.device_name(), kind, store.now_hlc(), kdf)?;
+            let (_cfg, entry) = group.create_group_with_params(
+                &pw,
+                &store.device_name(),
+                kind,
+                store.now_hlc(),
+                kdf,
+            )?;
             store.append_members(&[entry])?;
             store.set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(false))?;
             Ok(())
@@ -557,7 +613,9 @@ impl Node {
         let i = self.inner.clone();
         let removed = lock(&i.state).removed;
         if !removed && i.group.config()?.is_some() {
-            return Err(CoreError::Invalid("this device is already in a group".into()));
+            return Err(CoreError::Invalid(
+                "this device is already in a group".into(),
+            ));
         }
         if !lock(&i.state).network_allowed {
             return Err(CoreError::NetworkNotAllowed);
@@ -566,13 +624,28 @@ impl Node {
         let conn = dial_endpoint(&ep, i.tuning.connect_timeout, &SocketOptions::default()).await?;
         let (tx, rx, _) = conn.into_parts();
         let tap = i.tuning.frame_tap.clone();
-        let mut tx = TapTx { inner: tx, tap: tap.clone(), peer: None };
-        let mut rx = TapRx { inner: rx, tap, peer: None };
+        let mut tx = TapTx {
+            inner: tx,
+            tap: tap.clone(),
+            peer: None,
+        };
+        let mut rx = TapRx {
+            inner: rx,
+            tap,
+            peer: None,
+        };
         tx.send(Preamble::Join.encode()).await?;
         let name = i.store.device_name();
         let out = tokio::time::timeout(
             i.tuning.join_timeout,
-            lp_crypto::join(&mut tx, &mut rx, password, &i.identity, &name, i.device_kind),
+            lp_crypto::join(
+                &mut tx,
+                &mut rx,
+                password,
+                &i.identity,
+                &name,
+                i.device_kind,
+            ),
         )
         .await
         .map_err(|_| CoreError::Timeout)??;
@@ -595,7 +668,10 @@ impl Node {
         // Remembered, so the device reconnects after a restart even without Bonjour.
         i.add_static(ep)?;
         let members = self.group_state()?.members;
-        Ok(JoinResult { admitter_name, members })
+        Ok(JoinResult {
+            admitter_name,
+            members,
+        })
     }
 
     /// Remove another member (signed `Remove` entry). Connected members learn it at once
@@ -616,12 +692,17 @@ impl Node {
         if !membership::is_member(&log, device) {
             return Err(CoreError::NotFound(format!("member {device}")));
         }
-        let entry = sign_entry(&i.identity, MemberOp::Remove { device: *device }, i.store.now_hlc());
+        let entry = sign_entry(
+            &i.identity,
+            MemberOp::Remove { device: *device },
+            i.store.now_hlc(),
+        );
         let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
         if ok.is_empty() {
             return Err(CoreError::Invalid("removal not accepted".into()));
         }
-        i.store.set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(true))?;
+        i.store
+            .set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(true))?;
         // Emits MembersChanged: every running session pushes the new log.
         i.store.append_members(&ok)?;
         Ok(())
@@ -663,7 +744,14 @@ impl Node {
         if i.group.config()?.is_some() && !lock(&i.state).removed {
             let log = i.store.membership_log()?;
             if membership::is_member(&log, &i.device) {
-                let e = sign_entry(&i.identity, MemberOp::Rename { device: i.device, name }, i.store.now_hlc());
+                let e = sign_entry(
+                    &i.identity,
+                    MemberOp::Rename {
+                        device: i.device,
+                        name,
+                    },
+                    i.store.now_hlc(),
+                );
                 let ok = membership::accept_members(&log, std::slice::from_ref(&e));
                 i.store.append_members(&ok)?;
             }
@@ -679,7 +767,10 @@ impl Inner {
             let st = lock(&self.state);
             let base = st.network_allowed && !st.paused && !st.removed && !st.shut;
             let desktop = self.profile == Profile::Desktop;
-            (base && (desktop || st.foreground), base && (desktop || st.foreground || !st.background_closed))
+            (
+                base && (desktop || st.foreground),
+                base && (desktop || st.foreground || !st.background_closed),
+            )
         };
         let was = self.gate.is_allowed();
         self.gate.set_allowed(allowed);
@@ -704,7 +795,8 @@ impl Inner {
         let mut list = self.static_peers()?;
         if !list.contains(&ep.to_string()) {
             list.push(ep.to_string());
-            self.store.set_setting(SETTING_STATIC_PEERS, &serde_json::Value::from(list))?;
+            self.store
+                .set_setting(SETTING_STATIC_PEERS, &serde_json::Value::from(list))?;
         }
         self.set_dialer(format!("static:{ep}"), vec![ep]);
         Ok(())
@@ -712,7 +804,8 @@ impl Inner {
 
     pub(crate) fn set_removed(&self, removed: bool) -> Result<()> {
         lock(&self.state).removed = removed;
-        self.store.set_setting(SETTING_REMOVED, &serde_json::Value::from(removed))?;
+        self.store
+            .set_setting(SETTING_REMOVED, &serde_json::Value::from(removed))?;
         self.recompute_gate();
         Ok(())
     }

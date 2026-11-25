@@ -42,13 +42,29 @@ fn import_streams_hashes_and_dedupes() {
 
     // TC02: deleting the source keeps the favorite intact.
     std::fs::remove_file(&p).unwrap();
-    assert!(s.favorite_file_path(&r1.favorite_id).unwrap().unwrap().is_file());
+    assert!(s
+        .favorite_file_path(&r1.favorite_id)
+        .unwrap()
+        .unwrap()
+        .is_file());
 
     // Kinds by extension.
     let img = write_file(src.path(), "shot.PNG", b"png-bytes");
-    assert_eq!(s.favorite(&s.import_file(&img, None, None).unwrap().favorite_id).unwrap().summary.kind, FavoriteKind::Image);
+    assert_eq!(
+        s.favorite(&s.import_file(&img, None, None).unwrap().favorite_id)
+            .unwrap()
+            .summary
+            .kind,
+        FavoriteKind::Image
+    );
     let vid = write_file(src.path(), "demo.mov", b"mov-bytes");
-    assert_eq!(s.favorite(&s.import_file(&vid, None, None).unwrap().favorite_id).unwrap().summary.kind, FavoriteKind::Video);
+    assert_eq!(
+        s.favorite(&s.import_file(&vid, None, None).unwrap().favorite_id)
+            .unwrap()
+            .summary
+            .kind,
+        FavoriteKind::Video
+    );
 }
 
 #[test]
@@ -57,10 +73,16 @@ fn missing_source_creates_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let s = open(dir.path());
     let seq = s.current_seq().unwrap();
-    let err = s.import_file(&dir.path().join("nope.mov"), None, None).unwrap_err();
+    let err = s
+        .import_file(&dir.path().join("nope.mov"), None, None)
+        .unwrap_err();
     assert_eq!(err, CoreError::SourceMissing);
     let err = s.import_file(dir.path(), None, None).unwrap_err();
-    assert_eq!(err, CoreError::SourceMissing, "a directory is not a file source");
+    assert_eq!(
+        err,
+        CoreError::SourceMissing,
+        "a directory is not a file source"
+    );
     assert_eq!(s.current_seq().unwrap(), seq);
     assert_eq!(s.library_counts().unwrap().all, 0);
     assert_eq!(count_files(&s.paths().assets), 0);
@@ -74,7 +96,10 @@ fn no_space_refuses_import() {
     let s = open(dir.path());
     let p = write_file(dir.path(), "big.bin", &vec![7u8; 10_000]);
     s.set_free_space_override(Some(5_000));
-    assert!(matches!(s.import_file(&p, None, None), Err(CoreError::NoSpace { .. })));
+    assert!(matches!(
+        s.import_file(&p, None, None),
+        Err(CoreError::NoSpace { .. })
+    ));
     assert_eq!(s.library_counts().unwrap().all, 0);
     assert_eq!(count_files(&s.paths().assets), 0);
     s.set_free_space_override(None);
@@ -140,14 +165,26 @@ fn write_chunk_finish_and_verification_failure() {
     assert_eq!(s.presence(&h).unwrap(), AssetPresence::Missing);
 
     s.write_chunk(&h, 0, &data[..1_000_000]).unwrap();
-    assert_eq!(s.presence(&h).unwrap(), AssetPresence::Partial { have: 1_000_000 });
+    assert_eq!(
+        s.presence(&h).unwrap(),
+        AssetPresence::Partial { have: 1_000_000 }
+    );
     // Wrong offset.
-    assert!(matches!(s.write_chunk(&h, 5, &data[..10]), Err(CoreError::Invalid(_))));
+    assert!(matches!(
+        s.write_chunk(&h, 5, &data[..10]),
+        Err(CoreError::Invalid(_))
+    ));
     // Disk full: refused, partial length unchanged.
     s.set_free_space_override(Some(100));
-    assert!(matches!(s.write_chunk(&h, 1_000_000, &data[1_000_000..2_000_000]), Err(CoreError::NoSpace { .. })));
+    assert!(matches!(
+        s.write_chunk(&h, 1_000_000, &data[1_000_000..2_000_000]),
+        Err(CoreError::NoSpace { .. })
+    ));
     s.set_free_space_override(None);
-    assert_eq!(s.presence(&h).unwrap(), AssetPresence::Partial { have: 1_000_000 });
+    assert_eq!(
+        s.presence(&h).unwrap(),
+        AssetPresence::Partial { have: 1_000_000 }
+    );
 
     // Resume after a "restart" (partial kept because a record references it).
     let rec = lp_model::FavoriteRecord::new(
@@ -157,18 +194,41 @@ fn write_chunk_finish_and_verification_failure() {
         lp_model::Hlc::new(1_000, 0),
         "Demo".into(),
         None,
-        Some(lp_model::AssetRef { hash: h, size: data.len() as u64, mime: "video/mp4".into(), filename: "demo.mp4".into(), thumb: None, info: None, thumb_size: None }),
+        Some(lp_model::AssetRef {
+            hash: h,
+            size: data.len() as u64,
+            mime: "video/mp4".into(),
+            filename: "demo.mp4".into(),
+            thumb: None,
+            info: None,
+            thumb_size: None,
+        }),
         None,
     );
-    s.put_merged(SyncRecord::Favorite(rec.clone()), vec![]).unwrap();
+    s.put_merged(SyncRecord::Favorite(rec.clone()), vec![])
+        .unwrap();
     drop(s);
     let s = open(dir.path());
-    assert_eq!(s.presence(&h).unwrap(), AssetPresence::Partial { have: 1_000_000 });
-    assert_eq!(s.local_state(&rec.id).unwrap(), LocalState::Downloading { have: 1_000_000 });
+    assert_eq!(
+        s.presence(&h).unwrap(),
+        AssetPresence::Partial { have: 1_000_000 }
+    );
+    assert_eq!(
+        s.local_state(&rec.id).unwrap(),
+        LocalState::Downloading { have: 1_000_000 }
+    );
     s.write_chunk(&h, 1_000_000, &data[1_000_000..]).unwrap();
     assert!(s.finish(&h, data.len() as u64).unwrap());
-    assert_eq!(s.presence(&h).unwrap(), AssetPresence::Full { size: data.len() as u64 });
-    assert_eq!(s.read_chunk(&h, 2_000_000, 1 << 20).unwrap(), data[2_000_000..].to_vec());
+    assert_eq!(
+        s.presence(&h).unwrap(),
+        AssetPresence::Full {
+            size: data.len() as u64
+        }
+    );
+    assert_eq!(
+        s.read_chunk(&h, 2_000_000, 1 << 20).unwrap(),
+        data[2_000_000..].to_vec()
+    );
     assert_eq!(s.local_state(&rec.id).unwrap(), LocalState::Local);
 
     // Corrupted download: finish fails, partial deleted, nothing marked available.
@@ -215,7 +275,8 @@ fn wanted_by_profile() {
     let dd = tempfile::tempdir().unwrap();
     let desk = open(dd.path());
     for r in [&small, &big] {
-        desk.put_merged(SyncRecord::Favorite(r.clone()), vec![]).unwrap();
+        desk.put_merged(SyncRecord::Favorite(r.clone()), vec![])
+            .unwrap();
     }
     let w = desk.wanted().unwrap();
     assert_eq!(w.len(), 4, "desktop wants every file and thumbnail");
@@ -224,26 +285,43 @@ fn wanted_by_profile() {
     let pd = tempfile::tempdir().unwrap();
     let (phone, _) = open_with(pd.path(), "iPhone", Profile::Phone);
     for r in [&small, &big] {
-        phone.put_merged(SyncRecord::Favorite(r.clone()), vec![]).unwrap();
+        phone
+            .put_merged(SyncRecord::Favorite(r.clone()), vec![])
+            .unwrap();
     }
-    let w: Vec<_> = phone.wanted().unwrap().into_iter().map(|w| w.hash).collect();
+    let w: Vec<_> = phone
+        .wanted()
+        .unwrap()
+        .into_iter()
+        .map(|w| w.hash)
+        .collect();
     assert_eq!(w.len(), 3, "thumbnails + the small file");
     assert!(!w.contains(&lp_model::AssetHash([2; 32])));
     assert_eq!(phone.local_state(&big.id).unwrap(), LocalState::Remote);
 
     phone.request_download(&big.id).unwrap();
-    assert!(phone.wanted().unwrap().iter().any(|w| w.hash == lp_model::AssetHash([2; 32])));
+    assert!(phone
+        .wanted()
+        .unwrap()
+        .iter()
+        .any(|w| w.hash == lp_model::AssetHash([2; 32])));
 
     // Setting: always download.
     let pd2 = tempfile::tempdir().unwrap();
     let (phone2, _) = open_with(pd2.path(), "iPhone", Profile::Phone);
-    phone2.set_setting("phone_auto_download_mb", &serde_json::json!(-1)).unwrap();
-    phone2.put_merged(SyncRecord::Favorite(big.clone()), vec![]).unwrap();
+    phone2
+        .set_setting("phone_auto_download_mb", &serde_json::json!(-1))
+        .unwrap();
+    phone2
+        .put_merged(SyncRecord::Favorite(big.clone()), vec![])
+        .unwrap();
     assert_eq!(phone2.wanted().unwrap().len(), 2);
     // Keep offline.
     let pd3 = tempfile::tempdir().unwrap();
     let (phone3, _) = open_with(pd3.path(), "iPhone", Profile::Phone);
-    phone3.put_merged(SyncRecord::Favorite(big.clone()), vec![]).unwrap();
+    phone3
+        .put_merged(SyncRecord::Favorite(big.clone()), vec![])
+        .unwrap();
     assert_eq!(phone3.wanted().unwrap().len(), 1);
     phone3.set_keep_offline(&big.id, true).unwrap();
     assert_eq!(phone3.wanted().unwrap().len(), 2);
@@ -268,7 +346,9 @@ fn phone_eviction_rules() {
     let (opened, ob) = mk(2, 2000);
     let (plain, pb) = mk(3, 3000);
     for (r, b) in [(&kept, &kb), (&opened, &ob), (&plain, &pb)] {
-        phone.put_merged(SyncRecord::Favorite(r.clone()), vec![]).unwrap();
+        phone
+            .put_merged(SyncRecord::Favorite(r.clone()), vec![])
+            .unwrap();
         let h = r.asset.value.as_ref().unwrap().hash;
         phone.write_chunk(&h, 0, b).unwrap();
         assert!(phone.finish(&h, b.len() as u64).unwrap());
@@ -312,9 +392,15 @@ fn favorite_for_hash_finds_file_and_thumbnail() {
     let bytes = b"some file bytes".to_vec();
     let p = write_file(src.path(), "a.pdf", &bytes);
     let r = s.import_file(&p, None, None).unwrap();
-    assert_eq!(s.favorite_for_hash(&sha(&bytes)).unwrap(), Some((r.favorite_id, false)));
+    assert_eq!(
+        s.favorite_for_hash(&sha(&bytes)).unwrap(),
+        Some((r.favorite_id, false))
+    );
     let jpeg = [0xff, 0xd8, 0xff, 0xd9];
     s.set_thumbnail(&r.favorite_id, &jpeg).unwrap();
-    assert_eq!(s.favorite_for_hash(&sha(&jpeg)).unwrap(), Some((r.favorite_id, true)));
+    assert_eq!(
+        s.favorite_for_hash(&sha(&jpeg)).unwrap(),
+        Some((r.favorite_id, true))
+    );
     assert_eq!(s.favorite_for_hash(&sha(b"unknown")).unwrap(), None);
 }

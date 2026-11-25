@@ -2,7 +2,9 @@
 //! Shared helpers for the integration tests.
 
 use lp_model::{DeviceId, SyncRecord};
-use lp_sync::testkit::{link_with, LinkCut, LinkOptions, MemAssets, MemStore, RecordingSink, TestAuthority};
+use lp_sync::testkit::{
+    link_with, LinkCut, LinkOptions, MemAssets, MemStore, RecordingSink, TestAuthority,
+};
 use lp_sync::{run_session, CancelToken, SessionConfig, SessionCtx, SessionMode, SessionOutcome};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -62,7 +64,12 @@ impl Node {
 
 /// Deterministic, in-memory test configuration.
 pub fn test_config(mode: SessionMode) -> SessionConfig {
-    SessionConfig { mode, offload_blocking: false, chunk_bytes: 64 * 1024, ..SessionConfig::default() }
+    SessionConfig {
+        mode,
+        offload_blocking: false,
+        chunk_bytes: 64 * 1024,
+        ..SessionConfig::default()
+    }
 }
 
 /// Run one session between `a` and `b` over a link with options.
@@ -72,7 +79,11 @@ pub async fn sync_with(
     cfg_a: SessionConfig,
     cfg_b: SessionConfig,
     opts: LinkOptions,
-) -> (lp_model::Result<SessionOutcome>, lp_model::Result<SessionOutcome>, LinkCut) {
+) -> (
+    lp_model::Result<SessionOutcome>,
+    lp_model::Result<SessionOutcome>,
+    LinkCut,
+) {
     let ((atx, arx), (btx, brx), cut) = link_with(opts);
     let ca = a.ctx(b, cfg_a, CancelToken::new());
     let cb = b.ctx(a, cfg_b, CancelToken::new());
@@ -82,9 +93,14 @@ pub async fn sync_with(
 
 /// One session in `UntilIdle` mode that must finish cleanly on both sides.
 pub async fn sync(a: &Node, b: &Node) -> (SessionOutcome, SessionOutcome) {
-    let (ra, rb, _) =
-        sync_with(a, b, test_config(SessionMode::UntilIdle), test_config(SessionMode::UntilIdle), LinkOptions::default())
-            .await;
+    let (ra, rb, _) = sync_with(
+        a,
+        b,
+        test_config(SessionMode::UntilIdle),
+        test_config(SessionMode::UntilIdle),
+        LinkOptions::default(),
+    )
+    .await;
     (ra.expect("session a"), rb.expect("session b"))
 }
 

@@ -25,18 +25,32 @@ impl Default for Backoff {
 impl Backoff {
     /// Doubling back-off from `base` up to `cap`, 30 % jitter.
     pub fn new(base: Duration, cap: Duration) -> Self {
-        Self { base, cap: cap.max(base), factor: 2.0, jitter: 0.3, attempt: 0 }
+        Self {
+            base,
+            cap: cap.max(base),
+            factor: 2.0,
+            jitter: 0.3,
+            attempt: 0,
+        }
     }
 
     /// Sets the growth factor (clamped to at least 1).
     pub fn with_factor(mut self, factor: f64) -> Self {
-        self.factor = if factor.is_finite() { factor.max(1.0) } else { 2.0 };
+        self.factor = if factor.is_finite() {
+            factor.max(1.0)
+        } else {
+            2.0
+        };
         self
     }
 
     /// Sets the jitter fraction (clamped to 0..=1). 0 makes delays deterministic.
     pub fn with_jitter(mut self, jitter: f64) -> Self {
-        self.jitter = if jitter.is_finite() { jitter.clamp(0.0, 1.0) } else { 0.0 };
+        self.jitter = if jitter.is_finite() {
+            jitter.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         self
     }
 
@@ -66,7 +80,11 @@ impl Backoff {
     pub fn next_delay_with(&mut self, r: f64) -> Duration {
         let nominal = self.nominal(self.attempt);
         self.attempt = self.attempt.saturating_add(1);
-        let r = if r.is_finite() { r.clamp(0.0, 1.0) } else { 0.0 };
+        let r = if r.is_finite() {
+            r.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
         nominal.mul_f64(1.0 - self.jitter * r)
     }
 
@@ -87,7 +105,18 @@ mod tests {
     fn doubles_until_cap() {
         let mut b = Backoff::new(MS(100), MS(1000)).with_jitter(0.0);
         let got: Vec<_> = (0..7).map(|_| b.next_delay()).collect();
-        assert_eq!(got, vec![MS(100), MS(200), MS(400), MS(800), MS(1000), MS(1000), MS(1000)]);
+        assert_eq!(
+            got,
+            vec![
+                MS(100),
+                MS(200),
+                MS(400),
+                MS(800),
+                MS(1000),
+                MS(1000),
+                MS(1000)
+            ]
+        );
         assert_eq!(b.attempt(), 7);
     }
 

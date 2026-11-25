@@ -32,7 +32,10 @@ impl Node {
             return Ok(Vec::new());
         }
         let log = i.store.membership_log()?;
-        Ok(membership::members(&log).into_iter().filter(|m| !m.removed && m.device != i.device).collect())
+        Ok(membership::members(&log)
+            .into_iter()
+            .filter(|m| !m.removed && m.device != i.device)
+            .collect())
     }
 
     fn network_ok(st: &State) -> bool {
@@ -40,7 +43,10 @@ impl Node {
     }
 
     fn cursors(&self, members: &[Member]) -> Result<Vec<(Member, PeerCursor)>> {
-        members.iter().map(|m| Ok((m.clone(), self.inner.store.peer_cursor(&m.device)?))).collect()
+        members
+            .iter()
+            .map(|m| Ok((m.clone(), self.inner.store.peer_cursor(&m.device)?)))
+            .collect()
     }
 
     /// Members, online state and per-member delivery status for the Devices screen.
@@ -58,15 +64,26 @@ impl Node {
                 (DeviceStatus::SavedHere, lp_model::Hlc::ZERO, 0)
             } else {
                 let c = i.store.peer_cursor(&m.device)?;
-                let pending =
-                    if c.sent_acked_seq >= current_seq { 0 } else { i.store.count_changes_after(c.sent_acked_seq)? };
+                let pending = if c.sent_acked_seq >= current_seq {
+                    0
+                } else {
+                    i.store.count_changes_after(c.sent_acked_seq)?
+                };
                 let st = lock(&i.state);
-                (peer_status(&st, &m.device, pending == 0, Self::network_ok(&st)), c.last_seen, pending)
+                (
+                    peer_status(&st, &m.device, pending == 0, Self::network_ok(&st)),
+                    c.last_seen,
+                    pending,
+                )
             };
             let online = !is_self && lock(&i.state).sessions.contains_key(&m.device);
             members.push(MemberInfo {
                 device: m.device,
-                name: if is_self { i.store.device_name() } else { m.name.clone() },
+                name: if is_self {
+                    i.store.device_name()
+                } else {
+                    m.name.clone()
+                },
                 kind: m.kind,
                 is_self,
                 online,
@@ -77,8 +94,12 @@ impl Node {
             });
         }
         members.sort_by_key(|m| (!m.is_self, m.removed, m.name.clone()));
-        let recommended =
-            i.store.get_setting(SETTING_PW_RECOMMENDED)?.and_then(|v| v.as_bool()).unwrap_or(false) && !removed;
+        let recommended = i
+            .store
+            .get_setting(SETTING_PW_RECOMMENDED)?
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
+            && !removed;
         Ok(GroupState {
             in_group: cfg.is_some() && !log.is_empty(),
             removed,
@@ -106,7 +127,10 @@ impl Node {
             }
         }
         let st = lock(&i.state);
-        let online = peers.iter().filter(|m| st.sessions.contains_key(&m.device)).count() as u32;
+        let online = peers
+            .iter()
+            .filter(|m| st.sessions.contains_key(&m.device))
+            .count() as u32;
         let transfers: usize = st.sessions.values().map(|s| s.sink.inflight()).sum();
         let phase = if !in_group {
             SyncPhase::NoGroup
@@ -140,9 +164,10 @@ impl Node {
         let here = match d.summary.local_state {
             LocalState::None | LocalState::Local => DeviceStatus::SavedHere,
             LocalState::Remote => DeviceStatus::DownloadsWhenOpened,
-            LocalState::Downloading { have } => {
-                DeviceStatus::Downloading { have, total: d.summary.byte_size.unwrap_or(0) }
-            }
+            LocalState::Downloading { have } => DeviceStatus::Downloading {
+                have,
+                total: d.summary.byte_size.unwrap_or(0),
+            },
         };
         let mut lines = vec![DeviceLine {
             device: i.device,
@@ -190,7 +215,12 @@ impl Node {
                     name: String::new(),
                     kind: m.kind,
                     is_self: false,
-                    status: peer_status(&st, &m.device, lp_sync::is_delivered(seq, c.sent_acked_seq), net),
+                    status: peer_status(
+                        &st,
+                        &m.device,
+                        lp_sync::is_delivered(seq, c.sent_acked_seq),
+                        net,
+                    ),
                 })
                 .collect();
             out.push(summarize(conflict, &lines));
@@ -207,9 +237,16 @@ impl Node {
         self.blocking(move |store| {
             let i = &me.inner;
             let now = wall_ms();
-            let mut rep = NodeMaintenanceReport { store: store.run_maintenance(Some(now))?, ..Default::default() };
+            let mut rep = NodeMaintenanceReport {
+                store: store.run_maintenance(Some(now))?,
+                ..Default::default()
+            };
             let in_group = i.group.config()?.is_some() && !lock(&i.state).removed;
-            let members = if in_group { me.other_members()? } else { Vec::new() };
+            let members = if in_group {
+                me.other_members()?
+            } else {
+                Vec::new()
+            };
             let hlc_now = store.now_hlc();
             let mut cursors = Vec::new();
             for m in &members {

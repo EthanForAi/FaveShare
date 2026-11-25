@@ -385,7 +385,11 @@ struct MediaCard: View {
                 .rotationEffect(.degrees(18))
                 .offset(x: 200, y: -80)
             if let thumbnail {
-                Image(nsImage: thumbnail).resizable().scaledToFill()
+                // Color.clear keeps the cover's size; a filled image alone would grow the ZStack and
+                // push the title below the clipped edge.
+                Color.clear
+                    .overlay(Image(nsImage: thumbnail).resizable().scaledToFill())
+                    .clipped()
                 LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
             }
             VStack(alignment: .leading, spacing: 2) {

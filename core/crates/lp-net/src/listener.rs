@@ -34,7 +34,12 @@ impl Connection {
         let (mut sender, mut receiver) = tcp_halves(r, w);
         sender.set_write_timeout(opts.write_timeout);
         receiver.set_idle_timeout(opts.read_idle_timeout);
-        Ok(Self { sender, receiver, peer_addr, local_addr })
+        Ok(Self {
+            sender,
+            receiver,
+            peer_addr,
+            local_addr,
+        })
     }
 
     /// `(sender, receiver, peer_addr)`.
@@ -45,7 +50,10 @@ impl Connection {
 
 impl std::fmt::Debug for Connection {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Connection").field("peer_addr", &self.peer_addr).field("local_addr", &self.local_addr).finish()
+        f.debug_struct("Connection")
+            .field("peer_addr", &self.peer_addr)
+            .field("local_addr", &self.local_addr)
+            .finish()
     }
 }
 
@@ -65,7 +73,8 @@ impl Listener {
 
     /// Binds with the given options applied to accepted connections.
     pub async fn bind_with(addr: SocketAddr, opts: SocketOptions) -> Result<Self> {
-        let sock = Socket::new(Domain::for_address(addr), Type::STREAM, Some(Protocol::TCP)).map_err(map_io)?;
+        let sock = Socket::new(Domain::for_address(addr), Type::STREAM, Some(Protocol::TCP))
+            .map_err(map_io)?;
         sock.set_reuse_address(true).map_err(map_io)?;
         if addr.is_ipv6() {
             sock.set_only_v6(false).map_err(map_io)?;
@@ -75,7 +84,11 @@ impl Listener {
         sock.listen(128).map_err(map_io)?;
         let inner = TcpListener::from_std(sock.into()).map_err(map_io)?;
         let local_addr = inner.local_addr().map_err(map_io)?;
-        Ok(Self { inner, local_addr, opts })
+        Ok(Self {
+            inner,
+            local_addr,
+            opts,
+        })
     }
 
     /// The bound address (with the OS-chosen port if 0 was requested).
@@ -101,7 +114,9 @@ impl Stream for Listener {
     fn poll_next(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Option<Self::Item>> {
         let this = self.get_mut();
         match this.inner.poll_accept(cx) {
-            Poll::Ready(Ok((stream, _))) => Poll::Ready(Some(Connection::from_stream(stream, &this.opts))),
+            Poll::Ready(Ok((stream, _))) => {
+                Poll::Ready(Some(Connection::from_stream(stream, &this.opts)))
+            }
             Poll::Ready(Err(e)) => Poll::Ready(Some(Err(map_io(e)))),
             Poll::Pending => Poll::Pending,
         }
@@ -114,15 +129,25 @@ pub async fn dial(addr: SocketAddr, timeout: Duration) -> Result<Connection> {
 }
 
 /// Connects to `addr` within `timeout`.
-pub async fn dial_with(addr: SocketAddr, timeout: Duration, opts: &SocketOptions) -> Result<Connection> {
+pub async fn dial_with(
+    addr: SocketAddr,
+    timeout: Duration,
+    opts: &SocketOptions,
+) -> Result<Connection> {
     let stream = with_timeout(timeout, TcpStream::connect(addr)).await?;
     Connection::from_stream(stream, opts)
 }
 
 /// Resolves `ep` and tries each address in turn; the whole attempt is bounded by `timeout`.
-pub async fn dial_endpoint(ep: &Endpoint, timeout: Duration, opts: &SocketOptions) -> Result<Connection> {
+pub async fn dial_endpoint(
+    ep: &Endpoint,
+    timeout: Duration,
+    opts: &SocketOptions,
+) -> Result<Connection> {
     let deadline = tokio::time::Instant::now() + timeout;
-    let addrs = tokio::time::timeout_at(deadline, ep.resolve()).await.map_err(|_| CoreError::Timeout)??;
+    let addrs = tokio::time::timeout_at(deadline, ep.resolve())
+        .await
+        .map_err(|_| CoreError::Timeout)??;
     let mut last = CoreError::Io("no address".into());
     for addr in addrs {
         let left = deadline.saturating_duration_since(tokio::time::Instant::now());
@@ -137,7 +162,10 @@ pub async fn dial_endpoint(ep: &Endpoint, timeout: Duration, opts: &SocketOption
     Err(last)
 }
 
-async fn with_timeout<T>(timeout: Duration, fut: impl Future<Output = std::io::Result<T>>) -> Result<T> {
+async fn with_timeout<T>(
+    timeout: Duration,
+    fut: impl Future<Output = std::io::Result<T>>,
+) -> Result<T> {
     match tokio::time::timeout(timeout, fut).await {
         Ok(r) => r.map_err(map_io),
         Err(_) => Err(CoreError::Timeout),
@@ -155,11 +183,21 @@ pub struct ListenerService {
 
 impl ListenerService {
     /// Starts the service. `addr` is the initial bind address (port 0 = OS-chosen).
-    pub fn spawn(addr: SocketAddr, opts: SocketOptions, gate: NetworkGate) -> (Self, mpsc::Receiver<Connection>) {
+    pub fn spawn(
+        addr: SocketAddr,
+        opts: SocketOptions,
+        gate: NetworkGate,
+    ) -> (Self, mpsc::Receiver<Connection>) {
         let (port_tx, port_rx) = watch::channel(None);
         let (conn_tx, conn_rx) = mpsc::channel(16);
         let task = tokio::spawn(run_listener(addr, opts, gate, port_tx, conn_tx));
-        (Self { port: port_rx, task }, conn_rx)
+        (
+            Self {
+                port: port_rx,
+                task,
+            },
+            conn_rx,
+        )
     }
 
     /// The port currently bound, or `None` while closed.
@@ -244,7 +282,10 @@ mod tests {
     async fn dial_times_out() {
         // A connect that never completes (like a SYN into a black hole).
         let never = std::future::pending::<std::io::Result<()>>();
-        assert_eq!(with_timeout(Duration::from_secs(5), never).await, Err(CoreError::Timeout));
+        assert_eq!(
+            with_timeout(Duration::from_secs(5), never).await,
+            Err(CoreError::Timeout)
+        );
         let ok = async { Ok::<_, std::io::Error>(7) };
         assert_eq!(with_timeout(Duration::from_secs(5), ok).await, Ok(7));
     }

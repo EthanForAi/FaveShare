@@ -30,7 +30,7 @@ struct LocalPocketApp: App {
             }
         }
         .backgroundTask(.appRefresh(AppModel.refreshTaskId)) {
-            let current = boot
+            let current = await MainActor.run { boot }
             guard case .ready(let model) = current else { return }
             await model.backgroundRefresh()
         }

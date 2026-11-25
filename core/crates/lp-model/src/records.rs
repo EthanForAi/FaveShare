@@ -48,7 +48,10 @@ impl FavoriteKind {
     }
     /// Whether the content lives in `body` rather than a file.
     pub fn is_textual(self) -> bool {
-        matches!(self, FavoriteKind::Text | FavoriteKind::Link | FavoriteKind::Code)
+        matches!(
+            self,
+            FavoriteKind::Text | FavoriteKind::Link | FavoriteKind::Code
+        )
     }
 }
 
@@ -111,7 +114,11 @@ impl TagSet {
             .unwrap_or(false)
     }
     pub fn tags(&self) -> Vec<String> {
-        self.0.keys().filter(|t| self.contains(t)).cloned().collect()
+        self.0
+            .keys()
+            .filter(|t| self.contains(t))
+            .cloned()
+            .collect()
     }
     pub fn add(&mut self, tag: &str, dot: Dot) {
         self.0.entry(tag.to_string()).or_default().adds.insert(dot);
@@ -232,7 +239,14 @@ pub struct CollectionRecord {
 }
 
 impl CollectionRecord {
-    pub fn new(id: RecordId, device: DeviceId, hlc: Hlc, name: String, parent: Option<RecordId>, color: u8) -> Self {
+    pub fn new(
+        id: RecordId,
+        device: DeviceId,
+        hlc: Hlc,
+        name: String,
+        parent: Option<RecordId>,
+        color: u8,
+    ) -> Self {
         let mut vv = VersionVector::new();
         let dot = vv.next_dot(device);
         CollectionRecord {
@@ -338,11 +352,24 @@ pub enum DeviceKind {
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum MemberOp {
     /// `device` joined. `sign_pub` is its Ed25519 identity key, `dh_pub` its X25519 static key.
-    Add { device: DeviceId, name: String, kind: DeviceKind, sign_pub: Key32, dh_pub: Key32 },
-    Remove { device: DeviceId },
-    Rename { device: DeviceId, name: String },
+    Add {
+        device: DeviceId,
+        name: String,
+        kind: DeviceKind,
+        sign_pub: Key32,
+        dh_pub: Key32,
+    },
+    Remove {
+        device: DeviceId,
+    },
+    Rename {
+        device: DeviceId,
+        name: String,
+    },
     /// The group password changed; joining now requires `epoch`'s password.
-    PasswordChanged { epoch: u32 },
+    PasswordChanged {
+        epoch: u32,
+    },
 }
 
 /// A signed membership log entry. `sig` is the author's Ed25519 signature over
@@ -385,8 +412,18 @@ mod tests {
     #[test]
     fn favorite_round_trip_keeps_unknown_fields() {
         let d = DeviceId([7; 16]);
-        let mut f = FavoriteRecord::new(RecordId::new(), FavoriteKind::Text, d, Hlc::new(1, 0), "t".into(), Some("b".into()), None, None);
-        f.extra.insert("future_field".into(), ciborium::Value::Integer(42.into()));
+        let mut f = FavoriteRecord::new(
+            RecordId::new(),
+            FavoriteKind::Text,
+            d,
+            Hlc::new(1, 0),
+            "t".into(),
+            Some("b".into()),
+            None,
+            None,
+        );
+        f.extra
+            .insert("future_field".into(), ciborium::Value::Integer(42.into()));
         let bytes = to_cbor(&SyncRecord::Favorite(f.clone())).unwrap();
         let back: SyncRecord = from_cbor(&bytes).unwrap();
         assert_eq!(back, SyncRecord::Favorite(f));
@@ -394,8 +431,14 @@ mod tests {
 
     #[test]
     fn tags_add_wins() {
-        let a = Dot { device: DeviceId([1; 16]), counter: 1 };
-        let b = Dot { device: DeviceId([2; 16]), counter: 1 };
+        let a = Dot {
+            device: DeviceId([1; 16]),
+            counter: 1,
+        };
+        let b = Dot {
+            device: DeviceId([2; 16]),
+            counter: 1,
+        };
         let mut x = TagSet::default();
         x.add("sales", a);
         let mut y = x.clone();

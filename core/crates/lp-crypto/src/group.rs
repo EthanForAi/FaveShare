@@ -7,7 +7,9 @@ use crate::membership::{self, sign_entry, sign_entry_with_id};
 use crate::secret_store::SecretStore;
 use hmac::{Hmac, Mac};
 use lp_model::bytes::{de_array, from_cbor, ser_array, to_cbor, to_hex};
-use lp_model::{CoreError, DeviceId, DeviceKind, GroupAuthority, Hlc, MemberEntry, MemberOp, RecordId, Result};
+use lp_model::{
+    CoreError, DeviceId, DeviceKind, GroupAuthority, Hlc, MemberEntry, MemberOp, RecordId, Result,
+};
 use rand::rngs::OsRng;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
@@ -65,7 +67,8 @@ pub fn discovery_tag(group_secret: &[u8; 32], day: u64) -> String {
 }
 
 fn tag_bytes(group_secret: &[u8; 32], day: u64) -> [u8; 8] {
-    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(group_secret).expect("hmac accepts any key length");
+    let mut mac =
+        <Hmac<Sha256> as Mac>::new_from_slice(group_secret).expect("hmac accepts any key length");
     mac.update(b"tag");
     mac.update(&day.to_be_bytes());
     let out = mac.finalize().into_bytes();
@@ -76,7 +79,9 @@ fn tag_bytes(group_secret: &[u8; 32], day: u64) -> [u8; 8] {
 
 /// Whether `tag` belongs to the group on `today`, yesterday or tomorrow (clock skew).
 pub fn tag_matches(group_secret: &[u8; 32], tag: &str, today: u64) -> bool {
-    let Some(given) = lp_model::bytes::from_hex::<8>(&tag.to_ascii_lowercase()) else { return false };
+    let Some(given) = lp_model::bytes::from_hex::<8>(&tag.to_ascii_lowercase()) else {
+        return false;
+    };
     let mut ok = 0u8;
     for day in [today.saturating_sub(1), today, today.saturating_add(1)] {
         ok |= tag_bytes(group_secret, day).ct_eq(&given).unwrap_u8();
@@ -92,7 +97,14 @@ impl GroupConfig {
         let mut group_secret = [0u8; 32];
         OsRng.fill_bytes(&mut group_secret);
         let verifier = derive_verifier(password, &salt, kdf)?;
-        let cfg = GroupConfig { group_id, epoch, salt, kdf, password_verifier: *verifier, group_secret };
+        let cfg = GroupConfig {
+            group_id,
+            epoch,
+            salt,
+            kdf,
+            password_verifier: *verifier,
+            group_secret,
+        };
         group_secret.zeroize();
         Ok(cfg)
     }
@@ -121,7 +133,11 @@ pub struct GroupManager {
 
 impl GroupManager {
     pub fn new(store: Arc<dyn SecretStore>, identity: Arc<DeviceIdentity>) -> Self {
-        GroupManager { store, identity, lock: Mutex::new(()) }
+        GroupManager {
+            store,
+            identity,
+            lock: Mutex::new(()),
+        }
     }
 
     pub fn identity(&self) -> &Arc<DeviceIdentity> {
@@ -129,7 +145,9 @@ impl GroupManager {
     }
 
     fn guard(&self) -> Result<std::sync::MutexGuard<'_, ()>> {
-        self.lock.lock().map_err(|_| CoreError::Io("group lock poisoned".into()))
+        self.lock
+            .lock()
+            .map_err(|_| CoreError::Io("group lock poisoned".into()))
     }
 
     /// The stored configuration, if this device is in a group.
@@ -152,7 +170,8 @@ impl GroupManager {
         match self.store.get(GROUP_PASSWORD_SECRET)? {
             Some(b) => {
                 let b = Zeroizing::new(b);
-                let s = std::str::from_utf8(&b).map_err(|_| CoreError::Corrupt("stored password".into()))?;
+                let s = std::str::from_utf8(&b)
+                    .map_err(|_| CoreError::Corrupt("stored password".into()))?;
                 Ok(Some(Zeroizing::new(s.to_string())))
             }
             None => Ok(None),
@@ -162,7 +181,13 @@ impl GroupManager {
     /// Create a group with this device as founder. Returns the configuration and the
     /// founder's self-signed `Add` entry (append it to the membership log). Runs Argon2id;
     /// call from a blocking context.
-    pub fn create_group(&self, password: &str, name: &str, kind: DeviceKind, hlc: Hlc) -> Result<(GroupConfig, MemberEntry)> {
+    pub fn create_group(
+        &self,
+        password: &str,
+        name: &str,
+        kind: DeviceKind,
+        hlc: Hlc,
+    ) -> Result<(GroupConfig, MemberEntry)> {
         self.create_group_with_params(password, name, kind, hlc, KdfParams::DEFAULT)
     }
 
@@ -181,7 +206,9 @@ impl GroupManager {
         check_kdf_for_new_config(kdf)?;
         let _g = self.guard()?;
         if self.store.get(GROUP_CONFIG_SECRET)?.is_some() {
-            return Err(CoreError::Invalid("this device is already in a group".into()));
+            return Err(CoreError::Invalid(
+                "this device is already in a group".into(),
+            ));
         }
         let id = RecordId::new();
         let op = MemberOp::Add {
@@ -201,16 +228,28 @@ impl GroupManager {
     /// Change the group password: new salt and verifier, epoch + 1, new group secret.
     /// Returns the new configuration and a signed `PasswordChanged{epoch}` entry.
     /// Runs Argon2id; call from a blocking context.
-    pub fn change_password(&self, new_password: &str, hlc: Hlc) -> Result<(GroupConfig, MemberEntry)> {
+    pub fn change_password(
+        &self,
+        new_password: &str,
+        hlc: Hlc,
+    ) -> Result<(GroupConfig, MemberEntry)> {
         check_password_rules(new_password)?;
         let _g = self.guard()?;
         let old = self.config()?.ok_or(CoreError::NoGroup)?;
-        let epoch = old.epoch.checked_add(1).ok_or_else(|| CoreError::Invalid("epoch overflow".into()))?;
-        let kdf = if old.kdf.meets_min() || old.kdf == KdfParams::INSECURE_TEST { old.kdf } else { KdfParams::DEFAULT };
+        let epoch = old
+            .epoch
+            .checked_add(1)
+            .ok_or_else(|| CoreError::Invalid("epoch overflow".into()))?;
+        let kdf = if old.kdf.meets_min() || old.kdf == KdfParams::INSECURE_TEST {
+            old.kdf
+        } else {
+            KdfParams::DEFAULT
+        };
         let cfg = GroupConfig::new(old.group_id, epoch, new_password, kdf)?;
         let entry = sign_entry(&self.identity, MemberOp::PasswordChanged { epoch }, hlc);
         self.save_config(&cfg)?;
-        self.store.set(GROUP_PASSWORD_SECRET, new_password.as_bytes())?;
+        self.store
+            .set(GROUP_PASSWORD_SECRET, new_password.as_bytes())?;
         Ok((cfg, entry))
     }
 
@@ -236,7 +275,10 @@ impl GroupManager {
 
     /// Whether an advertised tag belongs to our group (today ± 1 day).
     pub fn tag_matches(&self, tag: &str, today: u64) -> Result<bool> {
-        Ok(self.config()?.map(|c| c.tag_matches(tag, today)).unwrap_or(false))
+        Ok(self
+            .config()?
+            .map(|c| c.tag_matches(tag, today))
+            .unwrap_or(false))
     }
 
     /// This device's id.
@@ -249,12 +291,18 @@ fn check_kdf_for_new_config(kdf: KdfParams) -> Result<()> {
     if kdf == KdfParams::INSECURE_TEST || (kdf.meets_min() && kdf.within_max()) {
         Ok(())
     } else {
-        Err(CoreError::Invalid("KDF parameters below the minimum".into()))
+        Err(CoreError::Invalid(
+            "KDF parameters below the minimum".into(),
+        ))
     }
 }
 
 impl GroupAuthority for GroupManager {
-    fn accept_members(&self, local_log: &[MemberEntry], incoming: &[MemberEntry]) -> Vec<MemberEntry> {
+    fn accept_members(
+        &self,
+        local_log: &[MemberEntry],
+        incoming: &[MemberEntry],
+    ) -> Vec<MemberEntry> {
         membership::accept_members(local_log, incoming)
     }
 
@@ -274,7 +322,9 @@ impl GroupAuthority for GroupManager {
             return Err(CoreError::Invalid("KDF parameters out of range".into()));
         }
         let _g = self.guard()?;
-        let Some(local) = self.config()? else { return Err(CoreError::NoGroup) };
+        let Some(local) = self.config()? else {
+            return Err(CoreError::NoGroup);
+        };
         if local.group_id != incoming.group_id {
             return Err(CoreError::Invalid("configuration of another group".into()));
         }
@@ -295,7 +345,8 @@ mod tests {
 
     pub(crate) fn manager(n: u8) -> GroupManager {
         let store: Arc<dyn SecretStore> = Arc::new(MemorySecretStore::new());
-        let id = Arc::new(DeviceIdentity::load_or_create(store.as_ref(), DeviceId([n; 16])).unwrap());
+        let id =
+            Arc::new(DeviceIdentity::load_or_create(store.as_ref(), DeviceId([n; 16])).unwrap());
         GroupManager::new(store, id)
     }
 
@@ -303,28 +354,63 @@ mod tests {
     fn create_group_rules() {
         let m = manager(1);
         assert_eq!(
-            m.create_group_with_params("short", "Mac", DeviceKind::Mac, Hlc::new(1, 0), KdfParams::INSECURE_TEST).unwrap_err(),
+            m.create_group_with_params(
+                "short",
+                "Mac",
+                DeviceKind::Mac,
+                Hlc::new(1, 0),
+                KdfParams::INSECURE_TEST
+            )
+            .unwrap_err(),
             CoreError::Invalid("password must have at least 10 characters".into())
         );
         assert!(m
-            .create_group_with_params("long enough pw", "Mac", DeviceKind::Mac, Hlc::new(1, 0), KdfParams { m_kib: 1024, t: 1, p: 1 })
+            .create_group_with_params(
+                "long enough pw",
+                "Mac",
+                DeviceKind::Mac,
+                Hlc::new(1, 0),
+                KdfParams {
+                    m_kib: 1024,
+                    t: 1,
+                    p: 1
+                }
+            )
             .is_err());
         let (cfg, entry) = m
-            .create_group_with_params("long enough pw", "Mac", DeviceKind::Mac, Hlc::new(1, 0), KdfParams::INSECURE_TEST)
+            .create_group_with_params(
+                "long enough pw",
+                "Mac",
+                DeviceKind::Mac,
+                Hlc::new(1, 0),
+                KdfParams::INSECURE_TEST,
+            )
             .unwrap();
         assert_eq!(cfg.epoch, 1);
         assert_eq!(cfg.group_id, entry.id.0);
         let st = membership::verify_log(&cfg.group_id, &[entry]).unwrap();
         assert!(st.is_member(&m.device()));
         assert_eq!(m.config().unwrap(), Some(cfg));
-        assert_eq!(m.stored_password().unwrap().as_deref().map(|s| s.as_str()), Some("long enough pw"));
+        assert_eq!(
+            m.stored_password().unwrap().as_deref().map(|s| s.as_str()),
+            Some("long enough pw")
+        );
         assert!(m
-            .create_group_with_params("long enough pw", "Mac", DeviceKind::Mac, Hlc::new(1, 0), KdfParams::INSECURE_TEST)
+            .create_group_with_params(
+                "long enough pw",
+                "Mac",
+                DeviceKind::Mac,
+                Hlc::new(1, 0),
+                KdfParams::INSECURE_TEST
+            )
             .is_err());
         // Debug output never contains secrets.
         let cfg = m.config().unwrap().unwrap();
         let dbg = format!("{cfg:?}");
-        assert!(!dbg.contains(&to_hex(&cfg.group_secret)) && !dbg.contains(&to_hex(&cfg.password_verifier)));
+        assert!(
+            !dbg.contains(&to_hex(&cfg.group_secret))
+                && !dbg.contains(&to_hex(&cfg.password_verifier))
+        );
     }
 
     // TC33 (config part): password change bumps the epoch and rotates every secret.
@@ -332,13 +418,21 @@ mod tests {
     fn change_password_and_apply_newest_epoch() {
         let a = manager(1);
         let (c1, _) = a
-            .create_group_with_params("first password", "Mac", DeviceKind::Mac, Hlc::new(1, 0), KdfParams::INSECURE_TEST)
+            .create_group_with_params(
+                "first password",
+                "Mac",
+                DeviceKind::Mac,
+                Hlc::new(1, 0),
+                KdfParams::INSECURE_TEST,
+            )
             .unwrap();
         // B is another member holding the same configuration.
         let b = manager(2);
         b.store_joined(&c1, "first password").unwrap();
 
-        let (c2, e) = a.change_password("second password", Hlc::new(2, 0)).unwrap();
+        let (c2, e) = a
+            .change_password("second password", Hlc::new(2, 0))
+            .unwrap();
         assert_eq!(c2.epoch, 2);
         assert_eq!(e.op, MemberOp::PasswordChanged { epoch: 2 });
         assert_ne!(c2.salt, c1.salt);
@@ -357,7 +451,13 @@ mod tests {
         // Another group's configuration is refused.
         let x = manager(3);
         let (cx, _) = x
-            .create_group_with_params("other password", "Mac", DeviceKind::Mac, Hlc::new(1, 0), KdfParams::INSECURE_TEST)
+            .create_group_with_params(
+                "other password",
+                "Mac",
+                DeviceKind::Mac,
+                Hlc::new(1, 0),
+                KdfParams::INSECURE_TEST,
+            )
             .unwrap();
         let mut cx = cx.clone();
         cx.epoch = 99;

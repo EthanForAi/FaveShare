@@ -138,7 +138,7 @@ struct DevicesView: View {
             DeviceTile(kind: m.kind, tint: tint)
             VStack(alignment: .leading, spacing: 2) {
                 Text(m.name).font(.headline)
-                Text(m.isThisDevice ? thisDeviceLine(m) : m.status).font(.subheadline).foregroundStyle(LP.muted)
+                Text(m.isThisDevice ? thisDeviceLine(m) : Fmt.memberLine(m)).font(.subheadline).foregroundStyle(LP.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if !m.isThisDevice {

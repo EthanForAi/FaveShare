@@ -82,8 +82,11 @@ struct PreviewBlock: View {
         return ZStack(alignment: .bottomLeading) {
             LinearGradient(colors: [s.kind.tint, s.kind.tint.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing)
             if let thumb {
-                Image(uiImage: thumb).resizable().scaledToFill()
-                    .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+                // Color.clear takes exactly the cover's size; the filled image must not grow the ZStack
+                // (it pushed the title below the clipped bottom edge).
+                Color.clear
+                    .overlay(Image(uiImage: thumb).resizable().scaledToFill())
+                    .clipped()
                     .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))
                     .accessibilityHidden(true)
             }

@@ -14,7 +14,8 @@ use hmac::{Hmac, Mac};
 use lp_model::bytes::{de_array, from_cbor, ser_array, to_cbor, vec_bytes};
 use lp_model::ids::Key32;
 use lp_model::{
-    CoreError, DeviceId, DeviceKind, FrameReceiver, FrameSender, Hlc, Member, MemberEntry, MemberOp, Result, MAX_FRAME_BYTES,
+    CoreError, DeviceId, DeviceKind, FrameReceiver, FrameSender, Hlc, Member, MemberEntry,
+    MemberOp, Result, MAX_FRAME_BYTES,
 };
 use rand::rngs::OsRng;
 use serde::de::DeserializeOwned;
@@ -159,7 +160,11 @@ pub struct AdmitOutcome {
 
 /// Clean a display name received from another device.
 pub fn sanitize_name(name: &str) -> String {
-    let s: String = name.chars().filter(|c| !c.is_control()).take(MAX_DEVICE_NAME_CHARS).collect();
+    let s: String = name
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_DEVICE_NAME_CHARS)
+        .collect();
     let s = s.trim();
     if s.is_empty() {
         "Device".to_string()
@@ -187,7 +192,10 @@ async fn recv_raw<R: FrameReceiver>(rx: &mut R, limit: usize) -> Result<Vec<u8>>
     Ok(frame)
 }
 
-async fn recv_msg<R: FrameReceiver, T: DeserializeOwned>(rx: &mut R, limit: usize) -> Result<(T, Vec<u8>)> {
+async fn recv_msg<R: FrameReceiver, T: DeserializeOwned>(
+    rx: &mut R,
+    limit: usize,
+) -> Result<(T, Vec<u8>)> {
     let frame = recv_raw(rx, limit).await?;
     let m = from_cbor(&frame).map_err(|_| CoreError::Protocol("malformed join message".into()))?;
     Ok((m, frame))
@@ -234,7 +242,8 @@ pub(crate) fn derive_keys(spake_key: &[u8], th: &[u8; 32]) -> Result<JoinKeys> {
     let hk = Hkdf::<Sha256>::new(Some(th), spake_key);
     let expand = |label: &[u8]| -> Result<Zeroizing<[u8; 32]>> {
         let mut out = Zeroizing::new([0u8; 32]);
-        hk.expand(label, out.as_mut()).map_err(|_| CoreError::Crypto("hkdf".into()))?;
+        hk.expand(label, out.as_mut())
+            .map_err(|_| CoreError::Crypto("hkdf".into()))?;
         Ok(out)
     };
     Ok(JoinKeys {
@@ -259,7 +268,8 @@ const ZERO_NONCE: [u8; 12] = [0u8; 12];
 
 fn seal(key: &[u8; 32], aad: &[u8], plain: &[u8]) -> Result<Vec<u8>> {
     let c = ChaCha20Poly1305::new(key.into());
-    c.encrypt((&ZERO_NONCE).into(), Payload { msg: plain, aad }).map_err(|_| CoreError::Crypto("seal".into()))
+    c.encrypt((&ZERO_NONCE).into(), Payload { msg: plain, aad })
+        .map_err(|_| CoreError::Crypto("seal".into()))
 }
 
 fn open(key: &[u8; 32], aad: &[u8], sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
@@ -304,9 +314,23 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
 
     let (msg, frame) = recv_msg::<_, AdmitterMsg>(rx, MAX_JOINER_FRAME).await?;
     let (group_id, epoch, salt, kdf, admitter_name) = match msg {
-        AdmitterMsg::Challenge { v, group_id, epoch, salt, kdf, name } if v == JOIN_VERSION => (group_id, epoch, salt, kdf, name),
-        AdmitterMsg::Challenge { .. } => return Err(CoreError::Protocol("join protocol version not supported".into())),
-        AdmitterMsg::Refused { code, retry_after_secs } => return Err(refused_error(code, retry_after_secs)),
+        AdmitterMsg::Challenge {
+            v,
+            group_id,
+            epoch,
+            salt,
+            kdf,
+            name,
+        } if v == JOIN_VERSION => (group_id, epoch, salt, kdf, name),
+        AdmitterMsg::Challenge { .. } => {
+            return Err(CoreError::Protocol(
+                "join protocol version not supported".into(),
+            ))
+        }
+        AdmitterMsg::Refused {
+            code,
+            retry_after_secs,
+        } => return Err(refused_error(code, retry_after_secs)),
         _ => return Err(CoreError::Protocol("unexpected join message".into())),
     };
     tr.add(&frame);
@@ -320,17 +344,35 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
         .map_err(|_| CoreError::Crypto("key derivation task failed".into()))??;
 
     let (id_j, id_a) = spake_ids(&group_id, epoch);
-    let (spake, pake_j) = Spake2::<Ed25519Group>::start_a_with_rng(&Password::new(verifier.as_slice()), &id_j, &id_a, OsRng);
-    send_msg(tx, &JoinerMsg::Pake { msg: pake_j.clone() }).await?;
+    let (spake, pake_j) = Spake2::<Ed25519Group>::start_a_with_rng(
+        &Password::new(verifier.as_slice()),
+        &id_j,
+        &id_a,
+        OsRng,
+    );
+    send_msg(
+        tx,
+        &JoinerMsg::Pake {
+            msg: pake_j.clone(),
+        },
+    )
+    .await?;
     tr.add(&pake_j);
 
     let (msg, _) = recv_msg::<_, AdmitterMsg>(rx, MAX_JOINER_FRAME).await?;
     let (pake_a, mac_a) = match msg {
         AdmitterMsg::Pake { msg, mac } => (msg, mac),
-        AdmitterMsg::Refused { code, retry_after_secs } => return Err(refused_error(code, retry_after_secs)),
+        AdmitterMsg::Refused {
+            code,
+            retry_after_secs,
+        } => return Err(refused_error(code, retry_after_secs)),
         _ => return Err(CoreError::Protocol("unexpected join message".into())),
     };
-    let key = Zeroizing::new(spake.finish(&pake_a).map_err(|_| CoreError::Protocol("bad PAKE message".into()))?);
+    let key = Zeroizing::new(
+        spake
+            .finish(&pake_a)
+            .map_err(|_| CoreError::Protocol("bad PAKE message".into()))?,
+    );
     tr.add(&pake_a);
     let th = tr.hash();
     let keys = derive_keys(&key, &th)?;
@@ -350,32 +392,57 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
         pop: identity.sign(&pop_message(&th)).to_vec(),
     };
     let sealed = seal(&keys.seal_joiner, &th, &to_cbor(&info)?)?;
-    send_msg(tx, &JoinerMsg::Confirm { mac: confirm_mac(&keys.confirm_joiner, &th), sealed }).await?;
+    send_msg(
+        tx,
+        &JoinerMsg::Confirm {
+            mac: confirm_mac(&keys.confirm_joiner, &th),
+            sealed,
+        },
+    )
+    .await?;
 
     let (msg, _) = recv_msg::<_, AdmitterMsg>(rx, MAX_FRAME_BYTES).await?;
     let sealed = match msg {
         AdmitterMsg::Welcome { sealed } => sealed,
-        AdmitterMsg::Refused { code, retry_after_secs } => return Err(refused_error(code, retry_after_secs)),
+        AdmitterMsg::Refused {
+            code,
+            retry_after_secs,
+        } => return Err(refused_error(code, retry_after_secs)),
         _ => return Err(CoreError::Protocol("unexpected join message".into())),
     };
     let plain = open(&keys.seal_admitter, &th, &sealed)?;
-    let welcome: Welcome = from_cbor(&plain).map_err(|_| CoreError::Protocol("malformed welcome".into()))?;
+    let welcome: Welcome =
+        from_cbor(&plain).map_err(|_| CoreError::Protocol("malformed welcome".into()))?;
 
     // Sanity checks: the configuration matches the challenge and our password, and the log
     // is a valid log of this group that contains us with our keys.
     let cfg = &welcome.config;
     if cfg.group_id != group_id || cfg.epoch != epoch || cfg.salt != salt || cfg.kdf != kdf {
-        return Err(CoreError::Protocol("welcome does not match the challenge".into()));
+        return Err(CoreError::Protocol(
+            "welcome does not match the challenge".into(),
+        ));
     }
     if !bool::from(cfg.password_verifier.ct_eq(&*verifier)) {
-        return Err(CoreError::Protocol("welcome has a different verifier".into()));
+        return Err(CoreError::Protocol(
+            "welcome has a different verifier".into(),
+        ));
     }
     let st = membership::verify_log(&group_id, &welcome.log)?;
     match st.member(&identity.device()) {
-        Some(m) if !m.removed && m.sign_pub == identity.sign_pub() && m.dh_pub == identity.dh_pub() => {}
-        _ => return Err(CoreError::Protocol("welcome log does not admit this device".into())),
+        Some(m)
+            if !m.removed && m.sign_pub == identity.sign_pub() && m.dh_pub == identity.dh_pub() => {
+        }
+        _ => {
+            return Err(CoreError::Protocol(
+                "welcome log does not admit this device".into(),
+            ))
+        }
     }
-    Ok(JoinOutcome { config: welcome.config, log: welcome.log, admitter_name: sanitize_name(&admitter_name) })
+    Ok(JoinOutcome {
+        config: welcome.config,
+        log: welcome.log,
+        admitter_name: sanitize_name(&admitter_name),
+    })
 }
 
 // ---------------------------------------------------------------- admitter
@@ -383,14 +450,27 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
 /// Admit a joining device over `tx`/`rx` (plain channel). Returns the new `Add` entry on
 /// success; `WrongPassword` if the joiner's PAKE did not match; `TooManyAttempts` if the
 /// address is locked out (the joiner is told the same). Must run inside a tokio runtime.
-pub async fn admit<S: FrameSender, R: FrameReceiver>(tx: &mut S, rx: &mut R, ctx: &AdmitContext<'_>) -> Result<AdmitOutcome> {
+pub async fn admit<S: FrameSender, R: FrameReceiver>(
+    tx: &mut S,
+    rx: &mut R,
+    ctx: &AdmitContext<'_>,
+) -> Result<AdmitOutcome> {
     let mut tr = Transcript::new();
     let (msg, hello) = recv_msg::<_, JoinerMsg>(rx, MAX_JOINER_FRAME).await?;
     match msg {
         JoinerMsg::Hello { v } if v == JOIN_VERSION => {}
         JoinerMsg::Hello { .. } => {
-            let _ = send_msg(tx, &AdmitterMsg::Refused { code: RefuseCode::Version, retry_after_secs: 0 }).await;
-            return Err(CoreError::Protocol("join protocol version not supported".into()));
+            let _ = send_msg(
+                tx,
+                &AdmitterMsg::Refused {
+                    code: RefuseCode::Version,
+                    retry_after_secs: 0,
+                },
+            )
+            .await;
+            return Err(CoreError::Protocol(
+                "join protocol version not supported".into(),
+            ));
         }
         _ => return Err(CoreError::Protocol("unexpected join message".into())),
     }
@@ -399,7 +479,14 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(tx: &mut S, rx: &mut R, ctx
     // Counts as a failure until the joiner proves the password.
     if let Err(e) = ctx.rate_limiter.begin(ctx.peer_addr) {
         if let CoreError::TooManyAttempts { retry_after_secs } = e {
-            let _ = send_msg(tx, &AdmitterMsg::Refused { code: RefuseCode::TooManyAttempts, retry_after_secs }).await;
+            let _ = send_msg(
+                tx,
+                &AdmitterMsg::Refused {
+                    code: RefuseCode::TooManyAttempts,
+                    retry_after_secs,
+                },
+            )
+            .await;
         }
         return Err(e);
     }
@@ -424,12 +511,23 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(tx: &mut S, rx: &mut R, ctx
         return Err(CoreError::Protocol("unexpected join message".into()));
     };
     let (id_j, id_a) = spake_ids(&cfg.group_id, cfg.epoch);
-    let (spake, pake_a) =
-        Spake2::<Ed25519Group>::start_b_with_rng(&Password::new(cfg.password_verifier.as_slice()), &id_j, &id_a, OsRng);
+    let (spake, pake_a) = Spake2::<Ed25519Group>::start_b_with_rng(
+        &Password::new(cfg.password_verifier.as_slice()),
+        &id_j,
+        &id_a,
+        OsRng,
+    );
     let key = match spake.finish(&pake_j) {
         Ok(k) => Zeroizing::new(k),
         Err(_) => {
-            let _ = send_msg(tx, &AdmitterMsg::Refused { code: RefuseCode::Invalid, retry_after_secs: 0 }).await;
+            let _ = send_msg(
+                tx,
+                &AdmitterMsg::Refused {
+                    code: RefuseCode::Invalid,
+                    retry_after_secs: 0,
+                },
+            )
+            .await;
             return Err(CoreError::Protocol("bad PAKE message".into()));
         }
     };
@@ -437,7 +535,14 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(tx: &mut S, rx: &mut R, ctx
     tr.add(&pake_a);
     let th = tr.hash();
     let keys = derive_keys(&key, &th)?;
-    send_msg(tx, &AdmitterMsg::Pake { msg: pake_a, mac: confirm_mac(&keys.confirm_admitter, &th) }).await?;
+    send_msg(
+        tx,
+        &AdmitterMsg::Pake {
+            msg: pake_a,
+            mac: confirm_mac(&keys.confirm_admitter, &th),
+        },
+    )
+    .await?;
 
     let (mac_j, sealed) = match recv_msg::<_, JoinerMsg>(rx, MAX_JOINER_FRAME).await {
         Ok((JoinerMsg::Confirm { mac, sealed }, _)) => (mac, sealed),
@@ -447,20 +552,31 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(tx: &mut S, rx: &mut R, ctx
         Err(e) => return Err(e),
     };
     if !mac_ok(&keys.confirm_joiner, &th, &mac_j) {
-        let _ = send_msg(tx, &AdmitterMsg::Refused { code: RefuseCode::WrongPassword, retry_after_secs: 0 }).await;
+        let _ = send_msg(
+            tx,
+            &AdmitterMsg::Refused {
+                code: RefuseCode::WrongPassword,
+                retry_after_secs: 0,
+            },
+        )
+        .await;
         return Err(CoreError::WrongPassword);
     }
     // The joiner knows the password.
     ctx.rate_limiter.succeeded(ctx.peer_addr)?;
 
     let plain = open(&keys.seal_joiner, &th, &sealed)?;
-    let info: JoinerInfo = from_cbor(&plain).map_err(|_| CoreError::Protocol("malformed joiner info".into()))?;
+    let info: JoinerInfo =
+        from_cbor(&plain).map_err(|_| CoreError::Protocol("malformed joiner info".into()))?;
     let prepared = admit_checked(ctx, &info, &th).and_then(|(entry, member)| {
         let mut log = ctx.log.to_vec();
         if !log.iter().any(|e| e.id == entry.id) {
             log.push(entry.clone());
         }
-        let welcome = Zeroizing::new(to_cbor(&Welcome { config: cfg.clone(), log })?);
+        let welcome = Zeroizing::new(to_cbor(&Welcome {
+            config: cfg.clone(),
+            log,
+        })?);
         if welcome.len() > MAX_FRAME_BYTES - 1024 {
             return Err(CoreError::Invalid("membership log too large".into()));
         }
@@ -469,7 +585,14 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(tx: &mut S, rx: &mut R, ctx
     let (entry, member, welcome) = match prepared {
         Ok(v) => v,
         Err(e) => {
-            let _ = send_msg(tx, &AdmitterMsg::Refused { code: RefuseCode::Invalid, retry_after_secs: 0 }).await;
+            let _ = send_msg(
+                tx,
+                &AdmitterMsg::Refused {
+                    code: RefuseCode::Invalid,
+                    retry_after_secs: 0,
+                },
+            )
+            .await;
             return Err(e);
         }
     };
@@ -478,11 +601,18 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(tx: &mut S, rx: &mut R, ctx
     }
     let sealed = seal(&keys.seal_admitter, &th, &welcome)?;
     send_msg(tx, &AdmitterMsg::Welcome { sealed }).await?;
-    Ok(AdmitOutcome { new_entry: entry, member })
+    Ok(AdmitOutcome {
+        new_entry: entry,
+        member,
+    })
 }
 
 /// Validate the joiner's info and produce its `Add` entry.
-fn admit_checked(ctx: &AdmitContext<'_>, info: &JoinerInfo, th: &[u8; 32]) -> Result<(MemberEntry, Member)> {
+fn admit_checked(
+    ctx: &AdmitContext<'_>,
+    info: &JoinerInfo,
+    th: &[u8; 32],
+) -> Result<(MemberEntry, Member)> {
     if !verify_signature(&info.sign_pub, &pop_message(th), &info.pop) {
         return Err(CoreError::Invalid("joiner key proof failed".into()));
     }
@@ -498,7 +628,9 @@ fn admit_checked(ctx: &AdmitContext<'_>, info: &JoinerInfo, th: &[u8; 32]) -> Re
                     .log
                     .iter()
                     .filter(|e| st.valid.contains(&e.id))
-                    .filter(|e| matches!(&e.op, MemberOp::Add { device, .. } if *device == info.device))
+                    .filter(
+                        |e| matches!(&e.op, MemberOp::Add { device, .. } if *device == info.device),
+                    )
                     .max_by_key(|e| (e.hlc, e.id))
                     .cloned()
                     .ok_or_else(|| CoreError::Corrupt("member without add entry".into()))?;

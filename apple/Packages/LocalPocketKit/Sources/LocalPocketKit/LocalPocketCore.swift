@@ -44,7 +44,10 @@ public protocol LocalPocketCore: AnyObject, Sendable {
 
     // MARK: Files on this device
     /// Start downloading a favorite's file (iPhone on-demand). Progress arrives as events.
-    func ensureLocal(favoriteId: String) async throws
+    /// Returns the state right after the request: `.local` (or `.none` for text) means nothing will
+    /// download, `.remote` / `.downloading` means progress and `transferFinished` follow.
+    @discardableResult
+    func ensureLocal(favoriteId: String) async throws -> AssetLocalState
     func setKeepOffline(favoriteId: String, keep: Bool) async throws
     /// URL of the complete local file, or nil if it is not on this device.
     func fileURL(favoriteId: String) async throws -> URL?

@@ -66,20 +66,62 @@ impl Dev {
     pub async fn start_with(name: &str, dir: &Path, profile: Profile, tuning: Tuning) -> Dev {
         let secrets = Arc::new(MemorySecretStore::new());
         let events = Arc::new(Recorder::default());
-        let node = boot(name, dir, profile, tuning.clone(), secrets.clone(), events.clone()).await;
-        Dev { name: name.into(), dir: dir.to_path_buf(), secrets, events, node, profile, tuning }
+        let node = boot(
+            name,
+            dir,
+            profile,
+            tuning.clone(),
+            secrets.clone(),
+            events.clone(),
+        )
+        .await;
+        Dev {
+            name: name.into(),
+            dir: dir.to_path_buf(),
+            secrets,
+            events,
+            node,
+            profile,
+            tuning,
+        }
+    }
+
+    /// Like an app deleted and installed again on iOS: a new, empty data directory, but the
+    /// keychain (secrets) survives.
+    pub async fn reinstall(&mut self, dir: &Path) {
+        self.node.shutdown().await;
+        self.dir = dir.to_path_buf();
+        self.node = boot(
+            &self.name,
+            &self.dir,
+            self.profile,
+            self.tuning.clone(),
+            self.secrets.clone(),
+            self.events.clone(),
+        )
+        .await;
     }
 
     /// Shut down and start again on the same data directory and keychain.
     pub async fn restart(&mut self, tuning: Tuning) {
         self.node.shutdown().await;
         self.tuning = tuning.clone();
-        self.node =
-            boot(&self.name, &self.dir, self.profile, tuning, self.secrets.clone(), self.events.clone()).await;
+        self.node = boot(
+            &self.name,
+            &self.dir,
+            self.profile,
+            tuning,
+            self.secrets.clone(),
+            self.events.clone(),
+        )
+        .await;
     }
 
     pub async fn port(&self) -> u16 {
-        self.node.wait_listening(Duration::from_secs(5)).await.expect("listening")
+        self.node
+            .wait_listening(Duration::from_secs(5))
+            .await
+            .expect("listening")
     }
 
     pub async fn addr(&self) -> String {
@@ -87,7 +129,10 @@ impl Dev {
     }
 
     pub fn note(&self, body: &str) -> RecordId {
-        self.node.store().create_text(FavoriteKind::Text, None, body, None).unwrap()
+        self.node
+            .store()
+            .create_text(FavoriteKind::Text, None, body, None)
+            .unwrap()
     }
 
     pub fn has(&self, id: &RecordId) -> bool {
@@ -95,7 +140,11 @@ impl Dev {
     }
 
     pub fn is_live(&self, id: &RecordId) -> bool {
-        self.node.store().favorite(id).map(|d| d.deleted_at.is_none() && !d.purged).unwrap_or(false)
+        self.node
+            .store()
+            .favorite(id)
+            .map(|d| d.deleted_at.is_none() && !d.purged)
+            .unwrap_or(false)
     }
 
     pub fn title(&self, id: &RecordId) -> Option<String> {
@@ -122,7 +171,11 @@ async fn boot(
     let cfg = NodeConfig {
         data_dir: dir.to_path_buf(),
         device_name: name.to_string(),
-        device_kind: if profile == Profile::Phone { DeviceKind::Iphone } else { DeviceKind::Mac },
+        device_kind: if profile == Profile::Phone {
+            DeviceKind::Iphone
+        } else {
+            DeviceKind::Mac
+        },
         profile,
         secrets,
         events,
@@ -141,7 +194,10 @@ pub async fn wait_until(secs: u64, what: &str, mut cond: impl FnMut() -> bool) -
         if cond() {
             return start.elapsed();
         }
-        assert!(start.elapsed() < Duration::from_secs(secs), "timed out after {secs} s waiting for: {what}");
+        assert!(
+            start.elapsed() < Duration::from_secs(secs),
+            "timed out after {secs} s waiting for: {what}"
+        );
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }
@@ -158,7 +214,10 @@ pub async fn group(names: &[&str], root: &Path) -> Vec<Dev> {
         d.node.join(&addr, PW).await.unwrap();
     }
     let n = devs.len() as u32 - 1;
-    wait_until(10, "everyone connected to the founder", || devs[0].online() == n).await;
+    wait_until(10, "everyone connected to the founder", || {
+        devs[0].online() == n
+    })
+    .await;
     devs
 }
 
@@ -184,7 +243,11 @@ impl FrameTap for FrameLog {
 
 impl FrameLog {
     pub fn contains(&self, needle: &[u8]) -> bool {
-        self.frames.lock().unwrap().iter().any(|f| f.windows(needle.len()).any(|w| w == needle))
+        self.frames
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|f| f.windows(needle.len()).any(|w| w == needle))
     }
     pub fn len(&self) -> usize {
         self.frames.lock().unwrap().len()

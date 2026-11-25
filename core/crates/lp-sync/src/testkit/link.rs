@@ -121,8 +121,28 @@ pub fn link_with(opts: LinkOptions) -> ((LinkTx, LinkRx), (LinkTx, LinkRx), Link
     let (atx, brx) = mpsc::unbounded_channel();
     let (btx, arx) = mpsc::unbounded_channel();
     (
-        (LinkTx { tx: atx, shared: shared.clone(), opts: opts.clone() }, LinkRx { rx: arx, shared: shared.clone() }),
-        (LinkTx { tx: btx, shared: shared.clone(), opts }, LinkRx { rx: brx, shared: shared.clone() }),
+        (
+            LinkTx {
+                tx: atx,
+                shared: shared.clone(),
+                opts: opts.clone(),
+            },
+            LinkRx {
+                rx: arx,
+                shared: shared.clone(),
+            },
+        ),
+        (
+            LinkTx {
+                tx: btx,
+                shared: shared.clone(),
+                opts,
+            },
+            LinkRx {
+                rx: brx,
+                shared: shared.clone(),
+            },
+        ),
         LinkCut(shared),
     )
 }

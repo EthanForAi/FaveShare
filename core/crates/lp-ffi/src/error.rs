@@ -22,7 +22,12 @@ pub enum FfiError {
     #[error("too many attempts; retry after {retry_after_secs} s")]
     TooManyAttempts { retry_after_secs: u64 },
     #[error("incompatible protocol version")]
-    VersionMismatch { peer_min: u32, peer_max: u32, ours_min: u32, ours_max: u32 },
+    VersionMismatch {
+        peer_min: u32,
+        peer_max: u32,
+        ours_min: u32,
+        ours_max: u32,
+    },
     #[error("device is not a member of this group")]
     NotMember,
     #[error("no sync group on this device")]
@@ -56,11 +61,23 @@ impl From<CoreError> for FfiError {
             CoreError::SourceMissing => Self::SourceMissing,
             CoreError::NotFound(what) => Self::NotFound { what },
             CoreError::Corrupt(detail) => Self::Corrupt { detail },
-            CoreError::WrongPassword => Self::WrongPassword { attempts_left: None },
-            CoreError::TooManyAttempts { retry_after_secs } => Self::TooManyAttempts { retry_after_secs },
-            CoreError::VersionMismatch { peer_min, peer_max, ours_min, ours_max } => {
-                Self::VersionMismatch { peer_min, peer_max, ours_min, ours_max }
+            CoreError::WrongPassword => Self::WrongPassword {
+                attempts_left: None,
+            },
+            CoreError::TooManyAttempts { retry_after_secs } => {
+                Self::TooManyAttempts { retry_after_secs }
             }
+            CoreError::VersionMismatch {
+                peer_min,
+                peer_max,
+                ours_min,
+                ours_max,
+            } => Self::VersionMismatch {
+                peer_min,
+                peer_max,
+                ours_min,
+                ours_max,
+            },
             CoreError::NotMember => Self::NotMember,
             CoreError::NoGroup => Self::NoGroup,
             CoreError::NetworkNotAllowed => Self::NetworkNotAllowed,
@@ -96,19 +113,53 @@ mod tests {
     #[test]
     fn every_core_error_maps() {
         let cases = [
-            (CoreError::NoSpace { needed: 5 }, FfiError::NoSpace { needed: 5 }),
-            (CoreError::NotFound("x".into()), FfiError::NotFound { what: "x".into() }),
-            (CoreError::TooManyAttempts { retry_after_secs: 30 }, FfiError::TooManyAttempts { retry_after_secs: 30 }),
             (
-                CoreError::VersionMismatch { peer_min: 1, peer_max: 2, ours_min: 3, ours_max: 4 },
-                FfiError::VersionMismatch { peer_min: 1, peer_max: 2, ours_min: 3, ours_max: 4 },
+                CoreError::NoSpace { needed: 5 },
+                FfiError::NoSpace { needed: 5 },
+            ),
+            (
+                CoreError::NotFound("x".into()),
+                FfiError::NotFound { what: "x".into() },
+            ),
+            (
+                CoreError::TooManyAttempts {
+                    retry_after_secs: 30,
+                },
+                FfiError::TooManyAttempts {
+                    retry_after_secs: 30,
+                },
+            ),
+            (
+                CoreError::VersionMismatch {
+                    peer_min: 1,
+                    peer_max: 2,
+                    ours_min: 3,
+                    ours_max: 4,
+                },
+                FfiError::VersionMismatch {
+                    peer_min: 1,
+                    peer_max: 2,
+                    ours_min: 3,
+                    ours_max: 4,
+                },
             ),
             (CoreError::NetworkNotAllowed, FfiError::NetworkNotAllowed),
-            (CoreError::WrongPassword, FfiError::WrongPassword { attempts_left: None }),
+            (
+                CoreError::WrongPassword,
+                FfiError::WrongPassword {
+                    attempts_left: None,
+                },
+            ),
             (CoreError::SourceMissing, FfiError::SourceMissing),
-            (CoreError::Invalid("i".into()), FfiError::Invalid { detail: "i".into() }),
+            (
+                CoreError::Invalid("i".into()),
+                FfiError::Invalid { detail: "i".into() },
+            ),
             (CoreError::Timeout, FfiError::Timeout),
-            (CoreError::Crypto("c".into()), FfiError::Crypto { detail: "c".into() }),
+            (
+                CoreError::Crypto("c".into()),
+                FfiError::Crypto { detail: "c".into() },
+            ),
         ];
         for (core, ffi) in cases {
             assert_eq!(FfiError::from(core), ffi);

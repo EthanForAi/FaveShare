@@ -49,7 +49,12 @@ impl DeviceIdentity {
         let signing = SigningKey::from_bytes(sign_seed);
         let sec = x25519_dalek::StaticSecret::from(dh_secret);
         let dh_pub = x25519_dalek::PublicKey::from(&sec).to_bytes();
-        DeviceIdentity { device, signing, dh_secret: Zeroizing::new(sec.to_bytes()), dh_pub }
+        DeviceIdentity {
+            device,
+            signing,
+            dh_secret: Zeroizing::new(sec.to_bytes()),
+            dh_pub,
+        }
     }
 
     /// Load the identity for `device` from `store`, creating and saving it on first use.
@@ -58,13 +63,22 @@ impl DeviceIdentity {
     pub fn load_or_create(store: &dyn SecretStore, device: DeviceId) -> Result<Self> {
         if let Some(blob) = store.get(IDENTITY_SECRET)? {
             let blob = Zeroizing::new(blob);
-            let stored: StoredIdentity = from_cbor(&blob).map_err(|_| CoreError::Corrupt("stored identity".into()))?;
+            let stored: StoredIdentity =
+                from_cbor(&blob).map_err(|_| CoreError::Corrupt("stored identity".into()))?;
             if stored.device == device {
-                return Ok(Self::from_parts(device, &stored.sign_seed, stored.dh_secret));
+                return Ok(Self::from_parts(
+                    device,
+                    &stored.sign_seed,
+                    stored.dh_secret,
+                ));
             }
         }
         let id = Self::generate(device);
-        let stored = StoredIdentity { device, sign_seed: id.signing.to_bytes(), dh_secret: *id.dh_secret };
+        let stored = StoredIdentity {
+            device,
+            sign_seed: id.signing.to_bytes(),
+            dh_secret: *id.dh_secret,
+        };
         let blob = Zeroizing::new(to_cbor(&stored)?);
         store.set(IDENTITY_SECRET, &blob)?;
         Ok(id)
@@ -103,8 +117,12 @@ impl fmt::Debug for DeviceIdentity {
 
 /// Verify an Ed25519 signature (strict verification: rejects malleable/small-order forms).
 pub fn verify_signature(sign_pub: &Key32, msg: &[u8], sig: &[u8]) -> bool {
-    let Ok(vk) = ed25519_dalek::VerifyingKey::from_bytes(&sign_pub.0) else { return false };
-    let Ok(sig) = ed25519_dalek::Signature::from_slice(sig) else { return false };
+    let Ok(vk) = ed25519_dalek::VerifyingKey::from_bytes(&sign_pub.0) else {
+        return false;
+    };
+    let Ok(sig) = ed25519_dalek::Signature::from_slice(sig) else {
+        return false;
+    };
     vk.verify_strict(msg, &sig).is_ok()
 }
 

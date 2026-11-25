@@ -10,12 +10,13 @@
 //!   writer lock, so GC never removes a file that a commit is about to reference.
 
 use crate::util::{
-    self, detect_kind, file_len, fsync_dir, hash_file, io_err, is_no_space, kind_for_mime, lock, sha256, DbExt,
+    self, detect_kind, file_len, fsync_dir, hash_file, io_err, is_no_space, kind_for_mime, lock,
+    sha256, DbExt,
 };
 use crate::{Profile, Store};
 use lp_model::{
-    AssetHash, AssetPresence, AssetRef, AssetStore, CoreError, CoreEvent, FavoriteRecord, RecordId, Result,
-    WantedAsset, PHONE_AUTO_DOWNLOAD_BYTES,
+    AssetHash, AssetPresence, AssetRef, AssetStore, CoreError, CoreEvent, FavoriteRecord, RecordId,
+    Result, WantedAsset, PHONE_AUTO_DOWNLOAD_BYTES,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
@@ -125,7 +126,10 @@ impl Store {
             return Err(CoreError::NoSpace { needed });
         }
         let mut input = File::open(src).map_err(|_| CoreError::SourceMissing)?;
-        let tmp = self.paths.import_tmp.join(format!("{}.tmp", uuid::Uuid::new_v4().simple()));
+        let tmp = self
+            .paths
+            .import_tmp
+            .join(format!("{}.tmp", uuid::Uuid::new_v4().simple()));
         let result = (|| -> Result<Staged> {
             let mut out = File::create(&tmp).map_err(io_err)?;
             let mut hasher = Sha256::new();
@@ -148,8 +152,18 @@ impl Store {
                 })?;
                 size += n as u64;
             }
-            out.sync_all().map_err(|e| if is_no_space(&e) { CoreError::NoSpace { needed } } else { io_err(e) })?;
-            Ok(Staged { tmp: tmp.clone(), hash: lp_model::AssetHash(hasher.finalize().into()), size })
+            out.sync_all().map_err(|e| {
+                if is_no_space(&e) {
+                    CoreError::NoSpace { needed }
+                } else {
+                    io_err(e)
+                }
+            })?;
+            Ok(Staged {
+                tmp: tmp.clone(),
+                hash: lp_model::AssetHash(hasher.finalize().into()),
+                size,
+            })
         })();
         if result.is_err() {
             let _ = fs::remove_file(&tmp);
@@ -163,7 +177,10 @@ impl Store {
         if self.free_bytes()? < needed {
             return Err(CoreError::NoSpace { needed });
         }
-        let tmp = self.paths.import_tmp.join(format!("{}.tmp", uuid::Uuid::new_v4().simple()));
+        let tmp = self
+            .paths
+            .import_tmp
+            .join(format!("{}.tmp", uuid::Uuid::new_v4().simple()));
         let r = (|| -> Result<()> {
             let mut f = File::create(&tmp).map_err(io_err)?;
             f.write_all(bytes).map_err(io_err)?;
@@ -177,7 +194,11 @@ impl Store {
                 e => e,
             });
         }
-        Ok(Staged { tmp, hash: sha256(bytes), size: bytes.len() as u64 })
+        Ok(Staged {
+            tmp,
+            hash: sha256(bytes),
+            size: bytes.len() as u64,
+        })
     }
 
     /// Move a staged file into `assets/` (caller holds the writer lock). Returns `true` if
@@ -188,7 +209,9 @@ impl Store {
             let _ = fs::remove_file(&staged.tmp);
             return Ok(true);
         }
-        let parent = dest.parent().ok_or_else(|| CoreError::Io("bad asset path".into()))?;
+        let parent = dest
+            .parent()
+            .ok_or_else(|| CoreError::Io("bad asset path".into()))?;
         fs::create_dir_all(parent).map_err(io_err)?;
         fs::rename(&staged.tmp, &dest).map_err(io_err)?;
         fsync_dir(parent)?;
@@ -214,7 +237,9 @@ impl Store {
         .map(|o| {
             o.and_then(|(id, coll, name)| {
                 let id: [u8; 16] = id.as_slice().try_into().ok()?;
-                let coll = coll.and_then(|c| <[u8; 16]>::try_from(c.as_slice()).ok()).map(RecordId);
+                let coll = coll
+                    .and_then(|c| <[u8; 16]>::try_from(c.as_slice()).ok())
+                    .map(RecordId);
                 Some(DedupeHint {
                     favorite_id: RecordId(id),
                     collection: if name.is_some() { coll } else { None },
@@ -225,8 +250,20 @@ impl Store {
     }
 
     /// Save a file as a favorite (streamed, hashed, de-duplicated).
-    pub fn import_file(&self, path: &Path, title: Option<&str>, collection: Option<RecordId>) -> Result<SaveResult> {
-        self.import_file_with(path, ImportOptions { title: title.map(str::to_string), collection, ..Default::default() })
+    pub fn import_file(
+        &self,
+        path: &Path,
+        title: Option<&str>,
+        collection: Option<RecordId>,
+    ) -> Result<SaveResult> {
+        self.import_file_with(
+            path,
+            ImportOptions {
+                title: title.map(str::to_string),
+                collection,
+                ..Default::default()
+            },
+        )
     }
 
     /// Save a file as a favorite with explicit metadata.
@@ -249,9 +286,17 @@ impl Store {
         self.commit_import(staged, filename, opts)
     }
 
-    pub(crate) fn commit_import(&self, staged: Staged, filename: String, opts: ImportOptions) -> Result<SaveResult> {
+    pub(crate) fn commit_import(
+        &self,
+        staged: Staged,
+        filename: String,
+        opts: ImportOptions,
+    ) -> Result<SaveResult> {
         let (detected_kind, detected_mime) = detect_kind(&filename);
-        let mime = opts.mime.clone().unwrap_or_else(|| detected_mime.to_string());
+        let mime = opts
+            .mime
+            .clone()
+            .unwrap_or_else(|| detected_mime.to_string());
         let kind = if opts.mime.is_some() && detected_mime == "application/octet-stream" {
             kind_for_mime(&mime)
         } else {
@@ -287,13 +332,34 @@ impl Store {
                     )
                     .db()?;
             } else {
-                ctx.tx.execute("UPDATE asset_local SET evicted = 0 WHERE hash = ?1", [&hash.0[..]]).db()?;
+                ctx.tx
+                    .execute(
+                        "UPDATE asset_local SET evicted = 0 WHERE hash = ?1",
+                        [&hash.0[..]],
+                    )
+                    .db()?;
             }
             let hlc = ctx.tick();
             let id = RecordId::new();
-            let asset = AssetRef { hash, size, mime: mime.clone(), filename: filename.clone(), thumb: None, info: opts.info.clone(), thumb_size: None };
-            let mut rec =
-                FavoriteRecord::new(id, kind, ctx.device, hlc, title.clone(), None, Some(asset), opts.collection);
+            let asset = AssetRef {
+                hash,
+                size,
+                mime: mime.clone(),
+                filename: filename.clone(),
+                thumb: None,
+                info: opts.info.clone(),
+                thumb_size: None,
+            };
+            let mut rec = FavoriteRecord::new(
+                id,
+                kind,
+                ctx.device,
+                hlc,
+                title.clone(),
+                None,
+                Some(asset),
+                opts.collection,
+            );
             let dot = rec.title.dot;
             for t in &opts.tags {
                 let t = t.trim();
@@ -302,7 +368,10 @@ impl Store {
                 }
             }
             ctx.store_favorite(&rec, Some(Vec::new()), None, hlc)?;
-            Ok(SaveResult { favorite_id: id, already_in: hint })
+            Ok(SaveResult {
+                favorite_id: id,
+                already_in: hint,
+            })
         });
         if r.is_err() {
             let _ = fs::remove_file(&staged.tmp);
@@ -330,11 +399,15 @@ impl Store {
                 return Err(CoreError::Invalid("favorite has no file".into()));
             }
             if rec.origin_device != ctx.device {
-                return Err(CoreError::Invalid("only the device that saved the file makes its thumbnail".into()));
+                return Err(CoreError::Invalid(
+                    "only the device that saved the file makes its thumbnail".into(),
+                ));
             }
             self.place_staged(&staged)?;
             Self::edit_in(ctx, favorite_id, |rec, dot, hlc| {
-                let Some(mut a) = rec.asset.value.clone() else { return Ok(false) };
+                let Some(mut a) = rec.asset.value.clone() else {
+                    return Ok(false);
+                };
                 if a.thumb == Some(hash) {
                     return Ok(false);
                 }
@@ -361,13 +434,17 @@ impl Store {
 
     /// Path of a favorite's complete file on this device.
     pub fn favorite_file_path(&self, id: &RecordId) -> Result<Option<PathBuf>> {
-        let rec = self.favorite_record(id)?.ok_or_else(|| CoreError::NotFound(format!("favorite {id}")))?;
+        let rec = self
+            .favorite_record(id)?
+            .ok_or_else(|| CoreError::NotFound(format!("favorite {id}")))?;
         Ok(rec.asset.value.and_then(|a| self.file_path(&a.hash)))
     }
 
     /// Local file state of a favorite.
     pub fn local_state(&self, id: &RecordId) -> Result<LocalState> {
-        let rec = self.favorite_record(id)?.ok_or_else(|| CoreError::NotFound(format!("favorite {id}")))?;
+        let rec = self
+            .favorite_record(id)?
+            .ok_or_else(|| CoreError::NotFound(format!("favorite {id}")))?;
         Ok(match rec.asset.value {
             None => LocalState::None,
             Some(a) => self.asset_local_state(&a.hash),
@@ -375,7 +452,9 @@ impl Store {
     }
 
     fn set_local_flag(&self, id: &RecordId, column: &str, value: i64) -> Result<()> {
-        let rec = self.favorite_record(id)?.ok_or_else(|| CoreError::NotFound(format!("favorite {id}")))?;
+        let rec = self
+            .favorite_record(id)?
+            .ok_or_else(|| CoreError::NotFound(format!("favorite {id}")))?;
         {
             let conn = lock(&self.db);
             let sql = format!(
@@ -385,7 +464,11 @@ impl Store {
             conn.execute(&sql, params![&id.0[..], value]).db()?;
             if value != 0 {
                 if let Some(a) = &rec.asset.value {
-                    conn.execute("UPDATE asset_local SET evicted = 0 WHERE hash = ?1", [&a.hash.0[..]]).db()?;
+                    conn.execute(
+                        "UPDATE asset_local SET evicted = 0 WHERE hash = ?1",
+                        [&a.hash.0[..]],
+                    )
+                    .db()?;
                 }
             }
         }
@@ -431,9 +514,11 @@ impl Store {
     /// Whether an asset was created on this device and no peer has confirmed a copy yet.
     pub fn is_unreplicated_local_asset(&self, hash: &AssetHash) -> Result<bool> {
         self.read(|c| {
-            c.query_row("SELECT created_here AND NOT peer_verified FROM asset_local WHERE hash = ?1", [&hash.0[..]], |r| {
-                r.get::<_, i64>(0)
-            })
+            c.query_row(
+                "SELECT created_here AND NOT peer_verified FROM asset_local WHERE hash = ?1",
+                [&hash.0[..]],
+                |r| r.get::<_, i64>(0),
+            )
             .optional()
             .db()
             .map(|o| o.unwrap_or(0) != 0)
@@ -490,12 +575,19 @@ impl Store {
             .db()?;
         for row in rows {
             let (h, _size, keep, opened, unreplicated) = row.db()?;
-            let Ok(arr) = <[u8; 32]>::try_from(h.as_slice()) else { continue };
+            let Ok(arr) = <[u8; 32]>::try_from(h.as_slice()) else {
+                continue;
+            };
             let hash = AssetHash(arr);
-            if keep != 0 || unreplicated != 0 || (opened as u64).saturating_add(RECENT_OPEN_MS) > now_ms {
+            if keep != 0
+                || unreplicated != 0
+                || (opened as u64).saturating_add(RECENT_OPEN_MS) > now_ms
+            {
                 continue;
             }
-            let Some(len) = file_len(&self.paths.asset(&hash)) else { continue };
+            let Some(len) = file_len(&self.paths.asset(&hash)) else {
+                continue;
+            };
             candidates.push((hash, len, opened as u64));
         }
         drop(st);
@@ -540,7 +632,11 @@ impl Store {
     }
 
     /// Delete the given assets if nothing references them (caller holds the writer lock).
-    pub(crate) fn gc_hashes_locked(&self, conn: &Connection, hashes: &[AssetHash]) -> Result<GcReport> {
+    pub(crate) fn gc_hashes_locked(
+        &self,
+        conn: &Connection,
+        hashes: &[AssetHash],
+    ) -> Result<GcReport> {
         let mut rep = GcReport::default();
         for h in hashes {
             if self.asset_referenced(conn, h)? {
@@ -553,7 +649,8 @@ impl Store {
                     rep.bytes_freed += len;
                 }
             }
-            conn.execute("DELETE FROM asset_local WHERE hash = ?1", [&h.0[..]]).db()?;
+            conn.execute("DELETE FROM asset_local WHERE hash = ?1", [&h.0[..]])
+                .db()?;
         }
         Ok(rep)
     }
@@ -566,7 +663,10 @@ impl Store {
         let mut files = Vec::new();
         walk_files(&self.paths.assets, &mut files);
         for p in files {
-            let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            let name = p
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
             let Some(hash) = hash_from_name(&name) else {
                 let len = file_len(&p).unwrap_or(0);
                 if fs::remove_file(&p).is_ok() {
@@ -577,7 +677,9 @@ impl Store {
             };
             let len = file_len(&p).unwrap_or(0);
             let expected: Option<i64> = conn
-                .prepare_cached("SELECT byte_size FROM favorite WHERE asset_hash = ?1 AND purged = 0 LIMIT 1")
+                .prepare_cached(
+                    "SELECT byte_size FROM favorite WHERE asset_hash = ?1 AND purged = 0 LIMIT 1",
+                )
                 .db()?
                 .query_row([&hash.0[..]], |r| r.get(0))
                 .optional()
@@ -595,7 +697,8 @@ impl Store {
             if !self.asset_referenced(&conn, &hash)? && fs::remove_file(&p).is_ok() {
                 rep.assets_removed += 1;
                 rep.bytes_freed += len;
-                conn.execute("DELETE FROM asset_local WHERE hash = ?1", [&hash.0[..]]).db()?;
+                conn.execute("DELETE FROM asset_local WHERE hash = ?1", [&hash.0[..]])
+                    .db()?;
             }
         }
         Ok(rep)
@@ -610,19 +713,30 @@ impl Store {
 
     /// Like [`Store::recover`], but only removes import temp files older than `min_age`
     /// (safe while imports run, used by maintenance).
-    pub(crate) fn recover_inner(&self, min_age: Option<std::time::Duration>) -> Result<RecoveryReport> {
+    pub(crate) fn recover_inner(
+        &self,
+        min_age: Option<std::time::Duration>,
+    ) -> Result<RecoveryReport> {
         let conn = lock(&self.db);
         let mut rep = RecoveryReport::default();
         if let Ok(rd) = fs::read_dir(&self.paths.import_tmp) {
             for e in rd.flatten() {
                 let p = e.path();
                 if let Some(min) = min_age {
-                    let age = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
+                    let age = e
+                        .metadata()
+                        .and_then(|m| m.modified())
+                        .ok()
+                        .and_then(|t| t.elapsed().ok());
                     if age.map(|a| a < min).unwrap_or(true) {
                         continue;
                     }
                 }
-                let ok = if p.is_dir() { fs::remove_dir_all(&p).is_ok() } else { fs::remove_file(&p).is_ok() };
+                let ok = if p.is_dir() {
+                    fs::remove_dir_all(&p).is_ok()
+                } else {
+                    fs::remove_file(&p).is_ok()
+                };
                 if ok {
                     rep.import_temps_removed += 1;
                 }
@@ -631,7 +745,10 @@ impl Store {
         if let Ok(rd) = fs::read_dir(&self.paths.partial) {
             for e in rd.flatten() {
                 let p = e.path();
-                let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let name = p
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default();
                 let hash = name.strip_suffix(".part").and_then(hash_from_name);
                 let keep = match hash {
                     None => false,
@@ -712,7 +829,8 @@ impl AssetStore for Store {
     }
 
     fn read_chunk(&self, hash: &AssetHash, offset: u64, len: usize) -> Result<Vec<u8>> {
-        let mut f = File::open(self.paths.asset(hash)).map_err(|_| CoreError::NotFound(format!("asset {hash}")))?;
+        let mut f = File::open(self.paths.asset(hash))
+            .map_err(|_| CoreError::NotFound(format!("asset {hash}")))?;
         let total = f.metadata().map_err(io_err)?.len();
         if offset > total {
             return Err(CoreError::Invalid("offset past end of file".into()));
@@ -732,17 +850,27 @@ impl AssetStore for Store {
         let path = self.paths.partial(hash);
         let have = file_len(&path).unwrap_or(0);
         if offset != have {
-            return Err(CoreError::Invalid(format!("chunk offset {offset} but {have} bytes held")));
+            return Err(CoreError::Invalid(format!(
+                "chunk offset {offset} but {have} bytes held"
+            )));
         }
         let needed = data.len() as u64;
         if self.free_bytes()? < needed {
             return Err(CoreError::NoSpace { needed });
         }
-        let mut f = OpenOptions::new().create(true).append(true).open(&path).map_err(io_err)?;
+        let mut f = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+            .map_err(io_err)?;
         if let Err(e) = f.write_all(data) {
             // Roll back to the last complete chunk so the next resume offset is right.
             let _ = f.set_len(have);
-            return Err(if is_no_space(&e) { CoreError::NoSpace { needed } } else { io_err(e) });
+            return Err(if is_no_space(&e) {
+                CoreError::NoSpace { needed }
+            } else {
+                io_err(e)
+            });
         }
         Ok(())
     }
@@ -766,12 +894,16 @@ impl AssetStore for Store {
             let _ = fs::remove_file(&partial);
             return Ok(false);
         }
-        File::open(&partial).and_then(|f| f.sync_all()).map_err(io_err)?;
+        File::open(&partial)
+            .and_then(|f| f.sync_all())
+            .map_err(io_err)?;
         {
             // Under the writer lock so GC cannot interleave.
             let conn = lock(&self.db);
             let dest = self.paths.asset(hash);
-            let parent = dest.parent().ok_or_else(|| CoreError::Io("bad asset path".into()))?;
+            let parent = dest
+                .parent()
+                .ok_or_else(|| CoreError::Io("bad asset path".into()))?;
             fs::create_dir_all(parent).map_err(io_err)?;
             fs::rename(&partial, &dest).map_err(io_err)?;
             fsync_dir(parent)?;
@@ -795,7 +927,11 @@ impl AssetStore for Store {
     }
 
     fn wanted(&self) -> Result<Vec<WantedAsset>> {
-        let threshold = if self.profile == Profile::Phone { self.phone_threshold()? } else { u64::MAX };
+        let threshold = if self.profile == Profile::Phone {
+            self.phone_threshold()?
+        } else {
+            u64::MAX
+        };
         let rows: Vec<(Vec<u8>, i64, i64)> = self.read(|c| {
             // (hash, size, wanted-by-policy). Thumbnails without a known size are skipped: the size
             // bounds the transfer.
@@ -829,8 +965,12 @@ impl AssetStore for Store {
         })?;
         let mut by_hash: BTreeMap<AssetHash, (u64, bool)> = BTreeMap::new();
         for (h, size, want) in rows {
-            let Ok(arr) = <[u8; 32]>::try_from(h.as_slice()) else { continue };
-            let e = by_hash.entry(AssetHash(arr)).or_insert((size as u64, false));
+            let Ok(arr) = <[u8; 32]>::try_from(h.as_slice()) else {
+                continue;
+            };
+            let e = by_hash
+                .entry(AssetHash(arr))
+                .or_insert((size as u64, false));
             e.0 = e.0.max(size as u64);
             e.1 |= want != 0;
         }

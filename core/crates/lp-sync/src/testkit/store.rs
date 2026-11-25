@@ -3,9 +3,9 @@
 use crate::edit;
 use crate::merge::{conflicts_of, normalize_favorite, purge_favorite};
 use lp_model::{
-    AssetRef, ChangeBatch, CollectionRecord, ConflictCopy, CoreError, CoreEvent, DeviceId, EventSink, FavoriteKind,
-    FavoriteRecord, Hlc, HlcClock, MemberEntry, MergeBase, MergeFn, NullSink, PeerCursor, RecordId, RecordKind, Result, SyncRecord,
-    SyncStore, VersionVector,
+    AssetRef, ChangeBatch, CollectionRecord, ConflictCopy, CoreError, CoreEvent, DeviceId,
+    EventSink, FavoriteKind, FavoriteRecord, Hlc, HlcClock, MemberEntry, MergeBase, MergeFn,
+    NullSink, PeerCursor, RecordId, RecordKind, Result, SyncRecord, SyncStore, VersionVector,
 };
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -142,7 +142,11 @@ impl MemStore {
 
     /// Every record (including purged tombstones).
     pub fn all_records(&self) -> BTreeMap<RecordId, SyncRecord> {
-        self.lock().records.iter().map(|(k, (r, _))| (*k, r.clone())).collect()
+        self.lock()
+            .records
+            .iter()
+            .map(|(k, (r, _))| (*k, r.clone()))
+            .collect()
     }
     pub fn favorite(&self, id: &RecordId) -> Option<FavoriteRecord> {
         match self.lock().records.get(id) {
@@ -202,7 +206,9 @@ impl MemStore {
         let ids: Vec<(RecordId, u64)> = g
             .records
             .iter()
-            .filter(|(_, (r, s))| *s <= safe_seq && matches!(r, SyncRecord::Favorite(f) if f.purged))
+            .filter(|(_, (r, s))| {
+                *s <= safe_seq && matches!(r, SyncRecord::Favorite(f) if f.purged)
+            })
             .map(|(id, (_, s))| (*id, *s))
             .collect();
         for (id, s) in &ids {
@@ -218,7 +224,13 @@ impl MemStore {
 
     /// Create a text favorite. Returns its id.
     pub fn create_text(&self, title: &str, body: &str) -> RecordId {
-        self.create(FavoriteKind::Text, title, Some(body.to_string()), None, None)
+        self.create(
+            FavoriteKind::Text,
+            title,
+            Some(body.to_string()),
+            None,
+            None,
+        )
     }
 
     /// Create a file favorite.
@@ -239,7 +251,16 @@ impl MemStore {
             let mut g = self.lock();
             let id = Self::new_id(&mut g, &self.device);
             let hlc = Self::tick(&mut g);
-            let rec = FavoriteRecord::new(id, kind, self.device, hlc, title.to_string(), body, asset, collection);
+            let rec = FavoriteRecord::new(
+                id,
+                kind,
+                self.device,
+                hlc,
+                title.to_string(),
+                body,
+                asset,
+                collection,
+            );
             Self::put(&mut g, SyncRecord::Favorite(rec));
             id
         };
@@ -248,7 +269,11 @@ impl MemStore {
     }
 
     /// Apply a local edit to a favorite: `f(record, device, hlc)`. Fails if missing or purged.
-    pub fn edit_favorite(&self, id: &RecordId, f: impl FnOnce(&mut FavoriteRecord, DeviceId, Hlc)) -> Result<()> {
+    pub fn edit_favorite(
+        &self,
+        id: &RecordId,
+        f: impl FnOnce(&mut FavoriteRecord, DeviceId, Hlc),
+    ) -> Result<()> {
         {
             let mut g = self.lock();
             let mut rec = match g.records.get(id) {
@@ -311,7 +336,9 @@ impl MemStore {
     /// Keep one side of a conflict ("keep this one").
     pub fn resolve_conflict(&self, c: &ConflictCopy, keep_b: bool) -> Result<()> {
         let c2 = c.clone();
-        self.edit_favorite(&c.favorite_id, move |r, d, h| edit::resolve_conflict(r, d, h, &c2, keep_b))
+        self.edit_favorite(&c.favorite_id, move |r, d, h| {
+            edit::resolve_conflict(r, d, h, &c2, keep_b)
+        })
     }
 
     /// Purge a favorite that is in Recently Deleted (content cleared, tombstone kept).
@@ -348,7 +375,11 @@ impl MemStore {
     }
 
     /// Apply a local edit to a collection.
-    pub fn edit_collection(&self, id: &RecordId, f: impl FnOnce(&mut CollectionRecord, DeviceId, Hlc)) -> Result<()> {
+    pub fn edit_collection(
+        &self,
+        id: &RecordId,
+        f: impl FnOnce(&mut CollectionRecord, DeviceId, Hlc),
+    ) -> Result<()> {
         {
             let mut g = self.lock();
             let mut rec = match g.records.get(id) {
@@ -404,21 +435,40 @@ impl SyncStore for MemStore {
             last = *seq;
         }
         let last_seq = if more { last } else { g.seq.max(after_seq) };
-        Ok(ChangeBatch { records, last_seq, more })
+        Ok(ChangeBatch {
+            records,
+            last_seq,
+            more,
+        })
     }
 
     fn get(&self, kind: RecordKind, id: &RecordId) -> Result<Option<SyncRecord>> {
-        Ok(self.lock().records.get(id).filter(|(r, _)| r.kind() == kind).map(|(r, _)| r.clone()))
+        Ok(self
+            .lock()
+            .records
+            .get(id)
+            .filter(|(r, _)| r.kind() == kind)
+            .map(|(r, _)| r.clone()))
     }
 
     fn merge_put(&self, kind: RecordKind, id: &RecordId, merge: &mut MergeFn<'_>) -> Result<bool> {
         {
             let mut g = self.lock();
-            let local = g.records.get(id).filter(|(r, _)| r.kind() == kind).map(|(r, _)| r.clone());
+            let local = g
+                .records
+                .get(id)
+                .filter(|(r, _)| r.kind() == kind)
+                .map(|(r, _)| r.clone());
             let stored = g.conflicts.get(id).cloned().unwrap_or_default();
             let collected = local.is_none() && g.collected.contains(id);
-            let base = MergeBase { local: local.as_ref(), conflicts: &stored, collected };
-            let Some((record, conflicts)) = merge(&base)? else { return Ok(false) };
+            let base = MergeBase {
+                local: local.as_ref(),
+                conflicts: &stored,
+                collected,
+            };
+            let Some((record, conflicts)) = merge(&base)? else {
+                return Ok(false);
+            };
             if record.id() != *id || record.kind() != kind {
                 return Err(CoreError::Invalid("merge returned another record".into()));
             }
@@ -442,7 +492,12 @@ impl SyncStore for MemStore {
     }
 
     fn record_index(&self) -> Result<Vec<(RecordKind, RecordId, VersionVector)>> {
-        Ok(self.lock().records.values().map(|(r, _)| (r.kind(), r.id(), r.vv().clone())).collect())
+        Ok(self
+            .lock()
+            .records
+            .values()
+            .map(|(r, _)| (r.kind(), r.id(), r.vv().clone()))
+            .collect())
     }
 
     fn peer_cursor(&self, peer: &DeviceId) -> Result<PeerCursor> {

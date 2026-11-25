@@ -78,7 +78,11 @@ impl Store {
     /// Raw setting value.
     pub fn get_setting(&self, key: &str) -> Result<Option<Value>> {
         let s: Option<String> = self.read(|c| {
-            c.query_row("SELECT value FROM setting WHERE key = ?1", [key], |r| r.get(0)).optional().db()
+            c.query_row("SELECT value FROM setting WHERE key = ?1", [key], |r| {
+                r.get(0)
+            })
+            .optional()
+            .db()
         })?;
         Ok(s.and_then(|s| serde_json::from_str(&s).ok()))
     }
@@ -99,7 +103,9 @@ impl Store {
         let d = Settings::default();
         let all: BTreeMap<String, Value> = self.read(|c| {
             let mut st = c.prepare("SELECT key, value FROM setting").db()?;
-            let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).db()?;
+            let rows = st
+                .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+                .db()?;
             let mut m = BTreeMap::new();
             for r in rows {
                 let (k, v) = r.db()?;
@@ -117,12 +123,19 @@ impl Store {
                 .and_then(Value::as_u64)
                 .map(|v| v as u32)
                 .unwrap_or(d.history_retention_days),
-            history_cache_limit_mb: all.get("history.cache_limit_mb").and_then(Value::as_u64).unwrap_or(d.history_cache_limit_mb),
+            history_cache_limit_mb: all
+                .get("history.cache_limit_mb")
+                .and_then(Value::as_u64)
+                .unwrap_or(d.history_cache_limit_mb),
             skip_concealed: b("history.skip_concealed", d.skip_concealed),
             excluded_apps: all
                 .get("history.excluded_apps")
                 .and_then(Value::as_array)
-                .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(str::to_string))
+                        .collect()
+                })
                 .unwrap_or(d.excluded_apps),
             phone_auto_download_mb: all
                 .get("phone_auto_download_mb")
@@ -137,12 +150,27 @@ impl Store {
     pub fn update_settings(&self, s: &Settings) -> Result<()> {
         let pairs: [(&str, Value); 8] = [
             ("history.enabled", Value::from(s.history_enabled)),
-            ("history.retention_days", Value::from(s.history_retention_days)),
-            ("history.cache_limit_mb", Value::from(s.history_cache_limit_mb)),
+            (
+                "history.retention_days",
+                Value::from(s.history_retention_days),
+            ),
+            (
+                "history.cache_limit_mb",
+                Value::from(s.history_cache_limit_mb),
+            ),
             ("history.skip_concealed", Value::from(s.skip_concealed)),
-            ("history.excluded_apps", Value::from(s.excluded_apps.clone())),
-            ("phone_auto_download_mb", Value::from(s.phone_auto_download_mb)),
-            ("check_clipboard_on_open", Value::from(s.check_clipboard_on_open)),
+            (
+                "history.excluded_apps",
+                Value::from(s.excluded_apps.clone()),
+            ),
+            (
+                "phone_auto_download_mb",
+                Value::from(s.phone_auto_download_mb),
+            ),
+            (
+                "check_clipboard_on_open",
+                Value::from(s.check_clipboard_on_open),
+            ),
             ("sync_paused", Value::from(s.sync_paused)),
         ];
         let mut conn = lock(&self.db);
@@ -170,7 +198,10 @@ impl Store {
         Ok(StorageReport {
             favorites_bytes,
             history_cache_bytes: self.history.cache_bytes(),
-            history_cache_limit_bytes: self.settings()?.history_cache_limit_mb.saturating_mul(1024 * 1024),
+            history_cache_limit_bytes: self
+                .settings()?
+                .history_cache_limit_mb
+                .saturating_mul(1024 * 1024),
             trash_bytes,
             partial_bytes: dir_size(&self.paths.partial) + dir_size(&self.paths.import_tmp),
             database_bytes: db_bytes,
@@ -239,6 +270,12 @@ impl Store {
         let recovery = self.recover_inner(Some(std::time::Duration::from_secs(24 * 3600)))?;
         let gc = self.gc_assets()?;
         let change_log_compacted = self.compact_change_log()?;
-        Ok(MaintenanceReport { trash_purged, history, gc, recovery, change_log_compacted })
+        Ok(MaintenanceReport {
+            trash_purged,
+            history,
+            gc,
+            recovery,
+            change_log_compacted,
+        })
     }
 }

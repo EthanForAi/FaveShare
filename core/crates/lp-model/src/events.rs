@@ -11,18 +11,34 @@ pub enum CoreEvent {
     /// Group members changed (join, removal, rename, password change).
     MembersChanged,
     /// A favorite created on another device arrived here.
-    ItemArrived { id: RecordId, title: String, from: DeviceId },
+    ItemArrived {
+        id: RecordId,
+        title: String,
+        from: DeviceId,
+    },
     /// Delivery status of local changes to a peer changed.
     DeliveryChanged { peer: DeviceId },
     /// A peer connected or disconnected.
     PeerStatus { peer: DeviceId, online: bool },
     /// File transfer progress (either direction).
-    TransferProgress { hash: AssetHash, done: u64, total: u64, incoming: bool },
+    TransferProgress {
+        hash: AssetHash,
+        done: u64,
+        total: u64,
+        incoming: bool,
+    },
     /// A file transfer finished. `ok == false` means it failed verification or was cancelled.
-    TransferFinished { hash: AssetHash, ok: bool, incoming: bool },
+    TransferFinished {
+        hash: AssetHash,
+        ok: bool,
+        incoming: bool,
+    },
     /// An incoming transfer stopped without failing; it resumes from where it stopped once the
     /// reason goes away (the partial file is kept).
-    TransferPaused { hash: AssetHash, reason: PauseReason },
+    TransferPaused {
+        hash: AssetHash,
+        reason: PauseReason,
+    },
     /// Sync paused because a peer runs an incompatible protocol version.
     VersionMismatch { peer: DeviceId, peer_max: u32 },
     /// This device was removed from the group by another member.

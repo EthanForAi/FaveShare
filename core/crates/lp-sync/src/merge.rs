@@ -30,8 +30,8 @@
 
 use lp_model::bytes::{from_cbor, to_cbor};
 use lp_model::{
-    AssetRef, CollectionRecord, ConflictCopy, ConflictField, ConflictSide, ConflictValue, DeviceId, Dot, Extra,
-    FavoriteRecord, Field, Hlc, RecordId, TagSet, VersionVector,
+    AssetRef, CollectionRecord, ConflictCopy, ConflictField, ConflictSide, ConflictValue, DeviceId,
+    Dot, Extra, FavoriteRecord, Field, Hlc, RecordId, TagSet, VersionVector,
 };
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -50,7 +50,11 @@ pub struct MergeResult {
     pub changed: bool,
 }
 
-const FIELDS: [ConflictField; 3] = [ConflictField::Title, ConflictField::Body, ConflictField::Asset];
+const FIELDS: [ConflictField; 3] = [
+    ConflictField::Title,
+    ConflictField::Body,
+    ConflictField::Asset,
+];
 
 fn field_index(f: ConflictField) -> usize {
     match f {
@@ -195,7 +199,11 @@ fn write_siblings(rec: &mut FavoriteRecord, losers: &[Vec<ConflictSide>; 3]) {
     for f in FIELDS {
         let l = &losers[field_index(f)];
         if !l.is_empty() {
-            sets.push(StoredSet { field: f, winner: field_dot(rec, f), losers: l.clone() });
+            sets.push(StoredSet {
+                field: f,
+                winner: field_dot(rec, f),
+                losers: l.clone(),
+            });
         }
     }
     if sets.is_empty() {
@@ -203,7 +211,8 @@ fn write_siblings(rec: &mut FavoriteRecord, losers: &[Vec<ConflictSide>; 3]) {
     } else {
         match to_cbor(&StoredSiblings { sets }) {
             Ok(b) => {
-                rec.extra.insert(CONFLICTS_KEY.to_string(), ciborium::Value::Bytes(b));
+                rec.extra
+                    .insert(CONFLICTS_KEY.to_string(), ciborium::Value::Bytes(b));
             }
             Err(_) => {
                 rec.extra.remove(CONFLICTS_KEY);
@@ -227,7 +236,12 @@ fn conflicts_from(rec: &FavoriteRecord, losers: &[Vec<ConflictSide>; 3]) -> Vec<
     for f in FIELDS {
         let a = side_of(rec, f);
         for b in &losers[field_index(f)] {
-            out.push(ConflictCopy { favorite_id: rec.id, field: f, a: a.clone(), b: b.clone() });
+            out.push(ConflictCopy {
+                favorite_id: rec.id,
+                field: f,
+                a: a.clone(),
+                b: b.clone(),
+            });
         }
     }
     out
@@ -281,8 +295,12 @@ fn merge_mv(
     }
     if out.is_empty() {
         // Inconsistent histories (should not happen): fall back to last-writer-wins.
-        let lw = l_sides.into_iter().max_by(|a, b| side_key(a).cmp(&side_key(b)));
-        let rw = r_sides.into_iter().max_by(|a, b| side_key(a).cmp(&side_key(b)));
+        let lw = l_sides
+            .into_iter()
+            .max_by(|a, b| side_key(a).cmp(&side_key(b)));
+        let rw = r_sides
+            .into_iter()
+            .max_by(|a, b| side_key(a).cmp(&side_key(b)));
         out.extend(match (lw, rw) {
             (Some(a), Some(b)) => Some(if side_key(&a) >= side_key(&b) { a } else { b }),
             (a, b) => a.or(b),
@@ -293,7 +311,12 @@ fn merge_mv(
 }
 
 /// Merge a single-value (last-writer-wins) field.
-pub fn merge_lww<T: Clone>(l: &Field<T>, lvv: &VersionVector, r: &Field<T>, rvv: &VersionVector) -> Field<T> {
+pub fn merge_lww<T: Clone>(
+    l: &Field<T>,
+    lvv: &VersionVector,
+    r: &Field<T>,
+    rvv: &VersionVector,
+) -> Field<T> {
     if l.dot == r.dot {
         return l.clone();
     }
@@ -426,9 +449,15 @@ pub fn validate_favorite(rec: &FavoriteRecord) -> bool {
 /// See [`validate_favorite`].
 pub fn validate_collection(rec: &CollectionRecord) -> bool {
     let vv = &rec.vv;
-    [rec.name.dot, rec.parent.dot, rec.sort_key.dot, rec.color.dot, rec.deleted.dot]
-        .iter()
-        .all(|d| d.counter > 0 && vv.covers(d))
+    [
+        rec.name.dot,
+        rec.parent.dot,
+        rec.sort_key.dot,
+        rec.color.dot,
+        rec.deleted.dot,
+    ]
+    .iter()
+    .all(|d| d.counter > 0 && vv.covers(d))
 }
 
 /// Merge a remote favorite into the local copy (or `None` if this device has never seen it).
@@ -444,7 +473,11 @@ pub fn merge_favorite(
         let mut record = remote.clone();
         normalize_favorite(&mut record);
         let conflicts = conflicts_of(&record);
-        return MergeResult { record, conflicts, changed: true };
+        return MergeResult {
+            record,
+            conflicts,
+            changed: true,
+        };
     };
 
     let mut out = local.clone();
@@ -498,12 +531,19 @@ pub fn merge_favorite(
     }
     let conflicts = conflicts_of(&out);
     let changed = out != *local || conflicts != local_conflicts;
-    MergeResult { record: out, conflicts, changed }
+    MergeResult {
+        record: out,
+        conflicts,
+        changed,
+    }
 }
 
 /// Merge a remote collection into the local copy. Parent cycles are not fixed here: they
 /// are resolved deterministically on read with [`crate::collections::effective_parents`].
-pub fn merge_collection(local: Option<&CollectionRecord>, remote: &CollectionRecord) -> CollectionRecord {
+pub fn merge_collection(
+    local: Option<&CollectionRecord>,
+    remote: &CollectionRecord,
+) -> CollectionRecord {
     let Some(local) = local else {
         return remote.clone();
     };
@@ -684,10 +724,12 @@ mod tests {
     fn unknown_fields_preserved_and_unioned() {
         let base = new_fav(dev(1), Hlc::new(10, 0));
         let mut x = base.clone();
-        x.extra.insert("future_a".into(), ciborium::Value::Integer(1.into()));
+        x.extra
+            .insert("future_a".into(), ciborium::Value::Integer(1.into()));
         let mut y = base.clone();
         edit::set_notes(&mut y, dev(2), Hlc::new(20, 0), "n".into());
-        y.extra.insert("future_b".into(), ciborium::Value::Text("x".into()));
+        y.extra
+            .insert("future_b".into(), ciborium::Value::Text("x".into()));
         let a = join(&x, &y);
         let b = join(&y, &x);
         assert_eq!(a, b);
@@ -715,7 +757,8 @@ mod tests {
     #[test]
     fn collection_merge_lww() {
         let d1 = dev(1);
-        let mut a = CollectionRecord::new(RecordId([3; 16]), d1, Hlc::new(1, 0), "A".into(), None, 0);
+        let mut a =
+            CollectionRecord::new(RecordId([3; 16]), d1, Hlc::new(1, 0), "A".into(), None, 0);
         let mut b = a.clone();
         let (dot, h) = a.begin_edit(d1, Hlc::new(5, 0));
         a.name = Field::new("A1".into(), dot, h);

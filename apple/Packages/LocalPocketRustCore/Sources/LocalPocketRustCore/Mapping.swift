@@ -223,6 +223,20 @@ enum Map {
         }
     }
 
+    static func memberStatusCode(_ m: FfiMember) -> MemberStatusCode {
+        if m.isThisDevice { return .thisDevice }
+        switch m.status {
+        case .upToDate: return .upToDate
+        case .sending: return .sending
+        case .waitingForNetwork: return .waitingForNetwork
+        case .paused: return .paused
+        case .offline: return .offline
+        case .updateRequired: return .updateRequired
+        case .downloading: return .receiving
+        case .savedHere, .downloadsWhenOpened: return m.online ? .connected : .offline
+        }
+    }
+
     static func syncStatus(_ s: FfiSyncStatus, kind: DeviceKind) -> SyncStatus {
         let phase: SyncPhase
         switch s.phase {

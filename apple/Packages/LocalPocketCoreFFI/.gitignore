@@ -3,3 +3,4 @@
 /Sources/LocalPocketCoreFFI/LocalPocketCoreFFI.swift
 /build/
 /.build/
+.build-core-profile

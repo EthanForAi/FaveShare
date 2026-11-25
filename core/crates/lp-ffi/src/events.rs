@@ -34,7 +34,12 @@ pub enum FfiEvent {
     /// Group members changed (added, removed, renamed, password changed).
     MembersChanged,
     /// A favorite created on another device arrived here. `from_name` is that device's name.
-    ItemArrived { id: String, title: String, from: String, from_name: String },
+    ItemArrived {
+        id: String,
+        title: String,
+        from: String,
+        from_name: String,
+    },
     /// A peer acknowledged changes (delivery badges changed).
     DeliveryChanged { peer: String },
     /// A peer connected or disconnected.
@@ -50,11 +55,26 @@ pub enum FfiEvent {
         incoming: bool,
     },
     /// A file transfer finished; `ok == false` means it failed verification.
-    TransferFinished { hash: String, favorite_id: Option<String>, is_thumbnail: bool, ok: bool, incoming: bool },
+    TransferFinished {
+        hash: String,
+        favorite_id: Option<String>,
+        is_thumbnail: bool,
+        ok: bool,
+        incoming: bool,
+    },
     /// An incoming transfer paused; it resumes later by itself.
-    TransferPaused { hash: String, favorite_id: Option<String>, reason: FfiPauseReason, needed: u64 },
+    TransferPaused {
+        hash: String,
+        favorite_id: Option<String>,
+        reason: FfiPauseReason,
+        needed: u64,
+    },
     /// Sync with a peer paused because it runs an incompatible protocol version.
-    VersionMismatch { peer: String, peer_name: String, peer_max: u32 },
+    VersionMismatch {
+        peer: String,
+        peer_name: String,
+        peer_max: u32,
+    },
     /// This device was removed from the group by another member.
     RemovedFromGroup,
     /// A wrong password was tried against this device while admitting a new device.
@@ -76,7 +96,10 @@ pub(crate) trait Resolve: Send + Sync {
 
 impl Resolve for Store {
     fn favorite_for_hash(&self, hash: &AssetHash) -> Option<(String, bool)> {
-        Store::favorite_for_hash(self, hash).ok().flatten().map(|(id, thumb)| (id.to_hex(), thumb))
+        Store::favorite_for_hash(self, hash)
+            .ok()
+            .flatten()
+            .map(|(id, thumb)| (id.to_hex(), thumb))
     }
     fn device_name(&self, device: &DeviceId) -> String {
         if *device == self.device_id() {
@@ -90,17 +113,33 @@ impl Resolve for Store {
 /// Converts one core event (pure apart from the lookups).
 pub(crate) fn convert(e: CoreEvent, r: Option<&dyn Resolve>) -> FfiEvent {
     let fav = |h: &AssetHash| r.and_then(|r| r.favorite_for_hash(h));
-    let name = |d: &DeviceId| r.map(|r| r.device_name(d)).unwrap_or_else(|| d.to_hex()[..8].to_string());
+    let name = |d: &DeviceId| {
+        r.map(|r| r.device_name(d))
+            .unwrap_or_else(|| d.to_hex()[..8].to_string())
+    };
     match e {
         CoreEvent::LibraryChanged => FfiEvent::LibraryChanged,
         CoreEvent::HistoryChanged => FfiEvent::HistoryChanged,
         CoreEvent::MembersChanged => FfiEvent::MembersChanged,
-        CoreEvent::ItemArrived { id, title, from } => {
-            FfiEvent::ItemArrived { id: id.to_hex(), title, from: from.to_hex(), from_name: name(&from) }
-        }
-        CoreEvent::DeliveryChanged { peer } => FfiEvent::DeliveryChanged { peer: peer.to_hex() },
-        CoreEvent::PeerStatus { peer, online } => FfiEvent::PeerStatus { peer: peer.to_hex(), online },
-        CoreEvent::TransferProgress { hash, done, total, incoming } => {
+        CoreEvent::ItemArrived { id, title, from } => FfiEvent::ItemArrived {
+            id: id.to_hex(),
+            title,
+            from: from.to_hex(),
+            from_name: name(&from),
+        },
+        CoreEvent::DeliveryChanged { peer } => FfiEvent::DeliveryChanged {
+            peer: peer.to_hex(),
+        },
+        CoreEvent::PeerStatus { peer, online } => FfiEvent::PeerStatus {
+            peer: peer.to_hex(),
+            online,
+        },
+        CoreEvent::TransferProgress {
+            hash,
+            done,
+            total,
+            incoming,
+        } => {
             let f = fav(&hash);
             FfiEvent::TransferProgress {
                 hash: hash.to_hex(),
@@ -127,11 +166,18 @@ pub(crate) fn convert(e: CoreEvent, r: Option<&dyn Resolve>) -> FfiEvent {
                 PauseReason::NetworkNotAllowed => (FfiPauseReason::NetworkNotAllowed, 0),
                 PauseReason::Disconnected => (FfiPauseReason::Disconnected, 0),
             };
-            FfiEvent::TransferPaused { favorite_id: fav(&hash).map(|f| f.0), hash: hash.to_hex(), reason, needed }
+            FfiEvent::TransferPaused {
+                favorite_id: fav(&hash).map(|f| f.0),
+                hash: hash.to_hex(),
+                reason,
+                needed,
+            }
         }
-        CoreEvent::VersionMismatch { peer, peer_max } => {
-            FfiEvent::VersionMismatch { peer_name: name(&peer), peer: peer.to_hex(), peer_max }
-        }
+        CoreEvent::VersionMismatch { peer, peer_max } => FfiEvent::VersionMismatch {
+            peer_name: name(&peer),
+            peer: peer.to_hex(),
+            peer_max,
+        },
         CoreEvent::RemovedFromGroup => FfiEvent::RemovedFromGroup,
         CoreEvent::JoinAttemptFailed { attempts } => FfiEvent::JoinAttemptFailed { attempts },
     }
@@ -174,7 +220,9 @@ impl EventPump {
             resolver: Arc::new(OnceLock::new()),
         };
         let (slot, resolver) = (pump.listener.clone(), pump.resolver.clone());
-        std::thread::Builder::new().name("lp-events".into()).spawn(move || run(rx, slot, resolver))?;
+        std::thread::Builder::new()
+            .name("lp-events".into())
+            .spawn(move || run(rx, slot, resolver))?;
         Ok(pump)
     }
 
@@ -190,13 +238,21 @@ impl EventPump {
 
     /// Ends the dispatcher thread after the queued events.
     pub(crate) fn stop(&self) {
-        let _ = self.tx.lock().unwrap_or_else(|p| p.into_inner()).send(Msg::Stop);
+        let _ = self
+            .tx
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .send(Msg::Stop);
     }
 }
 
 impl EventSink for EventPump {
     fn emit(&self, event: CoreEvent) {
-        let _ = self.tx.lock().unwrap_or_else(|p| p.into_inner()).send(Msg::Event(event));
+        let _ = self
+            .tx
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .send(Msg::Event(event));
     }
 }
 
@@ -250,7 +306,9 @@ mod tests {
     struct Stub;
     impl Resolve for Stub {
         fn favorite_for_hash(&self, h: &AssetHash) -> Option<(String, bool)> {
-            (h.0[0] == 1).then(|| ("f1".to_string(), false)).or_else(|| (h.0[0] == 2).then(|| ("f2".into(), true)))
+            (h.0[0] == 1)
+                .then(|| ("f1".to_string(), false))
+                .or_else(|| (h.0[0] == 2).then(|| ("f2".into(), true)))
         }
         fn device_name(&self, _: &DeviceId) -> String {
             "Studio Mac".into()
@@ -261,7 +319,15 @@ mod tests {
     fn converts_with_lookups() {
         let r: &dyn Resolve = &Stub;
         assert_eq!(
-            convert(CoreEvent::TransferProgress { hash: AssetHash([1; 32]), done: 1, total: 2, incoming: true }, Some(r)),
+            convert(
+                CoreEvent::TransferProgress {
+                    hash: AssetHash([1; 32]),
+                    done: 1,
+                    total: 2,
+                    incoming: true
+                },
+                Some(r)
+            ),
             FfiEvent::TransferProgress {
                 hash: "01".repeat(32),
                 favorite_id: Some("f1".into()),
@@ -272,7 +338,14 @@ mod tests {
             }
         );
         assert_eq!(
-            convert(CoreEvent::TransferFinished { hash: AssetHash([2; 32]), ok: true, incoming: true }, Some(r)),
+            convert(
+                CoreEvent::TransferFinished {
+                    hash: AssetHash([2; 32]),
+                    ok: true,
+                    incoming: true
+                },
+                Some(r)
+            ),
             FfiEvent::TransferFinished {
                 hash: "02".repeat(32),
                 favorite_id: Some("f2".into()),
@@ -283,7 +356,10 @@ mod tests {
         );
         assert_eq!(
             convert(
-                CoreEvent::TransferPaused { hash: AssetHash([9; 32]), reason: PauseReason::NoSpace { needed: 7 } },
+                CoreEvent::TransferPaused {
+                    hash: AssetHash([9; 32]),
+                    reason: PauseReason::NoSpace { needed: 7 }
+                },
                 Some(r)
             ),
             FfiEvent::TransferPaused {
@@ -296,7 +372,14 @@ mod tests {
         let from = DeviceId([0xab; 16]);
         let id = lp_model::RecordId([0xcd; 16]);
         assert_eq!(
-            convert(CoreEvent::ItemArrived { id, title: "t".into(), from }, Some(r)),
+            convert(
+                CoreEvent::ItemArrived {
+                    id,
+                    title: "t".into(),
+                    from
+                },
+                Some(r)
+            ),
             FfiEvent::ItemArrived {
                 id: "cd".repeat(16),
                 title: "t".into(),
@@ -306,14 +389,29 @@ mod tests {
         );
         // Without a resolver: short device id, no favorite.
         assert_eq!(
-            convert(CoreEvent::VersionMismatch { peer: from, peer_max: 3 }, None),
-            FfiEvent::VersionMismatch { peer: "ab".repeat(16), peer_name: "abababab".into(), peer_max: 3 }
+            convert(
+                CoreEvent::VersionMismatch {
+                    peer: from,
+                    peer_max: 3
+                },
+                None
+            ),
+            FfiEvent::VersionMismatch {
+                peer: "ab".repeat(16),
+                peer_name: "abababab".into(),
+                peer_max: 3
+            }
         );
     }
 
     #[test]
     fn coalesces_simple_events_only() {
-        let progress = CoreEvent::TransferProgress { hash: AssetHash([1; 32]), done: 1, total: 2, incoming: true };
+        let progress = CoreEvent::TransferProgress {
+            hash: AssetHash([1; 32]),
+            done: 1,
+            total: 2,
+            incoming: true,
+        };
         let msgs = vec![
             Msg::Event(CoreEvent::LibraryChanged),
             Msg::Event(progress.clone()),
@@ -324,7 +422,15 @@ mod tests {
         ];
         let (batch, stop) = coalesce(msgs.into_iter());
         assert!(stop);
-        assert_eq!(batch, vec![CoreEvent::LibraryChanged, progress.clone(), progress, CoreEvent::HistoryChanged]);
+        assert_eq!(
+            batch,
+            vec![
+                CoreEvent::LibraryChanged,
+                progress.clone(),
+                progress,
+                CoreEvent::HistoryChanged
+            ]
+        );
     }
 
     #[test]
@@ -341,7 +447,13 @@ mod tests {
         pump.emit(CoreEvent::RemovedFromGroup);
         pump.emit(CoreEvent::JoinAttemptFailed { attempts: 2 });
         let deadline = Instant::now() + Duration::from_secs(5);
-        while !c.0.lock().unwrap().contains(&FfiEvent::JoinAttemptFailed { attempts: 2 }) && Instant::now() < deadline {
+        while !c
+            .0
+            .lock()
+            .unwrap()
+            .contains(&FfiEvent::JoinAttemptFailed { attempts: 2 })
+            && Instant::now() < deadline
+        {
             std::thread::sleep(Duration::from_millis(10));
         }
         pump.stop();
@@ -349,6 +461,12 @@ mod tests {
         let n = got.len();
         assert!((3..=22).contains(&n), "{got:?}");
         assert!(got[..n - 2].iter().all(|e| *e == FfiEvent::LibraryChanged));
-        assert_eq!(&got[n - 2..], &[FfiEvent::RemovedFromGroup, FfiEvent::JoinAttemptFailed { attempts: 2 }]);
+        assert_eq!(
+            &got[n - 2..],
+            &[
+                FfiEvent::RemovedFromGroup,
+                FfiEvent::JoinAttemptFailed { attempts: 2 }
+            ]
+        );
     }
 }

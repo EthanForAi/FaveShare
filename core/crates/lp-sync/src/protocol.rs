@@ -7,8 +7,8 @@
 
 use lp_model::bytes::{from_cbor, to_cbor, vec_bytes};
 use lp_model::{
-    AssetHash, CoreError, DeviceId, MemberEntry, RecordId, RecordKind, Result, SyncRecord, VersionVector,
-    MAX_FRAME_BYTES,
+    AssetHash, CoreError, DeviceId, MemberEntry, RecordId, RecordKind, Result, SyncRecord,
+    VersionVector, MAX_FRAME_BYTES,
 };
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
@@ -51,21 +51,35 @@ pub enum Message {
     /// Whether the sender wants a full reconciliation (stale peer or lost cursor).
     SyncState { need_full: bool },
     /// Current state of records changed after the receiver's last ack. Ack with `last_seq`.
-    Records { records: Vec<SyncRecord>, last_seq: u64, more: bool },
+    Records {
+        records: Vec<SyncRecord>,
+        last_seq: u64,
+        more: bool,
+    },
     /// The receiver stored every record up to `seq` of the sender's change log.
     Ack { seq: u64 },
     /// Ask for the sender's [`Message::Index`].
     IndexRequest,
     /// All record ids with version vectors, split into frames (`more` on all but the last).
-    Index { entries: Vec<IndexEntry>, more: bool },
+    Index {
+        entries: Vec<IndexEntry>,
+        more: bool,
+    },
     /// Ask for the current state of these records (full reconciliation).
     RecordRequest { ids: Vec<(RecordKind, RecordId)> },
     /// Answer to a [`Message::RecordRequest`]; `done` on the last frame of the answer.
-    RecordReply { records: Vec<SyncRecord>, done: bool },
+    RecordReply {
+        records: Vec<SyncRecord>,
+        done: bool,
+    },
     /// Ask for a file from byte `offset`.
     AssetWant { hash: AssetHash, offset: u64 },
     /// File bytes at `offset`.
-    AssetChunk { hash: AssetHash, offset: u64, data: Vec<u8> },
+    AssetChunk {
+        hash: AssetHash,
+        offset: u64,
+        data: Vec<u8>,
+    },
     /// Flow control: the receiver has written everything before `offset`.
     AssetAck { hash: AssetHash, offset: u64 },
     /// All bytes of the file were sent.
@@ -188,32 +202,59 @@ impl Message {
     fn payload(&self) -> Result<Vec<u8>> {
         match self {
             Message::Hello(h) => to_cbor(h),
-            Message::Members { entries } => to_cbor(&MembersP { entries: entries.clone() }),
+            Message::Members { entries } => to_cbor(&MembersP {
+                entries: entries.clone(),
+            }),
             Message::GroupConfig { blob } => to_cbor(&GroupConfigP { blob: blob.clone() }),
-            Message::SyncState { need_full } => to_cbor(&SyncStateP { need_full: *need_full }),
-            Message::Records { records, last_seq, more } => {
-                to_cbor(&RecordsP { records: records.clone(), last_seq: *last_seq, more: *more })
-            }
+            Message::SyncState { need_full } => to_cbor(&SyncStateP {
+                need_full: *need_full,
+            }),
+            Message::Records {
+                records,
+                last_seq,
+                more,
+            } => to_cbor(&RecordsP {
+                records: records.clone(),
+                last_seq: *last_seq,
+                more: *more,
+            }),
             Message::Ack { seq } => to_cbor(&AckP { seq: *seq }),
-            Message::IndexRequest | Message::Idle | Message::Ping | Message::Bye => to_cbor(&Empty {}),
-            Message::Index { entries, more } => to_cbor(&IndexP { entries: entries.clone(), more: *more }),
+            Message::IndexRequest | Message::Idle | Message::Ping | Message::Bye => {
+                to_cbor(&Empty {})
+            }
+            Message::Index { entries, more } => to_cbor(&IndexP {
+                entries: entries.clone(),
+                more: *more,
+            }),
             Message::RecordRequest { ids } => to_cbor(&RecordRequestP { ids: ids.clone() }),
-            Message::RecordReply { records, done } => to_cbor(&RecordReplyP { records: records.clone(), done: *done }),
+            Message::RecordReply { records, done } => to_cbor(&RecordReplyP {
+                records: records.clone(),
+                done: *done,
+            }),
             Message::AssetWant { hash, offset } | Message::AssetAck { hash, offset } => {
-                to_cbor(&AssetOffsetP { hash: *hash, offset: *offset })
+                to_cbor(&AssetOffsetP {
+                    hash: *hash,
+                    offset: *offset,
+                })
             }
-            Message::AssetChunk { hash, offset, data } => {
-                to_cbor(&AssetChunkP { hash: *hash, offset: *offset, data: data.clone() })
-            }
-            Message::AssetDone { hash } | Message::AssetUnavailable { hash } | Message::AssetCancel { hash } => {
-                to_cbor(&AssetP { hash: *hash })
-            }
+            Message::AssetChunk { hash, offset, data } => to_cbor(&AssetChunkP {
+                hash: *hash,
+                offset: *offset,
+                data: data.clone(),
+            }),
+            Message::AssetDone { hash }
+            | Message::AssetUnavailable { hash }
+            | Message::AssetCancel { hash } => to_cbor(&AssetP { hash: *hash }),
         }
     }
 
     /// Encode as one frame.
     pub fn encode(&self, version: u32) -> Result<Vec<u8>> {
-        to_cbor(&Envelope { v: version, t: self.type_name().to_string(), m: self.payload()? })
+        to_cbor(&Envelope {
+            v: version,
+            t: self.type_name().to_string(),
+            m: self.payload()?,
+        })
     }
 }
 
@@ -224,59 +265,112 @@ fn p<T: DeserializeOwned>(b: &[u8]) -> Result<T> {
 /// A decoded frame.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Decoded {
-    Msg { version: u32, msg: Message },
+    Msg {
+        version: u32,
+        msg: Message,
+    },
     /// A message type this build does not know; ignore it.
-    Unknown { version: u32, type_name: String },
+    Unknown {
+        version: u32,
+        type_name: String,
+    },
 }
 
 /// Decode one frame. Fails on frames larger than [`MAX_FRAME_BYTES`] or malformed CBOR.
 pub fn decode(frame: &[u8]) -> Result<Decoded> {
     if frame.len() > MAX_FRAME_BYTES {
-        return Err(CoreError::Protocol(format!("frame too large: {} bytes", frame.len())));
+        return Err(CoreError::Protocol(format!(
+            "frame too large: {} bytes",
+            frame.len()
+        )));
     }
     let env: Envelope = from_cbor(frame)?;
     let b = &env.m;
     let msg = match env.t.as_str() {
         "hello" => Message::Hello(p(b)?),
-        "members" => Message::Members { entries: p::<MembersP>(b)?.entries },
-        "group_config" => Message::GroupConfig { blob: p::<GroupConfigP>(b)?.blob },
-        "sync_state" => Message::SyncState { need_full: p::<SyncStateP>(b)?.need_full },
+        "members" => Message::Members {
+            entries: p::<MembersP>(b)?.entries,
+        },
+        "group_config" => Message::GroupConfig {
+            blob: p::<GroupConfigP>(b)?.blob,
+        },
+        "sync_state" => Message::SyncState {
+            need_full: p::<SyncStateP>(b)?.need_full,
+        },
         "records" => {
             let r: RecordsP = p(b)?;
-            Message::Records { records: r.records, last_seq: r.last_seq, more: r.more }
+            Message::Records {
+                records: r.records,
+                last_seq: r.last_seq,
+                more: r.more,
+            }
         }
-        "ack" => Message::Ack { seq: p::<AckP>(b)?.seq },
+        "ack" => Message::Ack {
+            seq: p::<AckP>(b)?.seq,
+        },
         "index_request" => Message::IndexRequest,
         "index" => {
             let r: IndexP = p(b)?;
-            Message::Index { entries: r.entries, more: r.more }
+            Message::Index {
+                entries: r.entries,
+                more: r.more,
+            }
         }
-        "record_request" => Message::RecordRequest { ids: p::<RecordRequestP>(b)?.ids },
+        "record_request" => Message::RecordRequest {
+            ids: p::<RecordRequestP>(b)?.ids,
+        },
         "record_reply" => {
             let r: RecordReplyP = p(b)?;
-            Message::RecordReply { records: r.records, done: r.done }
+            Message::RecordReply {
+                records: r.records,
+                done: r.done,
+            }
         }
         "asset_want" => {
             let r: AssetOffsetP = p(b)?;
-            Message::AssetWant { hash: r.hash, offset: r.offset }
+            Message::AssetWant {
+                hash: r.hash,
+                offset: r.offset,
+            }
         }
         "asset_ack" => {
             let r: AssetOffsetP = p(b)?;
-            Message::AssetAck { hash: r.hash, offset: r.offset }
+            Message::AssetAck {
+                hash: r.hash,
+                offset: r.offset,
+            }
         }
         "asset_chunk" => {
             let r: AssetChunkP = p(b)?;
-            Message::AssetChunk { hash: r.hash, offset: r.offset, data: r.data }
+            Message::AssetChunk {
+                hash: r.hash,
+                offset: r.offset,
+                data: r.data,
+            }
         }
-        "asset_done" => Message::AssetDone { hash: p::<AssetP>(b)?.hash },
-        "asset_unavailable" => Message::AssetUnavailable { hash: p::<AssetP>(b)?.hash },
-        "asset_cancel" => Message::AssetCancel { hash: p::<AssetP>(b)?.hash },
+        "asset_done" => Message::AssetDone {
+            hash: p::<AssetP>(b)?.hash,
+        },
+        "asset_unavailable" => Message::AssetUnavailable {
+            hash: p::<AssetP>(b)?.hash,
+        },
+        "asset_cancel" => Message::AssetCancel {
+            hash: p::<AssetP>(b)?.hash,
+        },
         "idle" => Message::Idle,
         "ping" => Message::Ping,
         "bye" => Message::Bye,
-        other => return Ok(Decoded::Unknown { version: env.v, type_name: other.to_string() }),
+        other => {
+            return Ok(Decoded::Unknown {
+                version: env.v,
+                type_name: other.to_string(),
+            })
+        }
     };
-    Ok(Decoded::Msg { version: env.v, msg })
+    Ok(Decoded::Msg {
+        version: env.v,
+        msg,
+    })
 }
 
 /// Pick the protocol version both sides speak: the highest version in the overlap of the
@@ -310,22 +404,67 @@ mod tests {
     fn every_message_round_trips() {
         let d = DeviceId([1; 16]);
         let h = AssetHash([2; 32]);
-        let mut f = FavoriteRecord::new(RecordId([3; 16]), FavoriteKind::Text, d, Hlc::new(1, 0), "t".into(), Some("b".into()), None, None);
-        f.extra.insert("from_the_future".into(), ciborium::Value::Text("kept".into()));
-        rt(Message::Hello(Hello { proto_min: 1, proto_max: 3, device: d, capabilities: vec!["records".into()] }));
+        let mut f = FavoriteRecord::new(
+            RecordId([3; 16]),
+            FavoriteKind::Text,
+            d,
+            Hlc::new(1, 0),
+            "t".into(),
+            Some("b".into()),
+            None,
+            None,
+        );
+        f.extra.insert(
+            "from_the_future".into(),
+            ciborium::Value::Text("kept".into()),
+        );
+        rt(Message::Hello(Hello {
+            proto_min: 1,
+            proto_max: 3,
+            device: d,
+            capabilities: vec!["records".into()],
+        }));
         rt(Message::Members { entries: vec![] });
-        rt(Message::GroupConfig { blob: Some(vec![1, 2, 3]) });
+        rt(Message::GroupConfig {
+            blob: Some(vec![1, 2, 3]),
+        });
         rt(Message::GroupConfig { blob: None });
         rt(Message::SyncState { need_full: true });
-        rt(Message::Records { records: vec![SyncRecord::Favorite(f)], last_seq: 7, more: true });
+        rt(Message::Records {
+            records: vec![SyncRecord::Favorite(f)],
+            last_seq: 7,
+            more: true,
+        });
         rt(Message::Ack { seq: 9 });
         rt(Message::IndexRequest);
-        rt(Message::Index { entries: vec![(RecordKind::Favorite, RecordId([4; 16]), VersionVector::new())], more: false });
-        rt(Message::RecordRequest { ids: vec![(RecordKind::Collection, RecordId([5; 16]))] });
-        rt(Message::RecordReply { records: vec![], done: true });
-        rt(Message::AssetWant { hash: h, offset: 10 });
-        rt(Message::AssetChunk { hash: h, offset: 10, data: vec![9; 100] });
-        rt(Message::AssetAck { hash: h, offset: 110 });
+        rt(Message::Index {
+            entries: vec![(
+                RecordKind::Favorite,
+                RecordId([4; 16]),
+                VersionVector::new(),
+            )],
+            more: false,
+        });
+        rt(Message::RecordRequest {
+            ids: vec![(RecordKind::Collection, RecordId([5; 16]))],
+        });
+        rt(Message::RecordReply {
+            records: vec![],
+            done: true,
+        });
+        rt(Message::AssetWant {
+            hash: h,
+            offset: 10,
+        });
+        rt(Message::AssetChunk {
+            hash: h,
+            offset: 10,
+            data: vec![9; 100],
+        });
+        rt(Message::AssetAck {
+            hash: h,
+            offset: 110,
+        });
         rt(Message::AssetDone { hash: h });
         rt(Message::AssetUnavailable { hash: h });
         rt(Message::AssetCancel { hash: h });
@@ -337,9 +476,19 @@ mod tests {
     // TC41: unknown message types are skipped, not errors.
     #[test]
     fn unknown_type_is_ignored() {
-        let env = Envelope { v: 2, t: "hologram".into(), m: vec![0xa0] };
+        let env = Envelope {
+            v: 2,
+            t: "hologram".into(),
+            m: vec![0xa0],
+        };
         let f = to_cbor(&env).unwrap();
-        assert_eq!(decode(&f).unwrap(), Decoded::Unknown { version: 2, type_name: "hologram".into() });
+        assert_eq!(
+            decode(&f).unwrap(),
+            Decoded::Unknown {
+                version: 2,
+                type_name: "hologram".into()
+            }
+        );
     }
 
     #[test]
@@ -349,9 +498,23 @@ mod tests {
             seq: u64,
             shiny: String,
         }
-        let env = Envelope { v: 1, t: "ack".into(), m: to_cbor(&FutureAck { seq: 4, shiny: "x".into() }).unwrap() };
+        let env = Envelope {
+            v: 1,
+            t: "ack".into(),
+            m: to_cbor(&FutureAck {
+                seq: 4,
+                shiny: "x".into(),
+            })
+            .unwrap(),
+        };
         let f = to_cbor(&env).unwrap();
-        assert_eq!(decode(&f).unwrap(), Decoded::Msg { version: 1, msg: Message::Ack { seq: 4 } });
+        assert_eq!(
+            decode(&f).unwrap(),
+            Decoded::Msg {
+                version: 1,
+                msg: Message::Ack { seq: 4 }
+            }
+        );
     }
 
     #[test]
