@@ -81,8 +81,9 @@ enum LaunchOptions {
 
     static let dataDirectory: URL = {
         if let d = explicitDataDirectory { return d }
-        if AppRuntime.snapshotDirectory != nil || AppRuntime.selfTestDirectory != nil {
-            // Debug runs never touch the real library.
+        if AppRuntime.isTesting || AppRuntime.snapshotDirectory != nil || AppRuntime.selfTestDirectory != nil {
+            // Unit-test hosts and debug runs never touch the real library or the Keychain:
+            // a test host on the real library once replaced the user's device key.
             return FileManager.default.temporaryDirectory.appendingPathComponent("LocalPocket-run-\(UUID().uuidString)", isDirectory: true)
         }
         return RustCore.defaultDataDirectory()
