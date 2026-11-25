@@ -31,8 +31,6 @@ final class LibraryModel {
     @ObservationIgnored let status: SyncStatusModel
 
     static let pageSize = 200
-    /// Upper bound for queries the core cannot page yet (Unsorted, counts). See contract requests.
-    static let scanLimit = 100_000
 
     // MARK: Navigation and list state
 
@@ -53,6 +51,9 @@ final class LibraryModel {
     private(set) var collections: [CollectionInfo] = []
     private(set) var allCount = 0
     private(set) var unsortedCount = 0
+    /// collectionId → favorites in it (from `counts()`).
+    private(set) var collectionCounts: [String: Int] = [:]
+    private(set) var historyCount = 0
     private(set) var trash: [TrashItem] = []
     /// Ids that just arrived from another device; rows glow briefly.
     private(set) var freshIds: Set<String> = []
@@ -111,27 +112,25 @@ final class LibraryModel {
     }
 
     func query(offset: Int, limit: Int) -> FavoriteQuery {
-        FavoriteQuery(text: search, collectionId: currentCollectionId, kind: kindFilter, offset: offset, limit: limit)
+        FavoriteQuery(text: search, collectionId: currentCollectionId, kind: kindFilter, offset: offset, limit: limit,
+                      unsortedOnly: sidebar == .unsorted)
     }
 
-    /// Unsorted has no core query yet; it is filtered here (contract request in docs/agents/mac-app.md).
-    static func visible(_ page: [FavoriteSummary], for sidebar: SidebarItem) -> [FavoriteSummary] {
-        sidebar == .unsorted ? page.filter { $0.collectionId == nil } : page
-    }
+    /// Count shown next to a collection in the sidebar.
+    func count(of c: CollectionInfo) -> Int { collectionCounts[c.id] ?? c.count }
 
     /// Reloads the first page (or as many rows as are loaded, to keep the scroll position).
     func reload(keepLoaded: Bool = false) async {
         guard sidebar.showsFavorites else { await refreshCounts(); return }
-        let unsorted = sidebar == .unsorted
-        let limit = unsorted ? Self.scanLimit : (keepLoaded ? max(Self.pageSize, items.count) : Self.pageSize)
+        let limit = keepLoaded ? max(Self.pageSize, items.count) : Self.pageSize
         let requested = query(offset: 0, limit: limit)
         let requestedSidebar = sidebar
         do {
             let page = try await core.favorites(requested)
             // Drop the result only if the user changed what is shown meanwhile.
             guard requestedSidebar == sidebar, requested.text == search, requested.kind == kindFilter else { return }
-            items = Self.visible(page, for: sidebar)
-            hasMore = !unsorted && page.count == limit
+            items = page
+            hasMore = page.count == limit
             let ids = Set(items.map(\.id))
             let kept = selection.intersection(ids)
             if kept != selection { selection = kept }
@@ -145,11 +144,11 @@ final class LibraryModel {
 
     /// Appends the next page when the last row appears.
     func loadMore() async {
-        guard hasMore, sidebar.showsFavorites, sidebar != .unsorted else { return }
+        guard hasMore, sidebar.showsFavorites else { return }
         let requested = query(offset: items.count, limit: Self.pageSize)
         do {
             let page = try await core.favorites(requested)
-            guard requested.text == search, requested.kind == kindFilter, requested.collectionId == currentCollectionId else { return }
+            guard requested == query(offset: requested.offset, limit: requested.limit) else { return }
             let known = Set(items.map(\.id))
             items.append(contentsOf: page.filter { !known.contains($0.id) })
             hasMore = page.count == Self.pageSize
@@ -180,10 +179,12 @@ final class LibraryModel {
     func refreshCounts() async {
         if let c = try? await core.collections() { collections = c }
         if let t = try? await core.trash() { trash = t }
-        // TODO(mac-app): replace with a count API when the core offers one (contract request).
-        if let all = try? await core.favorites(FavoriteQuery(limit: Self.scanLimit)) {
-            allCount = all.count
-            unsortedCount = all.filter { $0.collectionId == nil }.count
+        // Counted by the core (contract v1.1), no rows listed.
+        if let c = try? await core.counts() {
+            allCount = c.all
+            unsortedCount = c.unsorted
+            collectionCounts = c.byCollection
+            historyCount = c.history
         }
     }
 
@@ -212,12 +213,25 @@ final class LibraryModel {
 
     func transferProgress(favoriteId: String?, done: Int64, total: Int64) {
         guard let favoriteId, total > 0 else { return }
+        pausedTransfers.removeValue(forKey: favoriteId)
         transfers[favoriteId] = min(1, Double(done) / Double(total))
+    }
+
+    /// Favorites whose download stopped and will resume later (the partial file is kept).
+    private(set) var pausedTransfers: [String: TransferPauseReason] = [:]
+
+    /// A download paused (peer went away, sync paused, or no space): the spinner stops, the detail
+    /// explains why, and progress resumes on the next `transferProgress`.
+    func transferPaused(favoriteId: String?, reason: TransferPauseReason) {
+        guard let favoriteId else { return }
+        transfers.removeValue(forKey: favoriteId)
+        pausedTransfers[favoriteId] = reason
     }
 
     func transferFinished(favoriteId: String?, ok: Bool) {
         guard let favoriteId else { return }
         transfers.removeValue(forKey: favoriteId)
+        pausedTransfers.removeValue(forKey: favoriteId)
         if !ok { toasts.show(String(localized: "A file didn't pass its check. It will be downloaded again."), style: .warning) }
     }
 

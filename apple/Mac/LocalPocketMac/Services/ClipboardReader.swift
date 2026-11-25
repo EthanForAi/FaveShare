@@ -1,6 +1,7 @@
 import AppKit
 import UniformTypeIdentifiers
 import LocalPocketKit
+import LocalPocketRustCore
 
 /// Reads one pasteboard change and decides what (if anything) to put in History.
 ///
@@ -128,7 +129,8 @@ enum ClipboardReader {
         switch captured {
         case .files(let urls):
             return urls.prefix(20).map { url in
-                let bookmark = fullFileAccess ? try? url.bookmarkData(options: [], includingResourceValuesForKeys: [.fileSizeKey, .nameKey], relativeTo: nil) : nil
+                // Security-scoped where possible; RustCore resolves it when the clip is starred or copied.
+                let bookmark = fullFileAccess ? Bookmarks.make(for: url) : nil
                 return NewClip(content: .file(url: url, bookmark: bookmark, nameOnly: !fullFileAccess), sourceApp: sourceApp)
             }
         case .image(let data, let mime): return [NewClip(content: .imageData(data, mime: mime), sourceApp: sourceApp)]

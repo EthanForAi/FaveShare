@@ -44,6 +44,10 @@ struct FavoriteDetailPanel: View {
                         ProgressView(value: p).tint(LP.primary)
                         Text("\(Int(p * 100))% · checked before it's shown as ready").font(.system(size: 12)).foregroundStyle(LP.muted)
                     }
+                } else if let reason = lib.pausedTransfers[s.id], s.localState != .local {
+                    Card(title: "Download paused") {
+                        Text(Fmt.pauseReason(reason)).font(.system(size: 12)).foregroundStyle(LP.muted)
+                    }
                 }
 
                 if let c = detail.conflict { ConflictCard(conflict: c, favoriteId: s.id) }
@@ -58,7 +62,7 @@ struct FavoriteDetailPanel: View {
                             Spacer(minLength: 6)
                             HStack(spacing: 4) {
                                 if d.ok { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
-                                Text(d.status).lineLimit(1)
+                                Text(Fmt.deliveryLine(d)).lineLimit(1)
                             }
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(d.ok ? LP.mint : (s.delivery == .conflict ? LP.coral : LP.tang))
@@ -223,9 +227,16 @@ struct PreviewBox: View {
             case .file: filePreview
             }
         }
-        .task(id: detail.fileURL) {
+        .task(id: PreviewKey(file: detail.fileURL, thumb: s.thumbnailURL)) {
+            // The core's JPEG thumbnail first (fast, also for files not on this Mac), then
+            // QuickLook on the file itself; nil → the KindTile / media card.
             thumbnail = nil
-            if let url = detail.fileURL, s.kind != .link { thumbnail = await ThumbnailService.shared.thumbnail(for: url) }
+            if let t = s.thumbnailURL, let img = await ImageLoader.shared.image(at: t) { thumbnail = img }
+            if s.kind == .image, let url = detail.fileURL, let full = await ImageLoader.shared.image(at: url, maxPixel: 1400) {
+                thumbnail = full
+            } else if thumbnail == nil, let url = detail.fileURL, s.kind != .link {
+                thumbnail = await ThumbnailService.shared.thumbnail(for: url)
+            }
         }
     }
 
@@ -295,7 +306,7 @@ struct PreviewBox: View {
     }
 
     @ViewBuilder private var imagePreview: some View {
-        if let url = detail.fileURL, let image = NSImage(contentsOf: url), image.isValid {
+        if let image = thumbnail, image.isValid {
             Image(nsImage: image)
                 .resizable()
                 .scaledToFit()
@@ -350,6 +361,12 @@ struct PreviewBox: View {
         .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
     }
+}
+
+/// Identity of what a preview shows, so it reloads when the file or thumbnail changes.
+private struct PreviewKey: Hashable {
+    let file: URL?
+    let thumb: URL?
 }
 
 /// Colourful media card from the prototype (image/video without a renderable file).

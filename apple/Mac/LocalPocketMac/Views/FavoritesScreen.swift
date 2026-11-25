@@ -143,19 +143,36 @@ struct FavoriteRow: View {
     }
 }
 
-/// Thumbnail when the core has one, otherwise the type tile.
+/// Thumbnail when the core has one (loaded off the main thread), otherwise the type tile.
 struct Thumb: View {
     let item: FavoriteSummary
     var size: CGFloat = 40
+    @State private var image: NSImage?
 
     var body: some View {
-        if let url = item.thumbnailURL, let image = NSImage(contentsOf: url) {
-            Image(nsImage: image).resizable().scaledToFill()
-                .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
-                .accessibilityLabel(Text(item.kind.localizedName))
-        } else {
-            KindTile(item.kind, size: size)
+        Group {
+            if let image = image ?? item.thumbnailURL.flatMap({ ImageLoader.shared.cached($0) }) {
+                if item.kind == .image || item.kind == .video {
+                    Image(nsImage: image).resizable().scaledToFill()
+                        .frame(width: size, height: size)
+                        .clipShape(RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
+                        .accessibilityLabel(Text(item.kind.localizedName))
+                } else {
+                    // Documents: show the whole page (QuickLook thumbnails are tall or square).
+                    Image(nsImage: image).resizable().scaledToFit()
+                        .padding(3)
+                        .frame(width: size, height: size)
+                        .background(LP.surface2, in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: size * 0.32, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+                        .accessibilityLabel(Text(item.kind.localizedName))
+                }
+            } else {
+                KindTile(item.kind, size: size)
+            }
+        }
+        .task(id: item.thumbnailURL) {
+            image = nil
+            if let url = item.thumbnailURL { image = await ImageLoader.shared.image(at: url) }
         }
     }
 }

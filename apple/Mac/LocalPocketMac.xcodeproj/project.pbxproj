@@ -7,16 +7,22 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		014BC15FE088594609458DEC /* LocalPocketPlatform in Frameworks */ = {isa = PBXBuildFile; productRef = 9E34DF9AE133C6F01809A36E /* LocalPocketPlatform */; };
 		07B11ED36B41D1C82A1856A4 /* MainWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D93C8D6CD24880FA93CEB5ED /* MainWindow.swift */; };
 		0A0FC79AEE457A4961DF4C6B /* QuickPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 58B6D188F39C39552CFDA11D /* QuickPanelView.swift */; };
+		0B91AE219FF884DB73E5D521 /* SelfTestRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16C6C1F49CE588C9DE535BBC /* SelfTestRunner.swift */; };
 		10498AF34B76483B57312CE1 /* SettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81A192A3C453433B57E0E7B0 /* SettingsModel.swift */; };
 		1524E5222A75E0E94F21E55E /* QuickPanelController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46B548CCA410270FB9A336FC /* QuickPanelController.swift */; };
 		17AA8A7DCBA1108A191CB25A /* LibraryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67C7B38D120694FD9AFA7CCB /* LibraryModel.swift */; };
+		1B0DC391E0A339FEE3562EF7 /* LocalPocketCoreFFI in Frameworks */ = {isa = PBXBuildFile; productRef = 3AEE1D2A74F36B1D7D930981 /* LocalPocketCoreFFI */; };
 		1D1CA97FE2F1AC9138A746C8 /* ClipboardReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = C41EAAF06D0DAFA99AEECF98 /* ClipboardReader.swift */; };
+		20FC4545C59565E13EBA3EB9 /* LocalPocketRustCore in Frameworks */ = {isa = PBXBuildFile; productRef = 90C97B09E4361BF93AAABA4A /* LocalPocketRustCore */; };
 		251BE52791635925C2176BB1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4CBA7C9237481981AB622DD2 /* Assets.xcassets */; };
 		2AD8192B927164DAAC741EDE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D681A0650741FBD37673B90F /* SettingsView.swift */; };
 		2ED59C212A164F2D856DA83D /* LibraryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67C7B38D120694FD9AFA7CCB /* LibraryModel.swift */; };
+		33808D25948E01C583605052 /* RealCoreWiringTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ADBAE05857AE36731AD921A /* RealCoreWiringTests.swift */; };
 		3588805254B97F5CDEDCA64D /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32403C40DD41D28DE6B706A5 /* SidebarView.swift */; };
+		394AED2A42D7200430811139 /* LocalPocketRustCore in Frameworks */ = {isa = PBXBuildFile; productRef = 9AC1686ABEF80C7F55E94D1A /* LocalPocketRustCore */; };
 		3DDC4ED24983D5E7BEA4A219 /* ClipboardMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F02CBB7C4279D5D150617E4 /* ClipboardMonitor.swift */; };
 		433152343091B3341247D3AE /* FileServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60FBABB572B295C91A920B06 /* FileServices.swift */; };
 		4559D3F59C8AF2F15B38FC82 /* DetailPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058B6095DFFFF5F1DD120833 /* DetailPanel.swift */; };
@@ -27,7 +33,7 @@
 		520F278774D4860D22E17248 /* Fmt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60ED4D319278570621ACECCC /* Fmt.swift */; };
 		563AC3B660348E451D7CCE58 /* LocalPocketUI in Frameworks */ = {isa = PBXBuildFile; productRef = 068AC1BDB5AA3C0828EC3F30 /* LocalPocketUI */; };
 		599816AF78F55DE8209BBC86 /* NewFavoriteSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7280308BE1CE8BC9D9C3454D /* NewFavoriteSheet.swift */; };
-		60F60D6CBA3D14CA44B28A33 /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 166BEFBA0F15D573C015B4E0 /* NetworkMonitor.swift */; };
+		6027C9E90F0BE207BE348D8A /* LocalAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51397AD503E9B9B6F7D42CF6 /* LocalAddress.swift */; };
 		614BAF209C0F3626F13A16E1 /* TrashScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A0F1F012FCACECBD13EF89 /* TrashScreen.swift */; };
 		61985173928B6FA73D1AA199 /* MenuBarContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 216DE4E9D943255819D84B14 /* MenuBarContent.swift */; };
 		62274BD781AAD9D6DE80BB4D /* MenuBarContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 216DE4E9D943255819D84B14 /* MenuBarContent.swift */; };
@@ -44,24 +50,27 @@
 		7F39FC6C60DF1D15572C36CB /* DebugSimulator.swift in Sources */ = {isa = PBXBuildFile; fileRef = DD1F2ABC6FB944A9D4B26EDB /* DebugSimulator.swift */; };
 		8CEE9016A052D4284E4D0027 /* SyncStatusModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32E82C4952C6A53258F3D0C0 /* SyncStatusModel.swift */; };
 		93D9699CB8BF602AF1BB66B0 /* SyncStatusModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32E82C4952C6A53258F3D0C0 /* SyncStatusModel.swift */; };
+		967B370D6C87FC5EFCF31584 /* SelfTestRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16C6C1F49CE588C9DE535BBC /* SelfTestRunner.swift */; };
 		9B5402E2B7C00D6DA01FE2AC /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91326B52B95A348CF4C8A33C /* Components.swift */; };
 		A78370D647F10FCD1C421415 /* DevicesModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C3E1FBC6848D945433D5B66 /* DevicesModel.swift */; };
 		AA7369C17B44E83A84795C29 /* CoreProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C77CAC72EE703F46F5DD64 /* CoreProvider.swift */; };
 		ADB2683ABDC251CE56D7C585 /* LocalPocketUI in Frameworks */ = {isa = PBXBuildFile; productRef = 77F3A6002EB483D246CBABC8 /* LocalPocketUI */; };
+		B01BCE38CF4308A5155B7063 /* LocalAddress.swift in Sources */ = {isa = PBXBuildFile; fileRef = 51397AD503E9B9B6F7D42CF6 /* LocalAddress.swift */; };
 		B38340C9277A5E7A5E9CBC74 /* ToastCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBABE7A3F3358C33AA0813F0 /* ToastCenter.swift */; };
 		B431926BAE1A9E954FE389D2 /* LocalPocketMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E1CE80FFF8A274717D4E597 /* LocalPocketMacApp.swift */; };
 		B511572A07781CA933BF6603 /* HistoryScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = DFDD6F626E00875B7651B5BA /* HistoryScreen.swift */; };
+		B5519ECB4D88CA648A452835 /* LocalPocketCoreFFI in Frameworks */ = {isa = PBXBuildFile; productRef = E99F590CFB18E08FBA29AE30 /* LocalPocketCoreFFI */; };
 		B590DAC9B8C5F22564A632C1 /* HistoryModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 950B32840C87FBAB2BE6E74D /* HistoryModel.swift */; };
 		B665FA6882A6118E84D43510 /* LocalPocketKit in Frameworks */ = {isa = PBXBuildFile; productRef = 41C7873807F40FAF92DA6D20 /* LocalPocketKit */; };
 		BC3D4CEDA17087B056815156 /* DevicesScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6910890066529474AF178773 /* DevicesScreen.swift */; };
 		BED522CE3FEC03C0323A09C3 /* FavoritesScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A77FA2D45D0D6953C5CEB93E /* FavoritesScreen.swift */; };
+		BEF46EBB52119EED25E38BE5 /* LocalPocketPlatform in Frameworks */ = {isa = PBXBuildFile; productRef = BF794CB0CA84E6F887A8D8DA /* LocalPocketPlatform */; };
 		C32CF170CE4F1A5690EE1D34 /* CoreProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4C77CAC72EE703F46F5DD64 /* CoreProvider.swift */; };
 		CA37B87A85CDA63E1337ACEE /* MainWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D93C8D6CD24880FA93CEB5ED /* MainWindow.swift */; };
 		CD8E4E3CCC2A1FCE961CF9FF /* LocalPocketMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E1CE80FFF8A274717D4E597 /* LocalPocketMacApp.swift */; };
 		CE1888EE0E9FB35E93BD93B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 4CBA7C9237481981AB622DD2 /* Assets.xcassets */; };
 		CFC48DEE1DC5CA484B2366C7 /* TrashScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57A0F1F012FCACECBD13EF89 /* TrashScreen.swift */; };
 		D0B31BCF0861C96B81026F1C /* AppEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45CE6DD7AD22D47B83A87FF5 /* AppEnvironment.swift */; };
-		D0C2F0239D2B6C38FCC32C77 /* NetworkMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 166BEFBA0F15D573C015B4E0 /* NetworkMonitor.swift */; };
 		D0E310320D01379A1FA28946 /* DevicesModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C3E1FBC6848D945433D5B66 /* DevicesModel.swift */; };
 		D938A3D6AD4DF085DDE78211 /* ModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CA658F0FA3B9692C4F25706 /* ModelTests.swift */; };
 		DBCAE169A11DE1E65355D8A1 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32403C40DD41D28DE6B706A5 /* SidebarView.swift */; };
@@ -96,7 +105,8 @@
 /* Begin PBXFileReference section */
 		058B6095DFFFF5F1DD120833 /* DetailPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DetailPanel.swift; sourceTree = "<group>"; };
 		0E1CE80FFF8A274717D4E597 /* LocalPocketMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalPocketMacApp.swift; sourceTree = "<group>"; };
-		166BEFBA0F15D573C015B4E0 /* NetworkMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitor.swift; sourceTree = "<group>"; };
+		16C6C1F49CE588C9DE535BBC /* SelfTestRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SelfTestRunner.swift; sourceTree = "<group>"; };
+		1EE959CE0E1875249928BA9F /* LocalPocketCoreFFI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LocalPocketCoreFFI; path = ../Packages/LocalPocketCoreFFI; sourceTree = SOURCE_ROOT; };
 		216DE4E9D943255819D84B14 /* MenuBarContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarContent.swift; sourceTree = "<group>"; };
 		23FC559F7FD5DA02EF125671 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		2C3E1FBC6848D945433D5B66 /* DevicesModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevicesModel.swift; sourceTree = "<group>"; };
@@ -104,11 +114,14 @@
 		32E82C4952C6A53258F3D0C0 /* SyncStatusModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncStatusModel.swift; sourceTree = "<group>"; };
 		3A1266567FE2B051EFAAA483 /* LocalPocketKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LocalPocketKit; path = ../Packages/LocalPocketKit; sourceTree = SOURCE_ROOT; };
 		3A467B1F5DA5C53B05F7479F /* LocalPocketMacTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LocalPocketMacTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		3ADBAE05857AE36731AD921A /* RealCoreWiringTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RealCoreWiringTests.swift; sourceTree = "<group>"; };
 		3CA658F0FA3B9692C4F25706 /* ModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelTests.swift; sourceTree = "<group>"; };
 		3E1F6B038F961CC2869795A8 /* LocalPocketUI */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LocalPocketUI; path = ../Packages/LocalPocketUI; sourceTree = SOURCE_ROOT; };
 		45CE6DD7AD22D47B83A87FF5 /* AppEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppEnvironment.swift; sourceTree = "<group>"; };
 		46B548CCA410270FB9A336FC /* QuickPanelController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickPanelController.swift; sourceTree = "<group>"; };
+		492915ACA9B48F1C9A299FE8 /* LocalPocketPlatform */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LocalPocketPlatform; path = ../Packages/LocalPocketPlatform; sourceTree = SOURCE_ROOT; };
 		4CBA7C9237481981AB622DD2 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		51397AD503E9B9B6F7D42CF6 /* LocalAddress.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalAddress.swift; sourceTree = "<group>"; };
 		57A0F1F012FCACECBD13EF89 /* TrashScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrashScreen.swift; sourceTree = "<group>"; };
 		58B6D188F39C39552CFDA11D /* QuickPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickPanelView.swift; sourceTree = "<group>"; };
 		5F02CBB7C4279D5D150617E4 /* ClipboardMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardMonitor.swift; sourceTree = "<group>"; };
@@ -122,6 +135,7 @@
 		81A192A3C453433B57E0E7B0 /* SettingsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsModel.swift; sourceTree = "<group>"; };
 		91326B52B95A348CF4C8A33C /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		950B32840C87FBAB2BE6E74D /* HistoryModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryModel.swift; sourceTree = "<group>"; };
+		A40063668B22CE1D7D6A9B61 /* LocalPocketRustCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = LocalPocketRustCore; path = ../Packages/LocalPocketRustCore; sourceTree = SOURCE_ROOT; };
 		A77FA2D45D0D6953C5CEB93E /* FavoritesScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesScreen.swift; sourceTree = "<group>"; };
 		ABB4845126C38588635E135B /* ClipboardReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardReaderTests.swift; sourceTree = "<group>"; };
 		ADBC1AB7B19FADBF4FA9408A /* HotKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKey.swift; sourceTree = "<group>"; };
@@ -144,6 +158,9 @@
 			files = (
 				68350FECDF1B4B6AE6AA624F /* LocalPocketKit in Frameworks */,
 				ADB2683ABDC251CE56D7C585 /* LocalPocketUI in Frameworks */,
+				20FC4545C59565E13EBA3EB9 /* LocalPocketRustCore in Frameworks */,
+				1B0DC391E0A339FEE3562EF7 /* LocalPocketCoreFFI in Frameworks */,
+				014BC15FE088594609458DEC /* LocalPocketPlatform in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -153,6 +170,9 @@
 			files = (
 				B665FA6882A6118E84D43510 /* LocalPocketKit in Frameworks */,
 				563AC3B660348E451D7CCE58 /* LocalPocketUI in Frameworks */,
+				394AED2A42D7200430811139 /* LocalPocketRustCore in Frameworks */,
+				B5519ECB4D88CA648A452835 /* LocalPocketCoreFFI in Frameworks */,
+				BEF46EBB52119EED25E38BE5 /* LocalPocketPlatform in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -166,6 +186,7 @@
 				D4C77CAC72EE703F46F5DD64 /* CoreProvider.swift */,
 				0E1CE80FFF8A274717D4E597 /* LocalPocketMacApp.swift */,
 				46B548CCA410270FB9A336FC /* QuickPanelController.swift */,
+				16C6C1F49CE588C9DE535BBC /* SelfTestRunner.swift */,
 				B4AF1E93316C44F59A66BAC0 /* SnapshotRunner.swift */,
 			);
 			path = App;
@@ -192,6 +213,7 @@
 			children = (
 				ABB4845126C38588635E135B /* ClipboardReaderTests.swift */,
 				3CA658F0FA3B9692C4F25706 /* ModelTests.swift */,
+				3ADBAE05857AE36731AD921A /* RealCoreWiringTests.swift */,
 			);
 			path = LocalPocketMacTests;
 			sourceTree = "<group>";
@@ -215,7 +237,7 @@
 				C41EAAF06D0DAFA99AEECF98 /* ClipboardReader.swift */,
 				60FBABB572B295C91A920B06 /* FileServices.swift */,
 				ADBC1AB7B19FADBF4FA9408A /* HotKey.swift */,
-				166BEFBA0F15D573C015B4E0 /* NetworkMonitor.swift */,
+				51397AD503E9B9B6F7D42CF6 /* LocalAddress.swift */,
 				7A391D862FD0BA286E61AFE7 /* PasteboardWriter.swift */,
 			);
 			path = Services;
@@ -224,7 +246,10 @@
 		5FB0E26F8E6D696D9A22B569 /* Packages */ = {
 			isa = PBXGroup;
 			children = (
+				1EE959CE0E1875249928BA9F /* LocalPocketCoreFFI */,
 				3A1266567FE2B051EFAAA483 /* LocalPocketKit */,
+				492915ACA9B48F1C9A299FE8 /* LocalPocketPlatform */,
+				A40063668B22CE1D7D6A9B61 /* LocalPocketRustCore */,
 				3E1F6B038F961CC2869795A8 /* LocalPocketUI */,
 			);
 			name = Packages;
@@ -297,6 +322,9 @@
 			packageProductDependencies = (
 				41C7873807F40FAF92DA6D20 /* LocalPocketKit */,
 				068AC1BDB5AA3C0828EC3F30 /* LocalPocketUI */,
+				9AC1686ABEF80C7F55E94D1A /* LocalPocketRustCore */,
+				E99F590CFB18E08FBA29AE30 /* LocalPocketCoreFFI */,
+				BF794CB0CA84E6F887A8D8DA /* LocalPocketPlatform */,
 			);
 			productName = LocalPocketMac;
 			productReference = 7F80ABC862DA42C3AE7A7B34 /* LocalPocketMac.app */;
@@ -336,6 +364,9 @@
 			packageProductDependencies = (
 				E829DFF7C4DDE69BFCA0B2CE /* LocalPocketKit */,
 				77F3A6002EB483D246CBABC8 /* LocalPocketUI */,
+				90C97B09E4361BF93AAABA4A /* LocalPocketRustCore */,
+				3AEE1D2A74F36B1D7D930981 /* LocalPocketCoreFFI */,
+				9E34DF9AE133C6F01809A36E /* LocalPocketPlatform */,
 			);
 			productName = LocalPocketMacAppStore;
 			productReference = DFB42B86B8232CF8518D66DA /* LocalPocketMacAppStore.app */;
@@ -376,7 +407,10 @@
 			mainGroup = A80A6A3DD7A39BEF1449CB64;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				F722F06473D35C882B746041 /* XCLocalSwiftPackageReference "../Packages/LocalPocketCoreFFI" */,
 				FBB4E9EE8CFA23DE0C286F40 /* XCLocalSwiftPackageReference "../Packages/LocalPocketKit" */,
+				FE78A1387A9196E6280AEB21 /* XCLocalSwiftPackageReference "../Packages/LocalPocketPlatform" */,
+				ED154CCC7FAF42FCF55A0188 /* XCLocalSwiftPackageReference "../Packages/LocalPocketRustCore" */,
 				588CAD2DD3BDC5452D6E6761 /* XCLocalSwiftPackageReference "../Packages/LocalPocketUI" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -433,15 +467,16 @@
 				B511572A07781CA933BF6603 /* HistoryScreen.swift in Sources */,
 				F6B5FB158670518F7B9FEE24 /* HotKey.swift in Sources */,
 				2ED59C212A164F2D856DA83D /* LibraryModel.swift in Sources */,
+				6027C9E90F0BE207BE348D8A /* LocalAddress.swift in Sources */,
 				B431926BAE1A9E954FE389D2 /* LocalPocketMacApp.swift in Sources */,
 				07B11ED36B41D1C82A1856A4 /* MainWindow.swift in Sources */,
 				62274BD781AAD9D6DE80BB4D /* MenuBarContent.swift in Sources */,
-				60F60D6CBA3D14CA44B28A33 /* NetworkMonitor.swift in Sources */,
 				599816AF78F55DE8209BBC86 /* NewFavoriteSheet.swift in Sources */,
 				F416B005E435AD81CC0F96DA /* PasteboardWriter.swift in Sources */,
 				1524E5222A75E0E94F21E55E /* QuickPanelController.swift in Sources */,
 				EB94FEA2362AC02657F9992D /* QuickPanelModel.swift in Sources */,
 				0A0FC79AEE457A4961DF4C6B /* QuickPanelView.swift in Sources */,
+				967B370D6C87FC5EFCF31584 /* SelfTestRunner.swift in Sources */,
 				10498AF34B76483B57312CE1 /* SettingsModel.swift in Sources */,
 				2AD8192B927164DAAC741EDE /* SettingsView.swift in Sources */,
 				3588805254B97F5CDEDCA64D /* SidebarView.swift in Sources */,
@@ -458,6 +493,7 @@
 			files = (
 				E8ACFC47AF0C8259DC0A3DF5 /* ClipboardReaderTests.swift in Sources */,
 				D938A3D6AD4DF085DDE78211 /* ModelTests.swift in Sources */,
+				33808D25948E01C583605052 /* RealCoreWiringTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -481,15 +517,16 @@
 				DF697D3E6148570D6F3D0662 /* HistoryScreen.swift in Sources */,
 				6D4EBF2779BEF3D0343A96E2 /* HotKey.swift in Sources */,
 				17AA8A7DCBA1108A191CB25A /* LibraryModel.swift in Sources */,
+				B01BCE38CF4308A5155B7063 /* LocalAddress.swift in Sources */,
 				CD8E4E3CCC2A1FCE961CF9FF /* LocalPocketMacApp.swift in Sources */,
 				CA37B87A85CDA63E1337ACEE /* MainWindow.swift in Sources */,
 				61985173928B6FA73D1AA199 /* MenuBarContent.swift in Sources */,
-				D0C2F0239D2B6C38FCC32C77 /* NetworkMonitor.swift in Sources */,
 				67F17884239AAD90057474B7 /* NewFavoriteSheet.swift in Sources */,
 				E543FF36763A447D4C565A4A /* PasteboardWriter.swift in Sources */,
 				EA5086FDBCEEA8EFCB110383 /* QuickPanelController.swift in Sources */,
 				67F6DE5A66FA3DAC69B3C02E /* QuickPanelModel.swift in Sources */,
 				6F47AB767814DC0C8E3389EC /* QuickPanelView.swift in Sources */,
+				0B91AE219FF884DB73E5D521 /* SelfTestRunner.swift in Sources */,
 				4B800506B21E6AE781C264BC /* SettingsModel.swift in Sources */,
 				45FE98BDE5B4F8F40E3DECB8 /* SettingsView.swift in Sources */,
 				DBCAE169A11DE1E65355D8A1 /* SidebarView.swift in Sources */,
@@ -814,9 +851,21 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/LocalPocketUI;
 		};
+		ED154CCC7FAF42FCF55A0188 /* XCLocalSwiftPackageReference "../Packages/LocalPocketRustCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/LocalPocketRustCore;
+		};
+		F722F06473D35C882B746041 /* XCLocalSwiftPackageReference "../Packages/LocalPocketCoreFFI" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/LocalPocketCoreFFI;
+		};
 		FBB4E9EE8CFA23DE0C286F40 /* XCLocalSwiftPackageReference "../Packages/LocalPocketKit" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../Packages/LocalPocketKit;
+		};
+		FE78A1387A9196E6280AEB21 /* XCLocalSwiftPackageReference "../Packages/LocalPocketPlatform" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../Packages/LocalPocketPlatform;
 		};
 /* End XCLocalSwiftPackageReference section */
 
@@ -824,6 +873,10 @@
 		068AC1BDB5AA3C0828EC3F30 /* LocalPocketUI */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LocalPocketUI;
+		};
+		3AEE1D2A74F36B1D7D930981 /* LocalPocketCoreFFI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LocalPocketCoreFFI;
 		};
 		41C7873807F40FAF92DA6D20 /* LocalPocketKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -833,9 +886,29 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = LocalPocketUI;
 		};
+		90C97B09E4361BF93AAABA4A /* LocalPocketRustCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LocalPocketRustCore;
+		};
+		9AC1686ABEF80C7F55E94D1A /* LocalPocketRustCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LocalPocketRustCore;
+		};
+		9E34DF9AE133C6F01809A36E /* LocalPocketPlatform */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LocalPocketPlatform;
+		};
+		BF794CB0CA84E6F887A8D8DA /* LocalPocketPlatform */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LocalPocketPlatform;
+		};
 		E829DFF7C4DDE69BFCA0B2CE /* LocalPocketKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LocalPocketKit;
+		};
+		E99F590CFB18E08FBA29AE30 /* LocalPocketCoreFFI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LocalPocketCoreFFI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

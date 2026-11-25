@@ -2,6 +2,8 @@ import AppKit
 import SwiftUI
 import Observation
 import LocalPocketKit
+import LocalPocketPlatform
+import LocalPocketRustCore
 
 /// Owns the core, the view models and the platform services, and routes core events to the models.
 @MainActor
@@ -22,8 +24,10 @@ final class AppEnvironment {
 
     @ObservationIgnored private(set) var quickPanel: QuickPanelController?
     @ObservationIgnored private let hotKeys = HotKeyCenter()
-    @ObservationIgnored private var network: NetworkMonitor?
-    @ObservationIgnored private let discovery: DiscoveryService
+    /// Bonjour advertiser + browser + network monitor (real core only; nil with MockCore and in tests).
+    private(set) var sync: SyncCoordinator?
+    /// Network monitor for MockCore runs (the coordinator owns one for the real core).
+    @ObservationIgnored private var mockNetwork: NetworkMonitor?
     @ObservationIgnored private var eventTask: Task<Void, Never>?
     @ObservationIgnored private var cachedSettings = CoreSettings()
     /// Captured from SwiftUI so AppKit code (menu bar, Dock, quick panel) can reopen the window.
@@ -42,7 +46,6 @@ final class AppEnvironment {
         self.settings = SettingsModel(core: core, toasts: toasts)
         self.quick = QuickPanelModel(core: core)
         self.simulator = DebugSimulator(macCore: core)
-        self.discovery = DiscoveryService(core: core)
         var settingsBox: (() -> CoreSettings)?
         let history = self.history
         self.clipboard = ClipboardMonitor(settings: { settingsBox?() ?? CoreSettings() }, record: { clip in await history.record(clip) })
@@ -70,18 +73,43 @@ final class AppEnvironment {
         guard !AppRuntime.isTesting else { return }
         DragOut.cleanup()
         if AppRuntime.snapshotDirectory == nil { clipboard.start() }
-        let net = NetworkMonitor { [weak self] allowed in
-            guard let self else { return }
-            Task {
-                await self.core.setNetworkAllowed(allowed)
-                await self.discovery.networkChanged(allowed: allowed)
-                await self.status.refresh()
-            }
-        }
-        net.start()
-        network = net
+        startSync()
         quickPanel = QuickPanelController(env: self)
-        registerHotKey(settings.hotKey)
+        if AppRuntime.selfTestDirectory == nil { registerHotKey(settings.hotKey) }
+    }
+
+    /// Discovery and the network rule. The Mac stays "in the foreground" for its whole life: the
+    /// desktop profile keeps syncing while the window is closed, so `enterBackground()` is never
+    /// called (it would stop advertising and iPhones could not find this Mac).
+    private func startSync() {
+        if core is MockCore {
+            let net = NetworkMonitor(policy: .desktop)
+            net.start { [weak self] allowed in
+                guard let self else { return }
+                Task {
+                    await self.core.setNetworkAllowed(allowed)
+                    await self.status.refresh()
+                }
+            }
+            mockNetwork = net
+            return
+        }
+        let coordinator = SyncCoordinator(core: core)
+        coordinator.start()
+        sync = coordinator
+        devices.sync = coordinator
+        Task {
+            await coordinator.enterForeground()
+            await status.refresh()
+            await devices.refresh()
+        }
+    }
+
+    /// Stops advertising, browsing and the network monitor (on quit; the core is shut down by the
+    /// app delegate).
+    func stopDiscovery() {
+        sync?.shutdown()
+        mockNetwork?.stop()
     }
 
     @discardableResult
@@ -115,7 +143,10 @@ final class AppEnvironment {
             library.libraryChanged()
             Task { await status.refresh() }
         case .historyChanged:
-            Task { await history.refresh() }
+            Task {
+                await history.refresh()
+                await library.refreshCounts()
+            }
         case .membersChanged:
             Task {
                 await status.refresh()
@@ -134,7 +165,8 @@ final class AppEnvironment {
             library.transferProgress(favoriteId: id, done: done, total: total)
         case .transferFinished(let id, let ok):
             library.transferFinished(favoriteId: id, ok: ok)
-        case .transferPaused(_, let reason):
+        case .transferPaused(let id, let reason):
+            library.transferPaused(favoriteId: id, reason: reason)
             if case .noSpace(let needed) = reason {
                 toasts.show(String(localized: "Download paused. Free up \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) on this Mac."), style: .warning)
             }

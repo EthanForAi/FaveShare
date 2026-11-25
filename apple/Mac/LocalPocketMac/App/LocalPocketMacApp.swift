@@ -1,6 +1,7 @@
 import SwiftUI
 import LocalPocketKit
 import LocalPocketUI
+import LocalPocketRustCore
 
 @main
 struct LocalPocketMacApp: App {
@@ -37,9 +38,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             AppEnvironment.shared.start()
             #if DEBUG
-            if let dir = AppRuntime.snapshotDirectory { SnapshotRunner.run(into: dir, env: AppEnvironment.shared) }
+            if let dir = AppRuntime.snapshotDirectory {
+                SnapshotRunner.run(into: dir, env: AppEnvironment.shared)
+            } else if let dir = AppRuntime.selfTestDirectory {
+                SelfTestRunner.run(into: dir, env: AppEnvironment.shared)
+            }
             #endif
         }
+    }
+
+    /// Gives the core up to 2 s to close its sessions cleanly (peers see a goodbye, not a
+    /// timeout). Runs off the main actor and blocks only the terminating main thread, so it can't
+    /// deadlock with main-actor work (a `.terminateLater` reply from a main-actor task can).
+    func applicationWillTerminate(_ notification: Notification) {
+        guard !AppRuntime.isTesting else { return }
+        let env = MainActor.assumeIsolated { AppEnvironment.shared }
+        MainActor.assumeIsolated { env.stopDiscovery() }
+        guard let rust = env.core as? RustCore else { return }
+        let done = DispatchSemaphore(value: 0)
+        Task.detached {
+            await rust.shutdown()
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 2)
     }
 
     /// Closing the window keeps LocalPocket running in the menu bar (sync and History keep working).
@@ -76,24 +97,35 @@ struct AppCommands: Commands {
             Button("Quick Panel") { env.quickPanel?.toggle() }
         }
         #if DEBUG
-        CommandMenu("Debug") { DebugMenu(sim: env.simulator) }
+        CommandMenu("Debug") { DebugMenu(env: env) }
         #endif
     }
 }
 
 #if DEBUG
-/// Simulated iPhone controls (mock core only).
+/// Debug tools. The simulated iPhone needs `MockCore` (`-LPMock YES`); with the real core the
+/// menu offers pasteboard helpers for checking History by hand instead (two real instances are
+/// tested with `-LPDataDir`, see docs/agents/mac-wiring.md).
 struct DebugMenu: View {
-    let sim: DebugSimulator
+    let env: AppEnvironment
 
     var body: some View {
-        Button(sim.isOn ? "Stop Simulating iPhone" : "Simulate iPhone") { sim.toggle() }
-            .disabled(!sim.isAvailable)
-        Divider()
-        Button("iPhone: Add a Note") { sim.phoneAddNote() }
-            .disabled(!sim.isOn)
-        Button(sim.phoneOnWiFi ? "iPhone: Leave Wi-Fi" : "iPhone: Rejoin Wi-Fi") { sim.phoneToggleWiFi() }
-            .disabled(!sim.isOn)
+        let sim = env.simulator
+        if sim.isAvailable {
+            Button(sim.isOn ? "Stop Simulating iPhone" : "Simulate iPhone") { sim.toggle() }
+            Divider()
+            Button("iPhone: Add a Note") { sim.phoneAddNote() }
+                .disabled(!sim.isOn)
+            Button(sim.phoneOnWiFi ? "iPhone: Leave Wi-Fi" : "iPhone: Rejoin Wi-Fi") { sim.phoneToggleWiFi() }
+                .disabled(!sim.isOn)
+        } else {
+            Button("Copy a Test Text") { DebugPasteboard.putText("LocalPocket test text \(Fmt.fileStamp(Date()))") }
+            Button("Copy a Test File (as in Finder)") { DebugPasteboard.putTestFile() }
+            Divider()
+            Button("Reveal Data Folder") {
+                NSWorkspace.shared.activateFileViewerSelecting([LaunchOptions.dataDirectory])
+            }
+        }
     }
 }
 #endif

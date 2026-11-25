@@ -19,6 +19,15 @@ packages:
     path: ../Packages/LocalPocketKit
   LocalPocketUI:
     path: ../Packages/LocalPocketUI
+  # The real core (Rust → UniFFI). Run `scripts/build-core.sh` first: it produces the XCFramework
+  # and the generated bindings in ../Packages/LocalPocketCoreFFI.
+  LocalPocketRustCore:
+    path: ../Packages/LocalPocketRustCore
+  LocalPocketCoreFFI:
+    path: ../Packages/LocalPocketCoreFFI
+  # Bonjour advertiser/browser, network monitor, SyncCoordinator.
+  LocalPocketPlatform:
+    path: ../Packages/LocalPocketPlatform
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -43,6 +52,10 @@ targetTemplates:
     dependencies:
       - package: LocalPocketKit
       - package: LocalPocketUI
+      - package: LocalPocketRustCore
+      - package: LocalPocketCoreFFI
+      - package: LocalPocketPlatform
+        product: LocalPocketPlatform
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.localpocket.mac

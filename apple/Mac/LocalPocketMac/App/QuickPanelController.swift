@@ -69,7 +69,7 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
         panel.orderOut(nil)
     }
 
-    private func pick(_ item: FavoriteSummary) {
+    func pick(_ item: FavoriteSummary) {
         hide()
         Task { await env.library.copy(ids: [item.id]) }
     }
@@ -112,5 +112,11 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
         key(keyCode: event.keyCode, control: event.modifierFlags.contains(.control), characters: event.charactersIgnoringModifiers)
     }
 
-    func windowDidResignKey(_ notification: Notification) { hide() }
+    func windowDidResignKey(_ notification: Notification) { if !keepOpenForTesting { hide() } }
+
+    /// Debug self-test: keep the panel up while the app is not active (it runs in the background).
+    var keepOpenForTesting = false
+
+    /// The panel window (debug self-test sends key events to it).
+    var window: NSPanel { panel }
 }

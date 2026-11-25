@@ -23,6 +23,7 @@ struct DevicesScreen: View {
                         RemovedCard()
                     } else if !dev.group.hasGroup || dev.startingNewGroup {
                         CreateGroupCard()
+                        JoinGroupCard()
                     } else {
                         ForEach(dev.group.members) { m in MemberCard(member: m) }
                         PasswordCard()
@@ -46,12 +47,27 @@ struct DevicesScreen: View {
         .task { await dev.refresh() }
     }
 
+    static func openLocalNetworkSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
     private var removeTitle: String {
         String(localized: "Remove the \(env.devices.memberToRemove?.name ?? "")?")
     }
 
     @ViewBuilder private var banners: some View {
         let dev = env.devices
+        if dev.localNetworkDenied {
+            NoteBanner(symbol: "network.slash", tint: LP.coral,
+                       text: Text("**Local Network access is off for LocalPocket.** Your devices can't find this Mac. Turn it on in System Settings › Privacy & Security › Local Network.")) {
+                Button("Open Settings") { DevicesScreen.openLocalNetworkSettings() }.buttonStyle(.ghostPill)
+            }
+        } else if dev.networkUnavailable {
+            NoteBanner(symbol: "wifi.slash", tint: LP.tang,
+                       text: Text("**Not on Wi-Fi or Ethernet.** Sync starts again when this Mac is back on your network."))
+        }
         if let name = dev.versionMismatchDevice {
             NoteBanner(symbol: "arrow.down.app.fill", tint: LP.tang,
                        text: Text("**Update LocalPocket on \(name).** Sync with it is paused until both run a compatible version. Nothing is lost.")) {
@@ -140,19 +156,65 @@ private struct PasswordCard: View {
 
 private struct AddDeviceCard: View {
     @Environment(AppEnvironment.self) private var env
+    @State private var showConnect = false
+    @State private var address = ""
+    @State private var error: String?
 
     var body: some View {
+        let dev = env.devices
         Card(title: "Add a device", padding: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 step(1, "Install LocalPocket on your iPhone and connect it to this Wi-Fi.")
                 step(2, "Open it and tap **Find my Mac**.")
-                step(3, "Type the group password. That's it.")
+                step(3, "Pick the Mac showing this code, then type the group password.")
             }
-            if let addr = env.devices.manualAddress {
-                Text("Not showing up? On the iPhone, enter this Mac's address: \(addr)")
+            if let code = dev.shortCode {
+                HStack(spacing: 10) {
+                    Text("This Mac's code").font(.system(size: 13, weight: .semibold))
+                    Text(code)
+                        .font(.system(size: 17, weight: .bold, design: .monospaced))
+                        .tracking(2)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(LP.sun.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
+                        .textSelection(.enabled)
+                        .accessibilityLabel(Text("Code \(code)"))
+                }
+            }
+            if !dev.manualAddresses.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Not showing up? On the other device, enter this Mac's address:")
+                        .font(.system(size: 12)).foregroundStyle(LP.muted)
+                    ForEach(dev.manualAddresses, id: \.self) { a in
+                        Text(a).font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
+                    }
+                }
+            } else {
+                Text("Sync is off on this network, so other devices can't reach this Mac right now.")
                     .font(.system(size: 12)).foregroundStyle(LP.muted)
-                    .textSelection(.enabled)
             }
+            Button(showConnect ? "Hide" : "Connect to a device by address…") { withAnimation(LP.spring) { showConnect.toggle() } }
+                .buttonStyle(.textPill)
+            if showConnect {
+                HStack(spacing: 8) {
+                    TextField("192.168.1.20:52011", text: $address)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 13, design: .monospaced))
+                        .onSubmit(connect)
+                    Button("Connect", action: connect).buttonStyle(.ghostPill)
+                        .disabled(address.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                Text("For a device already in this group that Bonjour can't find (for example on a network that blocks it).")
+                    .font(.system(size: 12)).foregroundStyle(LP.muted)
+                if let error { Text(error).font(.system(size: 12, weight: .semibold)).foregroundStyle(LP.danger) }
+            }
+        }
+    }
+
+    private func connect() {
+        let a = address
+        Task {
+            error = await env.devices.connect(address: a)
+            if error == nil { address = ""; showConnect = false }
         }
     }
 
@@ -164,6 +226,92 @@ private struct AddDeviceCard: View {
                 .frame(width: 20, height: 20)
                 .background(LP.sun, in: Circle())
             Text(text).font(.system(size: 13))
+        }
+    }
+}
+
+/// Join the group another device already has: pick it from the Bonjour list (or type its
+/// address), then type the group password.
+struct JoinGroupCard: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var picked: PeerEndpoint?
+    @State private var address = ""
+    @State private var password = ""
+    @State private var error: String?
+    @State private var busy = false
+
+    var body: some View {
+        let dev = env.devices
+        Card(padding: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Or join a group you already have").font(LP.display(17, .bold))
+                Text("Open LocalPocket on a device in your group, pick it here and type the group password.")
+                    .font(.system(size: 13)).foregroundStyle(LP.muted)
+            }
+            if dev.nearby.isEmpty {
+                HStack(spacing: 8) {
+                    if dev.sync != nil, !dev.localNetworkDenied { ProgressView().controlSize(.small) }
+                    Text(dev.localNetworkDenied ? "Local Network access is off, so nearby devices can't be found. Enter the address instead."
+                                                : "Looking for LocalPocket on this network…")
+                        .font(.system(size: 12)).foregroundStyle(LP.muted)
+                }
+            } else {
+                VStack(spacing: 6) {
+                    ForEach(dev.nearby) { p in
+                        Button { picked = p; address = "" } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: p.kind.symbol).frame(width: 18)
+                                Text(p.name).font(.system(size: 13, weight: .semibold))
+                                Spacer()
+                                if let c = p.shortCode {
+                                    Text(c).font(.system(size: 13, weight: .bold, design: .monospaced)).tracking(1.5)
+                                }
+                                Image(systemName: picked == p ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(picked == p ? LP.primary : LP.muted)
+                            }
+                            .padding(8)
+                            .background(LP.surface2, in: RoundedRectangle(cornerRadius: 10))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("\(p.name), code \(p.shortCode ?? "")"))
+                    }
+                }
+            }
+            HStack(spacing: 8) {
+                Text("Address").font(.system(size: 12, weight: .semibold)).foregroundStyle(LP.muted)
+                TextField("192.168.1.20:52011", text: $address)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 13, design: .monospaced))
+                    .onChange(of: address) { _, a in if !a.isEmpty { picked = nil } }
+            }
+            SecureField("Group password", text: $password)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit(join)
+            if let error { Text(error).font(.system(size: 13, weight: .semibold)).foregroundStyle(LP.danger) }
+            HStack {
+                Spacer()
+                if busy { ProgressView().controlSize(.small) }
+                Button("Join group", action: join)
+                    .buttonStyle(.primaryPill)
+                    .disabled(busy || password.isEmpty || (picked == nil && address.trimmingCharacters(in: .whitespaces).isEmpty))
+            }
+        }
+    }
+
+    private func join() {
+        let pw = password, target = picked, typed = address
+        guard !busy, target != nil || !typed.isEmpty else { return }
+        busy = true
+        error = nil
+        Task {
+            if let target {
+                error = await env.devices.join(target, password: pw)
+            } else {
+                error = await env.devices.join(address: typed, password: pw)
+            }
+            busy = false
+            if error == nil { password = "" }
         }
     }
 }

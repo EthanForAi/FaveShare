@@ -110,7 +110,7 @@ struct HistoryScreen: View {
             .contextMenu(forSelectionType: String.self) { ids in
                 let selected = clips.filter { ids.contains($0.id) }
                 if selected.count == 1, let c = selected.first {
-                    Button("Copy") { h.copy(c) }.disabled(!c.kind.isTextual)
+                    Button("Copy") { Task { await h.copy(c) } }.disabled(c.nameOnly || c.sourceMissing)
                     Button(c.favorited ? "In Favorites" : "Save to Favorites") { Task { await h.star(c) } }
                         .disabled(c.favorited || c.sourceMissing)
                     Button(c.pinned ? "Unpin" : "Pin") { Task { await h.togglePin(c) } }
@@ -120,7 +120,7 @@ struct HistoryScreen: View {
                     Task { await h.remove(ids: Array(ids)) }
                 }
             } primaryAction: { ids in
-                if let c = clips.first(where: { ids.contains($0.id) }) { h.copy(c) }
+                if let c = clips.first(where: { ids.contains($0.id) }) { Task { await h.copy(c) } }
             }
             .onDeleteCommand { Task { await h.remove(ids: Array(h.selection)) } }
             .accessibilityLabel(Text("History"))

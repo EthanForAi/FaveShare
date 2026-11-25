@@ -6,7 +6,9 @@ import SwiftUI
 ///
 ///     LocalPocketMac.app/Contents/MacOS/LocalPocketMac -LPSnapshotDir /path/to/dir
 ///
-/// Turns on the simulated iPhone, walks through the main screens and the quick panel, writes PNGs, quits.
+/// With `-LPMock YES`: turns on the simulated iPhone, walks through the main screens and the quick
+/// panel, writes PNGs, quits. With the real core (a fresh temporary library unless `-LPDataDir`
+/// is given) it captures the same screens as they are, without the mock-only steps.
 @MainActor
 enum SnapshotRunner {
     static func run(into dir: String, env: AppEnvironment) {
@@ -14,21 +16,23 @@ enum SnapshotRunner {
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         Task {
             try? await Task.sleep(for: .seconds(1.5))
-            if !env.simulator.isOn { env.simulator.toggle() }
-            try? await Task.sleep(for: .seconds(2))
+            let mock = env.simulator.isAvailable
+            if mock, !env.simulator.isOn { env.simulator.toggle() }
+            try? await Task.sleep(for: .seconds(mock ? 2 : 0.5))
             env.openMainWindow()
             guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == WindowID.main }) else { NSApp.terminate(nil); return }
             window.setContentSize(NSSize(width: 1180, height: 740))
             window.center()
 
-            let screens: [(String, SidebarItem)] = [("favorites", .all), ("history", .history), ("devices", .devices),
-                                                    ("trash", .trash), ("settings", .settings), ("collection", .collection("c0000000000000000000000000000001"))]
+            var screens: [(String, SidebarItem)] = [("favorites", .all), ("history", .history), ("devices", .devices),
+                                                    ("trash", .trash), ("settings", .settings)]
+            if mock { screens.append(("collection", .collection("c0000000000000000000000000000001"))) }
             for appearance in [NSAppearance.Name.aqua, .darkAqua] {
                 NSApp.appearance = NSAppearance(named: appearance)
                 let suffix = appearance == .aqua ? "light" : "dark"
                 for (name, item) in screens {
                     env.library.sidebar = item
-                    if name == "favorites" {
+                    if name == "favorites" && mock {
                         try? await Task.sleep(for: .milliseconds(400))
                         env.library.selection = ["f0000000000000000000000000000005"]   // the sample conflict
                     }
@@ -36,13 +40,15 @@ enum SnapshotRunner {
                     await capture(window, env: env, to: out.appendingPathComponent("\(name)-\(suffix).png"))
                 }
                 env.library.sidebar = .all
-                env.simulator.phoneAddNote()
-                try? await Task.sleep(for: .milliseconds(1500))
-                await capture(window, env: env, to: out.appendingPathComponent("arrival-\(suffix).png"))
+                if mock {
+                    env.simulator.phoneAddNote()
+                    try? await Task.sleep(for: .milliseconds(1500))
+                    await capture(window, env: env, to: out.appendingPathComponent("arrival-\(suffix).png"))
+                }
                 env.quickPanel?.show()
                 env.quick.query = "price"
                 try? await Task.sleep(for: .seconds(1))
-                if let panel = NSApp.windows.first(where: { $0 is QuickPanel }), let v = panel.contentView { captureView(v, to: out.appendingPathComponent("quickpanel-\(suffix).png")) }
+                captureQuickPanel(to: out.appendingPathComponent("quickpanel-\(suffix).png"))
                 env.quickPanel?.hide()
             }
             NSApp.terminate(nil)
@@ -109,6 +115,10 @@ enum SnapshotRunner {
         ctx.scaleBy(x: scale, y: scale)
         layer.render(in: ctx)
         return ctx.makeImage()
+    }
+
+    static func captureQuickPanel(to url: URL) {
+        if let panel = NSApp.windows.first(where: { $0 is QuickPanel }), let v = panel.contentView { captureView(v, to: url) }
     }
 
     static func captureView(_ view: NSView, to url: URL) {

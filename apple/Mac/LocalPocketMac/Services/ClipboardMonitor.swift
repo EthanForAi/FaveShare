@@ -71,8 +71,11 @@ final class ClipboardMonitor {
         return String(localized: "Allowed")
     }
 
+    /// Debug self-test: behave as if the user turned History on, without saving that choice.
+    @ObservationIgnored var assumeConsent = false
+
     var hasConsent: Bool {
-        get { UserDefaults.standard.bool(forKey: Self.consentKey) }
+        get { assumeConsent || UserDefaults.standard.bool(forKey: Self.consentKey) }
         set { UserDefaults.standard.set(newValue, forKey: Self.consentKey) }
     }
 

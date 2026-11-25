@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import QuickLookThumbnailing
 import ServiceManagement
 import UniformTypeIdentifiers
@@ -128,5 +129,44 @@ final class ThumbnailService {
             misses.insert(url)
             return nil
         }
+    }
+}
+
+/// Loads small images off the main thread with ImageIO (the core's thumbnails are JPEG files
+/// **without an extension**, so the type is sniffed from the content), cached in memory.
+/// Thumbnail paths are content-addressed, so a URL never changes its pixels.
+@MainActor
+final class ImageLoader {
+    static let shared = ImageLoader()
+    private let cache = NSCache<NSString, NSImage>()
+    private var missing = Set<String>()
+
+    init() { cache.countLimit = 600 }
+
+    func cached(_ url: URL, maxPixel: Int = 256) -> NSImage? { cache.object(forKey: key(url, maxPixel)) }
+
+    /// A downsampled image (longest side ≤ `maxPixel`), or nil if the file is missing or not an image.
+    func image(at url: URL, maxPixel: Int = 256) async -> NSImage? {
+        let k = key(url, maxPixel)
+        if let hit = cache.object(forKey: k) { return hit }
+        if missing.contains(k as String) { return nil }
+        let cg = await Task.detached(priority: .userInitiated) { Self.decode(url, maxPixel: maxPixel) }.value
+        guard let cg else { missing.insert(k as String); return nil }
+        let img = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
+        cache.setObject(img, forKey: k)
+        return img
+    }
+
+    private func key(_ url: URL, _ maxPixel: Int) -> NSString { "\(maxPixel)|\(url.path)" as NSString }
+
+    nonisolated static func decode(_ url: URL, maxPixel: Int) -> CGImage? {
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let opts: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixel,
+            kCGImageSourceShouldCacheImmediately: true,
+        ]
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary)
     }
 }

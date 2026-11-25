@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import LocalPocketKit
+import LocalPocketPlatform
 
 /// Strength of a group password (architecture §8.2: at least 10 characters, show strength).
 enum PasswordStrength: Int, Comparable {
@@ -64,6 +65,8 @@ final class DevicesModel {
     var memberToRemove: DeviceInfo?
     var showChangePassword = false
     var startingNewGroup = false
+    /// Bonjour discovery (real core). nil with MockCore.
+    var sync: SyncCoordinator?
 
     init(core: any LocalPocketCore, toasts: ToastCenter) {
         self.core = core
@@ -128,10 +131,61 @@ final class DevicesModel {
         } catch { toasts.show(error: error) }
     }
 
-    /// Address for the manual "enter the Mac address" fallback.
-    var manualAddress: String? {
-        guard let ip = DiscoveryService.localIPv4Address() else { return nil }
-        if let port = discovery?.port { return "\(ip):\(port)" }
-        return ip
+    // MARK: Discovery
+
+    /// Short code this Mac shows during setup, so the user can pick it on the new device.
+    var shortCode: String? { group.shortCode ?? discovery?.txt["c"] }
+
+    /// Addresses for the manual "enter the Mac's address" fallback: "Studio-Mac.local:52011", "192.168.1.20:52011".
+    var manualAddresses: [String] {
+        guard let port = discovery?.port else { return [] }
+        return [LocalAddress.hostName(), LocalAddress.ipv4()].compactMap { $0 }.map { "\($0):\(port)" }
+    }
+
+    /// First manual address (kept for callers that show one).
+    var manualAddress: String? { manualAddresses.last ?? manualAddresses.first }
+
+    /// The user turned off Local Network access for LocalPocket.
+    var localNetworkDenied: Bool { sync?.browserState == .permissionDenied }
+
+    /// Sync may not use the current network (no Wi-Fi or Ethernet).
+    var networkUnavailable: Bool { sync.map { $0.isStarted && !$0.networkAllowed } ?? false }
+
+    /// LocalPocket devices nearby (Bonjour), for joining an existing group.
+    var nearby: [PeerEndpoint] {
+        (sync?.discovered ?? []).sorted { ($0.name, $0.host) < ($1.name, $1.host) }
+    }
+
+    /// Joins the group of another device. Returns an error message for the form, or nil on success.
+    func join(_ endpoint: PeerEndpoint, password: String) async -> String? {
+        guard !password.isEmpty else { return String(localized: "Type the group password.") }
+        do {
+            try await core.join(endpoint: endpoint, password: password)
+            startingNewGroup = false
+            toasts.show(String(localized: "Joined. Your favorites are on their way."), style: .success)
+            await refresh()
+            return nil
+        } catch {
+            return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
+        }
+    }
+
+    /// Joins through a typed address ("192.168.1.20:52011").
+    func join(address: String, password: String) async -> String? {
+        guard let a = LocalAddress.parse(address) else { return String(localized: "Type the address as shown on the other device, like 192.168.1.20:52011.") }
+        let endpoint = PeerEndpoint(host: a.host, port: a.port, name: a.host, kind: .other, shortCode: nil, groupTag: nil)
+        return await join(endpoint, password: password)
+    }
+
+    /// Remembers a member's address when Bonjour can't find it (kept across restarts).
+    func connect(address: String) async -> String? {
+        guard let a = LocalAddress.parse(address) else { return String(localized: "Type the address as shown on the other device, like 192.168.1.20:52011.") }
+        do {
+            try await core.addPeer(host: a.host, port: a.port)
+            toasts.show(String(localized: "Connecting to \(a.host)…"))
+            return nil
+        } catch {
+            return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
+        }
     }
 }

@@ -40,6 +40,48 @@ enum Fmt {
         return f.string(from: date)
     }
 
+    /// Localized "Where it lives" line from the machine-readable `DeliveryCode` (the core's
+    /// `status` text is English and is used only for `.other`).
+    static func deliveryLine(_ d: DeviceDelivery) -> String {
+        switch d.code {
+        case .savedHere: return String(localized: "Saved here")
+        case .upToDate: return String(localized: "Up to date")
+        case .sending: return String(localized: "Sending…")
+        case .waitingForWiFi: return String(localized: "Waiting for Wi-Fi")
+        case .offline: return String(localized: "Offline · catches up when it is back")
+        case .downloadsWhenOpened: return String(localized: "Downloads when opened")
+        case .downloading:
+            if let pct = Int(d.status.filter(\.isNumber)) { return String(localized: "Downloading… \(pct)%") }
+            return String(localized: "Downloading…")
+        case .differentVersion: return String(localized: "Has a different version")
+        case .notPaired: return String(localized: "Not paired")
+        case .paused: return String(localized: "Sync paused")
+        case .updateRequired: return String(localized: "Needs a LocalPocket update")
+        case .other: return d.status
+        }
+    }
+
+    /// Why a download is paused (detail panel).
+    static func pauseReason(_ r: TransferPauseReason) -> String {
+        switch r {
+        case .noSpace(let n): return String(localized: "Not enough space on this Mac. Free up \(bytes(n)) and it continues.")
+        case .networkNotAllowed: return String(localized: "Sync is paused or this Mac is off the network. It continues by itself.")
+        case .disconnected: return String(localized: "The other device went away. It continues when it is back.")
+        }
+    }
+
+    /// Localized "stored as" text of a History clip. The core returns English wording; the known
+    /// forms are mapped here (contract request: a machine-readable storage kind on `HistoryClip`).
+    static func storedAs(_ clip: HistoryClip) -> String {
+        if clip.nameOnly { return String(localized: "File name only · drag it in to save") }
+        let s = clip.storedAs
+        if s.hasPrefix("Reference only") { return String(localized: "Reference only · 0 bytes copied") }
+        if s.hasPrefix("Reference —") { return String(localized: "Reference · source missing") }
+        if s.hasPrefix("Temporary copy expired") { return String(localized: "Temporary copy expired") }
+        if s.hasPrefix("Temporary copy"), let size = clip.byteSize { return String(localized: "Temporary copy · \(bytes(size))") }
+        return s
+    }
+
     /// "Size" row of the detail panel.
     static func size(of detail: FavoriteDetail) -> String {
         if let b = detail.summary.byteSize { return bytes(b) }

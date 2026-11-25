@@ -1,5 +1,7 @@
-import Foundation
+import AppKit
 import LocalPocketKit
+import LocalPocketRustCore
+import LocalPocketCoreFFI
 
 /// Which of the two Mac builds this is (architecture §9.3).
 enum BuildFlavor {
@@ -16,17 +18,75 @@ enum BuildFlavor {
 
 /// Creates the core the app talks to.
 ///
-/// Swapping in the Rust core at integration is the one-line change in `makeCore()`.
+/// - Normal launch: `RustCore` in `~/Library/Application Support/LocalPocket` (the App Store
+///   build's sandbox container maps this into `~/Library/Containers/com.localpocket.mac/…`),
+///   secrets in the Keychain.
+/// - `-LPMock YES`, unit tests: the in-memory `MockCore` (seeded sample library).
+/// - `-LPDataDir <path>`: `RustCore` in that folder with secrets in a file inside it, so test runs
+///   never touch the real library or the Keychain. Snapshot and self-test runs without
+///   `-LPDataDir` get a fresh temporary folder.
 enum CoreProvider {
     static func makeCore() -> any LocalPocketCore {
-        // INTEGRATION: return RustCore(dataDirectory: AppPaths.dataDirectory, deviceName: thisMacName, kind: .mac)
-        MockCore(deviceName: thisMacName, kind: .mac)
+        if LaunchOptions.useMock { return MockCore(deviceName: LaunchOptions.deviceName, kind: .mac) }
+        let dir = LaunchOptions.dataDirectory
+        do {
+            let secrets: any FfiSecretStore = LaunchOptions.isolatedDataDirectory
+                ? FileSecretStore(directory: dir.appendingPathComponent("test-secrets", isDirectory: true))
+                : KeychainSecretStore()
+            return try RustCore.make(dataDirectory: dir, deviceName: LaunchOptions.deviceName, kind: .mac,
+                                     profile: .desktop, secrets: secrets)
+        } catch {
+            let alert = NSAlert()
+            alert.alertStyle = .critical
+            alert.messageText = String(localized: "LocalPocket can't open its library")
+            alert.informativeText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            alert.addButton(withTitle: String(localized: "Quit"))
+            alert.runModal()
+            exit(1)
+        }
     }
 
     /// The Mac's user-visible name ("Wen's MacBook Pro").
     static var thisMacName: String {
         Host.current().localizedName ?? String(localized: "Mac")
     }
+}
+
+/// Launch arguments (read from the `NSArgumentDomain`, e.g. `-LPDataDir /tmp/lp1`).
+///
+/// | Argument | Effect |
+/// |---|---|
+/// | `-LPMock YES` | Use `MockCore` (sample data, "Simulate iPhone" debug menu) |
+/// | `-LPDataDir <path>` | Real core in this folder; secrets in a file there (no Keychain) |
+/// | `-LPDeviceName <name>` | Device name instead of the computer name |
+/// | `-LPSnapshotDir <path>` | Debug: render the screens to PNGs and quit |
+/// | `-LPSelfTest <path>` | Debug: scripted end-to-end run on the real core, report + PNGs, quit |
+enum LaunchOptions {
+    private static var defaults: UserDefaults { .standard }
+
+    static let useMock: Bool = AppRuntime.isTesting || defaults.bool(forKey: "LPMock")
+
+    static let deviceName: String = {
+        if let n = defaults.string(forKey: "LPDeviceName")?.trimmingCharacters(in: .whitespaces), !n.isEmpty { return n }
+        return CoreProvider.thisMacName
+    }()
+
+    /// `-LPDataDir`, or nil.
+    static let explicitDataDirectory: URL? = defaults.string(forKey: "LPDataDir").map {
+        URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true)
+    }
+
+    /// True when the library is not the user's real one (no Keychain, no shared state).
+    static var isolatedDataDirectory: Bool { dataDirectory != RustCore.defaultDataDirectory() }
+
+    static let dataDirectory: URL = {
+        if let d = explicitDataDirectory { return d }
+        if AppRuntime.snapshotDirectory != nil || AppRuntime.selfTestDirectory != nil {
+            // Debug runs never touch the real library.
+            return FileManager.default.temporaryDirectory.appendingPathComponent("LocalPocket-run-\(UUID().uuidString)", isDirectory: true)
+        }
+        return RustCore.defaultDataDirectory()
+    }()
 }
 
 /// Process-level facts used to keep side effects out of unit tests and snapshot runs.
@@ -37,6 +97,44 @@ enum AppRuntime {
 
     /// Debug snapshot mode: `-LPSnapshotDir <path>` renders the windows to PNGs and quits.
     static let snapshotDirectory: String? = UserDefaults.standard.string(forKey: "LPSnapshotDir")
+
+    /// Debug self-test mode: `-LPSelfTest <path>` runs `SelfTestRunner` and quits.
+    static let selfTestDirectory: String? = UserDefaults.standard.string(forKey: "LPSelfTest")
+}
+
+/// The core's secrets in files (one per key, mode 0600) — only for isolated test data folders,
+/// so two test instances on one Mac never share or overwrite Keychain items.
+final class FileSecretStore: FfiSecretStore, @unchecked Sendable {
+    private let directory: URL
+    private let lock = NSLock()
+
+    init(directory: URL) { self.directory = directory }
+
+    private func url(_ key: String) -> URL {
+        let safe = key.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" || $0 == "." ? String($0) : "_" }.joined()
+        return directory.appendingPathComponent(safe)
+    }
+
+    func get(key: String) throws -> Data? {
+        lock.lock(); defer { lock.unlock() }
+        let u = url(key)
+        guard FileManager.default.fileExists(atPath: u.path) else { return nil }
+        do { return try Data(contentsOf: u) } catch { throw FfiError.Io(detail: "secret read failed") }
+    }
+
+    func set(key: String, value: Data) throws {
+        lock.lock(); defer { lock.unlock() }
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+            try value.write(to: url(key), options: .atomic)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url(key).path)
+        } catch { throw FfiError.Io(detail: "secret write failed") }
+    }
+
+    func delete(key: String) throws {
+        lock.lock(); defer { lock.unlock() }
+        try? FileManager.default.removeItem(at: url(key))
+    }
 }
 
 /// The core's settings type (`Settings` alone clashes with SwiftUI's `Settings` scene).

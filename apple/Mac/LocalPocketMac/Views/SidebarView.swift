@@ -12,7 +12,7 @@ struct SidebarView: View {
             Section("Favorites") {
                 row(.all, title: String(localized: "All"), count: lib.allCount) { Image(systemName: "star.fill").foregroundStyle(LP.sun) }
                 ForEach(lib.collections) { c in
-                    row(.collection(c.id), title: c.name, count: c.count) { CollectionDot(color: LP.collectionColor(c.colorIndex)) }
+                    row(.collection(c.id), title: c.name, count: lib.count(of: c)) { CollectionDot(color: LP.collectionColor(c.colorIndex)) }
                         .contextMenu {
                             Button("Rename…") { lib.beginRename(c) }
                             Button("Delete…", role: .destructive) { lib.requestDeleteCollection(c) }
@@ -21,7 +21,7 @@ struct SidebarView: View {
                 row(.unsorted, title: String(localized: "Unsorted"), count: lib.unsortedCount) { CollectionDot(color: LP.muted) }
             }
             Section("Only on this Mac") {
-                row(.history, title: String(localized: "History"), count: env.history.clips.count) { Image(systemName: "clock").foregroundStyle(LP.sky) }
+                row(.history, title: String(localized: "History"), count: lib.historyCount) { Image(systemName: "clock").foregroundStyle(LP.sky) }
                 row(.trash, title: String(localized: "Recently deleted"), count: lib.trash.count) { Image(systemName: "trash").foregroundStyle(LP.coral) }
             }
             Section("Sync") {

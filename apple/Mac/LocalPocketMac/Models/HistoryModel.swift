@@ -59,15 +59,13 @@ final class HistoryModel {
         do { try await core.recordClip(clip) } catch { /* never log clipboard content */ }
     }
 
-    /// Whether starring needs the user to pick the file (App Store build keeps only the name, TC44).
-    /// TODO(mac-app): use `HistoryClip.nameOnly` once the contract has it.
+    /// Whether starring needs the user to pick the file: the clip kept only the file name (App
+    /// Store build, TC44). In the App Store build any Finder file clip needs a pick, since the
+    /// sandbox can't read a path it was not given.
     func needsFilePick(_ clip: HistoryClip) -> Bool {
+        if clip.nameOnly { return true }
         guard !fullFileAccess else { return false }
-        switch clip.kind {
-        case .file, .video: return true
-        case .image: return clip.text.contains(".") && clip.storedAs.localizedCaseInsensitiveContains("name")
-        default: return false
-        }
+        return clip.kind == .file || clip.kind == .video
     }
 
     /// Star = save as a favorite (runs the commit flow in the core).
@@ -128,13 +126,33 @@ final class HistoryModel {
         } catch { toasts.show(error: error) }
     }
 
-    /// Copies a text clip again. File clips can't be re-copied until the core exposes their reference.
-    func copy(_ clip: HistoryClip) {
-        guard clip.kind.isTextual else {
-            toasts.show(String(localized: "Star it first to copy the file."), style: .warning); return
+    /// Copies a clip again: text and links directly, files and images through the core's
+    /// `clipContent` (original via its bookmark, or the cached copy).
+    func copy(_ clip: HistoryClip) async {
+        if clip.kind.isTextual {
+            PasteboardWriter.write([clip.kind == .link ? .link(clip.text) : .text(clip.text)])
+            toasts.show(String(localized: "Copied. Paste it anywhere."), style: .success)
+            return
         }
-        PasteboardWriter.write([clip.kind == .link ? .link(clip.text) : .text(clip.text)])
-        toasts.show(String(localized: "Copied. Paste it anywhere."), style: .success)
+        if clip.nameOnly {
+            toasts.show(String(localized: "Only the file name was kept. Copy the file in Finder again."), style: .warning)
+            return
+        }
+        do {
+            switch try await core.clipContent(id: clip.id) {
+            case .text(let t):
+                PasteboardWriter.write([clip.kind == .link ? .link(t) : .text(t)])
+                toasts.show(String(localized: "Copied. Paste it anywhere."), style: .success)
+            case .file(let url):
+                PasteboardWriter.write([.file(url, kind: clip.kind)])
+                toasts.show(String(localized: "Copied “\(Fmt.short(url.lastPathComponent, 26))”. Paste it anywhere."), style: .success)
+            case .unavailable:
+                toasts.show(String(localized: "The original is gone, so it can't be copied again."), style: .warning)
+                await refresh()
+            }
+        } catch {
+            toasts.show(error: error)
+        }
     }
 
     /// Second line of a row: "2 min ago · Safari · Reference only · 0 bytes copied".
@@ -142,7 +160,7 @@ final class HistoryModel {
         if clip.sourceMissing { return String(localized: "Original file is missing") }
         var parts = [Fmt.relative(clip.copiedAt, now: now)]
         if let app = clip.sourceApp, !app.isEmpty { parts.append(app) }
-        if !clip.kind.isTextual { parts.append(clip.storedAs) }
+        if !clip.kind.isTextual { parts.append(Fmt.storedAs(clip)) }
         return parts.joined(separator: " · ")
     }
 }
