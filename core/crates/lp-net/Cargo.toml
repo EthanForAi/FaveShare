@@ -1,5 +1,6 @@
 [package]
 name = "lp-net"
+description = "TCP transport for LocalPocket: length-prefixed framing, listener, dialer, back-off and network gating."
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -7,3 +8,10 @@ publish.workspace = true
 
 [dependencies]
 lp-model = { workspace = true }
+tokio = { workspace = true }
+rand = { workspace = true }
+socket2 = { version = "0.5", features = ["all"] }
+futures-core = "0.3"
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

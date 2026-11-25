@@ -1,0 +1,8 @@
+# UniFFI binding configuration (read by library-mode bindgen through cargo metadata).
+[bindings.swift]
+# Swift module that contains the generated .swift file (the SwiftPM target in
+# apple/Packages/LocalPocketCoreFFI).
+module_name = "LocalPocketCoreFFI"
+# Clang module exposing the C header; lives inside LocalPocketCoreFFI.xcframework.
+ffi_module_name = "LocalPocketCoreRust"
+ffi_module_filename = "LocalPocketCoreRust"

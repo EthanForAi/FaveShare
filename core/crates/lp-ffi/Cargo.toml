@@ -1,9 +1,30 @@
 [package]
 name = "lp-ffi"
+description = "UniFFI boundary of the LocalPocket core: the only crate the Apple apps link."
 edition.workspace = true
 version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lib]
+name = "lp_ffi"
+# staticlib: linked into the XCFramework. lib: used by the bindgen binary and Rust tests.
+crate-type = ["staticlib", "lib"]
+
+[[bin]]
+# Library-mode binding generator: `cargo run -p lp-ffi --features bindgen --bin uniffi-bindgen -- generate ...`
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+# Pulls in the bindgen CLI. Off by default so device/simulator builds don't compile it.
+bindgen = ["uniffi/cli"]
+
 [dependencies]
 lp-model = { workspace = true }
+lp-net = { workspace = true }
+tokio = { workspace = true }
+thiserror = { workspace = true }
+rand = { workspace = true }
+uniffi = { version = "0.32.2" }

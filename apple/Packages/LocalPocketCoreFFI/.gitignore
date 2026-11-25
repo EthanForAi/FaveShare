@@ -1,0 +1,5 @@
+# Build products of scripts/build-core.sh
+/LocalPocketCoreFFI.xcframework/
+/Sources/LocalPocketCoreFFI/LocalPocketCoreFFI.swift
+/build/
+/.build/
