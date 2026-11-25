@@ -14,8 +14,11 @@ pub enum FfiError {
     NotFound { what: String },
     #[error("data failed verification: {detail}")]
     Corrupt { detail: String },
+    /// `attempts_left` is this device's estimate of the tries left before the admitting
+    /// device locks this address out (it counts its own failures against that address);
+    /// `None` when unknown.
     #[error("wrong group password")]
-    WrongPassword,
+    WrongPassword { attempts_left: Option<u32> },
     #[error("too many attempts; retry after {retry_after_secs} s")]
     TooManyAttempts { retry_after_secs: u64 },
     #[error("incompatible protocol version")]
@@ -53,7 +56,7 @@ impl From<CoreError> for FfiError {
             CoreError::SourceMissing => Self::SourceMissing,
             CoreError::NotFound(what) => Self::NotFound { what },
             CoreError::Corrupt(detail) => Self::Corrupt { detail },
-            CoreError::WrongPassword => Self::WrongPassword,
+            CoreError::WrongPassword => Self::WrongPassword { attempts_left: None },
             CoreError::TooManyAttempts { retry_after_secs } => Self::TooManyAttempts { retry_after_secs },
             CoreError::VersionMismatch { peer_min, peer_max, ours_min, ours_max } => {
                 Self::VersionMismatch { peer_min, peer_max, ours_min, ours_max }
@@ -101,6 +104,9 @@ mod tests {
                 FfiError::VersionMismatch { peer_min: 1, peer_max: 2, ours_min: 3, ours_max: 4 },
             ),
             (CoreError::NetworkNotAllowed, FfiError::NetworkNotAllowed),
+            (CoreError::WrongPassword, FfiError::WrongPassword { attempts_left: None }),
+            (CoreError::SourceMissing, FfiError::SourceMissing),
+            (CoreError::Invalid("i".into()), FfiError::Invalid { detail: "i".into() }),
             (CoreError::Timeout, FfiError::Timeout),
             (CoreError::Crypto("c".into()), FfiError::Crypto { detail: "c".into() }),
         ];

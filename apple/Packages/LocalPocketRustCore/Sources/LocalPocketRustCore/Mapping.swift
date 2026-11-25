@@ -1,0 +1,332 @@
+import Foundation
+import LocalPocketKit
+import LocalPocketCoreFFI
+
+// Conversions between the generated FFI records (`Ffi*`) and LocalPocketKit's models.
+// The core returns codes; the English wording here mirrors MockCore and the prototype. Apps that
+// localize use the machine-readable fields (`DeliveryCode`, kinds, sizes) instead.
+
+enum Map {
+    // MARK: Basics
+
+    static func date(_ ms: Int64) -> Date { Date(timeIntervalSince1970: TimeInterval(ms) / 1000) }
+
+    static func bytes(_ n: UInt64) -> String {
+        ByteCountFormatter.string(fromByteCount: Int64(clamping: n), countStyle: .file)
+    }
+
+    static func oneLine(_ s: String) -> String {
+        s.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    static func kind(_ k: FfiFavoriteKind) -> FavoriteKind {
+        switch k {
+        case .text: return .text
+        case .link: return .link
+        case .image: return .image
+        case .video: return .video
+        case .file: return .file
+        case .code: return .code
+        }
+    }
+
+    static func ffiKind(_ k: FavoriteKind) -> FfiFavoriteKind {
+        switch k {
+        case .text: return .text
+        case .link: return .link
+        case .image: return .image
+        case .video: return .video
+        case .file: return .file
+        case .code: return .code
+        }
+    }
+
+    static func kindFilter(_ k: KindFilter) -> FfiKindFilter {
+        switch k {
+        case .all: return .all
+        case .text: return .text
+        case .links: return .links
+        case .images: return .images
+        case .files: return .files
+        }
+    }
+
+    static func deviceKind(_ k: FfiDeviceKind) -> DeviceKind {
+        switch k {
+        case .mac: return .mac
+        case .iphone: return .iphone
+        case .ipad: return .ipad
+        case .windows: return .windows
+        case .android: return .android
+        case .other: return .other
+        }
+    }
+
+    static func ffiDeviceKind(_ k: DeviceKind) -> FfiDeviceKind {
+        switch k {
+        case .mac: return .mac
+        case .iphone: return .iphone
+        case .ipad: return .ipad
+        case .windows: return .windows
+        case .android: return .android
+        case .other: return .other
+        }
+    }
+
+    static func localState(_ s: FfiLocalState) -> AssetLocalState {
+        switch s {
+        case .none: return .none
+        case .local: return .local
+        case .remote: return .remote
+        case .downloading: return .downloading
+        }
+    }
+
+    static func delivery(_ d: FfiDeliveryState) -> DeliveryState {
+        switch d {
+        case .onlyHere: return .onlyHere
+        case .synced: return .synced
+        case .sending: return .sending
+        case .waiting: return .waiting
+        case .conflict: return .conflict
+        }
+    }
+
+    // MARK: Favorites
+
+    /// "PDF · 6 pages · 2.4 MB", "Image · 2400×1200 · 3.1 MB", or the one-line body excerpt.
+    static func subtitle(_ s: FfiFavoriteSummary) -> String {
+        let k = kind(s.kind)
+        if k.isTextual { return oneLine(s.excerpt ?? "") }
+        var parts: [String] = []
+        switch k {
+        case .image: parts.append("Image")
+        case .video: parts.append("Video")
+        default:
+            let ext = (s.filename as NSString?)?.pathExtension ?? ""
+            parts.append(ext.isEmpty ? "File" : ext.uppercased())
+        }
+        if let info = s.info, !info.isEmpty { parts.append(info) }
+        if let size = s.byteSize { parts.append(bytes(size)) }
+        return parts.joined(separator: " · ")
+    }
+
+    static func summary(_ s: FfiFavoriteSummary) -> FavoriteSummary {
+        FavoriteSummary(id: s.id, kind: kind(s.kind), title: s.title, subtitle: subtitle(s), collectionId: s.collectionId,
+                        pinned: s.pinned, delivery: delivery(s.delivery), localState: localState(s.localState),
+                        byteSize: s.byteSize.map { Int64(clamping: $0) },
+                        thumbnailURL: s.thumbnailPath.map { URL(fileURLWithPath: $0) }, updatedAt: date(s.updatedMs))
+    }
+
+    /// Code and wording of one "Where it lives" line.
+    static func deliveryLine(_ status: FfiDeviceStatus, isThisDevice: Bool, conflict: Bool) -> (DeliveryCode, String, Bool) {
+        if conflict && !isThisDevice { return (.differentVersion, "Has a different version", false) }
+        switch status {
+        case .savedHere: return (.savedHere, "Saved here", true)
+        case .downloadsWhenOpened: return (.downloadsWhenOpened, "Downloads when opened", true)
+        case .downloading(let have, let total):
+            let pct = total > 0 ? Int(Double(have) / Double(total) * 100) : 0
+            return (.downloading, "Downloading… \(pct)%", false)
+        case .upToDate: return (.upToDate, "Up to date", true)
+        case .sending: return (.sending, "Sending…", false)
+        case .waitingForNetwork: return (.waitingForWiFi, "Waiting for Wi-Fi", false)
+        case .paused: return (.other, "Sync paused", false)
+        case .offline: return (.offline, "Offline · catches up when it is back", false)
+        case .updateRequired: return (.other, "Needs a LocalPocket update", false)
+        }
+    }
+
+    static func conflict(_ cs: [FfiConflict]) -> ConflictInfo? {
+        // One card at a time: body first, then title, then the file.
+        let order = ["body": 0, "title": 1, "asset": 2]
+        guard let c = cs.min(by: { (order[$0.field] ?? 9) < (order[$1.field] ?? 9) }) else { return nil }
+        func v(_ s: FfiConflictSide) -> ConflictVersion { ConflictVersion(deviceName: s.deviceName, editedAt: date(s.editedMs), text: s.text) }
+        return ConflictInfo(field: c.field, a: v(c.a), b: v(c.b))
+    }
+
+    static func detail(_ d: FfiFavoriteDetail, fileURL: URL?) -> FavoriteDetail {
+        let conflict = conflict(d.conflicts)
+        let lines = d.deliveryLines.map { l -> DeviceDelivery in
+            let (code, text, ok) = deliveryLine(l.status, isThisDevice: l.isThisDevice, conflict: conflict != nil)
+            return DeviceDelivery(deviceId: l.deviceId, deviceName: l.name, deviceKind: deviceKind(l.kind),
+                                  isThisDevice: l.isThisDevice, status: text, ok: ok, code: code)
+        }
+        return FavoriteDetail(summary: summary(d.summary), body: d.body, notes: d.notes, tags: d.tags,
+                              filename: d.summary.filename, mime: d.summary.mime, info: d.summary.info,
+                              fileURL: fileURL, keepOffline: d.keepOffline, createdAt: date(d.summary.createdMs),
+                              originDeviceName: d.originName, deliveries: lines, conflict: conflict)
+    }
+
+    static func save(_ r: FfiSaveResult) -> SaveResult {
+        SaveResult(favoriteId: r.favoriteId, alreadyIn: r.alreadyIn.map { $0.collectionName ?? "Unsorted" })
+    }
+
+    static func trash(_ t: FfiTrashItem) -> TrashItem {
+        TrashItem(id: t.id, kind: kind(t.kind), title: t.title, deletedAt: date(t.deletedMs), daysLeft: Int(t.daysLeft))
+    }
+
+    static func collection(_ c: FfiCollection) -> CollectionInfo {
+        CollectionInfo(id: c.id, name: c.name, parentId: c.parentId, colorIndex: Int(c.color), count: Int(clamping: c.count))
+    }
+
+    // MARK: History
+
+    static func storedAs(_ c: FfiHistoryClip) -> String {
+        switch c.storedAs {
+        case .text(let n):
+            return c.kind == .link ? "Text · \(n) bytes" : "Text · \(c.text.count) characters"
+        case .reference:
+            return c.sourceMissing ? "Reference — source missing" : "Reference only · 0 bytes copied"
+        case .nameOnly: return "File name only · drag it in to save"
+        case .cachedCopy(let n): return "Temporary copy · \(bytes(n)) · cleared after 7 days"
+        case .expired: return "Temporary copy expired"
+        }
+    }
+
+    static func clip(_ c: FfiHistoryClip) -> HistoryClip {
+        let k = kind(c.kind)
+        let text = c.text.isEmpty && !k.isTextual ? (k == .image ? "Image" : "File") : c.text
+        var nameOnly = false
+        if case .nameOnly = c.storedAs { nameOnly = true }
+        return HistoryClip(id: c.id, kind: k, text: text, sourceApp: c.sourceApp, copiedAt: date(c.copiedMs),
+                           byteSize: c.byteSize.map { Int64(clamping: $0) }, storedAs: storedAs(c), pinned: c.pinned,
+                           sourceMissing: c.sourceMissing, favorited: c.favoritedAs != nil, nameOnly: nameOnly)
+    }
+
+    static func newClip(_ c: NewClip) -> FfiNewClip {
+        let content: FfiClipInput
+        switch c.content {
+        case .text(let t): content = .text(text: t)
+        case .link(let t): content = .link(text: t)
+        case .code(let t): content = .code(text: t)
+        case .imageData(let d, let mime): content = .image(bytes: d, mime: mime)
+        case .file(let url, let bookmark, let nameOnly):
+            let size = nameOnly ? nil : ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.uint64Value
+            content = .file(path: url.path, bookmark: nameOnly ? nil : bookmark, nameOnly: nameOnly, byteSize: size)
+        }
+        return FfiNewClip(content: content, sourceApp: c.sourceApp)
+    }
+
+    // MARK: Group and sync
+
+    static func memberStatus(_ m: FfiMember) -> String {
+        if m.isThisDevice { return "This device" }
+        switch m.status {
+        case .upToDate: return m.online ? "Nearby · up to date" : "Up to date"
+        case .sending: return m.pendingChanges > 0 ? "Nearby · sending \(m.pendingChanges) changes" : "Nearby · sending…"
+        case .waitingForNetwork: return "Off Wi-Fi · catches up when it is back"
+        case .paused: return "Sync paused"
+        case .offline: return "Not nearby · catches up when it is back"
+        case .updateRequired: return "Needs a LocalPocket update"
+        case .downloading: return "Receiving…"
+        case .savedHere, .downloadsWhenOpened: return m.online ? "Nearby" : "Not nearby"
+        }
+    }
+
+    static func syncStatus(_ s: FfiSyncStatus, kind: DeviceKind) -> SyncStatus {
+        let phase: SyncPhase
+        switch s.phase {
+        case .noGroup, .removedFromGroup: phase = .noGroup
+        case .paused: phase = .paused
+        case .waitingForNetwork: phase = kind == .mac ? .offline : .waitingForWiFi
+        case .offline: phase = .offline
+        case .syncing: phase = .syncing
+        case .upToDate: phase = .idle
+        }
+        return SyncStatus(phase: phase, onlinePeers: Int(s.onlinePeers), totalPeers: Int(s.totalPeers),
+                          pendingChanges: Int(clamping: s.pendingChanges))
+    }
+
+    static func discovery(_ d: FfiDiscoveryInfo) -> DiscoveryInfo {
+        DiscoveryInfo(serviceType: d.serviceType, instanceName: d.instanceName, port: d.port, txt: d.txt)
+    }
+
+    static func peer(_ p: PeerEndpoint) -> FfiPeer {
+        FfiPeer(host: p.host, port: p.port, shortCode: p.shortCode, groupTag: p.groupTag, instanceName: p.instanceName)
+    }
+
+    // MARK: Settings and storage
+
+    static func settings(_ s: FfiSettings) -> Settings {
+        Settings(historyEnabled: s.historyEnabled, historyRetentionDays: Int(s.historyRetentionDays),
+                 historyCacheLimitMB: Int(clamping: s.historyCacheLimitMb), skipConcealed: s.skipConcealed,
+                 excludedApps: s.excludedApps, phoneAutoDownloadMB: Int(clamping: s.phoneAutoDownloadMb),
+                 checkClipboardOnOpen: s.checkClipboardOnOpen, syncPaused: s.syncPaused)
+    }
+
+    static func ffiSettings(_ s: Settings) -> FfiSettings {
+        FfiSettings(historyEnabled: s.historyEnabled, historyRetentionDays: UInt32(clamping: max(0, s.historyRetentionDays)),
+                    historyCacheLimitMb: UInt64(clamping: max(0, s.historyCacheLimitMB)), skipConcealed: s.skipConcealed,
+                    excludedApps: s.excludedApps, phoneAutoDownloadMb: Int64(s.phoneAutoDownloadMB),
+                    checkClipboardOnOpen: s.checkClipboardOnOpen, syncPaused: s.syncPaused)
+    }
+
+    static func storage(_ r: FfiStorageReport) -> StorageReport {
+        StorageReport(favoritesBytes: Int64(clamping: r.favoritesBytes), historyCacheBytes: Int64(clamping: r.historyCacheBytes),
+                      historyCacheLimitBytes: Int64(clamping: r.historyCacheLimitBytes), trashBytes: Int64(clamping: r.trashBytes),
+                      partialBytes: Int64(clamping: r.partialBytes), databaseBytes: Int64(clamping: r.databaseBytes))
+    }
+
+    // MARK: Events
+
+    /// One core event as the apps' events. Thumbnail transfers only refresh lists.
+    static func events(_ e: FfiEvent) -> [CoreEvent] {
+        switch e {
+        case .libraryChanged: return [.libraryChanged]
+        case .historyChanged: return [.historyChanged]
+        case .membersChanged: return [.membersChanged]
+        case .itemArrived(let id, let title, _, let fromName): return [.itemArrived(id: id, title: title, fromDevice: fromName)]
+        case .deliveryChanged: return [.libraryChanged, .syncStatusChanged]
+        case .peerStatus: return [.syncStatusChanged, .membersChanged]
+        case .transferProgress(_, let fav, let thumb, let done, let total, _):
+            return thumb ? [] : [.transferProgress(favoriteId: fav, done: Int64(clamping: done), total: Int64(clamping: total))]
+        case .transferFinished(_, let fav, let thumb, let ok, _):
+            return thumb ? [.libraryChanged] : [.transferFinished(favoriteId: fav, ok: ok), .libraryChanged, .syncStatusChanged]
+        case .transferPaused: return [.libraryChanged, .syncStatusChanged]
+        case .versionMismatch(_, let name, _): return [.versionMismatch(deviceName: name), .syncStatusChanged]
+        case .removedFromGroup: return [.removedFromGroup, .membersChanged, .syncStatusChanged]
+        case .joinAttemptFailed: return [.membersChanged]
+        }
+    }
+}
+
+// MARK: Errors
+
+extension CoreError {
+    /// The user-facing category of a core error (PRD §14 wording lives in `CoreError`).
+    init(_ e: FfiError) {
+        switch e {
+        case .NoSpace(let needed): self = .noSpace(neededBytes: Int64(clamping: needed))
+        case .SourceMissing: self = .sourceMissing
+        case .NotFound: self = .notFound
+        case .Corrupt: self = .corrupt
+        case .WrongPassword(let left): self = .wrongPassword(attemptsLeft: left.map { Int($0) })
+        case .TooManyAttempts(let s): self = .tooManyAttempts(retryAfterSeconds: Int(clamping: s))
+        case .VersionMismatch: self = .versionMismatch
+        case .NotMember: self = .notMember
+        case .NoGroup: self = .noGroup
+        case .NetworkNotAllowed: self = .networkNotAllowed
+        case .Closed: self = .other("The connection closed. Try again.")
+        case .Timeout: self = .other("The other device didn't answer in time. Try again.")
+        case .Invalid(let detail): self = .invalid(CoreError.friendly(detail))
+        case .Io(let d), .Db(let d), .Protocol(let d), .Crypto(let d), .Internal(let d): self = .other(d)
+        }
+    }
+
+    /// Wording for the `Invalid` details the core produces for user input.
+    static func friendly(_ detail: String) -> String {
+        let d = detail.lowercased()
+        if d.contains("password must have at least") { return "Use at least 10 characters." }
+        if d.contains("empty favorite") { return "Write something first." }
+        if d.contains("already in a group") { return "This device is already in a sync group." }
+        if d.contains("empty collection name") { return "Give the collection a name." }
+        if d.contains("empty device name") { return "Give this device a name." }
+        return detail
+    }
+}
+
+/// Runs an FFI call and rethrows `FfiError` as `CoreError`.
+@inline(__always)
+func ffi<T>(_ body: () async throws -> T) async throws -> T {
+    do { return try await body() } catch let e as FfiError { throw CoreError(e) }
+}

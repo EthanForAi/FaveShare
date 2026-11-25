@@ -1,0 +1,165 @@
+import XCTest
+import LocalPocketKit
+import LocalPocketCoreFFI
+@testable import LocalPocketRustCore
+
+/// Two `RustCore`s in temp dirs syncing over loopback TCP (real PAKE join, Noise sessions,
+/// chunked file transfer). Test mode only shortens timings and uses the fast test KDF.
+final class LoopbackTests: RustCoreTestCase {
+    let password = "correct horse battery"
+
+    /// Starts A with a group and joins B to it (wrong password first).
+    private func pair() async throws -> (RustCore, RustCore, EventRecorder, EventRecorder) {
+        let a = try makeCore("Studio Mac")
+        let b = try makeCore("MacBook Air")
+        let ea = EventRecorder(a), eb = EventRecorder(b)
+
+        try await a.createGroup(password: password)
+        await a.setNetworkAllowed(true)
+        let info = try unwrap(await a.discoveryInfo(), "A advertises once in a group")
+        XCTAssertEqual(info.serviceType, "_localpocket._tcp")
+        XCTAssertEqual(Set(info.txt.keys), ["v", "k", "n", "c", "g"])
+        XCTAssertEqual(info.txt["k"], "mac")
+        XCTAssertEqual(info.txt["n"], "Mac", "generic name, never the device name")
+        let ep = PeerEndpoint(host: "127.0.0.1", port: info.port, name: "Mac", kind: .mac, shortCode: info.txt["c"],
+                              groupTag: info.txt["g"], instanceName: info.instanceName)
+
+        // TC31: wrong password fails and says how many tries are left.
+        do {
+            try await b.join(endpoint: ep, password: "not the password")
+            XCTFail("wrong password joined")
+        } catch let e as CoreError {
+            XCTAssertEqual(e, .wrongPassword(attemptsLeft: 4))
+        }
+        try await b.join(endpoint: ep, password: password)
+        let g = try await b.groupState()
+        XCTAssertTrue(g.hasGroup)
+        XCTAssertEqual(Set(g.members.map(\.name)), ["Studio Mac", "MacBook Air"])
+        await eventually("A sees B online") { try await a.groupState().members.contains { !$0.isThisDevice && $0.online } }
+        return (a, b, ea, eb)
+    }
+
+    func testJoinSyncFilesTrashHistoryAndRemoval() async throws {
+        let (a, b, ea, eb) = try await pair()
+
+        // TC27: a history clip on A never reaches B.
+        let clipText = "private clipboard text \(UUID().uuidString)"
+        _ = try await a.recordClip(NewClip(content: .text(clipText), sourceApp: nil))
+
+        // A note made on A appears on B (≤ 5 s).
+        let t0 = Date()
+        let note = try await a.createText(title: "Shipping", body: "Orders ship within 2 business days.", kind: .text, collectionId: nil)
+        await eb.wait("ItemArrived on B") {
+            if case .itemArrived(let id, let title, let from) = $0 { return id == note && title == "Shipping" && from == "Studio Mac" }
+            return false
+        }
+        print("note A→B: \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+        let v25 = try await b.favorite(id: note).body
+        XCTAssertEqual(v25, "Orders ship within 2 business days.")
+        let v26 = try await b.favorite(id: note).originDeviceName
+        XCTAssertEqual(v26, "Studio Mac")
+        await eventually("A shows the note as synced") { try await a.favorites(FavoriteQuery()).first { $0.id == note }?.delivery == .synced }
+        let lines = try await a.favorite(id: note).deliveries
+        XCTAssertEqual(lines.map(\.code), [.savedHere, .upToDate])
+        XCTAssertEqual(lines.last?.deviceName, "MacBook Air")
+
+        // A ~5 MB file imported on B is downloaded by A (desktop keeps full copies), verified.
+        let src = tempDir("src").appendingPathComponent("Product demo.mov")
+        var bytes = Data(count: 5 * 1_048_576 + 123)
+        bytes.withUnsafeMutableBytes { p in for i in stride(from: 0, to: p.count, by: 4096) { p[i] = UInt8(truncatingIfNeeded: i / 4096) } }
+        try bytes.write(to: src)
+        let t1 = Date()
+        let saved = try await b.importFile(at: src, title: nil, collectionId: nil)
+        await ea.wait("file on A", timeout: 10) {
+            if case .transferFinished(let fav, let ok) = $0 { return fav == saved.favoriteId && ok }
+            return false
+        }
+        print("5 MB B→A: \(Int(Date().timeIntervalSince(t1) * 1000)) ms")
+        let onA = try await a.favorite(id: saved.favoriteId)
+        XCTAssertEqual(onA.summary.kind, .video)
+        XCTAssertEqual(onA.summary.localState, .local)
+        let url = try unwrap(try await a.fileURL(favoriteId: saved.favoriteId))
+        XCTAssertEqual(url.lastPathComponent, "Product demo.mov")
+        XCTAssertEqual(try Data(contentsOf: url), bytes)
+        XCTAssertTrue(ea.all.contains { if case .transferProgress(let f, _, _) = $0 { return f == saved.favoriteId }; return false })
+
+        // TC37: delete on A → in B's Recently Deleted.
+        try await a.delete(ids: [note])
+        await eventually("note in B's trash") { try await b.trash().contains { $0.id == note } }
+        let v27 = try await b.favorites(FavoriteQuery()).contains { $0.id == note }
+        XCTAssertFalse(v27)
+
+        // History stayed on A.
+        let v28 = try await a.history(search: clipText).count
+        XCTAssertEqual(v28, 1)
+        let v29 = try await b.history(search: "").isEmpty
+        XCTAssertTrue(v29)
+        let v30 = try await b.favorites(FavoriteQuery(text: "private clipboard")).isEmpty
+        XCTAssertTrue(v30)
+
+        // Counts on B: the file is live, the note is in the trash.
+        let counts = try await b.counts()
+        XCTAssertEqual(counts.all, 1)
+        XCTAssertEqual(counts.trash, 1)
+        XCTAssertEqual(counts.history, 0)
+
+        // TC18/TC26: A removes B; B learns it at once and keeps its data.
+        try await a.removeMember(deviceId: b.deviceId)
+        await eb.wait("removedFromGroup on B") { $0 == .removedFromGroup }
+        let gb = try await b.groupState()
+        XCTAssertTrue(gb.removedFromGroup)
+        XCTAssertFalse(gb.hasGroup)
+        let v31 = await b.syncStatus().phase
+        XCTAssertEqual(v31, .noGroup)
+        let v32 = try? await b.favorite(id: saved.favoriteId)
+        XCTAssertNotNil(v32, "removed device keeps its data")
+        let v33 = try await a.groupState().passwordChangeRecommended
+        XCTAssertTrue(v33)
+        try await a.changePassword("a brand new password")
+        let v34 = try await a.groupState().passwordChangeRecommended
+        XCTAssertFalse(v34)
+        let v35 = try await a.revealPassword()
+        XCTAssertEqual(v35, "a brand new password")
+    }
+
+    func testConcurrentEditsMakeAConflictThatResolvesEverywhere() async throws {
+        let (a, b, _, eb) = try await pair()
+        let id = try await a.createText(title: "Reply", body: "Orders ship within 2 business days.", kind: .text, collectionId: nil)
+        await eb.wait("note on B") { if case .itemArrived(let i, _, _) = $0 { return i == id }; return false }
+
+        // Both go offline (TC40), edit the body, come back (TC15).
+        await a.setNetworkAllowed(false)
+        await b.setNetworkAllowed(false)
+        await eventually("sessions closed") {
+            let sa = await a.syncStatus(), sb = await b.syncStatus()
+            return sa.onlinePeers == 0 && sb.onlinePeers == 0
+        }
+        let v36 = await a.discoveryInfo()
+        XCTAssertEqual(v36, nil, "nothing advertised without network")
+        try await a.update(id: id, title: nil, body: "Orders ship within 1 business day.", notes: nil)
+        try await b.update(id: id, title: nil, body: "Orders ship within 1–2 business days, express available.", notes: nil)
+        let v37 = try await a.favorites(FavoriteQuery()).first { $0.id == id }?.delivery
+        XCTAssertEqual(v37, .waiting)
+        await a.setNetworkAllowed(true)
+        await b.setNetworkAllowed(true)
+
+        await eventually("conflict on both", timeout: 10) {
+            let ca = try await a.favorite(id: id).conflict, cb = try await b.favorite(id: id).conflict
+            return ca != nil && cb != nil
+        }
+        let c = try unwrap(try await a.favorite(id: id).conflict)
+        XCTAssertEqual(c.field, "body")
+        XCTAssertEqual(Set([c.a.deviceName, c.b.deviceName]), ["Studio Mac", "MacBook Air"])
+        let v38 = try await a.favorites(FavoriteQuery()).first { $0.id == id }?.delivery
+        XCTAssertEqual(v38, .conflict)
+        let v39 = try await a.favorite(id: id).deliveries.last?.code
+        XCTAssertEqual(v39, .differentVersion)
+
+        let chosen = c.b.text
+        try await a.resolveConflict(favoriteId: id, choice: .b)
+        await eventually("resolved on both", timeout: 10) {
+            let da = try await a.favorite(id: id), db = try await b.favorite(id: id)
+            return da.conflict == nil && db.conflict == nil && da.body == chosen && db.body == chosen
+        }
+    }
+}

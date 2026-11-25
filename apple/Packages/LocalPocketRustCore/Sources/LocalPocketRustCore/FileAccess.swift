@@ -1,0 +1,85 @@
+import Foundation
+
+/// File bookmarks for clipboard history (architecture §5.6, §9.3).
+///
+/// The Direct-download Mac build records a bookmark for each copied Finder file; starring or
+/// copying the clip later resolves it, so a file that was renamed or moved is still found.
+public enum Bookmarks {
+    /// A bookmark for `url` (security-scoped on macOS when possible), or nil.
+    public static func make(for url: URL) -> Data? {
+        #if os(macOS)
+        if let d = try? url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil) {
+            return d
+        }
+        #endif
+        return try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
+    }
+
+    /// The file a bookmark points to, if it still resolves to an existing file.
+    public static func resolve(_ data: Data) -> URL? {
+        #if os(macOS)
+        let attempts: [URL.BookmarkResolutionOptions] = [[.withSecurityScope, .withoutUI], [.withoutUI]]
+        #else
+        let attempts: [URL.BookmarkResolutionOptions] = [[.withoutUI]]
+        #endif
+        for options in attempts {
+            var stale = false
+            if let url = try? URL(resolvingBookmarkData: data, options: options, relativeTo: nil, bookmarkDataIsStale: &stale) {
+                // A stale bookmark still resolved; the file may simply have moved.
+                return FileManager.default.fileExists(atPath: url.path) ? url : nil
+            }
+        }
+        return nil
+    }
+}
+
+/// Gives asset files (stored by hash, without a name) their original file name, so QuickLook,
+/// drag-out and the share sheet see the right name and type. Uses hard links inside the data
+/// directory (same volume, no copy); falls back to the raw asset path.
+struct NamedFiles {
+    let root: URL
+
+    init(dataDirectory: URL) {
+        root = dataDirectory.appendingPathComponent("named", isDirectory: true)
+    }
+
+    static func sanitize(_ name: String?, fallback: String) -> String {
+        var n = (name ?? "").replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
+        n = n.trimmingCharacters(in: .whitespacesAndNewlines)
+        while n.hasPrefix(".") { n.removeFirst() }
+        if n.isEmpty { n = fallback }
+        return String(n.prefix(200))
+    }
+
+    /// A path named `filename` that refers to the same bytes as `assetPath`.
+    func url(favoriteId: String, assetPath: String, filename: String?) -> URL {
+        let asset = URL(fileURLWithPath: assetPath)
+        let name = Self.sanitize(filename, fallback: favoriteId)
+        let dir = root.appendingPathComponent(favoriteId, isDirectory: true)
+        let target = dir.appendingPathComponent(name)
+        let fm = FileManager.default
+        if let a = try? fm.attributesOfItem(atPath: assetPath)[.systemFileNumber] as? NSNumber,
+           let b = try? fm.attributesOfItem(atPath: target.path)[.systemFileNumber] as? NSNumber, a == b {
+            return target
+        }
+        do {
+            try? fm.removeItem(at: dir)
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            try fm.linkItem(at: asset, to: target)
+            return target
+        } catch {
+            return asset
+        }
+    }
+
+    /// Removes links older than `age` (they keep deleted assets' bytes alive otherwise).
+    func clean(olderThan age: TimeInterval) {
+        let fm = FileManager.default
+        guard let dirs = try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.contentModificationDateKey]) else { return }
+        let limit = Date().addingTimeInterval(-age)
+        for d in dirs {
+            let m = (try? d.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            if m < limit { try? fm.removeItem(at: d) }
+        }
+    }
+}

@@ -781,6 +781,22 @@ impl Store {
         self.read(|c| rows::load_collection(c, id))
     }
 
+    /// The favorite whose file (`thumbnail == false`) or thumbnail (`thumbnail == true`) has
+    /// this hash, preferring live favorites. Used to attribute transfer events to a favorite.
+    pub fn favorite_for_hash(&self, hash: &AssetHash) -> Result<Option<(RecordId, bool)>> {
+        self.read(|c| {
+            c.query_row(
+                "SELECT id, asset_hash = ?1 FROM favorite WHERE asset_hash = ?1 OR thumb_hash = ?1
+                 ORDER BY (deleted_hlc IS NULL AND purged = 0) DESC, (asset_hash = ?1) DESC LIMIT 1",
+                [&hash.0[..]],
+                |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, Option<i64>>(1)?.unwrap_or(0) != 0)),
+            )
+            .optional()
+            .db()
+            .map(|o| o.and_then(|(id, is_file)| blob16(Some(id)).map(|b| (RecordId(b), !is_file))))
+        })
+    }
+
     /// Ids of favorites in a given state, for tooling: `(live, trashed, purged)` counts.
     pub fn favorite_state_counts(&self) -> Result<(u64, u64, u64)> {
         self.read(|c| {

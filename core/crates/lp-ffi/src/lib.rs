@@ -2,31 +2,33 @@
 //! link (as a static library inside `LocalPocketCoreFFI.xcframework`); the Swift bindings are
 //! generated from this crate in library mode by `scripts/build-core.sh`.
 //!
-//! Layout (extend in place; see `docs/agents/core-net.md` → "Extending the FFI"):
-//! - [`error`]: [`FfiError`], the closed error enum the apps see, mapped from `lp_model::CoreError`.
-//! - [`events`]: [`FfiEvent`] (mirror of `lp_model::CoreEvent`), the foreign [`EventListener`]
-//!   trait and [`ListenerSink`], an `lp_model::EventSink` that forwards to it.
-//! - [`platform`]: interfaces the app implements for the core (`SecretStore` = Keychain).
-//! - [`runtime`]: the Tokio runtime owned by the core object; async FFI methods run on it.
-//! - [`core`]: [`CoreHandle`], the object the app creates. Its spike methods (CORE-00) live in
-//!   [`spike`] and can be removed once the real API (CORE-07) replaces them.
+//! Layout:
+//! - [`node`]: [`LocalPocketNode`], the object the app creates. It wraps one `lp_node::Node`
+//!   on its own Tokio runtime and exposes the library, history, group, sync, settings and
+//!   storage API that `LocalPocketCore` (Swift) needs.
+//! - [`types`]: records and enums crossing the boundary (`Ffi*`), converted from core types.
+//! - [`error`]: [`FfiError`], the closed error enum the apps see, mapped from `CoreError`.
+//! - [`events`]: [`FfiEvent`], the foreign [`FfiEventListener`] trait and the event pump.
+//! - [`platform`]: [`FfiSecretStore`], the Keychain interface the app implements.
+//! - [`runtime`]: the Tokio runtime owned by the node object.
 //!
 //! Rules (architecture §4 "The FFI boundary"): every exported call is safe from any thread; long
 //! operations are `async`; lists are paged; nothing here logs user content.
 
 uniffi::setup_scaffolding!();
 
-pub mod core;
 pub mod error;
 pub mod events;
+pub mod node;
 pub mod platform;
 pub mod runtime;
-pub mod spike;
+pub mod types;
 
-pub use crate::core::CoreHandle;
 pub use error::FfiError;
-pub use events::{EventListener, FfiEvent, ListenerSink};
-pub use platform::SecretStore;
+pub use events::{FfiEvent, FfiEventListener, FfiPauseReason};
+pub use node::LocalPocketNode;
+pub use platform::FfiSecretStore;
+pub use types::*;
 
 /// Version of the core library (Cargo package version).
 #[uniffi::export]

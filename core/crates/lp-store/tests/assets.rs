@@ -303,3 +303,18 @@ fn phone_eviction_rules() {
     let desk = Store::open(dd.path(), StoreOptions::desktop("Mac")).unwrap();
     assert_eq!(desk.evict_for_space(u64::MAX, now).unwrap(), 0);
 }
+
+#[test]
+fn favorite_for_hash_finds_file_and_thumbnail() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let bytes = b"some file bytes".to_vec();
+    let p = write_file(src.path(), "a.pdf", &bytes);
+    let r = s.import_file(&p, None, None).unwrap();
+    assert_eq!(s.favorite_for_hash(&sha(&bytes)).unwrap(), Some((r.favorite_id, false)));
+    let jpeg = [0xff, 0xd8, 0xff, 0xd9];
+    s.set_thumbnail(&r.favorite_id, &jpeg).unwrap();
+    assert_eq!(s.favorite_for_hash(&sha(&jpeg)).unwrap(), Some((r.favorite_id, true)));
+    assert_eq!(s.favorite_for_hash(&sha(b"unknown")).unwrap(), None);
+}

@@ -1,0 +1,437 @@
+import Foundation
+import LocalPocketKit
+import LocalPocketCoreFFI
+
+/// `LocalPocketCore` backed by the Rust core (`lp-ffi` → `lp-node`).
+///
+///     let core = try RustCore.make(dataDirectory: dir, deviceName: "Studio Mac", kind: .mac)
+///
+/// One instance per process and data directory; keep it for the app's lifetime. Every method may
+/// be called from any task. Errors are `CoreError`. Events from the core arrive on the core's event
+/// thread and are fanned out to every `events()` stream.
+public final class RustCore: LocalPocketCore, @unchecked Sendable {
+    /// Storage and sync policy: the Mac keeps full copies; the iPhone downloads large files on
+    /// demand and winds sync down in the background.
+    public enum Profile: Sendable { case desktop, phone }
+
+    /// Less common start options.
+    public struct Options: Sendable {
+        /// Whether sync may use the network at start (`SyncCoordinator` updates it). Default:
+        /// true on the Mac, false on iPhone/iPad until the network monitor reports Wi-Fi.
+        public var networkAllowed: Bool?
+        /// Fixed TCP port; nil = any free port (advertised through `discoveryInfo()`).
+        public var listenPort: UInt16?
+        /// Generate thumbnails for files saved on this device (QuickLook).
+        public var thumbnails: Bool
+        /// Tests only: insecure fast password hashing, short back-offs, loopback listener.
+        public var testMode: Bool
+
+        public init(networkAllowed: Bool? = nil, listenPort: UInt16? = nil, thumbnails: Bool = true, testMode: Bool = false) {
+            self.networkAllowed = networkAllowed
+            self.listenPort = listenPort
+            self.thumbnails = thumbnails
+            self.testMode = testMode
+        }
+    }
+
+    public let deviceId: String
+    public var deviceName: String { node.deviceName() }
+    public let deviceKind: DeviceKind
+    public let dataDirectory: URL
+    /// The FFI object, for calls `LocalPocketCore` does not cover (static peers, collection
+    /// colors, thumbnails).
+    public let node: LocalPocketNode
+
+    private let hub: EventHub
+    private let named: NamedFiles
+    let thumbnails: ThumbnailService?
+
+    private init(node: LocalPocketNode, hub: EventHub, kind: DeviceKind, dataDirectory: URL, thumbnails: Bool) {
+        self.node = node
+        self.hub = hub
+        self.deviceKind = kind
+        self.deviceId = node.deviceId()
+        self.dataDirectory = dataDirectory
+        self.named = NamedFiles(dataDirectory: dataDirectory)
+        self.thumbnails = thumbnails ? ThumbnailService(node: node, dataDirectory: dataDirectory) : nil
+    }
+
+    /// Opens (creating if needed) the core in `dataDirectory` and starts it.
+    ///
+    /// - Mac: `~/Library/Application Support/LocalPocket` (see `defaultDataDirectory()`).
+    /// - iPhone: a folder in the App Group container, so the Share Extension's `inbox/` is next to
+    ///   it: `AppGroup.shared().root.appendingPathComponent("LocalPocket")`.
+    /// - `secrets`: defaults to the Keychain (`KeychainSecretStore`).
+    public static func make(dataDirectory: URL, deviceName: String, kind: DeviceKind, profile: Profile? = nil,
+                            secrets: (any FfiSecretStore)? = nil, options: Options = Options()) throws -> RustCore {
+        let fm = FileManager.default
+        do {
+            try fm.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
+        } catch {
+            throw CoreError.other("Can't create the data folder: \(error.localizedDescription)")
+        }
+        #if os(iOS)
+        // Sync must be able to finish in the background after the first unlock (architecture §5.1).
+        try? fm.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: dataDirectory.path)
+        #endif
+        let isPhone = kind == .iphone || kind == .ipad
+        let profile = profile ?? (isPhone ? .phone : .desktop)
+        let config = FfiNodeConfig(dataDir: dataDirectory.path, deviceName: deviceName, deviceKind: Map.ffiDeviceKind(kind),
+                                   profile: profile == .phone ? .phone : .desktop, listenPort: options.listenPort,
+                                   networkAllowed: options.networkAllowed ?? !isPhone, testMode: options.testMode)
+        let hub = EventHub()
+        let node: LocalPocketNode
+        do {
+            node = try LocalPocketNode.start(config: config, secrets: secrets ?? KeychainSecretStore(), listener: hub)
+        } catch let e as FfiError {
+            throw CoreError(e)
+        }
+        let core = RustCore(node: node, hub: hub, kind: kind, dataDirectory: dataDirectory, thumbnails: options.thumbnails)
+        core.named.clean(olderThan: 0)
+        core.thumbnails?.scheduleBackfill()
+        return core
+    }
+
+    /// `~/Library/Application Support/LocalPocket` (sandboxed apps: inside their container).
+    public static func defaultDataDirectory() -> URL {
+        let base = (try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true))
+            ?? FileManager.default.temporaryDirectory
+        return base.appendingPathComponent("LocalPocket", isDirectory: true)
+    }
+
+    /// Stops sync cleanly (sessions say goodbye) and the core. Later calls fail.
+    public func shutdown() async {
+        await thumbnails?.waitIdle()
+        await node.shutdown()
+        hub.finishAll()
+    }
+
+    /// Waits until queued thumbnail work is done (tests, before quitting).
+    public func waitForThumbnails() async {
+        await thumbnails?.waitIdle()
+    }
+
+    // MARK: Events
+
+    public func events() -> AsyncStream<CoreEvent> { hub.stream() }
+
+    private func emit(_ e: CoreEvent...) { hub.yield(e) }
+
+    // MARK: Favorites
+
+    public func favorites(_ q: FavoriteQuery) async throws -> [FavoriteSummary] {
+        let query = FfiFavoriteQuery(text: q.text, collectionId: q.collectionId, unsortedOnly: q.unsortedOnly, kind: Map.kindFilter(q.kind),
+                                     offset: UInt32(clamping: max(0, q.offset)), limit: UInt32(clamping: max(0, q.limit)))
+        return try await ffi { try await node.favorites(query: query) }.map(Map.summary)
+    }
+
+    public func favorite(id: String) async throws -> FavoriteDetail {
+        let d = try await ffi { try await node.favorite(id: id) }
+        let url = d.filePath.map { named.url(favoriteId: d.summary.id, assetPath: $0, filename: d.summary.filename) }
+        return Map.detail(d, fileURL: url)
+    }
+
+    public func createText(title: String?, body: String, kind: FavoriteKind, collectionId: String?) async throws -> String {
+        guard kind.isTextual else { throw CoreError.invalid("Only text, links and code can be typed in.") }
+        guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw CoreError.invalid(kind == .link ? "Add a link first." : "Write something first.")
+        }
+        return try await ffi { try await node.createText(kind: Map.ffiKind(kind), title: title, body: body, collectionId: collectionId) }
+    }
+
+    public func importFile(at url: URL, title: String?, collectionId: String?) async throws -> SaveResult {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let r = try await ffi { try await node.importFile(path: url.path, title: title, collectionId: collectionId) }
+        if r.alreadyIn == nil { thumbnails?.schedule(favoriteId: r.favoriteId) }
+        return Map.save(r)
+    }
+
+    public func update(id: String, title: String?, body: String?, notes: String?) async throws {
+        try await ffi { try await node.update(id: id, title: title, body: body, notes: notes) }
+    }
+
+    public func setTags(id: String, tags: [String]) async throws {
+        try await ffi { try await node.setTags(id: id, tags: tags) }
+    }
+
+    public func move(ids: [String], toCollection collectionId: String?) async throws {
+        try await ffi { try await node.moveFavorites(ids: ids, collectionId: collectionId) }
+    }
+
+    public func setPinned(id: String, pinned: Bool) async throws {
+        try await ffi { try await node.setPinned(id: id, pinned: pinned) }
+    }
+
+    public func delete(ids: [String]) async throws {
+        try await ffi { try await node.delete(ids: ids) }
+    }
+
+    public func restore(ids: [String]) async throws {
+        try await ffi { try await node.restore(ids: ids) }
+    }
+
+    public func purge(ids: [String]) async throws {
+        try await ffi { try await node.purge(ids: ids) }
+    }
+
+    public func trash() async throws -> [TrashItem] {
+        try await ffi { try await node.trash() }.map(Map.trash)
+    }
+
+    public func resolveConflict(favoriteId: String, choice: ConflictChoice) async throws {
+        let c: FfiConflictChoice
+        switch choice {
+        case .a: c = .a
+        case .b: c = .b
+        case .keepBoth: c = .keepBoth
+        }
+        _ = try await ffi { try await node.resolveConflict(id: favoriteId, choice: c) }
+    }
+
+    public func duplicateSuggestions() async throws -> [DuplicateGroup] {
+        try await ffi { try await node.duplicateSuggestions() }.map { DuplicateGroup(id: $0.key, favoriteIds: $0.favoriteIds, title: $0.title) }
+    }
+
+    // MARK: Collections
+
+    public func collections() async throws -> [CollectionInfo] {
+        try await ffi { try await node.collections() }.map(Map.collection)
+    }
+
+    public func createCollection(name: String, parentId: String?) async throws -> String {
+        try await ffi { try await node.createCollection(name: name, parentId: parentId) }
+    }
+
+    public func renameCollection(id: String, name: String) async throws {
+        try await ffi { try await node.renameCollection(id: id, name: name) }
+    }
+
+    public func deleteCollection(id: String, deleteContents: Bool) async throws {
+        try await ffi { try await node.deleteCollection(id: id, deleteContents: deleteContents) }
+    }
+
+    // MARK: Files on this device
+
+    public func ensureLocal(favoriteId: String) async throws {
+        let state = try await ffi { try await node.ensureLocal(id: favoriteId) }
+        switch state {
+        case .local, .none: return
+        case .remote, .downloading:
+            // Requested either way; say so when it has to wait for Wi-Fi.
+            if (try? await node.syncStatus())?.phase == .waitingForNetwork { throw CoreError.networkNotAllowed }
+        }
+    }
+
+    public func setKeepOffline(favoriteId: String, keep: Bool) async throws {
+        try await ffi { try await node.setKeepOffline(id: favoriteId, keep: keep) }
+    }
+
+    /// The complete local file under its original name (a hard link to the stored asset), or nil.
+    public func fileURL(favoriteId: String) async throws -> URL? {
+        guard let path = try await ffi({ try await node.filePath(id: favoriteId) }) else { return nil }
+        let d = try? await node.favorite(id: favoriteId)
+        return named.url(favoriteId: favoriteId, assetPath: path, filename: d?.summary.filename)
+    }
+
+    // MARK: History
+
+    /// History (pinned first, then newest). Returns at most 5,000 clips; the contract has no paging.
+    public func history(search: String) async throws -> [HistoryClip] {
+        try await ffi { try await node.history(search: search, offset: 0, limit: 5000) }.map(Map.clip)
+    }
+
+    @discardableResult
+    public func recordClip(_ clip: NewClip) async throws -> String? {
+        try await ffi { try await node.recordClip(clip: Map.newClip(clip)) }
+    }
+
+    /// Saves a clip as a favorite. File clips: the bookmark is resolved here (security scope held
+    /// during the import) and the core imports the resolved file; a bookmark that no longer
+    /// resolves falls back to the recorded path, and a missing file throws `.sourceMissing`.
+    public func favoriteFromHistory(clipId: String) async throws -> SaveResult {
+        let content = try await ffi { try await node.clipContent(id: clipId) }
+        var resolved: URL?
+        if case .reference(_, let bookmark) = content, let bookmark {
+            resolved = Bookmarks.resolve(bookmark)
+        }
+        let scoped = resolved?.startAccessingSecurityScopedResource() ?? false
+        defer { if scoped { resolved?.stopAccessingSecurityScopedResource() } }
+        let r = try await ffi { try await node.favoriteFromHistory(clipId: clipId, resolvedPath: resolved?.path) }
+        if r.alreadyIn == nil { thumbnails?.schedule(favoriteId: r.favoriteId) }
+        return Map.save(r)
+    }
+
+    public func setClipPinned(id: String, pinned: Bool) async throws {
+        try await ffi { try await node.setClipPinned(id: id, pinned: pinned) }
+    }
+
+    public func removeClips(ids: [String]) async throws {
+        _ = try await ffi { try await node.removeClips(ids: ids) }
+    }
+
+    public func clearHistory() async throws {
+        _ = try await ffi { try await node.clearHistory() }
+    }
+
+    public func clipContent(id: String) async throws -> ClipContent {
+        switch try await ffi({ try await node.clipContent(id: id) }) {
+        case .text(let t): return .text(t)
+        case .file(let p): return .file(URL(fileURLWithPath: p))
+        case .reference(let path, let bookmark):
+            if let bookmark, let url = Bookmarks.resolve(bookmark) { return .file(url) }
+            if FileManager.default.fileExists(atPath: path) { return .file(URL(fileURLWithPath: path)) }
+            try? await node.markClipSourceMissing(id: id, missing: true)
+            return .unavailable
+        case .unavailable: return .unavailable
+        }
+    }
+
+    // MARK: Group and sync
+
+    public func groupState() async throws -> GroupState {
+        let g = try await ffi { try await node.groupState() }
+        let all = (try? await node.counts()).map { Int(clamping: $0.all) }
+        var members = g.members.filter { $0.isThisDevice || !$0.removed }.map { m in
+            DeviceInfo(id: m.deviceId, name: m.name, kind: Map.deviceKind(m.kind), isThisDevice: m.isThisDevice,
+                       online: m.isThisDevice || m.online, status: Map.memberStatus(m), favoriteCount: m.isThisDevice ? all : nil)
+        }
+        if !members.contains(where: \.isThisDevice) {
+            members.insert(DeviceInfo(id: deviceId, name: g.thisName, kind: deviceKind, isThisDevice: true, online: true,
+                                      status: "This device", favoriteCount: all), at: 0)
+        }
+        return GroupState(hasGroup: g.inGroup && !g.removed, members: members,
+                          passwordChangeRecommended: g.passwordChangeRecommended, removedFromGroup: g.removed)
+    }
+
+    public func createGroup(password: String) async throws {
+        try await ffi { try await node.createGroup(password: password) }
+        emit(.membersChanged, .syncStatusChanged)
+    }
+
+    public func join(endpoint: PeerEndpoint, password: String) async throws {
+        do {
+            _ = try await node.join(host: endpoint.host, port: endpoint.port, password: password)
+        } catch let e as FfiError {
+            switch e {
+            case .Io, .Closed, .Timeout:
+                throw CoreError.other("Couldn't reach that device. Make sure it is on the same Wi-Fi and LocalPocket is open on it.")
+            default: throw CoreError(e)
+            }
+        }
+        emit(.membersChanged, .syncStatusChanged, .libraryChanged)
+    }
+
+    public func removeMember(deviceId: String) async throws {
+        try await ffi { try await node.removeMember(deviceId: deviceId) }
+        emit(.membersChanged, .syncStatusChanged)
+    }
+
+    public func changePassword(_ newPassword: String) async throws {
+        try await ffi { try await node.changePassword(newPassword: newPassword) }
+        emit(.membersChanged)
+    }
+
+    public func revealPassword() async throws -> String? {
+        try await ffi { try await node.revealPassword() }
+    }
+
+    public func renameThisDevice(_ name: String) async throws {
+        try await ffi { try await node.renameThisDevice(name: name) }
+        emit(.membersChanged)
+    }
+
+    public func syncStatus() async -> SyncStatus {
+        guard let s = try? await node.syncStatus() else { return SyncStatus(phase: .noGroup, onlinePeers: 0, totalPeers: 0, pendingChanges: 0) }
+        return Map.syncStatus(s, kind: deviceKind)
+    }
+
+    public func syncNow() async {
+        node.syncNow()
+    }
+
+    public func setNetworkAllowed(_ allowed: Bool) async {
+        await node.setNetworkAllowed(allowed: allowed)
+        emit(.syncStatusChanged)
+    }
+
+    public func discoveryInfo() async -> DiscoveryInfo? {
+        node.discoveryInfo().map(Map.discovery)
+    }
+
+    public func peersChanged(_ endpoints: [PeerEndpoint]) async {
+        node.peersChanged(peers: endpoints.map(Map.peer))
+    }
+
+    public func setForeground(_ foreground: Bool) async {
+        await node.setForeground(foreground: foreground)
+        emit(.syncStatusChanged)
+    }
+
+    // MARK: Settings and storage
+
+    public func settings() async -> Settings {
+        (try? await node.settings()).map(Map.settings) ?? Settings()
+    }
+
+    public func updateSettings(_ s: Settings) async throws {
+        try await ffi { try await node.updateSettings(settings: Map.ffiSettings(s)) }
+        emit(.syncStatusChanged)
+    }
+
+    public func storageReport() async throws -> StorageReport {
+        Map.storage(try await ffi { try await node.storageReport() })
+    }
+
+    public func runMaintenance() async throws {
+        _ = try await ffi { try await node.runMaintenance() }
+        named.clean(olderThan: 3600)
+        thumbnails?.scheduleBackfill()
+    }
+
+    // MARK: v1.1
+
+    public func counts() async throws -> LibraryCounts {
+        let c = try await ffi { try await node.counts() }
+        return LibraryCounts(all: Int(clamping: c.all), unsorted: Int(clamping: c.unsorted),
+                             byCollection: c.byCollection.mapValues { Int(clamping: $0) },
+                             history: Int(clamping: c.history), trash: Int(clamping: c.trash))
+    }
+}
+
+/// Receives core events (on the core's `lp-events` thread) and fans them out to every
+/// `events()` stream as LocalPocketKit `CoreEvent`s.
+final class EventHub: FfiEventListener, @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuations: [UUID: AsyncStream<CoreEvent>.Continuation] = [:]
+
+    func stream() -> AsyncStream<CoreEvent> {
+        AsyncStream(bufferingPolicy: .bufferingNewest(1024)) { cont in
+            let id = UUID()
+            lock.withLock { continuations[id] = cont }
+            cont.onTermination = { [weak self] _ in
+                guard let self else { return }
+                _ = self.lock.withLock { self.continuations.removeValue(forKey: id) }
+            }
+        }
+    }
+
+    func onEvent(event: FfiEvent) {
+        yield(Map.events(event))
+    }
+
+    func yield(_ events: [CoreEvent]) {
+        guard !events.isEmpty else { return }
+        let conts = lock.withLock { Array(continuations.values) }
+        for c in conts { for e in events { c.yield(e) } }
+    }
+
+    func finishAll() {
+        let conts = lock.withLock { () -> [AsyncStream<CoreEvent>.Continuation] in
+            let c = Array(continuations.values)
+            continuations.removeAll()
+            return c
+        }
+        conts.forEach { $0.finish() }
+    }
+}

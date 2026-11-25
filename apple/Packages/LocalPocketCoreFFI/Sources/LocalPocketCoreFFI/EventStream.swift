@@ -1,12 +1,12 @@
 import Foundation
 
-/// Bridges the core's `EventListener` callback (invoked on Rust background threads) to an
-/// `AsyncStream`, the shape `LocalPocketCore.events()` exposes to the apps.
+/// Bridges the core's `FfiEventListener` callback (invoked on the core's `lp-events` thread) to an
+/// `AsyncStream`.
 ///
 ///     let (stream, listener) = CoreEventStream.make()
-///     core.setEventListener(listener: listener)
+///     let node = try LocalPocketNode.start(config: config, secrets: secrets, listener: listener)
 ///     for await event in stream { ... }
-public final class CoreEventStream: EventListener, @unchecked Sendable {
+public final class CoreEventStream: FfiEventListener, @unchecked Sendable {
     // AsyncStream.Continuation is thread-safe; `yield` never blocks the Rust thread.
     private let continuation: AsyncStream<FfiEvent>.Continuation
 
