@@ -1,0 +1,182 @@
+import SwiftUI
+import LocalPocketKit
+import LocalPocketUI
+import LocalPocketInbox
+
+/// Settings: clipboard on open, auto-download threshold, storage, Recently Deleted, language, developer tools.
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var report: StorageReport?
+    @State private var cleaning = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ScreenHeader(title: "Settings")
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                }
+                Section {
+                    Toggle(isOn: Binding(get: { model.settings.checkClipboardOnOpen }, set: { v in model.updateSettings { $0.checkClipboardOnOpen = v } })) {
+                        Label("Check clipboard when opening", systemImage: "doc.on.clipboard")
+                    }
+                    .tint(LP.mint)
+                    .accessibilityIdentifier("settings.clipboard")
+                } header: { Text("History") } footer: {
+                    Text("LocalPocket reads your latest copy once each time you open it, so iPhone may ask to allow paste. The Paste button in History never asks.")
+                }
+
+                Section {
+                    Picker(selection: Binding(get: { model.settings.phoneAutoDownloadMB }, set: { v in model.updateSettings { $0.phoneAutoDownloadMB = v } })) {
+                        Text("Up to 5 MB").tag(5)
+                        Text("Up to 20 MB").tag(20)
+                        Text("Up to 100 MB").tag(100)
+                        Text("Always").tag(-1)
+                    } label: {
+                        Label("Download automatically", systemImage: "arrow.down.circle")
+                    }
+                } header: { Text("Files on this iPhone") } footer: {
+                    Text("Bigger files arrive as a preview and download when you open them or turn on Keep offline. Downloads use Wi-Fi only.")
+                }
+
+                Section("Storage") {
+                    if let r = report {
+                        StorageRow(label: "Favorites on this iPhone", bytes: r.favoritesBytes)
+                        StorageRow(label: "History cache", bytes: r.historyCacheBytes)
+                        StorageRow(label: "Recently Deleted", bytes: r.trashBytes)
+                        StorageRow(label: "Unfinished downloads", bytes: r.partialBytes)
+                        StorageRow(label: "Database", bytes: r.databaseBytes)
+                    } else {
+                        ProgressView()
+                    }
+                    Button {
+                        Task {
+                            cleaning = true
+                            do { try await model.core.runMaintenance() } catch { model.showError(error) }
+                            report = try? await model.core.storageReport()
+                            cleaning = false
+                            model.show(String(localized: "Cleaned up"), icon: "sparkles")
+                        }
+                    } label: { Label(cleaning ? "Cleaning up…" : "Clean up now", systemImage: "sparkles") }
+                    .disabled(cleaning)
+                    NavigationLink { TrashView() } label: { Label("Recently Deleted", systemImage: "trash") }
+                }
+
+                Section {
+                    Button { openAppSettings() } label: { Label("Language", systemImage: "globe") }
+                } header: { Text("Language") } footer: {
+                    Text("LocalPocket follows your iPhone's language: English, 简体中文 or 繁體中文. To pick another, open Settings > LocalPocket > Language.")
+                }
+
+                Section("About") {
+                    LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
+                    Text("No account, no cloud. Your favorites travel only between your own devices, encrypted, on your Wi-Fi.")
+                        .font(.footnote).foregroundStyle(LP.muted)
+                }
+
+                #if LP_DEMO
+                DeveloperSection()
+                #endif
+            }
+            .scrollContentBackground(.hidden)
+            .background(LP.bg)
+            .navigationTitle("Settings")
+            .toolbar(.hidden, for: .navigationBar)
+            .task(id: model.libraryVersion) { report = try? await model.core.storageReport() }
+        }
+    }
+}
+
+struct StorageRow: View {
+    let label: LocalizedStringKey
+    let bytes: Int64
+    var body: some View {
+        LabeledContent { Text(Fmt.bytes(bytes)).monospacedDigit() } label: { Text(label) }
+    }
+}
+
+/// Recently Deleted (30 days, synced).
+struct TrashView: View {
+    @Environment(AppModel.self) private var model
+    @State private var items: [TrashItem] = []
+    @State private var purging: TrashItem?
+
+    var body: some View {
+        List {
+            if items.isEmpty {
+                Text("Nothing deleted in the last 30 days.").foregroundStyle(LP.muted)
+            }
+            ForEach(items) { t in
+                HStack(spacing: 12) {
+                    KindTile(t.kind, size: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(t.title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text("\(t.daysLeft) days left").font(.caption).foregroundStyle(LP.muted)
+                    }
+                    Spacer()
+                    Button("Restore") {
+                        Task {
+                            try? await model.core.restore(ids: [t.id])
+                            model.show(String(localized: "Restored on all your devices"), icon: "arrow.uturn.backward")
+                        }
+                    }
+                    .buttonStyle(PillButtonStyle())
+                }
+                .swipeActions {
+                    Button(role: .destructive) { purging = t } label: { Label("Delete now", systemImage: "trash") }
+                }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(LP.bg)
+        .navigationTitle("Recently Deleted")
+        .toolbar(.visible, for: .navigationBar)
+        .task(id: model.libraryVersion) { items = (try? await model.core.trash()) ?? [] }
+        .confirmationDialog(Text("Delete “\(purging?.title ?? "")” for good?"), isPresented: Binding(get: { purging != nil }, set: { if !$0 { purging = nil } }),
+                            titleVisibility: .visible, presenting: purging) { t in
+            Button("Delete on all devices", role: .destructive) { Task { try? await model.core.purge(ids: [t.id]) } }
+        } message: { _ in Text("This can't be undone.") }
+    }
+}
+
+#if LP_DEMO
+/// Debug-only tools to exercise sync UI with a simulated Mac.
+struct DeveloperSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Section {
+            Toggle("Simulate a Mac", isOn: Binding(get: { model.demoMac != nil }, set: { model.enableDemoMac($0) }))
+                .accessibilityIdentifier("dev.simulateMac")
+            if let mac = model.demoMac {
+                Button("Add a note on the Mac") { Task { await mac.addNote() } }
+                    .accessibilityIdentifier("dev.macNote")
+                Toggle("Mac on Wi-Fi", isOn: Binding(get: { mac.wifi }, set: { v in Task { await mac.setWiFi(v); await model.reloadGroup() } }))
+                Button("Mac removes this iPhone", role: .destructive) { Task { await mac.removeIPhone(model.core.deviceId) } }
+            }
+            Toggle("This iPhone on Wi-Fi", isOn: Binding(get: { model.coordinator.networkOverride != false },
+                                                         set: { model.coordinator.networkOverride = $0 ? nil : false }))
+            Button("Show onboarding") { model.onboarding = .welcome }
+            Button("Ingest Share inbox now") { Task { await model.ingestInbox() } }
+            LabeledContent("App Group", value: AppGroup.isProvisioned ? "shared" : "local fallback")
+            LabeledContent("Bonjour", value: model.coordinator.advertised?.instanceName ?? "not advertising")
+        } header: { Text("Developer") } footer: { Text("Debug builds only. The simulated Mac is a second in-memory core.") }
+    }
+}
+#endif
+
+extension AppModel {
+    /// Link or unlink the simulated Mac (MockCore only).
+    func enableDemoMac(_ on: Bool) {
+        guard let phone = core as? MockCore else { return }
+        if on, demoMac == nil {
+            demoMac = DemoMac(phone: phone)
+            show(String(localized: "Simulated MacBook linked"), icon: "laptopcomputer")
+        } else if !on {
+            demoMac = nil   // MockCore keeps a weak peer reference, so this unlinks
+            show(String(localized: "Simulated Mac unlinked"), icon: "laptopcomputer.slash", tint: LP.muted)
+        }
+        Task { await reloadGroup(); libraryVersion += 1 }
+    }
+}

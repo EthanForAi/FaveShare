@@ -1,0 +1,88 @@
+import XCTest
+
+/// Main flows on the simulator with the in-memory core and a simulated Mac.
+final class MainFlowUITests: XCTestCase {
+    override func setUp() { continueAfterFailure = false }
+
+    private func launch(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-LPNoClipboardCheck", "YES", "-LPSimulateMac", "YES"] + extra
+        app.launch()
+        return app
+    }
+
+    /// TC21/TC29/TC30: open a favorite, tap Share, the system share sheet appears.
+    func testOpenFavoriteAndShare() {
+        let app = launch()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Company intro")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        let share = app.buttons["detail.share"]
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        share.tap()
+        let sheet = app.otherElements["ActivityListView"]
+        let copyAction = app.buttons["Copy"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 8) || copyAction.waitForExistence(timeout: 2), "system share sheet is shown")
+    }
+
+    /// A remote 486 MB video can't be shared before it is downloaded; the sheet explains why.
+    func testRemoteVideoShareIsBlockedUntilDownloaded() {
+        let app = launch()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Product demo")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertTrue(app.staticTexts["Not on this iPhone yet"].waitForExistence(timeout: 5))
+        app.buttons["detail.share"].tap()
+        XCTAssertTrue(app.buttons["share.blocked.download"].waitForExistence(timeout: 5))
+    }
+
+    /// Add a note through the composer; it shows up in Favorites.
+    func testAddNoteViaComposer() {
+        let app = launch()
+        let fab = app.buttons["fab.add"]
+        XCTAssertTrue(fab.waitForExistence(timeout: 10))
+        fab.tap()
+        let note = app.buttons["add.note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        note.tap()
+        let body = app.textViews["compose.body"].exists ? app.textViews["compose.body"] : app.textFields["compose.body"]
+        XCTAssertTrue(body.waitForExistence(timeout: 5))
+        body.tap()
+        body.typeText("Our studio is open Saturday 10–16.")
+        app.buttons["compose.save"].tap()
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Our studio is open")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+    }
+
+    /// TC45: the History tab has the system Paste button.
+    func testHistoryHasPasteButton() {
+        let app = launch()
+        app.tabBars.buttons["History"].tap()
+        let paste = app.buttons["history.paste"].exists ? app.buttons["history.paste"] : app.buttons["Paste"]
+        XCTAssertTrue(paste.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Only on this iPhone")).firstMatch.exists)
+    }
+
+    /// Onboarding: find the (simulated) Mac, wrong password shows attempts left, right one joins.
+    func testOnboardingJoin() {
+        let app = launch(["-LPOnboarding", "YES"])
+        app.buttons["onboarding.findMac"].tap()
+        app.buttons["onboarding.continue"].tap()
+        let found = app.buttons["onboarding.found"].firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 8))
+        found.tap()
+        let field = app.textFields["password.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("wrong-password")
+        app.buttons["onboarding.join"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "tries left")).firstMatch.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20))
+        field.typeText("harbor-maple-71")
+        app.buttons["onboarding.join"].tap()
+        XCTAssertTrue(app.buttons["onboarding.open"].waitForExistence(timeout: 8))
+        app.buttons["onboarding.open"].tap()
+        XCTAssertTrue(app.buttons["fab.add"].waitForExistence(timeout: 5))
+    }
+}

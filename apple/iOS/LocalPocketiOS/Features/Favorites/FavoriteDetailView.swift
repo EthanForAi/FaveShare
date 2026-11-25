@@ -1,0 +1,428 @@
+import SwiftUI
+import AVKit
+import QuickLook
+import UIKit
+import LocalPocketKit
+import LocalPocketUI
+
+/// Detail: preview, "Not on this iPhone yet", Keep offline, conflict, info, Copy + Share.
+struct FavoriteDetailView: View {
+    let id: String
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var detail: FavoriteDetail?
+    @State private var missing = false
+    @State private var showDelete = false
+    @State private var showBlockedShare = false
+    @State private var showEdit = false
+    @State private var quickLook: URL?
+    @State private var player: PlayerItem?
+
+    struct PlayerItem: Identifiable { let id = UUID(); let url: URL }
+
+    var body: some View {
+        Group {
+            if let d = detail {
+                content(d)
+            } else if missing {
+                ContentUnavailableView("This favorite was deleted", systemImage: "trash",
+                                       description: Text("It is in Recently Deleted for 30 days."))
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .background(LP.bg)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+        .task(id: model.libraryVersion) { await load() }
+    }
+
+    private func load() async {
+        do {
+            let d = try await model.core.favorite(id: id)
+            withAnimation(LP.spring) { detail = d }
+        } catch {
+            missing = true
+            detail = nil
+        }
+    }
+
+    // MARK: Layout
+
+    @ViewBuilder
+    private func content(_ d: FavoriteDetail) -> some View {
+        let s = d.summary
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                PreviewBlock(detail: d, onPlay: { url in player = PlayerItem(url: url) }, onQuickLook: { quickLook = $0 })
+                titleBlock(d)
+                if s.localState == .remote || s.localState == .downloading || model.transfers[s.id] != nil {
+                    downloadCard(d)
+                }
+                if let c = d.conflict { ConflictCard(conflict: c, favoriteId: s.id) }
+                if !s.kind.isTextual { keepOfflineCard(d) }
+                infoCard(d)
+                if !d.notes.isEmpty || !d.tags.isEmpty { notesCard(d) }
+            }
+            .padding(16)
+            .padding(.bottom, 8)
+        }
+        .navigationTitle(s.title)
+        .toolbar {
+            ToolbarItemGroup(placement: .topBarTrailing) {
+                Button { Task { await model.setPinned(s.id, !s.pinned) } } label: {
+                    Image(systemName: s.pinned ? "pin.fill" : "pin")
+                        .foregroundStyle(s.pinned ? LP.sun : LP.ink)
+                        .symbolEffect(.bounce, value: s.pinned)
+                }
+                .accessibilityLabel(s.pinned ? "Unpin" : "Pin to top")
+                Button { showDelete = true } label: { Image(systemName: "trash").foregroundStyle(LP.danger) }
+                    .accessibilityLabel("Delete")
+                    .accessibilityIdentifier("detail.delete")
+            }
+        }
+        .safeAreaInset(edge: .bottom) { actionBar(d) }
+        .sheet(isPresented: $showDelete) {
+            DeleteConfirmSheet(title: s.title) {
+                Task {
+                    await model.delete(id: s.id, title: s.title)
+                    if model.favoritesPath.last == s.id { model.favoritesPath.removeLast() } else { dismiss() }
+                }
+            }
+        }
+        .sheet(isPresented: $showBlockedShare) { BlockedShareSheet(detail: d) }
+        .sheet(isPresented: $showEdit) { EditFavoriteSheet(detail: d) }
+        .quickLookPreview($quickLook)
+        .fullScreenCover(item: $player) { item in
+            VideoPlayer(player: AVPlayer(url: item.url)).ignoresSafeArea()
+                .overlay(alignment: .topTrailing) {
+                    Button { player = nil } label: {
+                        Image(systemName: "xmark").font(.headline).padding(12).background(Circle().fill(.ultraThinMaterial))
+                    }
+                    .padding()
+                    .accessibilityLabel("Close")
+                }
+        }
+    }
+
+    private func titleBlock(_ d: FavoriteDetail) -> some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(d.summary.title).font(.lpDisplay(.title2, weight: .bold)).foregroundStyle(LP.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(metaLine(d)).font(.subheadline).foregroundStyle(LP.muted)
+            }
+            Spacer()
+            Button { showEdit = true } label: {
+                Image(systemName: "pencil").font(.headline).frame(width: 44, height: 44)
+                    .background(Circle().fill(LP.surface))
+            }
+            .accessibilityLabel("Edit")
+        }
+    }
+
+    private func metaLine(_ d: FavoriteDetail) -> String {
+        var parts = [d.summary.kind.label]
+        if let info = d.info { parts.append(info) }
+        if let b = d.summary.byteSize { parts.append(Fmt.bytes(b)) }
+        return parts.joined(separator: " · ")
+    }
+
+    // MARK: Cards
+
+    private func downloadCard(_ d: FavoriteDetail) -> some View {
+        let s = d.summary
+        let progress = model.transfers[s.id]
+        return Card {
+            HStack(spacing: 10) {
+                Image(systemName: "icloud.and.arrow.down").font(.title3.weight(.semibold)).foregroundStyle(LP.primary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Not on this iPhone yet").font(.headline).foregroundStyle(LP.ink)
+                    Text("\(Fmt.bytes(s.byteSize)), stored on your \(d.originDeviceName == model.core.deviceName ? model.otherDeviceName() : d.originDeviceName).")
+                        .font(.subheadline).foregroundStyle(LP.muted)
+                }
+            }
+            if let progress {
+                ProgressBar(value: progress)
+                Text("Downloading from \(model.otherDeviceName())… \(Int(progress * 100))%")
+                    .font(.footnote).foregroundStyle(LP.muted).monospacedDigit()
+            } else {
+                Button { Task { await model.download(s.id) } } label: {
+                    Label(model.coordinator.networkAllowed ? "Download · \(Fmt.bytes(s.byteSize))" : "Download on Wi-Fi",
+                          systemImage: "arrow.down.circle.fill")
+                }
+                .buttonStyle(BigButtonStyle(kind: model.coordinator.networkAllowed ? .primary : .ghost))
+                .accessibilityIdentifier("detail.download")
+            }
+        }
+        .transition(.scale(scale: 0.95).combined(with: .opacity))
+    }
+
+    private func keepOfflineCard(_ d: FavoriteDetail) -> some View {
+        Card {
+            Toggle(isOn: Binding(get: { d.keepOffline }, set: { v in Task { await setKeepOffline(d, v) } })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Keep offline").font(.headline)
+                    Text("Stays on this iPhone even when space runs low.").font(.footnote).foregroundStyle(LP.muted)
+                }
+            }
+            .tint(LP.mint)
+        }
+    }
+
+    private func setKeepOffline(_ d: FavoriteDetail, _ keep: Bool) async {
+        do {
+            try await model.core.setKeepOffline(favoriteId: d.id, keep: keep)
+        } catch CoreError.networkNotAllowed {
+            model.show(String(localized: "Kept offline. It downloads on Wi-Fi."), icon: "wifi.exclamationmark", tint: LP.tang)
+        } catch { model.showError(error) }
+        await load()
+    }
+
+    private func infoCard(_ d: FavoriteDetail) -> some View {
+        let s = d.summary
+        let coll = model.collections.first { $0.id == s.collectionId }
+        return Card {
+            InfoRow(label: "Collection") {
+                Menu {
+                    Button("Unsorted") { Task { try? await model.core.move(ids: [s.id], toCollection: nil) } }
+                    ForEach(model.collections) { c in
+                        Button(c.name) { Task { try? await model.core.move(ids: [s.id], toCollection: c.id) } }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle().fill(coll.map { LP.collectionColor($0.colorIndex) } ?? LP.muted).frame(width: 8, height: 8)
+                        Text(coll?.name ?? String(localized: "Unsorted")).foregroundStyle(LP.ink)
+                        Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(LP.muted)
+                    }
+                }
+                .accessibilityLabel(Text("Collection: \(coll?.name ?? String(localized: "Unsorted"))"))
+            }
+            Divider().overlay(LP.line)
+            InfoRow(label: "Added") {
+                Text("\(Fmt.day(d.createdAt)) on \(d.originDeviceName)").foregroundStyle(LP.ink)
+            }
+            Divider().overlay(LP.line)
+            InfoRow(label: "Sync") { DeliveryBadge(s.delivery, localState: s.localState, byteSize: s.byteSize) }
+            if d.deliveries.count > 1 {
+                Divider().overlay(LP.line)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Where it lives").font(.footnote.weight(.semibold)).foregroundStyle(LP.muted)
+                    ForEach(d.deliveries) { dv in
+                        HStack(spacing: 10) {
+                            Image(systemName: dv.deviceKind.symbol).foregroundStyle(LP.muted).frame(width: 22)
+                            Text(dv.deviceName).font(.subheadline.weight(.semibold))
+                            Spacer()
+                            Text(dv.status).font(.footnote.weight(.semibold)).foregroundStyle(dv.ok ? LP.mint : LP.tang)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        }
+    }
+
+    private func notesCard(_ d: FavoriteDetail) -> some View {
+        Card {
+            if !d.notes.isEmpty {
+                Text("Notes").font(.footnote.weight(.semibold)).foregroundStyle(LP.muted)
+                Text(d.notes).font(.subheadline)
+            }
+            if !d.tags.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(d.tags, id: \.self) { t in
+                        Text("#\(t)").font(.footnote.weight(.semibold)).foregroundStyle(LP.primary)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Capsule().fill(LP.primary.opacity(0.12)))
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Actions
+
+    private func actionBar(_ d: FavoriteDetail) -> some View {
+        HStack(spacing: 10) {
+            Button { Task { await copy(d) } } label: { Label("Copy", systemImage: "doc.on.doc") }
+                .buttonStyle(BigButtonStyle(kind: .ghost))
+                .accessibilityIdentifier("detail.copy")
+            Button { Task { await share(d) } } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                .buttonStyle(BigButtonStyle(kind: .primary))
+                .accessibilityIdentifier("detail.share")
+        }
+        .padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
+        .background(LP.surface.opacity(0.96).ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Rectangle().fill(LP.line).frame(height: 1) }
+    }
+
+    private func copy(_ d: FavoriteDetail) async {
+        let s = d.summary
+        let pb = UIPasteboard.general
+        if s.kind.isTextual {
+            if s.kind == .link, let u = URL(string: d.body ?? "") { pb.url = u; pb.string = u.absoluteString } else { pb.string = d.body ?? s.title }
+        } else {
+            guard let url = try? await model.core.fileURL(favoriteId: s.id) else {
+                model.show(String(localized: "Download it first to copy the file."), icon: "arrow.down.circle", tint: LP.tang)
+                return
+            }
+            let named = (try? ShareService.namedCopy(of: url, filename: d.filename)) ?? url
+            if let provider = NSItemProvider(contentsOf: named) { pb.setItemProviders([provider], localOnly: false, expirationDate: nil) }
+        }
+        ClipboardReader.markOwnWrite()
+        model.show(String(localized: "Copied. Paste it in any app."), icon: "doc.on.doc.fill")
+    }
+
+    /// TC21/TC29/TC30: the system share sheet; the user picks the chat and sends in that app.
+    private func share(_ d: FavoriteDetail) async {
+        let s = d.summary
+        if s.kind.isTextual {
+            if s.kind == .link, let u = URL(string: d.body ?? "") { ShareService.present([u]) } else { ShareService.present([d.body ?? s.title]) }
+            return
+        }
+        guard let url = try? await model.core.fileURL(favoriteId: s.id) else {
+            showBlockedShare = true
+            return
+        }
+        do {
+            ShareService.present([try ShareService.namedCopy(of: url, filename: d.filename)])
+        } catch { model.showError(error) }
+    }
+}
+
+/// Label + value row in the info card.
+struct InfoRow<Value: View>: View {
+    let label: LocalizedStringKey
+    @ViewBuilder var value: Value
+    var body: some View {
+        HStack {
+            Text(label).font(.subheadline).foregroundStyle(LP.muted).frame(width: 96, alignment: .leading)
+            value.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(minHeight: 30)
+    }
+}
+
+/// "Edited on both devices" card (sync conflict copies are P0).
+struct ConflictCard: View {
+    let conflict: ConflictInfo
+    let favoriteId: String
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Edited on both devices", systemImage: "exclamationmark.triangle.fill")
+                .font(.headline).foregroundStyle(LP.coral)
+            Text("Both versions are safe. Choose the one to keep.").font(.subheadline).foregroundStyle(LP.muted)
+            version(conflict.a, .a)
+            version(conflict.b, .b)
+            Button("Keep both") { resolve(.keepBoth) }
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: 44)
+        }
+        .padding(14)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LP.coral.opacity(0.09)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LP.coral, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+    }
+
+    private func version(_ v: ConflictVersion, _ choice: ConflictChoice) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("\(v.deviceName) · \(Fmt.day(v.editedAt))").font(.footnote.weight(.semibold)).foregroundStyle(LP.muted)
+            Text(v.text).font(.subheadline).foregroundStyle(LP.ink)
+            Button("Keep this one") { resolve(choice) }.buttonStyle(PillButtonStyle())
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(LP.line))
+    }
+
+    private func resolve(_ c: ConflictChoice) {
+        Task {
+            do {
+                try await model.core.resolveConflict(favoriteId: favoriteId, choice: c)
+                model.show(c == .keepBoth ? String(localized: "Kept both versions") : String(localized: "Version kept on all your devices"))
+            } catch { model.showError(error) }
+        }
+    }
+}
+
+/// Explains why a remote file can't be shared yet, with a Download button.
+struct BlockedShareSheet: View {
+    let detail: FavoriteDetail
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Share “\(detail.summary.title)”").font(.lpDisplay(.title3, weight: .bold)).lineLimit(2)
+            NoteBanner(icon: "arrow.down.circle.fill",
+                       text: Text("Download it first (\(Fmt.bytes(detail.summary.byteSize))) to share the full file."), tint: LP.tang)
+            Text("You choose the chat and press send in that app. LocalPocket never sends for you.")
+                .font(.footnote).foregroundStyle(LP.muted)
+            Spacer(minLength: 0)
+            Button { dismiss(); Task { await model.download(detail.id) } } label: {
+                Label(model.coordinator.networkAllowed ? "Download now" : "Download on Wi-Fi", systemImage: "arrow.down.circle.fill")
+            }
+            .buttonStyle(BigButtonStyle())
+            .accessibilityIdentifier("share.blocked.download")
+            Button("Not now") { dismiss() }.buttonStyle(BigButtonStyle(kind: .ghost))
+        }
+        .padding(20)
+        .presentationDetents([.height(340)])
+        .presentationCornerRadius(28)
+        .presentationBackground(LP.surface)
+    }
+}
+
+/// Edit title (and text for textual items).
+struct EditFavoriteSheet: View {
+    let detail: FavoriteDetail
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var bodyText = ""
+    @State private var notes = ""
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Title") { TextField("Title", text: $title) }
+                if detail.summary.kind.isTextual {
+                    Section(detail.summary.kind == .link ? "Link" : "Text") {
+                        TextEditor(text: $bodyText).frame(minHeight: 140)
+                            .font(detail.summary.kind == .code ? .body.monospaced() : .body)
+                    }
+                }
+                Section("Notes") { TextField("Optional", text: $notes, axis: .vertical) }
+            }
+            .scrollContentBackground(.hidden)
+            .background(LP.bg)
+            .navigationTitle("Edit")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.bold() }
+            }
+            .onAppear {
+                title = detail.summary.title
+                bodyText = detail.body ?? ""
+                notes = detail.notes
+            }
+        }
+    }
+
+    private func save() {
+        Task {
+            do {
+                try await model.core.update(id: detail.id, title: title == detail.summary.title ? nil : title,
+                                            body: detail.summary.kind.isTextual && bodyText != detail.body ? bodyText : nil,
+                                            notes: notes == detail.notes ? nil : notes)
+                dismiss()
+                model.show(String(localized: "Saved on all your devices"))
+            } catch { model.showError(error) }
+        }
+    }
+}
