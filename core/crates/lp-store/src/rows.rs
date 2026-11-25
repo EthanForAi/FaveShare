@@ -1,0 +1,294 @@
+//! Reading and writing record rows: CBOR blob plus denormalized query columns, search
+//! index rows, conflicts and the change log.
+
+use crate::util::{prefix_chars, sha256, DbExt};
+use crate::WriteCtx;
+use lp_model::bytes::{from_cbor, to_cbor};
+use lp_model::{
+    AssetHash, CollectionRecord, ConflictCopy, ConflictField, ConflictValue, CoreEvent, FavoriteRecord, Hlc, RecordId,
+    Result, VersionVector,
+};
+use rusqlite::{params, Connection, OptionalExtension};
+
+pub(crate) const KIND_FAVORITE: &str = "favorite";
+pub(crate) const KIND_COLLECTION: &str = "collection";
+
+pub(crate) fn load_favorite(conn: &Connection, id: &RecordId) -> Result<Option<FavoriteRecord>> {
+    let blob: Option<Vec<u8>> = conn
+        .prepare_cached("SELECT rec FROM favorite WHERE id = ?1")
+        .db()?
+        .query_row([&id.0[..]], |r| r.get(0))
+        .optional()
+        .db()?;
+    blob.map(|b| from_cbor(&b)).transpose()
+}
+
+pub(crate) fn load_collection(conn: &Connection, id: &RecordId) -> Result<Option<CollectionRecord>> {
+    let blob: Option<Vec<u8>> = conn
+        .prepare_cached("SELECT rec FROM collection WHERE id = ?1")
+        .db()?
+        .query_row([&id.0[..]], |r| r.get(0))
+        .optional()
+        .db()?;
+    blob.map(|b| from_cbor(&b)).transpose()
+}
+
+pub(crate) fn load_conflicts(conn: &Connection, id: &RecordId) -> Result<Vec<ConflictCopy>> {
+    let mut st = conn.prepare_cached("SELECT data FROM conflict WHERE favorite_id = ?1 ORDER BY idx").db()?;
+    let rows = st.query_map([&id.0[..]], |r| r.get::<_, Vec<u8>>(0)).db()?;
+    let mut out = Vec::new();
+    for b in rows {
+        out.push(from_cbor(&b.db()?)?);
+    }
+    Ok(out)
+}
+
+/// Newest field timestamp of a favorite.
+pub(crate) fn favorite_updated(rec: &FavoriteRecord) -> Hlc {
+    [
+        rec.created,
+        rec.title.hlc,
+        rec.body.hlc,
+        rec.asset.hlc,
+        rec.collection.hlc,
+        rec.pinned.hlc,
+        rec.notes.hlc,
+        rec.deleted.hlc,
+    ]
+    .into_iter()
+    .max()
+    .unwrap_or(rec.created)
+}
+
+/// Newest timestamp anywhere in a record (for advancing the local clock).
+pub(crate) fn collection_updated(rec: &CollectionRecord) -> Hlc {
+    [rec.name.hlc, rec.parent.hlc, rec.sort_key.hlc, rec.color.hlc, rec.deleted.hlc]
+        .into_iter()
+        .max()
+        .unwrap_or(Hlc::ZERO)
+}
+
+fn field_dot(rec: &FavoriteRecord, f: ConflictField) -> lp_model::Dot {
+    match f {
+        ConflictField::Title => rec.title.dot,
+        ConflictField::Body => rec.body.dot,
+        ConflictField::Asset => rec.asset.dot,
+    }
+}
+
+/// Drop conflicts that a newer write has superseded: the field's current dot is neither side
+/// and the record's version vector covers both sides.
+pub(crate) fn prune_conflicts(rec: &FavoriteRecord, conflicts: Vec<ConflictCopy>) -> Vec<ConflictCopy> {
+    conflicts
+        .into_iter()
+        .filter(|c| {
+            let cur = field_dot(rec, c.field);
+            let superseded = cur != c.a.dot && cur != c.b.dot && rec.vv.covers(&c.a.dot) && rec.vv.covers(&c.b.dot);
+            !superseded && !rec.purged
+        })
+        .collect()
+}
+
+fn conflict_hashes(c: &ConflictCopy) -> Vec<AssetHash> {
+    let mut v = Vec::new();
+    for side in [&c.a, &c.b] {
+        if let ConflictValue::Asset(Some(a)) = &side.value {
+            v.push(a.hash);
+            if let Some(t) = a.thumb {
+                v.push(t);
+            }
+        }
+    }
+    v
+}
+
+fn field_name(f: ConflictField) -> &'static str {
+    match f {
+        ConflictField::Title => "title",
+        ConflictField::Body => "body",
+        ConflictField::Asset => "asset",
+    }
+}
+
+pub(crate) fn append_change(conn: &Connection, kind: &str, id: &RecordId, hlc: Hlc) -> Result<u64> {
+    conn.prepare_cached("INSERT INTO change_log(kind, row_id, hlc) VALUES (?1, ?2, ?3)")
+        .db()?
+        .execute(params![kind, &id.0[..], hlc.0 as i64])
+        .db()?;
+    Ok(conn.last_insert_rowid() as u64)
+}
+
+/// Write a favorite row, its search rows and its conflicts. `seq` is its change-log entry.
+fn write_favorite_row(conn: &Connection, rec: &FavoriteRecord, conflicts: &[ConflictCopy], seq: u64) -> Result<()> {
+    let body = rec.body.value.as_deref().unwrap_or("");
+    let asset = rec.asset.value.as_ref();
+    let tags = rec.tags.tags();
+    let tags_joined = tags.join(" ");
+    let excerpt = if rec.kind.is_textual() { Some(prefix_chars(body, 200).to_string()) } else { None };
+    let dup_key: Option<Vec<u8>> = if rec.kind.is_textual() && !body.trim().is_empty() {
+        let norm = crate::util::normalize_text(body);
+        Some(sha256(format!("{}\n{}", rec.kind.as_str(), norm).as_bytes()).0.to_vec())
+    } else {
+        None
+    };
+    let vv = to_cbor(&rec.vv)?;
+    let blob = to_cbor(rec)?;
+    let deleted = rec.deleted.value.map(|h| h.0 as i64);
+    conn.prepare_cached(
+        "INSERT INTO favorite(id, kind, title, excerpt, filename, mime, info, byte_size, asset_hash, thumb_hash,
+            collection_id, pinned, deleted_hlc, purged, created_hlc, updated_hlc, origin_device, tags, has_conflict,
+            last_change_seq, dup_key, vv, rec)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)
+         ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, title=excluded.title, excerpt=excluded.excerpt,
+            filename=excluded.filename, mime=excluded.mime, info=excluded.info, byte_size=excluded.byte_size,
+            asset_hash=excluded.asset_hash, thumb_hash=excluded.thumb_hash, collection_id=excluded.collection_id,
+            pinned=excluded.pinned, deleted_hlc=excluded.deleted_hlc, purged=excluded.purged,
+            created_hlc=excluded.created_hlc, updated_hlc=excluded.updated_hlc, origin_device=excluded.origin_device,
+            tags=excluded.tags, has_conflict=excluded.has_conflict, last_change_seq=excluded.last_change_seq,
+            dup_key=excluded.dup_key, vv=excluded.vv, rec=excluded.rec",
+    )
+    .db()?
+    .execute(params![
+        &rec.id.0[..],
+        rec.kind.as_str(),
+        rec.title.value,
+        excerpt,
+        asset.map(|a| a.filename.clone()),
+        asset.map(|a| a.mime.clone()),
+        asset.and_then(|a| a.info.clone()),
+        asset.map(|a| a.size as i64),
+        asset.map(|a| a.hash.0.to_vec()),
+        asset.and_then(|a| a.thumb).map(|t| t.0.to_vec()),
+        rec.collection.value.map(|c| c.0.to_vec()),
+        rec.pinned.value as i64,
+        deleted,
+        rec.purged as i64,
+        rec.created.0 as i64,
+        favorite_updated(rec).0 as i64,
+        &rec.origin_device.0[..],
+        tags_joined,
+        (!conflicts.is_empty()) as i64,
+        seq as i64,
+        dup_key,
+        vv,
+        blob,
+    ])
+    .db()?;
+    let rid: i64 = conn
+        .prepare_cached("SELECT rid FROM favorite WHERE id = ?1")
+        .db()?
+        .query_row([&rec.id.0[..]], |r| r.get(0))
+        .db()?;
+
+    conn.prepare_cached("DELETE FROM favorite_fts WHERE rowid = ?1").db()?.execute([rid]).db()?;
+    if rec.purged {
+        conn.prepare_cached("DELETE FROM fav_short WHERE rid = ?1").db()?.execute([rid]).db()?;
+    } else {
+        let filename = asset.map(|a| a.filename.as_str()).unwrap_or("");
+        conn.prepare_cached(
+            "INSERT INTO favorite_fts(rowid, title, body, filename, tags, notes) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        )
+        .db()?
+        .execute(params![rid, rec.title.value, body, filename, tags_joined, rec.notes.value])
+        .db()?;
+        let short = format!("{}\n{}\n{}\n{}", rec.title.value, tags_joined, filename, prefix_chars(body, 200));
+        conn.prepare_cached("INSERT OR REPLACE INTO fav_short(rid, txt) VALUES (?1, ?2)")
+            .db()?
+            .execute(params![rid, short])
+            .db()?;
+    }
+
+    conn.prepare_cached("DELETE FROM conflict WHERE favorite_id = ?1").db()?.execute([&rec.id.0[..]]).db()?;
+    conn.prepare_cached("DELETE FROM conflict_ref WHERE favorite_id = ?1").db()?.execute([&rec.id.0[..]]).db()?;
+    for (i, c) in conflicts.iter().enumerate() {
+        conn.prepare_cached("INSERT INTO conflict(favorite_id, idx, field, data) VALUES (?1, ?2, ?3, ?4)")
+            .db()?
+            .execute(params![&rec.id.0[..], i as i64, field_name(c.field), to_cbor(c)?])
+            .db()?;
+        for h in conflict_hashes(c) {
+            conn.prepare_cached("INSERT INTO conflict_ref(favorite_id, hash) VALUES (?1, ?2)")
+                .db()?
+                .execute(params![&rec.id.0[..], &h.0[..]])
+                .db()?;
+        }
+    }
+    Ok(())
+}
+
+fn write_collection_row(conn: &Connection, rec: &CollectionRecord, seq: u64) -> Result<()> {
+    conn.prepare_cached(
+        "INSERT INTO collection(id, name, parent_id, color, sort_key, deleted, last_change_seq, vv, rec)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+         ON CONFLICT(id) DO UPDATE SET name=excluded.name, parent_id=excluded.parent_id, color=excluded.color,
+           sort_key=excluded.sort_key, deleted=excluded.deleted, last_change_seq=excluded.last_change_seq,
+           vv=excluded.vv, rec=excluded.rec",
+    )
+    .db()?
+    .execute(params![
+        &rec.id.0[..],
+        rec.name.value,
+        rec.parent.value.map(|p| p.0.to_vec()),
+        rec.color.value as i64,
+        rec.sort_key.value,
+        rec.deleted.value.is_some() as i64,
+        seq as i64,
+        to_cbor(&rec.vv)?,
+        to_cbor(rec)?,
+    ])
+    .db()?;
+    Ok(())
+}
+
+pub(crate) fn decode_vv(b: &[u8]) -> Result<VersionVector> {
+    from_cbor(b)
+}
+
+impl WriteCtx<'_> {
+    /// Persist a favorite after a local edit or a merge.
+    ///
+    /// `conflicts`: `Some` replaces the stored conflicts; `None` keeps them, minus any a newer
+    /// write has superseded. `old` is the previous state (for releasing unreferenced assets).
+    pub(crate) fn store_favorite(
+        &mut self,
+        rec: &FavoriteRecord,
+        conflicts: Option<Vec<ConflictCopy>>,
+        old: Option<&FavoriteRecord>,
+        hlc: Hlc,
+    ) -> Result<u64> {
+        let old_conflicts = load_conflicts(&self.tx, &rec.id)?;
+        let conflicts = match conflicts {
+            Some(c) => c,
+            None => prune_conflicts(rec, old_conflicts.clone()),
+        };
+        let conflicts = if rec.purged { Vec::new() } else { conflicts };
+        let seq = append_change(&self.tx, KIND_FAVORITE, &rec.id, hlc)?;
+        write_favorite_row(&self.tx, rec, &conflicts, seq)?;
+        // Assets the old state or old conflicts referenced but the new state may not.
+        let mut before: Vec<AssetHash> = old.map(|o| o.asset_hashes()).unwrap_or_default();
+        before.extend(old_conflicts.iter().flat_map(conflict_hashes));
+        let mut after = rec.asset_hashes();
+        after.extend(conflicts.iter().flat_map(conflict_hashes));
+        for h in before {
+            if !after.contains(&h) && !self.released.contains(&h) {
+                self.released.push(h);
+            }
+        }
+        self.event(CoreEvent::LibraryChanged);
+        Ok(seq)
+    }
+
+    pub(crate) fn store_collection(&mut self, rec: &CollectionRecord, hlc: Hlc) -> Result<u64> {
+        let seq = append_change(&self.tx, KIND_COLLECTION, &rec.id, hlc)?;
+        write_collection_row(&self.tx, rec, seq)?;
+        self.event(CoreEvent::LibraryChanged);
+        Ok(seq)
+    }
+
+    pub(crate) fn favorite(&self, id: &RecordId) -> Result<FavoriteRecord> {
+        load_favorite(&self.tx, id)?.ok_or_else(|| lp_model::CoreError::NotFound(format!("favorite {id}")))
+    }
+
+    pub(crate) fn collection(&self, id: &RecordId) -> Result<CollectionRecord> {
+        load_collection(&self.tx, id)?.ok_or_else(|| lp_model::CoreError::NotFound(format!("collection {id}")))
+    }
+}
