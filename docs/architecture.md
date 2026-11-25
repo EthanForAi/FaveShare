@@ -191,17 +191,22 @@ Rules: every FFI call is safe to call from any thread; long operations are `asyn
 
 ### 5.1 Files on disk
 
-| Path (inside the app's container) | Contents | Synced? |
+Data directory: Mac `~/Library/Application Support/LocalPocket` (sandboxed builds: inside the app's container); iPhone `<App Group>/LocalPocket`.
+
+| Path (inside the data directory) | Contents | Synced? |
 |---|---|---|
 | `db/library.sqlite` | Favorites, collections, tags, trash, conflicts, members, change log | Records sync; local columns do not |
 | `db/history.sqlite` | Clipboard history | **Never** |
-| `assets/ab/cd/<sha256>` | Favorite files, stored once | By hash, on request |
-| `thumbs/<sha256>.jpg` | Thumbnails (≤ 512 px, regenerable) | Yes, small |
+| `assets/ab/cd/<sha256>` | Favorite files and their thumbnails (≤ 512 px), each stored once by hash, without a name | By hash, on request (thumbnails are small and always fetched) |
 | `history-cache/` | Temporary copies of pathless images (500 MB cap, 7 days) | Never |
-| `partial/<sha256>.part` + `.json` | In-progress downloads | No |
+| `partial/<sha256>.part` | In-progress downloads (the file length is the resume offset) | No |
+| `import-tmp/` | Files being hashed before they move into `assets/` (cleared at startup) | No |
+| `named/<favoriteId>/<original name>` | Hard links to assets under their original names, for QuickLook, drag-out and the share sheet (cleared at startup and by maintenance) | No |
 | Keychain | Device private keys, group secret, password-derived key | No |
 
-On iPhone the container is the **App Group** container so the Share Extension can write into `inbox/`. Files use Data Protection class "until first unlock" so sync can finish in the background. On the Mac, disk encryption is FileVault's job; private keys are in the Keychain either way.
+Thumbnails are ordinary content-addressed assets rather than a separate `thumbs/` folder: only the importing device creates one, so on a phone without the file the thumbnail cannot be regenerated and must sync like content (see §14). Nothing in the data directory is meant to be browsed in Finder or Files; users get files out through the app.
+
+On iPhone the data directory is inside the **App Group** container so the Share Extension can write into `inbox/` (at the container root, beside `LocalPocket/`). Files use Data Protection class "until first unlock" so sync can finish in the background. On the Mac, disk encryption is FileVault's job; private keys are in the Keychain either way.
 
 ### 5.2 Identifiers and clocks
 
