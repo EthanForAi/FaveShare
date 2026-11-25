@@ -43,11 +43,13 @@ struct HistoryScreen: View {
                 list
             }
             .frame(minWidth: 360, maxWidth: .infinity)
-            Divider()
-            HistoryInfoPanel()
-                .frame(width: 300)
-                .frame(maxHeight: .infinity)
-                .background(LP.surface2)
+            if HistoryInfoPanel.previewClip(env.history) != nil {
+                Divider()
+                HistoryInfoPanel()
+                    .frame(width: 300)
+                    .frame(maxHeight: .infinity)
+                    .background(LP.surface2)
+            }
         }
         .confirmationDialog(Text("Clear History?"), isPresented: $h.confirmClear, titleVisibility: .visible) {
             Button("Clear History", role: .destructive) { Task { await h.clear() } }
@@ -258,8 +260,8 @@ struct HistoryPreviewCard: View {
 struct HistoryInfoPanel: View {
     @Environment(AppEnvironment.self) private var env
 
-    private var selectedClip: HistoryClip? {
-        let h = env.history
+    /// The selected clip when it has a preview (image, video, PDF…); the panel shows only then.
+    static func previewClip(_ h: HistoryModel) -> HistoryClip? {
         guard h.selection.count == 1, let id = h.selection.first,
               let clip = h.clips.first(where: { $0.id == id }), HistoryThumbnails.applies(to: clip) else { return nil }
         return clip
@@ -268,33 +270,9 @@ struct HistoryInfoPanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                if let clip = selectedClip { HistoryPreviewCard(clip: clip) }
-                Card(title: "How History works") {
-                    Text("Everything you copy lands here for \(retention). Big files are kept as a pointer, so a 1.3 GB video costs 0 bytes.")
-                        .font(.system(size: 13)).foregroundStyle(LP.muted)
-                }
-                Card(title: "Starring keeps it") {
-                    Text("A star makes a full copy in Favorites. It stays even if you delete the original, and it travels to your other devices.")
-                        .font(.system(size: 13)).foregroundStyle(LP.muted)
-                }
-                if !BuildFlavor.fullFileAccess {
-                    Card(title: "Files from Finder") {
-                        Text("This App Store version keeps only the names of files you copy in Finder. To save one, drag it into LocalPocket or star it and pick the file.")
-                            .font(.system(size: 13)).foregroundStyle(LP.muted)
-                    }
-                }
-                Card(title: "Private by design") {
-                    Text("Passwords that password managers mark as private are skipped. You can also pause History or exclude apps in Settings.")
-                        .font(.system(size: 13)).foregroundStyle(LP.muted)
-                    Button("Open History settings") { env.library.sidebar = .settings }.buttonStyle(.textPill)
-                }
+                if let clip = Self.previewClip(env.history) { HistoryPreviewCard(clip: clip) }
             }
             .padding(16)
         }
-    }
-
-    private var retention: String {
-        let d = env.settings.settings.historyRetentionDays
-        return d == 0 ? String(localized: "as long as you like") : String(localized: "\(d) days")
     }
 }
