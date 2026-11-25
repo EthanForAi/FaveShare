@@ -3,7 +3,7 @@ import LocalPocketKit
 import LocalPocketUI
 import LocalPocketInbox
 
-/// Settings: clipboard on open, auto-download threshold, storage, Recently Deleted, language, developer tools.
+/// Settings: language, clipboard on open, auto-download threshold, storage, Recently Deleted, developer tools.
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var report: StorageReport?
@@ -17,6 +17,7 @@ struct SettingsView: View {
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 }
+                LanguageSection()
                 Section {
                     Toggle(isOn: Binding(get: { model.settings.checkClipboardOnOpen }, set: { v in model.updateSettings { $0.checkClipboardOnOpen = v } })) {
                         Label("Check clipboard when opening", systemImage: "doc.on.clipboard")
@@ -63,11 +64,6 @@ struct SettingsView: View {
                     NavigationLink { TrashView() } label: { Label("Recently Deleted", systemImage: "trash") }
                 }
 
-                Section {
-                    Button { openAppSettings() } label: { Label("Language", systemImage: "globe") }
-                } header: { Text("Language") } footer: {
-                    Text("LocalPocket follows your iPhone's language: English, 简体中文 or 繁體中文. To pick another, open Settings > LocalPocket > Language.")
-                }
 
                 Section("About") {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
@@ -84,6 +80,29 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .toolbar(.hidden, for: .navigationBar)
             .task(id: model.libraryVersion) { report = try? await model.core.storageReport() }
+        }
+    }
+}
+
+/// Language: follow the iPhone, or pick English / 简体中文 / 繁體中文 for LocalPocket only. Saved
+/// as the app's `AppleLanguages` (the key iOS Settings › LocalPocket › Language writes). iOS
+/// apps can't relaunch themselves, so the change applies the next time LocalPocket opens.
+struct LanguageSection: View {
+    @State private var choice = AppLanguage.current()
+
+    var body: some View {
+        Section {
+            Picker(selection: $choice) {
+                ForEach(AppLanguage.allCases) { lang in Text(verbatim: lang.nativeName).tag(lang) }
+            } label: {
+                Label("Language", systemImage: "globe")
+            }
+            .onChange(of: choice) { _, new in new.apply() }
+            .accessibilityIdentifier("settings.language")
+        } header: { Text("Language") } footer: {
+            if choice != AppLanguage.atLaunch {
+                Text("Close and reopen LocalPocket to switch language").foregroundStyle(LP.tang)
+            }
         }
     }
 }

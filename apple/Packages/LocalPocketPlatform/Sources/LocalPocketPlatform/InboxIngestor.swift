@@ -84,7 +84,7 @@ public actor InboxIngestor {
             }
             guard let manifest = try? InboxManifest.decode(data) else {
                 try? fm.removeItem(at: dir)
-                report.failures.append(Failure(folder: dir.lastPathComponent, error: CoreError.invalid("Unreadable shared item."), kept: false))
+                report.failures.append(Failure(folder: dir.lastPathComponent, error: CoreError.invalid(CoreText.l("Unreadable shared item.")), kept: false))
                 continue
             }
             items.append((dir, manifest))

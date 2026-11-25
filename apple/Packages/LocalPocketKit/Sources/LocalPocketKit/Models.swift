@@ -438,21 +438,22 @@ public enum CoreError: Error, Equatable, Sendable, LocalizedError {
     case invalid(String)
     case other(String)
 
-    /// User-facing wording (PRD §14). Apps may localize these keys.
+    /// User-facing wording (PRD §14), localized through the app's String Catalog (`CoreText`).
     public var errorDescription: String? {
         switch self {
-        case .noSpace(let n): return "Not enough free space. Free up \(ByteCountFormatter.string(fromByteCount: n, countStyle: .file)) and try again."
-        case .sourceMissing: return "The original file is missing, so it can't be saved. Find the file and copy it again."
-        case .notFound: return "This item no longer exists."
-        case .corrupt: return "The file didn't pass its integrity check. It will be downloaded again."
+        case .noSpace(let n):
+            return CoreText.f("Not enough free space. Free up %@ and try again.", ByteCountFormatter.string(fromByteCount: n, countStyle: .file))
+        case .sourceMissing: return CoreText.l("The original file is missing, so it can't be saved. Find the file and copy it again.")
+        case .notFound: return CoreText.l("This item no longer exists.")
+        case .corrupt: return CoreText.l("The file didn't pass its integrity check. It will be downloaded again.")
         case .wrongPassword(let left):
-            if let left { return "That password didn't work. \(left) tries left before a short wait." }
-            return "That password didn't work."
-        case .tooManyAttempts(let s): return "Too many tries. Wait \(max(1, s / 60)) minutes, then try again."
-        case .versionMismatch: return "Update LocalPocket on all your devices to keep syncing."
-        case .notMember: return "This device isn't in your sync group."
-        case .noGroup: return "Set up your sync group first."
-        case .networkNotAllowed: return "Sync waits for Wi-Fi. Nothing uses mobile data."
+            if let left { return CoreText.f("That password didn't work. %lld tries left before a short wait.", Int64(left)) }
+            return CoreText.l("That password didn't work.")
+        case .tooManyAttempts(let s): return CoreText.f("Too many tries. Wait %lld minutes, then try again.", Int64(max(1, s / 60)))
+        case .versionMismatch: return CoreText.l("Update LocalPocket on all your devices to keep syncing.")
+        case .notMember: return CoreText.l("This device isn't in your sync group.")
+        case .noGroup: return CoreText.l("Set up your sync group first.")
+        case .networkNotAllowed: return CoreText.l("Sync waits for Wi-Fi. Nothing uses mobile data.")
         case .invalid(let m): return m
         case .other(let m): return m
         }

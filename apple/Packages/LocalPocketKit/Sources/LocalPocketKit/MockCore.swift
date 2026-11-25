@@ -139,19 +139,20 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     public func favorite(id: String) async throws -> FavoriteDetail {
         guard let f = lock.withLock({ favs[id] }) else { throw CoreError.notFound }
         let other = peer
+        let here: DeliveryCode = f.s.localState == .remote ? .downloadsWhenOpened : .savedHere
         var deliveries = [DeviceDelivery(deviceId: deviceId, deviceName: deviceName, deviceKind: deviceKind, isThisDevice: true,
-                                         status: f.s.localState == .remote ? "Downloads when opened" : "Saved here", ok: true)]
+                                         status: CoreText.delivery(here), ok: true, code: here)]
         if hasGroup, let other {
-            let status: String
+            let code: DeliveryCode
             switch f.s.delivery {
-            case .synced: status = "Up to date"
-            case .sending: status = "Sending…"
-            case .waiting: status = "Waiting for Wi-Fi"
-            case .conflict: status = "Has a different version"
-            case .onlyHere: status = "Not paired"
+            case .synced: code = .upToDate
+            case .sending: code = .sending
+            case .waiting: code = .waitingForWiFi
+            case .conflict: code = .differentVersion
+            case .onlyHere: code = .notPaired
             }
             deliveries.append(DeviceDelivery(deviceId: other.deviceId, deviceName: other.deviceName, deviceKind: other.deviceKind,
-                                             isThisDevice: false, status: status, ok: f.s.delivery == .synced))
+                                             isThisDevice: false, status: CoreText.delivery(code), ok: f.s.delivery == .synced, code: code))
         }
         let url = f.s.localState == .local && !f.s.kind.isTextual ? fileFor(f) : nil
         return FavoriteDetail(summary: f.s, body: f.body, notes: f.notes, tags: f.tags, filename: f.filename, mime: f.mime, info: f.info,
@@ -180,7 +181,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
 
     public func createText(title: String?, body: String, kind: FavoriteKind, collectionId: String?) async throws -> String {
         let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw CoreError.invalid(kind == .link ? "Add a link first." : "Write something first.") }
+        guard !trimmed.isEmpty else { throw CoreError.invalid(kind == .link ? CoreText.l("Add a link first.") : CoreText.l("Write something first.")) }
         let t = (title?.isEmpty == false ? title! : Self.defaultTitle(trimmed))
         return add(Fav(s: summary(kind: kind, title: t, subtitle: oneLine(trimmed), coll: collectionId), body: trimmed, origin: deviceName))
     }
@@ -206,11 +207,11 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         let name = url.lastPathComponent
         let kind = Self.kind(forExtension: url.pathExtension)
         let dup = lock.withLock { favs.values.first { $0.filename == name && $0.s.byteSize == size } }
-        var s = summary(kind: kind, title: title ?? name, subtitle: "\(kind.rawValue.capitalized) · \(Self.bytes(size))", coll: collectionId)
+        var s = summary(kind: kind, title: title ?? name, subtitle: "\(CoreText.kindWord(kind)) · \(Self.bytes(size))", coll: collectionId)
         s.byteSize = size
         s.localState = .local
         let id = add(Fav(s: s, filename: name, mime: nil, origin: deviceName))
-        let dupName = dup.flatMap { d in lock.withLock { d.s.collectionId.flatMap { colls[$0]?.name } ?? "Unsorted" } }
+        let dupName = dup.flatMap { d in lock.withLock { d.s.collectionId.flatMap { colls[$0]?.name } ?? CoreText.unsorted } }
         return SaveResult(favoriteId: id, alreadyIn: dupName)
     }
 
@@ -282,7 +283,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         }
         apply(self)
         if choice == .keepBoth, let f = lock.withLock({ favs[favoriteId] }) {
-            _ = try await createText(title: f.s.title + " (\(c.b.deviceName) version)", body: c.b.text, kind: f.s.kind, collectionId: f.s.collectionId)
+            _ = try await createText(title: f.s.title + " " + CoreText.f("(%@ version)", c.b.deviceName), body: c.b.text, kind: f.s.kind, collectionId: f.s.collectionId)
         }
         emit(.libraryChanged)
         replicate([favoriteId], apply)
@@ -370,15 +371,15 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         let (kind, text, size, stored): (FavoriteKind, String, Int64?, String)
         var isNameOnly = false
         switch clip.content {
-        case .text(let t): (kind, text, size, stored) = (.text, t, Int64(t.utf8.count), "Text · \(t.count) characters")
-        case .link(let t): (kind, text, size, stored) = (.link, t, Int64(t.utf8.count), "Text · \(t.utf8.count) bytes")
-        case .code(let t): (kind, text, size, stored) = (.code, t, Int64(t.utf8.count), "Text · \(t.count) characters")
-        case .imageData(let d, _): (kind, text, size, stored) = (.image, "Image", Int64(d.count), "Temporary copy · \(Self.bytes(Int64(d.count))) · cleared after 7 days")
+        case .text(let t): (kind, text, size, stored) = (.text, t, Int64(t.utf8.count), CoreText.storedTextCharacters(t.count))
+        case .link(let t): (kind, text, size, stored) = (.link, t, Int64(t.utf8.count), CoreText.storedTextBytes(Int64(t.utf8.count)))
+        case .code(let t): (kind, text, size, stored) = (.code, t, Int64(t.utf8.count), CoreText.storedTextCharacters(t.count))
+        case .imageData(let d, _): (kind, text, size, stored) = (.image, CoreText.kindWord(.image), Int64(d.count), CoreText.storedCachedCopy(Self.bytes(Int64(d.count))))
         case .file(let url, _, let nameOnly):
             isNameOnly = nameOnly
             let s = ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber)?.int64Value
             (kind, text, size, stored) = (Self.kind(forExtension: url.pathExtension), url.lastPathComponent, s,
-                                          nameOnly ? "File name only · drag it in to save" : "Reference only · 0 bytes copied")
+                                          nameOnly ? CoreText.storedNameOnly : CoreText.storedReference)
         }
         if let first = lock.withLock({ clips.first }), first.text == text {
             lock.withLock { clips[0].copiedAt = Date() }
@@ -399,7 +400,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         if c.kind.isTextual {
             id = try await createText(title: nil, body: c.text, kind: c.kind, collectionId: nil)
         } else {
-            var s = summary(kind: c.kind, title: c.text, subtitle: "\(c.kind.rawValue.capitalized) · \(Self.bytes(c.byteSize ?? 0))", coll: nil)
+            var s = summary(kind: c.kind, title: c.text, subtitle: "\(CoreText.kindWord(c.kind)) · \(Self.bytes(c.byteSize ?? 0))", coll: nil)
             s.byteSize = c.byteSize
             s.localState = .local
             id = add(Fav(s: s, filename: c.text, origin: deviceName))
@@ -407,7 +408,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         lock.withLock { if let i = clips.firstIndex(where: { $0.id == clipId }) { clips[i].favorited = true } }
         emit(.historyChanged)
         let dup = lock.withLock { favs.values.first { $0.s.id != id && $0.s.title == c.text } }
-        return SaveResult(favoriteId: id, alreadyIn: dup.map { d in lock.withLock { d.s.collectionId.flatMap { colls[$0]?.name } ?? "Unsorted" } })
+        return SaveResult(favoriteId: id, alreadyIn: dup.map { d in lock.withLock { d.s.collectionId.flatMap { colls[$0]?.name } ?? CoreText.unsorted } })
     }
 
     public func setClipPinned(id: String, pinned: Bool) async throws {
@@ -427,17 +428,18 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
 
     public func groupState() async throws -> GroupState {
         var members = [DeviceInfo(id: deviceId, name: deviceName, kind: deviceKind, isThisDevice: true, online: true,
-                                  status: "This device", favoriteCount: lock.withLock { favs.count })]
+                                  status: CoreText.thisDevice, favoriteCount: lock.withLock { favs.count }, statusCode: .thisDevice)]
         if linked, let p = peer {
             let online = canSend
             members.append(DeviceInfo(id: p.deviceId, name: p.deviceName, kind: p.deviceKind, isThisDevice: false, online: online,
-                                      status: online ? "Nearby · up to date" : "Off Wi-Fi · catches up when it is back", favoriteCount: nil))
+                                      status: CoreText.member(online ? .upToDate : .waitingForNetwork, online: online), favoriteCount: nil,
+                                      statusCode: online ? .upToDate : .waitingForNetwork))
         }
         return GroupState(hasGroup: hasGroup && !removed, members: members, passwordChangeRecommended: pwNudge, removedFromGroup: removed)
     }
 
     public func createGroup(password: String) async throws {
-        guard password.count >= 10 else { throw CoreError.invalid("Use at least 10 characters.") }
+        guard password.count >= 10 else { throw CoreError.invalid(CoreText.l("Use at least 10 characters.")) }
         self.password = password
         hasGroup = true
         emit(.membersChanged)
@@ -474,7 +476,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     }
 
     public func changePassword(_ newPassword: String) async throws {
-        guard newPassword.count >= 10 else { throw CoreError.invalid("Use at least 10 characters.") }
+        guard newPassword.count >= 10 else { throw CoreError.invalid(CoreText.l("Use at least 10 characters.")) }
         password = newPassword
         pwNudge = false
         emit(.membersChanged)
@@ -571,8 +573,8 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         let intro = "Northwind Studio designs and builds custom furniture for offices and homes. We handle measuring, production and installation, usually within 3–4 weeks."
         f(1, .text, "Company intro, short", oneLine(intro), sales, body: intro, pinned: true, tags: ["intro"], ageDays: 13)
         f(2, .file, "Price list 2026 Q4.pdf", "PDF · 6 pages · 2.4 MB", sales, size: 2_400_000, file: "Price list 2026 Q4.pdf", info: "6 pages", pinned: true, tags: ["pricing"], ageDays: 22)
-        f(3, .video, "Product demo.mp4", "Video · 2:14 · 486 MB", sales, size: 486_000_000, file: "Product demo.mp4", info: "2:14", tags: ["demo"], ageDays: 0.1)
-        f(4, .image, "Winter promo banner.png", "Image · 2400×1200 · 3.1 MB", images, size: 3_100_000, file: "Winter promo banner.png", info: "2400×1200", tags: ["promo"], origin: "iPhone", ageDays: 5)
+        f(3, .video, "Product demo.mp4", "\(CoreText.kindWord(.video)) · 2:14 · 486 MB", sales, size: 486_000_000, file: "Product demo.mp4", info: "2:14", tags: ["demo"], ageDays: 0.1)
+        f(4, .image, "Winter promo banner.png", "\(CoreText.kindWord(.image)) · 2400×1200 · 3.1 MB", images, size: 3_100_000, file: "Winter promo banner.png", info: "2400×1200", tags: ["promo"], origin: "iPhone", ageDays: 5)
         let a = "Orders ship within 2 business days. You will get a tracking link by email."
         let b = "Orders ship within 1–2 business days, and express delivery is available."
         f(5, .text, "Reply: shipping times", a, replies, body: a, tags: ["support"], ageDays: 28)
@@ -588,16 +590,16 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         if !isPhone {
             let now = Date()
             clips = [
-                HistoryClip(id: Self.newId(), kind: .link, text: "https://docs.northwind.example/onboarding", sourceApp: "Safari", copiedAt: now.addingTimeInterval(-120), byteSize: 41, storedAs: "Text · 41 bytes", pinned: false, sourceMissing: false, favorited: false),
-                HistoryClip(id: Self.newId(), kind: .text, text: "Thanks for reaching out! Our team will get back to you within one business day.", sourceApp: "Mail", copiedAt: now.addingTimeInterval(-360), byteSize: 79, storedAs: "Text · 79 characters", pinned: false, sourceMissing: false, favorited: false),
-                HistoryClip(id: Self.newId(), kind: .image, text: "Screenshot 10.42.png", sourceApp: "Screenshot", copiedAt: now.addingTimeInterval(-840), byteSize: 1_200_000, storedAs: "Temporary copy · 1.2 MB · cleared after 7 days", pinned: false, sourceMissing: false, favorited: false),
-                HistoryClip(id: Self.newId(), kind: .video, text: "Showroom walkthrough.mov", sourceApp: "Finder", copiedAt: now.addingTimeInterval(-3600), byteSize: 1_300_000_000, storedAs: "Reference only · 0 bytes copied", pinned: false, sourceMissing: false, favorited: false),
-                HistoryClip(id: Self.newId(), kind: .code, text: "npm run build", sourceApp: "Terminal", copiedAt: now.addingTimeInterval(-7200), byteSize: 13, storedAs: "Text · 13 characters", pinned: false, sourceMissing: false, favorited: false),
-                HistoryClip(id: Self.newId(), kind: .file, text: "Meeting notes.pdf", sourceApp: "Finder", copiedAt: now.addingTimeInterval(-90000), byteSize: nil, storedAs: "Reference — source missing", pinned: false, sourceMissing: true, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .link, text: "https://docs.northwind.example/onboarding", sourceApp: "Safari", copiedAt: now.addingTimeInterval(-120), byteSize: 41, storedAs: CoreText.storedTextBytes(41), pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .text, text: "Thanks for reaching out! Our team will get back to you within one business day.", sourceApp: "Mail", copiedAt: now.addingTimeInterval(-360), byteSize: 79, storedAs: CoreText.storedTextCharacters(79), pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .image, text: "Screenshot 10.42.png", sourceApp: "Screenshot", copiedAt: now.addingTimeInterval(-840), byteSize: 1_200_000, storedAs: CoreText.storedCachedCopy(Self.bytes(1_200_000)), pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .video, text: "Showroom walkthrough.mov", sourceApp: "Finder", copiedAt: now.addingTimeInterval(-3600), byteSize: 1_300_000_000, storedAs: CoreText.storedReference, pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .code, text: "npm run build", sourceApp: "Terminal", copiedAt: now.addingTimeInterval(-7200), byteSize: 13, storedAs: CoreText.storedTextCharacters(13), pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .file, text: "Meeting notes.pdf", sourceApp: "Finder", copiedAt: now.addingTimeInterval(-90000), byteSize: nil, storedAs: CoreText.storedReferenceMissing, pinned: false, sourceMissing: true, favorited: false),
             ]
         } else {
             clips = [
-                HistoryClip(id: Self.newId(), kind: .text, text: "Can you send me the price list?", sourceApp: nil, copiedAt: Date().addingTimeInterval(-180), byteSize: 31, storedAs: "Text · 31 characters", pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .text, text: "Can you send me the price list?", sourceApp: nil, copiedAt: Date().addingTimeInterval(-180), byteSize: 31, storedAs: CoreText.storedTextCharacters(31), pinned: false, sourceMissing: false, favorited: false),
             ]
         }
     }

@@ -68,7 +68,7 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         do {
             try fm.createDirectory(at: dataDirectory, withIntermediateDirectories: true)
         } catch {
-            throw CoreError.other("Can't create the data folder: \(error.localizedDescription)")
+            throw CoreError.other(CoreText.f("Can't create the data folder: %@", error.localizedDescription))
         }
         #if os(iOS)
         // Sync must be able to finish in the background after the first unlock (architecture §5.1).
@@ -132,9 +132,9 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
     }
 
     public func createText(title: String?, body: String, kind: FavoriteKind, collectionId: String?) async throws -> String {
-        guard kind.isTextual else { throw CoreError.invalid("Only text, links and code can be typed in.") }
+        guard kind.isTextual else { throw CoreError.invalid(CoreText.l("Only text, links and code can be typed in.")) }
         guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw CoreError.invalid(kind == .link ? "Add a link first." : "Write something first.")
+            throw CoreError.invalid(kind == .link ? CoreText.l("Add a link first.") : CoreText.l("Write something first."))
         }
         return try await ffi { try await node.createText(kind: Map.ffiKind(kind), title: title, body: body, collectionId: collectionId) }
     }
@@ -302,7 +302,7 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         }
         if !members.contains(where: \.isThisDevice) {
             members.insert(DeviceInfo(id: deviceId, name: g.thisName, kind: deviceKind, isThisDevice: true, online: true,
-                                      status: "This device", favoriteCount: all, statusCode: .thisDevice), at: 0)
+                                      status: CoreText.thisDevice, favoriteCount: all, statusCode: .thisDevice), at: 0)
         }
         return GroupState(hasGroup: g.inGroup && !g.removed, members: members,
                           passwordChangeRecommended: g.passwordChangeRecommended, removedFromGroup: g.removed, shortCode: g.shortCode)
@@ -319,7 +319,7 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         } catch let e as FfiError {
             switch e {
             case .Io, .Closed, .Timeout:
-                throw CoreError.other("Couldn't reach that device. Make sure it is on the same Wi-Fi and LocalPocket is open on it.")
+                throw CoreError.other(CoreText.l("Couldn't reach that device. Make sure it is on the same Wi-Fi and LocalPocket is open on it."))
             default: throw CoreError(e)
             }
         }

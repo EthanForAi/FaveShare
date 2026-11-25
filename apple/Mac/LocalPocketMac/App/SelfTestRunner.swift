@@ -327,7 +327,7 @@ final class SelfTestRunner {
             check("App Store: name-only clip can't be copied again", content == .unavailable, "\(String(describing: content))")
             info("row subtitle: \(HistoryModel.subtitle(c))")
         } else if let c = fileClip, let fileURL {
-            check("stored as a reference", c.storedAs == "Reference only · 0 bytes copied" && !c.nameOnly && Fmt.storedAs(c) == "Reference only · 0 bytes copied",
+            check("stored as a reference", c.storedAs == "Reference only · 0 bytes copied" && !c.nameOnly && HistoryModel.subtitle(c).hasSuffix(CoreText.storedReference),
                   "\(c.storedAs) nameOnly=\(c.nameOnly)")
             info("row subtitle: \(HistoryModel.subtitle(c))")
             // The bookmark follows a rename.
@@ -483,7 +483,8 @@ final class SelfTestRunner {
         let target = endpoint ?? PeerEndpoint(host: "127.0.0.1", port: UInt16(port), name: "127.0.0.1", kind: .mac, shortCode: nil, groupTag: nil)
         info("joining \(target.host):\(target.port)")
         let wrong = await env.devices.join(target, password: "definitely-not-the-password")
-        check("join: wrong password is refused with tries left", wrong?.contains("tries left") == true, wrong ?? "nil")
+        // Language-independent: the wording comes from the catalog (e.g. "4 tries left", "还能再试 4 次").
+        check("join: wrong password is refused with tries left", wrong?.contains("tries left") == true || wrong?.contains(where: \.isNumber) == true, wrong ?? "nil")
         let err = await env.devices.join(target, password: password)
         check("join: right password joins", err == nil, err ?? "")
         let g = try? await core.groupState()

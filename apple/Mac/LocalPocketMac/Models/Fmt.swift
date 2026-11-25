@@ -87,18 +87,6 @@ enum Fmt {
         }
     }
 
-    /// Localized "stored as" text of a History clip. The core returns English wording; the known
-    /// forms are mapped here (contract request: a machine-readable storage kind on `HistoryClip`).
-    static func storedAs(_ clip: HistoryClip) -> String {
-        if clip.nameOnly { return String(localized: "File name only · drag it in to save") }
-        let s = clip.storedAs
-        if s.hasPrefix("Reference only") { return String(localized: "Reference only · 0 bytes copied") }
-        if s.hasPrefix("Reference —") { return String(localized: "Reference · source missing") }
-        if s.hasPrefix("Temporary copy expired") { return String(localized: "Temporary copy expired") }
-        if s.hasPrefix("Temporary copy"), let size = clip.byteSize { return String(localized: "Temporary copy · \(bytes(size))") }
-        return s
-    }
-
     /// "Size" row of the detail panel.
     static func size(of detail: FavoriteDetail) -> String {
         if let b = detail.summary.byteSize { return bytes(b) }

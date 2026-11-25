@@ -160,7 +160,8 @@ final class HistoryModel {
         if clip.sourceMissing { return String(localized: "Original file is missing") }
         var parts = [Fmt.relative(clip.copiedAt, now: now)]
         if let app = clip.sourceApp, !app.isEmpty { parts.append(app) }
-        if !clip.kind.isTextual { parts.append(Fmt.storedAs(clip)) }
+        // `storedAs` arrives localized from the core (CoreText, app catalog).
+        if !clip.kind.isTextual { parts.append(clip.storedAs) }
         return parts.joined(separator: " · ")
     }
 }

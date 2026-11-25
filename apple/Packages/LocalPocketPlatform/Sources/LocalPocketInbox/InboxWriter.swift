@@ -83,7 +83,8 @@ public struct InboxWriter: Sendable {
             let stem = String((s as NSString).deletingPathExtension.prefix(190))
             s = ext.isEmpty ? stem : stem + "." + ext
         }
-        return s.isEmpty ? "Shared file" : s
+        // Fallback name, translated by the host app's (Share Extension's) String Catalog.
+        return s.isEmpty ? NSLocalizedString("Shared file", bundle: .main, comment: "Name for a shared file without a name") : s
     }
 }
 

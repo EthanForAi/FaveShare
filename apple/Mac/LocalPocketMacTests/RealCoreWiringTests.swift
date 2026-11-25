@@ -122,7 +122,7 @@ final class WiringUtilityTests: XCTestCase {
                                storedAs: "File name only · drag it in to save", pinned: false, sourceMissing: false, favorited: false, nameOnly: true)
         h.fullFileAccess = true
         XCTAssertTrue(h.needsFilePick(clip))
-        XCTAssertEqual(Fmt.storedAs(clip), "File name only · drag it in to save")
+        XCTAssertTrue(HistoryModel.subtitle(clip).hasSuffix("File name only · drag it in to save"))
     }
 
     func testFileSecretStoreRoundTrip() throws {

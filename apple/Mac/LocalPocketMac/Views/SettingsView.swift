@@ -12,6 +12,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             if embedded { ScreenHeader(title: String(localized: "Settings"), count: nil) { EmptyView() } }
             Form {
+                LanguageSection()
                 historySection
                 Section("Quick panel") {
                     HotKeyRow()
@@ -80,6 +81,30 @@ struct SettingsView: View {
             }
         } header: {
             Text("Clipboard History")
+        }
+    }
+}
+
+/// Language: follow macOS, or pick English / 简体中文 / 繁體中文 for LocalPocket only. Saved as
+/// the app's `AppleLanguages` (the same key System Settings' per-app language writes); macOS
+/// loads it at launch, so the change needs a restart.
+private struct LanguageSection: View {
+    @State private var choice = AppLanguage.current()
+
+    var body: some View {
+        Section("Language") {
+            Picker("Language", selection: $choice) {
+                ForEach(AppLanguage.allCases) { lang in Text(verbatim: lang.nativeName).tag(lang) }
+            }
+            .onChange(of: choice) { _, new in new.apply() }
+            if choice != AppLanguage.atLaunch {
+                HStack {
+                    Text("Restart LocalPocket to switch language").foregroundStyle(LP.tang)
+                    Spacer()
+                    Button("Restart now") { AppDelegate.relaunch() }
+                        .buttonStyle(.borderedProminent)
+                }
+            }
         }
     }
 }

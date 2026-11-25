@@ -3,8 +3,10 @@ import LocalPocketKit
 import LocalPocketCoreFFI
 
 // Conversions between the generated FFI records (`Ffi*`) and LocalPocketKit's models.
-// The core returns codes; the English wording here mirrors MockCore and the prototype. Apps that
-// localize use the machine-readable fields (`DeliveryCode`, kinds, sizes) instead.
+// The core returns codes; the wording here mirrors MockCore and the prototype and goes through
+// `CoreText` (NSLocalizedString in the app's main bundle), so it arrives already localized in the
+// apps and stays plain English in `swift test`. The machine-readable fields (`DeliveryCode`,
+// `MemberStatusCode`, kinds, sizes) are still there for apps that word things themselves.
 
 enum Map {
     // MARK: Basics
@@ -100,11 +102,11 @@ enum Map {
         if k.isTextual { return oneLine(s.excerpt ?? "") }
         var parts: [String] = []
         switch k {
-        case .image: parts.append("Image")
-        case .video: parts.append("Video")
+        case .image: parts.append(CoreText.kindWord(.image))
+        case .video: parts.append(CoreText.kindWord(.video))
         default:
             let ext = (s.filename as NSString?)?.pathExtension ?? ""
-            parts.append(ext.isEmpty ? "File" : ext.uppercased())
+            parts.append(ext.isEmpty ? CoreText.kindWord(.file) : ext.uppercased())
         }
         if let info = s.info, !info.isEmpty { parts.append(info) }
         if let size = s.byteSize { parts.append(bytes(size)) }
@@ -120,19 +122,20 @@ enum Map {
 
     /// Code and wording of one "Where it lives" line.
     static func deliveryLine(_ status: FfiDeviceStatus, isThisDevice: Bool, conflict: Bool) -> (DeliveryCode, String, Bool) {
-        if conflict && !isThisDevice { return (.differentVersion, "Has a different version", false) }
+        func line(_ code: DeliveryCode, _ ok: Bool) -> (DeliveryCode, String, Bool) { (code, CoreText.delivery(code), ok) }
+        if conflict && !isThisDevice { return line(.differentVersion, false) }
         switch status {
-        case .savedHere: return (.savedHere, "Saved here", true)
-        case .downloadsWhenOpened: return (.downloadsWhenOpened, "Downloads when opened", true)
+        case .savedHere: return line(.savedHere, true)
+        case .downloadsWhenOpened: return line(.downloadsWhenOpened, true)
         case .downloading(let have, let total):
             let pct = total > 0 ? Int(Double(have) / Double(total) * 100) : 0
-            return (.downloading, "Downloading… \(pct)%", false)
-        case .upToDate: return (.upToDate, "Up to date", true)
-        case .sending: return (.sending, "Sending…", false)
-        case .waitingForNetwork: return (.waitingForWiFi, "Waiting for Wi-Fi", false)
-        case .paused: return (.paused, "Sync paused", false)
-        case .offline: return (.offline, "Offline · catches up when it is back", false)
-        case .updateRequired: return (.updateRequired, "Needs a LocalPocket update", false)
+            return (.downloading, CoreText.delivery(.downloading, percent: pct), false)
+        case .upToDate: return line(.upToDate, true)
+        case .sending: return line(.sending, false)
+        case .waitingForNetwork: return line(.waitingForWiFi, false)
+        case .paused: return line(.paused, false)
+        case .offline: return line(.offline, false)
+        case .updateRequired: return line(.updateRequired, false)
         }
     }
 
@@ -158,7 +161,7 @@ enum Map {
     }
 
     static func save(_ r: FfiSaveResult) -> SaveResult {
-        SaveResult(favoriteId: r.favoriteId, alreadyIn: r.alreadyIn.map { $0.collectionName ?? "Unsorted" })
+        SaveResult(favoriteId: r.favoriteId, alreadyIn: r.alreadyIn.map { $0.collectionName ?? CoreText.unsorted })
     }
 
     static func trash(_ t: FfiTrashItem) -> TrashItem {
@@ -174,18 +177,18 @@ enum Map {
     static func storedAs(_ c: FfiHistoryClip) -> String {
         switch c.storedAs {
         case .text(let n):
-            return c.kind == .link ? "Text · \(n) bytes" : "Text · \(c.text.count) characters"
+            return c.kind == .link ? CoreText.storedTextBytes(Int64(clamping: n)) : CoreText.storedTextCharacters(c.text.count)
         case .reference:
-            return c.sourceMissing ? "Reference — source missing" : "Reference only · 0 bytes copied"
-        case .nameOnly: return "File name only · drag it in to save"
-        case .cachedCopy(let n): return "Temporary copy · \(bytes(n)) · cleared after 7 days"
-        case .expired: return "Temporary copy expired"
+            return c.sourceMissing ? CoreText.storedReferenceMissing : CoreText.storedReference
+        case .nameOnly: return CoreText.storedNameOnly
+        case .cachedCopy(let n): return CoreText.storedCachedCopy(bytes(n))
+        case .expired: return CoreText.storedExpired
         }
     }
 
     static func clip(_ c: FfiHistoryClip) -> HistoryClip {
         let k = kind(c.kind)
-        let text = c.text.isEmpty && !k.isTextual ? (k == .image ? "Image" : "File") : c.text
+        let text = c.text.isEmpty && !k.isTextual ? (k == .image ? CoreText.kindWord(.image) : CoreText.kindWord(.file)) : c.text
         var nameOnly = false
         if case .nameOnly = c.storedAs { nameOnly = true }
         return HistoryClip(id: c.id, kind: k, text: text, sourceApp: c.sourceApp, copiedAt: date(c.copiedMs),
@@ -210,17 +213,13 @@ enum Map {
     // MARK: Group and sync
 
     static func memberStatus(_ m: FfiMember) -> String {
-        if m.isThisDevice { return "This device" }
-        switch m.status {
-        case .upToDate: return m.online ? "Nearby · up to date" : "Up to date"
-        case .sending: return m.pendingChanges > 0 ? "Nearby · sending \(m.pendingChanges) changes" : "Nearby · sending…"
-        case .waitingForNetwork: return "Off Wi-Fi · catches up when it is back"
-        case .paused: return "Sync paused"
-        case .offline: return "Not nearby · catches up when it is back"
-        case .updateRequired: return "Needs a LocalPocket update"
-        case .downloading: return "Receiving…"
-        case .savedHere, .downloadsWhenOpened: return m.online ? "Nearby" : "Not nearby"
+        if !m.isThisDevice {
+            switch m.status {
+            case .savedHere, .downloadsWhenOpened: return m.online ? CoreText.l("Nearby") : CoreText.l("Not nearby")
+            default: break
+            }
         }
+        return CoreText.member(memberStatusCode(m), online: m.online, pendingChanges: Int(clamping: m.pendingChanges))
     }
 
     static func memberStatusCode(_ m: FfiMember) -> MemberStatusCode {
@@ -327,8 +326,8 @@ extension CoreError {
         case .NotMember: self = .notMember
         case .NoGroup: self = .noGroup
         case .NetworkNotAllowed: self = .networkNotAllowed
-        case .Closed: self = .other("The connection closed. Try again.")
-        case .Timeout: self = .other("The other device didn't answer in time. Try again.")
+        case .Closed: self = .other(CoreText.l("The connection closed. Try again."))
+        case .Timeout: self = .other(CoreText.l("The other device didn't answer in time. Try again."))
         case .Invalid(let detail): self = .invalid(CoreError.friendly(detail))
         case .Io(let d), .Db(let d), .Protocol(let d), .Crypto(let d), .Internal(let d): self = .other(d)
         }
@@ -337,11 +336,11 @@ extension CoreError {
     /// Wording for the `Invalid` details the core produces for user input.
     static func friendly(_ detail: String) -> String {
         let d = detail.lowercased()
-        if d.contains("password must have at least") { return "Use at least 10 characters." }
-        if d.contains("empty favorite") { return "Write something first." }
-        if d.contains("already in a group") { return "This device is already in a sync group." }
-        if d.contains("empty collection name") { return "Give the collection a name." }
-        if d.contains("empty device name") { return "Give this device a name." }
+        if d.contains("password must have at least") { return CoreText.l("Use at least 10 characters.") }
+        if d.contains("empty favorite") { return CoreText.l("Write something first.") }
+        if d.contains("already in a group") { return CoreText.l("This device is already in a sync group.") }
+        if d.contains("empty collection name") { return CoreText.l("Give the collection a name.") }
+        if d.contains("empty device name") { return CoreText.l("Give this device a name.") }
         return detail
     }
 }

@@ -112,7 +112,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "打開時下載"
+            "value": "開啟時下載"
           }
         }
       }
@@ -161,7 +161,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket 無法打開你的資料庫"
+            "value": "LocalPocket 無法開啟你的資料庫"
           }
         }
       }
@@ -479,13 +479,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "**只在这台 iPhone 上。**点星标即可保留并同步。"
+            "value": "**只在这台 iPhone 上**。点星标即可保留并同步。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "**只在這台 iPhone 上。**點星標即可保留並同步。"
+            "value": "**只在這台 iPhone 上**。點星標即可保留並同步。"
           }
         }
       }
@@ -523,12 +523,27 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 不在附近。在它上面打開 LocalPocket 即可補同步。"
+            "value": "%@ 不在附近。在它上面開啟 LocalPocket 即可補同步。"
           }
         }
       }
     },
-    "%@ on %@": {},
+    "%@ on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，在 %2$@ 上"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，在 %2$@ 上"
+          }
+        }
+      }
+    },
     "%@ removed from your sync group": {
       "localizations": {
         "zh-Hans": {
@@ -540,7 +555,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已將 %@ 移出同步組"
+            "value": "已將 %@ 移出同步群組"
           }
         }
       }
@@ -556,12 +571,14 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@，保存在你的 %@ 上。"
+            "value": "%@，儲存在你的 %@ 上。"
           }
         }
       }
     },
-    "%lld": {},
+    "%lld": {
+      "shouldTranslate": false
+    },
     "%lld days left": {
       "localizations": {
         "zh-Hans": {
@@ -605,7 +622,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已以原畫質保存 %lld 項"
+            "value": "已以原畫質儲存 %lld 項"
           }
         }
       }
@@ -640,7 +657,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "有設備已被移除。請更改密碼，防止它重新加入。"
+            "value": "有裝置已被移除。請更改密碼，防止它重新加入。"
           }
         }
       }
@@ -672,7 +689,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加設備"
+            "value": "新增裝置"
           }
         }
       }
@@ -688,7 +705,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加連結"
+            "value": "新增連結"
           }
         }
       }
@@ -704,12 +721,27 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請先添加連結。"
+            "value": "請先新增連結。"
           }
         }
       }
     },
-    "Add a note on the Mac": {},
+    "Add a note on the Mac": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Mac 上添加笔记"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Mac 上新增筆記"
+          }
+        }
+      }
+    },
     "Add to Favorites": {
       "localizations": {
         "zh-Hans": {
@@ -721,7 +753,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加到收藏"
+            "value": "加入收藏"
           }
         }
       }
@@ -737,7 +769,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加於"
+            "value": "新增於"
           }
         }
       }
@@ -753,7 +785,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "地址"
+            "value": "位址"
           }
         }
       }
@@ -817,7 +849,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存在「%@」中，這裡也添加了一份。"
+            "value": "已儲存在「%@」中，這裡也加入了一份。"
           }
         }
       }
@@ -838,7 +870,22 @@
         }
       }
     },
-    "App Group": {},
+    "App Group": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 群组"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 群組"
+          }
+        }
+      }
+    },
     "Back on Wi-Fi": {
       "localizations": {
         "zh-Hans": {
@@ -866,12 +913,14 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "更大的檔案先顯示預覽，打開或開啟「離線保留」時才下載。只通過 Wi-Fi 下載。"
+            "value": "更大的檔案先顯示預覽，點開或開啟「離線保留」時才下載。只透過 Wi-Fi 下載。"
           }
         }
       }
     },
-    "Bonjour": {},
+    "Bonjour": {
+      "shouldTranslate": false
+    },
     "Both versions are safe. Choose the one to keep.": {
       "localizations": {
         "zh-Hans": {
@@ -947,7 +996,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "打開時檢查剪貼簿"
+            "value": "開啟時檢查剪貼簿"
           }
         }
       }
@@ -979,7 +1028,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請檢查地址和端口。"
+            "value": "請檢查位址和連接埠。"
           }
         }
       }
@@ -1187,7 +1236,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已複製，可在任意 App 中粘貼。"
+            "value": "已複製，可在任意 App 中貼上。"
           }
         }
       }
@@ -1219,7 +1268,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在其他 App 中複製內容，然後回來或點「粘貼」。"
+            "value": "在其他 App 中複製內容，然後回來或點「貼上」。"
           }
         }
       }
@@ -1235,7 +1284,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無法連接 Mac。請確認兩台設備在同一 Wi-Fi 下。"
+            "value": "無法連接 Mac。請確認兩台裝置在同一 Wi-Fi 下。"
           }
         }
       }
@@ -1251,7 +1300,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無法保存，請重試。"
+            "value": "無法儲存，請重試。"
           }
         }
       }
@@ -1267,7 +1316,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "創建同步組"
+            "value": "建立同步群組"
           }
         }
       }
@@ -1283,7 +1332,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "創建你的同步組"
+            "value": "建立你的同步群組"
           }
         }
       }
@@ -1304,7 +1353,6 @@
         }
       }
     },
-    "Debug builds only. The simulated Mac is a second in-memory core.": {},
     "Delete": {
       "localizations": {
         "zh-Hans": {
@@ -1380,7 +1428,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在所有設備上刪除"
+            "value": "在所有裝置上刪除"
           }
         }
       }
@@ -1396,7 +1444,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在兩台設備上刪除"
+            "value": "在兩台裝置上刪除"
           }
         }
       }
@@ -1412,7 +1460,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已在兩台設備上刪除"
+            "value": "已在兩台裝置上刪除"
           }
         }
       }
@@ -1449,7 +1497,22 @@
         }
       }
     },
-    "Developer": {},
+    "Developer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开发者"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開發者"
+          }
+        }
+      }
+    },
     "Devices": {
       "localizations": {
         "zh-Hans": {
@@ -1461,7 +1524,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "設備"
+            "value": "裝置"
           }
         }
       }
@@ -1685,7 +1748,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "兩台設備上都做了修改"
+            "value": "兩台裝置上都做了修改"
           }
         }
       }
@@ -1701,7 +1764,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "設備之間加密傳輸"
+            "value": "裝置之間加密傳輸"
           }
         }
       }
@@ -1717,7 +1780,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "輸入 Mac 的地址"
+            "value": "輸入 Mac 的位址"
           }
         }
       }
@@ -1733,7 +1796,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "輸入你的組密碼"
+            "value": "輸入你的群組密碼"
           }
         }
       }
@@ -1749,7 +1812,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在那裡輸入你的組密碼："
+            "value": "在那裡輸入你的群組密碼："
           }
         }
       }
@@ -1861,7 +1924,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "超過 %lld MB 的檔案在打開時才下載，手機更省空間。"
+            "value": "超過 %lld MB 的檔案在開啟時才下載，手機更省空間。"
           }
         }
       }
@@ -1893,7 +1956,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "查找我的 Mac"
+            "value": "尋找我的 Mac"
           }
         }
       }
@@ -1909,7 +1972,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在查找你的 Mac"
+            "value": "正在尋找你的 Mac"
           }
         }
       }
@@ -1973,7 +2036,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "組密碼"
+            "value": "群組密碼"
           }
         }
       }
@@ -2037,12 +2100,14 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "歷史緩存"
+            "value": "歷史快取"
           }
         }
       }
     },
-    "https://": {},
+    "https://": {
+      "shouldTranslate": false
+    },
     "Image %@": {
       "localizations": {
         "zh-Hans": {
@@ -2118,12 +2183,27 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的同步組"
+            "value": "你的同步群組"
           }
         }
       }
     },
-    "Ingest Share inbox now": {},
+    "Ingest Share inbox now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即导入分享收件箱"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即匯入分享收件匣"
+          }
+        }
+      }
+    },
     "Install LocalPocket on the other device.": {
       "localizations": {
         "zh-Hans": {
@@ -2135,7 +2215,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在另一台設備上安裝 LocalPocket。"
+            "value": "在另一台裝置上安裝 LocalPocket。"
           }
         }
       }
@@ -2151,7 +2231,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone 會詢問一次是否允許 LocalPocket 查找網路中的設備，請選擇「允許」。不會有任何內容上傳到網際網路。"
+            "value": "iPhone 會詢問一次是否允許 LocalPocket 尋找網路中的裝置，請選擇「允許」。不會有任何內容上傳到網際網路。"
           }
         }
       }
@@ -2167,7 +2247,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone 只在你允許時才讓 App 讀取剪貼簿。點「粘貼」添加最近複製的內容。"
+            "value": "iPhone 只在你允許時才讓 App 讀取剪貼簿。點「貼上」加入最近複製的內容。"
           }
         }
       }
@@ -2231,7 +2311,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請連接 Wi-Fi 來查找你的 Mac。LocalPocket 絕不通過行動數據同步。"
+            "value": "請連接 Wi-Fi 來尋找你的 Mac。LocalPocket 絕不透過行動數據同步。"
           }
         }
       }
@@ -2359,7 +2439,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "常用內容，分合集保存"
+            "value": "常用內容，分合集儲存"
           }
         }
       }
@@ -2487,7 +2567,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket 的「本地網路」權限已關閉，因此找不到你的 Mac。請在「設定」中打開。"
+            "value": "LocalPocket 的「區域網路」權限已關閉，因此找不到你的 Mac。請在「設定」中開啟。"
           }
         }
       }
@@ -2503,23 +2583,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket 的「本地網路」權限已關閉。請在「設定」中打開以查找你的 Mac。"
-          }
-        }
-      }
-    },
-    "LocalPocket follows your iPhone's language: English, 简体中文 or 繁體中文. To pick another, open Settings > LocalPocket > Language.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LocalPocket 跟随 iPhone 的语言：English、简体中文或繁體中文。如需更改，请打开“设置”> LocalPocket >“语言”。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "LocalPocket 跟隨 iPhone 的語言：English、簡體中文或繁體中文。如需更改，請打開「設定」> LocalPocket >「語言」。"
+            "value": "LocalPocket 的「區域網路」權限已關閉。請在「設定」中開啟以尋找你的 Mac。"
           }
         }
       }
@@ -2535,7 +2599,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每次打開時 LocalPocket 會讀取一次最近複製的內容，因此 iPhone 可能會詢問是否允許粘貼。「歷史」中的「粘貼」按鈕不會詢問。"
+            "value": "每次開啟時 LocalPocket 會讀取一次最近複製的內容，因此 iPhone 可能會詢問是否允許貼上。「歷史」中的「貼上」按鈕不會詢問。"
           }
         }
       }
@@ -2551,7 +2615,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在這個 Wi-Fi 中查找…"
+            "value": "正在這個 Wi-Fi 中尋找…"
           }
         }
       }
@@ -2588,8 +2652,38 @@
         }
       }
     },
-    "Mac on Wi-Fi": {},
-    "Mac removes this iPhone": {},
+    "Mac on Wi-Fi": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 已连接 Wi-Fi"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 已連上 Wi-Fi"
+          }
+        }
+      }
+    },
+    "Mac removes this iPhone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 移除这台 iPhone"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac 移除這台 iPhone"
+          }
+        }
+      }
+    },
     "More": {
       "localizations": {
         "zh-Hans": {
@@ -2665,7 +2759,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "新的組密碼"
+            "value": "新的群組密碼"
           }
         }
       }
@@ -2713,7 +2807,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "無需帳號，不上雲。你的收藏只在你自己的設備之間、通過你的 Wi-Fi 加密傳輸。"
+            "value": "無需帳號，不上雲。你的收藏只在你自己的裝置之間、透過你的 Wi-Fi 加密傳輸。"
           }
         }
       }
@@ -2734,7 +2828,22 @@
         }
       }
     },
-    "No Mac is linked. Simulate one to try sync, downloads and conflicts on this iPhone.": {},
+    "No Mac is linked. Simulate one to try sync, downloads and conflicts on this iPhone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未关联 Mac。模拟一台，即可在这台 iPhone 上试用同步、下载和冲突处理。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未連結 Mac。模擬一台，即可在這台 iPhone 上試用同步、下載和衝突處理。"
+          }
+        }
+      }
+    },
     "No matches": {
       "localizations": {
         "zh-Hans": {
@@ -2762,7 +2871,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "還沒有其他設備。添加你的 Mac 開始同步。"
+            "value": "還沒有其他裝置。新增你的 Mac 開始同步。"
           }
         }
       }
@@ -2842,12 +2951,27 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "沒有顯示？輸入 Mac 的地址"
+            "value": "沒有顯示？輸入 Mac 的位址"
           }
         }
       }
     },
-    "Note from the Mac %lld": {},
+    "Note from the Mac %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 Mac 的笔记 %lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "來自 Mac 的筆記 %lld"
+          }
+        }
+      }
+    },
     "Notes": {
       "localizations": {
         "zh-Hans": {
@@ -2923,7 +3047,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "現在在 Mac 上打開 LocalPocket，用同一個密碼加入。"
+            "value": "現在在 Mac 上開啟 LocalPocket，用同一個密碼加入。"
           }
         }
       }
@@ -2971,7 +3095,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Mac 上打開 LocalPocket >「設備」。地址類似 192.168.1.20:47600。"
+            "value": "在 Mac 上開啟 LocalPocket >「裝置」。位址類似 192.168.1.20:47600。"
           }
         }
       }
@@ -2987,7 +3111,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "只限這個 Wi-Fi 中的設備"
+            "value": "只限這個 Wi-Fi 中的裝置"
           }
         }
       }
@@ -3003,7 +3127,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "打開"
+            "value": "開啟"
           }
         }
       }
@@ -3019,7 +3143,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在同一 Wi-Fi 下打開它，選擇加入。"
+            "value": "在同一 Wi-Fi 下開啟它，選擇加入。"
           }
         }
       }
@@ -3035,7 +3159,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "打開 LocalPocket"
+            "value": "開啟 LocalPocket"
           }
         }
       }
@@ -3051,7 +3175,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 Mac 上打開 LocalPocket，並保持在同一 Wi-Fi 下。"
+            "value": "在 Mac 上開啟 LocalPocket，並保持在同一 Wi-Fi 下。"
           }
         }
       }
@@ -3067,7 +3191,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "打開詳情"
+            "value": "開啟詳細資訊"
           }
         }
       }
@@ -3115,7 +3239,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "原始檔案已丟失"
+            "value": "原始檔案已遺失"
           }
         }
       }
@@ -3131,7 +3255,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已在所有設備上更改密碼"
+            "value": "已在所有裝置上更改密碼"
           }
         }
       }
@@ -3163,7 +3287,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "從剪貼簿粘貼"
+            "value": "從剪貼簿貼上"
           }
         }
       }
@@ -3179,7 +3303,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已粘貼到收藏"
+            "value": "已貼到收藏"
           }
         }
       }
@@ -3227,7 +3351,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "照片已以原畫質保存"
+            "value": "照片已以原畫質儲存"
           }
         }
       }
@@ -3243,7 +3367,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定一個密碼，每台設備上只需輸入一次。它不會離開你的設備。"
+            "value": "設定一個密碼，每台裝置上只需輸入一次。它不會離開你的裝置。"
           }
         }
       }
@@ -3323,7 +3447,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已在所有設備上置頂"
+            "value": "已在所有裝置上置頂"
           }
         }
       }
@@ -3355,7 +3479,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "端口"
+            "value": "連接埠"
           }
         }
       }
@@ -3451,7 +3575,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "移出同步組"
+            "value": "移出同步群組"
           }
         }
       }
@@ -3483,7 +3607,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已在所有設備上恢復"
+            "value": "已在所有裝置上恢復"
           }
         }
       }
@@ -3499,7 +3623,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存"
+            "value": "儲存"
           }
         }
       }
@@ -3515,7 +3639,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存常用的文字、照片和檔案，通過你自己的 Wi-Fi 同步。無需帳號，不上雲。"
+            "value": "儲存常用的文字、照片和檔案，透過你自己的 Wi-Fi 同步。無需帳號，不上雲。"
           }
         }
       }
@@ -3531,7 +3655,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存到"
+            "value": "儲存到"
           }
         }
       }
@@ -3547,7 +3671,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存到收藏"
+            "value": "儲存到收藏"
           }
         }
       }
@@ -3563,7 +3687,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存 %lld 個分享項目"
+            "value": "已儲存 %lld 個分享項目"
           }
         }
       }
@@ -3579,7 +3703,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已從分享保存"
+            "value": "已從分享儲存"
           }
         }
       }
@@ -3595,7 +3719,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已在所有設備上保存"
+            "value": "已在所有裝置上儲存"
           }
         }
       }
@@ -3611,7 +3735,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存到收藏"
+            "value": "已儲存到收藏"
           }
         }
       }
@@ -3627,7 +3751,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存。「%@」中也有。"
+            "value": "已儲存。「%@」中也有。"
           }
         }
       }
@@ -3643,7 +3767,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存。%@ 在附近時會同步過去。"
+            "value": "已儲存。%@ 在附近時會同步過去。"
           }
         }
       }
@@ -3659,7 +3783,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存。連上 Wi-Fi 後會同步到你的 %@。"
+            "value": "已儲存。連上 Wi-Fi 後會同步到你的 %@。"
           }
         }
       }
@@ -3675,7 +3799,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存，正在發送到你的 %@。"
+            "value": "已儲存，正在傳送到你的 %@。"
           }
         }
       }
@@ -3691,7 +3815,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在以原畫質保存 %lld 項…"
+            "value": "正在以原畫質儲存 %lld 項…"
           }
         }
       }
@@ -3707,7 +3831,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在以原畫質保存…"
+            "value": "正在以原畫質儲存…"
           }
         }
       }
@@ -3803,7 +3927,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "兩下點擊即可分享到微信、WhatsApp、郵件"
+            "value": "點兩下即可分享到微信、WhatsApp、郵件"
           }
         }
       }
@@ -3824,7 +3948,22 @@
         }
       }
     },
-    "Show onboarding": {},
+    "Show onboarding": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示引导"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "顯示導覽"
+          }
+        }
+      }
+    },
     "Show password": {
       "localizations": {
         "zh-Hans": {
@@ -3857,8 +3996,38 @@
         }
       }
     },
-    "Simulated Mac unlinked": {},
-    "Simulated MacBook linked": {},
+    "Simulated Mac unlinked": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消关联模拟的 Mac"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消連結模擬的 Mac"
+          }
+        }
+      }
+    },
+    "Simulated MacBook linked": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关联模拟的 MacBook"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已連結模擬的 MacBook"
+          }
+        }
+      }
+    },
     "Something went wrong. Try again.": {
       "localizations": {
         "zh-Hans": {
@@ -3871,22 +4040,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "出了點問題，請重試。"
-          }
-        }
-      }
-    },
-    "Star it first to keep the full file.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "先点星标才能保留完整文件。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "先點星標才能保留完整檔案。"
           }
         }
       }
@@ -3918,7 +4071,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "存儲空間"
+            "value": "儲存空間"
           }
         }
       }
@@ -3966,7 +4119,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "同步正在等待 Wi-Fi。已保存的內容仍可離線使用。"
+            "value": "同步正在等待 Wi-Fi。已儲存的內容仍可離線使用。"
           }
         }
       }
@@ -3998,7 +4151,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "同步只在你自己的網路中進行。這台 iPhone 只通過 Wi-Fi 同步，絕不使用行動數據。"
+            "value": "同步只在你自己的網路中進行。這台 iPhone 只透過 Wi-Fi 同步，絕不使用行動數據。"
           }
         }
       }
@@ -4030,7 +4183,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "同步會立即停止。該設備上已有的收藏會保留，無法從這裡刪除。接下來請更改組密碼，防止它重新加入。"
+            "value": "同步會立即停止。該裝置上已有的收藏會保留，無法從這裡刪除。接下來請更改群組密碼，防止它重新加入。"
           }
         }
       }
@@ -4078,7 +4231,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "設備之間直接加密同步"
+            "value": "裝置之間直接加密同步"
           }
         }
       }
@@ -4094,7 +4247,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "點黃色按鈕添加一個。"
+            "value": "點黃色按鈕新增一個。"
           }
         }
       }
@@ -4110,7 +4263,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "文本"
+            "value": "文字"
           }
         }
       }
@@ -4126,7 +4279,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "先同步文字和預覽，大檔案在打開時下載。"
+            "value": "先同步文字和預覽，大檔案在開啟時下載。"
           }
         }
       }
@@ -4190,7 +4343,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "密碼只用於加入，不會離開你的設備。"
+            "value": "密碼只用於加入，不會離開你的裝置。"
           }
         }
       }
@@ -4206,7 +4359,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這台 iPhone 沒有保存密碼。請在創建同步組的設備上查看。"
+            "value": "這台 iPhone 沒有儲存密碼。請在建立同步群組的裝置上查看。"
           }
         }
       }
@@ -4222,7 +4375,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此操作無法撤銷。"
+            "value": "此動作無法復原。"
           }
         }
       }
@@ -4275,7 +4428,22 @@
         }
       }
     },
-    "This iPhone on Wi-Fi": {},
+    "This iPhone on Wi-Fi": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 已连接 Wi-Fi"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台 iPhone 已連上 Wi-Fi"
+          }
+        }
+      }
+    },
     "This iPhone was removed": {
       "localizations": {
         "zh-Hans": {
@@ -4303,7 +4471,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這是我的第一台設備"
+            "value": "這是我的第一台裝置"
           }
         }
       }
@@ -4335,7 +4503,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新加入需要同步組當前的密碼。"
+            "value": "重新加入需要同步群組當前的密碼。"
           }
         }
       }
@@ -4415,7 +4583,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "撤銷"
+            "value": "復原"
           }
         }
       }
@@ -4559,7 +4727,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "至少使用 10 個字符"
+            "value": "至少使用 10 個字元"
           }
         }
       }
@@ -4591,7 +4759,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已在所有設備上採用此版本"
+            "value": "已在所有裝置上採用此版本"
           }
         }
       }
@@ -4703,7 +4871,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以在 Mac 的「設備」中查看。"
+            "value": "可以在 Mac 的「裝置」中查看。"
           }
         }
       }
@@ -4719,7 +4887,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你在目標 App 中選擇聊天並點發送。LocalPocket 不會替你發送。"
+            "value": "你在目標 App 中選擇聊天並點傳送。LocalPocket 不會替你傳送。"
           }
         }
       }
@@ -4783,7 +4951,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "同步組已就緒"
+            "value": "同步群組已就緒"
           }
         }
       }
@@ -4799,7 +4967,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的 Mac 已停止與它同步。已保存在這裡的收藏會繼續保留。"
+            "value": "你的 Mac 已停止與它同步。已儲存在這裡的收藏會繼續保留。"
           }
         }
       }
@@ -4928,6 +5096,646 @@
           "stringUnit": {
             "state": "translated",
             "value": "在附近"
+          }
+        }
+      }
+    },
+    "This device": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台设备"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台裝置"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Not nearby": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不在附近"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不在附近"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Text · %lld characters": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字 · %lld 个字符"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字 · %lld 個字元"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Text · %lld bytes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字 · %lld 字节"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字 · %lld 位元組"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Reference only · 0 bytes copied": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅引用 · 未复制任何内容"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅參照 · 未複製任何內容"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Reference — source missing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引用 · 原文件已丢失"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "參照 · 原始檔案已遺失"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "File name only · drag it in to save": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅文件名 · 拖进来即可保存"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅檔案名稱 · 拖進來即可儲存"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Temporary copy · %@ · cleared after 7 days": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "临时副本 · %@ · 7 天后清除"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫存副本 · %@ · 7 天後清除"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Temporary copy expired": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "临时副本已过期"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暫存副本已過期"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Not enough free space. Free up %@ and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用空间不足。请腾出 %@ 后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用空間不足。請騰出 %@ 後再試一次。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "The original file is missing, so it can't be saved. Find the file and copy it again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文件已丢失，无法保存。请找到该文件并重新复制。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原始檔案已遺失，無法儲存。請找到該檔案並重新複製。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "This item no longer exists.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此项目已不存在。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此項目已不存在。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "The file didn't pass its integrity check. It will be downloaded again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件未通过完整性检查，将重新下载。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔案未通過完整性檢查，將重新下載。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "That password didn't work. %lld tries left before a short wait.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码不对。还能再试 %lld 次，之后需要稍等一会儿。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密碼不對。還能再試 %lld 次，之後需要稍候片刻。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "That password didn't work.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码不对。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密碼不對。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Too many tries. Wait %lld minutes, then try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尝试次数过多。请等待 %lld 分钟后重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "嘗試次數過多。請等待 %lld 分鐘後再試一次。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Update LocalPocket on all your devices to keep syncing.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在你的所有设备上更新 LocalPocket，以继续同步。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請在你的所有裝置上更新 LocalPocket，以繼續同步。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "This device isn't in your sync group.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台设备不在你的同步组中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台裝置不在你的同步群組中。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Set up your sync group first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先设置你的同步组。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請先設定你的同步群組。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Sync waits for Wi-Fi. Nothing uses mobile data.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步会等待 Wi-Fi，不会使用蜂窝数据。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步會等待 Wi-Fi，不會使用行動數據。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Can't create the data folder: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法创建数据文件夹：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法建立資料夾：%@"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Only text, links and code can be typed in.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只能输入文字、链接和代码。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只能輸入文字、連結和程式碼。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Couldn't reach that device. Make sure it is on the same Wi-Fi and LocalPocket is open on it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接那台设备。请确认它在同一 Wi-Fi 下，并且已打开 LocalPocket。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法連線到那台裝置。請確認它在同一個 Wi-Fi 下，而且已開啟 LocalPocket。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "The connection closed. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接已断开，请重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連線已中斷，請再試一次。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "The other device didn't answer in time. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对方设备没有及时响应，请重试。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "對方裝置沒有及時回應，請再試一次。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Use at least 10 characters.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至少使用 10 个字符。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "至少使用 10 個字元。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "This device is already in a sync group.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台设备已在一个同步组中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台裝置已在一個同步群組中。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Give the collection a name.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请为收藏夹命名。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請為收藏夾命名。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Give this device a name.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请为这台设备命名。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請為這台裝置命名。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Unreadable shared item.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取分享的项目。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取分享的項目。"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "(%@ version)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（%@ 的版本）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "（%@ 的版本）"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Follow system": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随系统"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟隨系統"
+          }
+        }
+      },
+      "extractionState": "manual"
+    },
+    "Close and reopen LocalPocket to switch language": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭并重新打开 LocalPocket 以切换语言"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉並重新開啟 LocalPocket 以切換語言"
+          }
+        }
+      }
+    },
+    "Debug builds only. The simulated Mac is a second in-memory core; launch with -LPMock YES to use it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅限调试版本。模拟的 Mac 是第二个内存中的核心；使用 -LPMock YES 启动即可使用。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅限除錯版本。模擬的 Mac 是第二個記憶體中的核心；使用 -LPMock YES 啟動即可使用。"
+          }
+        }
+      }
+    },
+    "Core": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核心"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核心"
+          }
+        }
+      }
+    },
+    "Library": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资料库"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "資料庫"
+          }
+        }
+      }
+    },
+    "Listening on port": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "监听端口"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "監聽埠"
+          }
+        }
+      }
+    },
+    "This iPhone's code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPhone 的代码"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台 iPhone 的代碼"
           }
         }
       }

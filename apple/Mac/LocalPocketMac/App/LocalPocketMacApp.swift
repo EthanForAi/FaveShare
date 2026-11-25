@@ -54,13 +54,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard !AppRuntime.isTesting else { return }
         let env = MainActor.assumeIsolated { AppEnvironment.shared }
         MainActor.assumeIsolated { env.stopDiscovery() }
-        guard let rust = env.core as? RustCore else { return }
-        let done = DispatchSemaphore(value: 0)
-        Task.detached {
-            await rust.shutdown()
-            done.signal()
+        if let rust = env.core as? RustCore {
+            let done = DispatchSemaphore(value: 0)
+            Task.detached {
+                await rust.shutdown()
+                done.signal()
+            }
+            _ = done.wait(timeout: .now() + 2)
         }
-        _ = done.wait(timeout: .now() + 2)
+        // Started only after the core closed its library and sessions, so the new instance never
+        // opens the data folder while this one still has it.
+        if Self.relaunchRequested { Self.launchNewInstance() }
+    }
+
+    /// Set by `relaunch()`; read on the way out.
+    nonisolated(unsafe) private static var relaunchRequested = false
+
+    /// Quits through the normal path (discovery stopped, core shut down cleanly) and starts a new
+    /// instance of this same app bundle, e.g. after a language change.
+    @MainActor static func relaunch() {
+        relaunchRequested = true
+        NSApp.terminate(nil)
+    }
+
+    private static func launchNewInstance() {
+        let config = NSWorkspace.OpenConfiguration()
+        config.createsNewApplicationInstance = true
+        config.activates = true
+        // Keep launch options such as -LPDataDir, but not a language override (the new choice
+        // must win) nor one-shot debug runs.
+        var args: [String] = []
+        var it = CommandLine.arguments.dropFirst().makeIterator()
+        while let a = it.next() {
+            if ["-AppleLanguages", "-AppleLocale", "-LPSnapshotDir", "-LPSelfTest"].contains(a) { _ = it.next(); continue }
+            args.append(a)
+        }
+        config.arguments = args
+        let done = DispatchSemaphore(value: 0)
+        NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, _ in done.signal() }
+        _ = done.wait(timeout: .now() + 5)
     }
 
     /// Closing the window keeps LocalPocket running in the menu bar (sync and History keep working).

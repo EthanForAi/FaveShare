@@ -44,7 +44,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法保存。請釋放一些空間後重試。"
+            "value" : "無法儲存。請釋放一些空間後重試。"
           }
         }
       }
@@ -92,7 +92,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "下次在 Wi-Fi 下打開 LocalPocket 時會同步到你的 Mac。"
+            "value" : "下次在 Wi-Fi 下開啟 LocalPocket 時會同步到你的 Mac。"
           }
         }
       }
@@ -140,7 +140,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "LocalPocket 無法保存這類內容。"
+            "value" : "LocalPocket 無法儲存這類內容。"
           }
         }
       }
@@ -172,7 +172,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存"
+            "value" : "儲存"
           }
         }
       }
@@ -188,7 +188,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存到"
+            "value" : "儲存到"
           }
         }
       }
@@ -204,7 +204,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存到 LocalPocket"
+            "value" : "儲存到 LocalPocket"
           }
         }
       }
@@ -220,7 +220,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已保存到 LocalPocket"
+            "value" : "已儲存到 LocalPocket"
           }
         }
       }
@@ -236,7 +236,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在保存…"
+            "value" : "正在儲存…"
           }
         }
       }
@@ -268,7 +268,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "文本 · %lld 個字符"
+            "value" : "文字 · %lld 個字元"
           }
         }
       }
@@ -304,6 +304,23 @@
           }
         }
       }
+    },
+    "Shared file" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享的文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享的檔案"
+          }
+        }
+      },
+      "extractionState" : "manual"
     }
   },
   "version" : "1.0"
