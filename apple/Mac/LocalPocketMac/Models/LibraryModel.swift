@@ -1,0 +1,512 @@
+import AppKit
+import Observation
+import LocalPocketKit
+
+/// Sidebar destinations of the main window.
+enum SidebarItem: Hashable {
+    case all
+    case unsorted
+    case collection(String)
+    case history
+    case trash
+    case devices
+    case settings
+
+    var showsFavorites: Bool {
+        switch self {
+        case .all, .unsorted, .collection: return true
+        default: return false
+        }
+    }
+}
+
+/// Favorites, collections and Recently deleted for the main window.
+///
+/// Holds only what the visible screen needs and re-queries the core after events (architecture §11.1).
+@MainActor
+@Observable
+final class LibraryModel {
+    @ObservationIgnored let core: any LocalPocketCore
+    @ObservationIgnored let toasts: ToastCenter
+    @ObservationIgnored let status: SyncStatusModel
+
+    static let pageSize = 200
+    /// Upper bound for queries the core cannot page yet (Unsorted, counts). See contract requests.
+    static let scanLimit = 100_000
+
+    // MARK: Navigation and list state
+
+    var sidebar: SidebarItem = .all {
+        didSet {
+            guard oldValue != sidebar else { return }
+            search = ""
+            kindFilter = .all
+            selection = []
+            Task { await reload() }
+        }
+    }
+    var search = "" { didSet { if oldValue != search { scheduleReload() } } }
+    var kindFilter: KindFilter = .all { didSet { if oldValue != kindFilter { Task { await reload() } } } }
+
+    private(set) var items: [FavoriteSummary] = []
+    private(set) var hasMore = false
+    private(set) var collections: [CollectionInfo] = []
+    private(set) var allCount = 0
+    private(set) var unsortedCount = 0
+    private(set) var trash: [TrashItem] = []
+    /// Ids that just arrived from another device; rows glow briefly.
+    private(set) var freshIds: Set<String> = []
+    /// favoriteId → 0…1 while a file transfer runs.
+    private(set) var transfers: [String: Double] = [:]
+
+    var selection: Set<String> = [] {
+        didSet { if oldValue != selection { Task { await loadDetail() } } }
+    }
+    private(set) var detail: FavoriteDetail?
+
+    // MARK: Sheets and dialogs
+
+    var showNewFavorite = false
+    var pendingDelete: [String]?
+    var pendingPurge: [String]?
+    var collectionEditor: CollectionEditor?
+    var collectionToDelete: CollectionInfo?
+
+    struct CollectionEditor: Identifiable {
+        let id = UUID()
+        var collectionId: String?
+        var name: String
+    }
+
+    @ObservationIgnored private var reloadTask: Task<Void, Never>?
+    /// Local file URLs for drag-out, filled as rows appear.
+    @ObservationIgnored private(set) var fileURLs: [String: URL] = [:]
+    @ObservationIgnored private var filePrefetch: Set<String> = []
+
+    init(core: any LocalPocketCore, toasts: ToastCenter, status: SyncStatusModel) {
+        self.core = core
+        self.toasts = toasts
+        self.status = status
+    }
+
+    // MARK: Queries
+
+    var title: String {
+        switch sidebar {
+        case .unsorted: return String(localized: "Unsorted")
+        case .collection(let id): return collections.first { $0.id == id }?.name ?? String(localized: "Collection")
+        default: return String(localized: "All favorites")
+        }
+    }
+
+    /// Collection to preselect when creating from this screen.
+    var currentCollectionId: String? {
+        if case .collection(let id) = sidebar { return id }
+        return nil
+    }
+
+    func collectionName(_ id: String?) -> String {
+        guard let id else { return String(localized: "Unsorted") }
+        return collections.first { $0.id == id }?.name ?? String(localized: "Unsorted")
+    }
+
+    func query(offset: Int, limit: Int) -> FavoriteQuery {
+        FavoriteQuery(text: search, collectionId: currentCollectionId, kind: kindFilter, offset: offset, limit: limit)
+    }
+
+    /// Unsorted has no core query yet; it is filtered here (contract request in docs/agents/mac-app.md).
+    static func visible(_ page: [FavoriteSummary], for sidebar: SidebarItem) -> [FavoriteSummary] {
+        sidebar == .unsorted ? page.filter { $0.collectionId == nil } : page
+    }
+
+    /// Reloads the first page (or as many rows as are loaded, to keep the scroll position).
+    func reload(keepLoaded: Bool = false) async {
+        guard sidebar.showsFavorites else { await refreshCounts(); return }
+        let unsorted = sidebar == .unsorted
+        let limit = unsorted ? Self.scanLimit : (keepLoaded ? max(Self.pageSize, items.count) : Self.pageSize)
+        let requested = query(offset: 0, limit: limit)
+        let requestedSidebar = sidebar
+        do {
+            let page = try await core.favorites(requested)
+            // Drop the result only if the user changed what is shown meanwhile.
+            guard requestedSidebar == sidebar, requested.text == search, requested.kind == kindFilter else { return }
+            items = Self.visible(page, for: sidebar)
+            hasMore = !unsorted && page.count == limit
+            let ids = Set(items.map(\.id))
+            let kept = selection.intersection(ids)
+            if kept != selection { selection = kept }
+            if selection.isEmpty, let first = items.first { selection = [first.id] }
+            await loadDetail()
+        } catch {
+            toasts.show(error: error)
+        }
+        await refreshCounts()
+    }
+
+    /// Appends the next page when the last row appears.
+    func loadMore() async {
+        guard hasMore, sidebar.showsFavorites, sidebar != .unsorted else { return }
+        let requested = query(offset: items.count, limit: Self.pageSize)
+        do {
+            let page = try await core.favorites(requested)
+            guard requested.text == search, requested.kind == kindFilter, requested.collectionId == currentCollectionId else { return }
+            let known = Set(items.map(\.id))
+            items.append(contentsOf: page.filter { !known.contains($0.id) })
+            hasMore = page.count == Self.pageSize
+        } catch {
+            toasts.show(error: error)
+        }
+    }
+
+    private func scheduleReload() {
+        reloadTask?.cancel()
+        reloadTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            await self?.reload()
+        }
+    }
+
+    /// Coalesces bursts of `.libraryChanged` events into one re-query.
+    func libraryChanged() {
+        reloadTask?.cancel()
+        reloadTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(40))
+            guard !Task.isCancelled else { return }
+            await self?.reload(keepLoaded: true)
+        }
+    }
+
+    func refreshCounts() async {
+        if let c = try? await core.collections() { collections = c }
+        if let t = try? await core.trash() { trash = t }
+        // TODO(mac-app): replace with a count API when the core offers one (contract request).
+        if let all = try? await core.favorites(FavoriteQuery(limit: Self.scanLimit)) {
+            allCount = all.count
+            unsortedCount = all.filter { $0.collectionId == nil }.count
+        }
+    }
+
+    func loadDetail() async {
+        guard selection.count == 1, let id = selection.first else { detail = nil; return }
+        do {
+            let d = try await core.favorite(id: id)
+            guard selection == [id] else { return }
+            detail = d
+            if let url = d.fileURL { fileURLs[id] = url }
+        } catch {
+            if selection == [id] { detail = nil }
+        }
+    }
+
+    // MARK: Events
+
+    /// Highlights a favorite that arrived from another device.
+    func markArrived(_ id: String) {
+        freshIds.insert(id)
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1600))
+            self?.freshIds.remove(id)
+        }
+    }
+
+    func transferProgress(favoriteId: String?, done: Int64, total: Int64) {
+        guard let favoriteId, total > 0 else { return }
+        transfers[favoriteId] = min(1, Double(done) / Double(total))
+    }
+
+    func transferFinished(favoriteId: String?, ok: Bool) {
+        guard let favoriteId else { return }
+        transfers.removeValue(forKey: favoriteId)
+        if !ok { toasts.show(String(localized: "A file didn't pass its check. It will be downloaded again."), style: .warning) }
+    }
+
+    // MARK: Drag-out
+
+    /// Looks up the local file of a file favorite ahead of a drag (drags need it synchronously).
+    func prefetchFile(_ item: FavoriteSummary) {
+        guard !item.kind.isTextual, item.localState == .local, fileURLs[item.id] == nil, !filePrefetch.contains(item.id) else { return }
+        filePrefetch.insert(item.id)
+        Task {
+            if let url = try? await core.fileURL(favoriteId: item.id) { fileURLs[item.id] = url }
+            filePrefetch.remove(item.id)
+        }
+    }
+
+    func dragProvider(for item: FavoriteSummary) -> NSItemProvider {
+        if item.kind.isTextual {
+            let text = (detail?.id == item.id ? detail?.body : nil) ?? item.subtitle
+            return DragOut.provider(kind: item.kind, text: text, fileURL: nil, filename: nil) ?? NSItemProvider()
+        }
+        let filename = detail?.id == item.id ? detail?.filename : nil
+        return DragOut.provider(kind: item.kind, text: nil, fileURL: fileURLs[item.id], filename: filename ?? item.title) ?? NSItemProvider()
+    }
+
+    // MARK: Actions on favorites
+
+    /// Copies favorites to the pasteboard (text, link or file). Returns false if nothing was copied.
+    @discardableResult
+    func copy(ids: [String]) async -> Bool {
+        var contents: [PasteboardWriter.Content] = []
+        var title = ""
+        for id in ids {
+            guard let d = try? await core.favorite(id: id) else { continue }
+            if let c = PasteboardWriter.content(for: d) { contents.append(c); title = d.summary.title }
+        }
+        guard PasteboardWriter.write(contents) else {
+            toasts.show(String(localized: "This file isn't on this Mac yet."), style: .warning)
+            return false
+        }
+        if contents.count == 1 {
+            toasts.show(String(localized: "Copied “\(Fmt.short(title, 26))”. Paste it anywhere."), style: .success)
+        } else {
+            toasts.show(String(localized: "Copied \(contents.count) items."), style: .success)
+        }
+        return true
+    }
+
+    func share(ids: [String], from view: NSView?) async {
+        var items: [Any] = []
+        for id in ids {
+            if let d = try? await core.favorite(id: id) { items += SharePresenter.items(for: d) }
+        }
+        if items.isEmpty { toasts.show(String(localized: "Nothing to share yet."), style: .warning); return }
+        SharePresenter.share(items, from: view)
+    }
+
+    func togglePin(id: String) async {
+        let pinned = items.first { $0.id == id }?.pinned ?? detail?.summary.pinned ?? false
+        do {
+            try await core.setPinned(id: id, pinned: !pinned)
+            toasts.show(!pinned ? String(localized: "Pinned to the top on all devices") : String(localized: "Unpinned"))
+        } catch { toasts.show(error: error) }
+    }
+
+    func rename(id: String, title: String) async {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, t != detail?.summary.title else { return }
+        do { try await core.update(id: id, title: t, body: nil, notes: nil) } catch { toasts.show(error: error) }
+    }
+
+    func updateBody(id: String, body: String) async {
+        guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            toasts.show(String(localized: "Write something first."), style: .warning); return
+        }
+        do {
+            try await core.update(id: id, title: nil, body: body, notes: nil)
+            toasts.show(String(localized: "Saved"), style: .success)
+        } catch { toasts.show(error: error) }
+    }
+
+    func updateNotes(id: String, notes: String) async {
+        guard notes != detail?.notes else { return }
+        do { try await core.update(id: id, title: nil, body: nil, notes: notes) } catch { toasts.show(error: error) }
+    }
+
+    func setTags(id: String, tags: [String]) async {
+        var seen = Set<String>()
+        let clean = tags.map { $0.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: "#")) }
+            .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
+        do { try await core.setTags(id: id, tags: clean) } catch { toasts.show(error: error) }
+    }
+
+    func move(ids: [String], to collectionId: String?) async {
+        guard !ids.isEmpty else { return }
+        do {
+            try await core.move(ids: ids, toCollection: collectionId)
+            toasts.show(String(localized: "Moved to “\(collectionName(collectionId))”"))
+        } catch { toasts.show(error: error) }
+    }
+
+    /// Asks for confirmation first (the delete reaches every group device).
+    func requestDelete(ids: [String]) {
+        guard !ids.isEmpty else { return }
+        pendingDelete = ids
+    }
+
+    var pendingDeleteTitle: String {
+        guard let ids = pendingDelete else { return "" }
+        if ids.count == 1, let t = (items.first { $0.id == ids[0] }?.title ?? detail?.summary.title) {
+            return String(localized: "Delete “\(Fmt.short(t, 30))”?")
+        }
+        return String(localized: "Delete \(ids.count) favorites?")
+    }
+
+    /// Moves to Recently deleted everywhere; the toast offers Undo.
+    func confirmDelete() async {
+        guard let ids = pendingDelete else { return }
+        pendingDelete = nil
+        do {
+            try await core.delete(ids: ids)
+            selection.subtract(ids)
+            toasts.show(status.deletedToast, undo: { [weak self] in
+                guard let self else { return }
+                do {
+                    try await self.core.restore(ids: ids)
+                    self.selection = Set(ids.prefix(1))
+                } catch { self.toasts.show(error: error) }
+            })
+        } catch { toasts.show(error: error) }
+    }
+
+    func restore(ids: [String]) async {
+        do {
+            try await core.restore(ids: ids)
+            toasts.show(status.restoredToast, style: .success)
+        } catch { toasts.show(error: error) }
+    }
+
+    func requestPurge(ids: [String]) { if !ids.isEmpty { pendingPurge = ids } }
+
+    func confirmPurge() async {
+        guard let ids = pendingPurge else { return }
+        pendingPurge = nil
+        do {
+            try await core.purge(ids: ids)
+            toasts.show(ids.count == 1 ? String(localized: "Deleted permanently") : String(localized: "Deleted \(ids.count) items permanently"))
+        } catch { toasts.show(error: error) }
+    }
+
+    func resolveConflict(id: String, choice: ConflictChoice) async {
+        let conflict = detail?.conflict
+        do {
+            try await core.resolveConflict(favoriteId: id, choice: choice)
+            switch choice {
+            case .a: toasts.show(String(localized: "Kept the \(conflict?.a.deviceName ?? "") version on all devices"), style: .success)
+            case .b: toasts.show(String(localized: "Kept the \(conflict?.b.deviceName ?? "") version on all devices"), style: .success)
+            case .keepBoth: toasts.show(String(localized: "Kept both versions"), style: .success)
+            }
+        } catch { toasts.show(error: error) }
+    }
+
+    // MARK: Creating
+
+    /// New text or link favorite. Returns the new id.
+    @discardableResult
+    func createText(title: String, body: String, collectionId: String?) async -> String? {
+        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        let kind: FavoriteKind = ClipboardReader.isLink(trimmed) ? .link : (ClipboardReader.looksLikeCode(body) ? .code : .text)
+        do {
+            let id = try await core.createText(title: title.isEmpty ? nil : title, body: body, kind: kind, collectionId: collectionId)
+            if !sidebar.showsFavorites || (currentCollectionId != nil && currentCollectionId != collectionId) || sidebar == .unsorted && collectionId != nil {
+                sidebar = .all
+            }
+            search = ""
+            kindFilter = .all
+            await reload()
+            selection = [id]
+            toasts.show(status.savedMessage, style: .success)
+            return id
+        } catch {
+            toasts.show(error: error)
+            return nil
+        }
+    }
+
+    /// Imports files (drop or picker). Shows "Already saved in X" without blocking the save (PRD §4.5).
+    func importFiles(_ urls: [URL], collectionId: String? = nil) async {
+        let files = urls.filter { !DragOut.isOurs($0) }
+        if files.isEmpty, !urls.isEmpty { toasts.show(String(localized: "That's already in your favorites.")); return }
+        var saved: [SaveResult] = []
+        var lastName = ""
+        for url in files {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            var isDir: ObjCBool = false
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue {
+                toasts.show(String(localized: "Folders can't be saved yet. Drop the files inside it."), style: .warning)
+                continue
+            }
+            do {
+                saved.append(try await core.importFile(at: url, title: nil, collectionId: collectionId ?? currentCollectionId))
+                lastName = url.lastPathComponent
+            } catch { toasts.show(error: error) }
+        }
+        guard let last = saved.last else { return }
+        await reload()
+        selection = [last.favoriteId]
+        if saved.count == 1, let dup = last.alreadyIn {
+            toasts.show(String(localized: "Saved “\(Fmt.short(lastName, 24))”. Already saved in “\(dup)”."), style: .info)
+        } else if saved.count == 1 {
+            toasts.show(status.savedMessage, style: .success)
+        } else {
+            toasts.show(String(localized: "Saved \(saved.count) files"), style: .success)
+        }
+    }
+
+    /// Opens the file picker and imports the chosen files.
+    func importWithPicker(message: String? = nil) async {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.canChooseFiles = true
+        panel.prompt = String(localized: "Save to Favorites")
+        if let message { panel.message = message }
+        guard panel.runModal() == .OK else { return }
+        await importFiles(panel.urls)
+    }
+
+    /// Saves whatever is on the clipboard now as a favorite (a user action, so no privacy prompt).
+    func saveClipboard() async {
+        guard let captured = ClipboardReader.read(.general) else {
+            toasts.show(String(localized: "The clipboard is empty."), style: .warning); return
+        }
+        switch captured {
+        case .text(let s), .code(let s), .link(let s):
+            await createText(title: "", body: s, collectionId: currentCollectionId)
+        case .files(let urls):
+            await importFiles(urls)
+        case .image(let data, let mime):
+            let ext = mime == "image/jpeg" ? "jpg" : (mime == "image/tiff" ? "tiff" : "png")
+            let name = String(localized: "Pasted image") + " \(Fmt.fileStamp(Date())).\(ext)"
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+            do {
+                try data.write(to: url)
+                await importFiles([url])
+                try? FileManager.default.removeItem(at: url)
+            } catch { toasts.show(error: error) }
+        }
+    }
+
+    // MARK: Collections
+
+    func beginCreateCollection() { collectionEditor = CollectionEditor(collectionId: nil, name: "") }
+
+    func beginRename(_ c: CollectionInfo) { collectionEditor = CollectionEditor(collectionId: c.id, name: c.name) }
+
+    func commitCollectionEditor() async {
+        guard let e = collectionEditor else { return }
+        collectionEditor = nil
+        let name = e.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        do {
+            if let id = e.collectionId {
+                try await core.renameCollection(id: id, name: name)
+            } else {
+                let id = try await core.createCollection(name: name, parentId: nil)
+                await refreshCounts()
+                sidebar = .collection(id)
+                toasts.show(String(localized: "Collection “\(name)” created"), style: .success)
+            }
+        } catch { toasts.show(error: error) }
+    }
+
+    /// Deleting asks what happens to the contents: move to Unsorted, or delete them too.
+    func requestDeleteCollection(_ c: CollectionInfo) { collectionToDelete = c }
+
+    func deleteCollection(_ c: CollectionInfo, deleteContents: Bool) async {
+        collectionToDelete = nil
+        do {
+            try await core.deleteCollection(id: c.id, deleteContents: deleteContents)
+            if sidebar == .collection(c.id) { sidebar = .all }
+            if c.count == 0 {
+                toasts.show(String(localized: "Collection deleted"))
+            } else if deleteContents {
+                toasts.show(String(localized: "Collection deleted. Its favorites are in Recently deleted."))
+            } else {
+                toasts.show(String(localized: "Collection deleted. Its favorites moved to Unsorted."))
+            }
+            await refreshCounts()
+        } catch { toasts.show(error: error) }
+    }
+}

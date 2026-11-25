@@ -1,0 +1,455 @@
+import SwiftUI
+import AppKit
+import LocalPocketKit
+import LocalPocketUI
+
+// MARK: Brand mark
+
+/// The pocket glyph from the prototype (24-unit box: M5 5h14v7a7 7 0 0 1-14 0z, M9 10l3 3 3-3).
+struct PocketShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let u = min(rect.width, rect.height) / 24
+        let o = CGPoint(x: rect.midX - 12 * u, y: rect.midY - 12 * u)
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: o.x + x * u, y: o.y + y * u) }
+        var path = Path()
+        path.move(to: p(5, 5))
+        path.addLine(to: p(19, 5))
+        path.addLine(to: p(19, 12))
+        path.addArc(center: p(12, 12), radius: 7 * u, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false)
+        path.closeSubpath()
+        path.move(to: p(9, 10))
+        path.addLine(to: p(12, 13))
+        path.addLine(to: p(15, 10))
+        return path
+    }
+}
+
+/// Tilted violet tile with the pocket glyph and a dashed stitch, like the prototype's `.mark`.
+struct PocketMark: View {
+    var size: CGFloat = 34
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.31, style: .continuous)
+            .fill(LP.primary)
+            .overlay(
+                RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+                    .strokeBorder(LP.onPrimary.opacity(0.7), style: StrokeStyle(lineWidth: max(1, size / 28), dash: [size / 12, size / 16]))
+                    .padding(size * 0.1)
+            )
+            .overlay(PocketShape().stroke(LP.onPrimary, style: StrokeStyle(lineWidth: size / 14, lineCap: .round, lineJoin: .round)).padding(size * 0.2))
+            .frame(width: size, height: size)
+            .rotationEffect(.degrees(-6))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Template image of the pocket for the menu bar.
+enum PocketIcon {
+    static func template(paused: Bool) -> NSImage {
+        let size = NSSize(width: 18, height: 18)
+        let image = NSImage(size: size, flipped: true) { rect in
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            let path = PocketShape().path(in: rect.insetBy(dx: 0.5, dy: 0.5)).cgPath
+            ctx.addPath(path)
+            ctx.setLineWidth(1.6)
+            ctx.setLineCap(.round)
+            ctx.setLineJoin(.round)
+            if paused { ctx.setLineDash(phase: 0, lengths: [2.2, 1.8]) }
+            ctx.setStrokeColor(NSColor.black.cgColor)
+            ctx.strokePath()
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+}
+
+// MARK: Buttons
+
+/// Pill buttons from the prototype: primary (violet), sun (yellow "New"), ghost, danger, text.
+struct PillButtonStyle: ButtonStyle {
+    enum Kind { case primary, sun, ghost, danger, text }
+    var kind: Kind = .ghost
+    var square = false
+    var big = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        let h: CGFloat = big ? 44 : 32
+        configuration.label
+            .font(.system(size: big ? 15 : 13, weight: .semibold))
+            .labelStyle(PillLabelStyle())
+            .lineLimit(1)
+            .padding(.horizontal, square ? 0 : (kind == .text ? 6 : 13))
+            .frame(minWidth: square ? h : nil, minHeight: h)
+            .foregroundStyle(foreground)
+            .background(background, in: RoundedRectangle(cornerRadius: big ? 14 : h / 2, style: .continuous))
+            .overlay {
+                if kind == .ghost {
+                    RoundedRectangle(cornerRadius: big ? 14 : h / 2, style: .continuous).strokeBorder(LP.line, lineWidth: 1)
+                }
+            }
+            .shadow(color: kind == .primary ? LP.primary.opacity(0.35) : .clear, radius: 6, y: 4)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(isEnabled ? 1 : 0.45)
+            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)
+            .contentShape(RoundedRectangle(cornerRadius: h / 2))
+    }
+
+    private var foreground: Color {
+        switch kind {
+        case .primary: return LP.onPrimary
+        case .sun: return LP.onSun
+        case .ghost: return LP.ink
+        case .danger: return .white
+        case .text: return LP.primary
+        }
+    }
+
+    private var background: Color {
+        switch kind {
+        case .primary: return LP.primary
+        case .sun: return LP.sun
+        case .ghost: return LP.surface
+        case .danger: return LP.danger
+        case .text: return .clear
+        }
+    }
+}
+
+private struct PillLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon.font(.system(size: 12, weight: .bold))
+            configuration.title
+        }
+    }
+}
+
+extension ButtonStyle where Self == PillButtonStyle {
+    static var primaryPill: PillButtonStyle { PillButtonStyle(kind: .primary) }
+    static var sunPill: PillButtonStyle { PillButtonStyle(kind: .sun) }
+    static var ghostPill: PillButtonStyle { PillButtonStyle(kind: .ghost) }
+    static var dangerPill: PillButtonStyle { PillButtonStyle(kind: .danger) }
+    static var textPill: PillButtonStyle { PillButtonStyle(kind: .text) }
+    static var squarePill: PillButtonStyle { PillButtonStyle(kind: .ghost, square: true) }
+}
+
+/// Square icon button with an accessibility label and tooltip.
+struct IconButton: View {
+    let symbol: String
+    let label: LocalizedStringKey
+    var tint: Color = LP.ink
+    var filled = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(tint)
+                .symbolEffect(.bounce, value: filled)
+        }
+        .buttonStyle(.squarePill)
+        .help(Text(label))
+        .accessibilityLabel(Text(label))
+    }
+}
+
+// MARK: Chips, cards, notes
+
+struct ChipButton: View {
+    let title: String
+    let on: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 12.5, weight: .semibold))
+                .padding(.horizontal, 12)
+                .frame(minHeight: 28)
+                .foregroundStyle(on ? LP.bg : LP.ink)
+                .background(Capsule().fill(on ? LP.ink : LP.surface))
+                .overlay(Capsule().strokeBorder(on ? LP.ink : LP.line, lineWidth: 1.5))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .animation(LP.spring, value: on)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+/// Rounded surface card with an optional heading.
+struct Card<Content: View>: View {
+    var title: LocalizedStringKey?
+    var padding: CGFloat = 12
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let title { Text(title).font(.system(size: 13, weight: .bold)) }
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(padding)
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+    }
+}
+
+/// Tinted info strip ("History stays on this Mac…").
+struct NoteBanner<Trailing: View>: View {
+    let symbol: String
+    var tint: Color = LP.sky
+    let text: Text
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(tint)
+            text.font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            trailing
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+extension NoteBanner where Trailing == EmptyView {
+    init(symbol: String, tint: Color = LP.sky, text: Text) {
+        self.init(symbol: symbol, tint: tint, text: text) { EmptyView() }
+    }
+}
+
+/// Coloured rounded square used as a collection dot.
+struct CollectionDot: View {
+    let color: Color
+    var size: CGFloat = 10
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.4, style: .continuous)
+            .fill(color)
+            .frame(width: size, height: size)
+            .rotationEffect(.degrees(8))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Large display heading with a muted count ("All favorites   8 items").
+struct ScreenHeader<Trailing: View>: View {
+    let title: String
+    var count: String?
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(title)
+                .font(LP.display(24))
+                .tracking(-0.4)
+                .lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
+            if let count { Text(count).font(.system(size: 13)).foregroundStyle(LP.muted) }
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 14)
+        .padding(.bottom, 10)
+    }
+}
+
+/// Search box with the prototype's look; ⌘F focuses it.
+struct SearchField: View {
+    let prompt: LocalizedStringKey
+    @Binding var text: String
+    var focus: FocusState<Bool>.Binding
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(LP.muted)
+            TextField(prompt, text: $text)
+                .textFieldStyle(.plain)
+                .focused(focus)
+                .accessibilityLabel(Text(prompt))
+            if !text.isEmpty {
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(LP.muted) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Clear search"))
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(minHeight: 38)
+        .background(LP.surface2, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(focus.wrappedValue ? LP.primary : LP.line, lineWidth: 1.5))
+        .animation(.easeOut(duration: 0.15), value: focus.wrappedValue)
+        .background {
+            Button("") { focus.wrappedValue = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true)
+        }
+    }
+}
+
+/// Friendly empty state.
+struct EmptyState: View {
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
+    var symbol = "sparkles"
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 30, weight: .semibold)).foregroundStyle(LP.primary.opacity(0.6))
+                .padding(.bottom, 4)
+            Text(title).font(LP.display(17, .bold)).foregroundStyle(LP.ink)
+            Text(message).font(.system(size: 13)).foregroundStyle(LP.muted).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: 280)
+        .padding(.vertical, 40)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: Star
+
+/// History star: yellow burst when it turns on.
+struct StarButton: View {
+    let on: Bool
+    let dimmed: Bool
+    let burst: Bool
+    let action: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: on ? "star.fill" : "star")
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(on ? LP.sun : LP.muted)
+                .scaleEffect(burst ? 1.35 : 1)
+                .rotationEffect(.degrees(burst ? 14 : (hover ? -8 : 0)))
+                .animation(LP.pop, value: burst)
+                .frame(width: 36, height: 36)
+                .background(hover ? LP.sun.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .scaleEffect(hover ? 1.08 : 1)
+                .animation(.easeOut(duration: 0.15), value: hover)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(dimmed ? 0.4 : 1)
+        .onHover { hover = $0 }
+        .help(on ? Text("In Favorites") : Text("Save to Favorites"))
+        .accessibilityLabel(on ? Text("In Favorites") : Text("Save to Favorites"))
+    }
+}
+
+// MARK: Toast
+
+struct ToastOverlay: View {
+    let toasts: ToastCenter
+
+    var body: some View {
+        ZStack {
+            if let t = toasts.current {
+                HStack(spacing: 12) {
+                    if let icon = icon(t.style) {
+                        Image(systemName: icon).foregroundStyle(tint(t.style))
+                    }
+                    Text(t.message).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                    if t.hasUndo {
+                        Button("Undo") { Task { await toasts.performUndo() } }
+                            .buttonStyle(.plain)
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(LP.sun)
+                            .keyboardShortcut("z")
+                    }
+                }
+                .foregroundStyle(LP.bg)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .background(LP.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .shadow(color: .black.opacity(0.18), radius: 14, y: 8)
+                .frame(maxWidth: 520)
+                .id(t.id)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isStaticText)
+                .onAppear { NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: t.message, .priority: NSAccessibilityPriorityLevel.high.rawValue]) }
+            }
+        }
+        .padding(.bottom, 18)
+        .animation(.spring(response: 0.35, dampingFraction: 0.7), value: toasts.current?.id)
+    }
+
+    private func icon(_ s: ToastCenter.Style) -> String? {
+        switch s {
+        case .info: return nil
+        case .success: return "checkmark.circle.fill"
+        case .warning: return "exclamationmark.triangle.fill"
+        case .error: return "xmark.octagon.fill"
+        }
+    }
+
+    private func tint(_ s: ToastCenter.Style) -> Color {
+        switch s {
+        case .success: return LP.mint
+        case .warning: return LP.sun
+        case .error: return LP.coral
+        case .info: return LP.bg
+        }
+    }
+}
+
+// MARK: Layout helpers
+
+/// Wrapping row layout for tags.
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width ?? .infinity
+        var x: CGFloat = 0, y: CGFloat = 0, rowH: CGFloat = 0, maxX: CGFloat = 0
+        for s in subviews {
+            let size = s.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { x = 0; y += rowH + spacing; rowH = 0 }
+            x += size.width + spacing
+            rowH = max(rowH, size.height)
+            maxX = max(maxX, x - spacing)
+        }
+        return CGSize(width: min(maxX, width), height: y + rowH)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var x = bounds.minX, y = bounds.minY, rowH: CGFloat = 0
+        for s in subviews {
+            let size = s.sizeThatFits(.unspecified)
+            if x > bounds.minX, x + size.width > bounds.maxX { x = bounds.minX; y += rowH + spacing; rowH = 0 }
+            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
+            x += size.width + spacing
+            rowH = max(rowH, size.height)
+        }
+    }
+}
+
+/// Gives SwiftUI buttons an `NSView` to anchor AppKit popovers (share picker).
+final class AnchorBox {
+    weak var view: NSView?
+}
+
+struct AnchorView: NSViewRepresentable {
+    let box: AnchorBox
+    func makeNSView(context: Context) -> NSView {
+        let v = NSView()
+        box.view = v
+        return v
+    }
+    func updateNSView(_ nsView: NSView, context: Context) { box.view = nsView }
+}
+
+/// Share button that opens `NSSharingServicePicker` under itself.
+struct ShareButton: View {
+    let action: (NSView?) -> Void
+    @State private var anchor = AnchorBox()
+
+    var body: some View {
+        IconButton(symbol: "square.and.arrow.up", label: "Share") { action(anchor.view) }
+            .background(AnchorView(box: anchor))
+    }
+}

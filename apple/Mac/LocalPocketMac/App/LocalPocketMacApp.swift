@@ -1,0 +1,99 @@
+import SwiftUI
+import LocalPocketKit
+import LocalPocketUI
+
+@main
+struct LocalPocketMacApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @State private var env = AppEnvironment.shared
+
+    var body: some Scene {
+        Window("LocalPocket", id: WindowID.main) {
+            MainWindow()
+                .environment(env)
+                .frame(minWidth: 900, minHeight: 560)
+        }
+        .defaultSize(width: 1180, height: 740)
+        .windowToolbarStyle(.unified(showsTitle: false))
+        .commands { AppCommands(env: env) }
+
+        Settings {
+            SettingsView()
+                .environment(env)
+                .frame(width: 600, height: 680)
+        }
+
+        MenuBarExtra {
+            MenuBarContent().environment(env)
+        } label: {
+            MenuBarLabel(status: env.status)
+        }
+        .menuBarExtraStyle(.menu)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            AppEnvironment.shared.start()
+            #if DEBUG
+            if let dir = AppRuntime.snapshotDirectory { SnapshotRunner.run(into: dir, env: AppEnvironment.shared) }
+            #endif
+        }
+    }
+
+    /// Closing the window keeps LocalPocket running in the menu bar (sync and History keep working).
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { MainActor.assumeIsolated { AppEnvironment.shared.openMainWindow() } }
+        return true
+    }
+}
+
+/// Menu bar commands: New, Import, Go, and (debug builds) the iPhone simulator.
+struct AppCommands: Commands {
+    let env: AppEnvironment
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("New Favorite…") { env.show(env.library.sidebar.showsFavorites ? env.library.sidebar : .all); env.library.showNewFavorite = true }
+                .keyboardShortcut("n")
+            Button("Save Files to Favorites…") { Task { await env.library.importWithPicker() } }
+                .keyboardShortcut("o")
+            Button("Save Clipboard to Favorites") { Task { await env.library.saveClipboard() } }
+                .keyboardShortcut("s", modifiers: [.command, .shift])
+            Divider()
+            Button("New Collection…") { env.show(.all); env.library.beginCreateCollection() }
+                .keyboardShortcut("n", modifiers: [.command, .shift])
+        }
+        CommandMenu("Go") {
+            Button("All Favorites") { env.show(.all) }.keyboardShortcut("1")
+            Button("History") { env.show(.history) }.keyboardShortcut("2")
+            Button("Recently Deleted") { env.show(.trash) }.keyboardShortcut("3")
+            Button("Devices") { env.show(.devices) }.keyboardShortcut("4")
+            Divider()
+            Button("Quick Panel") { env.quickPanel?.toggle() }
+        }
+        #if DEBUG
+        CommandMenu("Debug") { DebugMenu(sim: env.simulator) }
+        #endif
+    }
+}
+
+#if DEBUG
+/// Simulated iPhone controls (mock core only).
+struct DebugMenu: View {
+    let sim: DebugSimulator
+
+    var body: some View {
+        Button(sim.isOn ? "Stop Simulating iPhone" : "Simulate iPhone") { sim.toggle() }
+            .disabled(!sim.isAvailable)
+        Divider()
+        Button("iPhone: Add a Note") { sim.phoneAddNote() }
+            .disabled(!sim.isOn)
+        Button(sim.phoneOnWiFi ? "iPhone: Leave Wi-Fi" : "iPhone: Rejoin Wi-Fi") { sim.phoneToggleWiFi() }
+            .disabled(!sim.isOn)
+    }
+}
+#endif

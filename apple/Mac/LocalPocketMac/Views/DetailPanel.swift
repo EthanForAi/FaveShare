@@ -1,0 +1,460 @@
+import SwiftUI
+import AVKit
+import Quartz
+import LocalPocketKit
+import LocalPocketUI
+
+/// Right column: preview, title, actions, conflict, collection/tags/notes, "Where it lives".
+struct FavoriteDetailPanel: View {
+    @Environment(AppEnvironment.self) private var env
+    let detail: FavoriteDetail
+
+    @State private var title = ""
+    @State private var notes = ""
+    @State private var newTag = ""
+    @State private var editingBody = false
+    @State private var bodyDraft = ""
+    @FocusState private var titleFocused: Bool
+    @FocusState private var notesFocused: Bool
+
+    var body: some View {
+        let lib = env.library
+        let s = detail.summary
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                PreviewBox(detail: detail, editing: $editingBody, draft: $bodyDraft)
+                    .onDrag { lib.dragProvider(for: s) }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    TextField("Title", text: $title, axis: .vertical)
+                        .textFieldStyle(.plain)
+                        .font(LP.display(19, .bold))
+                        .lineLimit(1...3)
+                        .focused($titleFocused)
+                        .onSubmit { commitTitle() }
+                        .onChange(of: titleFocused) { _, f in if !f { commitTitle() } }
+                        .accessibilityLabel(Text("Title"))
+                    Text(meta).font(.system(size: 12.5)).foregroundStyle(LP.muted)
+                }
+
+                actions
+
+                if let p = lib.transfers[s.id] {
+                    Card(title: "Receiving the file") {
+                        ProgressView(value: p).tint(LP.primary)
+                        Text("\(Int(p * 100))% · checked before it's shown as ready").font(.system(size: 12)).foregroundStyle(LP.muted)
+                    }
+                }
+
+                if let c = detail.conflict { ConflictCard(conflict: c, favoriteId: s.id) }
+
+                properties
+
+                Card(title: "Where it lives") {
+                    ForEach(detail.deliveries) { d in
+                        HStack(spacing: 10) {
+                            Image(systemName: d.deviceKind.symbol).foregroundStyle(LP.muted).frame(width: 18)
+                            Text(d.deviceName).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                            Spacer(minLength: 6)
+                            HStack(spacing: 4) {
+                                if d.ok { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
+                                Text(d.status).lineLimit(1)
+                            }
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(d.ok ? LP.mint : (s.delivery == .conflict ? LP.coral : LP.tang))
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+            .padding(16)
+        }
+        .onAppear(perform: syncState)
+        .onChange(of: detail) { _, _ in syncState() }
+    }
+
+    private var meta: String {
+        let s = detail.summary
+        var parts = [s.kind.localizedName]
+        if let info = detail.info { parts.append(info) }
+        parts.append(String(localized: "added \(Fmt.day(detail.createdAt)) on \(detail.originDeviceName)"))
+        return parts.joined(separator: " · ")
+    }
+
+    private func syncState() {
+        if !titleFocused { title = detail.summary.title }
+        if !notesFocused { notes = detail.notes }
+        if !editingBody { bodyDraft = detail.body ?? "" }
+    }
+
+    private func commitTitle() {
+        let id = detail.id, t = title
+        Task { await env.library.rename(id: id, title: t) }
+    }
+
+    private func commitNotes() {
+        let id = detail.id, n = notes
+        Task { await env.library.updateNotes(id: id, notes: n) }
+    }
+
+    private var actions: some View {
+        let lib = env.library
+        let s = detail.summary
+        return HStack(spacing: 6) {
+            Button { Task { await lib.copy(ids: [s.id]) } } label: {
+                Label(s.kind.isTextual ? "Copy" : "Copy file", systemImage: "doc.on.doc")
+            }
+            .buttonStyle(.primaryPill)
+            .keyboardShortcut("c", modifiers: [.command, .shift])
+            .help(Text("Copy (⇧⌘C)"))
+            .disabled(!s.kind.isTextual && s.localState != .local)
+            ShareButton { view in Task { await lib.share(ids: [s.id], from: view) } }
+            IconButton(symbol: s.pinned ? "pin.fill" : "pin", label: s.pinned ? "Unpin" : "Pin to top", tint: s.pinned ? LP.sun : LP.ink, filled: s.pinned) {
+                Task { await lib.togglePin(id: s.id) }
+            }
+            if !s.kind.isTextual, let url = detail.fileURL {
+                IconButton(symbol: "arrow.up.forward.app", label: "Open in its app") { NSWorkspace.shared.open(url) }
+            }
+            IconButton(symbol: "trash", label: "Delete", tint: LP.danger) { lib.requestDelete(ids: [s.id]) }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var properties: some View {
+        let lib = env.library
+        let s = detail.summary
+        return Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 10) {
+            GridRow {
+                label("Collection")
+                Picker("Collection", selection: Binding(get: { s.collectionId ?? "" }, set: { v in Task { await lib.move(ids: [s.id], to: v.isEmpty ? nil : v) } })) {
+                    Text("Unsorted").tag("")
+                    Divider()
+                    ForEach(lib.collections) { c in Text(c.name).tag(c.id) }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+            }
+            GridRow(alignment: .top) {
+                label("Tags")
+                VStack(alignment: .leading, spacing: 6) {
+                    FlowLayout(spacing: 5) {
+                        ForEach(detail.tags, id: \.self) { tag in
+                            HStack(spacing: 3) {
+                                Text("#\(tag)")
+                                Button { removeTag(tag) } label: { Image(systemName: "xmark").font(.system(size: 8, weight: .bold)) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(Text("Remove tag \(tag)"))
+                            }
+                            .font(.system(size: 12, weight: .semibold))
+                            .padding(.horizontal, 9).padding(.vertical, 3)
+                            .background(LP.primary.opacity(0.13), in: Capsule())
+                        }
+                    }
+                    TextField("Add a tag", text: $newTag)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12.5))
+                        .onSubmit(addTag)
+                        .accessibilityLabel(Text("Add a tag"))
+                }
+            }
+            GridRow {
+                label("Size")
+                Text(Fmt.size(of: detail)).font(.system(size: 13))
+            }
+            if let name = detail.filename, name != s.title {
+                GridRow {
+                    label("File")
+                    Text(name).font(.system(size: 13)).lineLimit(2).textSelection(.enabled)
+                }
+            }
+            GridRow(alignment: .top) {
+                label("Notes")
+                TextField("Add a note", text: $notes, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 13))
+                    .lineLimit(1...6)
+                    .focused($notesFocused)
+                    .onSubmit(commitNotes)
+                    .onChange(of: notesFocused) { _, f in if !f { commitNotes() } }
+                    .accessibilityLabel(Text("Notes"))
+            }
+        }
+        .font(.system(size: 13))
+    }
+
+    private func label(_ text: LocalizedStringKey) -> some View {
+        Text(text).foregroundStyle(LP.muted).frame(width: 74, alignment: .leading)
+    }
+
+    private func addTag() {
+        let t = newTag.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty else { return }
+        newTag = ""
+        let id = detail.id, tags = detail.tags + t.split(separator: ",").map(String.init)
+        Task { await env.library.setTags(id: id, tags: tags) }
+    }
+
+    private func removeTag(_ tag: String) {
+        let id = detail.id, tags = detail.tags.filter { $0 != tag }
+        Task { await env.library.setTags(id: id, tags: tags) }
+    }
+}
+
+// MARK: Preview
+
+/// Per-kind preview: text, link, image, video (AVKit), files (QuickLook).
+struct PreviewBox: View {
+    @Environment(AppEnvironment.self) private var env
+    let detail: FavoriteDetail
+    @Binding var editing: Bool
+    @Binding var draft: String
+    @State private var playing = false
+    @State private var quickLook = false
+    @State private var thumbnail: NSImage?
+
+    var body: some View {
+        let s = detail.summary
+        Group {
+            switch s.kind {
+            case .text, .code: textPreview(code: s.kind == .code)
+            case .link: linkPreview
+            case .image: imagePreview
+            case .video: videoPreview
+            case .file: filePreview
+            }
+        }
+        .task(id: detail.fileURL) {
+            thumbnail = nil
+            if let url = detail.fileURL, s.kind != .link { thumbnail = await ThumbnailService.shared.thumbnail(for: url) }
+        }
+    }
+
+    @ViewBuilder private func textPreview(code: Bool) -> some View {
+        if editing {
+            VStack(alignment: .trailing, spacing: 8) {
+                TextEditor(text: $draft)
+                    .font(code ? .system(size: 13, design: .monospaced) : .system(size: 14))
+                    .scrollContentBackground(.hidden)
+                    .padding(8)
+                    .frame(minHeight: 140, maxHeight: 240)
+                    .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.primary, lineWidth: 1.5))
+                HStack {
+                    Button("Cancel") { editing = false; draft = detail.body ?? "" }.buttonStyle(.ghostPill)
+                    Button("Save") {
+                        let id = detail.id, b = draft
+                        editing = false
+                        Task { await env.library.updateBody(id: id, body: b) }
+                    }
+                    .buttonStyle(.primaryPill)
+                }
+            }
+        } else {
+            ScrollView {
+                Text(detail.body ?? "")
+                    .font(code ? .system(size: 13, design: .monospaced) : .system(size: 14))
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(14)
+                    .padding(.trailing, 26)
+            }
+            .frame(maxHeight: 200)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+            .overlay(alignment: .topTrailing) {
+                Button { draft = detail.body ?? ""; editing = true } label: { Image(systemName: "pencil") }
+                    .buttonStyle(PillButtonStyle(kind: .ghost, square: true))
+                    .controlSize(.small)
+                    .padding(6)
+                    .help(Text("Edit text"))
+                    .accessibilityLabel(Text("Edit text"))
+            }
+        }
+    }
+
+    private var linkPreview: some View {
+        let url = URL(string: detail.body ?? "")
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                KindTile(.link, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(url?.host ?? detail.body ?? "").font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    Text(detail.body ?? "").font(.system(size: 12)).foregroundStyle(LP.muted).lineLimit(2).textSelection(.enabled)
+                }
+            }
+            if let url {
+                Button { NSWorkspace.shared.open(url) } label: { Label("Open link", systemImage: "safari") }
+                    .buttonStyle(.ghostPill)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+    }
+
+    @ViewBuilder private var imagePreview: some View {
+        if let url = detail.fileURL, let image = NSImage(contentsOf: url), image.isValid {
+            Image(nsImage: image)
+                .resizable()
+                .scaledToFit()
+                .frame(maxWidth: .infinity, maxHeight: 220)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .accessibilityLabel(Text("Image preview"))
+        } else {
+            MediaCard(detail: detail, thumbnail: thumbnail, play: nil)
+        }
+    }
+
+    @ViewBuilder private var videoPreview: some View {
+        if playing, let url = detail.fileURL {
+            VideoPlayer(player: AVPlayer(url: url))
+                .frame(height: 200)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        } else {
+            MediaCard(detail: detail, thumbnail: thumbnail, play: detail.fileURL == nil ? nil : { playing = true })
+        }
+    }
+
+    @ViewBuilder private var filePreview: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if quickLook, let url = detail.fileURL {
+                QuickLookPreview(url: url)
+                    .frame(height: 280)
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            } else {
+                HStack(spacing: 12) {
+                    if let thumbnail {
+                        Image(nsImage: thumbnail).resizable().scaledToFit().frame(width: 52, height: 52)
+                    } else {
+                        KindTile(.file, size: 52)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(detail.filename ?? detail.summary.title).font(.system(size: 14, weight: .semibold)).lineLimit(2)
+                        Text(detail.summary.subtitle).font(.system(size: 12)).foregroundStyle(LP.muted)
+                    }
+                }
+            }
+            if detail.fileURL != nil {
+                Button { withAnimation(LP.spring) { quickLook.toggle() } } label: {
+                    Label(quickLook ? "Hide preview" : "Quick Look", systemImage: "eye")
+                }
+                .buttonStyle(.ghostPill)
+            } else {
+                Text("Not on this Mac yet").font(.system(size: 12, weight: .semibold)).foregroundStyle(LP.tang)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+    }
+}
+
+/// Colourful media card from the prototype (image/video without a renderable file).
+struct MediaCard: View {
+    let detail: FavoriteDetail
+    let thumbnail: NSImage?
+    let play: (() -> Void)?
+
+    var body: some View {
+        let s = detail.summary
+        ZStack(alignment: .bottomLeading) {
+            s.kind.tint
+            RoundedRectangle(cornerRadius: 40, style: .continuous)
+                .fill(.white.opacity(0.18))
+                .frame(width: 150, height: 150)
+                .rotationEffect(.degrees(18))
+                .offset(x: 200, y: -80)
+            if let thumbnail {
+                Image(nsImage: thumbnail).resizable().scaledToFill()
+                LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text((s.title as NSString).deletingPathExtension).font(LP.display(20, .bold)).lineLimit(2)
+                Text(s.subtitle).font(.system(size: 12)).opacity(0.9)
+            }
+            .foregroundStyle(.white)
+            .padding(14)
+            if let play {
+                Button(action: play) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 42, height: 42)
+                        .background(.white.opacity(0.25), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Play video"))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .padding(14)
+            }
+        }
+        .frame(height: 150)
+        .frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// QuickLook preview (`QLPreviewView`) for PDFs, documents and other files.
+struct QuickLookPreview: NSViewRepresentable {
+    let url: URL
+
+    func makeNSView(context: Context) -> QLPreviewView {
+        let v = QLPreviewView(frame: .zero, style: .compact) ?? QLPreviewView()
+        v.autostarts = true
+        v.shouldCloseWithWindow = false
+        v.previewItem = url as NSURL
+        return v
+    }
+
+    func updateNSView(_ v: QLPreviewView, context: Context) {
+        if (v.previewItem as? NSURL) as URL? != url { v.previewItem = url as NSURL }
+    }
+
+    static func dismantleNSView(_ v: QLPreviewView, coordinator: ()) { v.close() }
+}
+
+// MARK: Conflict
+
+/// "Edited on both devices": both versions are kept until the user picks one (TC15).
+struct ConflictCard: View {
+    @Environment(AppEnvironment.self) private var env
+    let conflict: ConflictInfo
+    let favoriteId: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(LP.coral)
+                Text("Edited on both devices").font(.system(size: 14, weight: .bold))
+            }
+            Text("Both versions are safe. Choose the one to keep.").font(.system(size: 12.5)).foregroundStyle(LP.muted)
+            version(conflict.a, choice: .a)
+            version(conflict.b, choice: .b)
+            Button("Keep both as separate favorites") { Task { await env.library.resolveConflict(id: favoriteId, choice: .keepBoth) } }
+                .buttonStyle(.textPill)
+        }
+        .padding(12)
+        .background(LP.coral.opacity(0.09), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.coral, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Edited on both devices"))
+    }
+
+    private func version(_ v: ConflictVersion, choice: ConflictChoice) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("\(v.deviceName) · \(Fmt.dayTime(v.editedAt))").font(.system(size: 12, weight: .semibold)).foregroundStyle(LP.muted)
+            Text(v.text).font(.system(size: 13)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            Button("Keep this one") { Task { await env.library.resolveConflict(id: favoriteId, choice: choice) } }
+                .buttonStyle(.ghostPill)
+                .accessibilityLabel(Text("Keep the \(v.deviceName) version"))
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+    }
+}

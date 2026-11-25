@@ -1,0 +1,146 @@
+import SwiftUI
+import UniformTypeIdentifiers
+import LocalPocketKit
+import LocalPocketUI
+
+/// The main window: sidebar · list · detail (prototype Mac window).
+struct MainWindow: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.openWindow) private var openWindow
+    @State private var dropTargeted = false
+
+    var body: some View {
+        @Bindable var lib = env.library
+        NavigationSplitView {
+            SidebarView()
+                .navigationSplitViewColumnWidth(min: 200, ideal: 216, max: 280)
+        } detail: {
+            screen
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(LP.surface)
+        }
+        .toolbar {
+            ToolbarItem(placement: .automatic) {
+                StatusPill(env.status.pill.text, tint: env.status.pillColor)
+                    .foregroundStyle(LP.ink)
+                    .animation(LP.spring, value: env.status.pill.text)
+                    .help(Text(env.status.menuTitle))
+                    .accessibilityLabel(Text(env.status.menuTitle))
+            }
+            .hideSharedToolbarBackground()
+            ToolbarItem(placement: .automatic) {
+                Button { env.quickPanel?.show() } label: {
+                    HStack(spacing: 6) {
+                        Text("Quick panel")
+                        Text(env.settings.hotKey.prototypeDisplay)
+                            .font(.system(size: 11, design: .monospaced))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(LP.onPrimary.opacity(0.22), in: RoundedRectangle(cornerRadius: 6))
+                    }
+                }
+                .buttonStyle(.primaryPill)
+                .help(Text("Search favorites from any app"))
+            }
+            .hideSharedToolbarBackground()
+        }
+        .overlay(alignment: .bottom) { ToastOverlay(toasts: env.toasts) }
+        .overlay { if dropTargeted { DropHint() } }
+        .onDrop(of: [.fileURL], isTargeted: $dropTargeted) { providers in
+            loadFileURLs(providers) { urls in Task { await env.library.importFiles(urls) } }
+            return true
+        }
+        .sheet(isPresented: $lib.showNewFavorite) { NewFavoriteSheet() }
+        .sheet(item: $lib.collectionEditor) { _ in CollectionEditorSheet() }
+        .confirmationDialog(Text(lib.pendingDeleteTitle), isPresented: Binding(get: { lib.pendingDelete != nil }, set: { if !$0 { lib.pendingDelete = nil } }), titleVisibility: .visible) {
+            Button(env.status.deleteButtonTitle, role: .destructive) { Task { await lib.confirmDelete() } }
+            Button("Cancel", role: .cancel) { lib.pendingDelete = nil }
+        } message: {
+            Text(env.status.deleteExplanation)
+        }
+        .confirmationDialog(Text("Delete permanently?"), isPresented: Binding(get: { lib.pendingPurge != nil }, set: { if !$0 { lib.pendingPurge = nil } }), titleVisibility: .visible) {
+            Button("Delete permanently", role: .destructive) { Task { await lib.confirmPurge() } }
+            Button("Cancel", role: .cancel) { lib.pendingPurge = nil }
+        } message: {
+            Text("This removes it from all your devices. It can't be undone.")
+        }
+        .confirmationDialog(Text(deleteCollectionTitle), isPresented: Binding(get: { lib.collectionToDelete != nil }, set: { if !$0 { lib.collectionToDelete = nil } }), titleVisibility: .visible, presenting: lib.collectionToDelete) { c in
+            if c.count > 0 {
+                Button("Move them to Unsorted") { Task { await lib.deleteCollection(c, deleteContents: false) } }
+                Button("Delete them too", role: .destructive) { Task { await lib.deleteCollection(c, deleteContents: true) } }
+            } else {
+                Button("Delete collection", role: .destructive) { Task { await lib.deleteCollection(c, deleteContents: false) } }
+            }
+            Button("Cancel", role: .cancel) { lib.collectionToDelete = nil }
+        } message: { c in
+            if c.count > 0 {
+                Text("What should happen to its \(c.count) favorites? Deleted favorites go to Recently deleted on all your devices for 30 days.")
+            } else {
+                Text("It's empty. This removes it on all your devices.")
+            }
+        }
+        .tint(LP.primary)
+        .onAppear { env.openWindowAction = openWindow }
+    }
+
+    private var deleteCollectionTitle: String {
+        guard let c = env.library.collectionToDelete else { return "" }
+        return String(localized: "Delete “\(c.name)”?")
+    }
+
+    @ViewBuilder private var screen: some View {
+        switch env.library.sidebar {
+        case .all, .unsorted, .collection: FavoritesScreen()
+        case .history: HistoryScreen()
+        case .trash: TrashScreen()
+        case .devices: DevicesScreen()
+        case .settings: SettingsView(embedded: true)
+        }
+    }
+
+    private func loadFileURLs(_ providers: [NSItemProvider], completion: @escaping @MainActor ([URL]) -> Void) {
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var urls: [URL] = []
+        for p in providers where p.canLoadObject(ofClass: NSURL.self) {
+            group.enter()
+            _ = p.loadObject(ofClass: NSURL.self) { obj, _ in
+                if let u = obj as? URL, u.isFileURL { lock.withLock { urls.append(u) } }
+                group.leave()
+            }
+        }
+        group.notify(queue: .main) { MainActor.assumeIsolated { completion(urls) } }
+    }
+}
+
+/// Shown while files are dragged over the window.
+private struct DropHint: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: 22, style: .continuous)
+            .strokeBorder(LP.primary, style: StrokeStyle(lineWidth: 3, dash: [10, 8]))
+            .background(LP.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay {
+                VStack(spacing: 10) {
+                    Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 34, weight: .semibold)).foregroundStyle(LP.primary)
+                    Text("Drop to save to Favorites").font(LP.display(20, .bold))
+                    Text("A full copy is kept, even if you delete the original.").font(.system(size: 13)).foregroundStyle(LP.muted)
+                }
+                .padding(24)
+                .background(LP.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            }
+            .padding(12)
+            .allowsHitTesting(false)
+            .transition(.opacity)
+    }
+}
+
+extension ToolbarContent {
+    /// macOS 26 groups toolbar items on a shared glass capsule; our pills bring their own background.
+    @ToolbarContentBuilder
+    func hideSharedToolbarBackground() -> some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}

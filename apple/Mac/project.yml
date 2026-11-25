@@ -1,0 +1,120 @@
+# LocalPocket for macOS. Generate the project with `xcodegen generate` (do not hand-edit the .xcodeproj).
+#
+# Two flavours of the same app, one code base (architecture §9.3):
+#   - LocalPocketMac          → scheme LocalPocketMac-Direct   (no sandbox, hardened runtime, FULL_FILE_ACCESS)
+#   - LocalPocketMacAppStore  → scheme LocalPocketMac-AppStore (App Sandbox, name-only file History)
+# Both use the standard Debug / Release configurations, so
+#   xcodebuild -scheme LocalPocketMac-<Flavour> -configuration Debug
+# always builds the right flavour.
+name: LocalPocketMac
+options:
+  bundleIdPrefix: com.localpocket
+  deploymentTarget:
+    macOS: "14.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  groupSortPosition: top
+packages:
+  LocalPocketKit:
+    path: ../Packages/LocalPocketKit
+  LocalPocketUI:
+    path: ../Packages/LocalPocketUI
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    # Sign to Run Locally (ad-hoc), no team.
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    DEVELOPMENT_TEAM: ""
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEAD_CODE_STRIPPING: YES
+targetTemplates:
+  MacApp:
+    type: application
+    platform: macOS
+    sources:
+      - path: LocalPocketMac
+        excludes:
+          - "Support/*.entitlements"
+          - "Support/Info.plist"
+    dependencies:
+      - package: LocalPocketKit
+      - package: LocalPocketUI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.localpocket.mac
+        INFOPLIST_FILE: LocalPocketMac/Support/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        COMBINE_HIDPI_IMAGES: YES
+        ENABLE_HARDENED_RUNTIME: YES
+targets:
+  LocalPocketMac:
+    templates: [MacApp]
+    settings:
+      base:
+        PRODUCT_NAME: LocalPocketMac
+        CODE_SIGN_ENTITLEMENTS: LocalPocketMac/Support/Direct.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) FULL_FILE_ACCESS"
+  LocalPocketMacAppStore:
+    templates: [MacApp]
+    settings:
+      base:
+        PRODUCT_NAME: LocalPocketMacAppStore
+        CODE_SIGN_ENTITLEMENTS: LocalPocketMac/Support/AppStore.entitlements
+      configs:
+        # Ad-hoc local signing cannot carry an App Group (it needs a provisioning profile),
+        # so Debug uses the same sandbox entitlements minus the group. Release keeps the group
+        # and must be signed with the team's profile (architecture Q2).
+        Debug:
+          CODE_SIGN_ENTITLEMENTS: LocalPocketMac/Support/AppStore-Local.entitlements
+  LocalPocketMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: LocalPocketMacTests
+    dependencies:
+      - target: LocalPocketMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.localpocket.mac.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/LocalPocketMac.app/Contents/MacOS/LocalPocketMac"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  LocalPocketMac-Direct:
+    build:
+      targets:
+        LocalPocketMac: all
+        LocalPocketMacTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - LocalPocketMacTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
+  LocalPocketMac-AppStore:
+    build:
+      targets:
+        LocalPocketMacAppStore: all
+    run:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

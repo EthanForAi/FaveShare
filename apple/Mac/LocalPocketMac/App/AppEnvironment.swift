@@ -1,0 +1,174 @@
+import AppKit
+import SwiftUI
+import Observation
+import LocalPocketKit
+
+/// Owns the core, the view models and the platform services, and routes core events to the models.
+@MainActor
+@Observable
+final class AppEnvironment {
+    static let shared = AppEnvironment(core: CoreProvider.makeCore())
+
+    @ObservationIgnored let core: any LocalPocketCore
+    let toasts: ToastCenter
+    let status: SyncStatusModel
+    let library: LibraryModel
+    let history: HistoryModel
+    let devices: DevicesModel
+    let settings: SettingsModel
+    let quick: QuickPanelModel
+    let simulator: DebugSimulator
+    let clipboard: ClipboardMonitor
+
+    @ObservationIgnored private(set) var quickPanel: QuickPanelController?
+    @ObservationIgnored private let hotKeys = HotKeyCenter()
+    @ObservationIgnored private var network: NetworkMonitor?
+    @ObservationIgnored private let discovery: DiscoveryService
+    @ObservationIgnored private var eventTask: Task<Void, Never>?
+    @ObservationIgnored private var cachedSettings = CoreSettings()
+    /// Captured from SwiftUI so AppKit code (menu bar, Dock, quick panel) can reopen the window.
+    @ObservationIgnored var openWindowAction: OpenWindowAction?
+    private(set) var started = false
+
+    init(core: any LocalPocketCore) {
+        self.core = core
+        let toasts = ToastCenter()
+        let status = SyncStatusModel(core: core)
+        self.toasts = toasts
+        self.status = status
+        self.library = LibraryModel(core: core, toasts: toasts, status: status)
+        self.history = HistoryModel(core: core, toasts: toasts, status: status)
+        self.devices = DevicesModel(core: core, toasts: toasts)
+        self.settings = SettingsModel(core: core, toasts: toasts)
+        self.quick = QuickPanelModel(core: core)
+        self.simulator = DebugSimulator(macCore: core)
+        self.discovery = DiscoveryService(core: core)
+        var settingsBox: (() -> CoreSettings)?
+        let history = self.history
+        self.clipboard = ClipboardMonitor(settings: { settingsBox?() ?? CoreSettings() }, record: { clip in await history.record(clip) })
+        settingsBox = { [unowned self] in self.cachedSettings }
+        history.importFiles = { [unowned self] urls in await self.library.importFiles(urls) }
+        settings.onChange = { [unowned self] in
+            self.cachedSettings = self.settings.settings
+            self.clipboard.updateAccess()
+            Task { await self.status.refresh() }
+        }
+        settings.applyHotKey = { [unowned self] s in self.registerHotKey(s) }
+        simulator.onChange = { [unowned self] in Task { await self.refreshAll() } }
+    }
+
+    /// Starts listening to the core and, outside tests, the platform services.
+    func start() {
+        guard !started else { return }
+        started = true
+        subscribe()
+        Task {
+            cachedSettings = await core.settings()
+            await refreshAll()
+            await library.reload()
+        }
+        guard !AppRuntime.isTesting else { return }
+        DragOut.cleanup()
+        if AppRuntime.snapshotDirectory == nil { clipboard.start() }
+        let net = NetworkMonitor { [weak self] allowed in
+            guard let self else { return }
+            Task {
+                await self.core.setNetworkAllowed(allowed)
+                await self.discovery.networkChanged(allowed: allowed)
+                await self.status.refresh()
+            }
+        }
+        net.start()
+        network = net
+        quickPanel = QuickPanelController(env: self)
+        registerHotKey(settings.hotKey)
+    }
+
+    @discardableResult
+    private func registerHotKey(_ s: HotKeyShortcut) -> Bool {
+        hotKeys.register(s) { [weak self] in self?.quickPanel?.toggle() }
+    }
+
+    func refreshAll() async {
+        await status.refresh()
+        await devices.refresh()
+        await history.refresh()
+        await settings.refresh()
+        cachedSettings = settings.settings
+        clipboard.updateAccess()
+        await library.reload(keepLoaded: true)
+    }
+
+    private func subscribe() {
+        let stream = core.events()
+        eventTask = Task { [weak self] in
+            for await event in stream {
+                guard let self else { return }
+                self.handle(event)
+            }
+        }
+    }
+
+    private func handle(_ event: CoreEvent) {
+        switch event {
+        case .libraryChanged:
+            library.libraryChanged()
+            Task { await status.refresh() }
+        case .historyChanged:
+            Task { await history.refresh() }
+        case .membersChanged:
+            Task {
+                await status.refresh()
+                await devices.refresh()
+                library.libraryChanged()
+            }
+        case .syncStatusChanged:
+            Task {
+                await status.refresh()
+                await devices.refresh()
+            }
+        case .itemArrived(let id, let title, let from):
+            library.markArrived(id)
+            toasts.show(String(localized: "“\(Fmt.short(title, 26))” arrived from \(from)"), style: .success)
+        case .transferProgress(let id, let done, let total):
+            library.transferProgress(favoriteId: id, done: done, total: total)
+        case .transferFinished(let id, let ok):
+            library.transferFinished(favoriteId: id, ok: ok)
+        case .versionMismatch(let name):
+            devices.versionMismatchDevice = name
+            toasts.show(String(localized: "Update LocalPocket on \(name) to keep syncing."), style: .warning)
+        case .removedFromGroup:
+            toasts.show(String(localized: "This Mac was removed from your sync group."), style: .warning)
+            Task {
+                await devices.refresh()
+                await status.refresh()
+            }
+        }
+    }
+
+    // MARK: Window and panel
+
+    func openMainWindow() {
+        NSApp.activate(ignoringOtherApps: true)
+        if let w = NSApp.windows.first(where: { $0.identifier?.rawValue == WindowID.main && $0.canBecomeMain }) {
+            w.makeKeyAndOrderFront(nil)
+        } else {
+            openWindowAction?(id: WindowID.main)
+        }
+    }
+
+    func show(_ item: SidebarItem) {
+        openMainWindow()
+        library.sidebar = item
+    }
+
+    func toggleSyncPaused() async {
+        await settings.update { $0.syncPaused.toggle() }
+        await status.refresh()
+        toasts.show(settings.settings.syncPaused ? String(localized: "Sync paused") : String(localized: "Sync resumed"))
+    }
+}
+
+enum WindowID {
+    static let main = "main"
+}
