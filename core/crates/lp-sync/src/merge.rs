@@ -782,6 +782,7 @@ mod tests {
             filename: format!("f{n}.png"),
             thumb: None,
             info: None,
+            thumb_size: None,
         }
     }
 

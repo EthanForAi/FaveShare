@@ -157,7 +157,7 @@ fn write_chunk_finish_and_verification_failure() {
         lp_model::Hlc::new(1_000, 0),
         "Demo".into(),
         None,
-        Some(lp_model::AssetRef { hash: h, size: data.len() as u64, mime: "video/mp4".into(), filename: "demo.mp4".into(), thumb: None, info: None }),
+        Some(lp_model::AssetRef { hash: h, size: data.len() as u64, mime: "video/mp4".into(), filename: "demo.mp4".into(), thumb: None, info: None, thumb_size: None }),
         None,
     );
     s.put_merged(SyncRecord::Favorite(rec.clone()), vec![]).unwrap();
@@ -200,6 +200,7 @@ fn remote_file(size: u64, seed: u8) -> lp_model::FavoriteRecord {
             filename: format!("f{seed}.bin"),
             thumb: Some(lp_model::AssetHash([seed.wrapping_add(100); 32])),
             info: None,
+            thumb_size: Some(2_000),
         }),
         None,
     )

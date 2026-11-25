@@ -1,8 +1,10 @@
 //! `lp` — LocalPocket command-line tool for local testing, benchmarks and end-to-end tests.
 //!
 //! Every command works on a data directory (`--dir`, default `./lp-data`). Add new commands
-//! by extending [`Command`] and the `match` in [`run`]; sync commands are expected to land
-//! here later.
+//! by extending [`Command`] and the `match` in [`run`]. Sync commands (`serve`, `group`,
+//! `join`, `members`, `remove`, `status`, `passwd`) run an `lp_node::Node`; see `sync.rs`.
+
+mod sync;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use lp_model::{wall_ms, CoreError, FavoriteKind, RecordId, SyncStore};
@@ -130,6 +132,41 @@ enum Command {
     Duplicates,
     /// Run maintenance (trash purge, history cleanup, asset GC).
     Maintenance,
+    /// Run the sync node: listen, dial `--peer`s, sync, print events (until Ctrl-C).
+    Serve {
+        /// TCP port (0 = any free port; printed at start).
+        #[arg(long, default_value_t = 0)]
+        port: u16,
+        /// Address to bind (default: all interfaces).
+        #[arg(long)]
+        bind: Option<std::net::IpAddr>,
+        /// Also dial this member (`host:port`); repeatable.
+        #[arg(long = "peer")]
+        peers: Vec<String>,
+        /// Stop when standard input closes (for scripts and tests) instead of on Ctrl-C.
+        #[arg(long, hide = true)]
+        until_stdin_closes: bool,
+    },
+    /// Sync group of this device.
+    #[command(subcommand)]
+    Group(GroupCmd),
+    /// Join the group of the member at `host:port`.
+    Join {
+        endpoint: String,
+        #[arg(long)]
+        password: String,
+    },
+    /// Devices in the group.
+    Members,
+    /// Remove a device from the group (id, id prefix or name).
+    Remove { device: String },
+    /// Sync status and group summary.
+    Status,
+    /// Change the group password.
+    Passwd {
+        #[arg(long)]
+        password: String,
+    },
     /// Records changed after a change-log sequence number (sync debugging).
     Changes {
         #[arg(long, default_value_t = 0)]
@@ -213,6 +250,20 @@ enum HistoryCmd {
     Clear,
 }
 
+#[derive(Subcommand)]
+enum GroupCmd {
+    /// Create a group with this device as its first member.
+    Create {
+        #[arg(long)]
+        password: String,
+        /// Weak key derivation, for automated tests only.
+        #[arg(long, hide = true)]
+        insecure_test_kdf: bool,
+    },
+    /// Print the group password (only where it was typed).
+    ShowPassword,
+}
+
 #[derive(Clone, Copy, ValueEnum)]
 enum TextKind {
     Text,
@@ -254,6 +305,19 @@ fn open(cli: &Cli, name: Option<&str>) -> lp_model::Result<Store> {
         opts.device_kind = lp_model::DeviceKind::Iphone;
     }
     Store::open(&cli.dir, opts)
+}
+
+fn node_opts(cli: &Cli, network: bool, port: Option<u16>, bind: Option<std::net::IpAddr>, events: bool) -> sync::NodeOpts<'_> {
+    sync::NodeOpts {
+        dir: &cli.dir,
+        phone: cli.phone,
+        json: cli.json,
+        network,
+        port,
+        bind,
+        kdf: lp_node::KdfParams::DEFAULT,
+        print_events: events,
+    }
 }
 
 fn parse_id(s: &str) -> lp_model::Result<RecordId> {
@@ -601,6 +665,105 @@ fn run(cli: Cli) -> lp_model::Result<()> {
             out(&cli, json!({ "trash_purged": r.trash_purged, "clips_removed": r.history.clips_removed, "assets_removed": r.gc.assets_removed }), || {
                 format!("{r:?}")
             });
+        }
+        Command::Serve { port, bind, peers, until_stdin_closes } => {
+            let o = node_opts(&cli, true, Some(*port), *bind, true);
+            sync::runtime()?.block_on(sync::serve(&o, peers, *until_stdin_closes))?;
+        }
+        Command::Group(GroupCmd::Create { password, insecure_test_kdf }) => {
+            let mut o = node_opts(&cli, false, None, None, false);
+            if *insecure_test_kdf {
+                o.kdf = lp_node::KdfParams::INSECURE_TEST;
+            }
+            sync::runtime()?.block_on(async {
+                let node = sync::start(&o).await?;
+                let r = node.create_group(password).await;
+                node.shutdown().await;
+                r?;
+                let st = node.group_state()?;
+                out(&cli, json!({"group": true, "device": st.this_device.to_hex(), "code": st.short_code}), || {
+                    format!("group created; this device is {}", st.this_device)
+                });
+                Ok::<_, CoreError>(())
+            })?;
+        }
+        Command::Group(GroupCmd::ShowPassword) => {
+            let o = node_opts(&cli, false, None, None, false);
+            sync::runtime()?.block_on(async {
+                let node = sync::start(&o).await?;
+                let pw = node.reveal_password();
+                node.shutdown().await;
+                let pw = pw?;
+                out(&cli, json!({"password": pw}), || pw.clone().unwrap_or_else(|| "(not known on this device)".into()));
+                Ok::<_, CoreError>(())
+            })?;
+        }
+        Command::Join { endpoint, password } => {
+            let o = node_opts(&cli, true, None, None, false);
+            sync::runtime()?.block_on(async {
+                let node = sync::start(&o).await?;
+                let r = node.join(endpoint, password).await;
+                node.shutdown().await;
+                let r = r?;
+                out(&cli, json!({"joined": true, "admitter": r.admitter_name, "members": r.members.iter().map(sync::member_json).collect::<Vec<_>>()}), || {
+                    format!("joined; {} members", r.members.len())
+                });
+                Ok::<_, CoreError>(())
+            })?;
+        }
+        Command::Members | Command::Status => {
+            let o = node_opts(&cli, false, None, None, false);
+            sync::runtime()?.block_on(async {
+                let node = sync::start(&o).await?;
+                let st = node.group_state();
+                let ss = node.sync_status();
+                node.shutdown().await;
+                let (st, ss) = (st?, ss?);
+                let members: Vec<Value> = st.members.iter().map(sync::member_json).collect();
+                if matches!(cli.command, Command::Members) {
+                    out(&cli, Value::from(members.clone()), || {
+                        st.members
+                            .iter()
+                            .map(|m| format!("{} {}{}{}", &m.device.to_hex()[..8], m.name, if m.is_self { " (this device)" } else { "" }, if m.removed { " (removed)" } else { "" }))
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    });
+                } else {
+                    let v = json!({
+                        "in_group": st.in_group, "removed": st.removed, "epoch": st.epoch,
+                        "phase": format!("{:?}", ss.phase), "pending_changes": ss.pending_changes,
+                        "total_peers": ss.total_peers, "password_change_recommended": st.password_change_recommended,
+                        "members": members,
+                    });
+                    out(&cli, v.clone(), || serde_json::to_string_pretty(&v).unwrap_or_default());
+                }
+                Ok::<_, CoreError>(())
+            })?;
+        }
+        Command::Remove { device } => {
+            let o = node_opts(&cli, false, None, None, false);
+            sync::runtime()?.block_on(async {
+                let node = sync::start(&o).await?;
+                let r = sync::resolve_device(&node, device).and_then(|d| node.remove_member(&d).map(|_| d));
+                node.shutdown().await;
+                let d = r?;
+                out(&cli, json!({"removed": d.to_hex(), "password_change_recommended": true}), || {
+                    format!("removed {d}; change the group password with `lp passwd`")
+                });
+                Ok::<_, CoreError>(())
+            })?;
+        }
+        Command::Passwd { password } => {
+            let o = node_opts(&cli, false, None, None, false);
+            sync::runtime()?.block_on(async {
+                let node = sync::start(&o).await?;
+                let r = node.change_password(password).await;
+                node.shutdown().await;
+                r?;
+                let epoch = node.group_state()?.epoch;
+                out(&cli, json!({"epoch": epoch}), || "password changed".into());
+                Ok::<_, CoreError>(())
+            })?;
         }
         Command::Changes { since, limit } => {
             let s = open(&cli, None)?;

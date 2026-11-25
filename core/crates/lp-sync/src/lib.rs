@@ -33,4 +33,4 @@ pub use duplicates::{find_duplicates, DuplicateGroup, DuplicateReason};
 pub use delivery::{delivery_state, is_delivered, safe_tombstone_seq, DeliveryState};
 pub use merge::{conflicts_of, merge_collection, merge_favorite, MergeResult};
 pub use protocol::{negotiate, Message};
-pub use session::{run_session, EndReason, SessionConfig, SessionCtx, SessionMode, SessionOutcome};
+pub use session::{run_session, EndReason, SessionConfig, SessionControl, SessionCtx, SessionMode, SessionOutcome};

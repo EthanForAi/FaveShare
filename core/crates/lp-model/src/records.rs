@@ -78,11 +78,17 @@ pub struct AssetRef {
     pub mime: String,
     /// Original file name, shown to the user and used for drag-out and sharing.
     pub filename: String,
-    /// Small JPEG preview (also an asset), if one was made.
+    /// Small JPEG preview (also an asset), if one was made. Only the device that imported the
+    /// file makes its thumbnail, so two devices never write the `asset` field concurrently
+    /// just for a preview.
     pub thumb: Option<AssetHash>,
     /// Extra display info such as "2:14" or "2400×1200".
     #[serde(default)]
     pub info: Option<String>,
+    /// Size in bytes of `thumb`. `None` for records written before this field existed; such
+    /// thumbnails are not downloaded (the size is needed to bound the transfer).
+    #[serde(default)]
+    pub thumb_size: Option<u64>,
 }
 
 /// Observed-remove set of tags: a tag is present if any of its add-dots is not removed.
@@ -154,6 +160,7 @@ pub struct FavoriteRecord {
 
 impl FavoriteRecord {
     /// A new favorite written by `device` at `hlc`. Every field gets the same first dot.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: RecordId,
         kind: FavoriteKind,
@@ -254,6 +261,7 @@ pub enum RecordKind {
 /// Anything the sync engine exchanges as record state.
 #[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
 #[serde(tag = "t", content = "r", rename_all = "lowercase")]
+#[allow(clippy::large_enum_variant)] // records are moved, not stored in bulk; boxing would churn every crate
 pub enum SyncRecord {
     Favorite(FavoriteRecord),
     Collection(CollectionRecord),

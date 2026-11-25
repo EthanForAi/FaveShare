@@ -302,6 +302,8 @@ impl Store {
         if !f(&mut rec, dot, hlc)? {
             return Ok(false);
         }
+        // Same canonical form as merges: drop siblings a new write superseded, clear purged content.
+        lp_sync::merge::normalize_favorite(&mut rec);
         ctx.store_favorite(&rec, None, Some(&old), hlc)?;
         Ok(true)
     }
@@ -451,10 +453,8 @@ impl Store {
             rec.notes = lp_model::Field::new(String::new(), dot, hlc);
             rec.collection = lp_model::Field::new(None, dot, hlc);
             rec.pinned = lp_model::Field::new(false, dot, hlc);
-            rec.tags = Default::default();
-            // Same canonical tombstone as `lp_sync::merge::purge_favorite`.
-            rec.extra = Default::default();
-            rec.purged = true;
+            // Canonical tombstone, identical to the one merges produce.
+            lp_sync::merge::purge_favorite(rec);
             Ok(true)
         })?;
         if changed {
@@ -511,6 +511,8 @@ impl Store {
                     .optional()
                     .db()?;
                 let Some(rid) = rid else { continue };
+                // Remember the id so a member that was away cannot bring it back (TC16/TC43).
+                ctx.tx.execute("INSERT OR IGNORE INTO collected(id) VALUES (?1)", [&id.0[..]]).db()?;
                 ctx.tx.execute("DELETE FROM favorite WHERE rid = ?1", [rid]).db()?;
                 ctx.tx.execute("DELETE FROM fav_short WHERE rid = ?1", [rid]).db()?;
                 ctx.tx.execute("DELETE FROM favorite_fts WHERE rowid = ?1", [rid]).db()?;
@@ -520,6 +522,22 @@ impl Store {
                 n += 1;
             }
             Ok(n)
+        })
+    }
+
+    /// Purged tombstones whose latest change is at or below `max_seq` (candidates for
+    /// [`Store::drop_tombstones`] once every current member acknowledged `max_seq`).
+    pub fn collectable_tombstones(&self, max_seq: u64) -> Result<Vec<RecordId>> {
+        self.read(|c| {
+            let mut st = c.prepare("SELECT id FROM favorite WHERE purged = 1 AND last_change_seq <= ?1").db()?;
+            let rows = st.query_map([max_seq as i64], |r| r.get::<_, Vec<u8>>(0)).db()?;
+            let mut out = Vec::new();
+            for r in rows {
+                if let Some(a) = blob16(Some(r.db()?)) {
+                    out.push(RecordId(a));
+                }
+            }
+            Ok(out)
         })
     }
 
@@ -714,9 +732,22 @@ impl Store {
         })
     }
 
-    /// Live collections with their live favorite counts, ordered by name.
+    /// Live collections with their live favorite counts, ordered by name. `parent` is the
+    /// repaired tree (`lp_sync::collections::effective_parents`): a parent that is missing or
+    /// deleted means top level, and concurrent moves that formed a cycle are undone the same
+    /// way on every device (TC36).
     pub fn collections(&self) -> Result<Vec<CollectionInfo>> {
-        self.read(|c| {
+        let records: Vec<CollectionRecord> = self.read(|c| {
+            let mut st = c.prepare("SELECT rec FROM collection").db()?;
+            let rows = st.query_map([], |r| r.get::<_, Vec<u8>>(0)).db()?;
+            let mut out = Vec::new();
+            for r in rows {
+                out.push(lp_model::bytes::from_cbor(&r.db()?)?);
+            }
+            Ok(out)
+        })?;
+        let parents = lp_sync::collections::effective_parents(&records);
+        let mut list = self.read(|c| {
             let mut st = c
                 .prepare(
                     "SELECT c.id, c.name, c.parent_id, c.color,
@@ -736,7 +767,13 @@ impl Store {
                 })
                 .db()?;
             rows.collect::<rusqlite::Result<Vec<_>>>().db()
-        })
+        })?;
+        for info in &mut list {
+            if let Some(p) = parents.get(&info.id) {
+                info.parent = *p;
+            }
+        }
+        Ok(list)
     }
 
     /// The stored record of a collection.

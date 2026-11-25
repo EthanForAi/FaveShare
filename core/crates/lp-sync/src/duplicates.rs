@@ -80,7 +80,7 @@ mod tests {
             Hlc::new(n as u64, 0),
             format!("t{n}"),
             body.map(str::to_string),
-            asset.map(|hash| AssetRef { hash, size: 1, mime: "x".into(), filename: "f".into(), thumb: None, info: None }),
+            asset.map(|hash| AssetRef { hash, size: 1, mime: "x".into(), filename: "f".into(), thumb: None, info: None, thumb_size: None }),
             None,
         )
     }

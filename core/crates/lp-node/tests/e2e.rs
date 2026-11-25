@@ -1,0 +1,499 @@
+//! End-to-end tests: in-process Nodes on loopback TCP with real Noise/SPAKE2 crypto and real
+//! SQLite stores. Each test maps to PRD test cases (TCxx).
+
+mod common;
+
+use common::*;
+use lp_model::{AssetPresence, AssetStore, CoreError, CoreEvent, FavoriteKind, PauseReason, SyncStore};
+use lp_node::{DeliveryState, DeviceStatus, Profile, SyncPhase};
+use lp_store::{ConflictChoice, NewClip};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+fn tmp() -> tempfile::TempDir {
+    tempfile::tempdir().unwrap()
+}
+
+// TC31 (wrong password, attempts counted), join, TC42 (first merge of two filled libraries:
+// nothing lost, duplicates suggested), TC07/TC13 (a note reaches the other device in ≤ 5 s,
+// both directions), delivery status.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn join_then_first_merge_then_live_sync() {
+    let root = tmp();
+    let a = Dev::start("MacBook", &root.path().join("a")).await;
+    let b = Dev::start("iPhone", &root.path().join("b")).await;
+    // Both libraries already hold favorites, including a shared note and the same file.
+    for i in 0..10 {
+        a.note(&format!("mac note {i}"));
+        b.note(&format!("phone note {i}"));
+    }
+    a.note("Meeting at 10:00 in room 4");
+    b.note("meeting at 10:00 in room 4 ");
+    let file = root.path().join("report.pdf");
+    std::fs::write(&file, bytes(7, 300_000)).unwrap();
+    a.node.store().import_file(&file, None, None).unwrap();
+    b.node.store().import_file(&file, Some("Report (phone)"), None).unwrap();
+    assert_eq!(a.live_count(), 12);
+
+    a.node.create_group(PW).await.unwrap();
+    assert!(a.node.reveal_password().unwrap().is_some());
+    let addr = a.addr().await;
+
+    // Wrong password: the joiner fails, the member counts the attempt and tells the app.
+    let t = Instant::now();
+    let err = b.node.join(&addr, "wrong password!!").await.unwrap_err();
+    assert_eq!(err, CoreError::WrongPassword);
+    wait_until(5, "join failure counted", || a.node.group_state().unwrap().join_failures == 1).await;
+    assert!(a.events.events().contains(&CoreEvent::JoinAttemptFailed { attempts: 1 }));
+    assert!(!b.node.group_state().unwrap().in_group);
+
+    // Right password.
+    let res = b.node.join(&addr, PW).await.unwrap();
+    let join_time = t.elapsed();
+    assert_eq!(res.admitter_name, "MacBook");
+    assert_eq!(res.members.len(), 2);
+    assert!(b.node.group_state().unwrap().in_group);
+    assert!(b.node.reveal_password().unwrap().is_some(), "typed here, so it can be shown");
+
+    // First merge: 12 + 12 favorites, nothing overwritten, duplicates only suggested.
+    let merge = wait_until(15, "first merge", || a.live_count() == 24 && b.live_count() == 24).await;
+    for d in [&a, &b] {
+        let dups = d.node.store().duplicate_suggestions().unwrap();
+        assert!(dups.iter().any(|g| g.key.starts_with("asset:") && g.favorite_ids.len() == 2), "same file");
+        assert!(dups.iter().any(|g| g.key.starts_with("text:") && g.favorite_ids.len() == 2), "same note");
+    }
+    // The file of the other side's favorite arrives and verifies.
+    wait_until(10, "files present", || {
+        a.node.store().list(&Default::default()).unwrap().iter().all(|f| f.asset.is_none() || f.local_state == lp_store::LocalState::Local)
+    })
+    .await;
+
+    // Live sync both ways within 5 s.
+    let id = a.note("hello from the mac");
+    let ab = wait_until(5, "A→B note", || b.has(&id)).await;
+    let id2 = b.note("hello from the phone");
+    let ba = wait_until(5, "B→A note", || a.has(&id2)).await;
+    assert!(b.events.events().iter().any(|e| matches!(e, CoreEvent::ItemArrived { id: x, .. } if *x == id)));
+    wait_until(5, "delivered", || a.node.delivery(&id).unwrap().state == DeliveryState::Synced).await;
+    let d = a.node.delivery(&id).unwrap();
+    assert_eq!(d.lines[0].status, DeviceStatus::SavedHere);
+    assert_eq!(d.lines[1].status, DeviceStatus::UpToDate);
+    wait_until(5, "up to date", || a.node.sync_status().unwrap().phase == SyncPhase::UpToDate).await;
+    eprintln!("timings: join {join_time:?}, first merge {merge:?}, A→B {ab:?}, B→A {ba:?}");
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+// TC12 (large file transfers and verifies), TC11/TC25 (shut down mid-transfer, restart,
+// resume from the partial file), TransferPaused instead of a failure.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn large_file_resumes_after_restart() {
+    let root = tmp();
+    let a = Dev::start("Mac", &root.path().join("a")).await;
+    let tap = Arc::new(FrameLog::default());
+    *tap.throttle_ms.lock().unwrap() = 15;
+    let mut slow = tuning();
+    slow.session.chunk_bytes = 256 * 1024;
+    slow.frame_tap = Some(tap.clone());
+    let mut b = Dev::start_with("Mac 2", &root.path().join("b"), Profile::Desktop, slow).await;
+    a.node.create_group(PW).await.unwrap();
+    b.node.join(&a.addr().await, PW).await.unwrap();
+
+    const SIZE: usize = 32 * 1024 * 1024;
+    let data = bytes(42, SIZE);
+    let src = root.path().join("video.mov");
+    std::fs::write(&src, &data).unwrap();
+    let saved = a.node.store().import_file(&src, None, None).unwrap();
+    let hash = a.node.store().favorite(&saved.favorite_id).unwrap().summary.asset.unwrap();
+
+    // Wait for some progress, then stop B in the middle of the transfer.
+    wait_until(30, "transfer under way", || {
+        b.events.events().iter().any(|e| matches!(e, CoreEvent::TransferProgress { hash: h, done, incoming: true, .. } if *h == hash && *done >= 4 * 1024 * 1024))
+    })
+    .await;
+    b.node.shutdown().await;
+    let have = match b.node.store().presence(&hash).unwrap() {
+        AssetPresence::Partial { have } => have,
+        other => panic!("expected a partial file, got {other:?}"),
+    };
+    assert!(have > 0 && have < SIZE as u64);
+    assert!(
+        b.events.events().iter().any(|e| matches!(e, CoreEvent::TransferPaused { hash: h, reason: PauseReason::Disconnected | PauseReason::NetworkNotAllowed } if *h == hash)),
+        "reported as paused, not failed"
+    );
+    assert_eq!(b.events.count(|e| matches!(e, CoreEvent::TransferFinished { ok: false, .. })), 0);
+
+    // Restart at full speed: the download resumes from the partial file and verifies.
+    b.events.clear();
+    let t = Instant::now();
+    b.restart(tuning()).await;
+    wait_until(60, "transfer complete", || matches!(b.node.store().presence(&hash), Ok(AssetPresence::Full { .. }))).await;
+    let resume_time = t.elapsed();
+    let first = b
+        .events
+        .events()
+        .into_iter()
+        .find_map(|e| match e {
+            CoreEvent::TransferProgress { hash: h, done, incoming: true, .. } if h == hash => Some(done),
+            _ => None,
+        })
+        .unwrap();
+    assert!(first >= have, "resumed at {first}, partial held {have}");
+    wait_until(5, "finished event", || b.events.events().contains(&CoreEvent::TransferFinished { hash, ok: true, incoming: true })).await;
+    let path = b.node.store().file_path(&hash).unwrap();
+    assert_eq!(std::fs::read(path).unwrap(), data, "verified bytes");
+    eprintln!("timings: 32 MiB resume after restart {resume_time:?} (resumed at {have} bytes)");
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+// TC13, TC40: no network → nothing is sent, changes queue, status says so; network back →
+// both sides catch up.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn network_gate_queues_and_catches_up() {
+    let root = tmp();
+    let devs = group(&["Mac", "iPhone"], root.path()).await;
+    let (a, b) = (&devs[0], &devs[1]);
+    a.node.set_network_allowed(false);
+    wait_until(5, "sessions closed", || a.online() == 0 && b.online() == 0).await;
+    assert_eq!(a.node.sync_status().unwrap().phase, SyncPhase::WaitingForNetwork);
+    assert!(a.node.discovery_info().is_none(), "nothing advertised without Wi-Fi");
+    assert!(a.node.listen_port().is_none(), "listener closed");
+    let from_a: Vec<_> = (0..5).map(|i| a.note(&format!("offline a {i}"))).collect();
+    let from_b: Vec<_> = (0..3).map(|i| b.note(&format!("offline b {i}"))).collect();
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert!(!b.has(&from_a[0]) && !a.has(&from_b[0]), "nothing crossed");
+    let d = a.node.delivery(&from_a[0]).unwrap();
+    assert_eq!(d.state, DeliveryState::Waiting);
+    assert_eq!(d.lines[1].status, DeviceStatus::WaitingForNetwork);
+    assert_eq!(a.node.sync_status().unwrap().pending_changes, 5);
+
+    a.node.set_network_allowed(true);
+    let t = wait_until(10, "catch up", || from_a.iter().all(|id| b.has(id)) && from_b.iter().all(|id| a.has(id))).await;
+    let info = a.node.discovery_info().unwrap();
+    assert_eq!(info.service_type, "_localpocket._tcp");
+    let keys: Vec<&str> = info.txt.iter().map(|(k, _)| k.as_str()).collect();
+    assert_eq!(keys, ["v", "k", "n", "c", "g"]);
+    eprintln!("timings: catch-up after the network returned {t:?}");
+    for d in &devs {
+        d.node.shutdown().await;
+    }
+}
+
+// TC37 (delete → both in Recently Deleted; restore on the other → restored everywhere) and
+// TC15 (concurrent edits → the same conflict on both; resolving clears it on both).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn delete_restore_and_conflicts() {
+    let root = tmp();
+    let devs = group(&["Mac", "iPhone"], root.path()).await;
+    let (a, b) = (&devs[0], &devs[1]);
+    let id = a.note("shopping list");
+    wait_until(5, "note synced", || b.has(&id)).await;
+
+    a.node.store().delete(&[id]).unwrap();
+    wait_until(5, "deleted on B", || !b.is_live(&id)).await;
+    for d in [a, b] {
+        assert_eq!(d.node.store().trash(lp_model::wall_ms()).unwrap().len(), 1, "{} trash", d.name);
+    }
+    b.node.store().restore(&[id]).unwrap();
+    wait_until(5, "restored on A", || a.is_live(&id)).await;
+    assert!(a.node.store().trash(lp_model::wall_ms()).unwrap().is_empty());
+
+    // Concurrent edits while apart.
+    a.node.set_network_allowed(false);
+    b.node.set_network_allowed(false);
+    wait_until(5, "apart", || a.online() == 0 && b.online() == 0).await;
+    a.node.store().update(&id, Some("Shopping (Mac)"), None, None).unwrap();
+    b.node.store().update(&id, Some("Shopping (iPhone)"), None, None).unwrap();
+    a.node.set_network_allowed(true);
+    b.node.set_network_allowed(true);
+    wait_until(10, "conflict on both", || {
+        !a.node.store().conflicts(&id).unwrap().is_empty() && !b.node.store().conflicts(&id).unwrap().is_empty()
+    })
+    .await;
+    wait_until(5, "same conflict", || a.node.store().conflicts(&id).unwrap() == b.node.store().conflicts(&id).unwrap()).await;
+    assert_eq!(a.title(&id), b.title(&id), "same live value everywhere");
+    assert_eq!(a.node.delivery(&id).unwrap().state, DeliveryState::Conflict);
+
+    a.node.store().resolve_conflict(&id, ConflictChoice::B).unwrap();
+    wait_until(5, "resolved on both", || {
+        a.node.store().conflicts(&id).unwrap().is_empty() && b.node.store().conflicts(&id).unwrap().is_empty()
+    })
+    .await;
+    wait_until(5, "same title", || a.title(&id) == b.title(&id)).await;
+    for d in &devs {
+        d.node.shutdown().await;
+    }
+}
+
+// TC36: two devices move collections into each other while apart; both show the same tree,
+// without a cycle.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn collection_move_cycle_is_repaired_identically() {
+    let root = tmp();
+    let devs = group(&["Mac", "iPhone"], root.path()).await;
+    let (a, b) = (&devs[0], &devs[1]);
+    let x = a.node.store().create_collection("Work", None).unwrap();
+    let y = a.node.store().create_collection("Home", None).unwrap();
+    wait_until(5, "collections synced", || b.node.store().collections().unwrap().len() == 2).await;
+    a.node.set_network_allowed(false);
+    b.node.set_network_allowed(false);
+    wait_until(5, "apart", || a.online() == 0 && b.online() == 0).await;
+    a.node.store().set_collection_parent(&x, Some(y)).unwrap();
+    b.node.store().set_collection_parent(&y, Some(x)).unwrap();
+    a.node.set_network_allowed(true);
+    b.node.set_network_allowed(true);
+    let tree = |d: &Dev| -> Vec<_> { d.node.store().collections().unwrap().into_iter().map(|c| (c.id, c.parent)).collect() };
+    wait_until(10, "same tree", || {
+        let (ta, tb) = (tree(a), tree(b));
+        ta == tb && ta.iter().filter(|(_, p)| p.is_some()).count() == 1
+    })
+    .await;
+    for d in &devs {
+        d.node.shutdown().await;
+    }
+}
+
+// TC18/TC26 (removal reaches the removed device and the others; it stops syncing and keeps
+// its data), TC33 (after a password change the removed device cannot rejoin with the old
+// password), plus rejoin with the new password.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn remove_member_then_change_password() {
+    let root = tmp();
+    let devs = group(&["Mac", "iPhone", "iPad"], root.path()).await;
+    let (a, b, c) = (&devs[0], &devs[1], &devs[2]);
+    let before = a.note("everyone has this");
+    wait_until(5, "synced to all", || b.has(&before) && c.has(&before)).await;
+    let b_id = b.node.device_id();
+
+    let t = Instant::now();
+    a.node.remove_member(&b_id).unwrap();
+    wait_until(5, "B told", || b.events.events().contains(&CoreEvent::RemovedFromGroup)).await;
+    let told = t.elapsed();
+    assert!(b.node.group_state().unwrap().removed);
+    assert_eq!(b.node.sync_status().unwrap().phase, SyncPhase::RemovedFromGroup);
+    assert!(b.node.discovery_info().is_none());
+    assert!(b.has(&before), "the removed device keeps its data");
+    wait_until(5, "C learns the removal", || {
+        c.node.group_state().unwrap().members.iter().any(|m| m.device == b_id && m.removed)
+    })
+    .await;
+    let st = a.node.group_state().unwrap();
+    assert!(st.password_change_recommended);
+    assert!(st.members.iter().any(|m| m.device == b_id && m.removed));
+
+    // B can no longer sync: new work does not reach it, even if it tries to connect.
+    let after = a.note("after the removal");
+    wait_until(5, "C still syncs", || c.has(&after)).await;
+    b.node.add_static_peer(&a.addr().await).unwrap();
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert!(!b.has(&after), "nothing reaches a removed device");
+
+    // Password change reaches C; B cannot rejoin with the old password.
+    a.node.change_password("a brand new password").await.unwrap();
+    wait_until(5, "C has the new epoch", || c.node.group_state().unwrap().epoch == Some(2)).await;
+    assert!(!a.node.group_state().unwrap().password_change_recommended);
+    assert!(c.node.reveal_password().unwrap().is_none(), "C never typed the new password");
+    let err = b.node.join(&a.addr().await, PW).await.unwrap_err();
+    assert_eq!(err, CoreError::WrongPassword);
+
+    // With the new password B is a member again and catches up.
+    b.node.join(&a.addr().await, "a brand new password").await.unwrap();
+    assert!(!b.node.group_state().unwrap().removed);
+    wait_until(10, "B catches up", || b.has(&after)).await;
+    eprintln!("timings: removal reached the removed device in {told:?}");
+    for d in &devs {
+        d.node.shutdown().await;
+    }
+}
+
+// TC17: a device that is not a member is refused right after the handshake; a device of
+// another group cannot even complete it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn non_members_are_refused() {
+    use lp_model::{FrameReceiver, FrameSender};
+    let root = tmp();
+    let a = Dev::start("Mac", &root.path().join("a")).await;
+    a.node.create_group(PW).await.unwrap();
+    let secret = a.note("members only");
+    let port = a.port().await;
+
+    // A stranger who even knows the group id (so the Noise prologue matches).
+    let mgr = lp_crypto::GroupManager::new(
+        a.secrets.clone(),
+        Arc::new(lp_crypto::DeviceIdentity::generate(lp_model::DeviceId::random())),
+    );
+    let cfg = mgr.config().unwrap().unwrap();
+    let stranger = lp_crypto::DeviceIdentity::generate(lp_model::DeviceId::random());
+    let conn = lp_net::dial(format!("127.0.0.1:{port}").parse().unwrap(), Duration::from_secs(2)).await.unwrap();
+    let (mut tx, rx, _) = conn.into_parts();
+    let mut pre = b"LPv1S\0\0\0".to_vec();
+    pre.extend_from_slice(&7u64.to_be_bytes());
+    tx.send(pre).await.unwrap();
+    let (_stx, mut srx, _) =
+        lp_crypto::secure_initiate(tx, rx, &stranger, &lp_crypto::session_prologue(&cfg.group_id)).await.unwrap();
+    let got = tokio::time::timeout(Duration::from_secs(5), srx.recv()).await.expect("closed promptly");
+    assert!(matches!(got, Ok(None) | Err(_)), "no frame for a non-member: {got:?}");
+
+    // A device of another group: the handshake fails, nothing syncs.
+    let d = Dev::start("Other", &root.path().join("d")).await;
+    d.node.create_group("another password").await.unwrap();
+    d.node.add_static_peer(&a.addr().await).unwrap();
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert_eq!(a.online(), 0);
+    assert!(!d.has(&secret));
+    assert_eq!(a.node.group_state().unwrap().members.len(), 1);
+    a.node.shutdown().await;
+    d.node.shutdown().await;
+}
+
+// TC27: clipboard history never crosses the wire, while favorites do (checked on every
+// plaintext frame both nodes send and receive, joins included).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn history_never_crosses_the_wire() {
+    let root = tmp();
+    let tap_a = Arc::new(FrameLog::default());
+    let tap_b = Arc::new(FrameLog::default());
+    let mut ta = tuning();
+    ta.frame_tap = Some(tap_a.clone());
+    let mut tb = tuning();
+    tb.frame_tap = Some(tap_b.clone());
+    let a = Dev::start_with("Mac", &root.path().join("a"), Profile::Desktop, ta).await;
+    let b = Dev::start_with("iPhone", &root.path().join("b"), Profile::Phone, tb).await;
+    let secret = "HISTORY-ONLY-7f3a9c";
+    a.node.store().record_clip(NewClip::text(&format!("copied {secret} once"))).unwrap();
+    a.node.store().record_clip(NewClip::text("star this clip STARRED-5d1e")).unwrap();
+    b.node.store().record_clip(NewClip::text(&format!("phone {secret} clip"))).unwrap();
+    a.node.create_group(PW).await.unwrap();
+    b.node.join(&a.addr().await, PW).await.unwrap();
+    let fav = a.node.store().create_text(FavoriteKind::Text, None, "FAVORITE-MARKER-1b2c", None).unwrap();
+    // Starring a clip makes a favorite; the history entry itself stays local.
+    let clips = a.node.store().history().list("", 0, 10).unwrap();
+    let clip = clips.iter().find(|c| c.text.contains("STARRED-5d1e")).unwrap();
+    let starred = a.node.store().favorite_from_history(&clip.id, None).unwrap().favorite_id;
+    wait_until(5, "favorites synced", || b.has(&fav) && b.has(&starred)).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+
+    assert!(tap_a.contains(b"FAVORITE-MARKER-1b2c") && tap_b.contains(b"FAVORITE-MARKER-1b2c"), "the tap sees plaintext");
+    // A starred clip becomes a favorite (and syncs as one); the history itself never does.
+    assert!(tap_a.contains(b"STARRED-5d1e"));
+    assert!(!tap_a.contains(secret.as_bytes()) && !tap_b.contains(secret.as_bytes()), "history text on the wire");
+    assert_eq!(b.node.store().history().count().unwrap(), 1, "B's history is only its own");
+    assert_eq!(a.node.store().history().count().unwrap(), 2);
+    assert!(tap_a.len() > 10);
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+// Phone lifecycle: background winds the session down and closes it; foreground reconnects.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn phone_background_and_foreground() {
+    let root = tmp();
+    let a = Dev::start("Mac", &root.path().join("a")).await;
+    let b = Dev::start_with("iPhone", &root.path().join("b"), Profile::Phone, tuning()).await;
+    a.node.create_group(PW).await.unwrap();
+    b.node.join(&a.addr().await, PW).await.unwrap();
+    wait_until(5, "connected", || a.online() == 1).await;
+    let id = b.note("written just before switching apps");
+    b.node.set_foreground(false);
+    wait_until(5, "delivered before closing", || a.has(&id)).await;
+    wait_until(5, "closed in background", || a.online() == 0 && b.online() == 0).await;
+    let later = a.note("arrives when the phone is opened");
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert!(!b.has(&later));
+    b.node.set_foreground(true);
+    wait_until(10, "synced on foreground", || b.has(&later)).await;
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}
+
+// TC16/TC38 node side: maintenance collects tombstones every current member acknowledged and
+// remembers them, and a removed member does not hold collection back.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn maintenance_collects_acknowledged_tombstones() {
+    let root = tmp();
+    let devs = group(&["Mac", "iPhone"], root.path()).await;
+    let (a, b) = (&devs[0], &devs[1]);
+    let id = a.note("to be purged");
+    wait_until(5, "synced", || b.has(&id)).await;
+    a.node.store().delete(&[id]).unwrap();
+    a.node.store().purge(&[id]).unwrap();
+    wait_until(5, "purged on B", || b.node.store().favorite_record(&id).unwrap().is_some_and(|f| f.purged)).await;
+    wait_until(5, "acked", || a.node.sync_status().unwrap().pending_changes == 0).await;
+    let rep = a.node.run_maintenance().await.unwrap();
+    assert_eq!(rep.tombstones_collected, 1);
+    assert!(a.node.store().was_collected(&id).unwrap());
+    // B relays nothing back (it never resurrects); B collects too once A acked.
+    wait_until(5, "B acked", || b.node.sync_status().unwrap().pending_changes == 0).await;
+    assert_eq!(b.node.run_maintenance().await.unwrap().tombstones_collected, 1);
+    assert!(a.node.store().favorite_record(&id).unwrap().is_none());
+    for d in &devs {
+        d.node.shutdown().await;
+    }
+}
+
+// Both devices dial each other (as with Bonjour): exactly one session per pair survives,
+// deterministically, without reconnect churn, and sync works over it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn mutual_dialing_keeps_one_session() {
+    let root = tmp();
+    let devs = group(&["Mac", "iPhone"], root.path()).await;
+    let (a, b) = (&devs[0], &devs[1]);
+    a.node.add_static_peer(&b.addr().await).unwrap();
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!((a.online(), b.online()), (1, 1));
+    let flaps = |d: &Dev| d.events.count(|e| matches!(e, CoreEvent::PeerStatus { online: false, .. }));
+    let (fa, fb) = (flaps(a), flaps(b));
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!((flaps(a), flaps(b)), (fa, fb), "no reconnect churn");
+    assert!(fa <= 1 && fb <= 1, "at most one swap: {fa} {fb}");
+    let id = a.note("over the surviving session");
+    wait_until(5, "synced", || b.has(&id)).await;
+    for d in &devs {
+        d.node.shutdown().await;
+    }
+}
+
+// Bonjour path: a result is dialed only when its TXT group tag (`g`) matches ours; our own
+// advertisement is skipped. Host names (not only IPs) are accepted.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn bonjour_results_are_dialed_by_group_tag() {
+    use lp_node::DiscoveredPeer;
+    let root = tmp();
+    let a = Dev::start("Mac", &root.path().join("a")).await;
+    let mut b = Dev::start("iPhone", &root.path().join("b")).await;
+    a.node.create_group(PW).await.unwrap();
+    let addr = a.addr().await;
+    b.node.join(&addr, PW).await.unwrap();
+    b.node.remove_static_peer(&addr).unwrap();
+    b.restart(tuning()).await;
+    assert!(b.node.static_peers().unwrap().is_empty());
+
+    let info = a.node.discovery_info().unwrap();
+    let txt = |k: &str| info.txt.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone());
+    assert_eq!(txt("k").as_deref(), Some("mac"));
+    assert_eq!(txt("n").as_deref(), Some("Mac"), "generic name, not the device name");
+    assert_eq!(txt("c"), Some(a.node.short_code()));
+    let peer = |tag: Option<String>| DiscoveredPeer {
+        host: "localhost".into(),
+        port: info.port,
+        short_code: txt("c"),
+        group_tag: tag,
+        instance_name: Some(info.instance_name.clone()),
+    };
+    let own = b.node.discovery_info().unwrap();
+    let me = DiscoveredPeer {
+        host: "127.0.0.1".into(),
+        port: own.port,
+        short_code: None,
+        group_tag: own.txt.iter().find(|(k, _)| k == "g").map(|(_, v)| v.clone()),
+        instance_name: Some(own.instance_name.clone()),
+    };
+    b.node.peers_changed(vec![peer(Some("0000000000000000".into())), peer(None), me.clone()]);
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert_eq!(a.online(), 0, "wrong or missing tag: not dialed");
+    b.node.peers_changed(vec![peer(txt("g")), me]);
+    wait_until(5, "connected through the Bonjour result", || a.online() == 1 && b.online() == 1).await;
+    a.node.shutdown().await;
+    b.node.shutdown().await;
+}

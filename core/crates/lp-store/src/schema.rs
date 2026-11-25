@@ -91,6 +91,12 @@ CREATE TABLE asset_local(
   evicted INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE setting(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+"#,
+// 2: thumbnail size (AssetRef.thumb_size) and ids of collected tombstones (TC16/TC43).
+r#"
+ALTER TABLE favorite ADD COLUMN thumb_size INTEGER;
+-- local only: favorites whose tombstone was removed for good; never resurrect them.
+CREATE TABLE collected(id BLOB PRIMARY KEY) WITHOUT ROWID;
 "#];
 
 /// `history.sqlite`. Never synced, never opened by sync code.

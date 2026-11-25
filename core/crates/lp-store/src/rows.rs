@@ -68,27 +68,6 @@ pub(crate) fn collection_updated(rec: &CollectionRecord) -> Hlc {
         .unwrap_or(Hlc::ZERO)
 }
 
-fn field_dot(rec: &FavoriteRecord, f: ConflictField) -> lp_model::Dot {
-    match f {
-        ConflictField::Title => rec.title.dot,
-        ConflictField::Body => rec.body.dot,
-        ConflictField::Asset => rec.asset.dot,
-    }
-}
-
-/// Drop conflicts that a newer write has superseded: the field's current dot is neither side
-/// and the record's version vector covers both sides.
-pub(crate) fn prune_conflicts(rec: &FavoriteRecord, conflicts: Vec<ConflictCopy>) -> Vec<ConflictCopy> {
-    conflicts
-        .into_iter()
-        .filter(|c| {
-            let cur = field_dot(rec, c.field);
-            let superseded = cur != c.a.dot && cur != c.b.dot && rec.vv.covers(&c.a.dot) && rec.vv.covers(&c.b.dot);
-            !superseded && !rec.purged
-        })
-        .collect()
-}
-
 fn conflict_hashes(c: &ConflictCopy) -> Vec<AssetHash> {
     let mut v = Vec::new();
     for side in [&c.a, &c.b] {
@@ -137,15 +116,15 @@ fn write_favorite_row(conn: &Connection, rec: &FavoriteRecord, conflicts: &[Conf
     conn.prepare_cached(
         "INSERT INTO favorite(id, kind, title, excerpt, filename, mime, info, byte_size, asset_hash, thumb_hash,
             collection_id, pinned, deleted_hlc, purged, created_hlc, updated_hlc, origin_device, tags, has_conflict,
-            last_change_seq, dup_key, vv, rec)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23)
+            last_change_seq, dup_key, vv, rec, thumb_size)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)
          ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, title=excluded.title, excerpt=excluded.excerpt,
             filename=excluded.filename, mime=excluded.mime, info=excluded.info, byte_size=excluded.byte_size,
             asset_hash=excluded.asset_hash, thumb_hash=excluded.thumb_hash, collection_id=excluded.collection_id,
             pinned=excluded.pinned, deleted_hlc=excluded.deleted_hlc, purged=excluded.purged,
             created_hlc=excluded.created_hlc, updated_hlc=excluded.updated_hlc, origin_device=excluded.origin_device,
             tags=excluded.tags, has_conflict=excluded.has_conflict, last_change_seq=excluded.last_change_seq,
-            dup_key=excluded.dup_key, vv=excluded.vv, rec=excluded.rec",
+            dup_key=excluded.dup_key, vv=excluded.vv, rec=excluded.rec, thumb_size=excluded.thumb_size",
     )
     .db()?
     .execute(params![
@@ -172,6 +151,7 @@ fn write_favorite_row(conn: &Connection, rec: &FavoriteRecord, conflicts: &[Conf
         dup_key,
         vv,
         blob,
+        asset.and_then(|a| a.thumb.and(a.thumb_size)).map(|s| s as i64),
     ])
     .db()?;
     let rid: i64 = conn
@@ -246,8 +226,9 @@ pub(crate) fn decode_vv(b: &[u8]) -> Result<VersionVector> {
 impl WriteCtx<'_> {
     /// Persist a favorite after a local edit or a merge.
     ///
-    /// `conflicts`: `Some` replaces the stored conflicts; `None` keeps them, minus any a newer
-    /// write has superseded. `old` is the previous state (for releasing unreferenced assets).
+    /// `conflicts`: `Some` replaces the stored conflicts; `None` derives them from the record's
+    /// siblings (`lp_sync::merge::conflicts_of`, the same rule merges use). `old` is the
+    /// previous state (for releasing unreferenced assets).
     pub(crate) fn store_favorite(
         &mut self,
         rec: &FavoriteRecord,
@@ -258,7 +239,7 @@ impl WriteCtx<'_> {
         let old_conflicts = load_conflicts(&self.tx, &rec.id)?;
         let conflicts = match conflicts {
             Some(c) => c,
-            None => prune_conflicts(rec, old_conflicts.clone()),
+            None => lp_sync::merge::conflicts_of(rec),
         };
         let conflicts = if rec.purged { Vec::new() } else { conflicts };
         let seq = append_change(&self.tx, KIND_FAVORITE, &rec.id, hlc)?;

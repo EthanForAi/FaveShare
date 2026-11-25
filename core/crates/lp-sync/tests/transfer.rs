@@ -6,7 +6,7 @@
 mod common;
 
 use common::*;
-use lp_model::{AssetPresence, AssetStore, CoreEvent};
+use lp_model::{AssetPresence, AssetStore, CoreEvent, PauseReason};
 use lp_sync::testkit::{hash_bytes, link_with, LinkOptions};
 use lp_sync::{run_session, CancelToken, EndReason, SessionConfig, SessionMode};
 use std::sync::atomic::Ordering;
@@ -126,7 +126,15 @@ async fn low_free_space_pauses_download() {
     assert_eq!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Missing);
     assert_eq!(ob.assets_paused.len(), 1);
     assert!(ob.assets_paused[0].1 >= r.size + r.size / 10);
-    assert_eq!(finished(&b, false, true), 1);
+    // Paused, not failed (TransferPaused instead of TransferFinished{ok: false}).
+    assert_eq!(finished(&b, false, true), 0);
+    let paused: Vec<_> = b
+        .sink
+        .events()
+        .into_iter()
+        .filter(|e| matches!(e, CoreEvent::TransferPaused { reason: PauseReason::NoSpace { .. }, .. }))
+        .collect();
+    assert_eq!(paused.len(), 1);
     b.assets.set_free_space(100 * MB as u64);
     sync(&a, &b).await;
     assert!(matches!(b.assets.presence(&r.hash).unwrap(), AssetPresence::Full { .. }));

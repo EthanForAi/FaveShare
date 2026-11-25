@@ -298,3 +298,23 @@ async fn peer_dialer_tries_each_endpoint() {
     let c = tokio::time::timeout(Duration::from_secs(3), conns.recv()).await.unwrap().unwrap();
     assert_eq!(c.peer_addr.port(), l.port());
 }
+
+// Bonjour hands over mDNS host names (`Studio-Mac.local`), not IPs: the dialer resolves names
+// through the OS resolver. `localhost` stands in for a `.local` name here; a listener on the
+// dual-stack wildcard accepts whichever address family the name resolves to first.
+#[tokio::test]
+async fn peer_dialer_resolves_host_names() {
+    let gate = NetworkGate::new(true);
+    let l = match Listener::bind("[::]:0".parse().unwrap()).await {
+        Ok(l) => l,
+        Err(_) => Listener::bind(any_port()).await.unwrap(),
+    };
+    let ep: Endpoint = format!("localhost:{}", l.port()).parse().unwrap();
+    assert_eq!(ep.host, "localhost");
+    assert!(ep.socket_addr().is_none(), "a name, not an IP literal");
+    let (_dialer, mut conns) = PeerDialer::spawn(vec![ep], gate, DialerConfig::default());
+    let mut c = tokio::time::timeout(Duration::from_secs(3), conns.recv()).await.unwrap().unwrap();
+    let mut s = l.accept().await.unwrap();
+    c.sender.send(vec![4, 2]).await.unwrap();
+    assert_eq!(s.receiver.recv().await.unwrap(), Some(vec![4, 2]));
+}

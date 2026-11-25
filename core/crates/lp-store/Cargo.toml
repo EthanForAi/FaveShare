@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 lp-model = { workspace = true }
+# Merge/edit rules (lp-sync depends only on lp-model, so there is no cycle).
+lp-sync = { workspace = true }
 serde = { workspace = true }
 uuid = { workspace = true }
 sha2 = { workspace = true }

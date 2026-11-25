@@ -20,12 +20,26 @@ pub enum CoreEvent {
     TransferProgress { hash: AssetHash, done: u64, total: u64, incoming: bool },
     /// A file transfer finished. `ok == false` means it failed verification or was cancelled.
     TransferFinished { hash: AssetHash, ok: bool, incoming: bool },
+    /// An incoming transfer stopped without failing; it resumes from where it stopped once the
+    /// reason goes away (the partial file is kept).
+    TransferPaused { hash: AssetHash, reason: PauseReason },
     /// Sync paused because a peer runs an incompatible protocol version.
     VersionMismatch { peer: DeviceId, peer_max: u32 },
     /// This device was removed from the group by another member.
     RemovedFromGroup,
     /// A wrong password was tried against this device while admitting a new device.
     JoinAttemptFailed { attempts: u32 },
+}
+
+/// Why a transfer paused.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PauseReason {
+    /// Not enough free space ("Free up space"); `needed` bytes are required (TC24).
+    NoSpace { needed: u64 },
+    /// Sync is not allowed on the current network, or sync was paused by the user (TC40).
+    NetworkNotAllowed,
+    /// The connection to the peer ended (peer went away, app went to the background).
+    Disconnected,
 }
 
 pub trait EventSink: Send + Sync {

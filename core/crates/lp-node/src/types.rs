@@ -1,0 +1,173 @@
+//! Values the node reports to the apps. Codes only; the apps turn them into words (§11.3).
+
+use lp_model::{DeviceId, DeviceKind, Hlc};
+use lp_store::MaintenanceReport;
+
+/// Bonjour service type.
+pub const SERVICE_TYPE: &str = "_localpocket._tcp";
+
+/// What to advertise over Bonjour (architecture §8.5). TXT keys match the apps'
+/// `DiscoveryTXT`: `v` protocol version, `k` device kind, `n` generic display name ("Mac"),
+/// `c` short code, `g` rotating group tag (absent without a group).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoveryInfo {
+    pub service_type: String,
+    /// Random per install, not the device name.
+    pub instance_name: String,
+    pub port: u16,
+    pub txt: Vec<(String, String)>,
+}
+
+/// One resolved Bonjour result (mirrors the apps' `PeerEndpoint`), or a manual entry.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoveredPeer {
+    /// Host name (`Studio-Mac.local`) or IP literal.
+    pub host: String,
+    pub port: u16,
+    /// TXT `c`.
+    pub short_code: Option<String>,
+    /// TXT `g`.
+    pub group_tag: Option<String>,
+    /// Bonjour instance name, if found by browsing (used to skip ourselves and to group
+    /// several addresses of one device).
+    pub instance_name: Option<String>,
+}
+
+/// Delivery of one favorite, summarised for list badges.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeliveryState {
+    /// Every other member has acknowledged the latest change.
+    Synced,
+    /// Not everywhere yet; a session with a missing member is running.
+    Sending,
+    /// Not everywhere yet; the missing member(s) are unreachable or sync is off.
+    Waiting,
+    /// The favorite has a conflict to resolve.
+    Conflict,
+    /// No other member (no group yet, or alone in it).
+    OnlyHere,
+}
+
+/// One line of the detail view's per-device list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeviceStatus {
+    /// This device holds the favorite (and its file).
+    SavedHere,
+    /// This device holds the record; the file downloads when opened (phones).
+    DownloadsWhenOpened,
+    /// This device is downloading the file.
+    Downloading { have: u64, total: u64 },
+    /// A peer acknowledged the latest change.
+    UpToDate,
+    /// Being sent to a connected peer.
+    Sending,
+    /// Sync is not allowed on this network ("Waiting for Wi-Fi").
+    WaitingForNetwork,
+    /// Sync is paused by the user.
+    Paused,
+    /// The peer is not reachable now.
+    Offline,
+    /// The peer runs an incompatible protocol version ("Update LocalPocket on …").
+    UpdateRequired,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DeviceLine {
+    pub device: DeviceId,
+    pub name: String,
+    pub kind: DeviceKind,
+    pub is_self: bool,
+    pub status: DeviceStatus,
+}
+
+/// Delivery of one favorite with per-device lines (this device first).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FavoriteDelivery {
+    pub state: DeliveryState,
+    pub lines: Vec<DeviceLine>,
+}
+
+/// Overall sync phase for the status bar / menu bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SyncPhase {
+    NoGroup,
+    RemovedFromGroup,
+    Paused,
+    WaitingForNetwork,
+    /// In a group, no member connected.
+    Offline,
+    /// Connected and changes or transfers are pending.
+    Syncing,
+    UpToDate,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SyncStatus {
+    pub phase: SyncPhase,
+    pub online_peers: u32,
+    /// Other current members.
+    pub total_peers: u32,
+    /// Records some member has not acknowledged yet (maximum over members).
+    pub pending_changes: u64,
+    /// Incoming file transfers in progress.
+    pub transfers_in_flight: u32,
+}
+
+/// A device in the group, for the Devices screen.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MemberInfo {
+    pub device: DeviceId,
+    pub name: String,
+    pub kind: DeviceKind,
+    pub is_self: bool,
+    pub online: bool,
+    pub removed: bool,
+    /// For other current members: `UpToDate`, `Sending`, `WaitingForNetwork`, `Paused`,
+    /// `Offline` or `UpdateRequired` for this device's changes. `SavedHere` for this device.
+    pub status: DeviceStatus,
+    /// Last completed exchange with that member (`Hlc::ZERO` = never).
+    pub last_seen: Hlc,
+    /// This device's changes that member has not acknowledged.
+    pub pending_changes: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GroupState {
+    pub in_group: bool,
+    /// Another member removed this device; sync stopped, data kept.
+    pub removed: bool,
+    pub this_device: DeviceId,
+    pub this_name: String,
+    /// Password epoch (1 = original password).
+    pub epoch: Option<u32>,
+    /// Every device in the log (removed ones flagged), this device first.
+    pub members: Vec<MemberInfo>,
+    /// A member was removed since the last password change (prompt for a new password).
+    pub password_change_recommended: bool,
+    /// "Show password" is possible on this device.
+    pub password_known: bool,
+    /// Wrong passwords tried against this device since start (JoinAttemptFailed).
+    pub join_failures: u32,
+    /// Short code this device shows during setup (TXT `c`).
+    pub short_code: String,
+}
+
+/// Result of a successful [`crate::Node::join`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct JoinResult {
+    /// The admitting device's display name.
+    pub admitter_name: String,
+    pub members: Vec<MemberInfo>,
+}
+
+/// Result of [`crate::Node::run_maintenance`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NodeMaintenanceReport {
+    pub store: MaintenanceReport,
+    /// Tombstones removed for good (acknowledged by every current, non-stale member).
+    pub tombstones_collected: usize,
+    /// Members newly marked stale (unseen for 90+ days: full reconciliation next time).
+    pub members_marked_stale: usize,
+    /// Bytes freed by phone eviction.
+    pub bytes_evicted: u64,
+}

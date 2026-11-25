@@ -450,3 +450,78 @@ async fn first_merge_keeps_everything_and_lists_duplicates() {
     assert_eq!(ga.len(), 2);
     assert_eq!(ga, gb);
 }
+
+// TC16, TC43 (integration): a stale member that *edited* a favorite whose tombstone the others
+// already collected does not bring it back: the collector keeps a purged tombstone instead.
+#[tokio::test(start_paused = true)]
+async fn stale_member_edit_of_collected_favorite_is_not_resurrected() {
+    let a = Node::new(1);
+    let c = Node::new(3);
+    let gone = a.store.create_text("will be deleted", "x");
+    sync(&a, &c).await;
+    let later = STALE_MEMBER_MS + 24 * 3600 * 1000;
+    for n in [&a, &c] {
+        n.store.advance_wall_ms(later);
+    }
+    a.store.delete(&gone).unwrap();
+    a.store.purge(&gone).unwrap();
+    // C edits the favorite while away (its change is unacked, so it is sent normally).
+    c.store.set_title(&gone, "edited while away").unwrap();
+    let now = a.store.now_hlc();
+    let cursors = vec![a.store.peer_cursor(&c.dev).unwrap()];
+    let safe = safe_tombstone_seq(&cursors, now, a.store.current_seq().unwrap());
+    assert_eq!(a.store.collect_tombstones(safe), 1);
+    assert!(a.store.was_collected(&gone).unwrap());
+
+    sync(&c, &a).await;
+    sync(&c, &a).await;
+    assert!(!a.store.favorite(&gone).is_some_and(|f| !f.purged), "not resurrected on A");
+    assert!(!c.store.favorite(&gone).is_some_and(|f| !f.purged), "purged on C as well");
+    assert_eq!(a.live_records(), c.live_records());
+}
+
+// A local membership change is pushed into a running session; a removed peer is told at once.
+#[tokio::test(start_paused = true)]
+async fn membership_push_tells_removed_peer() {
+    let a = Node::new(1);
+    let b = Node::new(2);
+    for n in [&a, &b] {
+        n.store.add_member_entry(add(1, a.dev));
+        n.store.add_member_entry(add(2, b.dev));
+    }
+    let ((atx, arx), (btx, brx)) = link();
+    let ca = a.ctx(&b, test_config(SessionMode::Persistent), CancelToken::new());
+    let control = ca.control.clone();
+    let cb = b.ctx(&a, test_config(SessionMode::Persistent), CancelToken::new());
+    let ha = tokio::spawn(run_session(atx, arx, ca));
+    let hb = tokio::spawn(run_session(btx, brx, cb));
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    a.store.add_member_entry(entry(3, MemberOp::Remove { device: b.dev }, a.dev));
+    control.membership_changed.notify_one();
+    let ra = ha.await.unwrap();
+    let rb = hb.await.unwrap().unwrap();
+    assert!(matches!(ra, Err(CoreError::NotMember)));
+    assert_eq!(rb.reason, EndReason::RemovedFromGroup);
+    assert!(b.sink.events().contains(&CoreEvent::RemovedFromGroup));
+}
+
+// Wind-down: a persistent session finishes what is in flight and ends once both are idle.
+#[tokio::test(start_paused = true)]
+async fn wind_down_ends_persistent_session_when_idle() {
+    let a = Node::new(1);
+    let b = Node::new(2);
+    let ((atx, arx), (btx, brx)) = link();
+    let ca = a.ctx(&b, test_config(SessionMode::Persistent), CancelToken::new());
+    let control = ca.control.clone();
+    let cb = b.ctx(&a, test_config(SessionMode::Persistent), CancelToken::new());
+    let ha = tokio::spawn(run_session(atx, arx, ca));
+    let hb = tokio::spawn(run_session(btx, brx, cb));
+    tokio::time::sleep(Duration::from_secs(1)).await;
+    let id = a.store.create_text("last note", "before background");
+    control.wind_down.notify_one();
+    let oa = ha.await.unwrap().unwrap();
+    let ob = hb.await.unwrap().unwrap();
+    assert_eq!(oa.reason, EndReason::Idle);
+    assert_eq!(ob.reason, EndReason::PeerBye);
+    assert!(b.store.favorite(&id).is_some(), "the pending change was delivered first");
+}

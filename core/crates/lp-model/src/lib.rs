@@ -19,7 +19,7 @@ pub mod vv;
 
 pub use clock::{wall_ms, Hlc, HlcClock};
 pub use error::{CoreError, Result};
-pub use events::{CoreEvent, EventSink, NullSink};
+pub use events::{CoreEvent, EventSink, NullSink, PauseReason};
 pub use ids::{AssetHash, DeviceId, RecordId};
 pub use records::*;
 pub use traits::*;

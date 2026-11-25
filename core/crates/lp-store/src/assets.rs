@@ -291,7 +291,7 @@ impl Store {
             }
             let hlc = ctx.tick();
             let id = RecordId::new();
-            let asset = AssetRef { hash, size, mime: mime.clone(), filename: filename.clone(), thumb: None, info: opts.info.clone() };
+            let asset = AssetRef { hash, size, mime: mime.clone(), filename: filename.clone(), thumb: None, info: opts.info.clone(), thumb_size: None };
             let mut rec =
                 FavoriteRecord::new(id, kind, ctx.device, hlc, title.clone(), None, Some(asset), opts.collection);
             let dot = rec.title.dot;
@@ -316,13 +316,21 @@ impl Store {
     }
 
     /// Store a JPEG thumbnail for a favorite's file (a local edit of the asset field).
+    ///
+    /// Only the device that imported the file makes its thumbnail (`CoreError::Invalid` on any
+    /// other device), so two devices never edit the `asset` field concurrently just for a
+    /// preview, which would show up as a conflict.
     pub fn set_thumbnail(&self, favorite_id: &RecordId, jpeg: &[u8]) -> Result<AssetHash> {
         let staged = self.stage_bytes(jpeg)?;
         let hash = staged.hash;
+        let thumb_size = staged.size;
         let r = self.write(|ctx| {
             let rec = ctx.favorite(favorite_id)?;
             if rec.asset.value.is_none() || rec.purged {
                 return Err(CoreError::Invalid("favorite has no file".into()));
+            }
+            if rec.origin_device != ctx.device {
+                return Err(CoreError::Invalid("only the device that saved the file makes its thumbnail".into()));
             }
             self.place_staged(&staged)?;
             Self::edit_in(ctx, favorite_id, |rec, dot, hlc| {
@@ -331,6 +339,7 @@ impl Store {
                     return Ok(false);
                 }
                 a.thumb = Some(hash);
+                a.thumb_size = Some(thumb_size);
                 rec.asset = lp_model::Field::new(Some(a), dot, hlc);
                 Ok(true)
             })?;
@@ -741,6 +750,10 @@ impl AssetStore for Store {
     fn finish(&self, hash: &AssetHash, expected_size: u64) -> Result<bool> {
         let _g = lock(&self.partial_lock);
         let partial = self.paths.partial(hash);
+        if !partial.is_file() && expected_size == 0 && !self.paths.asset(hash).is_file() {
+            // An empty file: no chunk was written, so there is no partial file yet.
+            File::create(&partial).map_err(io_err)?;
+        }
         if !partial.is_file() {
             if self.paths.asset(hash).is_file() {
                 return Ok(true);
@@ -748,8 +761,7 @@ impl AssetStore for Store {
             return Err(CoreError::NotFound(format!("partial {hash}")));
         }
         let (actual, size) = hash_file(&partial)?;
-        // `expected_size == 0` means "unknown" (thumbnails carry no size); the hash decides.
-        let ok = actual == *hash && (expected_size == 0 || size == expected_size);
+        let ok = actual == *hash && size == expected_size;
         if !ok {
             let _ = fs::remove_file(&partial);
             return Ok(false);
@@ -785,11 +797,13 @@ impl AssetStore for Store {
     fn wanted(&self) -> Result<Vec<WantedAsset>> {
         let threshold = if self.profile == Profile::Phone { self.phone_threshold()? } else { u64::MAX };
         let rows: Vec<(Vec<u8>, i64, i64)> = self.read(|c| {
-            // (hash, size, wanted-by-policy) — thumbnails have size 0 (unknown).
+            // (hash, size, wanted-by-policy). Thumbnails without a known size are skipped: the size
+            // bounds the transfer.
             let sql = match self.profile {
                 Profile::Desktop => {
                     "SELECT asset_hash, COALESCE(byte_size, 0), 1 FROM favorite WHERE purged = 0 AND asset_hash IS NOT NULL
-                     UNION ALL SELECT thumb_hash, 0, 1 FROM favorite WHERE purged = 0 AND thumb_hash IS NOT NULL"
+                     UNION ALL SELECT thumb_hash, thumb_size, 1 FROM favorite
+                       WHERE purged = 0 AND thumb_hash IS NOT NULL AND thumb_size IS NOT NULL"
                 }
                 Profile::Phone => {
                     "SELECT f.asset_hash, COALESCE(f.byte_size, 0),
@@ -800,7 +814,8 @@ impl AssetStore for Store {
                        LEFT JOIN favorite_local l ON l.favorite_id = f.id
                        LEFT JOIN asset_local a ON a.hash = f.asset_hash
                      WHERE f.purged = 0 AND f.asset_hash IS NOT NULL
-                     UNION ALL SELECT thumb_hash, 0, 1 FROM favorite WHERE purged = 0 AND thumb_hash IS NOT NULL"
+                     UNION ALL SELECT thumb_hash, thumb_size, 1 FROM favorite
+                       WHERE purged = 0 AND thumb_hash IS NOT NULL AND thumb_size IS NOT NULL"
                 }
             };
             let mut st = c.prepare_cached(sql).db()?;

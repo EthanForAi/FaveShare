@@ -31,7 +31,7 @@ use crate::protocol::{decode, negotiate, Decoded, Hello, IndexEntry, Message, CA
 use lp_model::bytes::to_cbor;
 use lp_model::{
     AssetHash, AssetPresence, AssetStore, CoreError, CoreEvent, DeviceId, EventSink, FrameReceiver, FrameSender,
-    GroupAuthority, MemberEntry, PeerCursor, RecordId, RecordKind, Result, SyncRecord, SyncStore, CHUNK_BYTES,
+    GroupAuthority, MemberEntry, MergeBase, PauseReason, PeerCursor, RecordId, RecordKind, Result, SyncRecord, SyncStore, CHUNK_BYTES,
     MAX_FRAME_BYTES, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -122,6 +122,20 @@ pub struct SessionCtx {
     /// device so two sessions never download the same file at once.
     pub downloads: DownloadClaims,
     pub config: SessionConfig,
+    /// Requests from the owner while the session runs (membership pushes, wind-down).
+    pub control: Arc<SessionControl>,
+}
+
+/// Requests to a running session. Share one per session; call `notify_one` on a field.
+#[derive(Debug, Default)]
+pub struct SessionControl {
+    /// The local membership log or group configuration changed (a member was removed or
+    /// renamed, the password changed): the session sends `members` and `group_config` again,
+    /// and ends with [`CoreError::NotMember`] if the peer is no longer a member.
+    pub membership_changed: Notify,
+    /// Finish the work in flight and end once both sides are idle, as in
+    /// [`SessionMode::UntilIdle`]; no new download starts (phone going to the background).
+    pub wind_down: Notify,
 }
 
 /// Why a session ended without an error.
@@ -244,6 +258,8 @@ async fn reader_loop<R: FrameReceiver>(mut rx: R, tx: mpsc::Sender<Incoming>) {
 
 enum Wake {
     Cancel,
+    Membership,
+    WindDown,
     Local,
     AssetReq,
     ClaimReleased,
@@ -344,6 +360,9 @@ struct Engine {
     // timers
     last_sent: Instant,
     last_recv: Instant,
+    /// Current mode (starts as the configured one; wind-down switches to `UntilIdle`).
+    mode: SessionMode,
+    winding_down: bool,
 }
 
 impl Engine {
@@ -355,6 +374,7 @@ impl Engine {
     ) -> Self {
         let local = ctx.store.local_device();
         let now = Instant::now();
+        let mode = ctx.config.mode;
         Engine {
             version: ctx.config.proto_max,
             ctx,
@@ -390,6 +410,8 @@ impl Engine {
             serve_queue: VecDeque::new(),
             last_sent: now,
             last_recv: now,
+            mode,
+            winding_down: false,
         }
     }
 
@@ -497,9 +519,12 @@ impl Engine {
         let ping_at = self.last_sent + self.ctx.config.idle_ping;
         let timeout_at = self.ctx.config.idle_timeout.map(|t| self.last_recv + t);
         let ctrl = self.ctrl.clone();
+        let control = self.ctx.control.clone();
         tokio::select! {
             biased;
             _ = cancel.cancelled() => Wake::Cancel,
+            _ = control.membership_changed.notified() => Wake::Membership,
+            _ = control.wind_down.notified() => Wake::WindDown,
             _ = lc.notified() => Wake::Local,
             _ = ar.notified() => Wake::AssetReq,
             _ = claims.released(), if watch_claims => Wake::ClaimReleased,
@@ -519,6 +544,14 @@ impl Engine {
             }
             Wake::Local => {
                 self.schedule_flush();
+                Ok(None)
+            }
+            Wake::Membership => self.push_membership().await,
+            Wake::WindDown => {
+                self.mode = SessionMode::UntilIdle;
+                self.winding_down = true;
+                // Re-announce idleness under the new mode.
+                self.idle_sent = false;
                 Ok(None)
             }
             Wake::ClaimReleased => {
@@ -680,6 +713,26 @@ impl Engine {
         Ok(None)
     }
 
+    /// Send the local membership log and group configuration again (after a local change).
+    /// Ends the session if the peer is no longer a member.
+    async fn push_membership(&mut self) -> Result<Option<EndReason>> {
+        let log = self.st(|s| s.membership_log()).await?;
+        self.send(&Message::Members { entries: log.clone() })?;
+        let blob = self.ctx.authority.group_config();
+        self.send(&Message::GroupConfig { blob })?;
+        if !self.ctx.authority.is_member(&log, &self.local) {
+            // Should not happen (only other members remove us), but never keep syncing then.
+            self.emit(CoreEvent::RemovedFromGroup);
+            let _ = self.send(&Message::Bye);
+            return Ok(Some(EndReason::RemovedFromGroup));
+        }
+        if !self.ctx.authority.is_member(&log, &self.ctx.peer) {
+            let _ = self.send(&Message::Bye);
+            return Err(CoreError::NotMember);
+        }
+        Ok(None)
+    }
+
     fn apply_group_config(&mut self, blob: Option<Vec<u8>>) -> Result<()> {
         if let Some(b) = blob {
             if self.ctx.authority.apply_group_config(&b)? {
@@ -819,20 +872,35 @@ impl Engine {
                 }
                 self.st(move |s| {
                     s.observe_hlc(favorite_max_hlc(&remote));
-                    let local = match s.get(RecordKind::Favorite, &remote.id)? {
-                        Some(SyncRecord::Favorite(f)) => Some(f),
-                        Some(_) => return Err(CoreError::Protocol("record kind mismatch".into())),
-                        None => None,
-                    };
-                    let lc = local.as_ref().map(conflicts_of).unwrap_or_default();
-                    let res = merge_favorite(local.as_ref(), &remote, &lc);
-                    let arrived = (local.is_none() && res.record.is_live() && remote.origin_device != s.local_device())
-                        .then(|| (res.record.title.value.clone(), res.record.origin_device));
-                    let changed = res.changed;
-                    if changed {
-                        s.put_merged(SyncRecord::Favorite(res.record), res.conflicts)?;
-                    }
-                    Ok((changed, arrived))
+                    let local_dev = s.local_device();
+                    let mut arrived = None;
+                    let changed = s.merge_put(RecordKind::Favorite, &remote.id, &mut |base: &MergeBase<'_>| {
+                        let local = match base.local {
+                            Some(SyncRecord::Favorite(f)) => Some(f),
+                            Some(_) => return Err(CoreError::Protocol("record kind mismatch".into())),
+                            None => None,
+                        };
+                        if local.is_none() && base.collected {
+                            // We collected this favorite's tombstone; the peer was away and still
+                            // holds it (TC16/TC43). Never resurrect it: keep a purged tombstone,
+                            // which also purges it on the peer when relayed.
+                            if remote.purged {
+                                return Ok(None);
+                            }
+                            let mut t = remote.clone();
+                            purge_favorite(&mut t);
+                            return Ok(Some((SyncRecord::Favorite(t), Vec::new())));
+                        }
+                        let lc = local.map(conflicts_of).unwrap_or_default();
+                        let res = merge_favorite(local, &remote, &lc);
+                        arrived = (local.is_none() && res.record.is_live() && remote.origin_device != local_dev)
+                            .then(|| (res.record.title.value.clone(), res.record.origin_device));
+                        if !res.changed {
+                            return Ok(None);
+                        }
+                        Ok(Some((SyncRecord::Favorite(res.record), res.conflicts)))
+                    })?;
+                    Ok((changed, if changed { arrived } else { None }))
                 })
                 .await?
             }
@@ -842,16 +910,18 @@ impl Engine {
                 }
                 self.st(move |s| {
                     s.observe_hlc(collection_max_hlc(&remote));
-                    let local = match s.get(RecordKind::Collection, &remote.id)? {
-                        Some(SyncRecord::Collection(c)) => Some(c),
-                        Some(_) => return Err(CoreError::Protocol("record kind mismatch".into())),
-                        None => None,
-                    };
-                    let merged = merge_collection(local.as_ref(), &remote);
-                    let changed = local.as_ref() != Some(&merged);
-                    if changed {
-                        s.put_merged(SyncRecord::Collection(merged), Vec::new())?;
-                    }
+                    let changed = s.merge_put(RecordKind::Collection, &remote.id, &mut |base: &MergeBase<'_>| {
+                        let local = match base.local {
+                            Some(SyncRecord::Collection(c)) => Some(c),
+                            Some(_) => return Err(CoreError::Protocol("record kind mismatch".into())),
+                            None => None,
+                        };
+                        let merged = merge_collection(local, &remote);
+                        if local == Some(&merged) {
+                            return Ok(None);
+                        }
+                        Ok(Some((SyncRecord::Collection(merged), Vec::new())))
+                    })?;
                     Ok((changed, None))
                 })
                 .await?
@@ -992,12 +1062,18 @@ impl Engine {
                             if unacked.contains(&id) {
                                 continue;
                             }
-                            if let Some(SyncRecord::Favorite(mut f)) = s.get(RecordKind::Favorite, &id)? {
-                                if !f.purged {
-                                    purge_favorite(&mut f);
-                                    s.put_merged(SyncRecord::Favorite(f), Vec::new())?;
-                                    n += 1;
+                            let purged = s.merge_put(RecordKind::Favorite, &id, &mut |base: &MergeBase<'_>| {
+                                match base.local {
+                                    Some(SyncRecord::Favorite(f)) if !f.purged => {
+                                        let mut f = f.clone();
+                                        purge_favorite(&mut f);
+                                        Ok(Some((SyncRecord::Favorite(f), Vec::new())))
+                                    }
+                                    _ => Ok(None),
                                 }
+                            })?;
+                            if purged {
+                                n += 1;
                             }
                         }
                         Ok(n)
@@ -1076,6 +1152,10 @@ impl Engine {
         if !self.peer_caught_up || self.dl.is_some() {
             return Ok(());
         }
+        if self.winding_down {
+            self.downloads_idle = true;
+            return Ok(());
+        }
         let generation = self.ctx.downloads.generation();
         if generation != self.claims_generation {
             self.claims_generation = generation;
@@ -1112,7 +1192,7 @@ impl Engine {
             if free < needed {
                 self.excluded.insert(h, Excl::Paused);
                 self.out.assets_paused.push((h, needed));
-                self.emit(CoreEvent::TransferFinished { hash: h, ok: false, incoming: true });
+                self.emit(CoreEvent::TransferPaused { hash: h, reason: PauseReason::NoSpace { needed } });
                 continue;
             }
             self.send(&Message::AssetWant { hash: h, offset: have })?;
@@ -1158,7 +1238,7 @@ impl Engine {
                 let _ = self.send(&Message::AssetCancel { hash });
                 self.stop_download(hash, Excl::Paused);
                 self.out.assets_paused.push((hash, needed));
-                self.emit(CoreEvent::TransferFinished { hash, ok: false, incoming: true });
+                self.emit(CoreEvent::TransferPaused { hash, reason: PauseReason::NoSpace { needed } });
             }
             Err(e) => {
                 tracing::warn!(error = %e, "asset write failed");
@@ -1346,7 +1426,7 @@ impl Engine {
             let c = self.cursor.clone();
             self.st(move |s| s.set_peer_cursor(&peer, &c)).await?;
         }
-        if self.ctx.config.mode == SessionMode::UntilIdle && self.peer_idle {
+        if self.mode == SessionMode::UntilIdle && self.peer_idle {
             self.send(&Message::Bye)?;
             return Ok(Some(EndReason::Idle));
         }

@@ -22,6 +22,9 @@ pub enum FfiEvent {
     TransferProgress { hash: String, done: u64, total: u64, incoming: bool },
     /// A file transfer finished; `ok == false` means it failed verification or was cancelled.
     TransferFinished { hash: String, ok: bool, incoming: bool },
+    /// An incoming transfer paused (resumes later). `reason`: `no_space` (then `needed` bytes
+    /// are required), `network_not_allowed` or `disconnected`.
+    TransferPaused { hash: String, reason: String, needed: u64 },
     /// Sync paused because a peer runs an incompatible protocol version.
     VersionMismatch { peer: String, peer_max: u32 },
     /// This device was removed from the group by another member.
@@ -46,6 +49,14 @@ impl From<CoreEvent> for FfiEvent {
             }
             CoreEvent::TransferFinished { hash, ok, incoming } => {
                 Self::TransferFinished { hash: hash.to_hex(), ok, incoming }
+            }
+            CoreEvent::TransferPaused { hash, reason } => {
+                let (reason, needed) = match reason {
+                    lp_model::PauseReason::NoSpace { needed } => ("no_space", needed),
+                    lp_model::PauseReason::NetworkNotAllowed => ("network_not_allowed", 0),
+                    lp_model::PauseReason::Disconnected => ("disconnected", 0),
+                };
+                Self::TransferPaused { hash: hash.to_hex(), reason: reason.to_string(), needed }
             }
             CoreEvent::VersionMismatch { peer, peer_max } => Self::VersionMismatch { peer: peer.to_hex(), peer_max },
             CoreEvent::RemovedFromGroup => Self::RemovedFromGroup,

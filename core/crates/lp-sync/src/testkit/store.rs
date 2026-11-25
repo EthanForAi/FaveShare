@@ -4,7 +4,7 @@ use crate::edit;
 use crate::merge::{conflicts_of, normalize_favorite, purge_favorite};
 use lp_model::{
     AssetRef, ChangeBatch, CollectionRecord, ConflictCopy, CoreError, CoreEvent, DeviceId, EventSink, FavoriteKind,
-    FavoriteRecord, Hlc, HlcClock, MemberEntry, NullSink, PeerCursor, RecordId, RecordKind, Result, SyncRecord,
+    FavoriteRecord, Hlc, HlcClock, MemberEntry, MergeBase, MergeFn, NullSink, PeerCursor, RecordId, RecordKind, Result, SyncRecord,
     SyncStore, VersionVector,
 };
 use std::collections::BTreeMap;
@@ -25,6 +25,7 @@ struct Inner {
     wall_ms: u64,
     skew_ms: i64,
     next_id: u64,
+    collected: std::collections::BTreeSet<RecordId>,
 }
 
 /// An in-memory [`SyncStore`] with a manual clock and local-edit helpers. Every change
@@ -52,6 +53,7 @@ impl MemStore {
                 wall_ms: MEM_EPOCH_MS,
                 skew_ms: 0,
                 next_id: 1,
+                collected: Default::default(),
             }),
             events: Mutex::new(Arc::new(NullSink)),
             subscribers: Mutex::new(Vec::new()),
@@ -207,6 +209,7 @@ impl MemStore {
             g.records.remove(id);
             g.log.remove(s);
             g.conflicts.remove(id);
+            g.collected.insert(*id);
         }
         ids.len()
     }
@@ -408,19 +411,34 @@ impl SyncStore for MemStore {
         Ok(self.lock().records.get(id).filter(|(r, _)| r.kind() == kind).map(|(r, _)| r.clone()))
     }
 
-    fn put_merged(&self, record: SyncRecord, conflicts: Vec<ConflictCopy>) -> Result<()> {
+    fn merge_put(&self, kind: RecordKind, id: &RecordId, merge: &mut MergeFn<'_>) -> Result<bool> {
         {
             let mut g = self.lock();
-            let id = record.id();
+            let local = g.records.get(id).filter(|(r, _)| r.kind() == kind).map(|(r, _)| r.clone());
+            let stored = g.conflicts.get(id).cloned().unwrap_or_default();
+            let collected = local.is_none() && g.collected.contains(id);
+            let base = MergeBase { local: local.as_ref(), conflicts: &stored, collected };
+            let Some((record, conflicts)) = merge(&base)? else { return Ok(false) };
+            if record.id() != *id || record.kind() != kind {
+                return Err(CoreError::Invalid("merge returned another record".into()));
+            }
+            if local.as_ref() == Some(&record) && stored == conflicts {
+                return Ok(false);
+            }
             if conflicts.is_empty() {
-                g.conflicts.remove(&id);
+                g.conflicts.remove(id);
             } else {
-                g.conflicts.insert(id, conflicts);
+                g.conflicts.insert(*id, conflicts);
             }
             Self::put(&mut g, record);
         }
         self.changed();
-        Ok(())
+        Ok(true)
+    }
+
+    fn was_collected(&self, id: &RecordId) -> Result<bool> {
+        let g = self.lock();
+        Ok(!g.records.contains_key(id) && g.collected.contains(id))
     }
 
     fn record_index(&self) -> Result<Vec<(RecordKind, RecordId, VersionVector)>> {

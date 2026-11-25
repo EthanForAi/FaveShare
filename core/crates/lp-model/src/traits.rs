@@ -1,7 +1,7 @@
 //! Interfaces between crates.
 
 use crate::clock::Hlc;
-use crate::error::Result;
+use crate::error::{CoreError, Result};
 use crate::ids::{AssetHash, DeviceId, RecordId};
 use crate::records::{ConflictCopy, MemberEntry, RecordKind, SyncRecord};
 use crate::vv::VersionVector;
@@ -29,6 +29,20 @@ pub struct PeerCursor {
     pub needs_full_reconcile: bool,
 }
 
+/// What [`SyncStore::merge_put`] hands to the merge function.
+#[derive(Clone, Copy, Debug)]
+pub struct MergeBase<'a> {
+    /// The stored record, if any.
+    pub local: Option<&'a SyncRecord>,
+    /// The favorite's stored conflicts (empty for collections).
+    pub conflicts: &'a [ConflictCopy],
+    /// `local` is `None` because the record's tombstone was collected ([`SyncStore::was_collected`]).
+    pub collected: bool,
+}
+
+/// Merge function for [`SyncStore::merge_put`]: `Ok(None)` = write nothing.
+pub type MergeFn<'f> = dyn FnMut(&MergeBase<'_>) -> Result<Option<(SyncRecord, Vec<ConflictCopy>)>> + 'f;
+
 /// Storage operations the sync engine needs. Implemented by `lp-store`, and by an
 /// in-memory store in `lp-sync` tests. All methods are synchronous and thread-safe;
 /// the engine calls them from `tokio::task::spawn_blocking` when they may be slow.
@@ -39,10 +53,37 @@ pub trait SyncStore: Send + Sync + 'static {
     /// Records changed after `after_seq`, oldest change first, at most `limit` records.
     fn changes_since(&self, after_seq: u64, limit: usize) -> Result<ChangeBatch>;
     fn get(&self, kind: RecordKind, id: &RecordId) -> Result<Option<SyncRecord>>;
-    /// Store the result of merging a remote record. Must append to the change log (so the
-    /// record can be relayed to other peers), replace the favorite's stored conflicts with
-    /// `conflicts`, update the search index, and emit `LibraryChanged`.
-    fn put_merged(&self, record: SyncRecord, conflicts: Vec<ConflictCopy>) -> Result<()>;
+    /// Atomically merge into one record: inside a single store transaction (holding the
+    /// store's write lock, so no local edit can land in between), read the current record, its
+    /// stored conflicts and whether its id was collected as a tombstone, and call `merge` once.
+    /// If `merge` returns `Some((record, conflicts))` and that differs from what is stored, it
+    /// is written exactly like a merge result: appended to the change log (so it is relayed to
+    /// other peers), the favorite's stored conflicts replaced with `conflicts`, the search index
+    /// updated, and `LibraryChanged` emitted. Returns whether anything was written.
+    ///
+    /// `merge` must not call back into the store.
+    fn merge_put(&self, kind: RecordKind, id: &RecordId, merge: &mut MergeFn<'_>) -> Result<bool>;
+    /// Store a record without merging (tools and tests). Fails with `CoreError::Invalid` if the
+    /// stored record's version vector is not covered by `record`'s (it changed locally
+    /// meanwhile). Prefer [`SyncStore::merge_put`].
+    fn put_merged(&self, record: SyncRecord, conflicts: Vec<ConflictCopy>) -> Result<()> {
+        let (kind, id) = (record.kind(), record.id());
+        let mut slot = Some((record, conflicts));
+        self.merge_put(kind, &id, &mut |base: &MergeBase<'_>| {
+            let (record, conflicts) = slot.take().ok_or_else(|| CoreError::Invalid("merge called twice".into()))?;
+            if let Some(local) = base.local {
+                if !record.vv().dominates(local.vv()) {
+                    return Err(CoreError::Invalid("stale merge: record changed locally; merge again".into()));
+                }
+            }
+            Ok(Some((record, conflicts)))
+        })
+        .map(|_| ())
+    }
+    /// Whether a favorite with this id existed here and its tombstone was collected (removed
+    /// for good after every member acknowledged it). A record with such an id that arrives
+    /// again comes from a member that was away (TC16/TC43) and must not be resurrected.
+    fn was_collected(&self, id: &RecordId) -> Result<bool>;
     /// Every record id with its version vector. Used for full reconciliation.
     fn record_index(&self) -> Result<Vec<(RecordKind, RecordId, VersionVector)>>;
     fn peer_cursor(&self, peer: &DeviceId) -> Result<PeerCursor>;

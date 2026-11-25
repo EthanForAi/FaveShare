@@ -81,3 +81,89 @@ fn end_to_end() {
     ok(&d, &["maintenance"]);
     ok(&d, &["duplicates"]);
 }
+
+/// A running `lp serve` process; stops when dropped (stdin closed, then killed if needed).
+struct Serve {
+    child: std::process::Child,
+    port: u16,
+}
+
+impl Serve {
+    fn start(dir: &Path, extra: &[&str]) -> Serve {
+        use std::io::BufRead;
+        use std::process::Stdio;
+        let mut child = Command::new(env!("CARGO_BIN_EXE_lp"))
+            .arg("--dir")
+            .arg(dir)
+            .arg("--json")
+            .args(["serve", "--bind", "127.0.0.1", "--until-stdin-closes"])
+            .args(extra)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .unwrap();
+        let mut lines = std::io::BufReader::new(child.stdout.take().unwrap()).lines();
+        let first: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+        let port = first["listening"].as_u64().unwrap() as u16;
+        // Keep draining the event lines so the child never blocks on a full pipe.
+        std::thread::spawn(move || for _ in lines.map_while(Result::ok) {});
+        Serve { child, port }
+    }
+}
+
+impl Drop for Serve {
+    fn drop(&mut self) {
+        drop(self.child.stdin.take());
+        for _ in 0..50 {
+            if let Ok(Some(_)) = self.child.try_wait() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn wait_for(secs: u64, what: &str, mut f: impl FnMut() -> bool) {
+    let start = std::time::Instant::now();
+    while !f() {
+        assert!(start.elapsed().as_secs() < secs, "timed out waiting for {what}");
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
+// Two real `lp serve` processes sync a note over TCP (NET-02 / core end-to-end in CI).
+#[test]
+fn two_serve_processes_sync_a_note() {
+    let tmp = tempfile::tempdir().unwrap();
+    let a = tmp.path().join("a");
+    let b = tmp.path().join("b");
+    ok(&a, &["init", "--name", "Studio Mac"]);
+    ok(&b, &["init", "--name", "Laptop"]);
+    ok(&a, &["group", "create", "--password", "a long group password", "--insecure-test-kdf"]);
+    let sa = Serve::start(&a, &[]);
+
+    // Wrong password fails with a clear error; the right one joins.
+    let (success, _) = lp(&b, &["join", &format!("127.0.0.1:{}", sa.port), "--password", "not the password"]);
+    assert!(!success);
+    let joined = ok(&b, &["join", &format!("127.0.0.1:{}", sa.port), "--password", "a long group password"]);
+    assert_eq!(joined["admitter"], "Studio Mac");
+    // B remembers A's address from the join, so `serve` needs no --peer.
+    let _sb = Serve::start(&b, &[]);
+
+    let id = ok(&a, &["add-text", "note typed on the Mac"])["id"].as_str().unwrap().to_string();
+    wait_for(20, "note on B", || {
+        let (s, out) = lp(&b, &["show", &id]);
+        s && out.contains("note typed on the Mac")
+    });
+    let back = ok(&b, &["add-text", "reply from the laptop"])["id"].as_str().unwrap().to_string();
+    wait_for(20, "reply on A", || lp(&a, &["show", &back]).0);
+
+    let members = ok(&b, &["members"]);
+    assert_eq!(members.as_array().unwrap().len(), 2);
+    let status = ok(&a, &["status"]);
+    assert_eq!(status["in_group"], true);
+    assert_eq!(status["epoch"], 1);
+}

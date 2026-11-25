@@ -46,6 +46,7 @@ impl Node {
             downloads: self.claims.clone(),
             cancel,
             config,
+            control: Default::default(),
         }
     }
 

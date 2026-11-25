@@ -1,0 +1,735 @@
+//! [`Node`]: lifecycle, platform hooks and group operations.
+
+use crate::config::{NodeConfig, Tuning};
+use crate::conn::{DialerSlot, SessionSlot};
+use crate::hub::Hub;
+use crate::types::*;
+use crate::wire::{Preamble, TapRx, TapTx};
+use lp_crypto::membership;
+use lp_crypto::{day_number, sign_entry, DeviceIdentity, GroupManager, RateLimiter};
+use lp_model::{
+    wall_ms, CoreError, DeviceId, DeviceKind, FrameSender, MemberOp, RecordId, Result, SyncStore, PROTOCOL_VERSION,
+};
+use lp_net::{dial_endpoint, Endpoint, ListenerService, NetworkGate, SocketOptions};
+use lp_store::{LocalState, Profile, Store, StoreOptions};
+use lp_sync::DownloadClaims;
+use sha2::{Digest, Sha256};
+use std::collections::HashMap;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::sync::atomic::{AtomicU32, AtomicU64};
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Duration;
+use tokio::sync::watch;
+use tokio::task::{JoinHandle, JoinSet};
+
+pub(crate) const SETTING_INSTANCE: &str = "node.instance";
+pub(crate) const SETTING_REMOVED: &str = "node.removed";
+pub(crate) const SETTING_PW_RECOMMENDED: &str = "group.password_change_recommended";
+pub(crate) const SETTING_STATIC_PEERS: &str = "node.static_peers";
+
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|p| p.into_inner())
+}
+
+/// Mutable node state. Never held across an `.await`.
+pub(crate) struct State {
+    pub network_allowed: bool,
+    pub foreground: bool,
+    /// Phone: the background grace period ran out (sessions closed).
+    pub background_closed: bool,
+    pub background_epoch: u64,
+    pub paused: bool,
+    pub removed: bool,
+    pub shut: bool,
+    /// One running session per peer.
+    pub sessions: HashMap<DeviceId, SessionSlot>,
+    /// Dialers by key: `static:<host:port>` or `mdns:<instance>`.
+    pub dialers: HashMap<String, DialerSlot>,
+    /// Peers that speak an incompatible protocol (their highest version).
+    pub version_mismatch: HashMap<DeviceId, u32>,
+}
+
+pub(crate) struct Inner {
+    pub store: Arc<Store>,
+    pub identity: Arc<DeviceIdentity>,
+    pub group: Arc<GroupManager>,
+    pub hub: Arc<Hub>,
+    /// "May accept and dial now" (network rule, pause, removal, app in the foreground on
+    /// phones). Drives the listener and the dialers; new sessions need it.
+    pub gate: NetworkGate,
+    /// "Running sessions may continue": like `gate`, but on phones it stays open for the
+    /// background grace period so sessions can wind down.
+    pub session_gate: NetworkGate,
+    pub claims: DownloadClaims,
+    pub limiter: RateLimiter,
+    pub tuning: Tuning,
+    pub profile: Profile,
+    pub device_kind: DeviceKind,
+    pub device: DeviceId,
+    pub instance: String,
+    pub short_code: String,
+    pub state: Mutex<State>,
+    /// Bumped whenever the set of peers with a session changes.
+    pub sessions_gen: watch::Sender<u64>,
+    /// Bumped to cut reconnect delays short (gate opened, "Sync now").
+    pub kick: watch::Sender<u64>,
+    /// Inbound connection tasks.
+    pub conns: Mutex<JoinSet<()>>,
+    /// Long-running tasks (listener router, maintenance, timers).
+    pub background: Mutex<Vec<JoinHandle<()>>>,
+    pub listener: Mutex<Option<ListenerService>>,
+    pub port: watch::Receiver<Option<u16>>,
+    pub next_conn: AtomicU64,
+    pub join_failures: AtomicU32,
+}
+
+/// The running LocalPocket core on one device: the store, group membership, the listener,
+/// dialers and one sync session per connected member, and periodic maintenance.
+///
+/// `Node` is a cheap handle (`Clone`, `Send`, `Sync`). It runs on the Tokio runtime it was
+/// started on (multi-thread); the FFI layer starts it on its own runtime. Call
+/// [`Node::shutdown`] before dropping the last handle. Library, history and settings
+/// operations are on [`Node::store`] (synchronous, thread-safe; use [`Node::blocking`] from
+/// async code). Every local edit wakes the sync sessions automatically (via the store's
+/// `LibraryChanged` event), so callers never need to "kick" sync after editing.
+#[derive(Clone)]
+pub struct Node {
+    pub(crate) inner: Arc<Inner>,
+}
+
+fn short_code_for(identity: &DeviceIdentity) -> String {
+    let d = Sha256::digest(identity.dh_pub().0);
+    let n = u32::from_be_bytes([d[0], d[1], d[2], d[3]]) % 10_000;
+    format!("{n:04}")
+}
+
+/// Lowercase kind as used in TXT `k` and the apps' `DeviceKind` raw values.
+pub fn kind_code(k: DeviceKind) -> &'static str {
+    match k {
+        DeviceKind::Mac => "mac",
+        DeviceKind::Iphone => "iphone",
+        DeviceKind::Ipad => "ipad",
+        DeviceKind::Windows => "windows",
+        DeviceKind::Android => "android",
+        DeviceKind::Other => "other",
+    }
+}
+
+/// Generic display name for TXT `n` (never the user's device name, §8.5).
+fn generic_name(k: DeviceKind) -> &'static str {
+    match k {
+        DeviceKind::Mac => "Mac",
+        DeviceKind::Iphone => "iPhone",
+        DeviceKind::Ipad => "iPad",
+        DeviceKind::Windows => "Windows PC",
+        DeviceKind::Android => "Android",
+        DeviceKind::Other => "Device",
+    }
+}
+
+fn default_listen_addr() -> IpAddr {
+    // Dual-stack wildcard when IPv6 is available, else IPv4.
+    match std::net::TcpListener::bind((Ipv6Addr::UNSPECIFIED, 0)) {
+        Ok(_) => IpAddr::V6(Ipv6Addr::UNSPECIFIED),
+        Err(_) => IpAddr::V4(Ipv4Addr::UNSPECIFIED),
+    }
+}
+
+async fn blocking_on<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tokio::task::spawn_blocking(f).await.map_err(|e| CoreError::Io(format!("blocking task failed: {e}")))?
+}
+
+impl Node {
+    /// Open the data directory and start the node: listener (while the network gate is
+    /// open), inbound router and periodic maintenance. Dialing starts with
+    /// [`Node::peers_changed`] or [`Node::add_static_peer`].
+    pub async fn start(cfg: NodeConfig) -> Result<Node> {
+        let hub = Hub::new(cfg.events.clone());
+        let opts = StoreOptions {
+            device_name: cfg.device_name.clone(),
+            device_kind: cfg.device_kind,
+            profile: cfg.profile,
+            events: hub.clone(),
+        };
+        let dir = cfg.data_dir.clone();
+        let store = Arc::new(blocking_on(move || Store::open(dir, opts)).await?);
+        let device = store.device_id();
+        let secrets = cfg.secrets.clone();
+        let identity = Arc::new(DeviceIdentity::load_or_create(secrets.as_ref(), device)?);
+        let group = Arc::new(GroupManager::new(secrets, identity.clone()));
+
+        let instance = match store.get_setting(SETTING_INSTANCE)?.and_then(|v| v.as_str().map(str::to_string)) {
+            Some(s) => s,
+            None => {
+                let s = format!("lp-{:012x}", rand::random::<u64>() & 0xffff_ffff_ffff);
+                store.set_setting(SETTING_INSTANCE, &serde_json::Value::from(s.clone()))?;
+                s
+            }
+        };
+        let settings = store.settings()?;
+        let log = store.membership_log()?;
+        let removed_flag = store.get_setting(SETTING_REMOVED)?.and_then(|v| v.as_bool()).unwrap_or(false);
+        let removed = group.config()?.is_some()
+            && (removed_flag || (!log.is_empty() && !membership::is_member(&log, &device)));
+
+        let listen = SocketAddr::new(cfg.listen_addr.unwrap_or_else(default_listen_addr), cfg.listen_port.unwrap_or(0));
+        let gate = NetworkGate::new(false);
+        let session_gate = NetworkGate::new(false);
+        let (listener, mut incoming) = ListenerService::spawn(listen, SocketOptions::default(), gate.clone());
+        let port = listener.port_watch();
+
+        let mut tuning = cfg.tuning.clone();
+        tuning.session.mode = lp_sync::SessionMode::Persistent;
+        let inner = Arc::new(Inner {
+            short_code: short_code_for(&identity),
+            store,
+            identity,
+            group,
+            hub,
+            gate,
+            session_gate,
+            claims: DownloadClaims::new(),
+            limiter: RateLimiter::with_defaults(),
+            tuning,
+            profile: cfg.profile,
+            device_kind: cfg.device_kind,
+            device,
+            instance,
+            state: Mutex::new(State {
+                network_allowed: cfg.network_allowed,
+                foreground: true,
+                background_closed: false,
+                background_epoch: 0,
+                paused: settings.sync_paused,
+                removed,
+                shut: false,
+                sessions: HashMap::new(),
+                dialers: HashMap::new(),
+                version_mismatch: HashMap::new(),
+            }),
+            sessions_gen: watch::Sender::new(0),
+            kick: watch::Sender::new(0),
+            conns: Mutex::new(JoinSet::new()),
+            background: Mutex::new(Vec::new()),
+            listener: Mutex::new(Some(listener)),
+            port,
+            next_conn: AtomicU64::new(1),
+            join_failures: AtomicU32::new(0),
+        });
+
+        // Inbound connections.
+        let weak = Arc::downgrade(&inner);
+        let router = tokio::spawn(async move {
+            while let Some(conn) = incoming.recv().await {
+                let Some(inner) = weak.upgrade() else { return };
+                let i2 = inner.clone();
+                inner.spawn_conn(async move { i2.inbound(conn).await });
+            }
+        });
+        lock(&inner.background).push(router);
+
+        // Periodic maintenance.
+        if let Some(every) = inner.tuning.maintenance_interval {
+            let weak = Arc::downgrade(&inner);
+            let first = inner.tuning.maintenance_first_delay;
+            let task = tokio::spawn(async move {
+                tokio::time::sleep(first).await;
+                loop {
+                    let Some(inner) = weak.upgrade() else { return };
+                    let node = Node { inner };
+                    if let Err(e) = node.run_maintenance().await {
+                        tracing::warn!(error = %e, "maintenance failed");
+                    }
+                    tokio::time::sleep(every).await;
+                }
+            });
+            lock(&inner.background).push(task);
+        }
+
+        inner.recompute_gate();
+        for s in inner.static_peers()? {
+            if let Ok(ep) = s.parse::<Endpoint>() {
+                inner.set_dialer(format!("static:{ep}"), vec![ep]);
+            }
+        }
+        Ok(Node { inner })
+    }
+
+    /// Stop everything: sessions end with `Bye`, the listener closes, dialers stop. The data
+    /// stays on disk; a new `Node::start` on the same directory resumes (TC11/TC25).
+    pub async fn shutdown(&self) {
+        let i = &self.inner;
+        lock(&i.state).shut = true;
+        i.recompute_gate();
+        // Sessions end on the closed gate; wait for them (bounded).
+        let mut gen = i.sessions_gen.subscribe();
+        let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+        while !lock(&i.state).sessions.is_empty() {
+            if tokio::time::timeout_at(deadline, gen.changed()).await.is_err() {
+                break;
+            }
+        }
+        let dialers: Vec<DialerSlot> = lock(&i.state).dialers.drain().map(|(_, d)| d).collect();
+        drop(dialers);
+        let listener = lock(&i.listener).take();
+        if let Some(l) = listener {
+            l.shutdown().await;
+        }
+        for t in lock(&i.background).drain(..) {
+            t.abort();
+        }
+        let mut conns = std::mem::take(&mut *lock(&i.conns));
+        conns.abort_all();
+        while conns.join_next().await.is_some() {}
+    }
+
+    /// The store: favorites, collections, history, settings, reports (synchronous).
+    pub fn store(&self) -> &Arc<Store> {
+        &self.inner.store
+    }
+
+    /// Run a store operation on the blocking pool.
+    pub async fn blocking<T, F>(&self, f: F) -> Result<T>
+    where
+        T: Send + 'static,
+        F: FnOnce(&Store) -> Result<T> + Send + 'static,
+    {
+        let s = self.inner.store.clone();
+        blocking_on(move || f(&s)).await
+    }
+
+    pub fn device_id(&self) -> DeviceId {
+        self.inner.device
+    }
+
+    /// Short code shown during setup on this device (TXT `c`).
+    pub fn short_code(&self) -> String {
+        self.inner.short_code.clone()
+    }
+
+    /// Port the listener is bound to now (`None` while the gate is closed).
+    pub fn listen_port(&self) -> Option<u16> {
+        *self.inner.port.borrow()
+    }
+
+    /// Wait until the listener is bound (or `timeout`); returns the port.
+    pub async fn wait_listening(&self, timeout: Duration) -> Option<u16> {
+        let mut rx = self.inner.port.clone();
+        let r = tokio::time::timeout(timeout, rx.wait_for(|p| p.is_some())).await.ok()?.ok().and_then(|p| *p);
+        r
+    }
+
+    /// What to advertise over Bonjour; `None` while the gate is closed (no Wi-Fi, paused,
+    /// removed, background) so nothing is advertised then.
+    pub fn discovery_info(&self) -> Option<DiscoveryInfo> {
+        let i = &self.inner;
+        if !i.gate.is_allowed() {
+            return None;
+        }
+        let port = (*i.port.borrow())?;
+        let mut txt = vec![
+            ("v".to_string(), PROTOCOL_VERSION.to_string()),
+            ("k".to_string(), kind_code(i.device_kind).to_string()),
+            ("n".to_string(), generic_name(i.device_kind).to_string()),
+            ("c".to_string(), i.short_code.clone()),
+        ];
+        if !lock(&i.state).removed {
+            if let Ok(Some(tag)) = i.group.discovery_tag(day_number(wall_ms())) {
+                txt.push(("g".to_string(), tag));
+            }
+        }
+        Some(DiscoveryInfo { service_type: SERVICE_TYPE.to_string(), instance_name: i.instance.clone(), port, txt })
+    }
+
+    // ------------------------------------------------------------------ platform hooks
+
+    /// The platform's network rule (iPhone: Wi-Fi; Mac: Wi-Fi or Ethernet). While `false` the
+    /// listener is closed, nothing is dialed, sessions end cleanly and changes queue (TC40).
+    pub fn set_network_allowed(&self, allowed: bool) {
+        lock(&self.inner.state).network_allowed = allowed;
+        self.inner.recompute_gate();
+    }
+
+    /// App lifecycle. Phones: going to the background lets sessions finish the work in
+    /// flight (no new downloads), then closes them after `background_grace`; coming back
+    /// reconnects and syncs. Desktop: only "Sync now" on foreground.
+    pub fn set_foreground(&self, foreground: bool) {
+        let i = self.inner.clone();
+        if i.profile == Profile::Desktop {
+            lock(&i.state).foreground = foreground;
+            if foreground {
+                self.sync_now();
+            }
+            return;
+        }
+        if foreground {
+            {
+                let mut st = lock(&i.state);
+                st.foreground = true;
+                st.background_closed = false;
+                st.background_epoch += 1;
+            }
+            i.recompute_gate();
+            self.sync_now();
+            return;
+        }
+        let epoch = {
+            let mut st = lock(&i.state);
+            st.foreground = false;
+            st.background_epoch += 1;
+            st.background_epoch
+        };
+        // No new connections from now on; running sessions finish their work.
+        i.recompute_gate();
+        i.hub.wind_down();
+        let grace = i.tuning.background_grace;
+        let weak = Arc::downgrade(&i);
+        let t = tokio::spawn(async move {
+            tokio::time::sleep(grace).await;
+            let Some(i) = weak.upgrade() else { return };
+            {
+                let mut st = lock(&i.state);
+                if st.foreground || st.background_epoch != epoch {
+                    return;
+                }
+                st.background_closed = true;
+            }
+            i.recompute_gate();
+        });
+        lock(&i.background).push(t);
+    }
+
+    /// Pause or resume sync (setting `sync_paused`, persisted).
+    pub fn set_sync_paused(&self, paused: bool) -> Result<()> {
+        let mut s = self.inner.store.settings()?;
+        s.sync_paused = paused;
+        self.inner.store.update_settings(&s)?;
+        lock(&self.inner.state).paused = paused;
+        self.inner.recompute_gate();
+        Ok(())
+    }
+
+    /// Bonjour results (all of them, each time they change). Devices whose group tag matches
+    /// ours (today ± 1 day) are dialed; others are ignored. Our own advertisement is skipped.
+    pub fn peers_changed(&self, peers: Vec<DiscoveredPeer>) {
+        let i = &self.inner;
+        let removed = lock(&i.state).removed;
+        let in_group = matches!(i.group.config(), Ok(Some(_)));
+        let mut wanted: HashMap<String, Vec<Endpoint>> = HashMap::new();
+        if in_group && !removed {
+            let today = day_number(wall_ms());
+            for p in peers {
+                if p.instance_name.as_deref() == Some(i.instance.as_str()) {
+                    continue;
+                }
+                let Some(tag) = p.group_tag.as_deref() else { continue };
+                if !matches!(i.group.tag_matches(tag, today), Ok(true)) {
+                    continue;
+                }
+                let Ok(ep) = Endpoint::new(p.host.trim_end_matches('.'), p.port) else { continue };
+                let key = format!("mdns:{}", p.instance_name.clone().unwrap_or_else(|| ep.to_string()));
+                let eps = wanted.entry(key).or_default();
+                if !eps.contains(&ep) {
+                    eps.push(ep);
+                }
+            }
+        }
+        let stale: Vec<String> = lock(&i.state)
+            .dialers
+            .keys()
+            .filter(|k| k.starts_with("mdns:") && !wanted.contains_key(*k))
+            .cloned()
+            .collect();
+        for k in stale {
+            i.remove_dialer(&k);
+        }
+        for (k, eps) in wanted {
+            i.set_dialer(k, eps);
+        }
+    }
+
+    /// Dial a fixed address (manual entry, CLI `--peer`, tests) in addition to Bonjour.
+    pub fn add_static_peer(&self, endpoint: &str) -> Result<()> {
+        let ep: Endpoint = endpoint.parse()?;
+        self.inner.add_static(ep)
+    }
+
+    /// Stop dialing a fixed address.
+    pub fn remove_static_peer(&self, endpoint: &str) -> Result<()> {
+        let ep: Endpoint = endpoint.parse()?;
+        let mut list = self.inner.static_peers()?;
+        list.retain(|e| *e != ep.to_string());
+        self.inner.store.set_setting(SETTING_STATIC_PEERS, &serde_json::Value::from(list))?;
+        self.inner.remove_dialer(&format!("static:{ep}"));
+        Ok(())
+    }
+
+    /// Fixed addresses this node dials (persisted; includes the member it joined through).
+    pub fn static_peers(&self) -> Result<Vec<String>> {
+        self.inner.static_peers()
+    }
+
+    /// "Sync now": send pending changes, retry downloads, redial unreachable peers at once.
+    pub fn sync_now(&self) {
+        let i = &self.inner;
+        i.hub.wake_local();
+        i.hub.wake_assets();
+        i.kick.send_modify(|k| *k += 1);
+        for d in lock(&i.state).dialers.values() {
+            d.dialer.set_endpoints(d.endpoints.clone());
+        }
+    }
+
+    /// Another process changed the library (CLI): wake the sessions.
+    pub fn notify_local_change(&self) {
+        self.inner.hub.wake_local();
+    }
+
+    /// Another process changed the membership log (CLI `lp remove` while `lp serve` runs):
+    /// push it into the running sessions.
+    pub fn notify_membership_changed(&self) {
+        use lp_model::EventSink;
+        self.inner.hub.emit(lp_model::CoreEvent::MembersChanged);
+    }
+
+    /// Download policy inputs changed (auto-download threshold setting): re-check wanted files.
+    pub fn notify_assets_changed(&self) {
+        self.inner.hub.wake_assets();
+    }
+
+    // ------------------------------------------------------------------ files
+
+    /// Make a favorite's file available here (open on a phone, "Download"): requests it and
+    /// wakes the sessions. Returns the current local state; watch `TransferProgress` /
+    /// `TransferFinished` for completion.
+    pub fn ensure_local(&self, favorite: &RecordId) -> Result<LocalState> {
+        let st = self.inner.store.local_state(favorite)?;
+        if matches!(st, LocalState::Local | LocalState::None) {
+            return Ok(st);
+        }
+        self.inner.store.request_download(favorite)?;
+        self.inner.hub.wake_assets();
+        Ok(st)
+    }
+
+    /// Keep a favorite's file on this device (and download it now).
+    pub fn set_keep_offline(&self, favorite: &RecordId, keep: bool) -> Result<()> {
+        self.inner.store.set_keep_offline(favorite, keep)?;
+        if keep {
+            self.inner.hub.wake_assets();
+        }
+        Ok(())
+    }
+
+    // ------------------------------------------------------------------ group
+
+    /// Create a group with this device as founder. Argon2id runs on the blocking pool.
+    pub async fn create_group(&self, password: &str) -> Result<()> {
+        let i = self.inner.clone();
+        let pw = password.to_string();
+        let removed = lock(&i.state).removed;
+        let (store, group, kind, kdf) = (i.store.clone(), i.group.clone(), i.device_kind, i.tuning.kdf);
+        blocking_on(move || {
+            lp_crypto::check_password_rules(&pw)?;
+            if group.config()?.is_some() {
+                if !removed {
+                    return Err(CoreError::Invalid("this device is already in a group".into()));
+                }
+                group.clear_group()?;
+            }
+            if !store.membership_log()?.is_empty() {
+                store.clear_membership_log()?;
+            }
+            let (_cfg, entry) = group.create_group_with_params(&pw, &store.device_name(), kind, store.now_hlc(), kdf)?;
+            store.append_members(&[entry])?;
+            store.set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(false))?;
+            Ok(())
+        })
+        .await?;
+        i.set_removed(false)?;
+        Ok(())
+    }
+
+    /// Join the group of the member at `endpoint` (`host:port`) with the group password.
+    /// On success the configuration, membership log and password are stored and syncing with
+    /// that member starts at once (it is added as a static peer; Bonjour finds the others).
+    pub async fn join(&self, endpoint: &str, password: &str) -> Result<JoinResult> {
+        let i = self.inner.clone();
+        let removed = lock(&i.state).removed;
+        if !removed && i.group.config()?.is_some() {
+            return Err(CoreError::Invalid("this device is already in a group".into()));
+        }
+        if !lock(&i.state).network_allowed {
+            return Err(CoreError::NetworkNotAllowed);
+        }
+        let ep: Endpoint = endpoint.parse()?;
+        let conn = dial_endpoint(&ep, i.tuning.connect_timeout, &SocketOptions::default()).await?;
+        let (tx, rx, _) = conn.into_parts();
+        let tap = i.tuning.frame_tap.clone();
+        let mut tx = TapTx { inner: tx, tap: tap.clone(), peer: None };
+        let mut rx = TapRx { inner: rx, tap, peer: None };
+        tx.send(Preamble::Join.encode()).await?;
+        let name = i.store.device_name();
+        let out = tokio::time::timeout(
+            i.tuning.join_timeout,
+            lp_crypto::join(&mut tx, &mut rx, password, &i.identity, &name, i.device_kind),
+        )
+        .await
+        .map_err(|_| CoreError::Timeout)??;
+        drop((tx, rx));
+        let (store, group, pw) = (i.store.clone(), i.group.clone(), password.to_string());
+        let admitter_name = out.admitter_name.clone();
+        blocking_on(move || {
+            if group.config()?.is_some() {
+                group.clear_group()?;
+            }
+            if !store.membership_log()?.is_empty() {
+                store.clear_membership_log()?;
+            }
+            group.store_joined(&out.config, &pw)?;
+            store.append_members(&out.log)?;
+            Ok(())
+        })
+        .await?;
+        i.set_removed(false)?;
+        // Remembered, so the device reconnects after a restart even without Bonjour.
+        i.add_static(ep)?;
+        let members = self.group_state()?.members;
+        Ok(JoinResult { admitter_name, members })
+    }
+
+    /// Remove another member (signed `Remove` entry). Connected members learn it at once
+    /// (the running sessions push the log); the removed device is told and stops syncing; it
+    /// keeps its data. Afterwards a password change is recommended (TC18, TC26, TC33).
+    pub fn remove_member(&self, device: &DeviceId) -> Result<()> {
+        let i = &self.inner;
+        if *device == i.device {
+            return Err(CoreError::Invalid("cannot remove this device".into()));
+        }
+        if i.group.config()?.is_none() {
+            return Err(CoreError::NoGroup);
+        }
+        if lock(&i.state).removed {
+            return Err(CoreError::NotMember);
+        }
+        let log = i.store.membership_log()?;
+        if !membership::is_member(&log, device) {
+            return Err(CoreError::NotFound(format!("member {device}")));
+        }
+        let entry = sign_entry(&i.identity, MemberOp::Remove { device: *device }, i.store.now_hlc());
+        let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
+        if ok.is_empty() {
+            return Err(CoreError::Invalid("removal not accepted".into()));
+        }
+        i.store.set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(true))?;
+        // Emits MembersChanged: every running session pushes the new log.
+        i.store.append_members(&ok)?;
+        Ok(())
+    }
+
+    /// Change the group password: new salt, verifier and group secret, epoch + 1. Members get
+    /// the new configuration through their sessions; a removed device, knowing only the old
+    /// password, can no longer join (TC33).
+    pub async fn change_password(&self, new_password: &str) -> Result<()> {
+        let i = self.inner.clone();
+        if lock(&i.state).removed {
+            return Err(CoreError::NotMember);
+        }
+        let (store, group, pw) = (i.store.clone(), i.group.clone(), new_password.to_string());
+        blocking_on(move || {
+            let (_cfg, entry) = group.change_password(&pw, store.now_hlc())?;
+            store.set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(false))?;
+            let log = store.membership_log()?;
+            let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
+            store.append_members(&ok)?;
+            Ok(())
+        })
+        .await
+    }
+
+    /// The password as typed on this device ("Show password"), if known for the current epoch.
+    pub fn reveal_password(&self) -> Result<Option<String>> {
+        Ok(self.inner.group.stored_password()?.map(|p| p.to_string()))
+    }
+
+    /// Rename this device here and, in a group, for every member (signed `Rename`).
+    pub fn rename_this_device(&self, name: &str) -> Result<()> {
+        let name = lp_crypto::join::sanitize_name(name);
+        if name.trim().is_empty() {
+            return Err(CoreError::Invalid("empty device name".into()));
+        }
+        let i = &self.inner;
+        i.store.set_device_name(&name)?;
+        if i.group.config()?.is_some() && !lock(&i.state).removed {
+            let log = i.store.membership_log()?;
+            if membership::is_member(&log, &i.device) {
+                let e = sign_entry(&i.identity, MemberOp::Rename { device: i.device, name }, i.store.now_hlc());
+                let ok = membership::accept_members(&log, std::slice::from_ref(&e));
+                i.store.append_members(&ok)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Inner {
+    /// Recompute the effective gate from the network rule, pause, removal and lifecycle.
+    pub(crate) fn recompute_gate(&self) {
+        let (allowed, sessions) = {
+            let st = lock(&self.state);
+            let base = st.network_allowed && !st.paused && !st.removed && !st.shut;
+            let desktop = self.profile == Profile::Desktop;
+            (base && (desktop || st.foreground), base && (desktop || st.foreground || !st.background_closed))
+        };
+        let was = self.gate.is_allowed();
+        self.gate.set_allowed(allowed);
+        self.session_gate.set_allowed(sessions);
+        if allowed && !was {
+            self.kick.send_modify(|k| *k += 1);
+        }
+    }
+
+    pub(crate) fn static_peers(&self) -> Result<Vec<String>> {
+        Ok(self
+            .store
+            .get_setting(SETTING_STATIC_PEERS)?
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect())
+    }
+
+    pub(crate) fn add_static(self: &Arc<Self>, ep: Endpoint) -> Result<()> {
+        let mut list = self.static_peers()?;
+        if !list.contains(&ep.to_string()) {
+            list.push(ep.to_string());
+            self.store.set_setting(SETTING_STATIC_PEERS, &serde_json::Value::from(list))?;
+        }
+        self.set_dialer(format!("static:{ep}"), vec![ep]);
+        Ok(())
+    }
+
+    pub(crate) fn set_removed(&self, removed: bool) -> Result<()> {
+        lock(&self.state).removed = removed;
+        self.store.set_setting(SETTING_REMOVED, &serde_json::Value::from(removed))?;
+        self.recompute_gate();
+        Ok(())
+    }
+
+    /// This device was removed from the group by another member: stop syncing, keep data.
+    pub(crate) fn on_removed(&self) {
+        if let Err(e) = self.set_removed(true) {
+            tracing::warn!(error = %e, "cannot persist the removed state");
+        }
+    }
+
+    pub(crate) fn spawn_conn<F>(&self, fut: F)
+    where
+        F: std::future::Future<Output = ()> + Send + 'static,
+    {
+        let mut set = lock(&self.conns);
+        while set.try_join_next().is_some() {}
+        set.spawn(fut);
+    }
+}

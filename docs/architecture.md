@@ -580,3 +580,24 @@ The simulator and the CLI are built early (milestone M1/M5) because they make ev
 | R8 | Maximum single file size is undefined in the PRD | Engineering limit none (streaming); test to 5 GB; free-space check is the real limit |
 | Q1 | Team size and target date | The plan assumes 1–2 developers; see development-plan.md §1 |
 | Q2 | Apple Developer account, bundle IDs, App Group ID | Needed in week 1 |
+
+---
+
+## 14. Integration decisions (25 November 2026)
+
+Recorded when the core crates were joined into `lp-node`; details in `docs/agents/core-integration.md`.
+
+| Topic | Decision |
+|---|---|
+| Atomic merge | `SyncStore::merge_put` runs the merge inside one store write transaction, so a concurrent local edit is never lost. `put_merged` remains only for tools and tests. |
+| Tombstone memory | Ids of collected tombstones are kept (`collected` table, `SyncStore::was_collected`). A favorite with a collected id that comes back from a member who was away is stored as a purged tombstone, never resurrected (TC16/TC43). |
+| Paused transfers | `CoreEvent::TransferPaused { hash, reason: NoSpace \| NetworkNotAllowed \| Disconnected }`. A pause is not reported as a failure. |
+| Thumbnails | `AssetRef.thumb_size` carries the size, which bounds the transfer. Only the device that imported a file creates its thumbnail, so previews never cause `asset` conflicts. Thumbnails are ordinary content-addressed assets, not `thumbs/<sha>.jpg`. |
+| One rule set | lp-store applies lp-sync's edit, purge, conflict and collection-tree rules (lp-store → lp-sync → lp-model). |
+| Running core | `lp-node::Node` owns the store, group manager, listener, dialers and one session per member. It runs on the caller's Tokio runtime. The FFI and the CLI both wrap it. |
+| Connection preamble | The first plain frame on every connection is 16 bytes: `"LPv1"`, then `J`/`S`, then three zero bytes, then a 64-bit nonce. A join runs the PAKE on that connection, which is then closed. A sync connection runs Noise, then membership authentication, then the session. |
+| One session per peer | Each connection is keyed by (initiated by the lower device id, nonce). Both ends keep the larger key, so the result is deterministic. |
+| Membership in running sessions | Every local membership or configuration change is pushed into the running sessions. A connected device that was removed learns it at once. A removed device that connects later gets the membership log only, then the connection is closed. |
+| Discovery TXT | Keys `v`, `k`, `n`, `c`, `g`, matching the apps. `n` is the generic kind name. Static peers, including the member a device joined through, are remembered. |
+| Phone background | New connections stop at once. Running sessions finish in-flight work (`wind_down`) and are closed after a grace period (25 s by default). |
+| Deferred to v2 | `MemberEntry.prev` (causal links in the membership log, protocol.md O1/O2). It needs new signing bytes and the external review. |

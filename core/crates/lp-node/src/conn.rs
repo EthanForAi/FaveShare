@@ -1,0 +1,409 @@
+//! Connections: inbound router (join or sync), dialers, and one sync session per peer.
+//!
+//! **One session per peer.** Both devices may dial each other at the same time. Every sync
+//! connection gets a key `(initiated by the lower device id, nonce)` where the nonce is the
+//! random number the dialing side put in the preamble. Both ends compute the same key for the
+//! same connection, and each end keeps the connection with the larger key and closes the
+//! other. So the connection initiated by the lower `DeviceId` wins, deterministically, and
+//! two connections from the same side are settled by the nonce.
+
+use crate::hub::{SessionSink, SessionWakers};
+use crate::node::{lock, Inner};
+use crate::wire::{Preamble, TapRx, TapTx};
+use lp_crypto::membership;
+use lp_crypto::{admit, secure_initiate, secure_respond, session_prologue, AdmitContext};
+use lp_model::{
+    AssetStore, CoreError, CoreEvent, DeviceId, EventSink, FrameReceiver, FrameSender, GroupAuthority, MemberEntry,
+    PauseReason, Result, SyncStore,
+};
+use lp_net::{Connection, DialerConfig, Endpoint, PeerDialer, SocketOptions};
+use lp_sync::{run_session, CancelToken, SessionControl, SessionCtx, SessionMode, SessionOutcome};
+use std::net::IpAddr;
+use std::sync::atomic::Ordering;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::{mpsc, Notify};
+use tokio::task::JoinHandle;
+use tokio::time::Instant;
+
+/// A running session, by peer.
+pub(crate) struct SessionSlot {
+    pub conn_id: u64,
+    /// De-duplication key; the larger key wins.
+    pub key: (bool, u64),
+    pub cancel: CancelToken,
+    pub sink: Arc<SessionSink>,
+}
+
+/// A dialer and the task that runs its connections.
+pub(crate) struct DialerSlot {
+    pub dialer: Arc<PeerDialer>,
+    pub endpoints: Vec<Endpoint>,
+    pub task: JoinHandle<()>,
+}
+
+impl Drop for DialerSlot {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+/// How a sync connection ended.
+pub(crate) enum SessionEnd {
+    Ran { lasted: Duration, result: Result<SessionOutcome> },
+    /// Another connection to the same peer won the de-duplication.
+    DuplicateLost(DeviceId),
+    /// We dialed ourselves (own Bonjour advertisement, a static address of this device).
+    SelfConnection,
+    /// A removed member connected; it was told and the session ended.
+    Evicted,
+    /// Handshake or authentication failed, no group, or sync not allowed.
+    Rejected(CoreError),
+}
+
+impl Inner {
+    // ------------------------------------------------------------------ inbound
+
+    pub(crate) async fn inbound(self: Arc<Self>, conn: Connection) {
+        let (tx, mut rx, addr) = conn.into_parts();
+        let first = tokio::time::timeout(self.tuning.handshake_timeout, rx.recv()).await;
+        let Ok(Ok(Some(frame))) = first else { return };
+        let Ok(pre) = Preamble::decode(&frame) else { return };
+        let ip = addr.ip().to_canonical();
+        match pre {
+            Preamble::Join => self.admit_conn(tx, rx, ip).await,
+            Preamble::Sync { nonce } => {
+                let Ok(Some(cfg)) = self.group.config() else { return };
+                if lock(&self.state).removed {
+                    return;
+                }
+                let hs = tokio::time::timeout(
+                    self.tuning.handshake_timeout,
+                    secure_respond(tx, rx, &self.identity, &session_prologue(&cfg.group_id)),
+                )
+                .await;
+                let Ok(Ok((stx, srx, key))) = hs else { return };
+                let _ = self.serve_session(stx, srx, key, false, nonce).await;
+            }
+        }
+    }
+
+    /// Admit a joining device (plain frames). Wrong passwords are counted and reported.
+    async fn admit_conn<S: FrameSender, R: FrameReceiver>(&self, tx: S, rx: R, ip: IpAddr) {
+        let Ok(Some(cfg)) = self.group.config() else { return };
+        if lock(&self.state).removed {
+            return;
+        }
+        let Ok(log) = self.store.membership_log() else { return };
+        if !membership::is_member(&log, &self.device) {
+            return;
+        }
+        let tap = self.tuning.frame_tap.clone();
+        let mut tx = TapTx { inner: tx, tap: tap.clone(), peer: None };
+        let mut rx = TapRx { inner: rx, tap, peer: None };
+        let name = self.store.device_name();
+        let store = self.store.clone();
+        let persist = move |e: &MemberEntry| store.append_members(std::slice::from_ref(e));
+        let ctx = AdmitContext {
+            config: &cfg,
+            log: &log,
+            identity: &self.identity,
+            rate_limiter: &self.limiter,
+            peer_addr: ip,
+            name: &name,
+            now: self.store.now_hlc(),
+            persist: Some(&persist),
+        };
+        match tokio::time::timeout(self.tuning.join_timeout, admit(&mut tx, &mut rx, &ctx)).await {
+            Ok(Ok(_)) => {}
+            Ok(Err(CoreError::WrongPassword)) | Ok(Err(CoreError::TooManyAttempts { .. })) => {
+                let attempts = self.join_failures.fetch_add(1, Ordering::SeqCst) + 1;
+                self.hub.emit(CoreEvent::JoinAttemptFailed { attempts });
+            }
+            Ok(Err(e)) => tracing::debug!(error = %e, "join attempt ended"),
+            Err(_) => tracing::debug!("join attempt timed out"),
+        }
+    }
+
+    // ------------------------------------------------------------------ outbound
+
+    pub(crate) fn set_dialer(self: &Arc<Self>, key: String, endpoints: Vec<Endpoint>) {
+        let mut st = lock(&self.state);
+        if st.shut {
+            return;
+        }
+        if let Some(d) = st.dialers.get_mut(&key) {
+            if d.endpoints != endpoints {
+                d.dialer.set_endpoints(endpoints.clone());
+                d.endpoints = endpoints;
+            }
+            return;
+        }
+        let cfg = DialerConfig {
+            connect_timeout: self.tuning.connect_timeout,
+            backoff: self.tuning.dial_backoff.clone(),
+            socket: SocketOptions::default(),
+        };
+        let (dialer, rx) = PeerDialer::spawn(endpoints.clone(), self.gate.clone(), cfg);
+        let dialer = Arc::new(dialer);
+        let task = tokio::spawn(self.clone().dial_loop(dialer.clone(), rx));
+        st.dialers.insert(key, DialerSlot { dialer, endpoints, task });
+    }
+
+    pub(crate) fn remove_dialer(&self, key: &str) {
+        let slot = lock(&self.state).dialers.remove(key);
+        drop(slot);
+    }
+
+    /// Runs the connections one dialer hands out, then decides when it may dial again.
+    async fn dial_loop(self: Arc<Self>, dialer: Arc<PeerDialer>, mut rx: mpsc::Receiver<Connection>) {
+        let mut backoff = self.tuning.reconnect_backoff.clone();
+        while let Some(conn) = rx.recv().await {
+            // The session runs in its own task: removing the dialer (Bonjour lost the peer)
+            // must not cut a running session.
+            let me = self.clone();
+            let end = match tokio::spawn(async move { me.outbound(conn).await }).await {
+                Ok(e) => e,
+                Err(_) => SessionEnd::Rejected(CoreError::Closed),
+            };
+            let delay = match end {
+                SessionEnd::Ran { lasted, result } => match result {
+                    Ok(_) if lasted >= Duration::from_secs(10) => {
+                        backoff.reset();
+                        Some(Duration::from_millis(200))
+                    }
+                    Err(CoreError::VersionMismatch { .. }) => Some(Duration::from_secs(300)),
+                    _ => Some(backoff.next_delay()),
+                },
+                SessionEnd::DuplicateLost(peer) => {
+                    // Another connection to this peer is running: dial again only after it ends.
+                    self.wait_no_session(peer).await;
+                    Some(Duration::from_millis(100))
+                }
+                SessionEnd::SelfConnection => None,
+                SessionEnd::Evicted => Some(backoff.next_delay()),
+                SessionEnd::Rejected(e) => {
+                    tracing::debug!(error = %e, "outgoing sync connection refused");
+                    Some(backoff.next_delay())
+                }
+            };
+            match delay {
+                Some(d) => self.sleep_or_kick(d).await,
+                None => std::future::pending::<()>().await,
+            }
+            dialer.connection_lost();
+        }
+    }
+
+    async fn wait_no_session(&self, peer: DeviceId) {
+        let mut gen = self.sessions_gen.subscribe();
+        loop {
+            if !lock(&self.state).sessions.contains_key(&peer) {
+                return;
+            }
+            if gen.changed().await.is_err() {
+                return;
+            }
+        }
+    }
+
+    async fn sleep_or_kick(&self, d: Duration) {
+        let mut k = self.kick.subscribe();
+        k.borrow_and_update();
+        tokio::select! {
+            _ = tokio::time::sleep(d) => {}
+            _ = k.changed() => {}
+        }
+    }
+
+    async fn outbound(self: Arc<Self>, conn: Connection) -> SessionEnd {
+        let (mut tx, rx, _) = conn.into_parts();
+        let cfg = match self.group.config() {
+            Ok(Some(c)) => c,
+            Ok(None) => return SessionEnd::Rejected(CoreError::NoGroup),
+            Err(e) => return SessionEnd::Rejected(e),
+        };
+        if lock(&self.state).removed {
+            return SessionEnd::Rejected(CoreError::NotMember);
+        }
+        let nonce = rand::random::<u64>();
+        if let Err(e) = tx.send(Preamble::Sync { nonce }.encode()).await {
+            return SessionEnd::Rejected(e);
+        }
+        let hs = tokio::time::timeout(
+            self.tuning.handshake_timeout,
+            secure_initiate(tx, rx, &self.identity, &session_prologue(&cfg.group_id)),
+        )
+        .await;
+        match hs {
+            Ok(Ok((stx, srx, key))) => self.serve_session(stx, srx, key, true, nonce).await,
+            Ok(Err(e)) => SessionEnd::Rejected(e),
+            Err(_) => SessionEnd::Rejected(CoreError::Timeout),
+        }
+    }
+
+    // ------------------------------------------------------------------ sessions
+
+    /// After the Noise handshake: authenticate the peer, apply the one-session rule and run the
+    /// sync session until it ends.
+    async fn serve_session<S: FrameSender, R: FrameReceiver>(
+        self: &Arc<Self>,
+        tx: S,
+        rx: R,
+        peer_key: lp_model::ids::Key32,
+        initiated_here: bool,
+        nonce: u64,
+    ) -> SessionEnd {
+        let log = match self.store.membership_log() {
+            Ok(l) => l,
+            Err(e) => return SessionEnd::Rejected(e),
+        };
+        let st = membership::derive(&log);
+        // TC17: an unknown key is refused right after the handshake.
+        let Some(member) = st.members.iter().find(|m| m.dh_pub == peer_key).cloned() else {
+            return SessionEnd::Rejected(CoreError::NotMember);
+        };
+        let peer = member.device;
+        if peer == self.device {
+            return SessionEnd::SelfConnection;
+        }
+        if !st.is_member(&self.device) {
+            self.on_removed();
+            return SessionEnd::Rejected(CoreError::NotMember);
+        }
+        let tap = self.tuning.frame_tap.clone();
+        let tx = TapTx { inner: tx, tap: tap.clone(), peer: Some(peer) };
+        let rx = TapRx { inner: rx, tap, peer: Some(peer) };
+
+        if member.removed {
+            // A removed member (TC18/TC26): run the session handshake only, so it receives the
+            // membership log with its removal (RemovedFromGroup there); our side ends with
+            // NotMember before any record or configuration is sent.
+            let mut config = self.tuning.session.clone();
+            config.mode = SessionMode::UntilIdle;
+            config.idle_timeout = Some(self.tuning.handshake_timeout);
+            let ctx = self.session_ctx(peer, config, CancelToken::new(), Arc::new(lp_model::NullSink), None);
+            let _ = tokio::time::timeout(self.tuning.handshake_timeout * 2, run_session(tx, rx, ctx.0)).await;
+            return SessionEnd::Evicted;
+        }
+
+        // One session per peer.
+        let initiator = if initiated_here { self.device } else { peer };
+        let key = (initiator == self.device.min(peer), nonce);
+        let conn_id = self.next_conn.fetch_add(1, Ordering::SeqCst);
+        let cancel = CancelToken::new();
+        let sink = SessionSink::new(self.hub.clone());
+        let was_online;
+        {
+            let mut stt = lock(&self.state);
+            if !self.gate.is_allowed() {
+                return SessionEnd::Rejected(CoreError::NetworkNotAllowed);
+            }
+            if let Some(existing) = stt.sessions.get(&peer) {
+                if existing.key >= key {
+                    return SessionEnd::DuplicateLost(peer);
+                }
+                existing.cancel.cancel();
+                was_online = true;
+            } else {
+                was_online = false;
+            }
+            stt.sessions.insert(peer, SessionSlot { conn_id, key, cancel: cancel.clone(), sink: sink.clone() });
+        }
+        let (ctx, wakers) = self.session_ctx(peer, self.tuning.session.clone(), cancel.clone(), sink.clone(), Some(conn_id));
+        if !was_online {
+            self.sessions_gen.send_modify(|g| *g += 1);
+            self.hub.emit(CoreEvent::PeerStatus { peer, online: true });
+        }
+        drop(wakers);
+
+        let started = Instant::now();
+        let gate = self.session_gate.clone();
+        let (c_watch, c_run) = (cancel.clone(), cancel.clone());
+        let watcher = async move {
+            tokio::select! {
+                _ = gate.closed() => c_watch.cancel(),
+                _ = c_watch.cancelled() => {}
+            }
+        };
+        let run = async move {
+            let r = run_session(tx, rx, ctx).await;
+            c_run.cancel();
+            r
+        };
+        let (result, ()) = tokio::join!(run, watcher);
+
+        self.hub.unregister(conn_id);
+        let offline = {
+            let mut stt = lock(&self.state);
+            let mine = stt.sessions.get(&peer).is_some_and(|s| s.conn_id == conn_id);
+            if mine {
+                stt.sessions.remove(&peer);
+            }
+            match &result {
+                Err(CoreError::VersionMismatch { peer_max, .. }) => {
+                    stt.version_mismatch.insert(peer, *peer_max);
+                }
+                Ok(_) => {
+                    stt.version_mismatch.remove(&peer);
+                }
+                _ => {}
+            }
+            mine
+        };
+        if offline {
+            self.sessions_gen.send_modify(|g| *g += 1);
+            self.hub.emit(CoreEvent::PeerStatus { peer, online: false });
+        }
+        let reason = {
+            let st = lock(&self.state);
+            if st.network_allowed && !st.paused { PauseReason::Disconnected } else { PauseReason::NetworkNotAllowed }
+        };
+        sink.finish(reason);
+        if let Ok(o) = &result {
+            if o.reason == lp_sync::EndReason::RemovedFromGroup {
+                self.on_removed();
+            }
+        }
+        if let Err(e) = &result {
+            tracing::debug!(error = %e, "sync session ended with an error");
+        }
+        SessionEnd::Ran { lasted: started.elapsed(), result }
+    }
+
+    /// Build a session context; registers the wake-up handles with the hub when `conn_id` is set.
+    fn session_ctx(
+        &self,
+        peer: DeviceId,
+        config: lp_sync::SessionConfig,
+        cancel: CancelToken,
+        events: Arc<dyn EventSink>,
+        conn_id: Option<u64>,
+    ) -> (SessionCtx, SessionWakers) {
+        let wakers = SessionWakers {
+            local_changes: Arc::new(Notify::new()),
+            asset_requests: Arc::new(Notify::new()),
+            control: Arc::new(SessionControl::default()),
+        };
+        if let Some(id) = conn_id {
+            self.hub.register(id, wakers.clone());
+        }
+        let store: Arc<dyn SyncStore> = self.store.clone();
+        let assets: Arc<dyn AssetStore> = self.store.clone();
+        let authority: Arc<dyn GroupAuthority> = self.group.clone();
+        let ctx = SessionCtx {
+            store,
+            assets,
+            authority,
+            peer,
+            events,
+            local_changes: wakers.local_changes.clone(),
+            asset_requests: wakers.asset_requests.clone(),
+            cancel,
+            downloads: self.claims.clone(),
+            config,
+            control: wakers.control.clone(),
+        };
+        (ctx, wakers)
+    }
+}

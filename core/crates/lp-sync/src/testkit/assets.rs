@@ -77,7 +77,7 @@ impl MemAssets {
         let hash = hash_bytes(&bytes);
         let size = bytes.len() as u64;
         self.lock().full.insert(hash, Arc::new(bytes));
-        AssetRef { hash, size, mime: "application/octet-stream".into(), filename: filename.into(), thumb: None, info: None }
+        AssetRef { hash, size, mime: "application/octet-stream".into(), filename: filename.into(), thumb: None, info: None, thumb_size: None }
     }
 
     /// The complete bytes of an asset, if held.

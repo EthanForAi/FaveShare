@@ -65,7 +65,8 @@ fn round_trip_converges() {
     assert_eq!(push(&a, &b), 8);
     let ev = events_b.take();
     assert!(ev.contains(&CoreEvent::LibraryChanged));
-    assert_eq!(ev.iter().filter(|e| matches!(e, CoreEvent::ItemArrived { .. })).count(), 6, "live favorites only");
+    // ItemArrived is emitted by the sync engine (lp-sync), not by the store.
+    assert_eq!(ev.iter().filter(|e| matches!(e, CoreEvent::ItemArrived { .. })).count(), 0);
     assert_eq!(b.list(&ListQuery::default()).unwrap().len(), 6);
     assert_eq!(b.trash(lp_model::wall_ms()).unwrap().len(), 1);
     assert_eq!(b.favorite(&ids[1]).unwrap().tags, vec!["x".to_string()]);

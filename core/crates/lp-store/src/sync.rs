@@ -6,7 +6,8 @@ use crate::Store;
 use lp_model::bytes::{from_cbor, to_cbor};
 use lp_model::{
     ChangeBatch, ConflictCopy, ConflictField, ConflictValue, CoreError, CoreEvent, DeviceId, Field, FavoriteRecord,
-    Hlc, MemberEntry, MemberOp, PeerCursor, RecordId, RecordKind, Result, SyncRecord, SyncStore, VersionVector,
+    Hlc, MemberEntry, MemberOp, MergeBase, MergeFn, PeerCursor, RecordId, RecordKind, Result, SyncRecord, SyncStore,
+    VersionVector,
 };
 use rusqlite::{params, OptionalExtension};
 use std::collections::HashMap;
@@ -52,6 +53,16 @@ impl Store {
             .ok()
             .and_then(|m| m.get(d).cloned())
             .unwrap_or_else(|| d.to_hex()[..8].to_string())
+    }
+
+    /// Forget the membership log (before joining a group again after this device was removed).
+    pub fn clear_membership_log(&self) -> Result<()> {
+        {
+            let conn = lock(&self.db);
+            conn.execute("DELETE FROM member_log", []).db()?;
+        }
+        self.emit(CoreEvent::MembersChanged);
+        Ok(())
     }
 
     /// Stored conflicts of a favorite.
@@ -228,49 +239,65 @@ impl SyncStore for Store {
         })
     }
 
-    /// Store a merged record. Fails with `CoreError::Invalid("stale merge…")` if the record
-    /// changed locally since it was read (its version vector is not covered by `record`'s);
-    /// the caller should merge again. Storing an identical record is a no-op (no change-log
-    /// entry), so records do not bounce between peers.
-    fn put_merged(&self, record: SyncRecord, conflicts: Vec<ConflictCopy>) -> Result<()> {
-        let local = self.device;
-        self.write(|ctx| match record {
-            SyncRecord::Favorite(rec) => {
-                let old = rows::load_favorite(&ctx.tx, &rec.id)?;
-                if let Some(o) = &old {
-                    if !rec.vv.dominates(&o.vv) {
-                        return Err(CoreError::Invalid("stale merge: record changed locally; merge again".into()));
-                    }
-                    if *o == rec && load_conflicts(&ctx.tx, &rec.id)? == conflicts {
-                        return Ok(());
-                    }
-                }
-                ctx.observe(rows::favorite_updated(&rec));
-                ctx.store_favorite(&rec, Some(conflicts), old.as_ref(), rows::favorite_updated(&rec))?;
-                if old.is_none() && rec.origin_device != local && rec.is_live() {
-                    ctx.event(CoreEvent::ItemArrived {
-                        id: rec.id,
-                        title: rec.title.value.clone(),
-                        from: rec.origin_device,
-                    });
-                }
-                Ok(())
+    /// Merge into one record under the writer lock (one immediate transaction), so a local
+    /// edit can never land between reading the record and storing the merge. Storing a record
+    /// identical to the stored one (and its conflicts) is a no-op without a change-log entry,
+    /// so records do not bounce between peers. `ItemArrived` is left to the sync engine.
+    fn merge_put(&self, kind: RecordKind, id: &RecordId, merge: &mut MergeFn<'_>) -> Result<bool> {
+        self.write(|ctx| {
+            let local = match kind {
+                RecordKind::Favorite => rows::load_favorite(&ctx.tx, id)?.map(SyncRecord::Favorite),
+                RecordKind::Collection => rows::load_collection(&ctx.tx, id)?.map(SyncRecord::Collection),
+            };
+            let stored = match kind {
+                RecordKind::Favorite => load_conflicts(&ctx.tx, id)?,
+                RecordKind::Collection => Vec::new(),
+            };
+            let collected = local.is_none()
+                && ctx
+                    .tx
+                    .query_row("SELECT 1 FROM collected WHERE id = ?1", [&id.0[..]], |_| Ok(()))
+                    .optional()
+                    .db()?
+                    .is_some();
+            let base = MergeBase { local: local.as_ref(), conflicts: &stored, collected };
+            let Some((record, conflicts)) = merge(&base)? else { return Ok(false) };
+            if record.id() != *id || record.kind() != kind {
+                return Err(CoreError::Invalid("merge returned another record".into()));
             }
-            SyncRecord::Collection(rec) => {
-                let old = rows::load_collection(&ctx.tx, &rec.id)?;
-                if let Some(o) = &old {
-                    if !rec.vv.dominates(&o.vv) {
-                        return Err(CoreError::Invalid("stale merge: record changed locally; merge again".into()));
-                    }
-                    if *o == rec {
-                        return Ok(());
-                    }
-                }
-                let h = rows::collection_updated(&rec);
-                ctx.observe(h);
-                ctx.store_collection(&rec, h)?;
-                Ok(())
+            if local.as_ref() == Some(&record) && stored == conflicts {
+                return Ok(false);
             }
+            match record {
+                SyncRecord::Favorite(rec) => {
+                    let old = match local {
+                        Some(SyncRecord::Favorite(f)) => Some(f),
+                        _ => None,
+                    };
+                    let h = rows::favorite_updated(&rec);
+                    ctx.observe(h);
+                    ctx.store_favorite(&rec, Some(conflicts), old.as_ref(), h)?;
+                }
+                SyncRecord::Collection(rec) => {
+                    let h = rows::collection_updated(&rec);
+                    ctx.observe(h);
+                    ctx.store_collection(&rec, h)?;
+                }
+            }
+            Ok(true)
+        })
+    }
+
+    fn was_collected(&self, id: &RecordId) -> Result<bool> {
+        self.read(|c| {
+            c.query_row(
+                "SELECT 1 FROM collected WHERE id = ?1 AND NOT EXISTS(SELECT 1 FROM favorite WHERE id = ?1)",
+                [&id.0[..]],
+                |_| Ok(()),
+            )
+            .optional()
+            .db()
+            .map(|o| o.is_some())
         })
     }
 
