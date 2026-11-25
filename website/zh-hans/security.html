@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="zh-Hans" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>隐私与安全 — FaveShare</title>
+<meta name="description" content="FaveShare 如何保护你保存的内容：历史记录从不离开设备，收藏只在你自己的设备之间通过端到端加密的局域网连接同步。不用账号，不经云端，没有数据分析。">
+<meta property="og:title" content="隐私与安全 — FaveShare">
+<meta property="og:description" content="你的收藏从不经过服务器。在你自己的网络里设备直连同步，端到端加密。">
+<meta property="og:image" content="../assets/img/mac-favorites.png">
+<meta name="theme-color" content="#5B43E8">
+<link rel="icon" type="image/png" href="../assets/img/favicon.png">
+<link rel="apple-touch-icon" href="../assets/img/app-icon.png">
+<link rel="alternate" hreflang="en" href="../security.html">
+<link rel="alternate" hreflang="zh-Hans" href="security.html">
+<link rel="alternate" hreflang="zh-Hant" href="../zh-hant/security.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/styles.css">
+<style>
+  .page-hero { overflow-x: clip; }
+  .boundary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .boundary .card { padding: 28px; }
+  .boundary .card h3 { display: flex; align-items: center; gap: 12px; }
+  .boundary ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 10px; }
+  .boundary li { display: flex; gap: 10px; align-items: flex-start; font-size: 16px; }
+  .boundary li .ic { width: 18px; height: 18px; margin-top: 3px; }
+  .boundary .syncs { border-top: 4px solid var(--mint); }
+  .boundary .syncs li .ic { color: var(--mint); }
+  .boundary .stays { border-top: 4px solid var(--sky); }
+  .boundary .stays li .ic { color: var(--sky); }
+  .steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; counter-reset: s; }
+  .steps li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 14px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 18px 20px; }
+  .steps li::before { counter-increment: s; content: counter(s); width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); font-family: var(--display); font-weight: 800; }
+  .steps b { display: block; font-size: 17px; margin-bottom: 4px; }
+  .steps p { color: var(--muted); font-size: 15.5px; }
+  .tech { font-family: var(--mono); font-size: 13px; color: var(--primary); background: color-mix(in srgb, var(--primary) 9%, var(--surface)); padding: 2px 7px; border-radius: 7px; white-space: nowrap; }
+  .arch-arrow { text-align: center; color: var(--muted); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; }
+  .arch-arrow::before, .arch-arrow::after { content: ""; flex: 0 0 40px; border-top: 2px dashed var(--line); }
+  .decisions .card h3 { font-size: 19px; }
+  .verify-list { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 6px; font-size: 15.5px; }
+  @media (max-width: 760px) { .boundary { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="index.html" aria-label="FaveShare 首页">
+      <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>
+      FaveShare
+    </a>
+    <nav class="nav" id="nav" aria-label="主导航">
+      <a href="features.html">功能</a>
+      <a href="mac.html">Mac</a>
+      <a href="iphone.html">iPhone</a>
+      <a href="security.html" aria-current="page">隐私与安全</a>
+      <a href="support.html">支持</a>
+    </nav>
+    <div class="head-tools">
+      <details class="lang-menu">
+        <summary class="icon-btn lang-btn" aria-label="语言：简体中文"><svg class="ic sm" aria-hidden="true"><use href="#i-globe"/></svg><span>简</span></summary>
+        <div class="lang-pop"><a href="../security.html" lang="en">English</a><a href="security.html" lang="zh-Hans" aria-current="true">简体中文</a><a href="../zh-hant/security.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div>
+      </details>
+      <button class="icon-btn theme-btn" type="button" aria-label="切换浅色或深色主题"><svg class="ic sm sun-i" aria-hidden="true"><use href="#i-sun"/></svg><svg class="ic sm moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      <a class="btn pri sm" href="download.html">下载</a>
+      <button class="icon-btn menu-btn" type="button" aria-label="菜单" aria-controls="nav" aria-expanded="false"><svg class="ic sm" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="page-hero">
+  <div class="blob a"></div>
+  <div class="wrap">
+    <span class="eyebrow">隐私与安全</span>
+    <h1>你的收藏，从不经过服务器。</h1>
+    <p class="lede">不用账号，不经云端。设备直连，全程加密。</p>
+    <div class="sec-art" style="max-width:520px;margin-top:28px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="同一 Wi-Fi 下的 Mac 和 iPhone，通过加密连接来回传递内容。"><defs><marker id="ah-sec" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><path d="M152.6 38.1 A9.5 9.5 0 0 1 167.4 38.1" class="wifi" style="animation-delay:0.0s"/>
+<path d="M145.2 32.2 A19.0 19.0 0 0 1 174.8 32.2" class="wifi" style="animation-delay:0.25s"/>
+<path d="M137.8 26.3 A28.5 28.5 0 0 1 182.2 26.3" class="wifi" style="animation-delay:0.5s"/>
+<circle cx="160" cy="44" r="3.2" class="pr"/>
+<rect x="20" y="78" width="124" height="77" rx="6" class="sf ln"/>
+<rect x="26" y="84" width="30" height="65" rx="6" class="s2"/>
+<rect x="32" y="94" width="17" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="32" y="106" width="17" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="32" y="118" width="17" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="54" y="86" width="82" height="12" rx="6" class="hl"/>
+<rect x="57" y="90" width="6" height="6" rx="2" style="fill:var(--sky)" opacity=".85"/>
+<rect x="69" y="91" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="98" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="57" y="104" width="6" height="6" rx="2" style="fill:var(--coral)" opacity=".85"/>
+<rect x="69" y="105" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="112" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="57" y="118" width="6" height="6" rx="2" style="fill:var(--tang)" opacity=".85"/>
+<rect x="69" y="120" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="126" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="57" y="133" width="6" height="6" rx="2" style="fill:var(--mint)" opacity=".85"/>
+<rect x="69" y="134" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="141" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<path d="M11 155 h141 l-4 4 h-134 z" class="lnf"/>
+<rect x="236" y="54" width="66" height="128" rx="13" class="bz"/>
+<rect x="239" y="57" width="59" height="121" rx="10" class="bgf"/>
+<rect x="259" y="61" width="20" height="5" rx="2" class="bz"/>
+<rect x="245" y="74" width="28" height="5" rx="2" class="ink"/>
+<rect x="244" y="84" width="50" height="18" rx="5" class="hl"/>
+<rect x="247" y="88" width="11" height="11" rx="3" style="fill:var(--coral)" opacity=".85"/>
+<rect x="261" y="90" width="22" height="3" rx="1" class="ink" opacity=".7"/>
+<rect x="261" y="94" width="16" height="2" rx="1" class="mu" opacity=".45"/>
+<rect x="244" y="105" width="50" height="18" rx="5" class="sf"/>
+<rect x="247" y="109" width="11" height="11" rx="3" style="fill:var(--sky)" opacity=".85"/>
+<rect x="261" y="111" width="22" height="3" rx="1" class="ink" opacity=".7"/>
+<rect x="261" y="115" width="16" height="2" rx="1" class="mu" opacity=".45"/>
+<rect x="244" y="127" width="50" height="18" rx="5" class="sf"/>
+<rect x="247" y="130" width="11" height="11" rx="3" style="fill:var(--tang)" opacity=".85"/>
+<rect x="261" y="132" width="22" height="3" rx="1" class="ink" opacity=".7"/>
+<rect x="261" y="136" width="16" height="2" rx="1" class="mu" opacity=".45"/>
+<path d="M150 126 L232 126" class="wire"/>
+<circle cx="191" cy="126" r="11" class="sf" style="stroke:var(--primary);stroke-width:2"/><rect x="186.8" y="125.5" width="8.4" height="6.1" rx="1.3" class="pr"/><path d="M188.4 125.5 v-2.0 a2.6 2.6 0 0 1 5.3 0 v2.0" fill="none" style="stroke:var(--primary);stroke-width:1.5"/>
+<g opacity="0"><rect x="-9" y="-7" width="18" height="14" rx="4" class="su"/><animateMotion path="M150,110 L232,110" dur="2.4s" begin="0s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="2.4s" begin="0s" repeatCount="indefinite"/></g>
+<g opacity="0"><rect x="-9" y="-7" width="18" height="14" rx="4" class="sky"/><animateMotion path="M232,142 L150,142" dur="2.4s" begin="1.2s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="2.4s" begin="1.2s" repeatCount="indefinite"/></g></svg></div>
+    <div class="hero-meta">
+      <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>无需注册，没有服务器</span>
+      <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>完全不联网也能用</span>
+      <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>没有远程数据分析</span>
+      <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>密钥只存在你的钥匙串里</span>
+    </div>
+  </div>
+</section>
+
+<!-- Data boundary -->
+<section class="section tight">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">数据边界</span>
+      <h2>什么会同步，什么永远不会。</h2>
+      <p class="lede">整个产品只守一条规则：历史记录留在本机，只有收藏及其必需的数据才会在你的设备之间传输。</p>
+    </div>
+    <div class="boundary">
+      <div class="card syncs reveal">
+        <h3><span class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span>会同步到你的同步组</h3>
+        <ul>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>收藏：文字、链接、代码、图片、视频和文件，完整保存</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>标题、收藏夹、标签、备注和收藏的置顶</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>缩略图，让手机在下载前就能显示文件</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>最近删除，让删除或恢复在每台设备上生效</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>经过签名的同步组成员列表</li>
+        </ul>
+      </div>
+      <div class="card stays reveal">
+        <h3><span class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span>永远不离开本机</h3>
+        <ul>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>剪贴板历史记录，包括历史记录的置顶</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>历史记录的图片缓存，以及复制了但没加星标的内容</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>设备私钥</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>设置、快捷键和窗口布局</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>你 Mac 上的文件路径</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout sp-top reveal" style="--c:var(--primary)">
+      <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
+      <p><b>历史记录是从结构上隔离的，而不是靠过滤。</b>它存放在独立的数据库文件里，同步引擎根本无法访问它。发布前的测试会检查经过网络的每一条消息，确认其中从未出现任何历史记录。</p>
+    </div>
+    <div class="callout sp-top-s reveal" style="--c:var(--tang)">
+      <svg class="ic" aria-hidden="true"><use href="#i-devices"/></svg>
+      <p><b>同步组里的每台设备都能看到所有收藏。</b>这个版本只有一个个人同步组，所有收藏都会同步到组里的每台设备。只添加你自己的设备。</p>
+    </div>
+  </div>
+</section>
+
+<!-- Joining -->
+<section class="section alt">
+  <div class="wrap">
+    <div class="split">
+      <div class="reveal">
+        <span class="eyebrow">加入同步组</span>
+        <h2>一个密码，从不在网络上传输。</h2>
+        <p class="lede">第一台设备创建你的个人同步组，你只需设置一次组密码。要添加新设备，只要在它能连到组内任意一台设备时输入这个密码。</p>
+        <ul class="checks">
+          <li><span><b>无从窃听。</b>密码通过口令认证密钥交换（<span class="tech">SPAKE2</span>，并用 <span class="tech">Argon2id</span> 加强）来验证。即使有人录下你的 Wi-Fi 流量，也得不到密码，也得不到任何可用于离线猜测的信息。</span></li>
+          <li><span><b>想猜也很慢。</b>连续输错 5 次后，设备会停止响应 5 分钟，之后是 10 分钟、20 分钟，依此类推，最长一天。每小时总共最多允许 20 次错误尝试。</span></li>
+          <li><span><b>默认就够强。</b>FaveShare 要求密码至少 8 个字符，拒绝常见密码，并显示强度指示和建议密码。</span></li>
+          <li><span><b>忘了密码？</b>组内任意一台设备都能设置新密码，现有成员不受影响。</span></li>
+        </ul>
+      </div>
+      <ol class="steps reveal">
+        <li><div><b>找到组内设备</b><p>新设备通过 Bonjour 找到你的 Mac，或由你输入它的地址。两边屏幕会显示同一个短代码，确认你选对了设备。</p></div></li>
+        <li><div><b>验证密码</b><p>双方进行密钥交换。只有两边用的是同一个密码才会成功，而且双方会互相确认。</p></div></li>
+        <li><div><b>交换设备密钥</b><p>在这条已确认的通道里，新设备收到同步组设置和成员列表，并带着自己的公钥加入列表。</p></div></li>
+        <li><div><b>之后只认密钥，不用密码</b><p>以后的每次连接都用设备密钥认证，同步时不会再用到密码。</p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- After joining -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">之后的每一次连接</span>
+      <h2>双向认证，端到端加密。</h2>
+      <p class="lede">组内设备之间直接通信。中间没有任何服务器，也就没有需要信任的中间方。</p>
+    </div>
+    <div class="grid c3">
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></div><h3>设备密钥</h3><p>每台设备首次启动时生成自己的签名密钥和加密密钥，只保存在本机的钥匙串中，从不同步到 iCloud。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></div><h3>加密会话</h3><p>同步在 <span class="tech">Noise XX</span> 会话中进行（X25519、ChaCha20-Poly1305、BLAKE2s）。双方都要证明自己的身份，其他同步组的设备无法完成握手。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></div><h3>只走局域网</h3><p>同步通过你的 Wi-Fi 或以太网进行，不联网也能用。iPhone 只在 Wi-Fi 下同步，从不使用移动数据。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></div><h3>低调的发现</h3><p>Bonjour 广播只包含连接所需的信息：设备名称和类型、一个短配对码，以及每天更换的组标识。绝不包含收藏，也绝不包含历史记录。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-cloudoff"/></svg></div><h3>没有账号，没有数据分析</h3><p>FaveShare 没有可供登录的服务器，也不会向我们回传任何信息。日志里从不记录你复制或保存的内容文字。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></div><h3>收到即检查</h3><p>每台设备都会检查收到内容的类型、大小和路径，任何成员都无法把文件写到 FaveShare 自己的文件夹之外。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Membership -->
+<section class="section alt">
+  <div class="wrap">
+    <div class="split rev">
+      <div class="reveal">
+        <span class="eyebrow">谁在同步组里</span>
+        <h2>签名的成员列表，移除就是移除。</h2>
+        <p class="lede">成员关系是一份由每个成员签名并共享的列表。任何成员接纳的设备，所有成员都信任；任何成员移除的设备，在所有设备上都被移除。</p>
+        <ul class="checks">
+          <li><span><b>全组移除。</b>在任意成员上移除一台设备。在线的成员立即生效，离线的成员在重新连上组内任意设备时生效。</span></li>
+          <li><span><b>接着修改密码。</b>移除设备后，FaveShare 会提示你修改组密码，因为持有那台设备的人可能知道它。被移除的设备无法用新密码重新加入。</span></li>
+          <li><span><b>被移除的设备回不来。</b>同步组得知移除之后，被移除设备再发来的修改都会被拒绝，即使它试图伪造更早的时间。</span></li>
+        </ul>
+      </div>
+      <div class="reveal">
+        <div class="callout" style="--c:var(--tang)">
+          <svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>
+          <div>
+            <p><b>移除做不到的事。</b>没有远程擦除。被移除的设备会停止同步，但会保留它已经收到的收藏。如果设备丢失或被盗，请移除它并修改密码，同时把上面的内容视为已泄露。</p>
+          </div>
+        </div>
+        <figure class="sp-top">
+          <div class="phone-frame sm" style="margin:0 auto"><img src="../assets/img/iphone-devices.png" width="644" height="1400" alt="iPhone 上的“设备”标签页：已连接 Wi-Fi，同步组里有这台 iPhone 和一台 MacBook，还有“添加设备”。" loading="lazy"></div>
+          <figcaption>iPhone 上的“设备”：谁在你的同步组里、是否在附近，以及“添加设备”。</figcaption>
+        </figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Integrity -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">不丢失，不损坏</span>
+      <h2>同步，永远不会悄悄弄坏你的资料库。</h2>
+    </div>
+    <div class="grid c2">
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></div><h3>每个文件都经过校验</h3><p>文件按 SHA-256 指纹存储，相同的文件只保存一份。传输分块进行，中断后从断点继续，只有指纹匹配后文件才算保存完成。磁盘空间不足时传输会暂停，绝不会留下损坏的收藏。</p></div>
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-split"/></svg></div><h3>两个版本都保留</h3><p>每条收藏都带有一个以混合逻辑时钟标记的版本向量，FaveShare 不依赖设备时钟，就能分清哪次修改在后、哪些是同时发生的。如果两台设备在断开时修改了同一条笔记，你会看到“两台设备上都有修改”，由你来选——不会有任何内容被悄悄覆盖。</p></div>
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></div><h3>删了就是删了</h3><p>删除的收藏会在每台设备的“最近删除”里保留 30 天。永久删除会留下持久的标记，离线几周的设备也无法让它们复活。离开 90 天以上的设备，在发送任何修改之前会先完整对账。</p></div>
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></div><h3>新旧版本可以共存</h3><p>设备连接时会协商协议版本，并保留自己看不懂的字段。如果两台设备没有共同支持的版本，与那台设备的同步会暂停并提示你更新 FaveShare——数据绝不会被丢弃或改写。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Architecture -->
+<section class="section alt" id="architecture">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">技术架构</span>
+      <h2>原生 App，共用一个经过测试的核心。</h2>
+      <p class="lede">Mac 和 iPhone App 都是原生 SwiftUI。所有必须在每台设备上表现一致的部分——存储、搜索、同步和加密——都在一个两款 App 共用的 Rust 库里。</p>
+    </div>
+    <div class="arch reveal">
+      <div class="arch-layer">
+        <b>App<small>Swift · SwiftUI · AppKit</small></b>
+        <div class="mods"><span>Mac：资料库窗口、历史记录、快速面板、菜单栏</span><span>iPhone：标签页、详情、新手引导</span><span>分享扩展</span></div>
+      </div>
+      <div class="arch-layer">
+        <b>平台服务<small>Swift</small></b>
+        <div class="mods"><span>剪贴板监听</span><span>Bonjour 发现</span><span>钥匙串</span><span>网络监测</span><span>缩略图</span><span>文件书签</span><span>后台任务</span></div>
+      </div>
+      <p class="arch-arrow">自动生成的 Swift 绑定（UniFFI）</p>
+      <div class="arch-layer core">
+        <b>FaveShare 核心<small>Rust · 两端同一套代码</small></b>
+        <div class="mods">
+          <span><code>lp-model</code> 记录、时钟、版本向量</span>
+          <span><code>lp-store</code> SQLite、文件、搜索</span>
+          <span><code>lp-crypto</code> 密钥、加入、会话、成员</span>
+          <span><code>lp-sync</code> 合并、冲突、传输</span>
+          <span><code>lp-net</code> TCP 传输</span>
+          <span><code>lp-node</code> 运行中的核心</span>
+          <span><code>lp-ffi</code> 面向 App 的接口</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid c3 decisions sp-top">
+      <div class="card mini reveal"><h3>同步引擎只写一次</h3><p>同步引擎是最难做对的部分。用 Rust 只写一次，意味着 Mac、iPhone，以及未来的 Windows 和 Android App，运行的都是完全相同的逻辑。</p></div>
+      <div class="card mini reveal"><h3>两个数据库</h3><p>收藏资料库和历史记录是两个独立的文件。同步引擎只能打开资料库，所以历史记录不可能混进同步。</p></div>
+      <div class="card mini reveal"><h3>基于状态的同步</h3><p>设备之间交换的是已变更记录的当前状态，而不是操作日志。所以同一修改收到两次也无妨，任何设备都能转交其他设备的修改。</p></div>
+      <div class="card mini reveal"><h3>按内容寻址的文件</h3><p>文件以 SHA-256 为名只存一份。这带来了去重、完整性校验和断点续传，也让手机可以只保存收藏的信息而不保存文件本身。</p></div>
+      <div class="card mini reveal"><h3>iPhone 以前台为主</h3><p>iOS 不允许手机一直运行网络服务。iPhone 在 FaveShare 打开时同步，并清楚地告诉你哪些内容在手机上、哪些不在。</p></div>
+      <div class="card mini reveal"><h3>没有主设备</h3><p>任意两个成员都能同步。Mac 与 iPhone 同步之后，iPhone 可以把这些修改再转给另一台 Mac——即使第一台已经关机。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- Testing -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">先经过测试，再交给你</span>
+      <h2>发布前测试，用数字说话。</h2>
+    </div>
+    <div class="stats">
+      <div class="stat reveal"><b>1,089,233</b><span>次随机步骤，在确定性多设备同步模拟器中运行——没有分歧，没有丢失任何记录</span></div>
+      <div class="stat reveal"><b>45</b><span>个产品需求验收场景，从传输中断到设备移除</span></div>
+      <div class="stat reveal"><b>9 / 9</b><span>个 Mac + iPhone 完整场景步骤全部通过：加入、同步、文件、删除与恢复、冲突、移除</span></div>
+      <div class="stat reveal"><b>0</b><span>条历史记录出现在同步流量中——逐条检查所有消息的结果</span></div>
+    </div>
+
+    <div class="callout sp-top reveal" style="--c:var(--tang)">
+      <svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>
+      <div>
+        <p><b>发布前我们仍在验证的事项。</b>与其让你自己发现，不如我们先说清楚：</p>
+        <ul class="verify-list">
+          <li>针对加入协议、加密会话和成员列表的<b>外部安全审查</b>尚未进行。这是发布的必要条件。</li>
+          <li>跨设备场景已用真实的 Mac App 和运行在 iPhone 模拟器中的真实 iPhone App 跑通。在真实 iPhone 和真实 Wi-Fi 上的测试还在后面。</li>
+          <li>在参考硬件上满规模（100,000 条收藏、200 GB）的性能尚未测量。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="cta reveal">
+    <div>
+      <h2>隐私是设计出来的，不是设置出来的。</h2>
+      <p>不用注册账号，也没有什么需要手动关闭。用一个密码建好同步组，收藏只留在你自己的设备上。</p>
+      <div class="btn-row sp-top">
+        <a class="btn sun" href="download.html">获取 FaveShare</a>
+        <a class="btn ghost" href="privacy.html">阅读隐私政策</a>
+      </div>
+    </div>
+    <img class="cta-icon" src="../assets/img/app-icon.png" width="256" height="256" alt="">
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>FaveShare</a>
+        <p>把反复发送的内容保存一次，在 Mac 或 iPhone 上两下就能分享。不用账号，不经云端。</p>
+      </div>
+      <div><h4>产品</h4><ul><li><a href="features.html">功能</a></li><li><a href="mac.html">Mac</a></li><li><a href="iphone.html">iPhone</a></li><li><a href="download.html">下载</a></li></ul></div>
+      <div><h4>信任</h4><ul><li><a href="security.html">隐私与安全</a></li><li><a href="security.html#architecture">技术架构</a></li><li><a href="privacy.html">隐私政策</a></li></ul></div>
+      <div><h4>帮助</h4><ul><li><a href="support.html">支持与常见问题</a></li><li><a href="support.html#troubleshooting">同步故障排查</a></li><li><a href="download.html#requirements">系统要求</a></li></ul></div>
+    </div>
+    <div class="foot-base"><span>© 2026 FaveShare</span><span class="foot-langs"><a href="../security.html" lang="en">English</a> · <a href="security.html" lang="zh-Hans" aria-current="true">简体中文</a> · <a href="../zh-hant/security.html" lang="zh-Hant">繁體中文</a></span><span>你的收藏只留在你的设备上。</span></div>
+  </div>
+</footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

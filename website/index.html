@@ -3,14 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>LocalPocket — Clipboard history and favorites that sync over your own Wi-Fi</title>
-<meta name="description" content="LocalPocket keeps what you copy and what you want to keep. Clipboard history on your Mac, durable favorites on Mac and iPhone, synced device to device over your own Wi-Fi. No account, no cloud.">
-<meta property="og:title" content="LocalPocket — your pocket for everything you copy">
-<meta property="og:description" content="Clipboard history and favorites for Mac and iPhone, synced over your own Wi-Fi. No account. No cloud.">
+<title>FaveShare — Save it once. Share it from your Mac or iPhone.</title>
+<meta name="description" content="Save the photos, videos, captions, replies and details you send or type again and again. Share them to WeChat, WhatsApp, Telegram, Mail or any social app in two taps, or paste them into forms in seconds — from your Mac or iPhone. No account, no cloud.">
+<meta property="og:title" content="FaveShare — save it once, share it from any device">
+<meta property="og:description" content="The things you send again and again, two taps from any chat on your Mac and iPhone. Synced over your own Wi-Fi. No account. No cloud.">
 <meta property="og:image" content="assets/img/mac-favorites.png">
 <meta name="theme-color" content="#5B43E8">
 <link rel="icon" type="image/png" href="assets/img/favicon.png">
 <link rel="apple-touch-icon" href="assets/img/app-icon.png">
+<link rel="alternate" hreflang="en" href="index.html">
+<link rel="alternate" hreflang="zh-Hans" href="zh-hans/index.html">
+<link rel="alternate" hreflang="zh-Hant" href="zh-hant/index.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
@@ -21,9 +24,9 @@
 
 <header class="site-head">
   <div class="wrap head-row">
-    <a class="brand" href="index.html" aria-label="LocalPocket home">
+    <a class="brand" href="index.html" aria-label="FaveShare home">
       <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>
-      LocalPocket
+      FaveShare
     </a>
     <nav class="nav" id="nav" aria-label="Main">
       <a href="features.html">Features</a>
@@ -33,6 +36,10 @@
       <a href="support.html">Support</a>
     </nav>
     <div class="head-tools">
+      <details class="lang-menu">
+        <summary class="icon-btn lang-btn" aria-label="Language: English"><svg class="ic sm" aria-hidden="true"><use href="#i-globe"/></svg><span>EN</span></summary>
+        <div class="lang-pop"><a href="index.html" lang="en" aria-current="true">English</a><a href="zh-hans/index.html" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><a href="zh-hant/index.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div>
+      </details>
       <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme"><svg class="ic sm sun-i" aria-hidden="true"><use href="#i-sun"/></svg><svg class="ic sm moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
       <a class="btn pri sm" href="download.html">Download</a>
       <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-controls="nav" aria-expanded="false"><svg class="ic sm" aria-hidden="true"><use href="#i-menu"/></svg></button>
@@ -45,29 +52,320 @@
 <section class="hero">
   <div class="blob a"></div><div class="blob b"></div>
   <div class="wrap">
-    <div class="hero-copy">
+    <div class="hero-copy center" style="margin:0 auto">
       <span class="pill" style="--c:var(--sun)">For Mac and iPhone</span>
-      <h1 style="margin-top:18px">Everything you copy. <span class="hl">Kept</span> where you can find it.</h1>
-      <p class="lede">LocalPocket remembers what you copy on your Mac, keeps the things you star for good, and puts your favorites on your iPhone too — straight over your own Wi-Fi. No account. No cloud. Nobody in the middle.</p>
-      <div class="btn-row">
-        <a class="btn pri" href="download.html"><svg class="ic sm" aria-hidden="true"><use href="#i-apple"/></svg>Get LocalPocket</a>
-        <a class="btn ghost" href="#demo">Try it right here <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      </div>
-      <div class="hero-meta">
-        <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>No sign-up</span>
-        <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works without internet</span>
-        <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>End-to-end encrypted sync</span>
-        <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>English · 简体中文 · 繁體中文</span>
+      <h1 style="margin-top:18px">Save it once. <span class="hl">Share</span> it anywhere.</h1>
+      <p class="lede">Photos, videos, replies and details — into any chat or form in two taps. Synced over your own Wi-Fi. No cloud.</p>
+      <div class="btn-row" style="justify-content:center">
+        <a class="btn pri" href="download.html"><svg class="ic sm" aria-hidden="true"><use href="#i-apple"/></svg>Get FaveShare</a>
+        <a class="btn ghost" href="#demo">Try it <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a>
       </div>
     </div>
+    <div class="hero-art">
+      <svg class="ill" viewBox="0 0 1100 500" role="img" aria-label="A Mac and an iPhone on the same Wi-Fi exchanging favorites over an encrypted link, and the iPhone sharing a photo, a video, a text and a file to WeChat, WhatsApp, Telegram and Mail."><defs><marker id="ah-hero" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="12" y="34" width="676" height="452" rx="34" class="s2 zone"/>
+<rect x="34" y="54" width="150" height="34" rx="17" class="sf ln"/>
+<path d="M53.7 75.6 A5.5 5.5 0 0 1 62.3 75.6" class="wifi" style="animation-delay:0.0s"/>
+<path d="M49.4 72.2 A11.0 11.0 0 0 1 66.6 72.2" class="wifi" style="animation-delay:0.25s"/>
+<path d="M45.1 68.8 A16.5 16.5 0 0 1 70.9 68.8" class="wifi" style="animation-delay:0.5s"/>
+<circle cx="58" cy="79" r="1.9" class="pr"/>
+<text x="76" y="76" class="t-chip" data-i18n>Same Wi-Fi</text>
+<path d="M340.2 110.2 A12.5 12.5 0 0 1 359.8 110.2" class="wifi" style="animation-delay:0.0s"/>
+<path d="M330.5 102.5 A25.0 25.0 0 0 1 369.5 102.5" class="wifi" style="animation-delay:0.25s"/>
+<path d="M320.8 94.8 A37.5 37.5 0 0 1 379.2 94.8" class="wifi" style="animation-delay:0.5s"/>
+<circle cx="350" cy="118" r="4.2" class="pr"/>
+<rect x="58" y="176" width="320" height="198" rx="16" class="sf ln"/>
+<rect x="64" y="182" width="77" height="186" rx="6" class="s2"/>
+<rect x="70" y="192" width="45" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="70" y="204" width="45" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="70" y="216" width="45" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="154" y="188" width="28" height="28" rx="8" style="fill:var(--sky)" opacity=".85"/>
+<rect x="188" y="189" width="112" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="188" y="196" width="76" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="151" y="220" width="219" height="34" rx="6" class="hl"/>
+<rect x="154" y="224" width="28" height="28" rx="8" style="fill:var(--coral)" opacity=".85"/>
+<rect x="188" y="225" width="112" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="188" y="232" width="76" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="154" y="259" width="28" height="28" rx="8" style="fill:var(--tang)" opacity=".85"/>
+<rect x="188" y="260" width="112" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="188" y="267" width="76" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="154" y="295" width="28" height="28" rx="8" style="fill:var(--mint)" opacity=".85"/>
+<rect x="188" y="296" width="112" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="188" y="303" width="76" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="154" y="330" width="28" height="28" rx="8" style="fill:var(--grape)" opacity=".85"/>
+<rect x="188" y="331" width="112" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="188" y="338" width="76" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<path d="M36 374 h365 l-10 11 h-346 z" class="lnf"/>
+<rect x="512" y="148" width="140" height="292" rx="27" class="bz"/>
+<rect x="519" y="155" width="126" height="278" rx="21" class="bgf"/>
+<rect x="561" y="162" width="42" height="10" rx="5" class="bz"/>
+<rect x="532" y="190" width="59" height="10" rx="5" class="ink"/>
+<rect x="529" y="212" width="106" height="38" rx="10" class="hl"/>
+<rect x="536" y="220" width="23" height="23" rx="7" style="fill:var(--coral)" opacity=".85"/>
+<rect x="565" y="224" width="48" height="6" rx="3" class="ink" opacity=".7"/>
+<rect x="565" y="233" width="34" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="529" y="257" width="106" height="38" rx="10" class="sf"/>
+<rect x="536" y="265" width="23" height="23" rx="7" style="fill:var(--sky)" opacity=".85"/>
+<rect x="565" y="269" width="48" height="6" rx="3" class="ink" opacity=".7"/>
+<rect x="565" y="278" width="34" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="529" y="302" width="106" height="38" rx="10" class="sf"/>
+<rect x="536" y="310" width="23" height="23" rx="7" style="fill:var(--tang)" opacity=".85"/>
+<rect x="565" y="313" width="48" height="6" rx="3" class="ink" opacity=".7"/>
+<rect x="565" y="323" width="34" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="529" y="347" width="106" height="38" rx="10" class="sf"/>
+<rect x="536" y="354" width="23" height="23" rx="7" style="fill:var(--primary)" opacity=".85"/>
+<rect x="565" y="358" width="48" height="6" rx="3" class="ink" opacity=".7"/>
+<rect x="565" y="368" width="34" height="4" rx="2" class="mu" opacity=".45"/>
+<path d="M392 300 L508 300" class="wire"/>
+<circle cx="450" cy="300" r="15" class="sf" style="stroke:var(--primary);stroke-width:2"/><rect x="444.3" y="299.2" width="11.4" height="8.2" rx="1.8" class="pr"/><path d="M446.4 299.2 v-2.7 a3.6 3.6 0 0 1 7.2 0 v2.7" fill="none" style="stroke:var(--primary);stroke-width:2.1"/>
+<g opacity="0"><circle cx="352" cy="236" r="17" class="su" opacity=".35"/><path d="M0 -11 L3.2 -3.6 L11 -3.4 L5 1.8 L7 9.6 L0 5.2 L-7 9.6 L-5 1.8 L-11 -3.4 L-3.2 -3.6 Z" transform="translate(352 236)" class="su"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.00;0.03;0.16;0.20;1" dur="6s" repeatCount="indefinite"/></g>
+<g opacity="0"><rect x="-15" y="-11" width="30" height="22" rx="5" style="fill:var(--coral)"/><circle cx="-6.0" cy="-3.7" r="2.4" fill="#fff" opacity=".85"/><path d="M-12.6 7.9 L-3.0 0.0 L3.0 4.4 L7.5 1.3 L12.6 7.9 Z" fill="#fff" opacity=".8"/><animateMotion path="M392,278 L508,278" dur="6s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.15;0.37;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.14;0.16;0.36;0.38;1" dur="6s" repeatCount="indefinite"/></g>
+<g opacity="0"><rect x="519" y="212" width="126" height="44" rx="12" fill="none" style="stroke:var(--sun);stroke-width:3"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.37;0.40;0.50;0.54;1" dur="6s" repeatCount="indefinite"/></g>
+<path d="M656 296 C 720 296, 730 100, 776 100" class="wire out" style="animation-delay:0.0s" marker-end="url(#ah-hero)"/>
+<g opacity="0"><rect x="-11" y="-8" width="22" height="16" rx="4" style="fill:var(--coral)"/><circle cx="-4.4" cy="-2.7" r="1.8" fill="#fff" opacity=".85"/><path d="M-9.2 5.8 L-2.2 0.0 L2.2 3.2 L5.5 1.0 L9.2 5.8 Z" fill="#fff" opacity=".8"/><animateMotion path="M656,296 C720,296 730,100 776,100" dur="6s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.45;0.61;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.44;0.46;0.60;0.62;1" dur="6s" repeatCount="indefinite"/></g>
+<g class="pop" style="animation-delay:0.3s">
+<rect x="782" y="62" width="300" height="76" rx="20" class="sf ln sh"/>
+<circle cx="816" cy="100" r="18" style="fill:#07C160"/>
+<path d="M807 96 a9 7 0 1 1 5 6.2 l-4 2.6 z" fill="#fff" opacity=".95"/>
+<text x="846" y="95" class="t-app-lg" data-i18n>WeChat</text>
+<rect x="846" y="106" width="96" height="7" rx="3.5" class="mu" opacity=".35"/>
+<rect x="1012" y="76" width="52" height="48" rx="8" style="fill:var(--coral)"/><circle cx="1027.6" cy="91.8" r="5.3" fill="#fff" opacity=".85"/><path d="M1016.2 117.3 L1032.8 100.0 L1043.2 109.6 L1051.0 102.9 L1059.8 117.3 Z" fill="#fff" opacity=".8"/>
+</g>
+<g opacity="0"><rect x="779" y="59" width="306" height="82" rx="23" fill="none" style="stroke:#07C160;stroke-width:3"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.61;0.64;0.95;0.99;1" dur="6s" repeatCount="indefinite"/></g>
+<path d="M656 296 C 720 296, 730 204, 776 204" class="wire out" style="animation-delay:0.2s" marker-end="url(#ah-hero)"/>
+<g opacity="0"><rect x="-11" y="-8" width="22" height="16" rx="4" style="fill:var(--grape)"/><circle cx="0.0" cy="0.0" r="3.5" fill="#fff" opacity=".3"/><path d="M-1.1 -1.8 l2.7 1.8 l-2.7 1.8 z" fill="#fff"/><animateMotion path="M656,296 C720,296 730,204 776,204" dur="6s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.5;0.66;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.49;0.51;0.65;0.67;1" dur="6s" repeatCount="indefinite"/></g>
+<g class="pop" style="animation-delay:0.55s">
+<rect x="782" y="166" width="300" height="76" rx="20" class="sf ln sh"/>
+<circle cx="816" cy="204" r="18" style="fill:#25D366"/>
+<path d="M807 200 a9 7 0 1 1 5 6.2 l-4 2.6 z" fill="#fff" opacity=".95"/>
+<text x="846" y="199" class="t-app-lg" data-i18n>WhatsApp</text>
+<rect x="846" y="210" width="96" height="7" rx="3.5" class="mu" opacity=".35"/>
+<rect x="1012" y="180" width="52" height="48" rx="8" style="fill:var(--grape)"/><circle cx="1038.0" cy="204.0" r="10.6" fill="#fff" opacity=".3"/><path d="M1034.6 198.7 l8.2 5.3 l-8.2 5.3 z" fill="#fff"/>
+</g>
+<g opacity="0"><rect x="779" y="163" width="306" height="82" rx="23" fill="none" style="stroke:#25D366;stroke-width:3"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.66;0.69;0.95;0.99;1" dur="6s" repeatCount="indefinite"/></g>
+<path d="M656 296 C 720 296, 730 308, 776 308" class="wire out" style="animation-delay:0.4s" marker-end="url(#ah-hero)"/>
+<g opacity="0"><rect x="-11" y="-8" width="22" height="16" rx="4" class="sky"/><animateMotion path="M656,296 C720,296 730,308 776,308" dur="6s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.55;0.7100000000000001;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.54;0.56;0.70;0.72;1" dur="6s" repeatCount="indefinite"/></g>
+<g class="pop" style="animation-delay:0.8s">
+<rect x="782" y="270" width="300" height="76" rx="20" class="sf ln sh"/>
+<circle cx="816" cy="308" r="18" style="fill:#2AABEE"/>
+<path d="M807 304 a9 7 0 1 1 5 6.2 l-4 2.6 z" fill="#fff" opacity=".95"/>
+<text x="846" y="303" class="t-app-lg" data-i18n>Telegram</text>
+<rect x="846" y="314" width="96" height="7" rx="3.5" class="mu" opacity=".35"/>
+<rect x="988" y="290" width="76" height="36" rx="12" style="fill:#2AABEE" opacity=".18"/><rect x="998" y="300" width="54" height="5" rx="2.5" class="ink" opacity=".6"/><rect x="998" y="311" width="38" height="5" rx="2.5" class="ink" opacity=".4"/>
+</g>
+<g opacity="0"><rect x="779" y="267" width="306" height="82" rx="23" fill="none" style="stroke:#2AABEE;stroke-width:3"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.71;0.74;0.95;0.99;1" dur="6s" repeatCount="indefinite"/></g>
+<path d="M656 296 C 720 296, 730 412, 776 412" class="wire out" style="animation-delay:0.6000000000000001s" marker-end="url(#ah-hero)"/>
+<g opacity="0"><rect x="-11" y="-8" width="22" height="16" rx="4" class="sky"/><animateMotion path="M656,296 C720,296 730,412 776,412" dur="6s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.6000000000000001;0.7600000000000001;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.59;0.61;0.75;0.77;1" dur="6s" repeatCount="indefinite"/></g>
+<g class="pop" style="animation-delay:1.05s">
+<rect x="782" y="374" width="300" height="76" rx="20" class="sf ln sh"/>
+<circle cx="816" cy="412" r="18" style="fill:var(--sky)"/>
+<rect x="806" y="405" width="20" height="14" rx="3" fill="#fff"/><path d="M806 406 l10 7 l10 -7" fill="none" stroke="var(--sky)" stroke-width="1.8"/>
+<text x="846" y="407" class="t-app-lg" data-i18n>Mail</text>
+<rect x="846" y="418" width="96" height="7" rx="3.5" class="mu" opacity=".35"/>
+<rect x="1016" y="388" width="44" height="48" rx="7" class="s2 ln"/><path d="M1048 388 v12 h12" fill="none" class="ln-s"/><rect x="1024" y="414" width="26" height="5" rx="2" class="tang"/>
+</g>
+<g opacity="0"><rect x="779" y="371" width="306" height="82" rx="23" fill="none" style="stroke:var(--sky);stroke-width:3"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.76;0.79;0.95;0.99;1" dur="6s" repeatCount="indefinite"/></g></svg>
+      <ol class="story" aria-label="How it works">
+        <li><b>1</b>Save once</li>
+        <li><b>2</b>Syncs over your Wi-Fi</li>
+        <li><b>3</b>Share anywhere</li>
+      </ol>
+    </div>
+  </div>
+</section>
 
+<!-- Everyday scenes -->
+<section class="section alt" id="scenes">
+  <div class="wrap">
+    <div class="section-head center">
+      <span class="eyebrow">Every day, it goes like this</span>
+      <h2>One library. Endless shortcuts.</h2>
+    </div>
+    <div class="scenes">
+      <article class="scene reveal">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="A photo from a WhatsApp chat goes into FaveShare and comes out in a WeChat chat."><defs><marker id="ah-s1" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="10" y="22" width="116" height="150" rx="14" class="sf ln"/>
+<path d="M10 36 a14 14 0 0 1 14 -14 h88 a14 14 0 0 1 14 14 v16 h-116 z" style="fill:#25D366" opacity=".16"/>
+<circle cx="25" cy="37" r="7" style="fill:#25D366"/>
+<text x="37" y="41.5" class="t-app" data-i18n>WhatsApp</text>
+<rect x="22" y="60" width="74" height="52" rx="8" style="fill:var(--coral)"/><circle cx="44.2" cy="77.2" r="5.7" fill="#fff" opacity=".85"/><path d="M27.9 104.7 L51.6 86.0 L66.4 96.4 L77.5 89.1 L90.1 104.7 Z" fill="#fff" opacity=".8"/>
+<rect x="22" y="120" width="86" height="14" rx="7" style="fill:#25D366" opacity=".22"/>
+<rect x="22" y="140" width="60" height="14" rx="7" class="s2"/>
+<g transform="rotate(-6 160 96)"><rect x="140.0" y="76.0" width="40" height="40" rx="11" class="pr"/><rect x="143.6" y="79.6" width="32.8" height="32.8" rx="8.0" fill="none" class="dash-on"/><path d="M152.0 88.0 h16.0 v6.8 a8.0 8.0 0 0 1 -16.0 0 z" fill="none" class="on-pr"/><path d="M156.8 93.6 l3.2 3.2 l3.2 -3.2" fill="none" class="on-pr"/></g><circle cx="178.0" cy="114.0" r="6.8" class="su"/>
+<path d="M128 96 L134 96" class="wire" marker-end="url(#ah-s1)"/>
+<path d="M186 96 L192 96" class="wire" marker-end="url(#ah-s1)"/>
+<rect x="194" y="22" width="116" height="150" rx="14" class="sf ln"/>
+<path d="M194 36 a14 14 0 0 1 14 -14 h88 a14 14 0 0 1 14 14 v16 h-116 z" style="fill:#07C160" opacity=".16"/>
+<circle cx="209" cy="37" r="7" style="fill:#07C160"/>
+<text x="221" y="41.5" class="t-app" data-i18n>WeChat</text>
+<rect x="206" y="56" width="70" height="14" rx="7" class="s2"/>
+<g class="blink"><rect x="224" y="78" width="74" height="52" rx="8" style="fill:var(--coral)"/><circle cx="246.2" cy="95.2" r="5.7" fill="#fff" opacity=".85"/><path d="M229.9 122.7 L253.6 104.0 L268.4 114.4 L279.5 107.1 L292.1 122.7 Z" fill="#fff" opacity=".8"/><rect x="232" y="136" width="66" height="14" rx="7" style="fill:#07C160" opacity=".25"/></g>
+<g opacity="0"><rect x="-13" y="-9" width="26" height="18" rx="4" style="fill:var(--coral)"/><circle cx="-5.2" cy="-3.1" r="2.0" fill="#fff" opacity=".85"/><path d="M-10.9 6.5 L-2.6 0.0 L2.6 3.6 L6.5 1.1 L10.9 6.5 Z" fill="#fff" opacity=".8"/><animateMotion path="M59,86 C 110,10 210,10 261,104" dur="3.2s" begin="0s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="3.2s" begin="0s" repeatCount="indefinite"/></g></svg></div>
+        <h3>WhatsApp → WeChat</h3>
+        <p>Pass it on in two taps.</p>
+      </article>
+      <article class="scene reveal">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="A Mac and an iPhone under one Wi-Fi signal, passing items back and forth over an encrypted link."><defs><marker id="ah-s2" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><path d="M152.6 38.1 A9.5 9.5 0 0 1 167.4 38.1" class="wifi" style="animation-delay:0.0s"/>
+<path d="M145.2 32.2 A19.0 19.0 0 0 1 174.8 32.2" class="wifi" style="animation-delay:0.25s"/>
+<path d="M137.8 26.3 A28.5 28.5 0 0 1 182.2 26.3" class="wifi" style="animation-delay:0.5s"/>
+<circle cx="160" cy="44" r="3.2" class="pr"/>
+<rect x="20" y="78" width="124" height="77" rx="6" class="sf ln"/>
+<rect x="26" y="84" width="30" height="65" rx="6" class="s2"/>
+<rect x="32" y="94" width="17" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="32" y="106" width="17" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="32" y="118" width="17" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="54" y="86" width="82" height="12" rx="6" class="hl"/>
+<rect x="57" y="90" width="6" height="6" rx="2" style="fill:var(--sky)" opacity=".85"/>
+<rect x="69" y="91" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="98" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="57" y="104" width="6" height="6" rx="2" style="fill:var(--coral)" opacity=".85"/>
+<rect x="69" y="105" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="112" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="57" y="118" width="6" height="6" rx="2" style="fill:var(--tang)" opacity=".85"/>
+<rect x="69" y="120" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="126" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="57" y="133" width="6" height="6" rx="2" style="fill:var(--mint)" opacity=".85"/>
+<rect x="69" y="134" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="141" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<path d="M11 155 h141 l-4 4 h-134 z" class="lnf"/>
+<rect x="236" y="54" width="66" height="128" rx="13" class="bz"/>
+<rect x="239" y="57" width="59" height="121" rx="10" class="bgf"/>
+<rect x="259" y="61" width="20" height="5" rx="2" class="bz"/>
+<rect x="245" y="74" width="28" height="5" rx="2" class="ink"/>
+<rect x="244" y="84" width="50" height="18" rx="5" class="hl"/>
+<rect x="247" y="88" width="11" height="11" rx="3" style="fill:var(--coral)" opacity=".85"/>
+<rect x="261" y="90" width="22" height="3" rx="1" class="ink" opacity=".7"/>
+<rect x="261" y="94" width="16" height="2" rx="1" class="mu" opacity=".45"/>
+<rect x="244" y="105" width="50" height="18" rx="5" class="sf"/>
+<rect x="247" y="109" width="11" height="11" rx="3" style="fill:var(--sky)" opacity=".85"/>
+<rect x="261" y="111" width="22" height="3" rx="1" class="ink" opacity=".7"/>
+<rect x="261" y="115" width="16" height="2" rx="1" class="mu" opacity=".45"/>
+<rect x="244" y="127" width="50" height="18" rx="5" class="sf"/>
+<rect x="247" y="130" width="11" height="11" rx="3" style="fill:var(--tang)" opacity=".85"/>
+<rect x="261" y="132" width="22" height="3" rx="1" class="ink" opacity=".7"/>
+<rect x="261" y="136" width="16" height="2" rx="1" class="mu" opacity=".45"/>
+<path d="M150 126 L232 126" class="wire"/>
+<circle cx="191" cy="126" r="11" class="sf" style="stroke:var(--primary);stroke-width:2"/><rect x="186.8" y="125.5" width="8.4" height="6.1" rx="1.3" class="pr"/><path d="M188.4 125.5 v-2.0 a2.6 2.6 0 0 1 5.3 0 v2.0" fill="none" style="stroke:var(--primary);stroke-width:1.5"/>
+<g opacity="0"><rect x="-9" y="-7" width="18" height="14" rx="4" class="su"/><animateMotion path="M150,110 L232,110" dur="2.4s" begin="0s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="2.4s" begin="0s" repeatCount="indefinite"/></g>
+<g opacity="0"><rect x="-9" y="-7" width="18" height="14" rx="4" class="sky"/><animateMotion path="M232,142 L150,142" dur="2.4s" begin="1.2s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="2.4s" begin="1.2s" repeatCount="indefinite"/></g></svg></div>
+        <h3>Same Wi-Fi, always in sync</h3>
+        <p>Device to device. Encrypted. No cloud.</p>
+      </article>
+      <article class="scene reveal">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="A photo saved on the Mac appears on the iPhone and is posted to a social feed."><defs><marker id="ah-s3" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="14" y="70" width="112" height="69" rx="6" class="sf ln"/>
+<rect x="21" y="82" width="8" height="8" rx="2" style="fill:var(--sky)" opacity=".85"/>
+<rect x="35" y="83" width="52" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="35" y="90" width="36" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="18" y="94" width="100" height="14" rx="6" class="hl"/>
+<rect x="21" y="98" width="8" height="8" rx="2" style="fill:var(--coral)" opacity=".85"/>
+<rect x="35" y="99" width="52" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="35" y="106" width="36" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="21" y="115" width="8" height="8" rx="2" style="fill:var(--tang)" opacity=".85"/>
+<rect x="35" y="116" width="52" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="35" y="123" width="36" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<path d="M6 139 h128 l-3 4 h-121 z" class="lnf"/>
+<rect x="46" y="96" width="44" height="26" rx="5" style="fill:var(--coral)"/><circle cx="59.2" cy="104.6" r="2.9" fill="#fff" opacity=".85"/><path d="M49.5 118.4 L63.6 109.0 L72.4 114.2 L79.0 110.6 L86.5 118.4 Z" fill="#fff" opacity=".8"/>
+<rect x="146" y="40" width="62" height="126" rx="12" class="bz"/>
+<rect x="149" y="43" width="56" height="120" rx="9" class="bgf"/>
+<rect x="168" y="46" width="19" height="5" rx="2" class="bz"/>
+<rect x="154" y="66" width="46" height="40" rx="7" style="fill:var(--coral)"/><circle cx="167.8" cy="79.2" r="4.4" fill="#fff" opacity=".85"/><path d="M157.7 100.4 L172.4 86.0 L181.6 94.0 L188.5 88.4 L196.3 100.4 Z" fill="#fff" opacity=".8"/>
+<rect x="154" y="114" width="38" height="5" rx="2.5" class="ink" opacity=".6"/><rect x="154" y="124" width="28" height="4" rx="2" class="mu" opacity=".45"/>
+<path d="M128 104 L144 104" class="wire"/>
+<g class="pop" style="animation-delay:.6s"><rect x="226" y="34" width="86" height="136" rx="14" class="sf ln sh"/>
+<circle cx="242" cy="51" r="8" class="grape"/><rect x="255" y="47" width="40" height="5" rx="2.5" class="ink" opacity=".6"/>
+<rect x="234" y="66" width="70" height="56" rx="8" style="fill:var(--coral)"/><circle cx="255.0" cy="84.5" r="6.2" fill="#fff" opacity=".85"/><path d="M239.6 114.2 L262.0 94.0 L276.0 105.2 L286.5 97.4 L298.4 114.2 Z" fill="#fff" opacity=".8"/>
+<path d="M243 135 c-3-4 -9-1 -5 4 l5 4 l5-4 c4-5 -2-8 -5-4z" class="coral"/>
+<rect x="256" y="134" width="44" height="18" rx="9" class="pr"/><rect x="266" y="141" width="24" height="4" rx="2" fill="#fff"/></g>
+<path d="M210 104 L222 104" class="wire" marker-end="url(#ah-s3)"/></svg></div>
+        <h3>Save on the Mac, post from the phone</h3>
+        <p>Your photos, ready for any feed.</p>
+      </article>
+      <article class="scene reveal">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="Saved details from the quick panel drop into the fields of a form one after another."><defs><marker id="ah-s4" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="12" y="20" width="182" height="152" rx="14" class="sf ln"/>
+<rect x="26" y="34" width="70" height="7" rx="3.5" class="ink" opacity=".75"/>
+<rect x="26" y="56" width="40" height="4.5" rx="2" class="mu" opacity=".5"/>
+<rect x="26" y="64" width="154" height="20" rx="6" class="s2 ln"/>
+<rect x="33" y="71" width="96" height="6" rx="3" class="ink fill-in" style="animation-delay:0.6s"/>
+<rect x="26" y="92" width="40" height="4.5" rx="2" class="mu" opacity=".5"/>
+<rect x="26" y="100" width="154" height="20" rx="6" class="s2 ln"/>
+<rect x="33" y="107" width="120" height="6" rx="3" class="ink fill-in" style="animation-delay:1.5s"/>
+<rect x="26" y="128" width="40" height="4.5" rx="2" class="mu" opacity=".5"/>
+<rect x="26" y="136" width="154" height="20" rx="6" class="s2 ln"/>
+<rect x="33" y="143" width="70" height="6" rx="3" class="ink fill-in" style="animation-delay:2.4s"/>
+<g class="pop"><rect x="206" y="36" width="104" height="120" rx="14" class="sf ln sh"/>
+<rect x="216" y="46" width="52" height="16" rx="5" class="s2 ln"/><text x="242" y="58" class="t-kbd" text-anchor="middle">⌘⇧V</text>
+<rect x="214" y="72" width="88" height="20" rx="7" class="hl"/>
+<rect x="221" y="78" width="50" height="4.5" rx="2" class="ink" opacity=".65"/><rect x="221" y="85" width="34" height="3" rx="1.5" class="mu" opacity=".45"/>
+<rect x="214" y="98" width="88" height="20" rx="7" class="s2"/>
+<rect x="221" y="104" width="62" height="4.5" rx="2" class="ink" opacity=".65"/><rect x="221" y="111" width="34" height="3" rx="1.5" class="mu" opacity=".45"/>
+<rect x="214" y="124" width="88" height="20" rx="7" class="s2"/>
+<rect x="221" y="130" width="40" height="4.5" rx="2" class="ink" opacity=".65"/><rect x="221" y="137" width="34" height="3" rx="1.5" class="mu" opacity=".45"/>
+</g>
+<g opacity="0"><rect x="-14" y="-6" width="28" height="12" rx="6" class="pr"/><animateMotion path="M258,82 C 230,40 160,40 120,74" dur="2.7s" begin="0s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="2.7s" begin="0s" repeatCount="indefinite"/></g></svg></div>
+        <h3>Forms in seconds</h3>
+        <p>Your details, one shortcut away.</p>
+      </article>
+      <article class="scene reveal">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="A screenshot on the iPhone arrives on the Mac and is attached to an email."><defs><marker id="ah-s5" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="18" y="36" width="66" height="132" rx="13" class="bz"/>
+<rect x="21" y="39" width="59" height="125" rx="10" class="bgf"/>
+<rect x="41" y="43" width="20" height="5" rx="2" class="bz"/>
+<rect x="26" y="62" width="50" height="70" rx="8" style="fill:var(--sky)"/><circle cx="41.0" cy="85.1" r="5.5" fill="#fff" opacity=".85"/><path d="M30.0 122.2 L46.0 97.0 L56.0 111.0 L63.5 101.2 L72.0 122.2 Z" fill="#fff" opacity=".8"/>
+<path d="M90 104 L116 104" class="wire"/>
+<g opacity="0"><rect x="-7" y="-9" width="14" height="18" rx="3" class="sky"/><animateMotion path="M90,88 L116,88" dur="2.2s" begin="0s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="2.2s" begin="0s" repeatCount="indefinite"/></g>
+<rect x="128" y="64" width="174" height="108" rx="9" class="sf ln"/>
+<path d="M116 172 h198 l-5 6 h-188 z" class="lnf"/>
+<rect x="140" y="74" width="40" height="5" rx="2.5" class="mu" opacity=".5"/><rect x="184" y="74" width="80" height="5" rx="2.5" class="ink" opacity=".55"/>
+<rect x="140" y="86" width="140" height="4" rx="2" class="mu" opacity=".35"/><rect x="140" y="95" width="120" height="4" rx="2" class="mu" opacity=".35"/>
+<g class="pop" style="animation-delay:.9s"><rect x="140" y="108" width="92" height="28" rx="7" class="s2 ln"/></g>
+<g class="pop" style="animation-delay:.9s"><rect x="144" y="112" width="26" height="20" rx="4" style="fill:var(--sky)"/><circle cx="151.8" cy="118.6" r="2.2" fill="#fff" opacity=".85"/><path d="M146.1 129.2 L154.4 122.0 L159.6 126.0 L163.5 123.2 L167.9 129.2 Z" fill="#fff" opacity=".8"/><rect x="176" y="116" width="48" height="4.5" rx="2" class="ink" opacity=".6"/><rect x="176" y="125" width="30" height="3.5" rx="1.5" class="mu" opacity=".45"/></g>
+<rect x="252" y="140" width="40" height="14" rx="7" class="pr"/></svg></div>
+        <h3>From phone to email</h3>
+        <p>Screenshot on the iPhone, attach on the Mac.</p>
+      </article>
+      <article class="scene reveal">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="A large video stored on the Mac shows on the iPhone and downloads only when opened."><defs><marker id="ah-s6" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="14" y="74" width="118" height="73" rx="6" class="sf ln"/>
+<rect x="18" y="82" width="106" height="16" rx="6" class="hl"/>
+<rect x="21" y="86" width="10" height="10" rx="3" style="fill:var(--sky)" opacity=".85"/>
+<rect x="37" y="87" width="56" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="37" y="94" width="38" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="21" y="104" width="10" height="10" rx="3" style="fill:var(--coral)" opacity=".85"/>
+<rect x="37" y="105" width="56" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="37" y="112" width="38" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="21" y="121" width="10" height="10" rx="3" style="fill:var(--tang)" opacity=".85"/>
+<rect x="37" y="122" width="56" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="37" y="129" width="38" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<path d="M6 147 h135 l-4 4 h-127 z" class="lnf"/>
+<rect x="30" y="84" width="40" height="22" rx="5" style="fill:var(--grape)"/><circle cx="50.0" cy="95.0" r="4.8" fill="#fff" opacity=".3"/><path d="M48.5 92.6 l3.7 2.4 l-3.7 2.4 z" fill="#fff"/>
+<path d="M140 116 L190 116" class="wire"/>
+<rect x="200" y="30" width="82" height="152" rx="16" class="bz"/>
+<rect x="204" y="34" width="74" height="144" rx="12" class="bgf"/>
+<rect x="229" y="38" width="25" height="6" rx="3" class="bz"/>
+<rect x="210" y="60" width="62" height="46" rx="9" style="fill:var(--grape)"/><circle cx="241.0" cy="83.0" r="10.1" fill="#fff" opacity=".3"/><path d="M237.8 77.9 l7.8 5.1 l-7.8 5.1 z" fill="#fff"/>
+<circle cx="241" cy="138" r="17" fill="none" class="ring-bg"/>
+<circle cx="241" cy="138" r="17" fill="none" class="ring" transform="rotate(-90 241 138)"/>
+<path d="M241 131 v12 M236 139 l5 5 l5 -5" fill="none" style="stroke:var(--primary);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"/>
+<text x="241" y="172" class="t-small" text-anchor="middle">486 MB</text></svg></div>
+        <h3>Big videos, on demand</h3>
+        <p>Downloads only when you open it.</p>
+      </article>
+    </div>
+    <p class="center muted sp-top" style="font-weight:600">…and anything else you send twice.</p>
+  </div>
+</section>
+
+<!-- Try it -->
+<section class="section">
+  <div class="wrap">
+    <div class="section-head center">
+      <span class="eyebrow">Try it</span>
+      <h2>Tap. Watch it travel.</h2>
+    </div>
     <!-- Live demo: a Mac and an iPhone in one sync group -->
-    <div class="demo" id="demo" aria-label="Interactive demo of LocalPocket sync">
+    <div class="demo" id="demo" style="margin-top:0" aria-label="Interactive demo of FaveShare sync">
       <div class="demo-top">
         <h3>See it work <span class="tag">Interactive</span></h3>
         <div class="demo-actions">
           <button class="chipbtn" type="button" data-act="copy"><svg class="ic sm" aria-hidden="true"><use href="#i-copy"/></svg>Copy on the Mac</button>
           <button class="chipbtn" type="button" data-act="star"><svg class="ic sm" aria-hidden="true"><use href="#i-star"/></svg>Star it</button>
+          <button class="chipbtn" type="button" data-act="share"><svg class="ic sm" aria-hidden="true"><use href="#i-share"/></svg>Share from the iPhone</button>
           <button class="chipbtn" type="button" data-act="note"><svg class="ic sm" aria-hidden="true"><use href="#i-phone"/></svg>Save on the iPhone</button>
           <button class="chipbtn" type="button" data-act="video"><svg class="ic sm" aria-hidden="true"><use href="#i-video"/></svg>Save a 486 MB video</button>
           <button class="chipbtn" type="button" data-act="wifi"><svg class="ic sm" aria-hidden="true"><use href="#i-wifioff"/></svg><span>iPhone leaves Wi-Fi</span></button>
@@ -78,7 +376,7 @@
         <div class="d-mac" aria-label="Mac app">
           <div class="d-bar">
             <div class="lights"><i></i><i></i><i></i></div>
-            <b>LocalPocket</b>
+            <b>FaveShare</b>
             <span class="pill" data-mac-pill>iPhone nearby</span>
           </div>
           <div class="d-body">
@@ -116,185 +414,54 @@
               <div class="row"><div class="tile" style="--c:var(--primary)"><svg class="ic"><use href="#i-link"/></svg></div><div class="txt"><b>Booking page</b><small>northwind.example/book</small></div><span class="st"><svg class="ic sm"><use href="#i-check"/></svg></span></div>
             </div>
             <button class="d-fab" type="button" data-act="note" aria-label="Save on the iPhone"><svg class="ic"><use href="#i-x" transform="rotate(45 12 12)"/></svg></button>
+            <div class="d-sheet" hidden>
+              <div class="d-sheet-card">
+                <b class="d-sheet-title"></b>
+                <small class="d-sheet-sub">Share to</small>
+                <div class="d-sheet-apps">
+                  <button type="button" data-to="WeChat" style="--c:#2DC100">WeChat</button>
+                  <button type="button" data-to="WhatsApp" style="--c:#25D366">WhatsApp</button>
+                  <button type="button" data-to="Telegram" style="--c:#2AABEE">Telegram</button>
+                  <button type="button" data-to="Mail" style="--c:var(--sky)">Mail</button>
+                </div>
+              </div>
+            </div>
             <div class="d-tabs" aria-hidden="true"><span class="on">Favorites</span><span>History</span><span>Devices</span><span>Settings</span></div>
           </div>
         </div>
       </div>
-      <p class="demo-log" role="status">Tap the buttons above. What you do on one device travels to the other.</p>
-      <div class="demo-foot">
-        <span><b>History</b> stays on the device it was copied on.</span>
-        <span><b>Favorites</b> sync to every device in your group.</span>
-        <span><b>Offline?</b> Changes wait and catch up.</span>
-      </div>
+      <p class="demo-log" role="status">Tap the buttons above. Save on one device, share from the other.</p>
     </div>
   </div>
 </section>
 
-<!-- The core rule -->
-<section class="section tight">
+<!-- Apps -->
+<section class="section alt">
   <div class="wrap">
-    <p class="big-rule reveal">Copying is <em>temporary</em>. Starring is <mark>forever</mark>. And only what you star ever leaves your device — over your own network, to your own devices.</p>
-  </div>
-</section>
-
-<!-- Three pillars -->
-<section class="section alt" id="pillars">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="eyebrow">Three things, done well</span>
-      <h2>History. Favorites. Sync.</h2>
-      <p class="lede">LocalPocket separates the stream of things you copy from the small library of things you actually want to keep — and treats them very differently.</p>
-    </div>
-    <div class="grid c3">
-      <article class="card pillar lift reveal" style="--c:var(--sky)">
-        <div class="badge-ic tilt"><svg class="ic lg" aria-hidden="true"><use href="#i-clock"/></svg></div>
-        <h3>Clipboard History</h3>
-        <span class="rule"><svg class="ic sm" aria-hidden="true"><use href="#i-lock"/></svg>Never leaves the device</span>
-        <ul>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Every text, link, image and file you copy on the Mac</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Files kept as references — a 500 MB video costs 0 bytes</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Skips passwords and apps you exclude</li>
-        </ul>
-        <a class="more" href="features.html#history">How History works <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      </article>
-      <article class="card pillar lift reveal" style="--c:var(--tang)">
-        <div class="badge-ic tilt" style="--c:var(--sun)"><svg class="ic lg" aria-hidden="true" style="color:var(--tang)"><use href="#i-star"/></svg></div>
-        <h3>Favorites</h3>
-        <span class="rule"><svg class="ic sm" aria-hidden="true"><use href="#i-check"/></svg>Kept in full, for good</span>
-        <ul>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Survive deleting the original file</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Collections, tags, notes, pins</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Fast search in English and Chinese</li>
-        </ul>
-        <a class="more" href="features.html#favorites">All about Favorites <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      </article>
-      <article class="card pillar lift reveal" style="--c:var(--mint)">
-        <div class="badge-ic tilt"><svg class="ic lg" aria-hidden="true"><use href="#i-wifi"/></svg></div>
-        <h3>LAN sync</h3>
-        <span class="rule"><svg class="ic sm" aria-hidden="true"><use href="#i-shield"/></svg>Your network, your devices</span>
-        <ul>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Device to device, end-to-end encrypted</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>One group password — no account</li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works with no internet at all</li>
-        </ul>
-        <a class="more" href="security.html">How sync stays private <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a>
-      </article>
-    </div>
-  </div>
-</section>
-
-<!-- Mac -->
-<section class="section">
-  <div class="wrap">
-    <div class="split">
-      <div class="reveal">
-        <span class="eyebrow">LocalPocket for Mac</span>
-        <h2>Your clipboard, with a memory.</h2>
-        <p class="lede">A three-column library for everything you keep, a History of everything you copied, and a quick panel that is always one shortcut away.</p>
-        <ul class="checks">
-          <li><span><b>Quick panel</b> — press <span class="kbd-row"><kbd>⌘</kbd><kbd>⇧</kbd><kbd>V</kbd></span>, type, Enter. It is on your clipboard.</span></li>
-          <li><span><b>Drag out</b> any favorite into Mail, Slack or a chat window, with its original file name.</span></li>
-          <li><span><b>Menu bar</b> and start at login, so History and sync run quietly in the background.</span></li>
-        </ul>
-        <div class="btn-row sp-top"><a class="btn ghost" href="mac.html">Explore the Mac app <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-      </div>
-      <figure class="shot reveal">
-        <div class="mac-frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/img/mac-favorites.png" width="1180" height="740" alt="LocalPocket on the Mac: a sidebar with collections, a list of favorites marked Synced, and a detail panel showing a conflict card with both versions of a reply." loading="lazy"></div>
+    <div class="duo">
+      <figure class="reveal">
+        <div class="mac-frame"><div class="bar"><i></i><i></i><i></i></div><img src="assets/img/mac-favorites.png" width="1180" height="740" alt="FaveShare on the Mac: collections in the sidebar, a list of synced favorites and a detail panel." loading="lazy"></div>
+        <figcaption><b>Mac</b><span class="muted"><kbd>⌘⇧V</kbd>, drag, done. <a href="mac.html">More</a></span></figcaption>
+      </figure>
+      <figure class="reveal">
+        <div class="phone-frame sm"><img src="assets/img/iphone-detail-video.png" width="644" height="1400" alt="iPhone detail of a video with Copy and Share buttons." loading="lazy"></div>
+        <figcaption><b>iPhone</b><span class="muted">Share in two taps. <a href="iphone.html">More</a></span></figcaption>
       </figure>
     </div>
-
-    <div class="split rev">
-      <div class="reveal">
-        <span class="eyebrow">LocalPocket for iPhone</span>
-        <h2>Your favorites, in your pocket.</h2>
-        <p class="lede">Everything you saved on the Mac is on your iPhone too — searchable, shareable, and ready when you are offline.</p>
-        <ul class="checks">
-          <li><span><b>Share to LocalPocket</b> from Safari, Photos, Files, WeChat or any app.</span></li>
-          <li><span><b>Share out</b> to WhatsApp, Telegram, WeChat or Mail in two taps.</span></li>
-          <li><span><b>Big files on demand</b> — over 20 MB downloads only when you open it, or mark it <i>Keep offline</i>.</span></li>
-        </ul>
-        <div class="btn-row sp-top"><a class="btn ghost" href="iphone.html">Explore the iPhone app <svg class="ic sm" aria-hidden="true"><use href="#i-arrow"/></svg></a></div>
-      </div>
-      <div class="phones reveal">
-        <div class="phone-frame sm"><img src="assets/img/iphone-favorites.png" width="644" height="1400" alt="iPhone Favorites tab with search, collection chips and a list of favorites." loading="lazy"></div>
-        <div class="phone-frame sm"><img src="assets/img/iphone-detail-video.png" width="644" height="1400" alt="iPhone detail of a 509.6 MB video: Not on this iPhone yet, with a Download button and a Keep offline switch." loading="lazy"></div>
-      </div>
-    </div>
   </div>
 </section>
 
-<!-- How it flows -->
-<section class="section alt">
+<!-- Trust -->
+<section class="section tight">
   <div class="wrap">
-    <div class="section-head center">
-      <span class="eyebrow">How it flows</span>
-      <h2>From a quick copy to a library you trust.</h2>
+    <div class="icon-row reveal">
+      <span><span class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></span>No account</span>
+      <span><span class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-cloudoff"/></svg></span>No cloud</span>
+      <span><span class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span>End-to-end encrypted</span>
+      <span><span class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span>Works without internet</span>
+      <span><span class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span>English · 中文</span>
     </div>
-    <ol class="flow">
-      <li class="reveal"><h4>Copy anything</h4><p>Text, links, code, screenshots, files. On the Mac it lands in History automatically.</p></li>
-      <li class="reveal"><h4>Star what matters</h4><p>One click makes it a Favorite: the full content is stored, independent of the original.</p></li>
-      <li class="reveal"><h4>It syncs itself</h4><p>Every device in your group gets it over Wi-Fi or Ethernet, verified byte for byte.</p></li>
-      <li class="reveal"><h4>Reuse in a second</h4><p>Copy, paste, drag or share it — from the quick panel on the Mac or the share sheet on the iPhone.</p></li>
-    </ol>
-  </div>
-</section>
-
-<!-- Trust stats -->
-<section class="section">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="eyebrow">Built to not lose things</span>
-      <h2>A sync engine tested a million different ways.</h2>
-      <p class="lede">LocalPocket's core is written once in Rust and shared by both apps. Before release it is run through a deterministic simulator of devices going offline, editing at the same time and crashing mid-transfer.</p>
-    </div>
-    <div class="stats">
-      <div class="stat reveal"><b>1,089,233</b><span>random sync steps simulated — zero divergence, zero lost records</span></div>
-      <div class="stat reveal"><b>SHA-256</b><span>every transferred file verified before it counts as saved</span></div>
-      <div class="stat reveal"><b>≤ 39 ms</b><span>search across 100,000 favorites in internal tests</span></div>
-      <div class="stat reveal"><b>~0.2 s</b><span>typical note delivery between Mac and iPhone on a LAN</span></div>
-    </div>
-    <p class="muted sp-top-s" style="font-size:14px">Figures from pre-release testing on Apple-silicon Macs and the iPhone simulator. Your network and devices will vary.</p>
-  </div>
-</section>
-
-<!-- Comparison -->
-<section class="section alt">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="eyebrow">Why LocalPocket</span>
-      <h2>Not just another clipboard manager.</h2>
-      <p class="lede">Most tools do one of these things. LocalPocket turns what you choose to keep into a durable, replicated, cloud-free personal library.</p>
-    </div>
-    <div class="table-wrap reveal">
-      <table>
-        <thead><tr><th scope="col">Capability</th><th scope="col">Clipboard tools</th><th scope="col">LAN file transfer</th><th scope="col">Cloud notes &amp; favorites</th><th scope="col" class="us">LocalPocket</th></tr></thead>
-        <tbody>
-          <tr><td>Clipboard history</td><td class="y">Usually</td><td class="n">Usually not</td><td class="n">Usually not</td><td class="y us">Yes</td></tr>
-          <tr><td>Durable favorites, kept after the source is deleted</td><td class="p">Some</td><td class="n">Not core</td><td class="y">Yes</td><td class="y us">Yes</td></tr>
-          <tr><td>Favorites sync automatically</td><td class="p">Some</td><td class="n">Usually not</td><td class="y">Yes</td><td class="y us">Yes</td></tr>
-          <tr><td>No account or cloud needed</td><td class="p">Some</td><td class="y">Usually</td><td class="n">Usually not</td><td class="y us">Yes</td></tr>
-          <tr><td>Syncs with no internet connection</td><td class="p">Some</td><td class="y">Yes</td><td class="p">Varies</td><td class="y us">Yes</td></tr>
-          <tr><td>Quick forwarding to chat and mail</td><td class="p">Some</td><td class="p">Some</td><td class="p">Some</td><td class="y us">Core</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <p class="muted sp-top-s" style="font-size:14px">A comparison of product categories, not of specific products.</p>
-  </div>
-</section>
-
-<!-- Who it's for -->
-<section class="section">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="eyebrow">Made for the things you send every day</span>
-      <h2>Who uses a pocket like this?</h2>
-    </div>
-    <div class="grid c4">
-      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg></div><h3>Sales &amp; operations</h3><p>Company intros, price lists, product photos and demo videos — on the Mac and in your pocket at the client's.</p></div>
-      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-text"/></svg></div><h3>Support teams</h3><p>Reusable replies in a Quick replies collection. <kbd>⌘⇧V</kbd>, type two letters, Enter.</p></div>
-      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-code"/></svg></div><h3>Developers</h3><p>Commands, snippets and config you copy a hundred times — searchable, pinned, never lost to a reboot.</p></div>
-      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></div><h3>Educators &amp; consultants</h3><p>Course descriptions, forms and package details in English and Chinese, always the current version.</p></div>
-    </div>
+    <p class="center sp-top"><a href="security.html" style="font-weight:700">How it stays private →</a></p>
   </div>
 </section>
 
@@ -302,11 +469,11 @@
 <section class="wrap">
   <div class="cta reveal">
     <div>
-      <h2>Give your clipboard a pocket.</h2>
-      <p>LocalPocket for Mac (App Store and direct download) and iPhone. Set up a sync group in under a minute — just one password.</p>
+      <h2>Stop digging through old chats.</h2>
+      <p>Mac and iPhone. One password to set up.</p>
       <div class="btn-row sp-top">
-        <a class="btn sun" href="download.html">Get LocalPocket</a>
-        <a class="btn ghost" href="features.html">See every feature</a>
+        <a class="btn sun" href="download.html">Get FaveShare</a>
+        <a class="btn ghost" href="features.html">All features</a>
       </div>
     </div>
     <img class="cta-icon" src="assets/img/app-icon.png" width="256" height="256" alt="">
@@ -319,14 +486,14 @@
   <div class="wrap">
     <div class="foot-grid">
       <div>
-        <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>LocalPocket</a>
-        <p>Clipboard history and favorites for Mac and iPhone, synced over your own network. No account, no cloud.</p>
+        <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>FaveShare</a>
+        <p>Save the things you send again and again, and share them in two taps from your Mac or iPhone. No account, no cloud.</p>
       </div>
       <div><h4>Product</h4><ul><li><a href="features.html">Features</a></li><li><a href="mac.html">Mac</a></li><li><a href="iphone.html">iPhone</a></li><li><a href="download.html">Download</a></li></ul></div>
       <div><h4>Trust</h4><ul><li><a href="security.html">Privacy &amp; security</a></li><li><a href="security.html#architecture">How it's built</a></li><li><a href="privacy.html">Privacy policy</a></li></ul></div>
       <div><h4>Help</h4><ul><li><a href="support.html">Support &amp; FAQ</a></li><li><a href="support.html#troubleshooting">Sync troubleshooting</a></li><li><a href="download.html#requirements">System requirements</a></li></ul></div>
     </div>
-    <div class="foot-base"><span>© 2026 LocalPocket</span><span>Your favorites stay on your devices.</span></div>
+    <div class="foot-base"><span>© 2026 FaveShare</span><span class="foot-langs"><a href="index.html" aria-current="true">English</a> · <a href="zh-hans/index.html" lang="zh-Hans">简体中文</a> · <a href="zh-hant/index.html" lang="zh-Hant">繁體中文</a></span><span>Your favorites stay on your devices.</span></div>
   </div>
 </footer>
 <script src="assets/site.js"></script>

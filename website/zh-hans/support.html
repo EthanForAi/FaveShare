@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="zh-Hans" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>支持与常见问题 — FaveShare</title>
+<meta name="description" content="关于 FaveShare 的解答：入门、保存与分享、历史记录、收藏、同步与设备、iPhone App、隐私，以及设备互相找不到时的排查方法。">
+<meta property="og:title" content="支持与常见问题 — FaveShare">
+<meta property="og:description" content="Mac 与 iPhone 版 FaveShare 的入门、历史记录、收藏、同步与故障排查。">
+<meta property="og:image" content="../assets/img/mac-favorites.png">
+<meta name="theme-color" content="#5B43E8">
+<link rel="icon" type="image/png" href="../assets/img/favicon.png">
+<link rel="apple-touch-icon" href="../assets/img/app-icon.png">
+<link rel="alternate" hreflang="en" href="../support.html">
+<link rel="alternate" hreflang="zh-Hans" href="support.html">
+<link rel="alternate" hreflang="zh-Hant" href="../zh-hant/support.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/styles.css">
+<style>
+  .page-hero { overflow-x: clip; }
+  .support-grid { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: clamp(28px, 5vw, 60px); align-items: start; }
+  .toc { position: sticky; top: 92px; display: grid; gap: 4px; }
+  .toc b { font-family: var(--display); font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  .toc a { color: var(--ink); text-decoration: none; font-weight: 600; font-size: 15px; padding: 8px 12px; border-radius: 10px; display: flex; align-items: center; gap: 9px; }
+  .toc a:hover { background: color-mix(in srgb, var(--primary) 8%, transparent); }
+  .toc a .ic { width: 17px; height: 17px; color: var(--primary); }
+  .faq-group { scroll-margin-top: 90px; }
+  .faq details { scroll-margin-top: 90px; }
+  .faq-group > h3 { display: flex; align-items: center; gap: 12px; }
+  .faq-group > h3 .badge-ic { width: 40px; height: 40px; border-radius: 12px; }
+  .faq-group > h3 .badge-ic .ic { width: 20px; height: 20px; }
+  .faq .ans b { color: var(--ink); }
+  .faq .ans code { color: var(--ink); background: var(--surface-2); padding: 1px 6px; border-radius: 6px; border: 1px solid var(--line); }
+  .faq-group.trouble { border-radius: var(--r-xl); padding: clamp(18px, 3vw, 28px); background: color-mix(in srgb, var(--tang) 7%, var(--surface-2)); border: 1px solid color-mix(in srgb, var(--tang) 22%, var(--line)); }
+  .contact-card { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; }
+  @media (max-width: 900px) { .support-grid { grid-template-columns: minmax(0, 1fr); } .toc { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); } .toc b { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="index.html" aria-label="FaveShare 首页">
+      <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>
+      FaveShare
+    </a>
+    <nav class="nav" id="nav" aria-label="主导航">
+      <a href="features.html">功能</a>
+      <a href="mac.html">Mac</a>
+      <a href="iphone.html">iPhone</a>
+      <a href="security.html">隐私与安全</a>
+      <a href="support.html" aria-current="page">支持</a>
+    </nav>
+    <div class="head-tools">
+      <details class="lang-menu">
+        <summary class="icon-btn lang-btn" aria-label="语言：简体中文"><svg class="ic sm" aria-hidden="true"><use href="#i-globe"/></svg><span>简</span></summary>
+        <div class="lang-pop"><a href="../support.html" lang="en">English</a><a href="support.html" lang="zh-Hans" aria-current="true">简体中文</a><a href="../zh-hant/support.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div>
+      </details>
+      <button class="icon-btn theme-btn" type="button" aria-label="切换浅色或深色主题"><svg class="ic sm sun-i" aria-hidden="true"><use href="#i-sun"/></svg><svg class="ic sm moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      <a class="btn pri sm" href="download.html">下载</a>
+      <button class="icon-btn menu-btn" type="button" aria-label="菜单" aria-controls="nav" aria-expanded="false"><svg class="ic sm" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="page-hero">
+  <div class="blob a"></div>
+  <div class="wrap">
+    <span class="eyebrow">支持</span>
+    <h1>需要什么帮助？</h1>
+    <p class="lede">快速解答，以及设备互相找不到时的解决办法。</p>
+    <label class="search-box sp-top" for="faq-search">
+      <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+      <span class="visually-hidden">搜索常见问题</span>
+      <input id="faq-search" type="search" placeholder="搜索，例如“Wi-Fi”“密码”“视频”" autocomplete="off">
+    </label>
+  </div>
+</section>
+
+<section class="section tight" style="padding-top:0">
+  <div class="wrap support-grid">
+    <nav class="toc" aria-label="常见问题分类">
+      <b>分类</b>
+      <a href="#start"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg>入门</a>
+      <a href="#history"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>历史记录</a>
+      <a href="#favorites"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>收藏</a>
+      <a href="#sync"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg>同步与设备</a>
+      <a href="#iphone"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>iPhone</a>
+      <a href="#privacy"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>隐私</a>
+      <a href="#troubleshooting"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>故障排查</a>
+    </nav>
+
+    <div class="faq">
+      <p class="no-hits">没有找到相关解答。试试少输入几个字，或按分类浏览。</p>
+
+      <div class="faq-group" id="start">
+        <h3><span class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg></span>入门</h3>
+        <details id="what-is">
+          <summary>FaveShare 是什么？</summary>
+          <div class="ans">
+            <p>FaveShare 用来存放你反复发送、反复填写的内容——照片、视频、文件、文案、回复、链接、公司信息——让你一两下就能把它们分享到微信、WhatsApp、Telegram、“邮件”或任何 App，或者粘贴进表单。<b>收藏</b>就是你保存的内容：完整保存，按收藏夹整理，并通过你自己的网络在你自己的 Mac 和 iPhone 之间同步。<b>历史记录</b>是旁边的小帮手：列出你最近复制过的内容，点一下星标就能保存。</p>
+          </div>
+        </details>
+        <details id="share-and-forms">
+          <summary>它最擅长做什么？</summary>
+          <div class="ans">
+            <p><b>分享你反复发送的内容</b>——照片、视频、文件、文案、回复。在 iPhone 上，打开一条收藏，点<b>分享</b>，两下就能发到微信、WhatsApp、Telegram、“邮件”，或任何带“分享”选项的 App。在 Mac 上，把它直接拖进聊天窗口或邮件，或者用“共享”菜单。</p>
+            <p><b>填写表单。</b>把你总要重复输入的信息保存下来——公司名称、地址、开票和税务信息、个人简介、常用回答。在 Mac 上，点一下输入框，按 <kbd>⌘⇧V</kbd>，输入几个字，按回车，再按 <kbd>⌘V</kbd>。在 iPhone 上，打开它，点<b>复制</b>，再粘贴。密码请交给密码管理器保管。</p>
+          </div>
+        </details>
+        <details id="account">
+          <summary>需要注册账号吗？</summary>
+          <div class="ans">
+            <p>不需要。没有注册，也没有 FaveShare 服务器。你的设备组成一个私人的<b>同步组</b>，由你设定一次的组密码保护。</p>
+          </div>
+        </details>
+        <details id="first-group">
+          <summary>怎样在 Mac 和 iPhone 之间设置同步？</summary>
+          <div class="ans">
+            <ol>
+              <li>在 Mac 上打开<b>设备</b>，选择<b>创建你的同步组</b>，设定一个组密码。</li>
+              <li>在 iPhone 上打开 FaveShare，点<b>查找我的 Mac</b>。选择代码与 Mac“设备”页面上显示的代码一致的那台 Mac。</li>
+              <li>输入组密码。看到<b>已加入</b>后，你的收藏就开始同步了。</li>
+            </ol>
+            <p>要添加更多设备，在每台设备上重复以上步骤即可，连接组里任意一台已有设备都行。</p>
+          </div>
+        </details>
+        <details id="languages">
+          <summary>FaveShare 支持哪些语言？</summary>
+          <div class="ans">
+            <p>英文、简体中文和繁体中文。FaveShare 默认跟随系统语言，你也可以在设置里自行选择。搜索同时支持英文和中文内容。</p>
+          </div>
+        </details>
+        <details id="which-build">
+          <summary>Mac 上应该装哪个版本？</summary>
+          <div class="ans">
+            <p><b>直接下载版</b>功能齐全。<b>Mac App Store 版</b>运行在 Apple 的沙盒里，所以在“访达”中复制的文件，历史记录里只会记下文件名——把它拖到 FaveShare 上，或用“添加文件”即可保存。其他功能完全一样。<a href="download.html#which-mac">比较两个版本</a>。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="history">
+        <h3><span class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span>历史记录</h3>
+        <details id="history-sync">
+          <summary>剪贴板历史记录会同步到我的其他设备吗？</summary>
+          <div class="ans">
+            <p>永远不会。历史记录只留在你复制内容的那台设备上。只有你点了星标或保存为收藏的内容才会同步。</p>
+          </div>
+        </details>
+        <details id="history-files">
+          <summary>复制一个大视频会占满磁盘吗？</summary>
+          <div class="ans">
+            <p>不会。复制文件时，历史记录只保存对它的引用（文件名、类型和大小），而不是一份副本。一个 500 MB 的视频不会额外占用空间。如果你给它点了星标，FaveShare 会把完整副本保存为收藏，即使你删除了原文件，它也还在。</p>
+            <p>没有自己文件的图片——比如截图，或在聊天 App 里复制的图片——会放在一个小的临时缓存里（最多 500 MB，保留 7 天），方便你查看和点星标。</p>
+          </div>
+        </details>
+        <details id="history-permission">
+          <summary>为什么 macOS 会询问是否允许 FaveShare 读取剪贴板？</summary>
+          <div class="ans">
+            <p>较新的 macOS 会在 App 自行读取剪贴板之前询问你。在你点历史记录卡片上的<b>打开</b>之前，FaveShare 什么都不会读取；之后 macOS 只会问你一次。如果你选择了不允许，历史记录页面会告诉你如何在“系统设置 › 隐私与安全性”中更改。无论是否允许，收藏和同步都能正常使用。</p>
+          </div>
+        </details>
+        <details id="history-passwords">
+          <summary>历史记录会记下密码吗？</summary>
+          <div class="ans">
+            <p>FaveShare 会跳过密码管理器和其他 App 标记为隐藏或临时的内容，你也可以在设置里排除整个 App。任何检测都不可能万无一失，所以你还可以随时暂停历史记录，或删掉某一条。</p>
+          </div>
+        </details>
+        <details id="history-retention">
+          <summary>历史记录会保留多久？</summary>
+          <div class="ans">
+            <p>默认保留 30 天或 10,000 条，以先到者为准——两者都可以在设置里修改。置顶的历史记录会一直保留，直到你取消置顶。清空历史记录绝不会影响你的收藏。</p>
+          </div>
+        </details>
+        <details id="missing-original">
+          <summary>某条历史记录显示原文件已丢失。</summary>
+          <div class="ans">
+            <p>你复制之后，这个文件被移动、改名或删除了，所以历史记录里的引用已经找不到它。FaveShare 绝不会因此生成一条空的收藏。如果你还有这个文件，把它拖到 FaveShare 上即可保存。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="favorites">
+        <h3><span class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg></span>收藏</h3>
+        <details id="save-favorite">
+          <summary>怎样把内容保存为收藏？</summary>
+          <div class="ans">
+            <ul>
+              <li><b>Mac：</b>在历史记录里点星标、把文件拖到窗口上、使用<b>添加文件</b>或<b>新建</b>，或者按 <kbd>⇧⌘S</kbd> 保存当前剪贴板内容。</li>
+              <li><b>iPhone：</b>点黄色的 <b>+</b> 粘贴内容、选取照片或文件、写一条备忘或链接——也可以在任何 App 的分享菜单里选择 FaveShare。</li>
+            </ul>
+          </div>
+        </details>
+        <details id="already-saved">
+          <summary>“已保存在……”是什么意思？</summary>
+          <div class="ans">
+            <p>你保存的文件已经是一条收藏了。FaveShare 仍会新建这条收藏，但文件内容只存一份，并告诉你另一条在哪里。</p>
+          </div>
+        </details>
+        <details id="deleted">
+          <summary>不小心删了一条收藏，还能找回来吗？</summary>
+          <div class="ans">
+            <p>能。删除的收藏会在组里每台设备的<b>最近删除</b>中保留 30 天。在任意一台设备上恢复，它就会在所有设备上回来，收藏夹和标签都还在。30 天后会被永久删除。</p>
+          </div>
+        </details>
+        <details id="delete-collection">
+          <summary>删除收藏夹后，里面的收藏会怎样？</summary>
+          <div class="ans">
+            <p>由你决定：移到<b>未分类</b>，或者一起删除（它们会进入“最近删除”）。FaveShare 绝不会在删除收藏夹时悄悄删掉里面的收藏。</p>
+          </div>
+        </details>
+        <details id="search">
+          <summary>搜索会查找哪些内容？</summary>
+          <div class="ans">
+            <p>标题、正文、文件名、标签和备注，中英文都可以——包括两个字的中文短词。搜索还可以结合类型筛选（文字、链接、图片、文件）和收藏夹一起使用。</p>
+          </div>
+        </details>
+        <details id="size-limit">
+          <summary>能保存的内容有上限吗？</summary>
+          <div class="ans">
+            <p>资料库没有大小上限。每台 Mac 都保存每个文件的完整副本，所以需要和资料库同样多的可用磁盘空间。iPhone 保存所有内容的信息和缩略图，大文件只在需要时才下载。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="sync">
+        <h3><span class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span>同步与设备</h3>
+        <details id="internet">
+          <summary>同步需要联网吗？</summary>
+          <div class="ans">
+            <p>不需要。设备之间通过你的 Wi-Fi 或以太网直接同步，即使网络完全不能上网也能正常工作。</p>
+          </div>
+        </details>
+        <details id="both-online">
+          <summary>我的设备需要同时开着吗？</summary>
+          <div class="ans">
+            <p>不需要。改动会先等着，设备碰面时再补上。没有哪台是主设备：如果你的 Mac 和 iPhone 同步过，之后 iPhone 可以把这些改动转给另一台 Mac——即使第一台 Mac 已经关机。</p>
+          </div>
+        </details>
+        <details id="conflict">
+          <summary>“两台设备上都有修改”是什么意思？</summary>
+          <div class="ans">
+            <p>同一条收藏在两台设备互相连不上时都被修改了。FaveShare 会把两个版本都安全保留，并排给你看。选择<b>保留这个</b>，或<b>两个都保留为独立收藏</b>。你的选择会在每台设备上生效。</p>
+          </div>
+        </details>
+        <details id="first-merge">
+          <summary>两台设备上原来都有收藏，加入同步组会覆盖它们吗？</summary>
+          <div class="ans">
+            <p>不会。设备加入时，两边的资料库会合并，什么都不会被覆盖。如果 FaveShare 发现疑似重复的内容（同一个文件，或标题和正文相同），会提示你自己决定——绝不会自动合并。</p>
+          </div>
+        </details>
+        <details id="add-device">
+          <summary>怎样再添加一台设备？</summary>
+          <div class="ans">
+            <p>在新设备上安装 FaveShare，选择加入同步组，并在它能连到组里任意一台设备时输入组密码。在 Mac 上，<b>设备 › 添加设备</b>会显示操作步骤和这台 Mac 的地址。</p>
+          </div>
+        </details>
+        <details id="remove-device">
+          <summary>怎样移除一台设备？它的数据会怎样？</summary>
+          <div class="ans">
+            <p>在组里任意一台设备上打开<b>设备</b>，点它旁边的<b>移除</b>。它会被移出整个同步组：停止同步，也无法重新连接。它已有的收藏会保留——无法远程抹除。</p>
+            <p>随后 FaveShare 会提醒你修改组密码，防止被移除的设备用旧密码重新加入。</p>
+          </div>
+        </details>
+        <details id="forgot-password">
+          <summary>我忘了组密码。</summary>
+          <div class="ans">
+            <p>在组里任意一台设备上（在<b>设备</b>中）设定一个新密码即可。已在组里的设备不受影响，只有添加新设备时才需要新密码。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="iphone">
+        <h3><span class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg></span>iPhone</h3>
+        <details id="iphone-history">
+          <summary>为什么 iPhone 不会记下我复制的所有内容？</summary>
+          <div class="ans">
+            <p>iOS 不允许 App 在后台监视剪贴板。FaveShare 会在你每次打开 App 时读取一次剪贴板（iOS 可能会询问“允许粘贴”），你也可以随时点历史记录里的<b>粘贴</b>按钮——这个按钮不会弹出询问。App 关闭期间复制的内容不会被记录。你可以在设置里关掉打开时的检查。</p>
+          </div>
+        </details>
+        <details id="not-on-iphone">
+          <summary>某条收藏显示“尚未下载到这台 iPhone”。</summary>
+          <div class="ans">
+            <p>为了节省手机空间，大于 20 MB 的文件会在你打开时才下载。当你的 iPhone 和拥有这个文件的设备在同一 Wi-Fi 下时，点<b>下载</b>即可。打开<b>离线保留</b>，即使空间不足它也会留在 iPhone 上。你可以在设置里修改 20 MB 这个阈值（5 MB、20 MB、100 MB 或“总是”）。</p>
+          </div>
+        </details>
+        <details id="waiting-wifi">
+          <summary>iPhone 显示“等待 Wi-Fi”。</summary>
+          <div class="ans">
+            <p>iPhone 只通过 Wi-Fi 同步——个人热点也算——绝不使用移动数据。你的改动已经保存在手机上，一回到与组里其他设备相同的 Wi-Fi 就会同步。</p>
+          </div>
+        </details>
+        <details id="background">
+          <summary>iPhone 会在后台同步吗？</summary>
+          <div class="ans">
+            <p>主要在 FaveShare 打开时同步。iOS 只给 App 短暂、偶尔的后台时间，所以你离开时 FaveShare 会把手头的事做完，下次打开时立刻补上——即使 App 被强制退出过也一样。</p>
+          </div>
+        </details>
+        <details id="share-sheet">
+          <summary>怎样从其他 App 保存内容，或把收藏发到微信、WhatsApp 或“邮件”？</summary>
+          <div class="ans">
+            <p><b>保存：</b>在 Safari、照片、文件、微信或任何 App 里点“分享”，选择 FaveShare。选一个合集，点“保存”；大视频也没问题。</p>
+            <p><b>发送：</b>打开一条收藏，点<b>分享</b>，再选择 App。文字、链接、图片和文件都会完整发出；对方 App 决定接受哪些内容，你在那里确认发送。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="privacy">
+        <h3><span class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span>隐私</h3>
+        <details id="data-collected">
+          <summary>FaveShare 会收集哪些数据？</summary>
+          <div class="ans">
+            <p>什么都不收集。没有账号、没有服务器，也没有数据分析。你的历史记录和收藏都留在你的设备上；收藏只会发往你自己同步组里的设备。<a href="privacy.html">阅读隐私政策</a>。</p>
+          </div>
+        </details>
+        <details id="encryption">
+          <summary>同步是加密的吗？</summary>
+          <div class="ans">
+            <p>是的，在你的设备之间端到端加密。加入同步组时使用基于密码认证的密钥交换，所以密码从不在网络上传输；之后设备之间用各自的密钥互相认证。<a href="security.html">同步如何保护隐私</a>。</p>
+          </div>
+        </details>
+        <details id="who-sees">
+          <summary>谁能看到我的收藏？</summary>
+          <div class="ans">
+            <p>你同步组里的每台设备，除此之外没有任何人。在这个版本里，所有收藏都会发往组里的每台设备，所以只添加你自己的设备。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group trouble" id="troubleshooting">
+        <h3><span class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg></span>故障排查</h3>
+        <details id="cant-see">
+          <summary>我的设备互相找不到。</summary>
+          <div class="ans">
+            <p>连在同名的网络上并不总是够的。请按顺序检查：</p>
+            <ol>
+              <li><b>同一网络。</b>两台设备连在同一个 Wi-Fi 上（或 Mac 通过以太网接入同一网络）。iPhone 必须连 Wi-Fi，而不是用移动数据。</li>
+              <li><b>“本地网络”权限。</b>iPhone：设置 › 隐私与安全性 › 本地网络 › FaveShare。Mac：系统设置 › 隐私与安全性 › 本地网络。如果权限被拒绝，FaveShare 会显示提示横幅。</li>
+              <li><b>访客或酒店 Wi-Fi。</b>很多访客网络会把设备彼此隔开（“客户端隔离”）。换成家里或公司的网络试试，或者用 iPhone 的个人热点。</li>
+              <li><b>VPN。</b>任一设备上的 VPN 都可能挡住局域网。暂停后再试一次。</li>
+              <li><b>发现功能被屏蔽。</b>有些路由器会屏蔽 Bonjour（多播）。改用地址连接——见下文。</li>
+            </ol>
+          </div>
+        </details>
+        <details id="manual-address">
+          <summary>怎样改用地址连接？</summary>
+          <div class="ans">
+            <p>在 Mac 上打开<b>设备</b>，那里会显示它的地址（例如 <code>192.168.1.20:47700</code>）。在 iPhone 上查找 Mac 时，选择手动输入地址并填入，然后照常输入组密码。</p>
+          </div>
+        </details>
+        <details id="wrong-password">
+          <summary>“密码错误”——现在还得等一会儿。</summary>
+          <div class="ans">
+            <p>为了防止猜密码，你所连接的那台设备允许输错 5 次，之后需要等 5 分钟。再次被锁定时，等待时间会翻倍（10 分钟、20 分钟，依此类推）。屏幕上会显示还剩几次机会、还要等多久。请在组里已有的设备上核对密码，或在那里设定一个新密码。</p>
+          </div>
+        </details>
+        <details id="removed">
+          <summary>我的设备显示已被移出同步组。</summary>
+          <div class="ans">
+            <p>有人在组里另一台设备上移除了它。它会保留已有的收藏，但不再同步。要重新加入，选择<b>重新加入</b>并输入组密码——如果移除之后密码改过，就需要新密码。</p>
+          </div>
+        </details>
+        <details id="update-banner">
+          <summary>FaveShare 提示我更新才能继续同步。</summary>
+          <div class="ans">
+            <p>你有两台设备上的 FaveShare 版本相差太大，无法同步。与那台设备的同步会暂停——什么都不会丢失或被改写——直到你更新较旧那台设备上的 FaveShare。</p>
+          </div>
+        </details>
+        <details id="name-only">
+          <summary>Mac App Store 版：“仅文件名 · 拖进来即可保存”。</summary>
+          <div class="ans">
+            <p>App Store 版无法事后打开在“访达”中复制的文件，所以历史记录只记下文件名。要保存这个文件，把它拖到 FaveShare 上，或使用<b>添加文件</b>。直接下载版没有这个限制。</p>
+          </div>
+        </details>
+        <details id="download-stuck">
+          <summary>iPhone 上的下载一直没完成。</summary>
+          <div class="ans">
+            <p>大文件需要在同一 Wi-Fi 下能连到一台拥有它的设备。如果连接中断，下次会从中断处继续下载。如果 iPhone 空间不足，下载会暂停，而不会留下损坏的文件——腾出一些空间后就会继续。</p>
+          </div>
+        </details>
+        <details id="slow-sync">
+          <summary>某个改动还没出现在我的另一台设备上。</summary>
+          <div class="ans">
+            <ul>
+              <li>在 iPhone 上打开 FaveShare——它主要在打开时同步。</li>
+              <li>看看同步状态：“等待 Wi-Fi”或“Mac 不在附近”表示设备暂时连不上彼此。</li>
+              <li>在收藏页面下拉（iPhone），或在“设备”中使用<b>立即同步</b>。</li>
+              <li>还是不行？按照<a href="#cant-see">我的设备互相找不到</a>逐项排查。</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section tight">
+  <div class="wrap">
+    <div class="card contact-card reveal">
+      <div class="badge-ic tilt" style="--c:var(--primary)"><svg class="ic lg" aria-hidden="true"><use href="#i-help"/></svg></div>
+      <div>
+        <h3>还需要帮助？</h3>
+        <p>FaveShare 正在进行最后的测试。正式发布时，支持渠道会列在这里。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="cta reveal">
+    <div>
+      <h2>保存一次，随处分享——准备好了吗？</h2>
+      <p>Mac（App Store 版或直接下载版）和 iPhone。一个密码，无需账号。</p>
+      <div class="btn-row sp-top">
+        <a class="btn sun" href="download.html">获取 FaveShare</a>
+        <a class="btn ghost" href="security.html">同步如何保护隐私</a>
+      </div>
+    </div>
+    <img class="cta-icon" src="../assets/img/app-icon.png" width="256" height="256" alt="">
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>FaveShare</a>
+        <p>把反复发送的内容保存一次，在 Mac 或 iPhone 上两下就能分享。不用账号，不经云端。</p>
+      </div>
+      <div><h4>产品</h4><ul><li><a href="features.html">功能</a></li><li><a href="mac.html">Mac</a></li><li><a href="iphone.html">iPhone</a></li><li><a href="download.html">下载</a></li></ul></div>
+      <div><h4>信任</h4><ul><li><a href="security.html">隐私与安全</a></li><li><a href="security.html#architecture">技术架构</a></li><li><a href="privacy.html">隐私政策</a></li></ul></div>
+      <div><h4>帮助</h4><ul><li><a href="support.html">支持与常见问题</a></li><li><a href="support.html#troubleshooting">同步故障排查</a></li><li><a href="download.html#requirements">系统要求</a></li></ul></div>
+    </div>
+    <div class="foot-base"><span>© 2026 FaveShare</span><span class="foot-langs"><a href="../support.html" lang="en">English</a> · <a href="support.html" lang="zh-Hans" aria-current="true">简体中文</a> · <a href="../zh-hant/support.html" lang="zh-Hant">繁體中文</a></span><span>你的收藏只留在你的设备上。</span></div>
+  </div>
+</footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

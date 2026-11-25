@@ -1,4 +1,4 @@
-/* LocalPocket website — shared behaviour: icons, theme, menu, reveal, tabs, FAQ filter, live demo. */
+/* FaveShare website — shared behaviour: icons, theme, menu, reveal, tabs, FAQ filter, live demo. */
 (function () {
   'use strict';
   document.documentElement.classList.remove('no-js');
@@ -60,6 +60,13 @@
   sprite += '</svg>';
   document.body.insertAdjacentHTML('afterbegin', sprite);
   function ic(name, cls) { return '<svg class="ic ' + (cls || '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>'; }
+
+  /* ---------- illustrations: honour Reduce Motion (drop the travelling SMIL parts, keep the scene) ---------- */
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    document.querySelectorAll('.ill animate, .ill animateMotion').forEach(function (a) {
+      var g = a.parentNode; if (g && g.parentNode) g.parentNode.removeChild(g);
+    });
+  }
 
   /* ---------- theme ---------- */
   var root = document.documentElement;
@@ -123,6 +130,13 @@
     });
   });
 
+  /* ---------- language menu ---------- */
+  var langMenu = document.querySelector('.lang-menu');
+  if (langMenu) {
+    document.addEventListener('click', function (e) { if (langMenu.open && !langMenu.contains(e.target)) langMenu.open = false; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && langMenu.open) { langMenu.open = false; langMenu.querySelector('summary').focus(); } });
+  }
+
   /* ---------- FAQ filter ---------- */
   var q = document.getElementById('faq-search');
   if (q) {
@@ -154,6 +168,30 @@
   }
   openHash(); window.addEventListener('hashchange', openHash);
 
+  /* ---------- form-fill demo (home) ---------- */
+  document.querySelectorAll('[data-formfill]').forEach(function (card) {
+    var fields = Array.prototype.slice.call(card.querySelectorAll('[data-field]'));
+    var snips = Array.prototype.slice.call(card.querySelectorAll('[data-snip]'));
+    var note = card.querySelector('.ff-note');
+    function next() { return fields.filter(function (f) { return !f.textContent; })[0]; }
+    function mark() { fields.forEach(function (f) { f.classList.toggle('next', f === next()); }); }
+    snips.forEach(function (b, i) {
+      b.addEventListener('click', function () {
+        var f = fields[i]; if (!f || f.textContent) return;
+        f.textContent = b.dataset.snip; f.classList.add('done'); b.classList.add('used');
+        note.textContent = next() ? card.dataset.msgPaste.replace('{v}', b.dataset.snip) : card.dataset.msgDone;
+        mark();
+      });
+    });
+    var reset = card.querySelector('.ff-reset');
+    if (reset) reset.addEventListener('click', function () {
+      fields.forEach(function (f) { f.textContent = ''; f.classList.remove('done'); });
+      snips.forEach(function (b) { b.classList.remove('used'); });
+      note.textContent = card.dataset.msgStart; mark();
+    });
+    mark();
+  });
+
   /* ---------- live demo (home) ---------- */
   var demo = document.getElementById('demo');
   if (!demo) return;
@@ -169,18 +207,112 @@
   var online = true, queue = [], seq = 0, lastClip = null;
   var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  var copies = [
-    { kind: 'text', c: 'var(--sky)', t: 'Reply: shipping times', s: 'Orders ship within 2 business days…' },
-    { kind: 'link', c: 'var(--primary)', t: 'Pricing page', s: 'https://northwind.example/pricing' },
-    { kind: 'code', c: 'var(--mint)', t: 'Deploy command', s: 'git pull && npm ci && npm run build' },
-    { kind: 'image', c: 'var(--coral)', t: 'Winter promo banner.png', s: 'Image · 2400×1200 · 3.1 MB' },
-    { kind: 'text', c: 'var(--sky)', t: '课程介绍（家长版）', s: '我们的课程每周两次，每次 90 分钟…' }
-  ];
-  var notes = [
-    { kind: 'text', c: 'var(--sky)', t: 'Studio is open Saturday', s: 'Studio is open Saturday 10–4' },
-    { kind: 'link', c: 'var(--primary)', t: 'Supplier catalog', s: 'https://supplier.example/catalog' },
-    { kind: 'image', c: 'var(--coral)', t: 'Whiteboard photo.heic', s: 'Image · 2.4 MB' }
-  ];
+  /* Demo text per page language: en, zh-Hans, zh-Hant. */
+  /* In Chinese text, put a space before Latin app names (WhatsApp) but not Chinese ones (微信). */
+  function sp(app) { return /^[A-Za-z]/.test(app) ? ' ' + app : app; }  // always followed by full-width punctuation here
+  var lang = (document.documentElement.lang || 'en').toLowerCase();
+  var L = lang.indexOf('zh-hant') === 0 ? 'hant' : lang.indexOf('zh') === 0 ? 'hans' : 'en';
+  var T = {
+    en: {
+      history: 'History', saved: 'Saved', synced: 'Synced', sending: 'Sending…', waiting: 'Waiting for Wi-Fi',
+      leave: 'iPhone leaves Wi-Fi', back: 'iPhone back on Wi-Fi', same: 'Same Wi-Fi', away: 'Waiting for Wi-Fi',
+      noteOn: 'Encrypted, device to device', noteOff: 'The iPhone never syncs on mobile data',
+      phOn: 'Synced', phOff: 'Off Wi-Fi', macOn: 'iPhone nearby', macOff: 'iPhone away',
+      mCopy: 'Copied on the Mac. It is in History, only on this Mac. Nothing was sent.',
+      mStar: 'Starred → a Favorite. Encrypted over your Wi-Fi, it is on the iPhone now.',
+      mNote: 'Saved on the iPhone, arrived on the Mac. No account, no cloud.',
+      mVideo: 'Big files show up on the iPhone right away, with a thumbnail. The 486 MB download happens only when you open it.',
+      mQueuedMac: 'Saved on the Mac. It waits and catches up as soon as the iPhone is back on Wi-Fi.',
+      mQueuedPhone: 'Saved on the iPhone. It waits and catches up as soon as the iPhone is back on Wi-Fi.',
+      mBack: 'Back on Wi-Fi. Everything is up to date.',
+      mLeft: 'The iPhone left Wi-Fi. Keep saving on either device — nothing is lost.',
+      mPick: 'Pick an app. FaveShare hands over the original — you choose the chat and press send there.',
+      mShared: function (app, t) { return '“' + t + '” is in ' + app + ', straight from the iPhone. Saved once, shared in two taps.'; },
+      mSharedBig: function (app) { return 'The 486 MB video downloaded from the Mac over Wi-Fi first, then went to ' + app + ' — the original, not a thumbnail.'; },
+      mNeedMac: 'This video is still on the Mac. Back on Wi-Fi, it downloads in a moment — or mark it Keep offline beforehand.',
+      downloaded: 'On iPhone',
+      video: function (n) { return { t: 'Product demo ' + n + '.mp4', s: 'Video · 2:14 · 486 MB' }; },
+      copies: [
+        ['text', 'Reply: shipping times', 'Orders ship within 2 business days…'],
+        ['link', 'Pricing page', 'https://northwind.example/pricing'],
+        ['code', 'Deploy command', 'git pull && npm ci && npm run build'],
+        ['image', 'Winter promo banner.png', 'Image · 2400×1200 · 3.1 MB'],
+        ['text', '课程介绍（家长版）', '我们的课程每周两次，每次 90 分钟…']
+      ],
+      notes: [
+        ['text', 'Studio is open Saturday', 'Studio is open Saturday 10–4'],
+        ['link', 'Supplier catalog', 'https://supplier.example/catalog'],
+        ['image', 'Whiteboard photo.heic', 'Image · 2.4 MB']
+      ]
+    },
+    hans: {
+      history: '历史记录', saved: '已收藏', synced: '已同步', sending: '发送中…', waiting: '等待 Wi-Fi',
+      leave: 'iPhone 离开 Wi-Fi', back: 'iPhone 回到 Wi-Fi', same: '同一 Wi-Fi', away: '等待 Wi-Fi',
+      noteOn: '设备之间直连，端到端加密', noteOff: 'iPhone 从不使用移动数据同步',
+      phOn: '已同步', phOff: '未连 Wi-Fi', macOn: 'iPhone 在附近', macOff: 'iPhone 不在附近',
+      mCopy: '在 Mac 上复制了。它进了历史记录，只在这台 Mac 上，什么都没有发送。',
+      mStar: '点了星标，就成了收藏。经由你的 Wi-Fi 加密传送，现在 iPhone 上也有了。',
+      mNote: '在 iPhone 上保存，Mac 上就收到了。不用账号，不经云端。',
+      mVideo: '大文件会立刻出现在 iPhone 上，带缩略图。486 MB 的内容只在你打开时才下载。',
+      mQueuedMac: '已在 Mac 上保存。等 iPhone 回到 Wi-Fi，就会自动补上。',
+      mQueuedPhone: '已在 iPhone 上保存。等 iPhone 回到 Wi-Fi，就会自动补上。',
+      mBack: '回到 Wi-Fi 了，一切都是最新的。',
+      mLeft: 'iPhone 离开了 Wi-Fi。两台设备照常保存，什么都不会丢。',
+      mPick: '选一个 App。FaveShare 交出的是原文件——在那个 App 里选好聊天、点发送即可。',
+      mShared: function (app, t) { return '“' + t + '”已发到' + sp(app) + '，直接从 iPhone 分享。保存一次，两下就能分享。'; },
+      mSharedBig: function (app) { return '这个 486 MB 的视频先通过 Wi-Fi 从 Mac 下载，再交给' + sp(app) + '——是原文件，不是缩略图。'; },
+      mNeedMac: '这个视频还在 Mac 上。回到 Wi-Fi 后马上就能下载——也可以提前打开“离线保留”。',
+      downloaded: '已在 iPhone',
+      video: function (n) { return { t: '产品演示 ' + n + '.mp4', s: '视频 · 2:14 · 486 MB' }; },
+      copies: [
+        ['text', '回复：发货时间', '订单在 2 个工作日内发货…'],
+        ['link', '价格页面', 'https://northwind.example/pricing'],
+        ['code', '部署命令', 'git pull && npm ci && npm run build'],
+        ['image', '冬季促销横幅.png', '图片 · 2400×1200 · 3.1 MB'],
+        ['text', '课程介绍（家长版）', '我们的课程每周两次，每次 90 分钟…']
+      ],
+      notes: [
+        ['text', '周六工作室开放', '周六 10 点到 4 点开放'],
+        ['link', '供应商目录', 'https://supplier.example/catalog'],
+        ['image', '白板照片.heic', '图片 · 2.4 MB']
+      ]
+    },
+    hant: {
+      history: '歷史記錄', saved: '已收藏', synced: '已同步', sending: '傳送中…', waiting: '等待 Wi-Fi',
+      leave: 'iPhone 離開 Wi-Fi', back: 'iPhone 回到 Wi-Fi', same: '同一 Wi-Fi', away: '等待 Wi-Fi',
+      noteOn: '裝置之間直連，端對端加密', noteOff: 'iPhone 絕不使用行動數據同步',
+      phOn: '已同步', phOff: '未連 Wi-Fi', macOn: 'iPhone 在附近', macOff: 'iPhone 不在附近',
+      mCopy: '在 Mac 上拷貝了。它進了歷史記錄，只在這台 Mac 上，什麼都沒有傳送。',
+      mStar: '點了星號，就成了收藏。透過你的 Wi-Fi 加密傳送，現在 iPhone 上也有了。',
+      mNote: '在 iPhone 上儲存，Mac 上就收到了。不用帳號，不經雲端。',
+      mVideo: '大型檔案會立刻出現在 iPhone 上，附縮圖。486 MB 的內容只在你打開時才下載。',
+      mQueuedMac: '已在 Mac 上儲存。等 iPhone 回到 Wi-Fi，就會自動補上。',
+      mQueuedPhone: '已在 iPhone 上儲存。等 iPhone 回到 Wi-Fi，就會自動補上。',
+      mBack: '回到 Wi-Fi 了，一切都是最新的。',
+      mLeft: 'iPhone 離開了 Wi-Fi。兩台裝置照常儲存，什麼都不會遺失。',
+      mPick: '選一個 App。FaveShare 交出的是原始檔案——在那個 App 裡選好聊天、點傳送即可。',
+      mShared: function (app, t) { return '「' + t + '」已傳到' + sp(app) + '，直接從 iPhone 分享。儲存一次，兩下就能分享。'; },
+      mSharedBig: function (app) { return '這部 486 MB 的影片先透過 Wi-Fi 從 Mac 下載，再交給' + sp(app) + '——是原始檔案，不是縮圖。'; },
+      mNeedMac: '這部影片還在 Mac 上。回到 Wi-Fi 後馬上就能下載——也可以事先開啟「離線保留」。',
+      downloaded: '已在 iPhone',
+      video: function (n) { return { t: '產品示範 ' + n + '.mp4', s: '影片 · 2:14 · 486 MB' }; },
+      copies: [
+        ['text', '回覆：出貨時間', '訂單在 2 個工作天內出貨…'],
+        ['link', '價格頁面', 'https://northwind.example/pricing'],
+        ['code', '部署指令', 'git pull && npm ci && npm run build'],
+        ['image', '冬季促銷橫幅.png', '圖片 · 2400×1200 · 3.1 MB'],
+        ['text', '課程介紹（家長版）', '我們的課程每週兩次，每次 90 分鐘…']
+      ],
+      notes: [
+        ['text', '週六工作室開放', '週六 10 點到 4 點開放'],
+        ['link', '供應商目錄', 'https://supplier.example/catalog'],
+        ['image', '白板照片.heic', '圖片 · 2.4 MB']
+      ]
+    }
+  }[L];
+  var tint = { text: 'var(--sky)', link: 'var(--primary)', code: 'var(--mint)', image: 'var(--coral)', video: 'var(--grape)' };
+  function item(a) { return { kind: a[0], c: tint[a[0]], t: a[1], s: a[2] }; }
+  var copies = T.copies.map(item), notes = T.notes.map(item);
   var ci = 0, ni = 0;
 
   function say(msg) { if (log) log.textContent = msg; }
@@ -205,78 +337,106 @@
   }
   function deliver(item) {
     var to = item.to === 'phone' ? phList : macList;
-    var status = item.big ? ic('download', 'sm') + item.big : ic('check', 'sm') + 'Synced';
+    var status = item.big ? ic('download', 'sm') + item.big : ic('check', 'sm') + T.synced;
     var arrived = makeRow(item.it, status, item.big ? 'dl' : '');
     to.insertBefore(arrived, to.firstElementChild);
     trim(to, to === phList ? 5 : 6);
     flash(arrived);
-    if (item.srcRow) setStatus(item.srcRow, ic('check', 'sm') + 'Synced');
+    if (item.srcRow) setStatus(item.srcRow, ic('check', 'sm') + T.synced);
     say(item.msg);
   }
   function send(item) {
     if (!online) {
       queue.push(item);
-      if (item.srcRow) setStatus(item.srcRow, 'Waiting for Wi-Fi', 'wait');
-      say('Saved on the ' + (item.to === 'phone' ? 'Mac' : 'iPhone') + '. It waits and catches up as soon as the iPhone is back on Wi-Fi.');
+      if (item.srcRow) setStatus(item.srcRow, T.waiting, 'wait');
+      say(item.to === 'phone' ? T.mQueuedMac : T.mQueuedPhone);
       return;
     }
-    if (item.srcRow) setStatus(item.srcRow, 'Sending…', 'wait');
+    if (item.srcRow) setStatus(item.srcRow, T.sending, 'wait');
     fly(item.to === 'phone' ? 'r' : 'l', function () { deliver(item); });
   }
 
   var acts = {
     copy: function () {
       var it = copies[ci++ % copies.length];
-      var r = makeRow(it, ic('clock', 'sm') + 'History', '', 'history');
+      var r = makeRow(it, ic('clock', 'sm') + T.history, '', 'history');
       r.querySelector('.st').style.color = 'var(--muted)';
       macList.insertBefore(r, macList.firstElementChild); trim(macList, 6); flash(r);
       lastClip = { row: r, it: it };
-      say('Copied on the Mac. It is in History, only on this Mac. Nothing was sent.');
+      say(T.mCopy);
     },
     star: function () {
       if (!lastClip || !lastClip.row.isConnected) acts.copy();
       var c = lastClip; lastClip = null;
       c.row.classList.remove('history');
-      setStatus(c.row, ic('star', 'sm') + 'Saved');
+      setStatus(c.row, ic('star', 'sm') + T.saved);
       flash(c.row);
-      send({ to: 'phone', it: c.it, srcRow: c.row, msg: 'Starred → a Favorite. Encrypted over your Wi-Fi, it is on the iPhone now.' });
+      send({ to: 'phone', it: c.it, srcRow: c.row, msg: T.mStar });
     },
     note: function () {
       var it = notes[ni++ % notes.length];
-      var r = makeRow(it, ic('check', 'sm') + 'Saved');
+      var r = makeRow(it, ic('check', 'sm') + T.saved);
       phList.insertBefore(r, phList.firstElementChild); trim(phList, 5); flash(r);
-      send({ to: 'mac', it: it, srcRow: r, msg: 'Saved on the iPhone, arrived on the Mac. No account, no cloud.' });
+      send({ to: 'mac', it: it, srcRow: r, msg: T.mNote });
     },
     video: function () {
-      var it = { kind: 'video', c: 'var(--grape)', t: 'Product demo ' + (++seq) + '.mp4', s: 'Video · 2:14 · 486 MB' };
-      var r = makeRow(it, ic('star', 'sm') + 'Saved');
+      var v = T.video(++seq);
+      var it = { kind: 'video', c: tint.video, t: v.t, s: v.s };
+      var r = makeRow(it, ic('star', 'sm') + T.saved);
       macList.insertBefore(r, macList.firstElementChild); trim(macList, 6); flash(r);
-      send({ to: 'phone', it: it, srcRow: r, big: '486 MB', msg: 'Big files show up on the iPhone right away, with a thumbnail. The 486 MB download happens only when you open it.' });
+      send({ to: 'phone', it: it, srcRow: r, big: '486 MB', msg: T.mVideo });
+    },
+    share: function () {
+      var top = phList.firstElementChild;
+      if (!top) return;
+      sheetTitle.textContent = top.querySelector('b').textContent;
+      sheet.hidden = false;
+      sheetRow = top;
+      say(T.mPick);
+      var first = sheet.querySelector('button'); if (first) first.focus({ preventScroll: true });
     },
     wifi: function () {
       online = !online;
       wire.classList.toggle('down', !online);
       wifiBtn.classList.toggle('on', !online);
       wifiBtn.setAttribute('aria-pressed', online ? 'false' : 'true');
-      wifiBtn.querySelector('span').textContent = online ? 'iPhone leaves Wi-Fi' : 'iPhone back on Wi-Fi';
+      wifiBtn.querySelector('span').textContent = online ? T.leave : T.back;
       wifiBtn.querySelector('use').setAttribute('href', online ? '#i-wifioff' : '#i-wifi');
-      wireChip.textContent = online ? 'Same Wi-Fi' : 'Waiting for Wi-Fi';
-      wireNote.textContent = online ? 'Encrypted, device to device' : 'The iPhone never syncs on mobile data';
-      phPill.textContent = online ? 'Synced' : 'Off Wi-Fi';
+      wireChip.textContent = online ? T.same : T.away;
+      wireNote.textContent = online ? T.noteOn : T.noteOff;
+      phPill.textContent = online ? T.phOn : T.phOff;
       phPill.style.setProperty('--c', online ? 'var(--mint)' : 'var(--tang)');
-      macPill.textContent = online ? 'iPhone nearby' : 'iPhone away';
+      macPill.textContent = online ? T.macOn : T.macOff;
       macPill.style.setProperty('--c', online ? 'var(--mint)' : 'var(--muted)');
       if (online) {
         var q2 = queue.slice(); queue = [];
-        if (!q2.length) say('Back on Wi-Fi. Everything is up to date.');
+        if (!q2.length) say(T.mBack);
         q2.forEach(function (item, i) { setTimeout(function () { send(item); }, i * 450); });
       } else {
-        say('The iPhone left Wi-Fi. Keep saving on either device — nothing is lost.');
+        say(T.mLeft);
       }
     }
   };
+  var sheet = demo.querySelector('.d-sheet');
+  var sheetTitle = demo.querySelector('.d-sheet-title');
+  var sheetRow = null;
+  function shareTo(app) {
+    sheet.hidden = true;
+    var row = sheetRow; sheetRow = null;
+    if (!row) return;
+    var st = row.querySelector('.st');
+    var big = st && st.classList.contains('dl');
+    if (big && !online) { say(T.mNeedMac); return; }
+    if (big) setStatus(row, ic('check', 'sm') + T.downloaded);
+    flash(row);
+    say(big ? T.mSharedBig(app) : T.mShared(app, row.querySelector('b').textContent));
+  }
   demo.addEventListener('click', function (e) {
+    var to = e.target.closest('[data-to]');
+    if (to) { shareTo(to.dataset.to); return; }
+    if (!sheet.hidden && !e.target.closest('.d-sheet-card') && !e.target.closest('[data-act="share"]')) { sheet.hidden = true; sheetRow = null; }
     var b = e.target.closest('[data-act]');
     if (b && acts[b.dataset.act]) acts[b.dataset.act]();
   });
+  demo.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sheet.hidden) { sheet.hidden = true; sheetRow = null; } });
 })();

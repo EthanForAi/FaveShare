@@ -3,14 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Privacy &amp; security — LocalPocket</title>
-<meta name="description" content="How LocalPocket keeps your clipboard and favorites private: History never leaves the device, favorites sync only between your own devices over an end-to-end encrypted LAN connection, with no account, no cloud and no analytics.">
-<meta property="og:title" content="Privacy &amp; security — LocalPocket">
+<title>Privacy &amp; security — FaveShare</title>
+<meta name="description" content="How FaveShare keeps what you save private: History never leaves the device, favorites sync only between your own devices over an end-to-end encrypted LAN connection, with no account, no cloud and no analytics.">
+<meta property="og:title" content="Privacy &amp; security — FaveShare">
 <meta property="og:description" content="Your favorites never touch a server. Device-to-device sync over your own network, end-to-end encrypted.">
 <meta property="og:image" content="assets/img/mac-favorites.png">
 <meta name="theme-color" content="#5B43E8">
 <link rel="icon" type="image/png" href="assets/img/favicon.png">
 <link rel="apple-touch-icon" href="assets/img/app-icon.png">
+<link rel="alternate" hreflang="en" href="security.html">
+<link rel="alternate" hreflang="zh-Hans" href="zh-hans/security.html">
+<link rel="alternate" hreflang="zh-Hant" href="zh-hant/security.html">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
@@ -45,9 +48,9 @@
 
 <header class="site-head">
   <div class="wrap head-row">
-    <a class="brand" href="index.html" aria-label="LocalPocket home">
+    <a class="brand" href="index.html" aria-label="FaveShare home">
       <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>
-      LocalPocket
+      FaveShare
     </a>
     <nav class="nav" id="nav" aria-label="Main">
       <a href="features.html">Features</a>
@@ -57,6 +60,10 @@
       <a href="support.html">Support</a>
     </nav>
     <div class="head-tools">
+      <details class="lang-menu">
+        <summary class="icon-btn lang-btn" aria-label="Language: English"><svg class="ic sm" aria-hidden="true"><use href="#i-globe"/></svg><span>EN</span></summary>
+        <div class="lang-pop"><a href="security.html" lang="en" aria-current="true">English</a><a href="zh-hans/security.html" lang="zh-Hans" hreflang="zh-Hans">简体中文</a><a href="zh-hant/security.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div>
+      </details>
       <button class="icon-btn theme-btn" type="button" aria-label="Switch light or dark theme"><svg class="ic sm sun-i" aria-hidden="true"><use href="#i-sun"/></svg><svg class="ic sm moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
       <a class="btn pri sm" href="download.html">Download</a>
       <button class="icon-btn menu-btn" type="button" aria-label="Menu" aria-controls="nav" aria-expanded="false"><svg class="ic sm" aria-hidden="true"><use href="#i-menu"/></svg></button>
@@ -71,7 +78,50 @@
   <div class="wrap">
     <span class="eyebrow">Privacy &amp; security</span>
     <h1>Your favorites never touch a server.</h1>
-    <p class="lede">LocalPocket has no account, no cloud and no analytics. What you copy stays on the device where you copied it. What you star travels only between your own devices, over your own network, encrypted from one end to the other.</p>
+    <p class="lede">No account. No cloud. Encrypted, device to device.</p>
+    <div class="sec-art" style="max-width:520px;margin-top:28px;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="A Mac and an iPhone under one Wi-Fi signal, passing items back and forth over an encrypted link."><defs><marker id="ah-sec" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><path d="M152.6 38.1 A9.5 9.5 0 0 1 167.4 38.1" class="wifi" style="animation-delay:0.0s"/>
+<path d="M145.2 32.2 A19.0 19.0 0 0 1 174.8 32.2" class="wifi" style="animation-delay:0.25s"/>
+<path d="M137.8 26.3 A28.5 28.5 0 0 1 182.2 26.3" class="wifi" style="animation-delay:0.5s"/>
+<circle cx="160" cy="44" r="3.2" class="pr"/>
+<rect x="20" y="78" width="124" height="77" rx="6" class="sf ln"/>
+<rect x="26" y="84" width="30" height="65" rx="6" class="s2"/>
+<rect x="32" y="94" width="17" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="32" y="106" width="17" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="32" y="118" width="17" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="54" y="86" width="82" height="12" rx="6" class="hl"/>
+<rect x="57" y="90" width="6" height="6" rx="2" style="fill:var(--sky)" opacity=".85"/>
+<rect x="69" y="91" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="98" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="57" y="104" width="6" height="6" rx="2" style="fill:var(--coral)" opacity=".85"/>
+<rect x="69" y="105" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="112" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="57" y="118" width="6" height="6" rx="2" style="fill:var(--tang)" opacity=".85"/>
+<rect x="69" y="120" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="126" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="57" y="133" width="6" height="6" rx="2" style="fill:var(--mint)" opacity=".85"/>
+<rect x="69" y="134" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="141" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<path d="M11 155 h141 l-4 4 h-134 z" class="lnf"/>
+<rect x="236" y="54" width="66" height="128" rx="13" class="bz"/>
+<rect x="239" y="57" width="59" height="121" rx="10" class="bgf"/>
+<rect x="259" y="61" width="20" height="5" rx="2" class="bz"/>
+<rect x="245" y="74" width="28" height="5" rx="2" class="ink"/>
+<rect x="244" y="84" width="50" height="18" rx="5" class="hl"/>
+<rect x="247" y="88" width="11" height="11" rx="3" style="fill:var(--coral)" opacity=".85"/>
+<rect x="261" y="90" width="22" height="3" rx="1" class="ink" opacity=".7"/>
+<rect x="261" y="94" width="16" height="2" rx="1" class="mu" opacity=".45"/>
+<rect x="244" y="105" width="50" height="18" rx="5" class="sf"/>
+<rect x="247" y="109" width="11" height="11" rx="3" style="fill:var(--sky)" opacity=".85"/>
+<rect x="261" y="111" width="22" height="3" rx="1" class="ink" opacity=".7"/>
+<rect x="261" y="115" width="16" height="2" rx="1" class="mu" opacity=".45"/>
+<rect x="244" y="127" width="50" height="18" rx="5" class="sf"/>
+<rect x="247" y="130" width="11" height="11" rx="3" style="fill:var(--tang)" opacity=".85"/>
+<rect x="261" y="132" width="22" height="3" rx="1" class="ink" opacity=".7"/>
+<rect x="261" y="136" width="16" height="2" rx="1" class="mu" opacity=".45"/>
+<path d="M150 126 L232 126" class="wire"/>
+<circle cx="191" cy="126" r="11" class="sf" style="stroke:var(--primary);stroke-width:2"/><rect x="186.8" y="125.5" width="8.4" height="6.1" rx="1.3" class="pr"/><path d="M188.4 125.5 v-2.0 a2.6 2.6 0 0 1 5.3 0 v2.0" fill="none" style="stroke:var(--primary);stroke-width:1.5"/>
+<g opacity="0"><rect x="-9" y="-7" width="18" height="14" rx="4" class="su"/><animateMotion path="M150,110 L232,110" dur="2.4s" begin="0s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="2.4s" begin="0s" repeatCount="indefinite"/></g>
+<g opacity="0"><rect x="-9" y="-7" width="18" height="14" rx="4" class="sky"/><animateMotion path="M232,142 L150,142" dur="2.4s" begin="1.2s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="2.4s" begin="1.2s" repeatCount="indefinite"/></g></svg></div>
     <div class="hero-meta">
       <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>No sign-up, no servers</span>
       <span><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Works with no internet at all</span>
@@ -133,7 +183,7 @@
         <ul class="checks">
           <li><span><b>Nothing to eavesdrop.</b> The password is checked with a password-authenticated key exchange (<span class="tech">SPAKE2</span>, with the password stretched by <span class="tech">Argon2id</span>). Someone recording your Wi-Fi learns neither the password nor anything they could use to guess it offline.</span></li>
           <li><span><b>Guessing is slow.</b> After 5 wrong tries a device stops answering for 5 minutes, then 10, 20 and so on, up to a day. No more than 20 wrong tries an hour are allowed in total.</span></li>
-          <li><span><b>Strong by default.</b> LocalPocket asks for a password of at least 8 characters, rejects common ones, and shows a strength meter and a suggestion.</span></li>
+          <li><span><b>Strong by default.</b> FaveShare asks for a password of at least 8 characters, rejects common ones, and shows a strength meter and a suggestion.</span></li>
           <li><span><b>Forgot it?</b> Any device already in the group can set a new password. Existing members stay joined.</span></li>
         </ul>
       </div>
@@ -160,8 +210,8 @@
       <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></div><h3>Encrypted sessions</h3><p>Sync runs in a <span class="tech">Noise XX</span> session (X25519, ChaCha20-Poly1305, BLAKE2s). Both devices prove who they are, and a device from another group can't complete the handshake.</p></div>
       <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></div><h3>LAN only</h3><p>Sync happens on your Wi-Fi or Ethernet, and it works without an internet connection. iPhones sync on Wi-Fi only, never on mobile data.</p></div>
       <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></div><h3>Quiet discovery</h3><p>Bonjour adverts carry only what's needed to connect: a device name and type, a short pairing code and a group tag that changes every day. Never a favorite, never History.</p></div>
-      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-cloudoff"/></svg></div><h3>No account, no analytics</h3><p>There is no LocalPocket server to sign in to, and nothing is reported back to us. Logs never contain the text of what you copied or saved.</p></div>
-      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></div><h3>Checked on arrival</h3><p>Every device checks the type, size and path of whatever it receives, so a member can't write files outside LocalPocket's own folders.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-cloudoff"/></svg></div><h3>No account, no analytics</h3><p>There is no FaveShare server to sign in to, and nothing is reported back to us. Logs never contain the text of what you copied or saved.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></div><h3>Checked on arrival</h3><p>Every device checks the type, size and path of whatever it receives, so a member can't write files outside FaveShare's own folders.</p></div>
     </div>
   </div>
 </section>
@@ -176,7 +226,7 @@
         <p class="lede">Membership is a list that every member signs and shares. A device admitted by any member is trusted by all — and a device removed by any member is removed everywhere.</p>
         <ul class="checks">
           <li><span><b>Group-wide removal.</b> Remove a device on any member. Online members apply it at once; offline ones as soon as they reconnect to anyone in the group.</span></li>
-          <li><span><b>Change the password next.</b> After a removal, LocalPocket asks you to change the group password, because whoever had that device may know it. The removed device can't rejoin with the new one.</span></li>
+          <li><span><b>Change the password next.</b> After a removal, FaveShare asks you to change the group password, because whoever had that device may know it. The removed device can't rejoin with the new one.</span></li>
           <li><span><b>Removed devices can't come back in.</b> Changes a removed device sends after the group knows about the removal are rejected, even if it tries to back-date them.</span></li>
         </ul>
       </div>
@@ -205,9 +255,9 @@
     </div>
     <div class="grid c2">
       <div class="card reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></div><h3>Every file verified</h3><p>Files are stored by their SHA-256 fingerprint, so identical files are kept once. Transfers stream in chunks, resume where they stopped, and a file only counts as saved once its fingerprint matches. Running out of disk pauses a transfer; it never leaves a broken favorite.</p></div>
-      <div class="card reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-split"/></svg></div><h3>Both versions kept</h3><p>Each favorite carries a version vector stamped with a hybrid logical clock, so LocalPocket can tell a later edit from one made at the same time, without trusting device clocks. If two devices edit the same note while apart, you get “Edited on both devices” and choose — nothing is silently overwritten.</p></div>
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-split"/></svg></div><h3>Both versions kept</h3><p>Each favorite carries a version vector stamped with a hybrid logical clock, so FaveShare can tell a later edit from one made at the same time, without trusting device clocks. If two devices edit the same note while apart, you get “Edited on both devices” and choose — nothing is silently overwritten.</p></div>
       <div class="card reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></div><h3>Deletions stay deleted</h3><p>Deleted favorites sit in Recently deleted for 30 days on every device. Permanent deletions leave a durable marker, so a device that was offline for weeks can't bring them back. A device away for 90 days or more fully reconciles before it sends any changes.</p></div>
-      <div class="card reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></div><h3>Mixed versions welcome</h3><p>Devices agree on a protocol version when they connect and keep fields they don't understand. If two devices have no version in common, sync with that device pauses and asks you to update LocalPocket — data is never dropped or rewritten.</p></div>
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></div><h3>Mixed versions welcome</h3><p>Devices agree on a protocol version when they connect and keep fields they don't understand. If two devices have no version in common, sync with that device pauses and asks you to update FaveShare — data is never dropped or rewritten.</p></div>
     </div>
   </div>
 </section>
@@ -231,7 +281,7 @@
       </div>
       <p class="arch-arrow">generated Swift bindings (UniFFI)</p>
       <div class="arch-layer core">
-        <b>LocalPocket core<small>Rust · same code on both</small></b>
+        <b>FaveShare core<small>Rust · same code on both</small></b>
         <div class="mods">
           <span><code>lp-model</code> records, clocks, version vectors</span>
           <span><code>lp-store</code> SQLite, files, search</span>
@@ -249,7 +299,7 @@
       <div class="card mini reveal"><h3>Two databases</h3><p>Your favorites library and your History are separate files. The sync engine can only open the library, which is why History can't leak into sync.</p></div>
       <div class="card mini reveal"><h3>State-based sync</h3><p>Devices exchange the current state of changed records rather than a log of operations, so receiving the same change twice is harmless and any device can relay another's changes.</p></div>
       <div class="card mini reveal"><h3>Content-addressed files</h3><p>Files are stored once under their SHA-256. That gives deduplication, integrity checks and resumable transfers, and lets a phone hold a favorite's details without the file.</p></div>
-      <div class="card mini reveal"><h3>Foreground-first on iPhone</h3><p>iOS doesn't allow a phone to run a network service all the time. The iPhone syncs while LocalPocket is open and says plainly what is and isn't on the phone.</p></div>
+      <div class="card mini reveal"><h3>Foreground-first on iPhone</h3><p>iOS doesn't allow a phone to run a network service all the time. The iPhone syncs while FaveShare is open and says plainly what is and isn't on the phone.</p></div>
       <div class="card mini reveal"><h3>No primary device</h3><p>Any two members can sync. After your Mac syncs with your iPhone, the iPhone can pass those changes on to another Mac — even with the first one switched off.</p></div>
     </div>
   </div>
@@ -289,7 +339,7 @@
       <h2>Private by design, not by setting.</h2>
       <p>No account to create, nothing to opt out of. Set up your group with one password and keep your favorites on your own devices.</p>
       <div class="btn-row sp-top">
-        <a class="btn sun" href="download.html">Get LocalPocket</a>
+        <a class="btn sun" href="download.html">Get FaveShare</a>
         <a class="btn ghost" href="privacy.html">Read the privacy policy</a>
       </div>
     </div>
@@ -303,14 +353,14 @@
   <div class="wrap">
     <div class="foot-grid">
       <div>
-        <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>LocalPocket</a>
-        <p>Clipboard history and favorites for Mac and iPhone, synced over your own network. No account, no cloud.</p>
+        <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>FaveShare</a>
+        <p>Save the things you send again and again, and share them in two taps from your Mac or iPhone. No account, no cloud.</p>
       </div>
       <div><h4>Product</h4><ul><li><a href="features.html">Features</a></li><li><a href="mac.html">Mac</a></li><li><a href="iphone.html">iPhone</a></li><li><a href="download.html">Download</a></li></ul></div>
       <div><h4>Trust</h4><ul><li><a href="security.html">Privacy &amp; security</a></li><li><a href="security.html#architecture">How it's built</a></li><li><a href="privacy.html">Privacy policy</a></li></ul></div>
       <div><h4>Help</h4><ul><li><a href="support.html">Support &amp; FAQ</a></li><li><a href="support.html#troubleshooting">Sync troubleshooting</a></li><li><a href="download.html#requirements">System requirements</a></li></ul></div>
     </div>
-    <div class="foot-base"><span>© 2026 LocalPocket</span><span>Your favorites stay on your devices.</span></div>
+    <div class="foot-base"><span>© 2026 FaveShare</span><span class="foot-langs"><a href="security.html" aria-current="true">English</a> · <a href="zh-hans/security.html" lang="zh-Hans">简体中文</a> · <a href="zh-hant/security.html" lang="zh-Hant">繁體中文</a></span><span>Your favorites stay on your devices.</span></div>
   </div>
 </footer>
 <script src="assets/site.js"></script>
