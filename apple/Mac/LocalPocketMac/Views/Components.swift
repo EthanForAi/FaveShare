@@ -208,8 +208,12 @@ struct NoteBanner<Trailing: View>: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(tint)
-            text.font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+            // Wrap within the available width. (`fixedSize(vertical:)` here broke the whole window's
+            // layout on screens without a ScrollView, e.g. Recently deleted.)
+            text.font(.system(size: 13))
+                .lineLimit(nil)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
