@@ -56,6 +56,10 @@ targets:
       - package: LocalPocketRustCore
       - target: ShareExtension
         embed: true
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.iOS:
+          enabled: 1
     entitlements:
       path: LocalPocketiOS/LocalPocketiOS.entitlements
       properties:
@@ -97,6 +101,10 @@ targets:
         product: LocalPocketInbox
       - package: LocalPocketUI
       - package: LocalPocketKit
+    attributes:
+      SystemCapabilities:
+        com.apple.ApplicationGroups.iOS:
+          enabled: 1
     entitlements:
       path: ShareExtension/ShareExtension.entitlements
       properties:
