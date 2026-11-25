@@ -1,0 +1,71 @@
+import XCTest
+
+/// Clicks History rows one after another, the way a person does, and checks that the side panel
+/// follows the selection. Runs the app on MockCore (`-LPMock YES`): no real library, no Keychain.
+final class HistorySelectionUITests: XCTestCase {
+    private let app = XCUIApplication()
+
+    override func setUp() {
+        continueAfterFailure = false
+        app.launchArguments = ["-LPMock", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        app.activate()
+    }
+
+    override func tearDown() {
+        app.terminate()
+    }
+
+    /// Occurrences of `label` on screen: 1 = only the row, 2 = row + side panel.
+    private func count(_ label: String) -> Int {
+        app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", label, label)).count
+            + app.links.matching(NSPredicate(format: "label == %@", label)).count
+    }
+
+    private func row(_ label: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label == %@", label)).firstMatch
+    }
+
+    private func waitFor(_ label: String, count expected: Int, file: StaticString = #filePath, line: UInt = #line) {
+        let deadline = Date().addingTimeInterval(4)
+        while Date() < deadline, count(label) != expected { RunLoop.current.run(until: Date().addingTimeInterval(0.1)) }
+        XCTAssertEqual(count(label), expected, "“\(label)” shown \(count(label))×, expected \(expected)×", file: file, line: line)
+    }
+
+    func testSelectingHistoryRowsOneAfterAnother() {
+        XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 15))
+        app.typeKey("2", modifierFlags: .command)   // View › History
+
+        let thanks = "Thanks for reaching out! Our team will get back to you within one business day."
+        let code = "npm run build"
+        let link = "https://docs.northwind.example/onboarding"
+        if !row(thanks).waitForExistence(timeout: 10) {
+            print("UI-TREE-BEGIN\n" + String(app.debugDescription.prefix(6000)) + "\nUI-TREE-END")
+            XCTFail("History rows not found")
+            return
+        }
+
+        // Nothing selected: only the rows.
+        XCTAssertEqual(count(thanks), 1)
+
+        row(thanks).click()
+        waitFor(thanks, count: 2)
+
+        row(code).click()
+        waitFor(code, count: 2)
+        waitFor(thanks, count: 1)
+
+        row(link).click()
+        waitFor(link, count: 2)
+        waitFor(code, count: 1)
+
+        // Back to the first one, then twice more in quick succession.
+        row(thanks).click()
+        waitFor(thanks, count: 2)
+        row(code).click()
+        row(link).click()
+        waitFor(link, count: 2)
+        waitFor(thanks, count: 1)
+        waitFor(code, count: 1)
+    }
+}

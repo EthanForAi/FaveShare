@@ -7279,6 +7279,22 @@
           }
         }
       }
+    },
+    "Select an item to see it here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择一条记录，在这里查看内容。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選擇一筆記錄，在這裡檢視內容。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

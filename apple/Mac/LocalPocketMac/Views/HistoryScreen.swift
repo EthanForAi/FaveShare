@@ -43,13 +43,13 @@ struct HistoryScreen: View {
                 list
             }
             .frame(minWidth: 360, maxWidth: .infinity)
-            if HistoryInfoPanel.previewClip(env.history) != nil {
-                Divider()
-                HistoryInfoPanel()
-                    .frame(width: 300)
-                    .frame(maxHeight: .infinity)
-                    .background(LP.surface2)
-            }
+            // Always present: inserting/removing the column on selection rebuilt the list and
+            // swallowed the next click, so selecting rows one after another stopped working.
+            Divider()
+            HistoryInfoPanel()
+                .frame(width: 300)
+                .frame(maxHeight: .infinity)
+                .background(LP.surface2)
         }
         .confirmationDialog(Text("Clear History?"), isPresented: $h.confirmClear, titleVisibility: .visible) {
             Button("Clear History", role: .destructive) { Task { await h.clear() } }
@@ -103,7 +103,8 @@ struct HistoryScreen: View {
                         Task { await h.star(clip) }
                     }
                     .tag(clip.id)
-                    .onDrag { NSItemProvider(object: clip.text as NSString) }
+                    // List-native drag source: unlike `.onDrag`, it doesn't compete with row selection.
+                    .itemProvider { NSItemProvider(object: clip.text as NSString) }
                 }
             }
             .listStyle(.inset)
@@ -306,7 +307,15 @@ struct HistoryInfoPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if let clip = Self.previewClip(env.history) {
-                    if clip.kind.isTextual { HistoryTextCard(clip: clip) } else { HistoryPreviewCard(clip: clip) }
+                    if clip.kind.isTextual { HistoryTextCard(clip: clip).id(clip.id) } else { HistoryPreviewCard(clip: clip).id(clip.id) }
+                } else {
+                    VStack(spacing: 8) {
+                        Image(systemName: "hand.point.left").font(.system(size: 22, weight: .semibold)).foregroundStyle(LP.primary.opacity(0.6))
+                        Text("Select an item to see it here.").font(.system(size: 13)).foregroundStyle(LP.muted)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 80)
                 }
             }
             .padding(16)

@@ -105,7 +105,29 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_HOST: "$(BUILT_PRODUCTS_DIR)/LocalPocketMac.app/Contents/MacOS/LocalPocketMac"
         BUNDLE_LOADER: "$(TEST_HOST)"
+  LocalPocketMacUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - path: LocalPocketMacUITests
+    dependencies:
+      - target: LocalPocketMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.localpocket.mac.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: LocalPocketMac
 schemes:
+  LocalPocketMac-UITests:
+    build:
+      targets:
+        LocalPocketMac: all
+        LocalPocketMacUITests: [test]
+    test:
+      config: Debug
+      gatherCoverageData: false
+      targets:
+        - LocalPocketMacUITests
   LocalPocketMac-Direct:
     build:
       targets:
