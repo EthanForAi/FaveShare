@@ -100,7 +100,7 @@ public final class BonjourBrowser: ServiceBrowsing {
             if let existing = resolved[key], txtChanged {
                 // Address is unchanged; refresh TXT-derived fields without re-resolving.
                 let e = existing.endpoint
-                resolved[key] = DiscoveredService(instanceName: name, endpoint: DiscoveryTXT.endpoint(host: e.host, port: e.port, txt: txt))
+                resolved[key] = DiscoveredService(instanceName: name, endpoint: DiscoveryTXT.endpoint(host: e.host, port: e.port, txt: txt, instanceName: name))
                 continue
             }
             guard resolvers[key] == nil else { continue }
@@ -109,7 +109,7 @@ public final class BonjourBrowser: ServiceBrowsing {
                 self.resolvers[key]?.cancel()
                 self.resolvers[key] = nil
                 guard self.txtByKey[key] != nil else { return }   // vanished meanwhile
-                self.resolved[key] = DiscoveredService(instanceName: name, endpoint: DiscoveryTXT.endpoint(host: host, port: port, txt: self.txtByKey[key] ?? [:]))
+                self.resolved[key] = DiscoveredService(instanceName: name, endpoint: DiscoveryTXT.endpoint(host: host, port: port, txt: self.txtByKey[key] ?? [:], instanceName: name))
                 self.publish()
             }
             resolvers[key] = resolver

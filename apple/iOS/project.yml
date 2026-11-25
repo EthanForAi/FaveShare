@@ -32,6 +32,10 @@ packages:
     path: ../Packages/LocalPocketUI
   LocalPocketPlatform:
     path: ../Packages/LocalPocketPlatform
+  # The real core (Rust via UniFFI). Run `scripts/build-core.sh` first: it produces the XCFramework.
+  # App target only: the Share Extension must never link the core (extension memory limit).
+  LocalPocketRustCore:
+    path: ../Packages/LocalPocketRustCore
 
 targets:
   LocalPocketiOS:
@@ -46,6 +50,7 @@ targets:
         product: LocalPocketPlatform
       - package: LocalPocketPlatform
         product: LocalPocketInbox
+      - package: LocalPocketRustCore
       - target: ShareExtension
         embed: true
     entitlements:

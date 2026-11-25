@@ -6,13 +6,19 @@ import LocalPocketUI
 struct FavoritesView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
-    @State private var collectionId: String?
+    @State private var scope: Scope = .all
     @State private var kind: KindFilter = .all
     @State private var items: [FavoriteSummary] = []
     @State private var loaded = false
     @State private var pendingDelete: FavoriteSummary?
 
-    private struct LoadKey: Equatable { var q: String; var c: String?; var k: KindFilter; var v: Int }
+    /// Which collection chip is selected.
+    enum Scope: Hashable {
+        case all, unsorted, collection(String)
+        var collectionId: String? { if case .collection(let id) = self { return id } else { return nil } }
+    }
+
+    private struct LoadKey: Equatable { var q: String; var s: Scope; var k: KindFilter; var v: Int }
 
     var body: some View {
         @Bindable var model = model
@@ -64,8 +70,12 @@ struct FavoritesView: View {
             .refreshable { await model.syncNow() }
             .navigationDestination(for: String.self) { FavoriteDetailView(id: $0) }
             .overlay(alignment: .bottomTrailing) { AddButton { model.showAddSheet = true } }
-            .task(id: LoadKey(q: query, c: collectionId, k: kind, v: model.libraryVersion)) { await load() }
-            .sheet(isPresented: $model.showAddSheet) { AddSheet(defaultCollection: collectionId) }
+            .task(id: LoadKey(q: query, s: scope, k: kind, v: model.libraryVersion)) { await load() }
+            .onChange(of: model.collections) { _, cs in
+                // The selected collection was deleted (here or on another device).
+                if let id = scope.collectionId, !cs.contains(where: { $0.id == id }) { scope = .all }
+            }
+            .sheet(isPresented: $model.showAddSheet) { AddSheet(defaultCollection: scope.collectionId) }
             .sheet(item: $pendingDelete) { f in
                 DeleteConfirmSheet(title: f.title) { Task { await model.delete(id: f.id, title: f.title) } }
             }
@@ -76,7 +86,7 @@ struct FavoritesView: View {
         // Debounce typing.
         if !query.isEmpty { try? await Task.sleep(for: .milliseconds(150)) }
         guard !Task.isCancelled else { return }
-        let q = FavoriteQuery(text: query, collectionId: collectionId, kind: kind)
+        let q = FavoriteQuery(text: query, collectionId: scope.collectionId, kind: kind, unsortedOnly: scope == .unsorted)
         if let r = try? await model.core.favorites(q) {
             withAnimation(LP.spring) { items = r }
         }
@@ -86,16 +96,25 @@ struct FavoritesView: View {
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Chip(title: String(localized: "All"), selected: collectionId == nil) { withAnimation(LP.spring) { collectionId = nil } }
+                Chip(title: String(localized: "All"), count: model.counts?.all, selected: scope == .all) { select(.all) }
+                    .accessibilityIdentifier("chip.all")
                 ForEach(model.collections) { c in
-                    Chip(title: c.name, color: LP.collectionColor(c.colorIndex), selected: collectionId == c.id) {
-                        withAnimation(LP.spring) { collectionId = collectionId == c.id ? nil : c.id }
-                    }
+                    Chip(title: c.name, color: LP.collectionColor(c.colorIndex), count: model.counts?.byCollection[c.id] ?? c.count,
+                         selected: scope == .collection(c.id)) { select(.collection(c.id)) }
+                }
+                // Unsorted shows only when something is in it (or it is selected).
+                if (model.counts?.unsorted ?? 0) > 0 || scope == .unsorted {
+                    Chip(title: String(localized: "Unsorted"), color: LP.muted, count: model.counts?.unsorted, selected: scope == .unsorted) { select(.unsorted) }
+                        .accessibilityIdentifier("chip.unsorted")
                 }
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 2)
         }
+    }
+
+    private func select(_ s: Scope) {
+        withAnimation(LP.spring) { scope = (scope == s && s != .all) ? .all : s }
     }
 
     private var kindMenu: some View {

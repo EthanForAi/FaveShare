@@ -1,19 +1,71 @@
 import Foundation
+import UIKit
 import LocalPocketKit
+import LocalPocketRustCore
+import LocalPocketInbox
 
 /// The one place that decides which core the app runs on.
-/// At integration, replace the line below with `RustCore(...)`; nothing else changes.
+///
+/// - Normal runs: `RustCore` (the Rust core through UniFFI), phone profile, Keychain secrets, data in
+///   `<App Group>/LocalPocket` next to the Share Extension's `inbox/`.
+/// - `MockCore` (in-memory, seeded) under unit tests and with `-LPMock YES` (UI tests, screenshots,
+///   the "Simulate a Mac" developer tools).
 enum CoreProvider {
-    static func makeCore() -> any LocalPocketCore { MockCore(deviceName: "iPhone", kind: .iphone) }
+    /// Where the library lives and why (shown in Settings > Developer).
+    struct Location: Equatable {
+        var url: URL
+        /// True when it is inside the shared App Group container.
+        var inAppGroup: Bool
+    }
+
+    static func makeCore(launch: LaunchOptions = .current) throws -> any LocalPocketCore {
+        if launch.useMock { return MockCore(deviceName: "iPhone", kind: .iphone) }
+        let location = dataLocation(launch: launch)
+        #if LP_DEMO
+        if launch.freshData {
+            // UI tests of the real core: an empty library and in-memory secrets for this launch only.
+            try? FileManager.default.removeItem(at: location.url)
+            return try RustCore.make(dataDirectory: location.url, deviceName: deviceName, kind: .iphone, profile: .phone,
+                                     secrets: InMemorySecretStore())
+        }
+        #endif
+        return try RustCore.make(dataDirectory: location.url, deviceName: deviceName, kind: .iphone, profile: .phone)
+    }
+
+    /// `<App Group>/LocalPocket`. Without a provisioned App Group (an unsigned build where the
+    /// entitlement is not honoured) it falls back to `Application Support/LocalPocket`; the Share
+    /// Extension then cannot hand items over (its inbox is in a different container).
+    static func dataLocation(launch: LaunchOptions = .current, fileManager: FileManager = .default) -> Location {
+        #if LP_DEMO
+        if launch.freshData {
+            return Location(url: fileManager.temporaryDirectory.appendingPathComponent("LocalPocket-fresh", isDirectory: true), inAppGroup: false)
+        }
+        #endif
+        if AppGroup.isProvisioned {
+            return Location(url: AppGroup.shared(fileManager: fileManager).root.appendingPathComponent("LocalPocket", isDirectory: true), inAppGroup: true)
+        }
+        return Location(url: RustCore.defaultDataDirectory(), inAppGroup: false)
+    }
+
+    /// The name other devices see. Since iOS 16 this is the generic model name ("iPhone") unless the
+    /// app has the user-assigned-device-name entitlement.
+    static var deviceName: String {
+        let name = UIDevice.current.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "iPhone" : name
+    }
 }
 
-/// Launch arguments used by UI tests, screenshots and demos (`-LPOnboarding YES`, …).
+/// Launch arguments used by UI tests, screenshots and demos (`-LPMock YES`, `-LPOnboarding YES`, …).
 struct LaunchOptions {
+    /// Run on the in-memory `MockCore` instead of the real core (`-LPMock YES`; always under unit tests).
+    var useMock = false
+    /// Debug builds: start the real core on an empty temporary library with in-memory secrets (`-LPFreshData YES`).
+    var freshData = false
     /// Show onboarding even though the core already has a group.
     var forceOnboarding = false
     /// Skip reading the clipboard on open (avoids the paste prompt in UI tests).
     var noClipboardCheck = false
-    /// Link a simulated Mac at launch (demo builds; default on).
+    /// Link a simulated Mac at launch (demo builds with MockCore only; default on).
     var simulateMac = true
     /// Open on a given screen: favorites, history, devices, settings, add, detail:<id>, compose-note.
     var screen: String?
@@ -23,10 +75,14 @@ struct LaunchOptions {
     /// Launch arguments land in the UserDefaults argument domain.
     static let current = LaunchOptions(defaults: .standard)
 
+    static var isUnitTesting: Bool { ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil }
+
     init(defaults d: UserDefaults) {
+        useMock = d.bool(forKey: "LPMock") || Self.isUnitTesting
+        freshData = d.bool(forKey: "LPFreshData")
         forceOnboarding = d.bool(forKey: "LPOnboarding")
         // Reading the pasteboard blocks on the system paste prompt; never do it under XCTest.
-        noClipboardCheck = d.bool(forKey: "LPNoClipboardCheck") || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        noClipboardCheck = d.bool(forKey: "LPNoClipboardCheck") || Self.isUnitTesting
         if d.object(forKey: "LPSimulateMac") != nil { simulateMac = d.bool(forKey: "LPSimulateMac") }
         screen = d.string(forKey: "LPScreen")
         offWiFi = d.bool(forKey: "LPOffWiFi")

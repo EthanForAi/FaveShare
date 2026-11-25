@@ -117,6 +117,8 @@ extension NoteBanner where Trailing == EmptyView {
 struct Chip: View {
     let title: String
     var color: Color?
+    /// Number of favorites, shown after the title when known.
+    var count: Int?
     let selected: Bool
     let action: () -> Void
 
@@ -125,6 +127,11 @@ struct Chip: View {
             HStack(spacing: 6) {
                 if let color { Circle().fill(color).frame(width: 8, height: 8) }
                 Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                if let count {
+                    Text(count, format: .number).font(.footnote.weight(.semibold)).monospacedDigit()
+                        .foregroundStyle(selected ? LP.bg.opacity(0.75) : LP.muted)
+                        .contentTransition(.numericText())
+                }
             }
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
@@ -359,7 +366,7 @@ struct ItemThumb: View {
                 KindTile(kind, size: size)
             }
         }
-        .task(id: url) { image = await ImageLoader.thumbnail(url, maxPixel: size * 3) }
+        .task(id: url) { image = await ImageLoader.coreThumbnail(url, maxPixel: size * 3) }
     }
 }
 

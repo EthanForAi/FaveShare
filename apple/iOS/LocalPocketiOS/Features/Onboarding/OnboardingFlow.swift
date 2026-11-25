@@ -335,7 +335,9 @@ struct PasswordStep: View {
                 }
             }
             #if LP_DEMO
-            Text("Demo password: harbor-maple-71").font(.footnote).foregroundStyle(LP.muted)
+            if model.demoMac != nil {
+                Text("Demo password: harbor-maple-71").font(.footnote).foregroundStyle(LP.muted)
+            }
             #endif
         } actions: {
             Button { join() } label: {
@@ -407,6 +409,7 @@ struct JoinedStep: View {
     @State private var progress = 0.0
     @State private var count = 0
     @State private var pop = false
+    @State private var shownAt = Date()
 
     var body: some View {
         StepPage {
@@ -419,8 +422,16 @@ struct JoinedStep: View {
             if !created {
                 Card {
                     Text("\(count) favorites on this iPhone").font(.headline)
+                        .contentTransition(.numericText())
+                        .accessibilityIdentifier("onboarding.count")
                     ProgressBar(value: progress, tint: LP.mint)
                     Text("Text and previews first. Big files download when you open them.").font(.footnote).foregroundStyle(LP.muted)
+                }
+            } else if let code = model.groupState?.shortCode {
+                Card {
+                    Text("On your Mac, pick the iPhone with this code:").font(.subheadline).foregroundStyle(LP.muted)
+                    Text(code).font(.lpDisplay(.title, weight: .heavy)).monospaced().foregroundStyle(LP.primary)
+                        .accessibilityIdentifier("onboarding.code")
                 }
             }
         } actions: {
@@ -430,8 +441,13 @@ struct JoinedStep: View {
         }
         .task {
             withAnimation(LP.pop) { pop = true }
-            count = (try? await model.core.favorites(FavoriteQuery()).count) ?? 0
+            await model.reloadGroup()
             withAnimation(.easeInOut(duration: 1.6)) { progress = 1 }
+        }
+        // The first sync is running now: the count follows the library as favorites arrive.
+        .task(id: model.libraryVersion) {
+            let n = (try? await model.core.counts().all) ?? 0
+            withAnimation(LP.spring) { count = n }
         }
     }
 }

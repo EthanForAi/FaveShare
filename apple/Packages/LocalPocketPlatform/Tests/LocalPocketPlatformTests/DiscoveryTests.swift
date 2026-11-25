@@ -44,6 +44,13 @@ final class DiscoveryTXTTests: XCTestCase {
         XCTAssertEqual(e.shortCode, "4F2K")
         XCTAssertEqual(e.groupTag, "abcd")
         XCTAssertEqual(e.id, "Studio-Mac.local:47600")
+        XCTAssertNil(e.instanceName)
+    }
+
+    func testEndpointCarriesInstanceName() {
+        let e = DiscoveryTXT.endpoint(host: "m.local", port: 1, txt: ["k": "mac"], instanceName: "lp-7f3a9c")
+        XCTAssertEqual(e.instanceName, "lp-7f3a9c")
+        XCTAssertEqual(e.id, "m.local:1", "identity for lists stays host:port")
     }
 
     func testEndpointFallbacksForStrangers() {

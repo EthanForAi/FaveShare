@@ -60,15 +60,17 @@ public enum DiscoveryTXT {
     // MARK: Mapping
 
     /// Builds a `PeerEndpoint` from a resolved service. Unknown kinds map to `.other`; a missing or
-    /// unusable name falls back to the kind ("Mac", "iPhone").
-    public static func endpoint(host: String, port: UInt16, txt: [String: String]) -> PeerEndpoint {
+    /// unusable name falls back to the kind ("Mac", "iPhone"). `instanceName` is the Bonjour service
+    /// name, passed on so the core can tell services apart across address changes.
+    public static func endpoint(host: String, port: UInt16, txt: [String: String], instanceName: String? = nil) -> PeerEndpoint {
         let t = Dictionary(txt.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { a, _ in a })
         let kindRaw = (t[kindKey] ?? t["kind"] ?? "").lowercased()
         let kind = DeviceKind(rawValue: kindRaw) ?? .other
         let name = sanitize(t[nameKey] ?? t["name"], maxLength: 64) ?? defaultName(for: kind)
         let code = sanitize(t[codeKey] ?? t["code"], maxLength: 12)
         let tag = sanitize(t[groupTagKey] ?? t["tag"], maxLength: 64)
-        return PeerEndpoint(host: normalizedHost(host), port: port, name: name, kind: kind, shortCode: code, groupTag: tag)
+        return PeerEndpoint(host: normalizedHost(host), port: port, name: name, kind: kind, shortCode: code, groupTag: tag,
+                            instanceName: instanceName)
     }
 
     /// "MacBook.local." → "MacBook.local"

@@ -10,6 +10,7 @@ struct DevicesView: View {
     @State private var showChangePassword = false
     @State private var removing: DeviceInfo?
     @State private var syncing = false
+    @State private var showAddress = false
 
     var body: some View {
         NavigationStack {
@@ -32,12 +33,18 @@ struct DevicesView: View {
                     ForEach(model.groupState?.members ?? []) { m in memberCard(m) }
 
                     #if LP_DEMO
-                    if model.demoMac == nil { demoCard }
+                    if model.isMock && model.demoMac == nil { demoCard }
                     #endif
 
                     Button { showAdd = true } label: { Label("Add a device", systemImage: "plus.circle.fill") }
                         .buttonStyle(BigButtonStyle(kind: .ghost))
                         .accessibilityIdentifier("devices.add")
+                    if model.groupState?.hasGroup == true {
+                        Button("Not connecting? Enter the Mac's address") { showAddress = true }
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .accessibilityIdentifier("devices.address")
+                    }
 
                     NoteBanner(icon: "arrow.down.circle", text: Text(thresholdNote), tint: LP.sky)
                     NoteBanner(icon: "wifi", text: Text("Sync runs only on your own network. This iPhone syncs on Wi-Fi, never on mobile data."), tint: LP.mint)
@@ -50,6 +57,9 @@ struct DevicesView: View {
             .refreshable { await model.syncNow() }
             .sheet(isPresented: $showAdd) { AddDeviceSheet() }
             .sheet(isPresented: $showChangePassword) { ChangePasswordSheet() }
+            .sheet(isPresented: $showAddress) {
+                ManualAddressSheet { e in Task { await model.connect(to: e) } }
+            }
             .confirmationDialog(Text("Remove \(removing?.name ?? "")?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                                 titleVisibility: .visible, presenting: removing) { d in
                 Button("Remove", role: .destructive) {

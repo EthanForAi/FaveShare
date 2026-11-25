@@ -35,18 +35,25 @@ final class AppModel {
     @ObservationIgnored private let ingestor: InboxIngestor
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
     @ObservationIgnored private var inboxObserver: InboxSignal.Observer?
-    @ObservationIgnored private var launched = false
+    @ObservationIgnored private var startTask: Task<Void, Never>?
 
     // Observed state
     var groupState: GroupState?
     var syncStatus = SyncStatus(phase: .idle, onlinePeers: 0, totalPeers: 0, pendingChanges: 0)
     var settings = Settings()
     var collections: [CollectionInfo] = []
+    /// Counts for the collection chips (All, Unsorted, each collection).
+    var counts: LibraryCounts?
     /// Bumped on `libraryChanged`; views re-query when it changes.
     var libraryVersion = 0
     var historyVersion = 0
     /// favoriteId → 0…1 while downloading.
     var transfers: [String: Double] = [:]
+    /// Downloads that stopped and will resume later, with the reason (detail screen).
+    var pausedTransfers: [String: TransferPauseReason] = [:]
+    /// Downloads the user asked for (Download button, Keep offline). Only these toast when they finish;
+    /// small files that download automatically arrive quietly.
+    @ObservationIgnored private var requestedDownloads: Set<String> = []
     /// Items that just arrived from another device (highlighted briefly).
     var arrived: Set<String> = []
     var toast: Toast?
@@ -56,6 +63,9 @@ final class AppModel {
     var onboarding: OnboardingEntry?
     /// Demo: a simulated Mac linked to this iPhone's MockCore.
     var demoMac: DemoMac?
+
+    /// Running on the in-memory `MockCore` (UI tests, screenshots, demo tools).
+    var isMock: Bool { core is MockCore }
 
     init(core: any LocalPocketCore, coordinator: SyncCoordinator? = nil, group: AppGroup = .shared(), launch: LaunchOptions = .current) {
         self.core = core
@@ -68,9 +78,16 @@ final class AppModel {
     // MARK: Lifecycle
 
     /// First launch work: subscribe to events, load state, decide on onboarding.
+    /// Safe to call more than once; every caller waits until the first run has finished (scene
+    /// activation must not read the clipboard before onboarding has been decided).
     func start() async {
-        guard !launched else { return }
-        launched = true
+        if let t = startTask { await t.value; return }
+        let t = Task { await self.performStart() }
+        startTask = t
+        await t.value
+    }
+
+    private func performStart() async {
         let stream = core.events()
         eventsTask = Task { [weak self] in
             for await e in stream { self?.handle(e) }
@@ -112,7 +129,20 @@ final class AppModel {
     /// `BGAppRefreshTask`: best effort, one short sync round (architecture §10.3).
     func backgroundRefresh() async {
         await ingestInbox()
-        if coordinator.networkAllowed { await core.syncNow() }
+        if coordinator.networkAllowed && !coordinator.isForeground {
+            // The phone core makes no new connections while in the background, so open the gate for one
+            // short round, wait until it settles (or ~20 s), then close it again unless the app came forward.
+            await core.setForeground(true)
+            await core.syncNow()
+            let deadline = Date().addingTimeInterval(20)
+            try? await Task.sleep(for: .seconds(2))
+            while Date() < deadline {
+                let s = await core.syncStatus()
+                if s.phase != .syncing && s.pendingChanges == 0 { break }
+                try? await Task.sleep(for: .milliseconds(500))
+            }
+            if !coordinator.isForeground { await core.setForeground(false) }
+        }
         scheduleRefresh()
     }
 
@@ -129,6 +159,7 @@ final class AppModel {
         case .libraryChanged:
             libraryVersion += 1
             Task { await reloadCollections() }
+            Task { await reloadCounts() }
         case .historyChanged:
             historyVersion += 1
         case .membersChanged:
@@ -144,15 +175,32 @@ final class AppModel {
                 arrived.remove(id)
             }
         case let .transferProgress(fid, done, total):
-            if let fid, total > 0 { transfers[fid] = Double(done) / Double(total) }
+            if let fid, total > 0 {
+                transfers[fid] = min(1, Double(done) / Double(total))
+                pausedTransfers[fid] = nil
+            }
         case let .transferFinished(fid, ok):
-            if let fid { transfers[fid] = nil }
+            var requested = true
+            if let fid {
+                transfers[fid] = nil
+                pausedTransfers[fid] = nil
+                requested = requestedDownloads.remove(fid) != nil
+            }
             libraryVersion += 1
-            show(ok ? String(localized: "Downloaded and checked. Ready offline.") : String(localized: "The download didn't finish. It will try again."),
-                 icon: ok ? "checkmark.seal.fill" : "exclamationmark.triangle.fill", tint: ok ? LP.mint : LP.tang)
+            // Small files download on their own; only the ones the user asked for get a toast (failures always do).
+            if requested || !ok {
+                show(ok ? String(localized: "Downloaded and checked. Ready offline.") : String(localized: "The download didn't finish. It will try again."),
+                     icon: ok ? "checkmark.seal.fill" : "exclamationmark.triangle.fill", tint: ok ? LP.mint : LP.tang)
+            }
         case let .transferPaused(fid, reason):
-            if let fid { transfers[fid] = nil }
+            var requested = fid == nil
+            if let fid {
+                transfers[fid] = nil
+                pausedTransfers[fid] = reason
+                requested = requestedDownloads.contains(fid)
+            }
             libraryVersion += 1
+            guard requested else { break }
             switch reason {
             case .noSpace(let needed):
                 show(String(localized: "Download paused. Free up \(ByteCountFormatter.string(fromByteCount: needed, countStyle: .file)) on this iPhone."),
@@ -175,6 +223,12 @@ final class AppModel {
         syncStatus = await core.syncStatus()
         await reloadGroup()
         await reloadCollections()
+        await reloadCounts()
+    }
+
+    func reloadCounts() async {
+        guard let c = try? await core.counts() else { return }
+        if c != counts { counts = c }
     }
 
     func reloadGroup() async {
@@ -266,16 +320,56 @@ final class AppModel {
         } catch { showError(error) }
     }
 
+    /// Asks the core for a favorite's file (iPhone on-demand). Progress and the result arrive as events.
     func download(_ id: String) async {
         guard coordinator.networkAllowed else {
             show(String(localized: "Downloads wait for Wi-Fi."), icon: "wifi.exclamationmark", tint: LP.tang)
             return
         }
-        transfers[id] = 0
-        do { try await core.ensureLocal(favoriteId: id) } catch {
+        requestedDownloads.insert(id)
+        pausedTransfers[id] = nil
+        if transfers[id] == nil { transfers[id] = 0 }
+        do {
+            try await core.ensureLocal(favoriteId: id)
+            // Already here (or finished before we got back): nothing more will arrive for it.
+            if let d = try? await core.favorite(id: id), d.summary.localState == .local {
+                transfers[id] = nil
+                requestedDownloads.remove(id)
+                libraryVersion += 1
+            }
+        } catch {
             transfers[id] = nil
+            requestedDownloads.remove(id)
             showError(error)
         }
+    }
+
+    /// Keep offline on → the file is fetched now (on Wi-Fi) and never evicted; off → it may be evicted later.
+    func setKeepOffline(_ id: String, keep: Bool, isRemote: Bool) async {
+        do {
+            try await core.setKeepOffline(favoriteId: id, keep: keep)
+        } catch CoreError.networkNotAllowed {
+            show(String(localized: "Kept offline. It downloads on Wi-Fi."), icon: "wifi.exclamationmark", tint: LP.tang)
+            return
+        } catch {
+            showError(error)
+            return
+        }
+        if keep && isRemote {
+            if coordinator.networkAllowed { await download(id) } else {
+                show(String(localized: "Kept offline. It downloads on Wi-Fi."), icon: "wifi.exclamationmark", tint: LP.tang)
+            }
+        }
+        libraryVersion += 1
+    }
+
+    /// Manual address (Bonjour blocked on this network): remember the device and connect to it.
+    func connect(to endpoint: PeerEndpoint) async {
+        do {
+            try await core.addPeer(host: endpoint.host, port: endpoint.port)
+            await core.syncNow()
+            show(String(localized: "Connecting to \(endpoint.host):\(String(endpoint.port))…"), icon: "network")
+        } catch { showError(error) }
     }
 
     // MARK: Toasts

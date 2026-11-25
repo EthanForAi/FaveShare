@@ -147,8 +147,16 @@ struct DeveloperSection: View {
 
     var body: some View {
         Section {
-            Toggle("Simulate a Mac", isOn: Binding(get: { model.demoMac != nil }, set: { model.enableDemoMac($0) }))
-                .accessibilityIdentifier("dev.simulateMac")
+            LabeledContent("Core", value: model.isMock ? "MockCore (in memory)" : "RustCore")
+            if model.isMock {
+                Toggle("Simulate a Mac", isOn: Binding(get: { model.demoMac != nil }, set: { model.enableDemoMac($0) }))
+                    .accessibilityIdentifier("dev.simulateMac")
+            } else {
+                let loc = CoreProvider.dataLocation()
+                LabeledContent("Library", value: loc.inAppGroup ? "App Group/LocalPocket" : loc.url.path)
+                    .lineLimit(2).truncationMode(.middle)
+                if let code = model.groupState?.shortCode { LabeledContent("This iPhone's code", value: code) }
+            }
             if let mac = model.demoMac {
                 Button("Add a note on the Mac") { Task { await mac.addNote() } }
                     .accessibilityIdentifier("dev.macNote")
@@ -160,8 +168,11 @@ struct DeveloperSection: View {
             Button("Show onboarding") { model.onboarding = .welcome }
             Button("Ingest Share inbox now") { Task { await model.ingestInbox() } }
             LabeledContent("App Group", value: AppGroup.isProvisioned ? "shared" : "local fallback")
+            if let port = model.coordinator.advertised?.port { LabeledContent("Listening on port", value: String(port)) }
             LabeledContent("Bonjour", value: model.coordinator.advertised?.instanceName ?? "not advertising")
-        } header: { Text("Developer") } footer: { Text("Debug builds only. The simulated Mac is a second in-memory core.") }
+        } header: { Text("Developer") } footer: {
+            Text("Debug builds only. The simulated Mac is a second in-memory core; launch with -LPMock YES to use it.")
+        }
     }
 }
 #endif

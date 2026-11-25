@@ -10,6 +10,8 @@ struct PreviewBlock: View {
     let onPlay: (URL) -> Void
     let onQuickLook: (URL) -> Void
     @State private var image: UIImage?
+    /// The core's thumbnail (images and videos that are not on this iPhone yet).
+    @State private var thumb: UIImage?
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -50,9 +52,11 @@ struct PreviewBlock: View {
             } else {
                 mediaCover(play: false)
                     .task(id: detail.fileURL) { image = await ImageLoader.thumbnail(detail.fileURL, maxPixel: 1400) }
+                    .task(id: detail.summary.thumbnailURL) { thumb = await ImageLoader.coreThumbnail(detail.summary.thumbnailURL, maxPixel: 1024) }
             }
         case .video:
             mediaCover(play: true)
+                .task(id: detail.summary.thumbnailURL) { thumb = await ImageLoader.coreThumbnail(detail.summary.thumbnailURL, maxPixel: 1024) }
         case .file:
             Card {
                 HStack(spacing: 12) {
@@ -77,6 +81,12 @@ struct PreviewBlock: View {
         let local = detail.fileURL
         return ZStack(alignment: .bottomLeading) {
             LinearGradient(colors: [s.kind.tint, s.kind.tint.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            if let thumb {
+                Image(uiImage: thumb).resizable().scaledToFill()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+                    .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))
+                    .accessibilityHidden(true)
+            }
             RoundedRectangle(cornerRadius: 44, style: .continuous)
                 .fill(.white.opacity(0.18))
                 .frame(width: 170, height: 170)

@@ -1,12 +1,12 @@
 import XCTest
 
-/// Main flows on the simulator with the in-memory core and a simulated Mac.
+/// Main flows on the simulator with the in-memory core (`-LPMock YES`) and a simulated Mac.
 final class MainFlowUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
     private func launch(_ extra: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-LPNoClipboardCheck", "YES", "-LPSimulateMac", "YES"] + extra
+        app.launchArguments = ["-LPMock", "YES", "-LPNoClipboardCheck", "YES", "-LPSimulateMac", "YES"] + extra
         app.launch()
         return app
     }

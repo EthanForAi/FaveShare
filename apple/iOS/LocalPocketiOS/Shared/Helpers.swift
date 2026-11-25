@@ -22,6 +22,26 @@ enum ImageLoader {
     }
 }
 
+extension ImageLoader {
+    /// A core thumbnail: a small JPEG stored by hash **without a file extension**, so it is read by
+    /// content (`UIImage(contentsOfFile:)` sniffs the format) rather than by type-from-extension.
+    static func coreThumbnail(_ url: URL?, maxPixel: CGFloat) async -> UIImage? {
+        guard let url else { return nil }
+        return await Task.detached(priority: .utility) {
+            guard let img = UIImage(contentsOfFile: url.path) else { return nil }
+            let target = CGSize(width: maxPixel, height: maxPixel)
+            if img.size.width <= target.width && img.size.height <= target.height { return img }
+            return await img.byPreparingThumbnail(ofSize: aspectFill(img.size, in: target)) ?? img
+        }.value
+    }
+
+    /// Smallest size with the same aspect that covers `box` (rows crop the thumbnail to a square).
+    private static func aspectFill(_ s: CGSize, in box: CGSize) -> CGSize {
+        let k = min(1, max(box.width / max(1, s.width), box.height / max(1, s.height)))
+        return CGSize(width: (s.width * k).rounded(), height: (s.height * k).rounded())
+    }
+}
+
 enum Fmt {
     static func bytes(_ n: Int64?) -> String {
         guard let n else { return "" }

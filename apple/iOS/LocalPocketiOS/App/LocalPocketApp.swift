@@ -4,17 +4,25 @@ import LocalPocketUI
 
 @main
 struct LocalPocketApp: App {
-    @State private var model = AppModel(core: CoreProvider.makeCore())
+    /// Opening the library can fail (disk full, damaged database, Keychain unavailable): then the
+    /// app shows why instead of crashing.
+    @State private var boot = Boot.open()
     @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(model)
-                .tint(LP.primary)
-                .task { await model.start() }
+            switch boot {
+            case .ready(let model):
+                RootView()
+                    .environment(model)
+                    .tint(LP.primary)
+                    .task { await model.start() }
+            case .failed(let message):
+                StartupErrorView(message: message) { boot = Boot.open() }
+            }
         }
         .onChange(of: phase) { _, p in
+            guard case .ready(let model) = boot else { return }
             switch p {
             case .active: Task { await model.didBecomeActive() }
             case .background: model.didEnterBackground()
@@ -22,8 +30,44 @@ struct LocalPocketApp: App {
             }
         }
         .backgroundTask(.appRefresh(AppModel.refreshTaskId)) {
+            let current = boot
+            guard case .ready(let model) = current else { return }
             await model.backgroundRefresh()
         }
+    }
+}
+
+/// The app's core, or why it could not be opened.
+@MainActor
+enum Boot {
+    case ready(AppModel)
+    case failed(String)
+
+    static func open() -> Boot {
+        do {
+            return .ready(AppModel(core: try CoreProvider.makeCore()))
+        } catch {
+            return .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+        }
+    }
+}
+
+/// Shown when the library can't be opened.
+struct StartupErrorView: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: 16) {
+            LogoMark(size: 64).saturation(0.2)
+            Text("LocalPocket couldn't open your library").font(.lpDisplay(.title2, weight: .heavy))
+                .multilineTextAlignment(.center)
+            Text(message).font(.subheadline).foregroundStyle(LP.muted).multilineTextAlignment(.center)
+            Button("Try again", action: retry).buttonStyle(BigButtonStyle())
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(LP.bg.ignoresSafeArea())
     }
 }
 

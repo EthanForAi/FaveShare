@@ -148,7 +148,12 @@ struct FavoriteDetailView: View {
                 ProgressBar(value: progress)
                 Text("Downloading from \(model.otherDeviceName())… \(Int(progress * 100))%")
                     .font(.footnote).foregroundStyle(LP.muted).monospacedDigit()
+                    .accessibilityIdentifier("detail.progress")
             } else {
+                if let reason = model.pausedTransfers[s.id] {
+                    Label(pausedText(reason), systemImage: "pause.circle.fill")
+                        .font(.footnote.weight(.semibold)).foregroundStyle(LP.tang)
+                }
                 Button { Task { await model.download(s.id) } } label: {
                     Label(model.coordinator.networkAllowed ? "Download · \(Fmt.bytes(s.byteSize))" : "Download on Wi-Fi",
                           systemImage: "arrow.down.circle.fill")
@@ -160,6 +165,17 @@ struct FavoriteDetailView: View {
         .transition(.scale(scale: 0.95).combined(with: .opacity))
     }
 
+    private func pausedText(_ r: TransferPauseReason) -> String {
+        switch r {
+        case .noSpace(let needed):
+            return String(localized: "Paused. Free up \(Fmt.bytes(needed)) on this iPhone.")
+        case .networkNotAllowed:
+            return String(localized: "Paused until you're on Wi-Fi.")
+        case .disconnected:
+            return String(localized: "Paused. It continues when your \(model.otherDeviceName()) is nearby.")
+        }
+    }
+
     private func keepOfflineCard(_ d: FavoriteDetail) -> some View {
         Card {
             Toggle(isOn: Binding(get: { d.keepOffline }, set: { v in Task { await setKeepOffline(d, v) } })) {
@@ -169,15 +185,12 @@ struct FavoriteDetailView: View {
                 }
             }
             .tint(LP.mint)
+            .accessibilityIdentifier("detail.keepOffline")
         }
     }
 
     private func setKeepOffline(_ d: FavoriteDetail, _ keep: Bool) async {
-        do {
-            try await model.core.setKeepOffline(favoriteId: d.id, keep: keep)
-        } catch CoreError.networkNotAllowed {
-            model.show(String(localized: "Kept offline. It downloads on Wi-Fi."), icon: "wifi.exclamationmark", tint: LP.tang)
-        } catch { model.showError(error) }
+        await model.setKeepOffline(d.id, keep: keep, isRemote: d.summary.localState == .remote)
         await load()
     }
 
@@ -215,12 +228,33 @@ struct FavoriteDetailView: View {
                             Image(systemName: dv.deviceKind.symbol).foregroundStyle(LP.muted).frame(width: 22)
                             Text(dv.deviceName).font(.subheadline.weight(.semibold))
                             Spacer()
-                            Text(dv.status).font(.footnote.weight(.semibold)).foregroundStyle(dv.ok ? LP.mint : LP.tang)
+                            Text(deliveryText(dv)).font(.footnote.weight(.semibold)).foregroundStyle(dv.ok ? LP.mint : LP.tang)
+                                .multilineTextAlignment(.trailing)
                         }
                         .accessibilityElement(children: .combine)
                     }
                 }
             }
+        }
+    }
+
+    /// Localized wording for a "Where it lives" line; the core's English text only for `.other`.
+    private func deliveryText(_ dv: DeviceDelivery) -> String {
+        switch dv.code {
+        case .savedHere: return String(localized: "Saved here")
+        case .upToDate: return String(localized: "Up to date")
+        case .sending: return String(localized: "Sending…")
+        case .waitingForWiFi: return String(localized: "Waiting for Wi-Fi")
+        case .offline: return String(localized: "Offline · catches up when it is back")
+        case .downloadsWhenOpened: return String(localized: "Downloads when opened")
+        case .downloading:
+            if let p = model.transfers[id] { return String(localized: "Downloading… \(Int(p * 100))%") }
+            return String(localized: "Downloading…")
+        case .differentVersion: return String(localized: "Has a different version")
+        case .notPaired: return String(localized: "Not paired")
+        case .paused: return String(localized: "Sync paused")
+        case .updateRequired: return String(localized: "Needs a LocalPocket update")
+        case .other: return dv.status
         }
     }
 

@@ -115,13 +115,30 @@ struct HistoryView: View {
         } catch { model.showError(error) }
     }
 
+    /// Copy again: text from the clip, files and images from the core's cached copy or the original.
     private func copy(_ c: HistoryClip) {
-        if c.kind.isTextual {
-            UIPasteboard.general.string = c.text
+        Task {
+            let content: ClipContent
+            do { content = try await model.core.clipContent(id: c.id) } catch { model.showError(error); return }
+            let pb = UIPasteboard.general
+            switch content {
+            case .text(let t):
+                if c.kind == .link, let u = URL(string: t) { pb.url = u; pb.string = t } else { pb.string = t }
+            case .file(let url):
+                if c.kind == .image, let img = UIImage(contentsOfFile: url.path) {
+                    pb.image = img
+                } else if let provider = NSItemProvider(contentsOf: url) {
+                    pb.setItemProviders([provider], localOnly: false, expirationDate: nil)
+                } else {
+                    model.show(String(localized: "This copy is no longer available. Star clips you want to keep."), icon: "star", tint: LP.sun)
+                    return
+                }
+            case .unavailable:
+                model.show(String(localized: "This copy is no longer available. Star clips you want to keep."), icon: "star", tint: LP.sun)
+                return
+            }
             ClipboardReader.markOwnWrite()
             model.show(String(localized: "Copied. Paste it in any app."), icon: "doc.on.doc.fill")
-        } else {
-            model.show(String(localized: "Star it first to keep the full file."), icon: "star", tint: LP.sun)
         }
     }
 }
