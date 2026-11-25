@@ -87,9 +87,8 @@ enum TemporaryImages {
     ///   another app's container, in preference to reading that app's private folder.
     static func decide(for url: URL, pasteboardImage: (data: Data, mime: String)?) -> Decision {
         guard isTemporaryImage(url) else { return .keepReference }
-        if isOtherAppContainer(url), let p = pasteboardImage, Int64(p.data.count) <= maxCachedBytes, let img = normalized(p.data) {
-            return .cache(img.data, mime: img.mime)
-        }
+        // Read the file itself first: the image a pasteboard carries next to a file URL is often
+        // just the file's icon (Finder and browsers add one), which once showed up as the picture.
         switch readFile(url) {
         case .ok(let data):
             if let img = normalized(data) { return .cache(img.data, mime: img.mime) }
@@ -97,7 +96,8 @@ enum TemporaryImages {
         case .tooBig:
             return .keepReference
         case .unreadable:
-            if let p = pasteboardImage, Int64(p.data.count) <= maxCachedBytes, let img = normalized(p.data) {
+            if let p = pasteboardImage, Int64(p.data.count) <= maxCachedBytes, !looksLikeFileIcon(p.data),
+               let img = normalized(p.data) {
                 return .cache(img.data, mime: img.mime)
             }
             return .keepReference
@@ -115,6 +115,15 @@ enum TemporaryImages {
         guard let data = try? Data(contentsOf: url), !data.isEmpty else { return .unreadable }
         if Int64(data.count) > maxCachedBytes { return .tooBig }
         return .ok(data)
+    }
+
+    /// File icons are square at a standard icon size (16…1024 px); real pictures rarely are.
+    static func looksLikeFileIcon(_ data: Data) -> Bool {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(src) > 0,
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int else { return false }
+        if CGImageSourceGetCount(src) > 1 { return true }   // multi-size TIFF icon
+        return w == h && [16, 32, 64, 128, 256, 512, 1024].contains(w)
     }
 
     /// Checks the bytes really are an image and returns them with their MIME type. Types the core

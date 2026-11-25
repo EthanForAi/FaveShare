@@ -62,6 +62,8 @@ final class HistoryThumbnails {
                 return ImageLoader.decode(url, maxPixel: maxPixel)
             }.value
             if let cg { return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height)) }
+            // Not a decodable image: show the type tile rather than QuickLook's generic document icon.
+            return nil
         }
         // Videos, PDFs and documents (and images ImageIO can't read): QuickLook, real thumbnails only.
         let scoped = url.startAccessingSecurityScopedResource()
