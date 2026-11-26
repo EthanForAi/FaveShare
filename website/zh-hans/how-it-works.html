@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="zh-Hans" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>工作原理 — FaveShare</title>
+<meta name="description" content="保存一次，经由你自己的 Wi-Fi 同步，随处分享。隐私从设计开始：不用账号，不经云端，设备之间端到端加密。">
+<meta property="og:title" content="工作原理">
+<meta property="og:description" content="保存一次，经由你自己的 Wi-Fi 同步，随处分享。隐私从设计开始：不用账号，不经云端，设备之间端到端加密。">
+<meta property="og:image" content="../assets/img/mac-favorites.png">
+<meta name="theme-color" content="#5B43E8">
+<link rel="icon" type="image/png" href="../assets/img/favicon.png">
+<link rel="apple-touch-icon" href="../assets/img/app-icon.png">
+<link rel="alternate" hreflang="en" href="../how-it-works.html">
+<link rel="alternate" hreflang="zh-Hans" href="how-it-works.html">
+<link rel="alternate" hreflang="zh-Hant" href="../zh-hant/how-it-works.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../assets/styles.css">
+</head>
+<body>
+<a class="skip" href="#main">跳到正文</a>
+
+<header class="site-head">
+  <div class="wrap head-row">
+    <a class="brand" href="index.html" aria-label="FaveShare 首页">
+      <span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>
+      FaveShare
+    </a>
+    <nav class="nav" id="nav" aria-label="主导航">
+      <a href="index.html">首页</a>
+      <a href="use-cases.html">使用场景</a>
+      <a href="how-it-works.html" aria-current="page">工作原理</a>
+      <a href="apps.html">应用</a>
+      <a href="support.html">支持</a>
+    </nav>
+    <div class="head-tools">
+      <details class="lang-menu">
+        <summary class="icon-btn lang-btn" aria-label="语言：简体中文"><svg class="ic sm" aria-hidden="true"><use href="#i-globe"/></svg><span>简</span></summary>
+        <div class="lang-pop"><a href="../how-it-works.html" lang="en">English</a><a href="how-it-works.html" lang="zh-Hans" aria-current="true">简体中文</a><a href="../zh-hant/how-it-works.html" lang="zh-Hant" hreflang="zh-Hant">繁體中文</a></div>
+      </details>
+      <button class="icon-btn theme-btn" type="button" aria-label="切换浅色或深色主题"><svg class="ic sm sun-i" aria-hidden="true"><use href="#i-sun"/></svg><svg class="ic sm moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+      <a class="btn pri sm" href="download.html">下载</a>
+      <button class="icon-btn menu-btn" type="button" aria-label="菜单" aria-controls="nav" aria-expanded="false"><svg class="ic sm" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="page-hero">
+  <div class="blob a"></div>
+  <div class="wrap">
+    <span class="pill" style="--c:var(--primary)">工作原理</span>
+    <h1 style="margin-top:18px">保存一次。同步。分享。</h1>
+    <p class="lede">三步——中间没有任何人。</p>
+    <div class="hero-art" style="margin-top:28px">
+      <svg class="ill" viewBox="0 0 1100 500" role="img" aria-label="同一 Wi-Fi 下的 Mac 和 iPhone 通过加密连接交换收藏，iPhone 再把照片、视频、文字和文件分享到微信、WhatsApp、Telegram 和邮件。"><defs><marker id="ah-hero" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="12" y="34" width="676" height="452" rx="34" class="s2 zone"/>
+<rect x="34" y="54" width="150" height="34" rx="17" class="sf ln"/>
+<path d="M53.7 75.6 A5.5 5.5 0 0 1 62.3 75.6" class="wifi" style="animation-delay:0.0s"/>
+<path d="M49.4 72.2 A11.0 11.0 0 0 1 66.6 72.2" class="wifi" style="animation-delay:0.25s"/>
+<path d="M45.1 68.8 A16.5 16.5 0 0 1 70.9 68.8" class="wifi" style="animation-delay:0.5s"/>
+<circle cx="58" cy="79" r="1.9" class="pr"/>
+<text x="76" y="76" class="t-chip" data-i18n>同一 Wi-Fi</text>
+<path d="M340.2 110.2 A12.5 12.5 0 0 1 359.8 110.2" class="wifi" style="animation-delay:0.0s"/>
+<path d="M330.5 102.5 A25.0 25.0 0 0 1 369.5 102.5" class="wifi" style="animation-delay:0.25s"/>
+<path d="M320.8 94.8 A37.5 37.5 0 0 1 379.2 94.8" class="wifi" style="animation-delay:0.5s"/>
+<circle cx="350" cy="118" r="4.2" class="pr"/>
+<rect x="58" y="176" width="320" height="198" rx="16" class="sf ln"/>
+<rect x="64" y="182" width="77" height="186" rx="6" class="s2"/>
+<rect x="70" y="192" width="45" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="70" y="204" width="45" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="70" y="216" width="45" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="154" y="188" width="28" height="28" rx="8" style="fill:var(--sky)" opacity=".85"/>
+<rect x="188" y="189" width="112" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="188" y="196" width="76" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="151" y="220" width="219" height="34" rx="6" class="hl"/>
+<rect x="154" y="224" width="28" height="28" rx="8" style="fill:var(--coral)" opacity=".85"/>
+<rect x="188" y="225" width="112" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="188" y="232" width="76" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="154" y="259" width="28" height="28" rx="8" style="fill:var(--tang)" opacity=".85"/>
+<rect x="188" y="260" width="112" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="188" y="267" width="76" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="154" y="295" width="28" height="28" rx="8" style="fill:var(--mint)" opacity=".85"/>
+<rect x="188" y="296" width="112" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="188" y="303" width="76" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="154" y="330" width="28" height="28" rx="8" style="fill:var(--grape)" opacity=".85"/>
+<rect x="188" y="331" width="112" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="188" y="338" width="76" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<path d="M36 374 h365 l-10 11 h-346 z" class="lnf"/>
+<rect x="512" y="148" width="140" height="292" rx="27" class="bz"/>
+<rect x="519" y="155" width="126" height="278" rx="21" class="bgf"/>
+<rect x="561" y="162" width="42" height="10" rx="5" class="bz"/>
+<rect x="532" y="190" width="59" height="10" rx="5" class="ink"/>
+<rect x="529" y="212" width="106" height="38" rx="10" class="hl"/>
+<rect x="536" y="220" width="23" height="23" rx="7" style="fill:var(--coral)" opacity=".85"/>
+<rect x="565" y="224" width="48" height="6" rx="3" class="ink" opacity=".7"/>
+<rect x="565" y="233" width="34" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="529" y="257" width="106" height="38" rx="10" class="sf"/>
+<rect x="536" y="265" width="23" height="23" rx="7" style="fill:var(--sky)" opacity=".85"/>
+<rect x="565" y="269" width="48" height="6" rx="3" class="ink" opacity=".7"/>
+<rect x="565" y="278" width="34" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="529" y="302" width="106" height="38" rx="10" class="sf"/>
+<rect x="536" y="310" width="23" height="23" rx="7" style="fill:var(--tang)" opacity=".85"/>
+<rect x="565" y="313" width="48" height="6" rx="3" class="ink" opacity=".7"/>
+<rect x="565" y="323" width="34" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="529" y="347" width="106" height="38" rx="10" class="sf"/>
+<rect x="536" y="354" width="23" height="23" rx="7" style="fill:var(--primary)" opacity=".85"/>
+<rect x="565" y="358" width="48" height="6" rx="3" class="ink" opacity=".7"/>
+<rect x="565" y="368" width="34" height="4" rx="2" class="mu" opacity=".45"/>
+<path d="M392 300 L508 300" class="wire"/>
+<circle cx="450" cy="300" r="15" class="sf" style="stroke:var(--primary);stroke-width:2"/><rect x="444.3" y="299.2" width="11.4" height="8.2" rx="1.8" class="pr"/><path d="M446.4 299.2 v-2.7 a3.6 3.6 0 0 1 7.2 0 v2.7" fill="none" style="stroke:var(--primary);stroke-width:2.1"/>
+<g opacity="0"><circle cx="352" cy="236" r="17" class="su" opacity=".35"/><path d="M0 -11 L3.2 -3.6 L11 -3.4 L5 1.8 L7 9.6 L0 5.2 L-7 9.6 L-5 1.8 L-11 -3.4 L-3.2 -3.6 Z" transform="translate(352 236)" class="su"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.00;0.03;0.16;0.20;1" dur="6s" repeatCount="indefinite"/></g>
+<g opacity="0"><rect x="-15" y="-11" width="30" height="22" rx="5" style="fill:var(--coral)"/><circle cx="-6.0" cy="-3.7" r="2.4" fill="#fff" opacity=".85"/><path d="M-12.6 7.9 L-3.0 0.0 L3.0 4.4 L7.5 1.3 L12.6 7.9 Z" fill="#fff" opacity=".8"/><animateMotion path="M392,278 L508,278" dur="6s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.15;0.37;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.14;0.16;0.36;0.38;1" dur="6s" repeatCount="indefinite"/></g>
+<g opacity="0"><rect x="519" y="212" width="126" height="44" rx="12" fill="none" style="stroke:var(--sun);stroke-width:3"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.37;0.40;0.50;0.54;1" dur="6s" repeatCount="indefinite"/></g>
+<path d="M656 296 C 720 296, 730 100, 776 100" class="wire out" style="animation-delay:0.0s" marker-end="url(#ah-hero)"/>
+<g opacity="0"><rect x="-11" y="-8" width="22" height="16" rx="4" style="fill:var(--coral)"/><circle cx="-4.4" cy="-2.7" r="1.8" fill="#fff" opacity=".85"/><path d="M-9.2 5.8 L-2.2 0.0 L2.2 3.2 L5.5 1.0 L9.2 5.8 Z" fill="#fff" opacity=".8"/><animateMotion path="M656,296 C720,296 730,100 776,100" dur="6s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.45;0.61;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.44;0.46;0.60;0.62;1" dur="6s" repeatCount="indefinite"/></g>
+<g class="pop" style="animation-delay:0.3s">
+<rect x="782" y="62" width="300" height="76" rx="20" class="sf ln sh"/>
+<circle cx="816" cy="100" r="18" style="fill:#07C160"/>
+<path d="M807 96 a9 7 0 1 1 5 6.2 l-4 2.6 z" fill="#fff" opacity=".95"/>
+<text x="846" y="95" class="t-app-lg" data-i18n>微信</text>
+<rect x="846" y="106" width="96" height="7" rx="3.5" class="mu" opacity=".35"/>
+<rect x="1012" y="76" width="52" height="48" rx="8" style="fill:var(--coral)"/><circle cx="1027.6" cy="91.8" r="5.3" fill="#fff" opacity=".85"/><path d="M1016.2 117.3 L1032.8 100.0 L1043.2 109.6 L1051.0 102.9 L1059.8 117.3 Z" fill="#fff" opacity=".8"/>
+</g>
+<g opacity="0"><rect x="779" y="59" width="306" height="82" rx="23" fill="none" style="stroke:#07C160;stroke-width:3"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.61;0.64;0.95;0.99;1" dur="6s" repeatCount="indefinite"/></g>
+<path d="M656 296 C 720 296, 730 204, 776 204" class="wire out" style="animation-delay:0.2s" marker-end="url(#ah-hero)"/>
+<g opacity="0"><rect x="-11" y="-8" width="22" height="16" rx="4" style="fill:var(--grape)"/><circle cx="0.0" cy="0.0" r="3.5" fill="#fff" opacity=".3"/><path d="M-1.1 -1.8 l2.7 1.8 l-2.7 1.8 z" fill="#fff"/><animateMotion path="M656,296 C720,296 730,204 776,204" dur="6s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.5;0.66;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.49;0.51;0.65;0.67;1" dur="6s" repeatCount="indefinite"/></g>
+<g class="pop" style="animation-delay:0.55s">
+<rect x="782" y="166" width="300" height="76" rx="20" class="sf ln sh"/>
+<circle cx="816" cy="204" r="18" style="fill:#25D366"/>
+<path d="M807 200 a9 7 0 1 1 5 6.2 l-4 2.6 z" fill="#fff" opacity=".95"/>
+<text x="846" y="199" class="t-app-lg" data-i18n>WhatsApp</text>
+<rect x="846" y="210" width="96" height="7" rx="3.5" class="mu" opacity=".35"/>
+<rect x="1012" y="180" width="52" height="48" rx="8" style="fill:var(--grape)"/><circle cx="1038.0" cy="204.0" r="10.6" fill="#fff" opacity=".3"/><path d="M1034.6 198.7 l8.2 5.3 l-8.2 5.3 z" fill="#fff"/>
+</g>
+<g opacity="0"><rect x="779" y="163" width="306" height="82" rx="23" fill="none" style="stroke:#25D366;stroke-width:3"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.66;0.69;0.95;0.99;1" dur="6s" repeatCount="indefinite"/></g>
+<path d="M656 296 C 720 296, 730 308, 776 308" class="wire out" style="animation-delay:0.4s" marker-end="url(#ah-hero)"/>
+<g opacity="0"><rect x="-11" y="-8" width="22" height="16" rx="4" class="sky"/><animateMotion path="M656,296 C720,296 730,308 776,308" dur="6s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.55;0.7100000000000001;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.54;0.56;0.70;0.72;1" dur="6s" repeatCount="indefinite"/></g>
+<g class="pop" style="animation-delay:0.8s">
+<rect x="782" y="270" width="300" height="76" rx="20" class="sf ln sh"/>
+<circle cx="816" cy="308" r="18" style="fill:#2AABEE"/>
+<path d="M807 304 a9 7 0 1 1 5 6.2 l-4 2.6 z" fill="#fff" opacity=".95"/>
+<text x="846" y="303" class="t-app-lg" data-i18n>Telegram</text>
+<rect x="846" y="314" width="96" height="7" rx="3.5" class="mu" opacity=".35"/>
+<rect x="988" y="290" width="76" height="36" rx="12" style="fill:#2AABEE" opacity=".18"/><rect x="998" y="300" width="54" height="5" rx="2.5" class="ink" opacity=".6"/><rect x="998" y="311" width="38" height="5" rx="2.5" class="ink" opacity=".4"/>
+</g>
+<g opacity="0"><rect x="779" y="267" width="306" height="82" rx="23" fill="none" style="stroke:#2AABEE;stroke-width:3"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.71;0.74;0.95;0.99;1" dur="6s" repeatCount="indefinite"/></g>
+<path d="M656 296 C 720 296, 730 412, 776 412" class="wire out" style="animation-delay:0.6000000000000001s" marker-end="url(#ah-hero)"/>
+<g opacity="0"><rect x="-11" y="-8" width="22" height="16" rx="4" class="sky"/><animateMotion path="M656,296 C720,296 730,412 776,412" dur="6s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.6000000000000001;0.7600000000000001;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.59;0.61;0.75;0.77;1" dur="6s" repeatCount="indefinite"/></g>
+<g class="pop" style="animation-delay:1.05s">
+<rect x="782" y="374" width="300" height="76" rx="20" class="sf ln sh"/>
+<circle cx="816" cy="412" r="18" style="fill:var(--sky)"/>
+<rect x="806" y="405" width="20" height="14" rx="3" fill="#fff"/><path d="M806 406 l10 7 l10 -7" fill="none" stroke="var(--sky)" stroke-width="1.8"/>
+<text x="846" y="407" class="t-app-lg" data-i18n>邮件</text>
+<rect x="846" y="418" width="96" height="7" rx="3.5" class="mu" opacity=".35"/>
+<rect x="1016" y="388" width="44" height="48" rx="7" class="s2 ln"/><path d="M1048 388 v12 h12" fill="none" class="ln-s"/><rect x="1024" y="414" width="26" height="5" rx="2" class="tang"/>
+</g>
+<g opacity="0"><rect x="779" y="371" width="306" height="82" rx="23" fill="none" style="stroke:var(--sky);stroke-width:3"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.76;0.79;0.95;0.99;1" dur="6s" repeatCount="indefinite"/></g></svg>
+      <ol class="story" aria-label="工作原理">
+        <li><b>1</b>保存一次</li>
+        <li><b>2</b>经由你的 Wi-Fi 同步</li>
+        <li><b>3</b>随处分享</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="save">
+  <div class="wrap">
+    <div class="section-head center">
+      <h2>1 · 保存一次</h2>
+      <p class="lede">复制、点“分享”或拖入文件，完整保存。</p>
+    </div>
+    <div class="scenes">
+<article class="scene reveal ">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="复制的、从其他 App 分享的、拖进来的内容，都会存进 FaveShare。"><defs><marker id="ah-fs" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="14" y="22" width="112" height="40" rx="14" class="sf ln"/>
+<rect x="22" y="30" width="24" height="24" rx="8" style="fill:var(--sky)" opacity=".18"/>
+<use href="#i-copy" x="25" y="33" width="18" height="18" class="u" style="color:var(--sky)"/>
+<text x="54" y="47" class="t-app-md" data-i18n>复制</text>
+<path d="M128,42 C 180,42 190,96 230,96" class="wire"/>
+<g opacity="0"><rect x="-8" y="-6" width="16" height="12" rx="3" style="fill:var(--sky)"/><animateMotion path="M128,42 C180,42,190,96,230,96" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.08;0.3;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.07;0.09;0.29;0.31;1" dur="4s" repeatCount="indefinite"/></g>
+<rect x="14" y="74" width="112" height="40" rx="14" class="sf ln"/>
+<rect x="22" y="82" width="24" height="24" rx="8" style="fill:var(--mint)" opacity=".18"/>
+<use href="#i-share" x="25" y="85" width="18" height="18" class="u" style="color:var(--mint)"/>
+<text x="54" y="99" class="t-app-md" data-i18n>分享</text>
+<path d="M128,94 C 180,94 190,96 230,96" class="wire"/>
+<g opacity="0"><rect x="-8" y="-6" width="16" height="12" rx="3" style="fill:var(--mint)"/><animateMotion path="M128,94 C180,94,190,96,230,96" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.3;0.52;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.29;0.31;0.51;0.53;1" dur="4s" repeatCount="indefinite"/></g>
+<rect x="14" y="126" width="112" height="40" rx="14" class="sf ln"/>
+<rect x="22" y="134" width="24" height="24" rx="8" style="fill:var(--tang)" opacity=".18"/>
+<use href="#i-download" x="25" y="137" width="18" height="18" class="u" style="color:var(--tang)"/>
+<text x="54" y="151" class="t-app-md" data-i18n>拖入</text>
+<path d="M128,146 C 180,146 190,96 230,96" class="wire"/>
+<g opacity="0"><rect x="-8" y="-6" width="16" height="12" rx="3" style="fill:var(--tang)"/><animateMotion path="M128,146 C180,146,190,96,230,96" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.52;0.74;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.51;0.53;0.73;0.75;1" dur="4s" repeatCount="indefinite"/></g>
+<g transform="rotate(-6 262 96)"><rect x="234.0" y="68.0" width="56" height="56" rx="16" class="pr"/><rect x="239.0" y="73.0" width="45.9" height="45.9" rx="11.2" fill="none" class="dash-on"/><path d="M250.8 84.8 h22.4 v9.5 a11.2 11.2 0 0 1 -22.4 0 z" fill="none" class="on-pr"/><path d="M257.5 92.6 l4.5 4.5 l4.5 -4.5" fill="none" class="on-pr"/></g><circle cx="288.0" cy="122.0" r="9.5" class="su"/>
+<g class="pulse-star"><circle cx="286" cy="120" r="9" class="su"/></g></svg></div>
+        <h3>随处保存</h3>
+        <p>复制、点“分享”或拖入文件，完整保存。</p>
+      </article>
+<article class="scene reveal ">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="搜索一个两个字的中文词，就能找到中英文的匹配收藏。"><defs><marker id="ah-fq" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="16" y="18" width="288" height="38" rx="14" class="sf" style="stroke:var(--primary);stroke-width:2"/>
+<use href="#i-search" x="28" y="27" width="20" height="20" class="u" style="color:var(--muted)"/>
+<text x="56" y="42" class="t-search">报价</text><rect x="91" y="27" width="2" height="20" class="pr caret"/>
+<g class="pop" style="animation-delay:0.2s"><rect x="16" y="68" width="288" height="32" rx="11" class="hl"/>
+<rect x="26" y="75" width="18" height="18" rx="5" style="fill:var(--tang)" opacity=".85"/>
+<text x="54" y="89" class="t-row">2026 报价单.pdf</text></g>
+<g class="pop" style="animation-delay:0.35s"><rect x="16" y="106" width="288" height="32" rx="11" class="sf ln"/>
+<rect x="26" y="113" width="18" height="18" rx="5" style="fill:var(--sky)" opacity=".85"/>
+<text x="54" y="127" class="t-row">Quote for Northwind</text></g>
+<g class="pop" style="animation-delay:0.5s"><rect x="16" y="144" width="288" height="32" rx="11" class="sf ln"/>
+<rect x="26" y="151" width="18" height="18" rx="5" style="fill:var(--mint)" opacity=".85"/>
+<text x="54" y="165" class="t-row">客户报价回复</text></g></svg></div>
+        <h3>中英文都能搜</h3>
+        <p>两个字的词也能搜到。</p>
+      </article>
+<article class="scene reveal ">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="删除的收藏会在“最近删除”里保留 30 天，可以恢复。"><defs><marker id="ah-ft" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="20" y="22" width="150" height="148" rx="16" class="sf ln"/>
+<rect x="32" y="36" width="126" height="22" rx="8" class="s2"/><rect x="38" y="41" width="12" height="12" rx="4" style="fill:var(--sky)" opacity=".8"/><rect x="56" y="44" width="70" height="5" rx="2.5" class="ink" opacity=".5"/>
+<rect x="32" y="66" width="126" height="22" rx="8" class="s2"/><rect x="38" y="71" width="12" height="12" rx="4" style="fill:var(--mint)" opacity=".8"/><rect x="56" y="74" width="70" height="5" rx="2.5" class="ink" opacity=".5"/>
+<rect x="32" y="96" width="126" height="22" rx="8" class="s2"/><rect x="38" y="101" width="12" height="12" rx="4" style="fill:var(--grape)" opacity=".8"/><rect x="56" y="104" width="70" height="5" rx="2.5" class="ink" opacity=".5"/>
+<path d="M232 96 h44 l-5 64 h-34 z" class="s2 ln" style="stroke-width:2"/><rect x="226" y="86" width="56" height="10" rx="5" class="lnf"/>
+<rect x="214" y="44" width="80" height="24" rx="12" class="sf ln"/>
+<use href="#i-restore" x="222" y="48" width="16" height="16" class="u" style="color:var(--primary)"/>
+<text x="244" y="60.5" class="t-app-md" data-i18n>30 天</text>
+<g><rect x="-36" y="-11" width="72" height="22" rx="8" class="hl" style="stroke:var(--sun);stroke-width:1.5"/><rect x="-30" y="-5" width="12" height="12" rx="4" class="coral"/><rect x="-12" y="-2" width="40" height="5" rx="2.5" class="ink" opacity=".6"/><animateMotion path="M95,136 C 170,136 220,90 254,124" dur="4s" repeatCount="indefinite" calcMode="spline" keyPoints="0;1;1;0;0" keyTimes="0;.3;.55;.85;1" keySplines=".4 0 .2 1;0 0 1 1;.4 0 .2 1;0 0 1 1"/></g></svg></div>
+        <h3>最近删除</h3>
+        <p>30 天内可恢复——每台设备都一样。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="sync">
+  <div class="wrap">
+    <div class="section-head center">
+      <h2>2 · 经由你的 Wi-Fi 同步</h2>
+      <p class="lede">设备之间直连，加密传输。不用账号，不经云端。</p>
+    </div>
+    <div class="scenes two">
+<article class="scene reveal ">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="同一个 Wi-Fi 信号下的 Mac 和 iPhone，通过加密连接来回传送内容。"><defs><marker id="ah-f2" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><path d="M152.6 38.1 A9.5 9.5 0 0 1 167.4 38.1" class="wifi" style="animation-delay:0.0s"/>
+<path d="M145.2 32.2 A19.0 19.0 0 0 1 174.8 32.2" class="wifi" style="animation-delay:0.25s"/>
+<path d="M137.8 26.3 A28.5 28.5 0 0 1 182.2 26.3" class="wifi" style="animation-delay:0.5s"/>
+<circle cx="160" cy="44" r="3.2" class="pr"/>
+<rect x="20" y="78" width="124" height="77" rx="6" class="sf ln"/>
+<rect x="26" y="84" width="30" height="65" rx="6" class="s2"/>
+<rect x="32" y="94" width="17" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="32" y="106" width="17" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="32" y="118" width="17" height="4" rx="2" class="mu" opacity=".45"/>
+<rect x="54" y="86" width="82" height="12" rx="6" class="hl"/>
+<rect x="57" y="90" width="6" height="6" rx="2" style="fill:var(--sky)" opacity=".85"/>
+<rect x="69" y="91" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="98" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="57" y="104" width="6" height="6" rx="2" style="fill:var(--coral)" opacity=".85"/>
+<rect x="69" y="105" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="112" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="57" y="118" width="6" height="6" rx="2" style="fill:var(--tang)" opacity=".85"/>
+<rect x="69" y="120" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="126" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="57" y="133" width="6" height="6" rx="2" style="fill:var(--mint)" opacity=".85"/>
+<rect x="69" y="134" width="43" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="69" y="141" width="30" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<path d="M11 155 h141 l-4 4 h-134 z" class="lnf"/>
+<rect x="236" y="54" width="66" height="128" rx="13" class="bz"/>
+<rect x="239" y="57" width="59" height="121" rx="10" class="bgf"/>
+<rect x="259" y="61" width="20" height="5" rx="2" class="bz"/>
+<rect x="245" y="74" width="28" height="5" rx="2" class="ink"/>
+<rect x="244" y="84" width="50" height="18" rx="5" class="hl"/>
+<rect x="247" y="88" width="11" height="11" rx="3" style="fill:var(--coral)" opacity=".85"/>
+<rect x="261" y="90" width="22" height="3" rx="1" class="ink" opacity=".7"/>
+<rect x="261" y="94" width="16" height="2" rx="1" class="mu" opacity=".45"/>
+<rect x="244" y="105" width="50" height="18" rx="5" class="sf"/>
+<rect x="247" y="109" width="11" height="11" rx="3" style="fill:var(--sky)" opacity=".85"/>
+<rect x="261" y="111" width="22" height="3" rx="1" class="ink" opacity=".7"/>
+<rect x="261" y="115" width="16" height="2" rx="1" class="mu" opacity=".45"/>
+<rect x="244" y="127" width="50" height="18" rx="5" class="sf"/>
+<rect x="247" y="130" width="11" height="11" rx="3" style="fill:var(--tang)" opacity=".85"/>
+<rect x="261" y="132" width="22" height="3" rx="1" class="ink" opacity=".7"/>
+<rect x="261" y="136" width="16" height="2" rx="1" class="mu" opacity=".45"/>
+<path d="M150 126 L232 126" class="wire"/>
+<circle cx="191" cy="126" r="11" class="sf" style="stroke:var(--primary);stroke-width:2"/><rect x="186.8" y="125.5" width="8.4" height="6.1" rx="1.3" class="pr"/><path d="M188.4 125.5 v-2.0 a2.6 2.6 0 0 1 5.3 0 v2.0" fill="none" style="stroke:var(--primary);stroke-width:1.5"/>
+<g opacity="0"><rect x="-9" y="-7" width="18" height="14" rx="4" class="su"/><animateMotion path="M150,110 L232,110" dur="2.4s" begin="0s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="2.4s" begin="0s" repeatCount="indefinite"/></g>
+<g opacity="0"><rect x="-9" y="-7" width="18" height="14" rx="4" class="sky"/><animateMotion path="M232,142 L150,142" dur="2.4s" begin="1.2s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="2.4s" begin="1.2s" repeatCount="indefinite"/></g></svg></div>
+        <h3>同一 Wi-Fi，始终同步</h3>
+        <p>设备直连，全程加密，不经云端。</p>
+      </article>
+<article class="scene reveal ">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="在 Mac 和 iPhone 上分别修改的两个版本都会保留，直到你选定一个。"><defs><marker id="ah-fc" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><g class="drop"><rect x="16" y="34" width="138" height="104" rx="14" class="sf ln"/>
+<use href="#i-laptop" x="28" y="44" width="18" height="18" class="u" style="color:var(--muted)"/>
+<text x="52" y="58" class="t-app-md">Mac</text>
+<rect x="28" y="72" width="110" height="6" rx="3" class="ink" opacity=".6"/><rect x="28" y="84" width="80" height="6" rx="3" class="ink" opacity=".6"/><rect x="28" y="96" width="70" height="6" rx="3" class="ink" opacity=".35"/>
+<rect x="28" y="112" width="76" height="18" rx="9" class="s2 ln"/></g>
+<g class="keep"><rect x="166" y="34" width="138" height="104" rx="14" class="sf ln"/>
+<use href="#i-phone" x="178" y="44" width="18" height="18" class="u" style="color:var(--muted)"/>
+<text x="202" y="58" class="t-app-md">iPhone</text>
+<rect x="178" y="72" width="96" height="6" rx="3" class="ink" opacity=".6"/><rect x="178" y="84" width="104" height="6" rx="3" class="ink" opacity=".6"/><rect x="178" y="96" width="70" height="6" rx="3" class="ink" opacity=".35"/>
+<rect x="178" y="112" width="76" height="18" rx="9" class="pr"/></g>
+<g class="check-pop"><circle cx="292" cy="38" r="13" class="mt"/><path d="M286 38 l4 4 l8 -8" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></g>
+<rect x="16" y="150" width="288" height="26" rx="13" style="fill:var(--coral)" opacity=".12"/>
+<use href="#i-split" x="26" y="155" width="16" height="16" class="u" style="color:var(--coral)"/>
+<rect x="48" y="160" width="150" height="6" rx="3" style="fill:var(--coral)" opacity=".55"/></svg></div>
+        <h3>两边都改了？选一个。</h3>
+        <p>两个版本都会保留，直到你选定。</p>
+      </article>
+<article class="scene reveal ">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="存放在 Mac 上的大视频会显示在 iPhone 上，打开时才下载。"><defs><marker id="ah-f6" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="14" y="74" width="118" height="73" rx="6" class="sf ln"/>
+<rect x="18" y="82" width="106" height="16" rx="6" class="hl"/>
+<rect x="21" y="86" width="10" height="10" rx="3" style="fill:var(--sky)" opacity=".85"/>
+<rect x="37" y="87" width="56" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="37" y="94" width="38" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="21" y="104" width="10" height="10" rx="3" style="fill:var(--coral)" opacity=".85"/>
+<rect x="37" y="105" width="56" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="37" y="112" width="38" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<rect x="21" y="121" width="10" height="10" rx="3" style="fill:var(--tang)" opacity=".85"/>
+<rect x="37" y="122" width="56" height="4.5" rx="2.2" class="ink" opacity=".7"/>
+<rect x="37" y="129" width="38" height="3.5" rx="1.8" class="mu" opacity=".45"/>
+<path d="M6 147 h135 l-4 4 h-127 z" class="lnf"/>
+<rect x="30" y="84" width="40" height="22" rx="5" style="fill:var(--grape)"/><circle cx="50.0" cy="95.0" r="4.8" fill="#fff" opacity=".3"/><path d="M48.5 92.6 l3.7 2.4 l-3.7 2.4 z" fill="#fff"/>
+<path d="M140 116 L190 116" class="wire"/>
+<rect x="200" y="30" width="82" height="152" rx="16" class="bz"/>
+<rect x="204" y="34" width="74" height="144" rx="12" class="bgf"/>
+<rect x="229" y="38" width="25" height="6" rx="3" class="bz"/>
+<rect x="210" y="60" width="62" height="46" rx="9" style="fill:var(--grape)"/><circle cx="241.0" cy="83.0" r="10.1" fill="#fff" opacity=".3"/><path d="M237.8 77.9 l7.8 5.1 l-7.8 5.1 z" fill="#fff"/>
+<circle cx="241" cy="138" r="17" fill="none" class="ring-bg"/>
+<circle cx="241" cy="138" r="17" fill="none" class="ring" transform="rotate(-90 241 138)"/>
+<path d="M241 131 v12 M236 139 l5 5 l5 -5" fill="none" style="stroke:var(--primary);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round"/>
+<text x="241" y="172" class="t-small" text-anchor="middle">486 MB</text></svg></div>
+        <h3>大文件，轻手机</h3>
+        <p>超过 20 MB 的文件，打开时才下载。</p>
+      </article>
+<article class="scene reveal ">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="iPhone 连上 Wi-Fi 时同步，使用移动数据时等待。"><defs><marker id="ah-iw" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="120" y="18" width="80" height="160" rx="15" class="bz"/>
+<rect x="124" y="22" width="72" height="152" rx="12" class="bgf"/>
+<rect x="148" y="26" width="24" height="6" rx="3" class="bz"/>
+<rect x="130" y="42" width="61" height="22" rx="6" class="sf"/>
+<rect x="134" y="46" width="13" height="13" rx="4" style="fill:var(--coral)" opacity=".85"/>
+<rect x="151" y="48" width="27" height="3" rx="2" class="ink" opacity=".7"/>
+<rect x="151" y="54" width="19" height="2" rx="1" class="mu" opacity=".45"/>
+<rect x="130" y="68" width="61" height="22" rx="6" class="sf"/>
+<rect x="134" y="72" width="13" height="13" rx="4" style="fill:var(--sky)" opacity=".85"/>
+<rect x="151" y="74" width="27" height="3" rx="2" class="ink" opacity=".7"/>
+<rect x="151" y="79" width="19" height="2" rx="1" class="mu" opacity=".45"/>
+<g class="state-a"><rect x="128" y="50" width="64" height="18" rx="9" style="fill:var(--tang)" opacity=".2"/><circle cx="138" cy="59" r="3.5" class="tang"/><rect x="145" y="56" width="40" height="5" rx="2.5" class="ink" opacity=".6"/></g>
+<g class="state-b"><rect x="128" y="50" width="64" height="18" rx="9" class="mt" opacity=".22"/><circle cx="138" cy="59" r="3.5" class="mt"/><rect x="145" y="56" width="32" height="5" rx="2.5" class="ink" opacity=".6"/></g>
+<g class="state-b"><path d="M55.0 90.4 A9.0 9.0 0 0 1 69.0 90.4" class="wifi" style="animation-delay:0.0s"/>
+<path d="M48.0 84.8 A18.0 18.0 0 0 1 76.0 84.8" class="wifi" style="animation-delay:0.25s"/>
+<path d="M40.9 79.3 A27.0 27.0 0 0 1 83.1 79.3" class="wifi" style="animation-delay:0.5s"/>
+<circle cx="62" cy="96" r="3.1" class="pr"/></g>
+<g opacity=".45"><rect x="240" y="100" width="6" height="12" rx="2" class="mu"/><rect x="249" y="92" width="6" height="20" rx="2" class="mu"/><rect x="258" y="84" width="6" height="28" rx="2" class="mu"/><rect x="267" y="76" width="6" height="36" rx="2" class="mu"/></g>
+<path d="M234 80 L278 118" stroke="var(--coral)" stroke-width="3" stroke-linecap="round"/>
+<text x="62" y="140" class="t-small" text-anchor="middle">Wi-Fi</text><text x="256" y="140" class="t-small" text-anchor="middle" data-i18n>移动数据</text></svg></div>
+        <h3>仅限 Wi-Fi</h3>
+        <p>从不使用移动数据，连上 Wi-Fi 就补上。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="share">
+  <div class="wrap">
+    <div class="section-head center">
+      <h2>3 · 随处分享</h2>
+      <p class="lede">发到任何聊天、动态、邮件或表单。</p>
+    </div>
+    <div class="scenes two">
+<article class="scene reveal ">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="iPhone 的分享菜单把一张照片发到微信、WhatsApp、Telegram 和邮件。"><defs><marker id="ah-is" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="26" y="18" width="86" height="162" rx="16" class="bz"/>
+<rect x="30" y="22" width="77" height="153" rx="13" class="bgf"/>
+<rect x="56" y="27" width="26" height="6" rx="3" class="bz"/>
+<rect x="36" y="44" width="65" height="23" rx="6" class="sf"/>
+<rect x="41" y="48" width="14" height="14" rx="4" style="fill:var(--coral)" opacity=".85"/>
+<rect x="59" y="51" width="29" height="3" rx="2" class="ink" opacity=".7"/>
+<rect x="59" y="57" width="21" height="3" rx="1" class="mu" opacity=".45"/>
+<rect x="36" y="71" width="65" height="23" rx="6" class="sf"/>
+<rect x="41" y="76" width="14" height="14" rx="4" style="fill:var(--sky)" opacity=".85"/>
+<rect x="59" y="78" width="29" height="3" rx="2" class="ink" opacity=".7"/>
+<rect x="59" y="84" width="21" height="3" rx="1" class="mu" opacity=".45"/>
+<rect x="31" y="104" width="76" height="70" rx="12" class="sf ln"/>
+<circle cx="43" cy="126" r="6.5" style="fill:#07C160"/>
+<circle cx="60" cy="126" r="6.5" style="fill:#25D366"/>
+<circle cx="77" cy="126" r="6.5" style="fill:#2AABEE"/>
+<circle cx="94" cy="126" r="6.5" style="fill:var(--sky)"/>
+<rect x="39" y="144" width="60" height="5" rx="2.5" class="mu" opacity=".4"/><rect x="39" y="155" width="44" height="5" rx="2.5" class="mu" opacity=".4"/>
+<path d="M114 110 C 140 110, 146 38, 170 38" class="wire"/>
+<rect x="174" y="22" width="134" height="32" rx="12" class="sf ln"/><circle cx="191" cy="38" r="8" style="fill:#07C160"/>
+<text x="205" y="42.5" class="t-app" data-i18n>微信</text>
+<g opacity="0"><rect x="-9" y="-7" width="18" height="14" rx="3" style="fill:var(--coral)"/><circle cx="-3.6" cy="-2.4" r="1.5" fill="#fff" opacity=".85"/><path d="M-7.6 5.0 L-1.8 0.0 L1.8 2.8 L4.5 0.8 L7.6 5.0 Z" fill="#fff" opacity=".8"/><animateMotion path="M114,110 C140,110 146,38 170,38" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.1;0.3;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.09;0.11;0.29;0.31;1" dur="4s" repeatCount="indefinite"/></g>
+<g opacity="0"><rect x="172" y="20" width="138" height="36" rx="14" fill="none" style="stroke:#07C160;stroke-width:2.5"/><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.30;0.32;.95;1" dur="4s" repeatCount="indefinite"/></g>
+<path d="M114 110 C 140 110, 146 78, 170 78" class="wire"/>
+<rect x="174" y="62" width="134" height="32" rx="12" class="sf ln"/><circle cx="191" cy="78" r="8" style="fill:#25D366"/>
+<text x="205" y="82.5" class="t-app" data-i18n>WhatsApp</text>
+<g opacity="0"><rect x="-9" y="-7" width="18" height="14" rx="3" style="fill:var(--coral)"/><circle cx="-3.6" cy="-2.4" r="1.5" fill="#fff" opacity=".85"/><path d="M-7.6 5.0 L-1.8 0.0 L1.8 2.8 L4.5 0.8 L7.6 5.0 Z" fill="#fff" opacity=".8"/><animateMotion path="M114,110 C140,110 146,78 170,78" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.28;0.48;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.27;0.29;0.47;0.49;1" dur="4s" repeatCount="indefinite"/></g>
+<g opacity="0"><rect x="172" y="60" width="138" height="36" rx="14" fill="none" style="stroke:#25D366;stroke-width:2.5"/><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.48;0.50;.95;1" dur="4s" repeatCount="indefinite"/></g>
+<path d="M114 110 C 140 110, 146 118, 170 118" class="wire"/>
+<rect x="174" y="102" width="134" height="32" rx="12" class="sf ln"/><circle cx="191" cy="118" r="8" style="fill:#2AABEE"/>
+<text x="205" y="122.5" class="t-app" data-i18n>Telegram</text>
+<g opacity="0"><rect x="-9" y="-7" width="18" height="14" rx="3" style="fill:var(--coral)"/><circle cx="-3.6" cy="-2.4" r="1.5" fill="#fff" opacity=".85"/><path d="M-7.6 5.0 L-1.8 0.0 L1.8 2.8 L4.5 0.8 L7.6 5.0 Z" fill="#fff" opacity=".8"/><animateMotion path="M114,110 C140,110 146,118 170,118" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.45999999999999996;0.6599999999999999;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.45;0.47;0.65;0.67;1" dur="4s" repeatCount="indefinite"/></g>
+<g opacity="0"><rect x="172" y="100" width="138" height="36" rx="14" fill="none" style="stroke:#2AABEE;stroke-width:2.5"/><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.66;0.68;.95;1" dur="4s" repeatCount="indefinite"/></g>
+<path d="M114 110 C 140 110, 146 158, 170 158" class="wire"/>
+<rect x="174" y="142" width="134" height="32" rx="12" class="sf ln"/><circle cx="191" cy="158" r="8" style="fill:var(--sky)"/>
+<text x="205" y="162.5" class="t-app" data-i18n>邮件</text>
+<g opacity="0"><rect x="-9" y="-7" width="18" height="14" rx="3" style="fill:var(--coral)"/><circle cx="-3.6" cy="-2.4" r="1.5" fill="#fff" opacity=".85"/><path d="M-7.6 5.0 L-1.8 0.0 L1.8 2.8 L4.5 0.8 L7.6 5.0 Z" fill="#fff" opacity=".8"/><animateMotion path="M114,110 C140,110 146,158 170,158" dur="4s" repeatCount="indefinite" calcMode="linear" keyPoints="0;0;1;1" keyTimes="0;0.64;0.8400000000000001;1"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.63;0.65;0.83;0.85;1" dur="4s" repeatCount="indefinite"/></g>
+<g opacity="0"><rect x="172" y="140" width="138" height="36" rx="14" fill="none" style="stroke:var(--sky);stroke-width:2.5"/><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.84;0.86;.95;1" dur="4s" repeatCount="indefinite"/></g></svg></div>
+        <h3>两下就能分享</h3>
+        <p>发到任何聊天或社交 App，发的是原文件。</p>
+      </article>
+<article class="scene reveal ">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="快速面板里保存的资料依次填进表单的各个栏位。"><defs><marker id="ah-f4" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="12" y="20" width="182" height="152" rx="14" class="sf ln"/>
+<rect x="26" y="34" width="70" height="7" rx="3.5" class="ink" opacity=".75"/>
+<rect x="26" y="56" width="40" height="4.5" rx="2" class="mu" opacity=".5"/>
+<rect x="26" y="64" width="154" height="20" rx="6" class="s2 ln"/>
+<rect x="33" y="71" width="96" height="6" rx="3" class="ink fill-in" style="animation-delay:0.6s"/>
+<rect x="26" y="92" width="40" height="4.5" rx="2" class="mu" opacity=".5"/>
+<rect x="26" y="100" width="154" height="20" rx="6" class="s2 ln"/>
+<rect x="33" y="107" width="120" height="6" rx="3" class="ink fill-in" style="animation-delay:1.5s"/>
+<rect x="26" y="128" width="40" height="4.5" rx="2" class="mu" opacity=".5"/>
+<rect x="26" y="136" width="154" height="20" rx="6" class="s2 ln"/>
+<rect x="33" y="143" width="70" height="6" rx="3" class="ink fill-in" style="animation-delay:2.4s"/>
+<g class="pop"><rect x="206" y="36" width="104" height="120" rx="14" class="sf ln sh"/>
+<rect x="216" y="46" width="52" height="16" rx="5" class="s2 ln"/><text x="242" y="58" class="t-kbd" text-anchor="middle">⌘⇧V</text>
+<rect x="214" y="72" width="88" height="20" rx="7" class="hl"/>
+<rect x="221" y="78" width="50" height="4.5" rx="2" class="ink" opacity=".65"/><rect x="221" y="85" width="34" height="3" rx="1.5" class="mu" opacity=".45"/>
+<rect x="214" y="98" width="88" height="20" rx="7" class="s2"/>
+<rect x="221" y="104" width="62" height="4.5" rx="2" class="ink" opacity=".65"/><rect x="221" y="111" width="34" height="3" rx="1.5" class="mu" opacity=".45"/>
+<rect x="214" y="124" width="88" height="20" rx="7" class="s2"/>
+<rect x="221" y="130" width="40" height="4.5" rx="2" class="ink" opacity=".65"/><rect x="221" y="137" width="34" height="3" rx="1.5" class="mu" opacity=".45"/>
+</g>
+<g opacity="0"><rect x="-14" y="-6" width="28" height="12" rx="6" class="pr"/><animateMotion path="M258,82 C 230,40 160,40 120,74" dur="2.7s" begin="0s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="2.7s" begin="0s" repeatCount="indefinite"/></g></svg></div>
+        <h3>几秒填好表单</h3>
+        <p>常用资料，一个快捷键就到。</p>
+      </article>
+<article class="scene reveal ">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="在 Mac 上，把文件从 FaveShare 直接拖进聊天窗口。"><defs><marker id="ah-md" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="10" y="18" width="300" height="158" rx="14" class="sf ln"/>
+<rect x="20" y="28" width="118" height="138" rx="10" class="s2"/>
+<rect x="28" y="38" width="102" height="22" rx="7" class="sf"/><rect x="33" y="43" width="12" height="12" rx="4" style="fill:var(--sky)" opacity=".85"/><rect x="51" y="46" width="56" height="5" rx="2.5" class="ink" opacity=".55"/>
+<rect x="28" y="68" width="102" height="22" rx="7" class="hl"/><rect x="33" y="73" width="12" height="12" rx="4" style="fill:var(--tang)" opacity=".85"/><rect x="51" y="76" width="56" height="5" rx="2.5" class="ink" opacity=".55"/>
+<rect x="28" y="98" width="102" height="22" rx="7" class="sf"/><rect x="33" y="103" width="12" height="12" rx="4" style="fill:var(--coral)" opacity=".85"/><rect x="51" y="106" width="56" height="5" rx="2.5" class="ink" opacity=".55"/>
+<rect x="28" y="128" width="102" height="22" rx="7" class="sf"/><rect x="33" y="133" width="12" height="12" rx="4" style="fill:var(--mint)" opacity=".85"/><rect x="51" y="136" width="56" height="5" rx="2.5" class="ink" opacity=".55"/>
+<rect x="150" y="28" width="150" height="138" rx="14" class="sf ln"/>
+<path d="M150 42 a14 14 0 0 1 14 -14 h122 a14 14 0 0 1 14 14 v16 h-150 z" style="fill:var(--mint)" opacity=".16"/>
+<circle cx="165" cy="43" r="7" style="fill:var(--mint)"/>
+<text x="177" y="47.5" class="t-app" data-i18n>聊天</text>
+<rect x="162" y="60" width="80" height="14" rx="7" class="s2"/>
+<g class="blink"><rect x="200" y="112" width="92" height="40" rx="10" style="fill:var(--mint)" opacity=".16"/><rect x="208" y="119" width="20" height="26" rx="4" class="tang"/><rect x="234" y="124" width="48" height="5" rx="2.5" class="ink" opacity=".6"/><rect x="234" y="134" width="30" height="4" rx="2" class="mu" opacity=".5"/></g>
+<g opacity="0"><rect x="-10" y="-13" width="20" height="26" rx="4" class="tang"/><path d="M2 6 l6 9 l2-5 l5 -1 z" class="ink"/><animateMotion path="M48,79 C 120,40 200,70 218,132" dur="3.2s" repeatCount="indefinite" keyPoints="0;0;1;1" keyTimes="0;.1;.5;1" calcMode="linear"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;.09;.11;.49;.51;1" dur="3.2s" repeatCount="indefinite"/></g></svg></div>
+        <h3>拖进任何聊天</h3>
+        <p>文件保留原始文件名。</p>
+      </article>
+<article class="scene reveal ">
+        <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="WhatsApp 聊天里的一张照片存进 FaveShare，再出现在微信聊天里。"><defs><marker id="ah-f1" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="10" y="22" width="116" height="150" rx="14" class="sf ln"/>
+<path d="M10 36 a14 14 0 0 1 14 -14 h88 a14 14 0 0 1 14 14 v16 h-116 z" style="fill:#25D366" opacity=".16"/>
+<circle cx="25" cy="37" r="7" style="fill:#25D366"/>
+<text x="37" y="41.5" class="t-app" data-i18n>WhatsApp</text>
+<rect x="22" y="60" width="74" height="52" rx="8" style="fill:var(--coral)"/><circle cx="44.2" cy="77.2" r="5.7" fill="#fff" opacity=".85"/><path d="M27.9 104.7 L51.6 86.0 L66.4 96.4 L77.5 89.1 L90.1 104.7 Z" fill="#fff" opacity=".8"/>
+<rect x="22" y="120" width="86" height="14" rx="7" style="fill:#25D366" opacity=".22"/>
+<rect x="22" y="140" width="60" height="14" rx="7" class="s2"/>
+<g transform="rotate(-6 160 96)"><rect x="140.0" y="76.0" width="40" height="40" rx="11" class="pr"/><rect x="143.6" y="79.6" width="32.8" height="32.8" rx="8.0" fill="none" class="dash-on"/><path d="M152.0 88.0 h16.0 v6.8 a8.0 8.0 0 0 1 -16.0 0 z" fill="none" class="on-pr"/><path d="M156.8 93.6 l3.2 3.2 l3.2 -3.2" fill="none" class="on-pr"/></g><circle cx="178.0" cy="114.0" r="6.8" class="su"/>
+<path d="M128 96 L134 96" class="wire" marker-end="url(#ah-f1)"/>
+<path d="M186 96 L192 96" class="wire" marker-end="url(#ah-f1)"/>
+<rect x="194" y="22" width="116" height="150" rx="14" class="sf ln"/>
+<path d="M194 36 a14 14 0 0 1 14 -14 h88 a14 14 0 0 1 14 14 v16 h-116 z" style="fill:#07C160" opacity=".16"/>
+<circle cx="209" cy="37" r="7" style="fill:#07C160"/>
+<text x="221" y="41.5" class="t-app" data-i18n>微信</text>
+<rect x="206" y="56" width="70" height="14" rx="7" class="s2"/>
+<g class="blink"><rect x="224" y="78" width="74" height="52" rx="8" style="fill:var(--coral)"/><circle cx="246.2" cy="95.2" r="5.7" fill="#fff" opacity=".85"/><path d="M229.9 122.7 L253.6 104.0 L268.4 114.4 L279.5 107.1 L292.1 122.7 Z" fill="#fff" opacity=".8"/><rect x="232" y="136" width="66" height="14" rx="7" style="fill:#07C160" opacity=".25"/></g>
+<g opacity="0"><rect x="-13" y="-9" width="26" height="18" rx="4" style="fill:var(--coral)"/><circle cx="-5.2" cy="-3.1" r="2.0" fill="#fff" opacity=".85"/><path d="M-10.9 6.5 L-2.6 0.0 L2.6 3.6 L6.5 1.1 L10.9 6.5 Z" fill="#fff" opacity=".8"/><animateMotion path="M59,86 C 110,10 210,10 261,104" dur="3.2s" begin="0s" repeatCount="indefinite" /><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;.12;.85;1" dur="3.2s" begin="0s" repeatCount="indefinite"/></g></svg></div>
+        <h3>WhatsApp → 微信</h3>
+        <p>两下就转过去。</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section alt" id="privacy">
+  <div class="wrap">
+    <div class="section-head center">
+      <span class="eyebrow">隐私与安全</span>
+      <h2>隐私，从设计开始。</h2>
+    </div>
+    <div class="icon-row reveal">
+      <span><span class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></span>不用账号</span>
+      <span><span class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-cloudoff"/></svg></span>不经云端</span>
+      <span><span class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span>端到端加密</span>
+      <span><span class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span>无需联网也能用</span>
+      <span><span class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg></span>English · 中文</span>
+    </div>
+    <div class="sp-top">
+        <div class="boundary">
+      <div class="card syncs reveal">
+        <h3><span class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span>会同步到你的同步组</h3>
+        <ul>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>收藏：文字、链接、代码、图片、视频和文件，完整保存</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>标题、收藏夹、标签、备注和收藏的置顶</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>缩略图，让手机在下载前就能显示文件</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>最近删除，让删除或恢复在每台设备上生效</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>经过签名的同步组成员列表</li>
+        </ul>
+      </div>
+      <div class="card stays reveal">
+        <h3><span class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg></span>永远不离开本机</h3>
+        <ul>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>剪贴板历史记录，包括历史记录的置顶</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>历史记录的图片缓存，以及复制了但没加星标的内容</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>设备私钥</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>设置、快捷键和窗口布局</li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>你 Mac 上的文件路径</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout sp-top reveal" style="--c:var(--primary)">
+      <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
+      <p><b>历史记录是从结构上隔离的，而不是靠过滤。</b>它存放在独立的数据库文件里，同步引擎根本无法访问它。发布前的测试会检查经过网络的每一条消息，确认其中从未出现任何历史记录。</p>
+    </div>
+    <div class="callout sp-top-s reveal" style="--c:var(--tang)">
+      <svg class="ic" aria-hidden="true"><use href="#i-devices"/></svg>
+      <p><b>同步组里的每台设备都能看到所有收藏。</b>这个版本只有一个个人同步组，所有收藏都会同步到组里的每台设备。只添加你自己的设备。</p>
+    </div>
+  </div>
+    <details class="tech" id="architecture">
+      <summary>技术细节：配对、加密、成员管理、数据完整性、架构与测试</summary>
+      <div class="tech-body">
+
+    <div class="split">
+      <div class="reveal">
+        <span class="eyebrow">加入同步组</span>
+        <h2>一个密码，从不在网络上传输。</h2>
+        <p class="lede">第一台设备创建你的个人同步组，你只需设置一次组密码。要添加新设备，只要在它能连到组内任意一台设备时输入这个密码。</p>
+        <ul class="checks">
+          <li><span><b>无从窃听。</b>密码通过口令认证密钥交换（<span class="tech">SPAKE2</span>，并用 <span class="tech">Argon2id</span> 加强）来验证。即使有人录下你的 Wi-Fi 流量，也得不到密码，也得不到任何可用于离线猜测的信息。</span></li>
+          <li><span><b>想猜也很慢。</b>连续输错 5 次后，设备会停止响应 5 分钟，之后是 10 分钟、20 分钟，依此类推，最长一天。每小时总共最多允许 20 次错误尝试。</span></li>
+          <li><span><b>默认就够强。</b>FaveShare 要求密码至少 8 个字符，拒绝常见密码，并显示强度指示和建议密码。</span></li>
+          <li><span><b>忘了密码？</b>组内任意一台设备都能设置新密码，现有成员不受影响。</span></li>
+        </ul>
+      </div>
+      <ol class="steps reveal">
+        <li><div><b>找到组内设备</b><p>新设备通过 Bonjour 找到你的 Mac，或由你输入它的地址。两边屏幕会显示同一个短代码，确认你选对了设备。</p></div></li>
+        <li><div><b>验证密码</b><p>双方进行密钥交换。只有两边用的是同一个密码才会成功，而且双方会互相确认。</p></div></li>
+        <li><div><b>交换设备密钥</b><p>在这条已确认的通道里，新设备收到同步组设置和成员列表，并带着自己的公钥加入列表。</p></div></li>
+        <li><div><b>之后只认密钥，不用密码</b><p>以后的每次连接都用设备密钥认证，同步时不会再用到密码。</p></div></li>
+      </ol>
+    </div>
+  
+
+    <div class="section-head">
+      <span class="eyebrow">之后的每一次连接</span>
+      <h2>双向认证，端到端加密。</h2>
+      <p class="lede">组内设备之间直接通信。中间没有任何服务器，也就没有需要信任的中间方。</p>
+    </div>
+    <div class="grid c3">
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></div><h3>设备密钥</h3><p>每台设备首次启动时生成自己的签名密钥和加密密钥，只保存在本机的钥匙串中，从不同步到 iCloud。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></div><h3>加密会话</h3><p>同步在 <span class="tech">Noise XX</span> 会话中进行（X25519、ChaCha20-Poly1305、BLAKE2s）。双方都要证明自己的身份，其他同步组的设备无法完成握手。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></div><h3>只走局域网</h3><p>同步通过你的 Wi-Fi 或以太网进行，不联网也能用。iPhone 只在 Wi-Fi 下同步，从不使用移动数据。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></div><h3>低调的发现</h3><p>Bonjour 广播只包含连接所需的信息：设备名称和类型、一个短配对码，以及每天更换的组标识。绝不包含收藏，也绝不包含历史记录。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-cloudoff"/></svg></div><h3>没有账号，没有数据分析</h3><p>FaveShare 没有可供登录的服务器，也不会向我们回传任何信息。日志里从不记录你复制或保存的内容文字。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></div><h3>收到即检查</h3><p>每台设备都会检查收到内容的类型、大小和路径，任何成员都无法把文件写到 FaveShare 自己的文件夹之外。</p></div>
+    </div>
+  
+
+    <div class="split rev">
+      <div class="reveal">
+        <span class="eyebrow">谁在同步组里</span>
+        <h2>签名的成员列表，移除就是移除。</h2>
+        <p class="lede">成员关系是一份由每个成员签名并共享的列表。任何成员接纳的设备，所有成员都信任；任何成员移除的设备，在所有设备上都被移除。</p>
+        <ul class="checks">
+          <li><span><b>全组移除。</b>在任意成员上移除一台设备。在线的成员立即生效，离线的成员在重新连上组内任意设备时生效。</span></li>
+          <li><span><b>接着修改密码。</b>移除设备后，FaveShare 会提示你修改组密码，因为持有那台设备的人可能知道它。被移除的设备无法用新密码重新加入。</span></li>
+          <li><span><b>被移除的设备回不来。</b>同步组得知移除之后，被移除设备再发来的修改都会被拒绝，即使它试图伪造更早的时间。</span></li>
+        </ul>
+      </div>
+      <div class="reveal">
+        <div class="callout" style="--c:var(--tang)">
+          <svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>
+          <div>
+            <p><b>移除做不到的事。</b>没有远程擦除。被移除的设备会停止同步，但会保留它已经收到的收藏。如果设备丢失或被盗，请移除它并修改密码，同时把上面的内容视为已泄露。</p>
+          </div>
+        </div>
+        <figure class="sp-top">
+          <div class="phone-frame sm" style="margin:0 auto"><img src="../assets/img/iphone-devices.png" width="644" height="1400" alt="iPhone 上的“设备”标签页：已连接 Wi-Fi，同步组里有这台 iPhone 和一台 MacBook，还有“添加设备”。" loading="lazy"></div>
+          <figcaption>iPhone 上的“设备”：谁在你的同步组里、是否在附近，以及“添加设备”。</figcaption>
+        </figure>
+      </div>
+    </div>
+  
+
+    <div class="section-head">
+      <span class="eyebrow">不丢失，不损坏</span>
+      <h2>同步，永远不会悄悄弄坏你的资料库。</h2>
+    </div>
+    <div class="grid c2">
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></div><h3>每个文件都经过校验</h3><p>文件按 SHA-256 指纹存储，相同的文件只保存一份。传输分块进行，中断后从断点继续，只有指纹匹配后文件才算保存完成。磁盘空间不足时传输会暂停，绝不会留下损坏的收藏。</p></div>
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-split"/></svg></div><h3>两个版本都保留</h3><p>每条收藏都带有一个以混合逻辑时钟标记的版本向量，FaveShare 不依赖设备时钟，就能分清哪次修改在后、哪些是同时发生的。如果两台设备在断开时修改了同一条笔记，你会看到“两台设备上都有修改”，由你来选——不会有任何内容被悄悄覆盖。</p></div>
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></div><h3>删了就是删了</h3><p>删除的收藏会在每台设备的“最近删除”里保留 30 天。永久删除会留下持久的标记，离线几周的设备也无法让它们复活。离开 90 天以上的设备，在发送任何修改之前会先完整对账。</p></div>
+      <div class="card reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg></div><h3>新旧版本可以共存</h3><p>设备连接时会协商协议版本，并保留自己看不懂的字段。如果两台设备没有共同支持的版本，与那台设备的同步会暂停并提示你更新 FaveShare——数据绝不会被丢弃或改写。</p></div>
+    </div>
+  
+
+    <div class="section-head">
+      <span class="eyebrow">技术架构</span>
+      <h2>原生 App，共用一个经过测试的核心。</h2>
+      <p class="lede">Mac 和 iPhone App 都是原生 SwiftUI。所有必须在每台设备上表现一致的部分——存储、搜索、同步和加密——都在一个两款 App 共用的 Rust 库里。</p>
+    </div>
+    <div class="arch reveal">
+      <div class="arch-layer">
+        <b>App<small>Swift · SwiftUI · AppKit</small></b>
+        <div class="mods"><span>Mac：资料库窗口、历史记录、快速面板、菜单栏</span><span>iPhone：标签页、详情、新手引导</span><span>分享扩展</span></div>
+      </div>
+      <div class="arch-layer">
+        <b>平台服务<small>Swift</small></b>
+        <div class="mods"><span>剪贴板监听</span><span>Bonjour 发现</span><span>钥匙串</span><span>网络监测</span><span>缩略图</span><span>文件书签</span><span>后台任务</span></div>
+      </div>
+      <p class="arch-arrow">自动生成的 Swift 绑定（UniFFI）</p>
+      <div class="arch-layer core">
+        <b>FaveShare 核心<small>Rust · 两端同一套代码</small></b>
+        <div class="mods">
+          <span><code>lp-model</code> 记录、时钟、版本向量</span>
+          <span><code>lp-store</code> SQLite、文件、搜索</span>
+          <span><code>lp-crypto</code> 密钥、加入、会话、成员</span>
+          <span><code>lp-sync</code> 合并、冲突、传输</span>
+          <span><code>lp-net</code> TCP 传输</span>
+          <span><code>lp-node</code> 运行中的核心</span>
+          <span><code>lp-ffi</code> 面向 App 的接口</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid c3 decisions sp-top">
+      <div class="card mini reveal"><h3>同步引擎只写一次</h3><p>同步引擎是最难做对的部分。用 Rust 只写一次，意味着 Mac、iPhone，以及未来的 Windows 和 Android App，运行的都是完全相同的逻辑。</p></div>
+      <div class="card mini reveal"><h3>两个数据库</h3><p>收藏资料库和历史记录是两个独立的文件。同步引擎只能打开资料库，所以历史记录不可能混进同步。</p></div>
+      <div class="card mini reveal"><h3>基于状态的同步</h3><p>设备之间交换的是已变更记录的当前状态，而不是操作日志。所以同一修改收到两次也无妨，任何设备都能转交其他设备的修改。</p></div>
+      <div class="card mini reveal"><h3>按内容寻址的文件</h3><p>文件以 SHA-256 为名只存一份。这带来了去重、完整性校验和断点续传，也让手机可以只保存收藏的信息而不保存文件本身。</p></div>
+      <div class="card mini reveal"><h3>iPhone 以前台为主</h3><p>iOS 不允许手机一直运行网络服务。iPhone 在 FaveShare 打开时同步，并清楚地告诉你哪些内容在手机上、哪些不在。</p></div>
+      <div class="card mini reveal"><h3>没有主设备</h3><p>任意两个成员都能同步。Mac 与 iPhone 同步之后，iPhone 可以把这些修改再转给另一台 Mac——即使第一台已经关机。</p></div>
+    </div>
+  
+
+    <div class="section-head">
+      <span class="eyebrow">先经过测试，再交给你</span>
+      <h2>发布前测试，用数字说话。</h2>
+    </div>
+    <div class="stats">
+      <div class="stat reveal"><b>1,089,233</b><span>次随机步骤，在确定性多设备同步模拟器中运行——没有分歧，没有丢失任何记录</span></div>
+      <div class="stat reveal"><b>45</b><span>个产品需求验收场景，从传输中断到设备移除</span></div>
+      <div class="stat reveal"><b>9 / 9</b><span>个 Mac + iPhone 完整场景步骤全部通过：加入、同步、文件、删除与恢复、冲突、移除</span></div>
+      <div class="stat reveal"><b>0</b><span>条历史记录出现在同步流量中——逐条检查所有消息的结果</span></div>
+    </div>
+
+    <div class="callout sp-top reveal" style="--c:var(--tang)">
+      <svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>
+      <div>
+        <p><b>发布前我们仍在验证的事项。</b>与其让你自己发现，不如我们先说清楚：</p>
+        <ul class="verify-list">
+          <li>针对加入协议、加密会话和成员列表的<b>外部安全审查</b>尚未进行。这是发布的必要条件。</li>
+          <li>跨设备场景已用真实的 Mac App 和运行在 iPhone 模拟器中的真实 iPhone App 跑通。在真实 iPhone 和真实 Wi-Fi 上的测试还在后面。</li>
+          <li>在参考硬件上满规模（100,000 条收藏、200 GB）的性能尚未测量。</li>
+        </ul>
+      </div>
+    </div>
+  
+      </div>
+    </details>
+  </div>
+</section>
+
+<section class="section" id="platforms">
+  <div class="wrap">
+    <div class="section-head center">
+      <span class="eyebrow">Mac 和 iPhone</span>
+      <h2>同一个收藏库，两种形态。</h2>
+    </div>
+<div class="table-wrap reveal">
+      <table>
+        <thead><tr><th scope="col">功能</th><th scope="col">Mac</th><th scope="col">iPhone</th></tr></thead>
+        <tbody>
+          <tr><td>剪贴板历史记录</td><td class="y">自动</td><td class="p">打开 App 时 + “粘贴”按钮</td></tr>
+          <tr><td>收藏、收藏夹、搜索、离线使用</td><td class="y">支持</td><td class="y">支持</td></tr>
+          <tr><td>同步网络</td><td class="y">Wi-Fi 或以太网</td><td class="y">仅 Wi-Fi</td></tr>
+          <tr><td>后台同步</td><td class="y">运行时持续同步</td><td class="p">App 打开时</td></tr>
+          <tr><td>设备上的文件</td><td class="y">全部完整保存</td><td class="p">20 MB 以内自动下载</td></tr>
+          <tr><td>存入方式</td><td class="y">复制、星标、拖入、文件选择器、新建</td><td class="y">分享扩展、粘贴、照片、文件、新建</td></tr>
+          <tr><td>发出方式</td><td class="y">复制、拖出、“共享”菜单、快速面板</td><td class="y">分享菜单、复制</td></tr>
+          <tr><td>全局快捷键</td><td class="y">支持，可自定义</td><td class="n">不需要</td></tr>
+          <tr><td>语言</td><td class="y">English, 简体中文, 繁體中文</td><td class="y">English, 简体中文, 繁體中文</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="cta reveal">
+    <div>
+      <h2>保存一次，随处分享。</h2>
+      <p>Mac 和 iPhone，一个密码就能设置好。</p>
+      <div class="btn-row sp-top">
+        <a class="btn sun" href="download.html">获取 FaveShare</a>
+        <a class="btn ghost" href="how-it-works.html#privacy">如何保护隐私</a>
+      </div>
+    </div>
+    <img class="cta-icon" src="../assets/img/app-icon.png" width="256" height="256" alt="">
+  </div>
+</section>
+
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>FaveShare</a>
+        <p>把反复发送的内容保存一次，在 Mac 或 iPhone 上两下就能分享。不用账号，不经云端。</p>
+      </div>
+      <div><h4>产品</h4><ul><li><a href="use-cases.html">使用场景</a></li><li><a href="how-it-works.html">工作原理</a></li><li><a href="apps.html#mac">Mac 版</a></li><li><a href="apps.html#iphone">iPhone 版</a></li><li><a href="download.html">下载</a></li></ul></div>
+      <div><h4>信任</h4><ul><li><a href="how-it-works.html#privacy">隐私与安全</a></li><li><a href="how-it-works.html#architecture">技术架构</a></li><li><a href="privacy.html">隐私政策</a></li></ul></div>
+      <div><h4>帮助</h4><ul><li><a href="support.html">支持与常见问题</a></li><li><a href="support.html#troubleshooting">同步故障排查</a></li><li><a href="download.html#requirements">系统要求</a></li></ul></div>
+    </div>
+    <div class="foot-base"><span>© 2026 FaveShare</span><span class="foot-langs"><a href="../how-it-works.html" lang="en">English</a> · <a href="how-it-works.html" lang="zh-Hans" aria-current="true">简体中文</a> · <a href="../zh-hant/how-it-works.html" lang="zh-Hant">繁體中文</a></span><span>你的收藏只留在你的设备上。</span></div>
+  </div>
+</footer>
+<script src="../assets/site.js"></script>
+</body>
+</html>

@@ -168,6 +168,19 @@
   }
   openHash(); window.addEventListener('hashchange', openHash);
 
+  /* A link into a hidden tab panel (apps.html#iphone, #setup…) switches to that tab first. */
+  function revealHash() {
+    if (!location.hash) return;
+    var t; try { t = document.querySelector(location.hash); } catch (e) { return; }
+    if (!t) return;
+    var panel = t.closest('[role="tabpanel"]');
+    if (!panel) return;
+    var tab = document.querySelector('[role="tab"][aria-controls="' + panel.id + '"]');
+    if (tab && tab.getAttribute('aria-selected') !== 'true') tab.click();
+    if (t !== panel) setTimeout(function () { t.scrollIntoView({ block: 'start' }); }, 0);
+  }
+  revealHash(); window.addEventListener('hashchange', revealHash);
+
   /* ---------- form-fill demo (home) ---------- */
   document.querySelectorAll('[data-formfill]').forEach(function (card) {
     var fields = Array.prototype.slice.call(card.querySelectorAll('[data-field]'));
