@@ -66,7 +66,9 @@ struct FavoritesScreen: View {
                             lib.prefetchFile(item)
                             if item.id == lib.items.last?.id { Task { await lib.loadMore() } }
                         }
-                        .onDrag { lib.dragProvider(for: item) }
+                        // List-native drag source: `.onDrag` takes the mouse-down on the row's icon and
+                        // text, so clicking there didn't select the row (only empty space did).
+                        .itemProvider { lib.dragProvider(for: item) }
                 }
             }
             .listStyle(.inset)

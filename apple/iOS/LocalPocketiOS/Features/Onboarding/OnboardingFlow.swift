@@ -124,7 +124,7 @@ struct WelcomeStep: View {
             Button { path.append(.scan) } label: { Label("Scan a code", systemImage: "qrcode.viewfinder") }
                 .buttonStyle(BigButtonStyle())
                 .accessibilityIdentifier("onboarding.scan")
-            Button("Find my Mac") { path.append(.localNetwork) }
+            Button("Find my devices") { path.append(.localNetwork) }
                 .buttonStyle(BigButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("onboarding.findMac")
             Button("This is my first device") { path.append(.create) }
@@ -152,10 +152,15 @@ struct RemovedStep: View {
         StepPage {
             LogoMark(size: 72).saturation(0.2).padding(.top, 30)
             Headline(text: "This iPhone was removed")
-            Lead(text: "Your Mac stopped syncing with it. Favorites already saved here stay on this phone.")
-            NoteBanner(icon: "lock.fill", text: Text("To join again you need the group's current password."), tint: LP.tang)
+            Lead(text: "Your other devices stopped syncing with it. Favorites already saved here stay on this phone.")
+            NoteBanner(icon: "qrcode", text: Text("To join again, show a code on one of your devices (Devices › Add my device) and scan it here."), tint: LP.primary)
         } actions: {
-            Button("Join again") { path.append(.localNetwork) }.buttonStyle(BigButtonStyle())
+            Button { path.append(.scan) } label: { Label("Scan a code", systemImage: "qrcode.viewfinder") }
+                .buttonStyle(BigButtonStyle())
+                .accessibilityIdentifier("removed.scan")
+            Button("Find my devices") { path.append(.localNetwork) }
+                .buttonStyle(BigButtonStyle(kind: .ghost))
+                .accessibilityIdentifier("removed.find")
             Button("Keep using offline") { model.onboarding = nil }
                 .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
         }
@@ -168,7 +173,7 @@ struct LocalNetworkStep: View {
     var body: some View {
         StepPage {
             Radar(icon: "network", tint: LP.sky).padding(.top, 20)
-            Headline(text: "Let FaveShare see your Mac")
+            Headline(text: "Let FaveShare see your devices")
             Lead(text: "iPhone asks once to let FaveShare find devices on your network. Choose Allow. Nothing goes to the internet.")
             Card {
                 Label("Only devices on this Wi-Fi", systemImage: "house.fill").font(.subheadline.weight(.semibold))
@@ -201,13 +206,13 @@ struct FindMacStep: View {
     var body: some View {
         StepPage {
             Radar(icon: "wifi").padding(.top, 20)
-            Headline(text: "Finding your Mac")
-            Lead(text: "Open FaveShare on your Mac and keep it on the same Wi-Fi.")
+            Headline(text: "Finding your devices")
+            Lead(text: "Open FaveShare on your other device and keep it on the same Wi-Fi.")
             if !model.coordinator.networkAllowed {
-                NoteBanner(icon: "wifi.exclamationmark", text: Text("Join a Wi-Fi network to find your Mac. FaveShare never syncs over mobile data."), tint: LP.tang)
+                NoteBanner(icon: "wifi.exclamationmark", text: Text("Join a Wi-Fi network to find your devices. FaveShare never syncs over mobile data."), tint: LP.tang)
             }
             if model.coordinator.browserState == .permissionDenied {
-                NoteBanner(icon: "wifi.slash", text: Text("Local Network is off for FaveShare. Turn it on in Settings to find your Mac."), tint: LP.coral) {
+                NoteBanner(icon: "wifi.slash", text: Text("Local Network is off for FaveShare. Turn it on in Settings to find your devices."), tint: LP.coral) {
                     Button("Settings") { openAppSettings() }.buttonStyle(PillButtonStyle())
                 }
             }
@@ -224,7 +229,7 @@ struct FindMacStep: View {
                 }
                 .padding(.top, 4)
             } else {
-                Text("Check that the code matches the one on your Mac.").font(.footnote).foregroundStyle(LP.muted)
+                Text("Check that the code matches the one on that device.").font(.footnote).foregroundStyle(LP.muted)
             }
         } actions: {
             Button("Not showing? Enter the Mac's address") { showManual = true }
@@ -441,7 +446,7 @@ struct PasswordStep: View {
                 error = e.errorDescription
                 shake += 1
             } catch {
-                self.error = String(localized: "Couldn't reach the Mac. Check that both are on the same Wi-Fi.")
+                self.error = String(localized: "Couldn't reach that device. Make sure it is on the same Wi-Fi and FaveShare is open on it.")
                 shake += 1
             }
         }

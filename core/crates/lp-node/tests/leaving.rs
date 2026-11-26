@@ -195,3 +195,44 @@ async fn invites_join_without_the_password_as_my_device_or_as_family() {
         d.node.shutdown().await;
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_device_that_stopped_syncing_can_join_again_with_a_new_code() {
+    let root = tmp();
+    let mac = Dev::start("My Mac", &root.path().join("mac")).await;
+    let phone = Dev::start("My iPhone", &root.path().join("phone")).await;
+    mac.node.create_team(PW, Some("Wen")).await.unwrap();
+    let addr = mac.addr().await;
+
+    let code = mac.node.new_invite(true).unwrap().code;
+    phone.node.join_with_invite(&addr, &code, None).await.unwrap();
+    browse(&[&mac, &phone]);
+    wait_until(10, "connected", || mac.online() == 1).await;
+
+    // Stop syncing on the phone: the Mac sees it removed.
+    phone.node.leave_group().await.unwrap();
+    assert!(!phone.in_group());
+    wait_until(10, "mac sees the phone removed", || {
+        mac.node
+            .group_state()
+            .unwrap()
+            .members
+            .iter()
+            .all(|m| m.device != phone.node.device_id() || m.removed)
+    })
+    .await;
+
+    // Same phone, same keys, new code: admitted again as my device.
+    let again = mac.node.new_invite(true).unwrap().code;
+    phone
+        .node
+        .join_with_invite(&addr, &again, None)
+        .await
+        .expect("rejoin after leaving");
+    assert!(phone.in_group());
+    let g = phone.node.group_state().unwrap();
+    assert_eq!(g.my_person, mac.node.group_state().unwrap().my_person);
+    for d in [&mac, &phone] {
+        d.node.shutdown().await;
+    }
+}

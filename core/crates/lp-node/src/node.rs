@@ -81,6 +81,9 @@ pub(crate) struct Inner {
     pub device: DeviceId,
     pub instance: String,
     pub short_code: String,
+    /// Model shown to nearby devices instead of the generic kind name ("iPhone 17"); never
+    /// the user's device name. Set by the platform with [`Node::set_model_name`].
+    pub model_name: Mutex<Option<String>>,
     pub state: Mutex<State>,
     /// Bumped whenever the set of peers with a session changes.
     pub sessions_gen: watch::Sender<u64>,
@@ -178,6 +181,19 @@ pub fn kind_code(k: DeviceKind) -> &'static str {
 }
 
 /// Generic display name for TXT `n` (never the user's device name, §8.5).
+/// TXT `n`: the model the platform reported ("iPhone 17") if it looks like one, else the
+/// generic kind name. A model is not personal; the user's device name never goes on the network.
+fn advertised_name(k: DeviceKind, model: Option<&str>) -> String {
+    let generic = generic_name(k);
+    match model.map(str::trim) {
+        // "iMac" is the one Mac model that doesn't start with "Mac".
+        Some(m) if !m.is_empty() && m.len() <= 40
+            && (m.starts_with(generic) || (k == DeviceKind::Mac && m.starts_with("iMac")))
+            && m.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ') => m.to_string(),
+        _ => generic.to_string(),
+    }
+}
+
 fn generic_name(k: DeviceKind) -> &'static str {
     match k {
         DeviceKind::Mac => "Mac",
@@ -266,6 +282,7 @@ impl Node {
         tuning.session.mode = lp_sync::SessionMode::Persistent;
         let inner = Arc::new(Inner {
             short_code: short_code_for(&identity),
+            model_name: Mutex::new(None),
             store,
             identity,
             group,
@@ -450,7 +467,7 @@ impl Node {
         let mut txt = vec![
             ("v".to_string(), PROTOCOL_VERSION.to_string()),
             ("k".to_string(), kind_code(i.device_kind).to_string()),
-            ("n".to_string(), generic_name(i.device_kind).to_string()),
+            ("n".to_string(), advertised_name(i.device_kind, lock(&i.model_name).as_deref())),
             ("c".to_string(), i.short_code.clone()),
         ];
         if !lock(&i.state).removed {
@@ -470,6 +487,13 @@ impl Node {
 
     /// The platform's network rule (iPhone: Wi-Fi; Mac: Wi-Fi or Ethernet). While `false` the
     /// listener is closed, nothing is dialed, sessions end cleanly and changes queue (TC40).
+    /// The device model for the Bonjour advertisement ("iPhone 17"). Ignored unless it starts
+    /// with the generic kind name and is short plain text. Takes effect on the next
+    /// `discovery_info`.
+    pub fn set_model_name(&self, model: Option<String>) {
+        *lock(&self.inner.model_name) = model;
+    }
+
     pub fn set_network_allowed(&self, allowed: bool) {
         lock(&self.inner.state).network_allowed = allowed;
         self.inner.recompute_gate();

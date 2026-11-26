@@ -57478,6 +57478,1370 @@
           }
         }
       }
+    },
+    "To join again, show a code on your Mac (Devices › Add my device) and scan it here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "للانضمام مجددًا، اعرض رمزًا على جهاز Mac (الأجهزة › إضافة جهازي) وامسحه هنا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um wieder beizutreten, zeige auf deinem Mac einen Code (Geräte › Mein Gerät hinzufügen) und scanne ihn hier."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para volver a unirte, muestra un código en tu Mac (Dispositivos › Añadir mi dispositivo) y escanéalo aquí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour rejoindre à nouveau, affichez un code sur votre Mac (Appareils › Ajouter mon appareil) et scannez-le ici."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फिर से जुड़ने के लिए अपने Mac पर कोड दिखाएँ (डिवाइस › मेरा डिवाइस जोड़ें) और यहाँ स्कैन करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untuk bergabung lagi, tampilkan kode di Mac (Perangkat › Tambahkan perangkat saya) dan pindai di sini."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per unirti di nuovo, mostra un codice sul Mac (Dispositivi › Aggiungi il mio dispositivo) e scansionalo qui."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再び参加するには、Macでコードを表示し（デバイス › 自分のデバイスを追加）、ここで読み取ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 참여하려면 Mac에서 코드를 표시하고(기기 › 내 기기 추가) 여기서 스캔하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untuk menyertai semula, paparkan kod pada Mac (Peranti › Tambah peranti saya) dan imbas di sini."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Om weer mee te doen, toon je een code op je Mac (Apparaten › Mijn apparaat toevoegen) en scan je die hier."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aby dołączyć ponownie, pokaż kod na Macu (Urządzenia › Dodaj moje urządzenie) i zeskanuj go tutaj."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para entrar de novo, mostre um código no Mac (Dispositivos › Adicionar meu dispositivo) e escaneie aqui."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы подключиться снова, покажите код на Mac («Устройства › Добавить моё устройство») и отсканируйте его здесь."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "หากต้องการเข้าร่วมอีกครั้ง ให้แสดงรหัสบน Mac (อุปกรณ์ › เพิ่มอุปกรณ์ของฉัน) แล้วสแกนที่นี่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeniden katılmak için Mac'inizde bir kod gösterin (Cihazlar › Cihazımı ekle) ve burada tarayın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Щоб приєднатися знову, покажіть код на Mac («Пристрої › Додати мій пристрій») і відскануйте його тут."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để tham gia lại, hãy hiện mã trên máy Mac (Thiết bị › Thêm thiết bị của tôi) và quét tại đây."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要重新加入，请在 Mac 上显示代码（设备 › 添加我的设备），然后在这里扫描。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要重新加入，請在 Mac 上顯示代碼（裝置 › 加入我的裝置），然後在這裡掃描。"
+          }
+        }
+      }
+    },
+    "Find my devices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العثور على أجهزتي"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meine Geräte suchen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar mis dispositivos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trouver mes appareils"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मेरे डिवाइस खोजें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Temukan perangkat saya"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trova i miei dispositivi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自分のデバイスを探す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 기기 찾기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cari peranti saya"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mijn apparaten zoeken"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Znajdź moje urządzenia"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar meus dispositivos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти мои устройства"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ค้นหาอุปกรณ์ของฉัน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cihazlarımı bul"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Знайти мої пристрої"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tìm thiết bị của tôi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找我的设备"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尋找我的裝置"
+          }
+        }
+      }
+    },
+    "Your other devices stopped syncing with it. Favorites already saved here stay on this phone.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "توقفت أجهزتك الأخرى عن المزامنة معه. تبقى المفضلة المحفوظة هنا على هذا الهاتف."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine anderen Geräte synchronisieren nicht mehr damit. Bereits gespeicherte Favoriten bleiben auf diesem Telefon."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus otros dispositivos dejaron de sincronizar con él. Los favoritos ya guardados se quedan en este teléfono."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos autres appareils ne se synchronisent plus avec lui. Les favoris déjà enregistrés restent sur ce téléphone."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपके दूसरे डिवाइस ने इसके साथ सिंक करना बंद कर दिया। यहाँ सहेजे गए पसंदीदा इसी फ़ोन पर रहते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perangkat Anda yang lain berhenti sinkron dengannya. Favorit yang sudah disimpan tetap di ponsel ini."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gli altri tuoi dispositivi non si sincronizzano più con questo. I preferiti già salvati restano su questo telefono."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほかのデバイスはこのiPhoneとの同期を停止しました。保存済みのお気に入りはこの端末に残ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 기기가 이 기기와 동기화를 멈췄습니다. 이미 저장된 즐겨찾기는 이 휴대폰에 남습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peranti anda yang lain berhenti menyegerak dengannya. Kegemaran yang sudah disimpan kekal pada telefon ini."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je andere apparaten synchroniseren er niet meer mee. Al bewaarde favorieten blijven op deze telefoon."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inne urządzenia przestały się z nim synchronizować. Zapisane ulubione zostają na tym telefonie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus outros dispositivos pararam de sincronizar com ele. Os favoritos já salvos continuam neste telefone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другие ваши устройства перестали синхронизироваться с ним. Сохранённое избранное останется на этом телефоне."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อุปกรณ์อื่นของคุณหยุดซิงค์กับเครื่องนี้แล้ว รายการโปรดที่บันทึกไว้ยังอยู่บนโทรศัพท์นี้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diğer cihazlarınız bununla eşzamanlamayı durdurdu. Kaydedilmiş favoriler bu telefonda kalır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Інші ваші пристрої перестали з ним синхронізуватися. Збережене обране залишиться на цьому телефоні."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Các thiết bị khác của bạn đã ngừng đồng bộ với máy này. Mục yêu thích đã lưu vẫn ở trên điện thoại này."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的其他设备已停止与它同步。已保存在这里的收藏会继续保留。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的其他裝置已停止與它同步。已儲存在這裡的收藏會繼續保留。"
+          }
+        }
+      }
+    },
+    "To join again, show a code on one of your devices (Devices › Add my device) and scan it here.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "للانضمام مجددًا، اعرض رمزًا على أحد أجهزتك (الأجهزة › إضافة جهازي) وامسحه هنا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um wieder beizutreten, zeige auf einem deiner Geräte einen Code (Geräte › Mein Gerät hinzufügen) und scanne ihn hier."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para volver a unirte, muestra un código en uno de tus dispositivos (Dispositivos › Añadir mi dispositivo) y escanéalo aquí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pour rejoindre à nouveau, affichez un code sur l'un de vos appareils (Appareils › Ajouter mon appareil) et scannez-le ici."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फिर से जुड़ने के लिए अपने किसी डिवाइस पर कोड दिखाएँ (डिवाइस › मेरा डिवाइस जोड़ें) और यहाँ स्कैन करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untuk bergabung lagi, tampilkan kode di salah satu perangkat Anda (Perangkat › Tambahkan perangkat saya) dan pindai di sini."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Per unirti di nuovo, mostra un codice su uno dei tuoi dispositivi (Dispositivi › Aggiungi il mio dispositivo) e scansionalo qui."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再び参加するには、自分のほかのデバイスでコードを表示し（デバイス › 自分のデバイスを追加）、ここで読み取ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 참여하려면 내 다른 기기에서 코드를 표시하고(기기 › 내 기기 추가) 여기서 스캔하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untuk menyertai semula, paparkan kod pada salah satu peranti anda (Peranti › Tambah peranti saya) dan imbas di sini."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Om weer mee te doen, toon je een code op een van je apparaten (Apparaten › Mijn apparaat toevoegen) en scan je die hier."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aby dołączyć ponownie, pokaż kod na jednym ze swoich urządzeń (Urządzenia › Dodaj moje urządzenie) i zeskanuj go tutaj."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para entrar de novo, mostre um código em um dos seus dispositivos (Dispositivos › Adicionar meu dispositivo) e escaneie aqui."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы подключиться снова, покажите код на одном из своих устройств («Устройства › Добавить моё устройство») и отсканируйте его здесь."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "หากต้องการเข้าร่วมอีกครั้ง ให้แสดงรหัสบนอุปกรณ์เครื่องหนึ่งของคุณ (อุปกรณ์ › เพิ่มอุปกรณ์ของฉัน) แล้วสแกนที่นี่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yeniden katılmak için cihazlarınızdan birinde bir kod gösterin (Cihazlar › Cihazımı ekle) ve burada tarayın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Щоб приєднатися знову, покажіть код на одному зі своїх пристроїв («Пристрої › Додати мій пристрій») і відскануйте його тут."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để tham gia lại, hãy hiện mã trên một thiết bị của bạn (Thiết bị › Thêm thiết bị của tôi) và quét tại đây."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要重新加入，请在你的另一台设备上显示代码（设备 › 添加我的设备），然后在这里扫描。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要重新加入，請在你的另一部裝置上顯示代碼（裝置 › 加入我的裝置），然後在這裡掃描。"
+          }
+        }
+      }
+    },
+    "The camera isn't available. Go back, tap Find my devices and type the code instead.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الكاميرا غير متاحة. ارجع واضغط «العثور على أجهزتي» واكتب الرمز بدلًا من ذلك."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Kamera ist nicht verfügbar. Geh zurück, tippe auf „Meine Geräte suchen“ und gib den Code ein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La cámara no está disponible. Vuelve, toca Buscar mis dispositivos y escribe el código."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L'appareil photo n'est pas disponible. Revenez en arrière, touchez Trouver mes appareils et saisissez le code."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "कैमरा उपलब्ध नहीं है। वापस जाएँ, मेरे डिवाइस खोजें पर टैप करें और कोड लिखें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera tidak tersedia. Kembali, ketuk Temukan perangkat saya, lalu ketik kodenya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La fotocamera non è disponibile. Torna indietro, tocca Trova i miei dispositivi e digita il codice."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "カメラを使えません。戻って「自分のデバイスを探す」をタップし、コードを入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "카메라를 사용할 수 없습니다. 뒤로 가서 내 기기 찾기를 탭하고 코드를 입력하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera tidak tersedia. Kembali, ketik Cari peranti saya dan taip kod."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De camera is niet beschikbaar. Ga terug, tik op Mijn apparaten zoeken en typ de code."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aparat jest niedostępny. Wróć, stuknij Znajdź moje urządzenia i wpisz kod."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A câmera não está disponível. Volte, toque em Buscar meus dispositivos e digite o código."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера недоступна. Вернитесь, нажмите «Найти мои устройства» и введите код."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ใช้กล้องไม่ได้ กลับไป แตะ ค้นหาอุปกรณ์ของฉัน แล้วพิมพ์รหัสแทน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kamera kullanılamıyor. Geri dönün, Cihazlarımı bul'a dokunun ve kodu yazın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Камера недоступна. Поверніться, торкніться «Знайти мої пристрої» і введіть код."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không dùng được camera. Quay lại, chạm Tìm thiết bị của tôi và nhập mã."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相机不可用。请返回，轻点“查找我的设备”并输入代码。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相機無法使用。請返回，點一下「尋找我的裝置」並輸入代碼。"
+          }
+        }
+      }
+    },
+    "Let FaveShare see your devices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسمح لـ FaveShare برؤية أجهزتك"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare deine Geräte finden lassen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deja que FaveShare vea tus dispositivos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autorisez FaveShare à voir vos appareils"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare को अपने डिवाइस देखने दें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Izinkan FaveShare melihat perangkat Anda"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consenti a FaveShare di vedere i tuoi dispositivi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShareにデバイスを探させる"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare가 기기를 찾도록 허용"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benarkan FaveShare melihat peranti anda"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laat FaveShare je apparaten zien"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pozwól FaveShare widzieć Twoje urządzenia"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deixe o FaveShare ver seus dispositivos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешите FaveShare видеть ваши устройства"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ให้ FaveShare ค้นหาอุปกรณ์ของคุณ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare'in cihazlarınızı görmesine izin verin"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дозвольте FaveShare бачити ваші пристрої"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cho FaveShare tìm thiết bị của bạn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 FaveShare 找到你的设备"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "讓 FaveShare 找到你的裝置"
+          }
+        }
+      }
+    },
+    "Finding your devices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ البحث عن أجهزتك"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Geräte werden gesucht"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando tus dispositivos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recherche de vos appareils"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपके डिवाइस खोजे जा रहे हैं"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mencari perangkat Anda"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ricerca dei tuoi dispositivi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイスを探しています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기를 찾는 중"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mencari peranti anda"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je apparaten zoeken"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Szukanie Twoich urządzeń"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Procurando seus dispositivos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск ваших устройств"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "กำลังค้นหาอุปกรณ์ของคุณ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cihazlarınız aranıyor"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пошук ваших пристроїв"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang tìm thiết bị của bạn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在查找你的设备"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在尋找你的裝置"
+          }
+        }
+      }
+    },
+    "Open FaveShare on your other device and keep it on the same Wi-Fi.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح FaveShare على جهازك الآخر وأبقه على شبكة Wi-Fi نفسها."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne FaveShare auf deinem anderen Gerät und bleib im selben WLAN."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre FaveShare en tu otro dispositivo y mantenlo en la misma Wi-Fi."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrez FaveShare sur votre autre appareil et restez sur le même Wi-Fi."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपने दूसरे डिवाइस पर FaveShare खोलें और उसे उसी Wi-Fi पर रखें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka FaveShare di perangkat Anda yang lain dan tetap di Wi-Fi yang sama."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri FaveShare sull'altro dispositivo e tienilo sulla stessa rete Wi-Fi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一方のデバイスでFaveShareを開き、同じWi-Fiにつないでおいてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 기기에서 FaveShare를 열고 같은 Wi-Fi에 연결해 두세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka FaveShare pada peranti anda yang lain dan kekalkan pada Wi-Fi yang sama."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open FaveShare op je andere apparaat en houd het op dezelfde wifi."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz FaveShare na drugim urządzeniu i pozostań w tej samej sieci Wi-Fi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra o FaveShare no seu outro dispositivo e mantenha-o na mesma rede Wi-Fi."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Откройте FaveShare на другом устройстве и оставайтесь в той же сети Wi-Fi."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เปิด FaveShare บนอุปกรณ์อีกเครื่องและให้อยู่บน Wi-Fi เดียวกัน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diğer cihazınızda FaveShare'i açın ve aynı Wi-Fi'de tutun."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрийте FaveShare на іншому пристрої та залишайтеся в тій самій мережі Wi-Fi."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mở FaveShare trên thiết bị kia và giữ nó trên cùng Wi-Fi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你的另一台设备上打开 FaveShare，并保持在同一 Wi-Fi 下。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你的另一部裝置上打開 FaveShare，並保持在同一 Wi-Fi 下。"
+          }
+        }
+      }
+    },
+    "Join a Wi-Fi network to find your devices. FaveShare never syncs over mobile data.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انضم إلى شبكة Wi-Fi للعثور على أجهزتك. لا يزامن FaveShare أبدًا عبر بيانات الجوال."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbinde dich mit einem WLAN, um deine Geräte zu finden. FaveShare synchronisiert nie über mobile Daten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conéctate a una red Wi-Fi para encontrar tus dispositivos. FaveShare nunca sincroniza con datos móviles."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connectez-vous à un réseau Wi-Fi pour trouver vos appareils. FaveShare ne synchronise jamais via les données mobiles."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपने डिवाइस खोजने के लिए Wi-Fi से जुड़ें। FaveShare कभी मोबाइल डेटा पर सिंक नहीं करता।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sambungkan ke Wi-Fi untuk menemukan perangkat Anda. FaveShare tidak pernah sinkron lewat data seluler."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connettiti a una rete Wi-Fi per trovare i tuoi dispositivi. FaveShare non sincronizza mai con i dati cellulari."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイスを探すにはWi-Fiに接続してください。FaveShareがモバイルデータで同期することはありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기를 찾으려면 Wi-Fi에 연결하세요. FaveShare는 모바일 데이터로 동기화하지 않습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sertai rangkaian Wi-Fi untuk mencari peranti anda. FaveShare tidak sekali-kali menyegerak melalui data mudah alih."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maak verbinding met wifi om je apparaten te vinden. FaveShare synchroniseert nooit via mobiele data."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Połącz się z Wi-Fi, aby znaleźć swoje urządzenia. FaveShare nigdy nie synchronizuje przez dane komórkowe."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conecte-se a uma rede Wi-Fi para encontrar seus dispositivos. O FaveShare nunca sincroniza pelos dados móveis."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключитесь к Wi-Fi, чтобы найти свои устройства. FaveShare никогда не синхронизирует через мобильные данные."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เชื่อมต่อ Wi-Fi เพื่อค้นหาอุปกรณ์ของคุณ FaveShare ไม่ซิงค์ผ่านข้อมูลมือถือเลย"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cihazlarınızı bulmak için bir Wi-Fi ağına katılın. FaveShare asla mobil veriyle eşzamanlamaz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Підключіться до Wi-Fi, щоб знайти свої пристрої. FaveShare ніколи не синхронізує через мобільні дані."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kết nối Wi-Fi để tìm thiết bị của bạn. FaveShare không bao giờ đồng bộ qua dữ liệu di động."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接 Wi-Fi 以查找你的设备。FaveShare 绝不使用蜂窝数据同步。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連接 Wi-Fi 以尋找你的裝置。FaveShare 絕不使用行動數據同步。"
+          }
+        }
+      }
+    },
+    "Local Network is off for FaveShare. Turn it on in Settings to find your devices.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الشبكة المحلية متوقفة لـ FaveShare. شغّلها في الإعدادات للعثور على أجهزتك."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokales Netzwerk ist für FaveShare aus. Schalte es in den Einstellungen ein, um deine Geräte zu finden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Red local está desactivada para FaveShare. Actívala en Ajustes para encontrar tus dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le réseau local est désactivé pour FaveShare. Activez-le dans Réglages pour trouver vos appareils."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare के लिए लोकल नेटवर्क बंद है। अपने डिवाइस खोजने के लिए इसे सेटिंग्स में चालू करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jaringan Lokal nonaktif untuk FaveShare. Aktifkan di Pengaturan untuk menemukan perangkat Anda."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La rete locale è disattivata per FaveShare. Attivala in Impostazioni per trovare i tuoi dispositivi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShareのローカルネットワークがオフです。デバイスを探すには設定でオンにしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare의 로컬 네트워크가 꺼져 있습니다. 기기를 찾으려면 설정에서 켜세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rangkaian Setempat dimatikan untuk FaveShare. Hidupkan dalam Seting untuk mencari peranti anda."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokaal netwerk staat uit voor FaveShare. Zet het aan in Instellingen om je apparaten te vinden."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sieć lokalna jest wyłączona dla FaveShare. Włącz ją w Ustawieniach, aby znaleźć swoje urządzenia."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A Rede Local está desativada para o FaveShare. Ative-a nos Ajustes para encontrar seus dispositivos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальная сеть для FaveShare выключена. Включите её в Настройках, чтобы найти свои устройства."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เครือข่ายเฉพาะที่ปิดอยู่สำหรับ FaveShare เปิดในการตั้งค่าเพื่อค้นหาอุปกรณ์ของคุณ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare için Yerel Ağ kapalı. Cihazlarınızı bulmak için Ayarlar'dan açın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Локальну мережу для FaveShare вимкнено. Увімкніть її в Параметрах, щоб знайти свої пристрої."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mạng cục bộ đang tắt cho FaveShare. Hãy bật trong Cài đặt để tìm thiết bị của bạn."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare 的本地网络已关闭。请在“设置”中打开以查找你的设备。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare 的區域網路已關閉。請在「設定」中開啟以尋找你的裝置。"
+          }
+        }
+      }
+    },
+    "Check that the code matches the one on that device.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تأكد من أن الرمز يطابق الرمز على ذلك الجهاز."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe, ob der Code mit dem auf dem Gerät übereinstimmt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba que el código coincide con el de ese dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez que le code correspond à celui de cet appareil."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जाँचें कि कोड उस डिवाइस वाले से मेल खाता है।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pastikan kodenya sama dengan yang ada di perangkat itu."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla che il codice corrisponda a quello su quel dispositivo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードがそのデバイスのものと一致することを確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "코드가 그 기기의 코드와 같은지 확인하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pastikan kod sepadan dengan yang ada pada peranti itu."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controleer of de code overeenkomt met die op dat apparaat."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź, czy kod zgadza się z kodem na tamtym urządzeniu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confira se o código é igual ao daquele dispositivo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте, что код совпадает с кодом на том устройстве."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตรวจสอบว่ารหัสตรงกับรหัสบนอุปกรณ์นั้น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kodun o cihazdakiyle eşleştiğini kontrol edin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевірте, що код збігається з кодом на тому пристрої."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiểm tra mã khớp với mã trên thiết bị đó."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请确认代码与那台设备上显示的一致。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請確認代碼與那部裝置上顯示的一致。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

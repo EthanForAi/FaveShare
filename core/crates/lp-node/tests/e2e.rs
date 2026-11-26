@@ -692,6 +692,17 @@ async fn bonjour_results_are_dialed_by_group_tag() {
         Some("Mac"),
         "generic name, not the device name"
     );
+    // A model name replaces the generic one; anything that looks like a personal name doesn't.
+    let n_with = |model: Option<&str>| {
+        a.node.set_model_name(model.map(str::to_string));
+        let i = a.node.discovery_info().unwrap();
+        i.txt.iter().find(|(k, _)| k == "n").map(|(_, v)| v.clone())
+    };
+    assert_eq!(n_with(Some("Mac mini")).as_deref(), Some("Mac mini"));
+    assert_eq!(n_with(Some("iMac")).as_deref(), Some("iMac"));
+    assert_eq!(n_with(Some("Wen's Mac")).as_deref(), Some("Mac"));
+    assert_eq!(n_with(Some("iPhone 17")).as_deref(), Some("Mac"), "must match the kind");
+    assert_eq!(n_with(None).as_deref(), Some("Mac"));
     assert_eq!(txt("c"), Some(a.node.short_code()));
     let peer = |tag: Option<String>| DiscoveredPeer {
         host: "localhost".into(),
