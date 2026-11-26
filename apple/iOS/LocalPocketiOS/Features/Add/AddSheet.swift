@@ -172,6 +172,7 @@ struct ComposerView: View {
         }
         .background(LP.surface)
         .navigationTitle(kind == .link ? "New link" : "New note")
+        .keyboardDismissal()
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .toolbar {

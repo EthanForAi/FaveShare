@@ -124,6 +124,8 @@ impl Inner {
         let store = self.store.clone();
         let persist = move |e: &MemberEntry| store.append_members(std::slice::from_ref(e));
         let device_code = |c: &str| self.check_device_code(c);
+        let invite = self.current_invite();
+        let on_invite = |ok: bool| self.invite_result(ok);
         let ctx = AdmitContext {
             config: &cfg,
             log: &log,
@@ -134,10 +136,14 @@ impl Inner {
             now: self.store.now_hlc(),
             persist: Some(&persist),
             device_code: Some(&device_code),
+            invite: invite.as_ref(),
+            on_invite: Some(&on_invite),
         };
         match tokio::time::timeout(self.tuning.join_timeout, admit(&mut tx, &mut rx, &ctx)).await {
             Ok(Ok(_)) => {}
-            Ok(Err(CoreError::WrongPassword)) | Ok(Err(CoreError::TooManyAttempts { .. })) => {
+            Ok(Err(CoreError::WrongPassword))
+            | Ok(Err(CoreError::WrongDeviceCode))
+            | Ok(Err(CoreError::TooManyAttempts { .. })) => {
                 let attempts = self.join_failures.fetch_add(1, Ordering::SeqCst) + 1;
                 self.hub.emit(CoreEvent::JoinAttemptFailed { attempts });
             }
@@ -480,6 +486,7 @@ impl Inner {
             downloads: self.claims.clone(),
             config,
             control: wakers.control.clone(),
+            clips: Some(self.store.clone()),
         };
         (ctx, wakers)
     }

@@ -30,10 +30,10 @@ use crate::merge::{
 use crate::protocol::{decode, negotiate, Decoded, Hello, IndexEntry, Message, CAPABILITIES};
 use lp_model::bytes::to_cbor;
 use lp_model::{
-    AssetHash, AssetPresence, AssetStore, CoreError, CoreEvent, DeviceId, EventSink, FrameReceiver,
-    FrameSender, GroupAuthority, MemberEntry, MergeBase, PauseReason, PeerCursor, People, RecordId,
-    RecordKind, Result, SyncRecord, SyncStore, CHUNK_BYTES, MAX_FRAME_BYTES, MIN_PROTOCOL_VERSION,
-    PROTOCOL_VERSION, TEAM_PROTOCOL_VERSION,
+    AssetHash, AssetPresence, AssetStore, ClipOffer, ClipSource, CoreError, CoreEvent, DeviceId,
+    EventSink, FrameReceiver, FrameSender, GroupAuthority, MemberEntry, MergeBase, PauseReason,
+    PeerCursor, People, RecordId, RecordKind, Result, SyncRecord, SyncStore, CHUNK_BYTES,
+    MAX_FRAME_BYTES, MIN_PROTOCOL_VERSION, PROTOCOL_VERSION, TEAM_PROTOCOL_VERSION,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -125,6 +125,8 @@ pub struct SessionCtx {
     pub config: SessionConfig,
     /// Requests from the owner while the session runs (membership pushes, wind-down).
     pub control: Arc<SessionControl>,
+    /// Clipboard sharing with our own devices (`None`: not offered or accepted).
+    pub clips: Option<Arc<dyn ClipSource>>,
 }
 
 /// Requests to a running session. Share one per session; call `notify_one` on a field.
@@ -137,6 +139,8 @@ pub struct SessionControl {
     /// Finish the work in flight and end once both sides are idle, as in
     /// [`SessionMode::UntilIdle`]; no new download starts (phone going to the background).
     pub wind_down: Notify,
+    /// The clipboard History changed: offer new clips to the peer if it is one of our devices.
+    pub clips_changed: Notify,
 }
 
 /// Why a session ended without an error.
@@ -263,6 +267,7 @@ async fn reader_loop<R: FrameReceiver>(mut rx: R, tx: mpsc::Sender<Incoming>) {
 
 enum Wake {
     Cancel,
+    Clips,
     Membership,
     WindDown,
     Local,
@@ -370,6 +375,10 @@ struct Engine {
     /// Current mode (starts as the configured one; wind-down switches to `UntilIdle`).
     mode: SessionMode,
     winding_down: bool,
+    // clipboard
+    clips_dirty: bool,
+    /// Clips sent to this peer, and whether their preview went too.
+    clips_sent: BTreeMap<RecordId, bool>,
 }
 
 impl Engine {
@@ -420,6 +429,8 @@ impl Engine {
             last_recv: now,
             mode,
             winding_down: false,
+            clips_dirty: true,
+            clips_sent: BTreeMap::new(),
         }
     }
 
@@ -534,6 +545,7 @@ impl Engine {
             _ = cancel.cancelled() => Wake::Cancel,
             _ = control.membership_changed.notified() => Wake::Membership,
             _ = control.wind_down.notified() => Wake::WindDown,
+            _ = control.clips_changed.notified() => Wake::Clips,
             _ = lc.notified() => Wake::Local,
             _ = ar.notified() => Wake::AssetReq,
             _ = claims.released(), if watch_claims => Wake::ClaimReleased,
@@ -553,6 +565,10 @@ impl Engine {
             }
             Wake::Local => {
                 self.schedule_flush();
+                Ok(None)
+            }
+            Wake::Clips => {
+                self.clips_dirty = true;
                 Ok(None)
             }
             Wake::Membership => self.push_membership().await,
@@ -919,6 +935,7 @@ impl Engine {
                 }
                 self.serve_queue.retain(|(h, _)| *h != hash);
             }
+            Message::Clips { clips } => self.on_clips(clips).await?,
             Message::Idle => self.peer_idle = true,
             Message::Ping => {}
             Message::Bye => return Ok(Some(EndReason::PeerBye)),
@@ -1659,16 +1676,29 @@ impl Engine {
         }
     }
 
-    /// Whether the peer may download this file: some favorite it may see uses it.
+    /// Whether the peer may download this file: some favorite it may see uses it, or it is a
+    /// clipboard file and the peer is one of our own devices.
     async fn may_serve(&self, hash: AssetHash) -> Result<bool> {
+        let is_clip = match &self.ctx.clips {
+            Some(c) => {
+                let c = c.clone();
+                tokio::task::spawn_blocking(move || c.is_clip_file(&hash))
+                    .await
+                    .map_err(|e| CoreError::Io(format!("blocking task failed: {e}")))??
+            }
+            None => false,
+        };
+        if is_clip && self.peer_is_me() {
+            return Ok(true);
+        }
         if self.people.is_single() {
             return Ok(true);
         }
         let Some(favs) = self.st(move |s| s.favorites_with_asset(&hash)).await? else {
-            return Ok(true);
+            return Ok(!is_clip);
         };
         if favs.is_empty() {
-            return Ok(true);
+            return Ok(!is_clip);
         }
         let peer = self.ctx.peer;
         Ok(favs.iter().any(|f| {
@@ -1679,9 +1709,90 @@ impl Engine {
         }))
     }
 
+    // ---------- clipboard (own devices only) ----------
+
+    /// Whether the peer is another device of this device's person.
+    fn peer_is_me(&self) -> bool {
+        self.people.person_of(&self.ctx.peer) == self.people.person_of(&self.local)
+    }
+
+    /// Offer clips the peer has not been offered in this session (own devices only).
+    async fn pump_clips(&mut self) -> Result<()> {
+        if !self.clips_dirty {
+            return Ok(());
+        }
+        self.clips_dirty = false;
+        let Some(c) = self.ctx.clips.clone() else {
+            return Ok(());
+        };
+        if !self.peer_is_me() {
+            return Ok(());
+        }
+        let offers = tokio::task::spawn_blocking(move || c.clip_offers())
+            .await
+            .map_err(|e| CoreError::Io(format!("blocking task failed: {e}")))??;
+        let fresh: Vec<ClipOffer> = offers
+            .into_iter()
+            .filter(|o| o.origin != self.ctx.peer)
+            // New, or sent before its preview was ready.
+            .filter(|o| match self.clips_sent.get(&o.id) {
+                None => true,
+                Some(had_thumb) => !had_thumb && o.thumb.is_some(),
+            })
+            .filter(|o| {
+                o.text
+                    .as_ref()
+                    .is_none_or(|t| t.len() <= lp_model::clips::CLIP_MAX_TEXT_BYTES)
+            })
+            .collect();
+        let mut batch: Vec<ClipOffer> = Vec::new();
+        let mut bytes = 0usize;
+        for o in fresh {
+            let n = o.text.as_ref().map(|t| t.len()).unwrap_or(0)
+                + o.thumb.as_ref().map(|t| t.len()).unwrap_or(0)
+                + 512;
+            if bytes + n > MAX_FRAME_BYTES / 2 && !batch.is_empty() {
+                self.send(&Message::Clips {
+                    clips: std::mem::take(&mut batch),
+                })?;
+                bytes = 0;
+            }
+            self.clips_sent.insert(o.id, o.thumb.is_some());
+            bytes += n;
+            batch.push(o);
+        }
+        if !batch.is_empty() {
+            self.send(&Message::Clips { clips: batch })?;
+        }
+        Ok(())
+    }
+
+    /// Clips from the peer: kept only if it is one of our own devices.
+    async fn on_clips(&mut self, clips: Vec<ClipOffer>) -> Result<()> {
+        if clips.len() > 10_000 {
+            return Err(CoreError::Protocol("too many clips in one frame".into()));
+        }
+        let Some(c) = self.ctx.clips.clone() else {
+            return Ok(());
+        };
+        if !self.peer_is_me() {
+            return Ok(());
+        }
+        for o in &clips {
+            // Do not offer these back to the device that sent them.
+            self.clips_sent.insert(o.id, o.thumb.is_some());
+        }
+        let peer = self.ctx.peer;
+        tokio::task::spawn_blocking(move || c.receive_clips(&peer, &clips))
+            .await
+            .map_err(|e| CoreError::Io(format!("blocking task failed: {e}")))??;
+        Ok(())
+    }
+
     // ---------- idle ----------
 
     async fn pump(&mut self) -> Result<Option<EndReason>> {
+        self.pump_clips().await?;
         self.pump_records().await?;
         self.pump_downloads().await?;
         self.pump_serving().await?;

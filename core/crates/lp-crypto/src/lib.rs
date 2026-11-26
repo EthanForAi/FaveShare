@@ -24,7 +24,10 @@ pub use channel::{
 };
 pub use group::{day_number, discovery_tag, tag_matches, GroupConfig, GroupManager};
 pub use identity::DeviceIdentity;
-pub use join::{admit, join, AdmitContext, AdmitOutcome, JoinAs, JoinOutcome};
+pub use join::{
+    admit, invite_verifier, join, normalize_code, AdmitContext, AdmitOutcome, InviteSecret, JoinAs,
+    JoinOutcome, JoinSecret,
+};
 pub use kdf::{check_password_rules, KdfParams};
 pub use membership::{
     accept_members, authenticate_member, is_member, member_by_dh_key, members, people, sign_entry,

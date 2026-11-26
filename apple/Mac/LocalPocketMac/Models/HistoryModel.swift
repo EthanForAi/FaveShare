@@ -1,6 +1,7 @@
 import AppKit
 import Observation
 import LocalPocketKit
+import LocalPocketUI
 
 /// Clipboard History on this Mac (never synced).
 @MainActor
@@ -56,7 +57,10 @@ final class HistoryModel {
 
     /// Records a clip from the monitor.
     func record(_ clip: NewClip) async {
-        do { try await core.recordClip(clip) } catch { /* never log clipboard content */ }
+        do {
+            // Images and files get a small preview for History on my other devices.
+            if let id = try await core.recordClip(clip) { await ClipThumbnails.attach(clipId: id, core: core) }
+        } catch { /* never log clipboard content */ }
     }
 
     /// Whether starring needs the user to pick the file: the clip kept only the file name (App
@@ -129,6 +133,10 @@ final class HistoryModel {
     /// Copies a clip again: text and links directly, files and images through the core's
     /// `clipContent` (original via its bookmark, or the cached copy).
     func copy(_ clip: HistoryClip) async {
+        if let r = clip.receivedFile, !r.downloaded {
+            toasts.show(String(localized: "Download it first: it's still on \(clip.fromDevice ?? String(localized: "your other device"))."), style: .warning)
+            return
+        }
         if clip.kind.isTextual {
             PasteboardWriter.write([clip.kind == .link ? .link(clip.text) : .text(clip.text)])
             toasts.show(String(localized: "Copied. Paste it anywhere."), style: .success)
@@ -184,16 +192,32 @@ final class HistoryModel {
 
     /// Whether "Show in Finder" applies to a clip.
     static func canShowInFinder(_ clip: HistoryClip) -> Bool {
-        !clip.kind.isTextual && !clip.nameOnly && !clip.sourceMissing
+        !clip.kind.isTextual && !clip.nameOnly && !clip.sourceMissing && (clip.receivedFile?.downloaded ?? true)
+    }
+
+    /// Download an image or file copied on another of your devices.
+    func download(_ clip: HistoryClip) async {
+        do {
+            try await core.downloadClip(id: clip.id)
+            toasts.show(String(localized: "Downloading “\(Fmt.short(clip.text, 26))” from \(clip.fromDevice ?? String(localized: "your other device"))…"))
+            await refresh()
+        } catch { toasts.show(error: error) }
     }
 
     /// Second line of a row: "2 min ago · Safari · Reference only · 0 bytes copied".
     static func subtitle(_ clip: HistoryClip, now: Date = Date()) -> String {
         if clip.sourceMissing { return String(localized: "Original file is missing") }
         var parts = [Fmt.relative(clip.copiedAt, now: now)]
+        if let from = clip.fromDevice { parts.append(String(localized: "From \(from)")) }
         if let app = clip.sourceApp, !app.isEmpty { parts.append(app) }
-        // `storedAs` arrives localized from the core (CoreText, app catalog).
-        if !clip.kind.isTextual { parts.append(clip.storedAs) }
+        if let r = clip.receivedFile {
+            let until = r.expiresAt.formatted(date: .omitted, time: .shortened)
+            if let n = clip.byteSize { parts.append(ByteCountFormatter.string(fromByteCount: n, countStyle: .file)) }
+            parts.append(r.downloaded ? String(localized: "Here until \(until)") : String(localized: "Download until \(until)"))
+        } else if !clip.kind.isTextual {
+            // `storedAs` arrives localized from the core (CoreText, app catalog).
+            parts.append(clip.storedAs)
+        }
         return parts.joined(separator: " · ")
     }
 }

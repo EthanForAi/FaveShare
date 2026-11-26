@@ -25,17 +25,26 @@ struct DevicesScreen: View {
                         CreateGroupCard()
                         JoinGroupCard()
                     } else {
-                        if dev.group.isTeam {
-                            ForEach(dev.group.people) { person in
-                                PersonHeader(person: person)
-                                ForEach(person.devices) { m in MemberCard(member: m) }
-                            }
-                        } else {
-                            ForEach(dev.group.members) { m in MemberCard(member: m) }
+                        let people = dev.group.people
+                        let others = people.filter { !$0.isMe }
+                        DeviceSectionHeader(symbol: "person.crop.circle.fill", tint: LP.primary, title: "My devices",
+                                            subtitle: "Yours. They get all your favorites, including Only me.")
+                        ForEach(people.first(where: \.isMe)?.devices ?? []) { m in MemberCard(member: m) }
+                        DeviceSectionHeader(symbol: "person.2.fill", tint: LP.mint, title: "Team",
+                                            subtitle: "Other people. They see only Team collections, never your Only me favorites.")
+                        if others.isEmpty {
+                            Text("No one else yet. Use Invite family below to add someone.")
+                                .font(.system(size: 13)).foregroundStyle(LP.muted)
+                                .padding(.horizontal, 4)
+                        }
+                        ForEach(others) { person in
+                            PersonHeader(person: person)
+                            ForEach(person.devices) { m in MemberCard(member: m, shared: true) }
                         }
                         YourNameCard()
                         PasswordCard()
                         AddDeviceCard()
+                        LeaveGroupCard()
                     }
                     NoteBanner(symbol: "wifi", tint: LP.sky,
                                text: Text("Sync runs only on your own network, encrypted device to device. Your iPhone syncs on Wi-Fi, never on mobile data."))
@@ -52,6 +61,12 @@ struct DevicesScreen: View {
             Text("Sync stops right away. Favorites already on the \(dev.memberToRemove?.kind.displayName ?? "") stay there and cannot be erased from here. Change the group password next so it cannot rejoin.")
         }
         .sheet(isPresented: $dev.showChangePassword) { ChangePasswordSheet() }
+        .alert(Text(removePersonTitle), isPresented: Binding(get: { dev.personToRemove != nil }, set: { if !$0 { dev.personToRemove = nil } })) {
+            Button("Cancel", role: .cancel) { dev.personToRemove = nil }
+            Button("Remove", role: .destructive) { Task { await dev.confirmRemovePerson() } }
+        } message: {
+            Text("All of their devices stop syncing with the group. What they already have stays on their devices. Change the group password next so they cannot rejoin with it.")
+        }
         .task { await dev.refresh() }
     }
 
@@ -59,6 +74,10 @@ struct DevicesScreen: View {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork") {
             NSWorkspace.shared.open(url)
         }
+    }
+
+    private var removePersonTitle: String {
+        String(localized: "Remove \(env.devices.personToRemove?.name ?? String(localized: "this person")) and all their devices?")
     }
 
     private var removeTitle: String {
@@ -91,8 +110,36 @@ struct DevicesScreen: View {
     }
 }
 
+/// "My devices" / "Team" heading in the device list.
+private struct DeviceSectionHeader: View {
+    let symbol: String
+    let tint: Color
+    let title: LocalizedStringKey
+    let subtitle: LocalizedStringKey
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: symbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(tint)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(tint.opacity(0.14)))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.system(size: 16, weight: .bold))
+                Text(subtitle).font(.system(size: 12)).foregroundStyle(LP.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.top, 10)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// "You" or a teammate's name above their devices (teams).
 private struct PersonHeader: View {
+    @Environment(AppEnvironment.self) private var env
     let person: PersonGroup
 
     var body: some View {
@@ -102,6 +149,12 @@ private struct PersonHeader: View {
                 .accessibilityHidden(true)
             Text(title).font(.system(size: 13, weight: .semibold))
             Text(String(localized: "· \(person.devices.count) devices")).font(.system(size: 12)).foregroundStyle(LP.muted)
+            Spacer()
+            if !person.isMe && person.devices.contains(where: { !$0.isThisDevice }) {
+                Button("Remove person…") { env.devices.personToRemove = person }
+                    .buttonStyle(.textPill)
+                    .accessibilityLabel(Text("Remove \(title)"))
+            }
         }
         .foregroundStyle(person.isMe ? LP.primary : LP.ink)
         .padding(.top, 6)
@@ -163,9 +216,40 @@ private struct YourNameCard: View {
     }
 }
 
+/// Leave the group on this Mac only.
+private struct LeaveGroupCard: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var confirm = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Stop syncing this Mac").font(.system(size: 15, weight: .semibold))
+                Text("This Mac stops syncing with your other devices and your team, and keeps its favorites. Your other devices keep syncing with each other.")
+                    .font(.system(size: 13)).foregroundStyle(LP.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 8)
+            Button("Stop syncing…", role: .destructive) { confirm = true }
+                .buttonStyle(.ghostPill)
+                .accessibilityIdentifier("devices.leave")
+        }
+        .padding(14)
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        .confirmationDialog(Text("Stop syncing this Mac?"), isPresented: $confirm, titleVisibility: .visible) {
+            Button("Stop syncing", role: .destructive) { Task { await env.devices.leaveGroup() } }
+        } message: {
+            Text("This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices.")
+        }
+    }
+}
+
 private struct MemberCard: View {
     @Environment(AppEnvironment.self) private var env
     let member: DeviceInfo
+    /// Another person's device in the shared group (not one of mine).
+    var shared = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -175,7 +259,14 @@ private struct MemberCard: View {
                 .frame(width: 42, height: 42)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(member.name).font(.system(size: 15, weight: .semibold))
+                HStack(spacing: 6) {
+                    Text(member.name).font(.system(size: 15, weight: .semibold))
+                    Text(shared ? String(localized: "Team") : String(localized: "My device"))
+                        .font(.system(size: 10, weight: .bold))
+                        .padding(.horizontal, 6).padding(.vertical, 2)
+                        .foregroundStyle(shared ? LP.mint : LP.primary)
+                        .background(Capsule().fill((shared ? LP.mint : LP.primary).opacity(0.13)))
+                }
                 Text(subtitle).font(.system(size: 13)).foregroundStyle(LP.muted)
             }
             Spacer()
@@ -188,8 +279,13 @@ private struct MemberCard: View {
             }
         }
         .padding(14)
-        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        .background(LP.surface)
+        .overlay(alignment: .leading) {
+            // Colour stripe: purple for my devices, green for other people's.
+            Rectangle().fill(shared ? LP.mint : LP.primary).frame(width: 4).accessibilityHidden(true)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(shared ? LP.mint.opacity(0.45) : LP.line, lineWidth: 1))
         .accessibilityElement(children: .contain)
     }
 
@@ -245,8 +341,8 @@ private struct AddDeviceCard: View {
         Card(title: "Add a device", padding: 14) {
             VStack(alignment: .leading, spacing: 6) {
                 step(1, "Install FaveShare on the device and connect it to this Wi-Fi.")
-                step(2, "Open it, pick the Mac showing this code and type the group password.")
-                step(3, "Your own device: choose **Another of my devices** and type the code from **Add my device** below. A teammate: they choose **I'm new to this team**.")
+                step(2, "Open it on the same Wi-Fi. An iPhone can scan the QR code; otherwise pick the Mac showing this code.")
+                step(3, "Show a code below: **Add my device** for your own devices, **Invite family** for someone else. They scan it or type it there.")
             }
             if let code = dev.shortCode {
                 HStack(spacing: 10) {
@@ -260,7 +356,7 @@ private struct AddDeviceCard: View {
                         .accessibilityLabel(Text("Code \(code)"))
                 }
             }
-            DeviceCodeRow()
+            InviteRow()
             if !dev.manualAddresses.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Not showing up? On the other device, enter this Mac's address:")
@@ -311,56 +407,65 @@ private struct AddDeviceCard: View {
     }
 }
 
-/// "Add my device": a one-time code that makes the joining device one of this person's devices,
-/// so it also gets their "Only me" favorites.
-private struct DeviceCodeRow: View {
+/// "Add my device" / "Invite family": a one-time code shown as a QR code and as text. The new
+/// device scans it (iPhone) or picks this Mac and types it; no password needed.
+private struct InviteRow: View {
     @Environment(AppEnvironment.self) private var env
 
     var body: some View {
         let dev = env.devices
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 10) {
-                Text("Add my device").font(.system(size: 13, weight: .semibold))
-                if let code = dev.deviceCode, let until = dev.deviceCodeExpires {
-                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                        if until > ctx.date {
-                            HStack(spacing: 8) {
-                                Text(code)
-                                    .font(.system(size: 17, weight: .bold, design: .monospaced))
-                                    .tracking(2)
-                                    .padding(.horizontal, 10).padding(.vertical, 4)
-                                    .background(LP.mint.opacity(0.22), in: RoundedRectangle(cornerRadius: 8))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Button { Task { await dev.makeInvite(myDevice: true) } } label: { Label("Add my device", systemImage: "laptopcomputer.and.iphone") }
+                    .buttonStyle(.ghostPill)
+                    .accessibilityIdentifier("devices.inviteMine")
+                Button { Task { await dev.makeInvite(myDevice: false) } } label: { Label("Invite family", systemImage: "person.badge.plus") }
+                    .buttonStyle(.ghostPill)
+                    .accessibilityIdentifier("devices.inviteFamily")
+            }
+            if let inv = dev.invite {
+                TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                    if inv.expiresAt > ctx.date {
+                        HStack(alignment: .top, spacing: 14) {
+                            if let url = dev.inviteURL, let img = QRCode.image(for: url.absoluteString, size: 132) {
+                                Image(nsImage: img).interpolation(.none).resizable().frame(width: 132, height: 132)
+                                    .padding(6).background(Color.white, in: RoundedRectangle(cornerRadius: 10))
+                                    .accessibilityLabel(Text("QR code"))
+                            }
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(inv.myDevice ? "Add one of your devices" : "Invite a family member")
+                                    .font(.system(size: 13, weight: .semibold))
+                                Text(inv.code)
+                                    .font(.system(size: 20, weight: .bold, design: .monospaced)).tracking(2)
                                     .textSelection(.enabled)
-                                    .accessibilityLabel(Text("Device code \(code)"))
-                                    .accessibilityIdentifier("devices.deviceCode")
-                                let left = Int(until.timeIntervalSince(ctx.date))
+                                    .accessibilityLabel(Text("Device code \(inv.code)"))
+                                    .accessibilityIdentifier("devices.inviteCode")
+                                let left = Int(inv.expiresAt.timeIntervalSince(ctx.date))
                                 Text("Valid for \(left / 60):\(String(format: "%02d", left % 60))")
                                     .font(.system(size: 12).monospacedDigit()).foregroundStyle(LP.muted)
+                                Text(inv.myDevice
+                                     ? "Scan it with the new iPhone, or on the new device pick this Mac and type the code. It gets all your favorites, including Only me ones. Never give it to someone else."
+                                     : "Scan it with their iPhone, or on their device pick this Mac and type the code. They join as a new person and see only Team collections.")
+                                    .font(.system(size: 12)).foregroundStyle(LP.muted)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
-                        } else {
-                            Button("Show a new code") { Task { await dev.makeDeviceCode() } }.buttonStyle(.ghostPill)
                         }
+                    } else {
+                        Text("The code expired. Show a new one when you're ready.").font(.system(size: 12)).foregroundStyle(LP.muted)
                     }
-                } else {
-                    Button("Show code") { Task { await dev.makeDeviceCode() } }
-                        .buttonStyle(.ghostPill)
-                        .accessibilityIdentifier("devices.showDeviceCode")
                 }
             }
-            Text("Only for your own devices: a device that joins with this code gets your Only me favorites too. Never give it to a teammate.")
-                .font(.system(size: 12)).foregroundStyle(LP.muted)
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }
 
-/// Who the joining device belongs to (teams).
-enum JoinChoice: Hashable {
-    case myDevice, newPerson
+/// How a joining Mac proves it may join.
+enum JoinMethod: Hashable {
+    case code, password
 }
 
 /// Join the group another device already has: pick it from the Bonjour list (or type its
-/// address), then type the group password.
+/// address), then type the code it shows (no password) or the group password.
 struct JoinGroupCard: View {
     @Environment(AppEnvironment.self) private var env
     @State private var picked: PeerEndpoint?
@@ -368,7 +473,7 @@ struct JoinGroupCard: View {
     @State private var password = ""
     @State private var error: String?
     @State private var busy = false
-    @State private var choice: JoinChoice = .myDevice
+    @State private var method: JoinMethod = .code
     @State private var code = ""
     @State private var name = ""
 
@@ -377,7 +482,7 @@ struct JoinGroupCard: View {
         Card(padding: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Or join a group you already have").font(LP.display(17, .bold))
-                Text("Open FaveShare on a device in your group, pick it here and type the group password.")
+                Text("On a device in the group, open Devices › Add a device and show a code. Pick that device here and type the code, or use the group password.")
                     .font(.system(size: 13)).foregroundStyle(LP.muted)
             }
             if dev.nearby.isEmpty {
@@ -417,28 +522,31 @@ struct JoinGroupCard: View {
                     .font(.system(size: 13, design: .monospaced))
                     .onChange(of: address) { _, a in if !a.isEmpty { picked = nil } }
             }
-            SecureField("Group password", text: $password)
-                .textFieldStyle(.roundedBorder)
-                .onSubmit(join)
-            Picker("Whose device is this Mac?", selection: $choice) {
-                Text("Another of my devices").tag(JoinChoice.myDevice)
-                Text("I'm new to this team").tag(JoinChoice.newPerson)
+            Picker("How do you join?", selection: $method) {
+                Text("Code from that device").tag(JoinMethod.code)
+                Text("Group password").tag(JoinMethod.password)
             }
             .pickerStyle(.segmented)
-            .accessibilityIdentifier("join.choice")
-            switch choice {
-            case .myDevice:
-                TextField("Code from Devices › Add my device, like K7Q2-M9XD", text: $code)
+            .accessibilityIdentifier("join.method")
+            switch method {
+            case .code:
+                TextField("Code, like K7Q2-M9XD", text: $code)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 13, design: .monospaced))
-                    .accessibilityIdentifier("join.deviceCode")
-                Text("Gets all your favorites, including Only me ones.")
-                    .font(.system(size: 12)).foregroundStyle(LP.muted)
-            case .newPerson:
-                TextField("Your name, as teammates will see it", text: $name)
+                    .onSubmit(join)
+                    .accessibilityIdentifier("join.inviteCode")
+                TextField("Your name (if it's a family invite)", text: $name)
                     .textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("join.personName")
-                Text("Gets only what teammates share in Team collections. Your own favorites stay Only me.")
+                Text("Add my device codes make this Mac yours, with all your favorites. Invite family codes make you a new person who sees Team collections.")
+                    .font(.system(size: 12)).foregroundStyle(LP.muted)
+            case .password:
+                SecureField("Group password", text: $password)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(join)
+                TextField("Your name, as others in the group will see it", text: $name)
+                    .textFieldStyle(.roundedBorder)
+                Text("With the password you join as a new person: you see only Team collections. To make this Mac one of your devices, use a code from your other device.")
                     .font(.system(size: 12)).foregroundStyle(LP.muted)
             }
             if let error { Text(error).font(.system(size: 13, weight: .semibold)).foregroundStyle(LP.danger) }
@@ -447,23 +555,28 @@ struct JoinGroupCard: View {
                 if busy { ProgressView().controlSize(.small) }
                 Button("Join group", action: join)
                     .buttonStyle(.primaryPill)
-                    .disabled(busy || password.isEmpty || (picked == nil && address.trimmingCharacters(in: .whitespaces).isEmpty))
+                    .disabled(busy || (method == .code ? code.trimmingCharacters(in: .whitespaces).count < 8 : password.isEmpty)
+                              || (picked == nil && address.trimmingCharacters(in: .whitespaces).isEmpty))
             }
         }
     }
 
     private func join() {
-        let pw = password, target = picked, typed = address
+        let target = picked, typed = address
         guard !busy, target != nil || !typed.isEmpty else { return }
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let joinAs: JoinAs = choice == .myDevice ? .myDevice(code: code) : .newPerson(name: n.isEmpty ? nil : n)
+        let personName: String? = n.isEmpty ? nil : n
         busy = true
         error = nil
+        let m = method, pw = password, c = code
         Task {
-            if let target {
-                error = await env.devices.join(target, password: pw, as: joinAs)
+            let endpoint = target ?? LocalAddress.parse(typed).map { PeerEndpoint(host: $0.host, port: $0.port, name: $0.host, kind: .other, shortCode: nil, groupTag: nil) }
+            if let endpoint {
+                error = m == .code
+                    ? await env.devices.joinWithCode(endpoint, code: c, name: personName)
+                    : await env.devices.join(endpoint, password: pw, as: .newPerson(name: personName))
             } else {
-                error = await env.devices.join(address: typed, password: pw, as: joinAs)
+                error = String(localized: "Type the address as shown on the other device, like 192.168.1.20:52011.")
             }
             busy = false
             if error == nil { password = ""; code = "" }

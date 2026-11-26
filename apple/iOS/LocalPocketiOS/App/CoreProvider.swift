@@ -51,7 +51,8 @@ enum CoreProvider {
     /// app has the user-assigned-device-name entitlement.
     static var deviceName: String {
         let name = UIDevice.current.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty ? "iPhone" : name
+        if !DeviceModel.isGeneric(name) { return name }
+        return DeviceModel.marketingName ?? "iPhone"
     }
 }
 

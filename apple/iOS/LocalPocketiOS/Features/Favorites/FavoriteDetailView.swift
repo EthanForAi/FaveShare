@@ -69,6 +69,7 @@ struct FavoriteDetailView: View {
             .padding(.bottom, 8)
         }
         .navigationTitle(s.title)
+        .keyboardDismissal()
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { Task { await model.setPinned(s.id, !s.pinned) } } label: {
@@ -447,6 +448,7 @@ struct EditFavoriteSheet: View {
             .scrollContentBackground(.hidden)
             .background(LP.bg)
             .navigationTitle("Edit")
+            .keyboardDismissal()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

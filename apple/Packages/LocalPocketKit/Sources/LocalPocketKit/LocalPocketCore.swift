@@ -75,6 +75,22 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     func newDeviceCode() async throws -> String
     /// Set the name teammates see for this person.
     func setPersonName(_ name: String) async throws
+    /// Leave the group on this device only (teammates see it removed; favorites stay).
+    func leaveGroup() async throws
+    /// Remove every device of a teammate (`personId` from `DeviceInfo.personId`).
+    func removePerson(personId: String) async throws
+    /// A one-time invite for a QR code: `myDevice` = "Add my device", else "Invite family".
+    func newInvite(myDevice: Bool) async throws -> Invite
+    /// Join with the invite code another device shows (scanned or typed), without the password.
+    /// `name`: yours, if the invite makes you a new person.
+    func joinWithInvite(endpoint: PeerEndpoint, code: String, name: String?) async throws
+    /// Download an image or file copied on another of your devices (a tap in History).
+    func downloadClip(id: String) async throws
+    /// Stores a small JPEG preview (≤ 24 KB) of an image, video or file clip; your other devices
+    /// get it with the clipboard offer and show it before downloading.
+    func setClipThumbnail(id: String, jpeg: Data) async throws
+    /// The preview of a clip (made here or received), if any.
+    func clipThumbnail(id: String) async -> Data?
     func removeMember(deviceId: String) async throws
     func changePassword(_ newPassword: String) async throws
     /// The plain password, only on devices where it was typed.

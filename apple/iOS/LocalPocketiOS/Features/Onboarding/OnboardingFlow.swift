@@ -11,7 +11,7 @@ struct OnboardingFlow: View {
     @State private var path: [Step] = []
 
     enum Step: Hashable {
-        case localNetwork, find, password(PeerEndpoint), create, joined(created: Bool)
+        case localNetwork, find, password(PeerEndpoint), create, joined(created: Bool), scan, inviteName(ScannedInvite)
     }
 
     var body: some View {
@@ -31,12 +31,27 @@ struct OnboardingFlow: View {
                     case .password(let e): PasswordStep(endpoint: e, path: $path)
                     case .create: CreateGroupStep(path: $path)
                     case .joined(let created): JoinedStep(created: created)
+                    case .scan: ScanStep(path: $path)
+                    case .inviteName(let inv): InviteNameStep(invite: inv, path: $path)
                     }
                 }
                 .navigationBarBackButtonHidden(step.isJoined)
             }
         }
         .tint(LP.primary)
+        .onAppear(perform: takeInvite)
+        .onChange(of: model.pendingInvite) { _, _ in takeInvite() }
+    }
+
+    /// A QR code opened from the Camera app: go straight to joining with it.
+    private func takeInvite() {
+        guard let inv = model.pendingInvite else { return }
+        if inv.myDevice {
+            path = [.scan]   // ScanStep joins with the pending invite
+        } else {
+            model.pendingInvite = nil
+            path = [.inviteName(inv)]
+        }
     }
 }
 
@@ -45,7 +60,7 @@ private extension OnboardingFlow.Step {
 }
 
 /// Shared page frame: content top, actions bottom.
-private struct StepPage<Content: View, Actions: View>: View {
+struct StepPage<Content: View, Actions: View>: View {
     @ViewBuilder var content: Content
     @ViewBuilder var actions: Actions
 
@@ -56,8 +71,11 @@ private struct StepPage<Content: View, Actions: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 24)
                     .padding(.top, 28)
+                    .padding(.bottom, 24)
+                    .tapToHideKeyboard()
             }
             .scrollBounceBehavior(.basedOnSize)
+            .keyboardDismissal()
             VStack(spacing: 8) { actions }
                 .padding(.horizontal, 24)
                 .padding(.bottom, 16)
@@ -66,7 +84,7 @@ private struct StepPage<Content: View, Actions: View>: View {
     }
 }
 
-private struct Headline: View {
+struct Headline: View {
     let text: LocalizedStringKey
     var body: some View {
         Text(text).font(.lpDisplay(.largeTitle, weight: .heavy)).foregroundStyle(LP.ink)
@@ -75,7 +93,7 @@ private struct Headline: View {
     }
 }
 
-private struct Lead: View {
+struct Lead: View {
     let text: LocalizedStringKey
     var body: some View {
         Text(text).font(.body).foregroundStyle(LP.muted).fixedSize(horizontal: false, vertical: true)
@@ -103,8 +121,11 @@ struct WelcomeStep: View {
             }
             .padding(.top, 8)
         } actions: {
-            Button("Find my Mac") { path.append(.localNetwork) }
+            Button { path.append(.scan) } label: { Label("Scan a code", systemImage: "qrcode.viewfinder") }
                 .buttonStyle(BigButtonStyle())
+                .accessibilityIdentifier("onboarding.scan")
+            Button("Find my Mac") { path.append(.localNetwork) }
+                .buttonStyle(BigButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("onboarding.findMac")
             Button("This is my first device") { path.append(.create) }
                 .font(.subheadline.weight(.semibold))
@@ -297,14 +318,16 @@ struct ManualAddressSheet: View {
     }
 }
 
-/// Whose device the joining iPhone is (teams).
-enum JoinChoice: Hashable { case myDevice, newPerson }
+/// How the joining iPhone proves it may join.
+enum JoinChoice: Hashable { case code, password }
 
 struct PasswordStep: View {
     let endpoint: PeerEndpoint
     @Binding var path: [OnboardingFlow.Step]
     @Environment(AppModel.self) private var model
-    @State private var choice: JoinChoice = .myDevice
+    @State private var choice: JoinChoice = .code
+    private enum Field: Hashable { case code, name }
+    @FocusState private var field: Field?
     @State private var code = ""
     @State private var name = ""
     @State private var password = ""
@@ -323,41 +346,47 @@ struct PasswordStep: View {
                 }
             }
             .padding(.top, 12)
-            Headline(text: "Enter your group password")
-            Lead(text: "You can see it on your Mac under Devices.")
-            PasswordField(text: $password) { join() }
-                .modifier(Shake(animatableData: CGFloat(shake)))
-                .animation(.linear(duration: 0.4), value: shake)
-            Picker("Whose iPhone is this?", selection: $choice) {
-                Text("Another of my devices").tag(JoinChoice.myDevice)
-                Text("I'm new to this team").tag(JoinChoice.newPerson)
+            Headline(text: choice == .code ? "Type the code" : "Enter your group password")
+            Lead(text: choice == .code ? "On that device, open Devices › Add a device and show a code." : "You can see it on your Mac under Devices.")
+            Picker("How do you join?", selection: $choice) {
+                Text("Code").tag(JoinChoice.code)
+                Text("Group password").tag(JoinChoice.password)
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("onboarding.choice")
             switch choice {
-            case .myDevice:
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Device code").font(.subheadline.weight(.semibold))
-                    TextField("K7Q2-M9XD", text: $code)
-                        .textInputAutocapitalization(.characters)
-                        .autocorrectionDisabled()
-                        .font(.body.monospaced())
-                        .padding(12)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
-                        .accessibilityIdentifier("onboarding.deviceCode")
-                    Text("On your Mac, open Devices and click Show code under Add my device. This iPhone gets all your favorites.")
-                        .font(.footnote).foregroundStyle(LP.muted)
-                }
-            case .newPerson:
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Your name").font(.subheadline.weight(.semibold))
-                    TextField("As teammates will see it", text: $name)
-                        .padding(12)
-                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
-                        .accessibilityIdentifier("onboarding.personName")
-                    Text("You get what teammates share in Team collections. Your own favorites stay Only me.")
-                        .font(.footnote).foregroundStyle(LP.muted)
-                }
+            case .code:
+                TextField("K7Q2-M9XD", text: $code)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .focused($field, equals: .code)
+                    .submitLabel(.next)
+                    .onSubmit { field = .name }
+                    .font(.body.monospaced())
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
+                    .accessibilityIdentifier("onboarding.deviceCode")
+                TextField("Your name (if it's a family invite)", text: $name)
+                    .focused($field, equals: .name)
+                    .submitLabel(.join)
+                    .onSubmit { field = nil; join() }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
+                    .accessibilityIdentifier("onboarding.personName")
+                Text("An Add my device code makes this iPhone yours, with all your favorites. An Invite family code makes you a new person.")
+                    .font(.footnote).foregroundStyle(LP.muted)
+            case .password:
+                PasswordField(text: $password) { join() }
+                    .modifier(Shake(animatableData: CGFloat(shake)))
+                    .animation(.linear(duration: 0.4), value: shake)
+                TextField("Your name, as others will see it", text: $name)
+                    .submitLabel(.join)
+                    .onSubmit { join() }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
+                    .accessibilityIdentifier("onboarding.passwordName")
+                Text("With the password you join as a new person and see only Team collections. For your own iPhone, use a code instead.")
+                    .font(.footnote).foregroundStyle(LP.muted)
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.circle.fill")
@@ -384,7 +413,7 @@ struct PasswordStep: View {
                 }
             }
             .buttonStyle(BigButtonStyle())
-            .disabled(password.isEmpty || joining || (choice == .myDevice && code.trimmingCharacters(in: .whitespaces).isEmpty)
+            .disabled(joining || (choice == .code ? code.filter { $0.isLetter || $0.isNumber }.count < 8 : password.isEmpty)
                       || (lockedUntil.map { $0 > Date() } ?? false))
             .accessibilityIdentifier("onboarding.join")
         }
@@ -392,15 +421,20 @@ struct PasswordStep: View {
     }
 
     private func join() {
-        guard !password.isEmpty, !joining else { return }
+        guard !joining else { return }
+        guard choice == .code ? code.filter({ $0.isLetter || $0.isNumber }).count >= 8 : !password.isEmpty else { return }
+        UIApplication.shared.hideKeyboard()
         joining = true
         error = nil
         Task {
             defer { joining = false }
             do {
                 let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
-                let joinAs: JoinAs = choice == .myDevice ? .myDevice(code: code) : .newPerson(name: n.isEmpty ? nil : n)
-                try await model.core.join(endpoint: endpoint, password: password, as: joinAs)
+                if choice == .code {
+                    try await model.core.joinWithInvite(endpoint: endpoint, code: code, name: n.isEmpty ? nil : n)
+                } else {
+                    try await model.core.join(endpoint: endpoint, password: password, as: .newPerson(name: n.isEmpty ? nil : n))
+                }
                 path.append(.joined(created: false))
             } catch let e as CoreError {
                 if case .tooManyAttempts(let s) = e { lockedUntil = Date().addingTimeInterval(TimeInterval(s)) }

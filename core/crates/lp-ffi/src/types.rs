@@ -630,6 +630,34 @@ pub struct FfiHistoryClip {
     /// The favorite created from this clip, if any.
     pub favorited_as: Option<String>,
     pub mime: Option<String>,
+    /// Name of the device it was copied on, when it came from another of your devices.
+    pub from_device_name: Option<String>,
+    /// For an image or file from another of your devices: download state and expiry.
+    pub received_file: Option<FfiReceivedFile>,
+}
+
+/// A clipboard file copied on another of your devices (downloaded only on tap).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiReceivedFile {
+    /// The user tapped to download it.
+    pub requested: bool,
+    /// The file is on this device.
+    pub downloaded: bool,
+    /// When it is deleted here (or can no longer be downloaded), Unix ms.
+    pub expires_ms: i64,
+}
+
+/// A one-time invite this device shows as a QR code and as text.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiInvite {
+    /// `XXXX-XXXX`.
+    pub code: String,
+    /// The joiner becomes another of your devices ("Add my device"); otherwise a new person
+    /// ("Invite family").
+    pub my_device: bool,
+    pub expires_ms: i64,
+    /// Port this device listens on (for the QR code; the app adds its addresses).
+    pub port: Option<u16>,
 }
 
 impl From<store::HistoryClip> for FfiHistoryClip {
@@ -645,6 +673,8 @@ impl From<store::HistoryClip> for FfiHistoryClip {
             pinned: c.pinned,
             source_missing: c.source_missing,
             favorited_as: c.favorited_as.map(|f| f.to_hex()),
+            from_device_name: None,
+            received_file: None,
             mime: c.mime,
         }
     }
@@ -933,6 +963,10 @@ pub struct FfiSettings {
     pub phone_auto_download_mb: i64,
     pub check_clipboard_on_open: bool,
     pub sync_paused: bool,
+    /// Share copied text, images and files with your other devices (never teammates).
+    pub clipboard_sync: bool,
+    /// Minutes a received image or file stays (default 30).
+    pub clip_file_minutes: u32,
 }
 
 impl From<store::Settings> for FfiSettings {
@@ -946,6 +980,8 @@ impl From<store::Settings> for FfiSettings {
             phone_auto_download_mb: s.phone_auto_download_mb,
             check_clipboard_on_open: s.check_clipboard_on_open,
             sync_paused: s.sync_paused,
+            clipboard_sync: s.clipboard_sync,
+            clip_file_minutes: s.clip_file_minutes,
         }
     }
 }
@@ -961,6 +997,8 @@ impl From<FfiSettings> for store::Settings {
             phone_auto_download_mb: s.phone_auto_download_mb,
             check_clipboard_on_open: s.check_clipboard_on_open,
             sync_paused: s.sync_paused,
+            clipboard_sync: s.clipboard_sync,
+            clip_file_minutes: s.clip_file_minutes,
         }
     }
 }
@@ -1105,6 +1143,10 @@ mod tests {
             bookmark: Some(vec![1, 2]),
             mime: None,
             cache_path: None,
+            from_device: None,
+            asset_hash: None,
+            want: false,
+            downloaded_at_ms: None,
         };
         assert_eq!(
             clip_content(base.clone()),

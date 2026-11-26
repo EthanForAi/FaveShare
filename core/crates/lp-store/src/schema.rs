@@ -110,7 +110,8 @@ ALTER TABLE collection ADD COLUMN team INTEGER NOT NULL DEFAULT 0;
 ];
 
 /// `history.sqlite`. Never synced, never opened by sync code.
-pub(crate) const HISTORY_MIGRATIONS: &[&str] = &[r#"
+pub(crate) const HISTORY_MIGRATIONS: &[&str] = &[
+    r#"
 CREATE TABLE clip(
   id BLOB PRIMARY KEY,
   kind TEXT NOT NULL,
@@ -132,7 +133,22 @@ CREATE TABLE clip(
   content_key BLOB NOT NULL
 );
 CREATE INDEX clip_time ON clip(copied_at);
-"#];
+"#,
+    // 2: clipboard sharing between one person's devices. `origin_device` NULL = copied here.
+    // `asset_hash`: SHA-256 of the file/image (offered, or what a tap downloads). `want`: the
+    // user tapped to download. `downloaded_at`: when the received file arrived.
+    r#"
+ALTER TABLE clip ADD COLUMN origin_device BLOB;
+ALTER TABLE clip ADD COLUMN asset_hash BLOB;
+ALTER TABLE clip ADD COLUMN want INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE clip ADD COLUMN downloaded_at INTEGER;
+CREATE INDEX clip_hash ON clip(asset_hash) WHERE asset_hash IS NOT NULL;
+"#,
+    // 3: a small preview of an image or file clip (made by the app, sent with the offer).
+    r#"
+ALTER TABLE clip ADD COLUMN thumb BLOB;
+"#,
+];
 
 /// Apply pending migrations.
 pub(crate) fn migrate(conn: &mut Connection, migrations: &[&str]) -> Result<()> {

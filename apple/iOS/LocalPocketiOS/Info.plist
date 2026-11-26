@@ -46,6 +46,17 @@
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.localpocket.ios.join</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>faveshare</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
@@ -56,6 +67,8 @@
 	<array>
 		<string>_localpocket._tcp</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Scan the QR code another of your devices shows to join your group.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>FaveShare finds your Mac on this Wi-Fi and syncs your favorites directly with it. Nothing goes to the internet.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

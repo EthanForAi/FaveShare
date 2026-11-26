@@ -102,6 +102,28 @@ pub mod vec_bytes {
     }
 }
 
+/// Serde helper for `Option<Vec<u8>>` as an optional byte string.
+pub mod opt_vec_bytes {
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
+    struct B<'a>(&'a [u8]);
+    impl Serialize for B<'_> {
+        fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+            s.serialize_bytes(self.0)
+        }
+    }
+    #[derive(Deserialize)]
+    struct W(#[serde(with = "super::vec_bytes")] Vec<u8>);
+    pub fn serialize<S: Serializer>(v: &Option<Vec<u8>>, s: S) -> Result<S::Ok, S::Error> {
+        match v {
+            Some(b) => s.serialize_some(&B(b)),
+            None => s.serialize_none(),
+        }
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Vec<u8>>, D::Error> {
+        Ok(Option::<W>::deserialize(d)?.map(|w| w.0))
+    }
+}
+
 /// Encode any serializable value as CBOR.
 pub fn to_cbor<T: serde::Serialize>(v: &T) -> crate::Result<Vec<u8>> {
     let mut out = Vec::new();

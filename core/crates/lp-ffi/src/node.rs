@@ -598,12 +598,27 @@ impl LocalPocketNode {
         limit: u32,
     ) -> Result<Vec<FfiHistoryClip>, FfiError> {
         self.blocking(move |n| {
-            let rows = n.store().history().list(
-                &search,
-                offset as usize,
-                limit.min(MAX_PAGE * 5) as usize,
-            )?;
-            Ok(rows.into_iter().map(Into::into).collect())
+            let store = n.store();
+            let rows =
+                store
+                    .history()
+                    .list(&search, offset as usize, limit.min(MAX_PAGE * 5) as usize)?;
+            let ttl = store.clip_file_ttl_ms();
+            let mut out = Vec::with_capacity(rows.len());
+            for c in rows {
+                let from = c.from_device;
+                let received =
+                    (from.is_some() && c.asset_hash.is_some()).then(|| FfiReceivedFile {
+                        requested: c.want,
+                        downloaded: store.clip_file(&c.id).ok().flatten().is_some(),
+                        expires_ms: (c.downloaded_at_ms.unwrap_or(c.copied_at_ms) + ttl) as i64,
+                    });
+                let mut f: FfiHistoryClip = c.into();
+                f.from_device_name = from.map(|d| store.device_display_name(&d));
+                f.received_file = received;
+                out.push(f);
+            }
+            Ok(out)
         })
         .await
     }
@@ -632,7 +647,37 @@ impl LocalPocketNode {
 
     /// A clip's content, for copying it again.
     pub async fn clip_content(&self, id: String) -> Result<FfiClipContent, FfiError> {
-        self.blocking(move |n| Ok(clip_content(n.store().history().get(&rid(&id)?)?)))
+        self.blocking(move |n| {
+            let id = rid(&id)?;
+            let c = n.store().history().get(&id)?;
+            if c.from_device.is_some() && !c.kind.is_textual() {
+                return Ok(match n.store().clip_file(&id)? {
+                    Some(p) => FfiClipContent::File { path: path_str(&p) },
+                    None => FfiClipContent::Unavailable,
+                });
+            }
+            Ok(clip_content(c))
+        })
+        .await
+    }
+
+    /// Downloads an image or file copied on another of your devices (a tap in History).
+    /// Progress arrives as transfer events; the copy is deleted after the clip setting.
+    pub async fn download_clip(&self, id: String) -> Result<(), FfiError> {
+        self.blocking(move |n| Ok(n.download_clip(&rid(&id)?)?))
+            .await
+    }
+
+    /// Stores a small JPEG preview (at most 24 KB) of an image, video or file clip; it goes to
+    /// your other devices with the clipboard offer so they show it before downloading.
+    pub async fn set_clip_thumbnail(&self, id: String, jpeg: Vec<u8>) -> Result<(), FfiError> {
+        self.blocking(move |n| Ok(n.store().set_clip_thumbnail(&rid(&id)?, &jpeg)?))
+            .await
+    }
+
+    /// The preview of a clip (made here or received with the offer), if any.
+    pub async fn clip_thumbnail(&self, id: String) -> Result<Option<Vec<u8>>, FfiError> {
+        self.blocking(move |n| Ok(n.store().clip_thumbnail(&rid(&id)?)?))
             .await
     }
 
@@ -685,6 +730,58 @@ impl LocalPocketNode {
         self.rt
             .run(async move { Ok(node.create_team(&password, person_name.as_deref()).await?) })
             .await
+    }
+
+    /// Leaves the group on this device only (teammates see it removed; the library stays).
+    pub async fn leave_group(&self) -> Result<(), FfiError> {
+        self.check_open()?;
+        let node = self.node.clone();
+        self.rt
+            .run(async move { Ok(node.leave_group().await?) })
+            .await
+    }
+
+    /// Removes every device of a teammate (`person_id` from a member). Returns how many.
+    pub async fn remove_person(&self, person_id: String) -> Result<u32, FfiError> {
+        self.blocking(move |n| Ok(n.remove_person(&did(&person_id)?)? as u32))
+            .await
+    }
+
+    /// Issues a one-time invite for a QR code: `my_device` = "Add my device" (the joiner
+    /// becomes yours), else "Invite family" (a new person). Valid 10 minutes, once; replaces
+    /// any earlier invite or device code.
+    pub fn new_invite(&self, my_device: bool) -> Result<FfiInvite, FfiError> {
+        self.check_open()?;
+        let inv = self.node.new_invite(my_device)?;
+        Ok(FfiInvite {
+            code: inv.code,
+            my_device: inv.my_device,
+            expires_ms: inv.expires_ms as i64,
+            port: self.node.listen_port(),
+        })
+    }
+
+    /// Joins through the device at `host:port` with the invite code it shows (scanned or
+    /// typed), without the password. `name`: yours, if the invite makes you a new person.
+    /// A wrong or expired code throws `WrongDeviceCode`.
+    pub async fn join_with_invite(
+        &self,
+        host: String,
+        port: u16,
+        code: String,
+        name: Option<String>,
+    ) -> Result<FfiJoinResult, FfiError> {
+        self.check_open()?;
+        let ep = endpoint(&host, port);
+        let node = self.node.clone();
+        let j = self
+            .rt
+            .run(async move { Ok(node.join_with_invite(&ep, &code, name).await?) })
+            .await?;
+        Ok(FfiJoinResult {
+            admitter_name: j.admitter_name,
+            members: j.members.into_iter().map(Into::into).collect(),
+        })
     }
 
     /// Sets the name teammates see for this device's person.

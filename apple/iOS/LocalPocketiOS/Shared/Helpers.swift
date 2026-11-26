@@ -168,3 +168,39 @@ enum ShareService {
 func openAppSettings() {
     if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
 }
+
+// MARK: Keyboard
+
+extension UIApplication {
+    /// Closes the keyboard, whichever field has it.
+    @MainActor func hideKeyboard() {
+        sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    }
+}
+
+/// Every screen you type on can close the keyboard: a Done button above it, scrolling, or a
+/// tap on empty space (on small iPhones the keyboard otherwise covers the buttons).
+struct KeyboardDismissal: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .scrollDismissesKeyboard(.interactively)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { UIApplication.shared.hideKeyboard() }
+                        .fontWeight(.semibold)
+                        .accessibilityIdentifier("keyboard.done")
+                }
+            }
+    }
+}
+
+extension View {
+    /// Done button above the keyboard, and scrolling closes it. Apply once per screen.
+    func keyboardDismissal() -> some View { modifier(KeyboardDismissal()) }
+
+    /// A tap on empty space behind this view closes the keyboard (fields and buttons still work).
+    func tapToHideKeyboard() -> some View {
+        background(Color.clear.contentShape(Rectangle()).onTapGesture { UIApplication.shared.hideKeyboard() })
+    }
+}

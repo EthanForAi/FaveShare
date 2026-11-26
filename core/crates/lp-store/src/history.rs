@@ -1,8 +1,10 @@
 //! Clipboard history (`history.sqlite` + `history-cache/`).
 //!
-//! History is local-only. [`HistoryStore`] has its own connection to `history.sqlite` and
-//! no access to the library database, so no history operation can change a favorite
-//! (TC04, TC09, TC27). Favoriting a clip is done by [`Store::favorite_from_history`], which
+//! History is never synced as a whole and never reaches teammates. [`HistoryStore`] has its
+//! own connection to `history.sqlite` and no access to the library database, so no history
+//! operation can change a favorite (TC04, TC09, TC27). Recent clips are *offered* to this
+//! person's other devices (`crate::clips`): text lands in their History, files are downloaded
+//! only on tap and the received copy expires. Favoriting a clip is done by [`Store::favorite_from_history`], which
 //! reads the clip here and then runs the normal library commit flow.
 
 use crate::assets::{ImportOptions, SaveResult};
@@ -11,7 +13,10 @@ use crate::util::{
     detect_kind, ext_for_mime, file_len, io_err, like_escape, lock, sha256, utc_stamp, DbExt,
 };
 use crate::Store;
-use lp_model::{wall_ms, CoreError, CoreEvent, EventSink, FavoriteKind, RecordId, Result};
+use lp_model::{
+    wall_ms, AssetHash, ClipOffer, CoreError, CoreEvent, DeviceId, EventSink, FavoriteKind,
+    RecordId, Result,
+};
 use rusqlite::{params, Connection, OptionalExtension, Row};
 use std::fs;
 use std::io::Write;
@@ -95,6 +100,14 @@ pub struct HistoryClip {
     pub mime: Option<String>,
     /// Cached image file, when present.
     pub cache_path: Option<PathBuf>,
+    /// The device it was copied on, when it came from another of this person's devices.
+    pub from_device: Option<DeviceId>,
+    /// SHA-256 of the file or image (offered to, or downloadable from, our other devices).
+    pub asset_hash: Option<AssetHash>,
+    /// A received file the user tapped to download.
+    pub want: bool,
+    /// When a received file finished downloading.
+    pub downloaded_at_ms: Option<u64>,
 }
 
 /// Cleanup limits (from settings).
@@ -134,7 +147,8 @@ pub struct HistoryStore {
 
 const CLIP_COLS: &str =
     "id, kind, text, file_path, file_bookmark, name_only, file_name, byte_size, mime, cache_name, \
-     cache_bytes, source_app, copied_at, pinned, source_missing, favorited_as";
+     cache_bytes, source_app, copied_at, pinned, source_missing, favorited_as, origin_device, \
+     asset_hash, want, downloaded_at";
 
 fn rid(b: Vec<u8>) -> RecordId {
     RecordId(<[u8; 16]>::try_from(b.as_slice()).unwrap_or_default())
@@ -199,11 +213,25 @@ impl HistoryStore {
             bookmark: r.get(4)?,
             mime: r.get(8)?,
             cache_path,
+            from_device: r
+                .get::<_, Option<Vec<u8>>>(16)?
+                .and_then(|b| <[u8; 16]>::try_from(b.as_slice()).ok())
+                .map(DeviceId),
+            asset_hash: r
+                .get::<_, Option<Vec<u8>>>(17)?
+                .and_then(|b| <[u8; 32]>::try_from(b.as_slice()).ok())
+                .map(AssetHash),
+            want: r.get::<_, i64>(18)? != 0,
+            downloaded_at_ms: r.get::<_, Option<i64>>(19)?.map(|v| v as u64),
         })
     }
 
     fn changed(&self) {
         self.events.emit(CoreEvent::HistoryChanged);
+    }
+
+    pub(crate) fn notify_changed(&self) {
+        self.changed();
     }
 
     /// Record a clip. Returns the new clip id, or `None` if it repeats the latest clip (whose
@@ -351,6 +379,230 @@ impl HistoryStore {
         self.cleanup(policy, now)?;
         self.changed();
         Ok(Some(id))
+    }
+
+    // ---- clipboard sharing with this person's other devices (see `crate::clips`) ----
+
+    /// Clips copied at or after `since_ms`, newest first.
+    pub(crate) fn clips_since(&self, since_ms: u64) -> Result<Vec<HistoryClip>> {
+        let conn = lock(&self.conn);
+        let sql = format!(
+            "SELECT {CLIP_COLS} FROM clip WHERE copied_at >= ?1 ORDER BY copied_at DESC LIMIT 500"
+        );
+        let mut st = conn.prepare(&sql).db()?;
+        let rows = st
+            .query_map([since_ms as i64], |r| self.clip_from_row(r))
+            .db()?;
+        rows.collect::<rusqlite::Result<Vec<_>>>().db()
+    }
+
+    /// Remember the hash and size of a clip's file (computed when it is first offered).
+    pub(crate) fn set_hash(&self, id: &RecordId, hash: &AssetHash, size: u64) -> Result<()> {
+        let conn = lock(&self.conn);
+        conn.execute(
+            "UPDATE clip SET asset_hash = ?2, byte_size = ?3 WHERE id = ?1",
+            params![&id.0[..], &hash.0[..], size as i64],
+        )
+        .db()?;
+        Ok(())
+    }
+
+    /// Store a clip offered by another of our devices. `false` if it is already here.
+    pub(crate) fn insert_received(&self, o: &ClipOffer) -> Result<bool> {
+        let conn = lock(&self.conn);
+        let key = sha256(&[b"r:".as_slice(), &o.id.0].concat()).0.to_vec();
+        let textual = o.kind.is_textual();
+        let n = conn
+            .execute(
+                "INSERT OR IGNORE INTO clip(id, kind, text, file_name, byte_size, mime, cache_bytes,
+                   copied_at, pinned, source_missing, content_key, origin_device, asset_hash, thumb)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, 0, 0, ?8, ?9, ?10, ?11)",
+                params![
+                    &o.id.0[..],
+                    o.kind.as_str(),
+                    if textual { o.text.clone() } else { None },
+                    if textual { None } else { o.file_name.clone() },
+                    o.size.map(|v| v as i64),
+                    o.mime,
+                    o.copied_at_ms as i64,
+                    key,
+                    &o.origin.0[..],
+                    o.hash.map(|h| h.0.to_vec()),
+                    thumb_ok(o.thumb.as_deref()),
+                ],
+            )
+            .db()?;
+        if n > 0 {
+            return Ok(true);
+        }
+        // Already here: the preview may have come later than the offer.
+        let Some(t) = thumb_ok(o.thumb.as_deref()) else {
+            return Ok(false);
+        };
+        let n = conn
+            .execute(
+                "UPDATE clip SET thumb = ?2 WHERE id = ?1 AND thumb IS NULL AND origin_device IS NOT NULL",
+                params![&o.id.0[..], t],
+            )
+            .db()?;
+        Ok(n > 0)
+    }
+
+    /// Store the preview of an image or file clip (made by the app). Too big ones are ignored.
+    pub fn set_thumb(&self, id: &RecordId, thumb: &[u8]) -> Result<()> {
+        let Some(t) = thumb_ok(Some(thumb)) else {
+            return Err(CoreError::Invalid("preview too large".into()));
+        };
+        let conn = lock(&self.conn);
+        conn.execute(
+            "UPDATE clip SET thumb = ?2 WHERE id = ?1",
+            params![&id.0[..], t],
+        )
+        .db()?;
+        drop(conn);
+        self.changed();
+        Ok(())
+    }
+
+    /// The preview of a clip, if there is one.
+    pub fn thumb(&self, id: &RecordId) -> Result<Option<Vec<u8>>> {
+        let conn = lock(&self.conn);
+        conn.query_row("SELECT thumb FROM clip WHERE id = ?1", [&id.0[..]], |r| {
+            r.get::<_, Option<Vec<u8>>>(0)
+        })
+        .optional()
+        .db()
+        .map(Option::flatten)
+    }
+
+    /// The user tapped a received file: download it.
+    pub(crate) fn request_download(&self, id: &RecordId) -> Result<HistoryClip> {
+        let clip = self.get(id)?;
+        if clip.from_device.is_none() || clip.asset_hash.is_none() {
+            return Err(CoreError::Invalid("not a file from another device".into()));
+        }
+        let conn = lock(&self.conn);
+        conn.execute("UPDATE clip SET want = 1 WHERE id = ?1", [&id.0[..]])
+            .db()?;
+        drop(conn);
+        self.changed();
+        Ok(clip)
+    }
+
+    /// A received file arrived (verified).
+    pub(crate) fn mark_downloaded(&self, hash: &AssetHash, now_ms: u64) -> Result<bool> {
+        let conn = lock(&self.conn);
+        let n = conn
+            .execute(
+                "UPDATE clip SET downloaded_at = ?2
+                 WHERE asset_hash = ?1 AND origin_device IS NOT NULL AND downloaded_at IS NULL",
+                params![&hash.0[..], now_ms as i64],
+            )
+            .db()?;
+        drop(conn);
+        if n > 0 {
+            self.changed();
+        }
+        Ok(n > 0)
+    }
+
+    /// Delete received files (and offers of them) older than `ttl_ms`: counted from the
+    /// download when there was one, else from the copy. Text clips follow the normal History
+    /// limits. Returns the hashes whose files may now be released.
+    pub(crate) fn expire_received(&self, now_ms: u64, ttl_ms: u64) -> Result<Vec<AssetHash>> {
+        let conn = lock(&self.conn);
+        let cutoff = now_ms.saturating_sub(ttl_ms) as i64;
+        let cond = "origin_device IS NOT NULL AND asset_hash IS NOT NULL AND pinned = 0 AND
+             ((downloaded_at IS NULL AND copied_at < ?1) OR (downloaded_at IS NOT NULL AND downloaded_at < ?1))";
+        let hashes: Vec<Vec<u8>> = {
+            let mut st = conn
+                .prepare(&format!("SELECT asset_hash FROM clip WHERE {cond}"))
+                .db()?;
+            let r = st
+                .query_map([cutoff], |r| r.get(0))
+                .db()?
+                .collect::<rusqlite::Result<_>>()
+                .db()?;
+            r
+        };
+        let n = conn
+            .execute(&format!("DELETE FROM clip WHERE {cond}"), [cutoff])
+            .db()?;
+        drop(conn);
+        if n > 0 {
+            self.changed();
+        }
+        Ok(hashes
+            .into_iter()
+            .filter_map(|b| <[u8; 32]>::try_from(b.as_slice()).ok().map(AssetHash))
+            .collect())
+    }
+
+    /// Received files the user tapped and that have not arrived yet: (hash, size).
+    pub(crate) fn wanted_files(&self) -> Result<Vec<(AssetHash, u64)>> {
+        let conn = lock(&self.conn);
+        let mut st = conn
+            .prepare(
+                "SELECT asset_hash, COALESCE(byte_size, 0) FROM clip
+                 WHERE origin_device IS NOT NULL AND want = 1 AND downloaded_at IS NULL
+                   AND asset_hash IS NOT NULL",
+            )
+            .db()?;
+        let rows = st
+            .query_map([], |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, i64>(1)?)))
+            .db()?;
+        let mut out = Vec::new();
+        for r in rows {
+            let (h, n) = r.db()?;
+            if let Ok(a) = <[u8; 32]>::try_from(h.as_slice()) {
+                out.push((AssetHash(a), n.max(0) as u64));
+            }
+        }
+        Ok(out)
+    }
+
+    /// Whether some clip here (copied here or received) has this file.
+    pub(crate) fn holds_hash(&self, hash: &AssetHash) -> Result<bool> {
+        let conn = lock(&self.conn);
+        conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM clip WHERE asset_hash = ?1)",
+            [&hash.0[..]],
+            |r| r.get::<_, i64>(0),
+        )
+        .db()
+        .map(|v| v != 0)
+    }
+
+    /// Whether a received clip still needs this file (wanted or downloaded, not expired).
+    pub(crate) fn received_needs(&self, hash: &AssetHash) -> Result<bool> {
+        let conn = lock(&self.conn);
+        conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM clip WHERE asset_hash = ?1 AND origin_device IS NOT NULL
+               AND (want = 1 OR downloaded_at IS NOT NULL))",
+            [&hash.0[..]],
+            |r| r.get::<_, i64>(0),
+        )
+        .db()
+        .map(|v| v != 0)
+    }
+
+    /// The file behind a clip copied on this device with this hash (to serve it).
+    pub(crate) fn local_file_for(&self, hash: &AssetHash) -> Result<Option<PathBuf>> {
+        let conn = lock(&self.conn);
+        let row: Option<(Option<String>, Option<String>)> = conn
+            .query_row(
+                "SELECT file_path, cache_name FROM clip
+                 WHERE asset_hash = ?1 AND origin_device IS NULL ORDER BY copied_at DESC LIMIT 1",
+                [&hash.0[..]],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()
+            .db()?;
+        Ok(row.and_then(|(path, cache)| {
+            path.map(PathBuf::from)
+                .or_else(|| cache.map(|c| self.cache_dir.join(c)))
+                .filter(|p| p.is_file())
+        }))
     }
 
     /// History, pinned first then newest. `search` filters by text / file name (substring).
@@ -719,4 +971,9 @@ impl Store {
         self.history.mark_favorited(clip_id, &result.favorite_id)?;
         Ok(result)
     }
+}
+
+/// A preview small enough to keep and send.
+fn thumb_ok(t: Option<&[u8]>) -> Option<&[u8]> {
+    t.filter(|t| !t.is_empty() && t.len() <= lp_model::clips::CLIP_THUMB_MAX_BYTES)
 }

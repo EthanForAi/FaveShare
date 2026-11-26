@@ -63,29 +63,31 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Only on this iPhone")).firstMatch.exists)
     }
 
-    /// Onboarding: find the (simulated) Mac, wrong password shows attempts left, right one joins.
+    /// Onboarding: find the (simulated) Mac; a wrong group password shows the tries left; the
+    /// code the Mac shows (no password) joins.
     func testOnboardingJoin() {
         // The assertions read English text ("tries left"), so run in English whatever the device uses.
         let app = launch(["-LPOnboarding", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
+        XCTAssertTrue(app.buttons["onboarding.scan"].waitForExistence(timeout: 5))
         app.buttons["onboarding.findMac"].tap()
         app.buttons["onboarding.continue"].tap()
         let found = app.buttons["onboarding.found"].firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 8))
         found.tap()
-        // "Another of my devices" is the default: type the code the Mac shows (MockCore's demo code).
-        let code = app.textFields["onboarding.deviceCode"]
-        XCTAssertTrue(code.waitForExistence(timeout: 5))
-        code.tap()
-        code.typeText("K7Q2-M9XD")
+        // Group password: a wrong one says how many tries are left.
+        app.buttons["Group password"].tap()
         let field = app.textFields["password.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()
         field.typeText("wrong-password")
         app.buttons["onboarding.join"].tap()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "tries left")).firstMatch.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20))
-        field.typeText("harbor-maple-71")
+        // The code from the Mac (MockCore's demo invite) joins without the password.
+        app.buttons["Code"].tap()
+        let code = app.textFields["onboarding.deviceCode"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        code.tap()
+        code.typeText("K7Q2-M9XD")
         app.buttons["onboarding.join"].tap()
         XCTAssertTrue(app.buttons["onboarding.open"].waitForExistence(timeout: 8))
         app.buttons["onboarding.open"].tap()

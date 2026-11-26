@@ -65,6 +65,8 @@ final class AppModel {
     var favoritesPath: [String] = []
     var showAddSheet = false
     var onboarding: OnboardingEntry?
+    /// A QR invite opened from the iPhone's Camera app; onboarding joins with it.
+    var pendingInvite: ScannedInvite?
     /// Demo: a simulated Mac linked to this iPhone's MockCore.
     var demoMac: DemoMac?
 
@@ -239,8 +241,26 @@ final class AppModel {
     }
 
     func reloadGroup() async {
+        let wasInGroup = groupState?.hasGroup == true
         groupState = try? await core.groupState()
         syncStatus = await core.syncStatus()
+        // Left the group (Leave this group): back to the welcome screen to join or create one.
+        if wasInGroup, let g = groupState, !g.hasGroup, !g.removedFromGroup, onboarding == nil {
+            onboarding = .welcome
+        }
+        await nameThisDeviceIfGeneric()
+    }
+
+    /// iOS gives apps only "iPhone" as the device name, so every iPhone looked the same to the
+    /// others. Name it after its model and owner ("Wen's iPhone 15") unless the user named it.
+    private func nameThisDeviceIfGeneric() async {
+        guard let g = groupState, g.hasGroup, let me = g.members.first(where: \.isThisDevice) else { return }
+        let person = g.myPersonName
+        let bareModel = DeviceModel.marketingName
+        let replaceable = DeviceModel.isGeneric(me.name)
+            || (me.name == bareModel && !(person?.trimmingCharacters(in: .whitespaces).isEmpty ?? true))
+        guard replaceable, let name = DeviceModel.defaultName(person: person), name != me.name else { return }
+        try? await core.renameThisDevice(name)
     }
 
     /// Share a collection with the team, or make it "Only me" (withdraws it from teammates).
@@ -251,6 +271,41 @@ final class AppModel {
             show(team ? String(localized: "“\(c.name)” is shared with your team") : String(localized: "“\(c.name)” is Only me now"),
                  icon: team ? "person.2.fill" : "lock.fill")
         } catch { showError(error) }
+    }
+
+    /// `faveshare://join?...` from a QR code scanned with the Camera app: start joining with it.
+    func openInviteURL(_ url: URL) {
+        guard let inv = ScannedInvite(string: url.absoluteString) else { return }
+        if groupState?.hasGroup == true {
+            show(String(localized: "This iPhone already syncs with other devices. To join different ones, first tap Stop syncing this iPhone under Devices."),
+                 icon: "exclamationmark.circle.fill", tint: LP.tang)
+            return
+        }
+        pendingInvite = inv
+        if onboarding == nil { onboarding = .welcome }
+    }
+
+    /// Renames this iPhone everywhere in the group.
+    func renameThisDevice(_ raw: String) async {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        do {
+            try await core.renameThisDevice(name)
+            await reloadGroup()
+            show(String(localized: "This iPhone is now “\(name)”"), icon: "iphone")
+        } catch { showError(error) }
+    }
+
+    /// Makes a new collection (Only me) and returns its id, or nil when it failed.
+    func createCollection(named raw: String) async -> String? {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        do {
+            let id = try await core.createCollection(name: name, parentId: nil)
+            await reloadCollections()
+            show(String(localized: "Collection “\(name)” created"), icon: "folder.fill")
+            return id
+        } catch { showError(error); return nil }
     }
 
     func reloadCollections() async {
@@ -281,14 +336,18 @@ final class AppModel {
     func checkClipboardOnOpen() async {
         guard settings.checkClipboardOnOpen, settings.historyEnabled, !launch.noClipboardCheck else { return }
         guard let clip = ClipboardReader.readIfChanged() else { return }
-        if (try? await core.recordClip(clip)) != nil { historyVersion += 1 }
+        if let id = try? await core.recordClip(clip) {
+            historyVersion += 1
+            await ClipThumbnails.attach(clipId: id, core: core)
+        }
     }
 
     /// From the Paste button (no prompt).
     func recordPasted(_ content: PastedContent) async {
         do {
-            _ = try await core.recordClip(content.asClip)
+            let id = try await core.recordClip(content.asClip)
             historyVersion += 1
+            if let id { await ClipThumbnails.attach(clipId: id, core: core) }
         } catch { showError(error) }
     }
 

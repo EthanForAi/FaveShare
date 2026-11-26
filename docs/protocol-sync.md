@@ -228,8 +228,18 @@ favorites; turning it off makes them private to the person who turned it off.
 | `asset_unavailable` | `hash: bytes32` | |
 | `asset_cancel` | `hash: bytes32` | Receiver stops a download. |
 | `idle` | `{}` | |
+| `clips` | `clips: [ClipOffer]` | Clipboard offers; sent only between devices of the same person. |
 | `ping` | `{}` | |
 | `bye` | `{}` | |
+
+`ClipOffer = { id, kind, text?, file_name?, mime?, size, hash?, copied_at_ms, origin }`.
+A device offers text it copied in the last 24 h and image/file clips within the file window
+(default 30 min, setting `clips.file_minutes`), to peers of its own person only, and never
+offers a clip back to the device it came from. Received text lands in History. A file is
+fetched with the normal `asset_want` flow only after the user taps Download; the source serves
+it from its original file, and only to its own person's devices (a teammate asking for that
+hash gets `asset_unavailable`). The downloaded copy is deleted when the window ends; the
+source file is never touched. Turning off `clips.sync` (or History) stops offers.
 
 `index_request`, `record_reply`, `asset_ack`, `asset_cancel` and `idle` are additions to the
 list in the architecture; `index` gained `more` and `record_reply` replaces "records as reply".

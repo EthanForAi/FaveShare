@@ -17,6 +17,7 @@ struct LocalPocketApp: App {
                     .environment(model)
                     .tint(LP.primary)
                     .task { await model.start() }
+                    .onOpenURL { model.openInviteURL($0) }
             case .failed(let message):
                 StartupErrorView(message: message) { boot = Boot.open() }
             }

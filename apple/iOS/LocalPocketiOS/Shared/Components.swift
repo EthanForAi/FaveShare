@@ -49,11 +49,28 @@ struct SearchField: View {
     @FocusState private var focused: Bool
 
     var body: some View {
+        HStack(spacing: 10) {
+            field
+            // Always-visible way to close the keyboard (the bar above it is not shown everywhere).
+            if focused {
+                Button("Done") { focused = false }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(LP.primary)
+                    .frame(minHeight: 44)
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+                    .accessibilityIdentifier("search.done")
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: focused)
+    }
+
+    private var field: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(focused ? LP.primary : LP.muted).accessibilityHidden(true)
             TextField(prompt, text: $text)
                 .focused($focused)
                 .submitLabel(.search)
+                .onSubmit { focused = false }
                 .autocorrectionDisabled()
                 .foregroundStyle(LP.ink)
                 .accessibilityIdentifier("search.field")

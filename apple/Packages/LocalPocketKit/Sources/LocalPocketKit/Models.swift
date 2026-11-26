@@ -216,10 +216,80 @@ public struct HistoryClip: Identifiable, Hashable, Sendable {
     public var favorited: Bool
     /// Only the file name was recorded (Mac App Store build): drag the file in to save it.
     public var nameOnly: Bool
+    /// Copied on another of your devices (its name), not here.
+    public var fromDevice: String?
+    /// An image or file from another of your devices: download on tap, deleted later.
+    public var receivedFile: ReceivedFile?
+    /// MIME type of an image or file, when known (names the file for previews).
+    public var mime: String?
     public init(id: String, kind: FavoriteKind, text: String, sourceApp: String?, copiedAt: Date, byteSize: Int64?, storedAs: String,
-                pinned: Bool, sourceMissing: Bool, favorited: Bool, nameOnly: Bool = false) {
+                pinned: Bool, sourceMissing: Bool, favorited: Bool, nameOnly: Bool = false, fromDevice: String? = nil,
+                receivedFile: ReceivedFile? = nil, mime: String? = nil) {
+        self.mime = mime
         self.id = id; self.kind = kind; self.text = text; self.sourceApp = sourceApp; self.copiedAt = copiedAt; self.byteSize = byteSize
         self.storedAs = storedAs; self.pinned = pinned; self.sourceMissing = sourceMissing; self.favorited = favorited; self.nameOnly = nameOnly
+        self.fromDevice = fromDevice; self.receivedFile = receivedFile
+    }
+}
+
+/// A clipboard image or file copied on another of your devices.
+public struct ReceivedFile: Hashable, Sendable {
+    /// You tapped to download it.
+    public var requested: Bool
+    /// It is on this device.
+    public var downloaded: Bool
+    /// When it is deleted here (or can no longer be downloaded).
+    public var expiresAt: Date
+    public init(requested: Bool, downloaded: Bool, expiresAt: Date) {
+        self.requested = requested; self.downloaded = downloaded; self.expiresAt = expiresAt
+    }
+}
+
+/// A one-time invite a device shows as a QR code and as text (valid minutes, once).
+public struct Invite: Hashable, Sendable {
+    /// `XXXX-XXXX`.
+    public var code: String
+    /// The joiner becomes another of your devices; otherwise a new person (family).
+    public var myDevice: Bool
+    public var expiresAt: Date
+    /// Port this device listens on (for the QR code).
+    public var port: UInt16?
+    public init(code: String, myDevice: Bool, expiresAt: Date, port: UInt16?) {
+        self.code = code; self.myDevice = myDevice; self.expiresAt = expiresAt; self.port = port
+    }
+
+    /// `faveshare://join?h=<host>&p=<port>&c=<code>&k=<mine|family>`: what the QR code holds.
+    public func url(host: String) -> URL? {
+        guard let port else { return nil }
+        var c = URLComponents()
+        c.scheme = "faveshare"
+        c.host = "join"
+        c.queryItems = [URLQueryItem(name: "h", value: host), URLQueryItem(name: "p", value: String(port)),
+                        URLQueryItem(name: "c", value: code), URLQueryItem(name: "k", value: myDevice ? "mine" : "family")]
+        return c.url
+    }
+}
+
+/// What a scanned FaveShare QR code says.
+public struct ScannedInvite: Hashable, Sendable {
+    public var host: String
+    public var port: UInt16
+    public var code: String
+    public var myDevice: Bool
+    public init(host: String, port: UInt16, code: String, myDevice: Bool) {
+        self.host = host; self.port = port; self.code = code; self.myDevice = myDevice
+    }
+
+    /// Parses `faveshare://join?...` (nil for anything else).
+    public init?(string: String) {
+        guard let c = URLComponents(string: string), c.scheme == "faveshare", c.host == "join" else { return nil }
+        let q = Dictionary((c.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a })
+        guard let h = q["h"], !h.isEmpty, let p = q["p"].flatMap({ UInt16($0) }), p > 0, let code = q["c"], code.count >= 8 else { return nil }
+        self.init(host: h, port: p, code: code, myDevice: q["k"] == "mine")
+    }
+
+    public var endpoint: PeerEndpoint {
+        PeerEndpoint(host: host, port: port, name: host, kind: .other, shortCode: nil, groupTag: nil)
     }
 }
 
@@ -447,11 +517,17 @@ public struct Settings: Hashable, Sendable {
     public var phoneAutoDownloadMB: Int           // 5, 20, 100, -1 = always
     public var checkClipboardOnOpen: Bool         // iPhone
     public var syncPaused: Bool
+    /// Share copied text, images and files with your other devices (never teammates).
+    public var clipboardSync: Bool
+    /// Minutes a received image or file stays: 10, 30, 60.
+    public var clipFileMinutes: Int
     public init(historyEnabled: Bool = true, historyRetentionDays: Int = 30, historyCacheLimitMB: Int = 500, skipConcealed: Bool = true,
-                excludedApps: [String] = [], phoneAutoDownloadMB: Int = 20, checkClipboardOnOpen: Bool = true, syncPaused: Bool = false) {
+                excludedApps: [String] = [], phoneAutoDownloadMB: Int = 20, checkClipboardOnOpen: Bool = true, syncPaused: Bool = false,
+                clipboardSync: Bool = true, clipFileMinutes: Int = 30) {
         self.historyEnabled = historyEnabled; self.historyRetentionDays = historyRetentionDays; self.historyCacheLimitMB = historyCacheLimitMB
         self.skipConcealed = skipConcealed; self.excludedApps = excludedApps; self.phoneAutoDownloadMB = phoneAutoDownloadMB
         self.checkClipboardOnOpen = checkClipboardOnOpen; self.syncPaused = syncPaused
+        self.clipboardSync = clipboardSync; self.clipFileMinutes = clipFileMinutes
     }
 }
 

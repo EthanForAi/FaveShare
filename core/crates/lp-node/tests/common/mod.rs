@@ -145,6 +145,28 @@ impl Dev {
             .await
     }
 
+    /// How this device would appear in a Bonjour browse (for tests without Bonjour).
+    pub fn as_peer(&self) -> lp_node::DiscoveredPeer {
+        let info = self.node.discovery_info().expect("advertising");
+        let txt = |k: &str| {
+            info.txt
+                .iter()
+                .find(|(key, _)| key == k)
+                .map(|(_, v)| v.clone())
+        };
+        lp_node::DiscoveredPeer {
+            host: "127.0.0.1".into(),
+            port: info.port,
+            short_code: txt("c"),
+            group_tag: txt("g"),
+            instance_name: Some(info.instance_name.clone()),
+        }
+    }
+
+    pub fn in_group(&self) -> bool {
+        self.node.group_state().map(|g| g.in_group).unwrap_or(false)
+    }
+
     pub fn note(&self, body: &str) -> RecordId {
         self.node
             .store()

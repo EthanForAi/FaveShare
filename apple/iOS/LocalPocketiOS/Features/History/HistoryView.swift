@@ -1,10 +1,15 @@
 import SwiftUI
 import UniformTypeIdentifiers
+import QuickLook
 import LocalPocketKit
 import LocalPocketUI
 
 /// History tab (TC45): captured on app open and with the Paste button. Never synced.
 struct HistoryView: View {
+    /// The file shown in Quick Look.
+    @State private var previewURL: URL?
+    /// A received file tapped before it was downloaded: opened once it is here.
+    @State private var openWhenDownloaded: String?
     @Environment(AppModel.self) private var model
     @State private var clips: [HistoryClip] = []
     @State private var query = ""
@@ -40,7 +45,8 @@ struct HistoryView: View {
                 }
 
                 ForEach(clips) { c in
-                    HistoryRow(clip: c, fresh: c.id == freshId, onStar: { Task { await star(c) } }, onCopy: { copy(c) })
+                    HistoryRow(clip: c, fresh: c.id == freshId, onStar: { Task { await star(c) } }, onCopy: { copy(c) },
+                               onDownload: { download(c) }, onOpen: c.kind.isTextual ? nil : { open(c) })
                         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -60,6 +66,7 @@ struct HistoryView: View {
             .scrollContentBackground(.hidden)
             .background(LP.bg)
             .navigationTitle("History")
+            .keyboardDismissal()
             .toolbar(.hidden, for: .navigationBar)
             .confirmationDialog("Clear history on this iPhone?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear history", role: .destructive) { Task { try? await model.core.clearHistory() } }
@@ -67,6 +74,7 @@ struct HistoryView: View {
                 Text("Pinned items stay. Favorites are not affected.")
             }
             .task(id: "\(query)|\(model.historyVersion)") { await load() }
+            .quickLookPreview($previewURL)
         }
     }
 
@@ -96,6 +104,11 @@ struct HistoryView: View {
         let newest = r.first?.id
         if let newest, !clips.isEmpty, clips.first?.id != newest { freshId = newest }
         withAnimation(LP.spring) { clips = r }
+        // Tapped before it was here: open it as soon as the download finished.
+        if let id = openWhenDownloaded, let c = r.first(where: { $0.id == id }) {
+            if c.receivedFile?.downloaded == true { openWhenDownloaded = nil; open(c) }
+            else if c.receivedFile == nil { openWhenDownloaded = nil }
+        }
         if freshId != nil {
             try? await Task.sleep(for: .seconds(1.4))
             freshId = nil
@@ -113,6 +126,34 @@ struct HistoryView: View {
                 model.show(model.savedMessage(), icon: "star.fill", tint: LP.sun)
             }
         } catch { model.showError(error) }
+    }
+
+    /// Show an image, video or file right here (Quick Look). One still on another device is
+    /// downloaded first and opens when it arrives.
+    private func open(_ c: HistoryClip) {
+        if let r = c.receivedFile, !r.downloaded {
+            openWhenDownloaded = c.id
+            if !r.requested { download(c) }
+            return
+        }
+        Task {
+            guard case .file(let url) = (try? await model.core.clipContent(id: c.id)) ?? .unavailable else {
+                model.show(String(localized: "This copy is no longer available. Star clips you want to keep."), icon: "star", tint: LP.sun)
+                return
+            }
+            previewURL = ClipFiles.named(url, clip: c)
+        }
+    }
+
+    /// Download an image or file copied on another of your devices.
+    private func download(_ c: HistoryClip) {
+        Task {
+            do {
+                try await model.core.downloadClip(id: c.id)
+                model.show(String(localized: "Downloading from \(c.fromDevice ?? String(localized: "your other device"))…"), icon: "arrow.down.circle", tint: LP.sky)
+                await load()
+            } catch { model.showError(error) }
+        }
     }
 
     /// Copy again: text from the clip, files and images from the core's cached copy or the original.
@@ -148,10 +189,53 @@ struct HistoryRow: View {
     var fresh = false
     let onStar: () -> Void
     let onCopy: () -> Void
+    var onDownload: () -> Void = {}
+    /// Tap to view an image, video or file in the app.
+    var onOpen: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 10) {
-            KindTile(clip.kind, size: 40)
+            if let onOpen {
+                Button(action: onOpen) { summary.contentShape(Rectangle()) }
+                    .buttonStyle(PressScaleStyle(scale: 0.98))
+                    .accessibilityHint(Text("Shows it here"))
+                    .accessibilityIdentifier("history.open")
+            } else {
+                summary
+            }
+            if let r = clip.receivedFile, !r.downloaded {
+                if r.requested {
+                    ProgressView().frame(width: 44, height: 44).accessibilityLabel(Text("Downloading"))
+                } else {
+                    Button(action: onDownload) {
+                        Image(systemName: "arrow.down.circle").font(.title3.weight(.semibold)).foregroundStyle(LP.primary)
+                            .frame(width: 44, height: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Download"))
+                    .accessibilityIdentifier("history.download")
+                }
+            } else {
+                Button(action: onCopy) {
+                    Image(systemName: "doc.on.doc").font(.body.weight(.semibold)).foregroundStyle(LP.muted)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Copy")
+                StarButton(on: clip.favorited, disabled: clip.sourceMissing, action: onStar)
+                    .accessibilityIdentifier("history.star")
+            }
+        }
+        .padding(.vertical, 8).padding(.leading, 12).padding(.trailing, 4)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LP.surface))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LP.sun, lineWidth: fresh ? 3 : 0))
+        .scaleEffect(fresh ? 1.02 : 1)
+        .animation(LP.pop, value: fresh)
+    }
+
+    private var summary: some View {
+        HStack(spacing: 10) {
+            ClipThumb(clip: clip)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
                     Text(clip.text).font(.subheadline.weight(.semibold)).foregroundStyle(LP.ink).lineLimit(2)
@@ -161,24 +245,18 @@ struct HistoryRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
-            Button(action: onCopy) {
-                Image(systemName: "doc.on.doc").font(.body.weight(.semibold)).foregroundStyle(LP.muted)
-                    .frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Copy")
-            StarButton(on: clip.favorited, disabled: clip.sourceMissing, action: onStar)
-                .accessibilityIdentifier("history.star")
         }
-        .padding(.vertical, 8).padding(.leading, 12).padding(.trailing, 4)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LP.surface))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LP.sun, lineWidth: fresh ? 3 : 0))
-        .scaleEffect(fresh ? 1.02 : 1)
-        .animation(LP.pop, value: fresh)
     }
 
     private var meta: String {
         if clip.sourceMissing { return String(localized: "Original file is missing") }
-        return [Fmt.relative(clip.copiedAt), clip.sourceApp].compactMap { $0 }.joined(separator: " · ")
+        var parts: [String] = [Fmt.relative(clip.copiedAt)]
+        if let from = clip.fromDevice { parts.append(String(localized: "From \(from)")) }
+        if let app = clip.sourceApp { parts.append(app) }
+        if let r = clip.receivedFile {
+            let until = r.expiresAt.formatted(date: .omitted, time: .shortened)
+            parts.append(r.downloaded ? String(localized: "Here until \(until)") : String(localized: "Download until \(until)"))
+        }
+        return parts.joined(separator: " · ")
     }
 }

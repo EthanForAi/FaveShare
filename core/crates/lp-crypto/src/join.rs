@@ -43,6 +43,9 @@ pub const MAX_DEVICE_NAME_CHARS: usize = 64;
 pub(crate) enum JoinerMsg {
     Hello {
         v: u32,
+        /// Joining with a one-time invite code instead of the group password.
+        #[serde(default)]
+        invite: bool,
     },
     Pake {
         #[serde(with = "vec_bytes")]
@@ -98,6 +101,44 @@ pub(crate) enum AdmitterMsg {
     },
 }
 
+/// What proves the joiner may join.
+#[derive(Clone, Copy, Debug)]
+pub enum JoinSecret<'a> {
+    /// The group password.
+    Password(&'a str),
+    /// A one-time invite code a member device shows (QR code or typed). The admitting device
+    /// decides from the invite whether the joiner is one of its person's devices or a new
+    /// person; the joiner never learns the group password.
+    Invite(&'a str),
+}
+
+/// Normalize an invite or device code: upper case letters and digits only.
+pub fn normalize_code(code: &str) -> String {
+    code.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
+}
+
+/// The SPAKE2 input for an invite code. The code is short (8 characters), but SPAKE2 allows
+/// no offline guessing; online guesses are rate limited and a code is withdrawn after a few
+/// wrong tries, expires after minutes and works once.
+pub fn invite_verifier(code: &str) -> Zeroizing<[u8; 32]> {
+    let mut h = Sha256::new();
+    h.update(b"lp-invite-v1 ");
+    h.update(normalize_code(code).as_bytes());
+    Zeroizing::new(h.finalize().into())
+}
+
+/// An invite the admitting device has issued (see [`AdmitContext::invite`]).
+#[derive(Clone, Debug)]
+pub struct InviteSecret {
+    /// Normalized code.
+    pub code: String,
+    /// The joiner becomes another device of the admitter's person (else a new person).
+    pub my_device: bool,
+}
+
 /// Whose device the joiner is (teams, see `lp_model::people`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -142,6 +183,8 @@ pub struct JoinOutcome {
     pub log: Vec<MemberEntry>,
     /// The admitting device's display name.
     pub admitter_name: String,
+    /// Joined with an invite: no password is known on this device.
+    pub invited: bool,
 }
 
 /// Persist callback: called with the joiner's new entry *before* the welcome is sent.
@@ -166,6 +209,10 @@ pub struct AdmitContext<'a> {
     /// Checks (and uses up) a device code this device issued for "Add my device". `None`:
     /// no codes are accepted, every joiner becomes a new person.
     pub device_code: Option<DeviceCodeFn<'a>>,
+    /// The invite this device currently shows, if any (joins without the password).
+    pub invite: Option<&'a InviteSecret>,
+    /// Told whether an invite join succeeded (`true`: use the invite up) or used a wrong code.
+    pub on_invite: Option<&'a (dyn Fn(bool) + Send + Sync)>,
 }
 
 /// See [`AdmitContext::device_code`]: `true` if the code is valid; a valid code is used up.
@@ -326,14 +373,28 @@ fn refused_error(code: RefuseCode, retry_after_secs: u64) -> CoreError {
 pub async fn join<S: FrameSender, R: FrameReceiver>(
     tx: &mut S,
     rx: &mut R,
-    password: &str,
+    secret: JoinSecret<'_>,
     identity: &DeviceIdentity,
     name: &str,
     kind: DeviceKind,
     join_as: JoinAs,
 ) -> Result<JoinOutcome> {
     let mut tr = Transcript::new();
-    let hello = send_msg(tx, &JoinerMsg::Hello { v: JOIN_VERSION }).await?;
+    let invited = matches!(secret, JoinSecret::Invite(_));
+    // A wrong invite code shows up as a failed key confirmation, like a wrong password.
+    let wrong = if invited {
+        CoreError::WrongDeviceCode
+    } else {
+        CoreError::WrongPassword
+    };
+    let hello = send_msg(
+        tx,
+        &JoinerMsg::Hello {
+            v: JOIN_VERSION,
+            invite: invited,
+        },
+    )
+    .await?;
     tr.add(&hello);
 
     let (msg, frame) = recv_msg::<_, AdmitterMsg>(rx, MAX_JOINER_FRAME).await?;
@@ -362,10 +423,15 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
         return Err(CoreError::Protocol("KDF parameters out of range".into()));
     }
 
-    let pw = Zeroizing::new(password.to_string());
-    let verifier = tokio::task::spawn_blocking(move || derive_verifier(&pw, &salt, kdf))
-        .await
-        .map_err(|_| CoreError::Crypto("key derivation task failed".into()))??;
+    let verifier = match secret {
+        JoinSecret::Password(password) => {
+            let pw = Zeroizing::new(password.to_string());
+            tokio::task::spawn_blocking(move || derive_verifier(&pw, &salt, kdf))
+                .await
+                .map_err(|_| CoreError::Crypto("key derivation task failed".into()))??
+        }
+        JoinSecret::Invite(code) => invite_verifier(code),
+    };
 
     let (id_j, id_a) = spake_ids(&group_id, epoch);
     let (spake, pake_j) = Spake2::<Ed25519Group>::start_a_with_rng(
@@ -402,9 +468,9 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
     let keys = derive_keys(&key, &th)?;
 
     if !mac_ok(&keys.confirm_admitter, &th, &mac_a) {
-        // Wrong password (or someone in the middle). Tell the admitter and stop.
+        // Wrong password or code (or someone in the middle). Tell the admitter and stop.
         let _ = send_msg(tx, &JoinerMsg::Abort).await;
-        return Err(CoreError::WrongPassword);
+        return Err(wrong);
     }
 
     let info = JoinerInfo {
@@ -430,6 +496,10 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
     let sealed = match msg {
         AdmitterMsg::Welcome { sealed } => sealed,
         AdmitterMsg::Refused {
+            code: RefuseCode::WrongPassword,
+            ..
+        } => return Err(wrong),
+        AdmitterMsg::Refused {
             code,
             retry_after_secs,
         } => return Err(refused_error(code, retry_after_secs)),
@@ -447,7 +517,7 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
             "welcome does not match the challenge".into(),
         ));
     }
-    if !bool::from(cfg.password_verifier.ct_eq(&*verifier)) {
+    if !invited && !bool::from(cfg.password_verifier.ct_eq(&*verifier)) {
         return Err(CoreError::Protocol(
             "welcome has a different verifier".into(),
         ));
@@ -467,6 +537,7 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
         config: welcome.config,
         log: welcome.log,
         admitter_name: sanitize_name(&admitter_name),
+        invited,
     })
 }
 
@@ -482,8 +553,8 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
 ) -> Result<AdmitOutcome> {
     let mut tr = Transcript::new();
     let (msg, hello) = recv_msg::<_, JoinerMsg>(rx, MAX_JOINER_FRAME).await?;
-    match msg {
-        JoinerMsg::Hello { v } if v == JOIN_VERSION => {}
+    let invited = match msg {
+        JoinerMsg::Hello { v, invite } if v == JOIN_VERSION => invite,
         JoinerMsg::Hello { .. } => {
             let _ = send_msg(
                 tx,
@@ -498,7 +569,7 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
             ));
         }
         _ => return Err(CoreError::Protocol("unexpected join message".into())),
-    }
+    };
     tr.add(&hello);
 
     // Counts as a failure until the joiner proves the password.
@@ -516,7 +587,40 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
         return Err(e);
     }
 
+    // An invite join needs an invite this device shows right now.
+    let invite = if invited {
+        match ctx.invite {
+            Some(i) => Some(i),
+            None => {
+                let _ = send_msg(
+                    tx,
+                    &AdmitterMsg::Refused {
+                        code: RefuseCode::WrongDeviceCode,
+                        retry_after_secs: 0,
+                    },
+                )
+                .await;
+                return Err(CoreError::WrongDeviceCode);
+            }
+        }
+    } else {
+        None
+    };
+    let wrong = || {
+        if let (Some(_), Some(f)) = (invite, ctx.on_invite) {
+            f(false);
+        }
+        if invite.is_some() {
+            CoreError::WrongDeviceCode
+        } else {
+            CoreError::WrongPassword
+        }
+    };
     let cfg = ctx.config;
+    let secret: Zeroizing<[u8; 32]> = match invite {
+        Some(i) => invite_verifier(&i.code),
+        None => Zeroizing::new(cfg.password_verifier),
+    };
     let challenge = send_msg(
         tx,
         &AdmitterMsg::Challenge {
@@ -537,7 +641,7 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
     };
     let (id_j, id_a) = spake_ids(&cfg.group_id, cfg.epoch);
     let (spake, pake_a) = Spake2::<Ed25519Group>::start_b_with_rng(
-        &Password::new(cfg.password_verifier.as_slice()),
+        &Password::new(secret.as_slice()),
         &id_j,
         &id_a,
         OsRng,
@@ -572,7 +676,7 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
     let (mac_j, sealed) = match recv_msg::<_, JoinerMsg>(rx, MAX_JOINER_FRAME).await {
         Ok((JoinerMsg::Confirm { mac, sealed }, _)) => (mac, sealed),
         // The joiner saw our confirmation fail (wrong password) or went away.
-        Ok((JoinerMsg::Abort, _)) | Err(CoreError::Closed) => return Err(CoreError::WrongPassword),
+        Ok((JoinerMsg::Abort, _)) | Err(CoreError::Closed) => return Err(wrong()),
         Ok(_) => return Err(CoreError::Protocol("unexpected join message".into())),
         Err(e) => return Err(e),
     };
@@ -585,7 +689,7 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
             },
         )
         .await;
-        return Err(CoreError::WrongPassword);
+        return Err(wrong());
     }
     // The joiner knows the password.
     ctx.rate_limiter.succeeded(ctx.peer_addr)?;
@@ -593,7 +697,7 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
     let plain = open(&keys.seal_joiner, &th, &sealed)?;
     let info: JoinerInfo =
         from_cbor(&plain).map_err(|_| CoreError::Protocol("malformed joiner info".into()))?;
-    let prepared = admit_checked(ctx, &info, &th).and_then(|(entry, member)| {
+    let prepared = admit_checked(ctx, &info, &th, invite).and_then(|(entry, member)| {
         let mut log = ctx.log.to_vec();
         if !log.iter().any(|e| e.id == entry.id) {
             log.push(entry.clone());
@@ -630,6 +734,9 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
     }
     let sealed = seal(&keys.seal_admitter, &th, &welcome)?;
     send_msg(tx, &AdmitterMsg::Welcome { sealed }).await?;
+    if let (Some(_), Some(f)) = (invite, ctx.on_invite) {
+        f(true);
+    }
     Ok(AdmitOutcome {
         new_entry: entry,
         member,
@@ -641,6 +748,7 @@ fn admit_checked(
     ctx: &AdmitContext<'_>,
     info: &JoinerInfo,
     th: &[u8; 32],
+    invite: Option<&InviteSecret>,
 ) -> Result<(MemberEntry, Member)> {
     if !verify_signature(&info.sign_pub, &pop_message(th), &info.pop) {
         return Err(CoreError::Invalid("joiner key proof failed".into()));
@@ -670,8 +778,13 @@ fn admit_checked(
     }
     // Whose device: only a code this device issued makes the joiner one of our person's
     // devices (and so able to see that person's private records).
-    let person = match &info.join_as {
-        Some(JoinAs::MyDevice { code }) => {
+    let person = match (invite, &info.join_as) {
+        // An invite decides by itself what the joiner becomes.
+        (Some(i), _) if i.my_device => st
+            .person_of(&ctx.identity.device())
+            .ok_or(CoreError::NotMember)?,
+        (Some(_), _) => info.device,
+        (None, Some(JoinAs::MyDevice { code })) => {
             let ok = ctx.device_code.is_some_and(|check| check(code.trim()));
             if !ok {
                 return Err(CoreError::WrongDeviceCode);
@@ -679,7 +792,7 @@ fn admit_checked(
             st.person_of(&ctx.identity.device())
                 .ok_or(CoreError::NotMember)?
         }
-        Some(JoinAs::NewPerson) | None => info.device,
+        (None, Some(JoinAs::NewPerson) | None) => info.device,
     };
     let op = MemberOp::Add {
         device: info.device,

@@ -88,6 +88,7 @@ impl Rep {
             cancel,
             config,
             control: Default::default(),
+            clips: None,
         }
     }
 }

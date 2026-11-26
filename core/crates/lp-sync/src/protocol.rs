@@ -7,8 +7,8 @@
 
 use lp_model::bytes::{from_cbor, to_cbor, vec_bytes};
 use lp_model::{
-    AssetHash, CoreError, DeviceId, MemberEntry, RecordId, RecordKind, Result, SyncRecord,
-    VersionVector, MAX_FRAME_BYTES,
+    AssetHash, ClipOffer, CoreError, DeviceId, MemberEntry, RecordId, RecordKind, Result,
+    SyncRecord, VersionVector, MAX_FRAME_BYTES,
 };
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
@@ -94,8 +94,14 @@ pub enum Message {
     Ping,
     /// The sender is ending the session.
     Bye,
+    /// Recent clipboard items (only between devices of the same person).
+    Clips { clips: Vec<ClipOffer> },
 }
 
+#[derive(Serialize, Deserialize)]
+struct ClipsP {
+    clips: Vec<ClipOffer>,
+}
 #[derive(Serialize, Deserialize)]
 struct MembersP {
     entries: Vec<MemberEntry>,
@@ -196,6 +202,7 @@ impl Message {
             Message::Idle => "idle",
             Message::Ping => "ping",
             Message::Bye => "bye",
+            Message::Clips { .. } => "clips",
         }
     }
 
@@ -245,6 +252,9 @@ impl Message {
             Message::AssetDone { hash }
             | Message::AssetUnavailable { hash }
             | Message::AssetCancel { hash } => to_cbor(&AssetP { hash: *hash }),
+            Message::Clips { clips } => to_cbor(&ClipsP {
+                clips: clips.clone(),
+            }),
         }
     }
 
@@ -360,6 +370,9 @@ pub fn decode(frame: &[u8]) -> Result<Decoded> {
         "idle" => Message::Idle,
         "ping" => Message::Ping,
         "bye" => Message::Bye,
+        "clips" => Message::Clips {
+            clips: p::<ClipsP>(b)?.clips,
+        },
         other => {
             return Ok(Decoded::Unknown {
                 version: env.v,

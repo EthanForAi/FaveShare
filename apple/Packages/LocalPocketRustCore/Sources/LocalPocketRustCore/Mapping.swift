@@ -197,7 +197,11 @@ enum Map {
         if case .nameOnly = c.storedAs { nameOnly = true }
         return HistoryClip(id: c.id, kind: k, text: text, sourceApp: c.sourceApp, copiedAt: date(c.copiedMs),
                            byteSize: c.byteSize.map { Int64(clamping: $0) }, storedAs: storedAs(c), pinned: c.pinned,
-                           sourceMissing: c.sourceMissing, favorited: c.favoritedAs != nil, nameOnly: nameOnly)
+                           sourceMissing: c.sourceMissing, favorited: c.favoritedAs != nil, nameOnly: nameOnly,
+                           fromDevice: c.fromDeviceName,
+                           receivedFile: c.receivedFile.map { ReceivedFile(requested: $0.requested, downloaded: $0.downloaded,
+                                                                            expiresAt: date($0.expiresMs)) },
+                           mime: c.mime)
     }
 
     static func newClip(_ c: NewClip) -> FfiNewClip {
@@ -268,14 +272,16 @@ enum Map {
         Settings(historyEnabled: s.historyEnabled, historyRetentionDays: Int(s.historyRetentionDays),
                  historyCacheLimitMB: Int(clamping: s.historyCacheLimitMb), skipConcealed: s.skipConcealed,
                  excludedApps: s.excludedApps, phoneAutoDownloadMB: Int(clamping: s.phoneAutoDownloadMb),
-                 checkClipboardOnOpen: s.checkClipboardOnOpen, syncPaused: s.syncPaused)
+                 checkClipboardOnOpen: s.checkClipboardOnOpen, syncPaused: s.syncPaused,
+                 clipboardSync: s.clipboardSync, clipFileMinutes: Int(s.clipFileMinutes))
     }
 
     static func ffiSettings(_ s: Settings) -> FfiSettings {
         FfiSettings(historyEnabled: s.historyEnabled, historyRetentionDays: UInt32(clamping: max(0, s.historyRetentionDays)),
                     historyCacheLimitMb: UInt64(clamping: max(0, s.historyCacheLimitMB)), skipConcealed: s.skipConcealed,
                     excludedApps: s.excludedApps, phoneAutoDownloadMb: Int64(s.phoneAutoDownloadMB),
-                    checkClipboardOnOpen: s.checkClipboardOnOpen, syncPaused: s.syncPaused)
+                    checkClipboardOnOpen: s.checkClipboardOnOpen, syncPaused: s.syncPaused,
+                    clipboardSync: s.clipboardSync, clipFileMinutes: UInt32(clamping: max(1, s.clipFileMinutes)))
     }
 
     static func storage(_ r: FfiStorageReport) -> StorageReport {

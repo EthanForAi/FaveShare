@@ -20,6 +20,7 @@
 //! [`Store`] implements [`lp_model::SyncStore`] and [`lp_model::AssetStore`].
 
 mod assets;
+mod clips;
 mod history;
 mod library;
 mod rows;

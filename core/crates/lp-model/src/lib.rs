@@ -9,6 +9,7 @@
 //! Change this crate only with care: every other crate compiles against it.
 
 pub mod bytes;
+pub mod clips;
 pub mod clock;
 pub mod error;
 pub mod events;
@@ -18,6 +19,7 @@ pub mod records;
 pub mod traits;
 pub mod vv;
 
+pub use clips::{ClipOffer, ClipSource};
 pub use clock::{wall_ms, Hlc, HlcClock};
 pub use error::{CoreError, Result};
 pub use events::{CoreEvent, EventSink, NullSink, PauseReason};

@@ -41,7 +41,7 @@ These are the choices that shape everything else. Each one states what was chose
 
 ### D2. Two separate databases: `library.sqlite` and `history.sqlite`
 
-The sync engine can open only the library database. History lives in a different file that the sync code never receives a handle to. "History never syncs" (TC27) is then true by construction, not by filter.
+History lives in a different file from the library, and the sync engine never reads it directly. The only way out is the clipboard offer (`ClipSource`): new clips are offered to devices of the same person and never to anyone else, and only while clipboard sharing is on. With it off, "History never syncs" (TC27) holds as before.
 
 ### D3. State-based sync with per-record version vectors
 

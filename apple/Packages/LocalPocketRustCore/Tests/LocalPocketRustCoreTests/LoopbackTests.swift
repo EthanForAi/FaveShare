@@ -58,6 +58,11 @@ final class LoopbackTests: RustCoreTestCase {
         let (a, b, ea, eb) = try await pair()
 
         // TC27: a history clip on A never reaches B.
+        // Clipboard sharing between my own devices is tested in the core;
+        // here it is off so history must stay on A (TC27).
+        var sa = await a.settings()
+        sa.clipboardSync = false
+        try await a.updateSettings(sa)
         let clipText = "private clipboard text \(UUID().uuidString)"
         _ = try await a.recordClip(NewClip(content: .text(clipText), sourceApp: nil))
 

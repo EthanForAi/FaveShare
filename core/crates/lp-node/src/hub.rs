@@ -82,6 +82,12 @@ impl EventSink for Hub {
                     w.control.membership_changed.notify_one();
                 }
             }
+            // New copies are offered to this person's other devices.
+            CoreEvent::HistoryChanged => {
+                for w in self.all() {
+                    w.control.clips_changed.notify_one();
+                }
+            }
             _ => {}
         }
         self.user.emit(event);

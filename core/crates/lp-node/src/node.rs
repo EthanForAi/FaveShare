@@ -8,8 +8,8 @@ use crate::wire::{Preamble, TapRx, TapTx};
 use lp_crypto::membership;
 use lp_crypto::{day_number, sign_entry, DeviceIdentity, GroupManager, JoinAs, RateLimiter};
 use lp_model::{
-    wall_ms, CoreError, DeviceId, DeviceKind, FrameSender, MemberOp, RecordId, Result, SyncStore,
-    PROTOCOL_VERSION,
+    wall_ms, CoreError, DeviceId, DeviceKind, EventSink, FrameSender, MemberOp, RecordId, Result,
+    SyncStore, PROTOCOL_VERSION,
 };
 use lp_net::{dial_endpoint, Endpoint, ListenerService, NetworkGate, SocketOptions};
 use lp_store::{LocalState, Profile, Store, StoreOptions};
@@ -27,6 +27,10 @@ pub(crate) const SETTING_INSTANCE: &str = "node.instance";
 pub(crate) const SETTING_REMOVED: &str = "node.removed";
 pub(crate) const SETTING_PW_RECOMMENDED: &str = "group.password_change_recommended";
 pub(crate) const SETTING_STATIC_PEERS: &str = "node.static_peers";
+/// Hex id of the group this device was last in (to detect a move to a different group).
+pub(crate) const SETTING_LAST_GROUP: &str = "group.last_id";
+/// Give running sessions this long to push a self-removal before the group is forgotten.
+const LEAVE_PUSH_GRACE: Duration = Duration::from_millis(800);
 
 /// Constant-time byte comparison.
 fn subtle_eq(a: &[u8], b: &[u8]) -> bool {
@@ -94,12 +98,28 @@ pub(crate) struct Inner {
     pub device_code: Mutex<Option<DeviceCode>>,
 }
 
-/// A one-time code that lets a joining device become one of this person's devices.
+/// A one-time code this device shows to let another device join: as one of this person's
+/// devices ("Add my device") or as a new person ("Invite family"). Shown as a QR code and as
+/// text; used either alone (invite join, no password) or with the password ("Another of my
+/// devices" + code).
 pub(crate) struct DeviceCode {
     /// Normalized (upper case, no separators).
     pub code: String,
+    /// The joiner becomes this person's device (else a new person).
+    pub my_device: bool,
     pub expires: std::time::Instant,
     pub wrong_tries: u32,
+}
+
+/// A one-time invite as the apps show it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Invite {
+    /// `XXXX-XXXX`.
+    pub code: String,
+    /// The joiner becomes another device of this person (else a new person).
+    pub my_device: bool,
+    /// Unix ms when it stops working.
+    pub expires_ms: u64,
 }
 
 /// How long an "Add my device" code stays valid.
@@ -281,6 +301,15 @@ impl Node {
             join_failures: AtomicU32::new(0),
             device_code: Mutex::new(None),
         });
+        // Remember which group we are in (devices from before group switches were tracked).
+        if let Some(cfg) = inner.group.config()? {
+            if inner.store.get_setting(SETTING_LAST_GROUP)?.is_none() {
+                inner.store.set_setting(
+                    SETTING_LAST_GROUP,
+                    &serde_json::Value::from(lp_model::bytes::to_hex(&cfg.group_id)),
+                )?;
+            }
+        }
 
         // Inbound connections.
         let weak = Arc::downgrade(&inner);
@@ -292,6 +321,25 @@ impl Node {
             }
         });
         lock(&inner.background).push(router);
+
+        // Received clipboard files expire (every minute, they only live for minutes).
+        {
+            let weak = Arc::downgrade(&inner);
+            let task = tokio::spawn(async move {
+                loop {
+                    tokio::time::sleep(Duration::from_secs(60)).await;
+                    let Some(inner) = weak.upgrade() else { return };
+                    let store = inner.store.clone();
+                    drop(inner);
+                    let r =
+                        tokio::task::spawn_blocking(move || store.expire_clips(wall_ms())).await;
+                    if let Ok(Err(e)) = r {
+                        tracing::warn!(error = %e, "clipboard expiry failed");
+                    }
+                }
+            });
+            lock(&inner.background).push(task);
+        }
 
         // Periodic maintenance.
         if let Some(every) = inner.tuning.maintenance_interval {
@@ -625,7 +673,7 @@ impl Node {
             i.device_kind,
             i.tuning.kdf,
         );
-        blocking_on(move || {
+        let created = blocking_on(move || {
             lp_crypto::check_password_rules(&pw)?;
             if group.config()?.is_some() {
                 if !removed {
@@ -638,7 +686,7 @@ impl Node {
             if !store.membership_log()?.is_empty() {
                 store.clear_membership_log()?;
             }
-            let (_cfg, entry) = group.create_group_with_params(
+            let (cfg, entry) = group.create_group_with_params(
                 &pw,
                 &store.device_name(),
                 kind,
@@ -647,10 +695,11 @@ impl Node {
             )?;
             store.append_members(&[entry])?;
             store.set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(false))?;
-            Ok(())
+            Ok(cfg.group_id)
         })
         .await?;
         i.set_removed(false)?;
+        i.entered_group(created)?;
         if let Some(n) = person_name {
             if !n.trim().is_empty() {
                 self.set_person_name(n)?;
@@ -674,6 +723,31 @@ impl Node {
         &self,
         endpoint: &str,
         password: &str,
+        choice: JoinChoice,
+    ) -> Result<JoinResult> {
+        self.join_inner(endpoint, Some(password), None, choice)
+            .await
+    }
+
+    /// Join through the member at `endpoint` with the one-time invite it shows (QR code or
+    /// typed): no password. The invite decides whether this device becomes that person's
+    /// device or a new person; `name` is used for a new person. Fails with `WrongDeviceCode`
+    /// if the code is wrong or expired.
+    pub async fn join_with_invite(
+        &self,
+        endpoint: &str,
+        code: &str,
+        name: Option<String>,
+    ) -> Result<JoinResult> {
+        self.join_inner(endpoint, None, Some(code), JoinChoice::NewPerson { name })
+            .await
+    }
+
+    async fn join_inner(
+        &self,
+        endpoint: &str,
+        password: Option<&str>,
+        invite: Option<&str>,
         choice: JoinChoice,
     ) -> Result<JoinResult> {
         let i = self.inner.clone();
@@ -707,7 +781,11 @@ impl Node {
             lp_crypto::join(
                 &mut tx,
                 &mut rx,
-                password,
+                match (password, invite) {
+                    (_, Some(code)) => lp_crypto::JoinSecret::Invite(code),
+                    (Some(pw), None) => lp_crypto::JoinSecret::Password(pw),
+                    (None, None) => return Err(CoreError::Invalid("no password or code".into())),
+                },
                 &i.identity,
                 &name,
                 i.device_kind,
@@ -720,23 +798,34 @@ impl Node {
         .await
         .map_err(|_| CoreError::Timeout)??;
         drop((tx, rx));
-        let (store, group, pw) = (i.store.clone(), i.group.clone(), password.to_string());
+        let (store, group, pw) = (
+            i.store.clone(),
+            i.group.clone(),
+            password.map(str::to_string),
+        );
         let admitter_name = out.admitter_name.clone();
-        blocking_on(move || {
+        let joined_id = blocking_on(move || {
             if group.config()?.is_some() {
                 group.clear_group()?;
             }
             if !store.membership_log()?.is_empty() {
                 store.clear_membership_log()?;
             }
-            group.store_joined(&out.config, &pw)?;
+            match pw.filter(|_| !out.invited) {
+                Some(pw) => group.store_joined(&out.config, &pw)?,
+                None => group.store_config_only(&out.config)?,
+            }
             store.append_members(&out.log)?;
-            Ok(())
+            Ok(out.config.group_id)
         })
         .await?;
         i.set_removed(false)?;
+        i.entered_group(joined_id)?;
         if let JoinChoice::NewPerson { name: Some(n) } = &choice {
-            if !n.trim().is_empty() {
+            // Only a new person names itself (an invite may have made us someone's device).
+            let log = i.store.membership_log()?;
+            let new_person = membership::derive(&log).person_of(&i.device) == Some(i.device);
+            if new_person && !n.trim().is_empty() {
                 self.set_person_name(n)?;
             }
         }
@@ -808,6 +897,67 @@ impl Node {
         Ok(self.inner.group.stored_password()?.map(|p| p.to_string()))
     }
 
+    /// Download a file that was copied on another of this person's devices (a tap in
+    /// History). Progress arrives as transfer events; the copy expires after the setting.
+    pub fn download_clip(&self, id: &RecordId) -> Result<()> {
+        self.inner.store.download_clip(id)?;
+        self.inner.hub.wake_assets();
+        Ok(())
+    }
+
+    /// Leave the group on this device only: a signed self-removal (pushed to connected
+    /// members, so teammates see this device removed), then the group is forgotten and the
+    /// library kept. This device can then create or join a group again. Members that were not
+    /// connected keep showing it as away until they remove it.
+    pub async fn leave_group(&self) -> Result<()> {
+        let i = self.inner.clone();
+        if i.group.config()?.is_none() {
+            return Err(CoreError::NoGroup);
+        }
+        let log = i.store.membership_log()?;
+        if membership::is_member(&log, &i.device) && !lock(&i.state).removed {
+            let e = sign_entry(
+                &i.identity,
+                MemberOp::Remove { device: i.device },
+                i.store.now_hlc(),
+            );
+            let ok = membership::accept_members(&log, std::slice::from_ref(&e));
+            // Emits MembersChanged: every running session pushes the removal.
+            i.store.append_members(&ok)?;
+            if !lock(&i.state).sessions.is_empty() {
+                tokio::time::sleep(LEAVE_PUSH_GRACE).await;
+            }
+        }
+        i.forget_group()?;
+        Ok(())
+    }
+
+    /// Remove every device of a teammate (person id from [`MemberInfo::person`]). To take
+    /// this device out, use [`Node::leave_group`]; another of your own devices can be removed
+    /// one by one with [`Node::remove_member`].
+    pub fn remove_person(&self, person: &DeviceId) -> Result<usize> {
+        let log = self.inner.store.membership_log()?;
+        let st = membership::derive(&log);
+        if st.person_of(&self.inner.device) == Some(*person) {
+            return Err(CoreError::Invalid(
+                "that is you: remove your devices one by one or leave".into(),
+            ));
+        }
+        let devices: Vec<DeviceId> = st
+            .members
+            .iter()
+            .filter(|m| !m.removed && m.person == *person)
+            .map(|m| m.device)
+            .collect();
+        if devices.is_empty() {
+            return Err(CoreError::NotFound(format!("person {person}")));
+        }
+        for d in &devices {
+            self.remove_member(d)?;
+        }
+        Ok(devices.len())
+    }
+
     /// Set the name teammates see for this device's person (signed `PersonName`).
     pub fn set_person_name(&self, name: &str) -> Result<()> {
         let name = lp_crypto::join::sanitize_name(name);
@@ -839,6 +989,14 @@ impl Node {
     /// one). A device that joins through this device with the code becomes one of this
     /// person's devices and receives their private favorites. Formatted `XXXX-XXXX`.
     pub fn new_device_code(&self) -> Result<String> {
+        Ok(self.new_invite(true)?.code)
+    }
+
+    /// Issue a one-time invite (valid [`DEVICE_CODE_TTL`], single use, replaces any earlier
+    /// one). `my_device`: the joiner becomes another device of this person ("Add my device");
+    /// otherwise a new person ("Invite family"). The joiner needs only the code (QR or typed)
+    /// and must join through this device.
+    pub fn new_invite(&self, my_device: bool) -> Result<Invite> {
         let i = &self.inner;
         if i.group.config()?.is_none() {
             return Err(CoreError::NoGroup);
@@ -851,10 +1009,15 @@ impl Node {
             .collect();
         *lock(&i.device_code) = Some(DeviceCode {
             code: raw.clone(),
+            my_device,
             expires: std::time::Instant::now() + DEVICE_CODE_TTL,
             wrong_tries: 0,
         });
-        Ok(format!("{}-{}", &raw[..4], &raw[4..]))
+        Ok(Invite {
+            code: format!("{}-{}", &raw[..4], &raw[4..]),
+            my_device,
+            expires_ms: wall_ms() + DEVICE_CODE_TTL.as_millis() as u64,
+        })
     }
 
     /// Withdraw the "Add my device" code.
@@ -890,11 +1053,55 @@ impl Node {
 }
 
 impl Inner {
+    /// This device is now in group `group_id` (created or joined here). If it was in a
+    /// different group before, nothing it holds stays shared: Team collections from the old
+    /// group must never reach the new one.
+    pub(crate) fn entered_group(&self, group_id: [u8; 16]) -> Result<()> {
+        let new_hex = lp_model::bytes::to_hex(&group_id);
+        let previous = self
+            .store
+            .get_setting(SETTING_LAST_GROUP)?
+            .and_then(|v| v.as_str().map(str::to_string));
+        if previous.is_some_and(|p| p != new_hex) {
+            let me = self.store.my_person()?;
+            let n = self.store.reset_sharing(me)?;
+            tracing::info!(changed = n, "joined another group: everything is Only me");
+        }
+        self.store
+            .set_setting(SETTING_LAST_GROUP, &serde_json::Value::from(new_hex))?;
+        Ok(())
+    }
+
+    /// Drop the group configuration, log, connections and remembered addresses; the library
+    /// stays. Afterwards the device is in no group (not "removed").
+    pub(crate) fn forget_group(&self) -> Result<()> {
+        let dialers = {
+            let mut st = lock(&self.state);
+            for s in st.sessions.values() {
+                s.cancel.cancel();
+            }
+            std::mem::take(&mut st.dialers)
+        };
+        drop(dialers);
+        self.group.clear_group()?;
+        self.store.clear_membership_log()?;
+        self.store.set_setting(
+            SETTING_STATIC_PEERS,
+            &serde_json::Value::from(Vec::<String>::new()),
+        )?;
+        self.set_removed(false)?;
+        self.hub.emit(lp_model::CoreEvent::MembersChanged);
+        Ok(())
+    }
+
     /// Check a code a joiner presented: valid, unexpired codes are used up; wrong ones count
     /// towards withdrawing the code.
     pub(crate) fn check_device_code(&self, presented: &str) -> bool {
         let mut g = lock(&self.device_code);
         let Some(dc) = g.as_mut() else { return false };
+        if !dc.my_device {
+            return false;
+        }
         if std::time::Instant::now() >= dc.expires {
             *g = None;
             return false;
@@ -909,6 +1116,33 @@ impl Inner {
             *g = None;
         }
         false
+    }
+
+    /// The invite this device shows right now, for an admission.
+    pub(crate) fn current_invite(&self) -> Option<lp_crypto::InviteSecret> {
+        let mut g = lock(&self.device_code);
+        let dc = g.as_ref()?;
+        if std::time::Instant::now() >= dc.expires {
+            *g = None;
+            return None;
+        }
+        Some(lp_crypto::InviteSecret {
+            code: dc.code.clone(),
+            my_device: dc.my_device,
+        })
+    }
+
+    /// An invite join finished: used up on success, counted (and withdrawn) on a wrong code.
+    pub(crate) fn invite_result(&self, ok: bool) {
+        let mut g = lock(&self.device_code);
+        if ok {
+            *g = None;
+        } else if let Some(dc) = g.as_mut() {
+            dc.wrong_tries += 1;
+            if dc.wrong_tries >= DEVICE_CODE_MAX_TRIES {
+                *g = None;
+            }
+        }
     }
 
     /// Recompute the effective gate from the network rule, pause, removal and lifecycle.
@@ -962,6 +1196,10 @@ impl Inner {
 
     /// This device was removed from the group by another member: stop syncing, keep data.
     pub(crate) fn on_removed(&self) {
+        // After leaving, the last session may still report the removal: we are in no group.
+        if !matches!(self.group.config(), Ok(Some(_))) {
+            return;
+        }
         if let Err(e) = self.set_removed(true) {
             tracing::warn!(error = %e, "cannot persist the removed state");
         }

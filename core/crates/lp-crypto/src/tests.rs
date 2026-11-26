@@ -151,13 +151,15 @@ async fn attempt_as(
         now: Hlc::new(2_000, 0),
         persist: Some(&persist),
         device_code,
+        invite: None,
+        on_invite: None,
     };
     let (j, a) = tokio::join!(
         async {
             let r = join(
                 &mut jtx,
                 &mut jrx,
-                password,
+                join::JoinSecret::Password(password),
                 joiner,
                 "Wen's iPhone",
                 DeviceKind::Iphone,
@@ -397,6 +399,8 @@ async fn mitm_with_own_spake_fails_confirmation() {
         now: Hlc::new(2_000, 0),
         persist: None,
         device_code: None,
+        invite: None,
+        on_invite: None,
     };
 
     let mitm = async {
@@ -489,7 +493,7 @@ async fn mitm_with_own_spake_fails_confirmation() {
         join(
             &mut jtx,
             &mut jrx,
-            PW,
+            join::JoinSecret::Password(PW),
             &phone,
             "Phone",
             DeviceKind::Iphone,

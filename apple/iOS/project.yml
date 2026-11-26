@@ -81,7 +81,12 @@ targets:
         # compliance code. See docs/launch-and-distribution.md §6.
         ITSAppUsesNonExemptEncryption: false
         NSLocalNetworkUsageDescription: "FaveShare finds your Mac on this Wi-Fi and syncs your favorites directly with it. Nothing goes to the internet."
+        NSCameraUsageDescription: "Scan the QR code another of your devices shows to join your group."
         NSBonjourServices: [_localpocket._tcp]
+        # QR codes hold faveshare://join?... so the iPhone's own Camera app can open them too.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.localpocket.ios.join
+            CFBundleURLSchemes: [faveshare]
         NSPhotoLibraryUsageDescription: "Choose photos and videos to save to FaveShare in original quality."
         NSPhotoLibraryAddUsageDescription: "Save images from your favorites to Photos."
         UIBackgroundModes: [fetch]

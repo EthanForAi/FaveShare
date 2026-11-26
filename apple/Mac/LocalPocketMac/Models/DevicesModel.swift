@@ -78,6 +78,12 @@ final class DevicesModel {
 
     func refresh() async {
         if let g = try? await core.groupState() {
+            // A device joined while a code was showing: the code is used up, so stop showing it.
+            let known = Set(group.members.map(\.id))
+            if invite != nil, group.hasGroup, let joined = g.members.first(where: { !known.contains($0.id) && !$0.isThisDevice }) {
+                invite = nil
+                toasts.show(String(localized: "\(joined.name) joined the group"), style: .success)
+            }
             group = g
             if !g.hasGroup { revealedPassword = nil }
         }
@@ -155,6 +161,58 @@ final class DevicesModel {
     /// FaveShare devices nearby (Bonjour), for joining an existing group.
     var nearby: [PeerEndpoint] {
         (sync?.discovered ?? []).sorted { ($0.name, $0.host) < ($1.name, $1.host) }
+    }
+
+    // MARK: Invites, leaving, removing people
+
+    /// The invite this Mac shows (QR code and text).
+    var invite: Invite?
+    /// The teammate waiting for the "Remove person" confirmation.
+    var personToRemove: PersonGroup?
+
+    /// What the QR code holds: the invite with this Mac's address.
+    var inviteURL: URL? {
+        guard let invite, let host = LocalAddress.ipv4() ?? LocalAddress.hostName() else { return nil }
+        return invite.url(host: host)
+    }
+
+    func makeInvite(myDevice: Bool) async {
+        do { invite = try await core.newInvite(myDevice: myDevice) } catch { toasts.show(error: error) }
+    }
+
+    /// Joins with the code another device shows. Returns an error message, or nil on success.
+    func joinWithCode(_ endpoint: PeerEndpoint, code: String, name: String?) async -> String? {
+        guard code.filter({ $0.isLetter || $0.isNumber }).count >= 8 else {
+            return String(localized: "Type the 8-character code the other device shows.")
+        }
+        do {
+            try await core.joinWithInvite(endpoint: endpoint, code: code, name: name)
+            startingNewGroup = false
+            toasts.show(String(localized: "Joined. Your favorites are on their way."), style: .success)
+            await refresh()
+            return nil
+        } catch {
+            return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
+        }
+    }
+
+    func leaveGroup() async {
+        do {
+            try await core.leaveGroup()
+            invite = nil
+            toasts.show(String(localized: "This Mac stopped syncing. Its favorites stay here."))
+            await refresh()
+        } catch { toasts.show(error: error) }
+    }
+
+    func confirmRemovePerson() async {
+        guard let p = personToRemove else { return }
+        personToRemove = nil
+        do {
+            try await core.removePerson(personId: p.id)
+            toasts.show(String(localized: "\(p.name ?? String(localized: "Teammate")) removed from the group"))
+            await refresh()
+        } catch { toasts.show(error: error) }
     }
 
     // MARK: Teams

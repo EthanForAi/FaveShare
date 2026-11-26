@@ -24,7 +24,7 @@ mod types;
 mod wire;
 
 pub use config::{FrameTap, NodeConfig, Tuning};
-pub use node::{kind_code, JoinChoice, Node, DEVICE_CODE_TTL};
+pub use node::{kind_code, Invite, JoinChoice, Node, DEVICE_CODE_TTL};
 pub use types::*;
 
 // Re-exports so users of the node need not depend on every crate.

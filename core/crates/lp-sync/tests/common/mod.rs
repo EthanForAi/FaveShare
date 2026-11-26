@@ -18,6 +18,7 @@ pub struct Node {
     pub sink: Arc<RecordingSink>,
     pub asset_req: Arc<Notify>,
     pub claims: lp_sync::DownloadClaims,
+    pub clips: Option<Arc<dyn lp_model::ClipSource>>,
 }
 
 impl Node {
@@ -33,6 +34,7 @@ impl Node {
             sink: Arc::new(RecordingSink::new()),
             asset_req: Arc::new(Notify::new()),
             claims: lp_sync::DownloadClaims::new(),
+            clips: None,
         }
     }
 
@@ -49,6 +51,7 @@ impl Node {
             cancel,
             config,
             control: Default::default(),
+            clips: self.clips.clone(),
         }
     }
 

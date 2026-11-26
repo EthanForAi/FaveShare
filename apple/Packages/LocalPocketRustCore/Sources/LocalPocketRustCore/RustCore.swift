@@ -324,6 +324,47 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         try await ffi { try node.newDeviceCode() }
     }
 
+    public func leaveGroup() async throws {
+        try await ffi { try await node.leaveGroup() }
+        emit(.membersChanged, .syncStatusChanged)
+    }
+
+    public func removePerson(personId: String) async throws {
+        _ = try await ffi { try await node.removePerson(personId: personId) }
+        emit(.membersChanged, .syncStatusChanged)
+    }
+
+    public func newInvite(myDevice: Bool) async throws -> Invite {
+        let i = try await ffi { try node.newInvite(myDevice: myDevice) }
+        return Invite(code: i.code, myDevice: i.myDevice, expiresAt: Map.date(i.expiresMs), port: i.port)
+    }
+
+    public func joinWithInvite(endpoint: PeerEndpoint, code: String, name: String?) async throws {
+        do {
+            _ = try await node.joinWithInvite(host: endpoint.host, port: endpoint.port, code: code, name: name)
+        } catch let e as FfiError {
+            switch e {
+            case .Io, .Closed, .Timeout:
+                throw CoreError.other(CoreText.l("Couldn't reach that device. Make sure it is on the same Wi-Fi and FaveShare is open on it."))
+            default: throw CoreError(e)
+            }
+        }
+        emit(.membersChanged, .syncStatusChanged, .libraryChanged)
+    }
+
+    public func setClipThumbnail(id: String, jpeg: Data) async throws {
+        try await ffi { try await node.setClipThumbnail(id: id, jpeg: jpeg) }
+    }
+
+    public func clipThumbnail(id: String) async -> Data? {
+        (try? await node.clipThumbnail(id: id)) ?? nil
+    }
+
+    public func downloadClip(id: String) async throws {
+        try await ffi { try await node.downloadClip(id: id) }
+        emit(.historyChanged)
+    }
+
     public func setPersonName(_ name: String) async throws {
         try await ffi { try await node.setPersonName(name: name) }
         emit(.membersChanged)

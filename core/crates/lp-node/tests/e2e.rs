@@ -498,7 +498,7 @@ async fn non_members_are_refused() {
     d.node.shutdown().await;
 }
 
-// TC27: clipboard history never crosses the wire, while favorites do (checked on every
+// TC27: with clipboard sharing off, history never crosses the wire, while favorites do (every
 // plaintext frame both nodes send and receive, joins included).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn history_never_crosses_the_wire() {
@@ -512,6 +512,12 @@ async fn history_never_crosses_the_wire() {
     let a = Dev::start_with("Mac", &root.path().join("a"), Profile::Desktop, ta).await;
     let b = Dev::start_with("iPhone", &root.path().join("b"), Profile::Phone, tb).await;
     let secret = "HISTORY-ONLY-7f3a9c";
+    // TC27 with clipboard sharing off (teammates never get clips at all; see clipboard.rs).
+    for d in [&a, &b] {
+        let mut st = d.node.store().settings().unwrap();
+        st.clipboard_sync = false;
+        d.node.store().update_settings(&st).unwrap();
+    }
     a.node
         .store()
         .record_clip(NewClip::text(&format!("copied {secret} once")))

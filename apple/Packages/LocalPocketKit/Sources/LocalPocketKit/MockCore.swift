@@ -7,7 +7,7 @@ import Foundation
 /// network is not allowed on either side, in which case they queue and flush on reconnect.
 public final class MockCore: LocalPocketCore, @unchecked Sendable {
     public let deviceId: String
-    public let deviceName: String
+    public private(set) var deviceName: String
     public let deviceKind: DeviceKind
     public var syncDelay: Duration = .milliseconds(900)
 
@@ -459,6 +459,37 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
 
     public func newDeviceCode() async throws -> String { Self.demoDeviceCode }
 
+    public func leaveGroup() async throws {
+        hasGroup = false
+        emit(.membersChanged)
+    }
+
+    public func removePerson(personId: String) async throws { emit(.membersChanged) }
+
+    public func newInvite(myDevice: Bool) async throws -> Invite {
+        Invite(code: Self.demoDeviceCode, myDevice: myDevice, expiresAt: Date().addingTimeInterval(600), port: 47_600)
+    }
+
+    public func joinWithInvite(endpoint: PeerEndpoint, code: String, name: String?) async throws {
+        try await Task.sleep(for: .milliseconds(400))
+        guard code.uppercased().filter({ $0.isLetter || $0.isNumber }) == Self.demoDeviceCode.filter({ $0 != "-" }) else {
+            throw CoreError.wrongDeviceCode
+        }
+        hasGroup = true
+        removed = false
+        if let p = peer {
+            let theirs = p.lock.withLock { p.favs }
+            lock.withLock { for (k, v) in theirs where favs[k] == nil { var c = v; c.s.delivery = .synced; favs[k] = c } }
+        }
+        emit(.membersChanged)
+        emit(.libraryChanged)
+    }
+
+    public func downloadClip(id: String) async throws { emit(.historyChanged) }
+    private var clipThumbs: [String: Data] = [:]
+    public func setClipThumbnail(id: String, jpeg: Data) async throws { clipThumbs[id] = jpeg }
+    public func clipThumbnail(id: String) async -> Data? { clipThumbs[id] }
+
     public func setPersonName(_ name: String) async throws {
         personName = name
         emit(.membersChanged)
@@ -509,7 +540,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     }
 
     public func revealPassword() async throws -> String? { password }
-    public func renameThisDevice(_ name: String) async throws { emit(.membersChanged) }
+    public func renameThisDevice(_ name: String) async throws { deviceName = name; emit(.membersChanged) }
 
     public func syncStatus() async -> SyncStatus {
         let pendingCount = lock.withLock { pending.count }

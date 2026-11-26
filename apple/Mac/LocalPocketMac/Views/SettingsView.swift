@@ -57,8 +57,17 @@ struct SettingsView: View {
         Section {
             Toggle(isOn: Binding(get: { m.settings.historyEnabled }, set: { v in Task { await m.update { $0.historyEnabled = v } } })) {
                 Text("Record clipboard History")
-                Text("Only on this Mac. History never syncs.")
+                Text("History is never shared with others in your group.")
             }
+            Toggle(isOn: Binding(get: { m.settings.clipboardSync }, set: { v in Task { await m.update { $0.clipboardSync = v } } })) {
+                Text("Share the clipboard with my devices")
+                Text("What you copy shows up in History on your other devices. Images and files download only when you click Download there.")
+            }
+            .disabled(!m.settings.historyEnabled)
+            Picker("Keep downloaded clipboard files for", selection: Binding(get: { m.settings.clipFileMinutes }, set: { v in Task { await m.update { $0.clipFileMinutes = v } } })) {
+                ForEach([10, 30, 60], id: \.self) { n in Text("\(n) minutes").tag(n) }
+            }
+            .disabled(!m.settings.clipboardSync || !m.settings.historyEnabled)
             Picker("Keep History for", selection: Binding(get: { m.settings.historyRetentionDays }, set: { v in Task { await m.update { $0.historyRetentionDays = v } } })) {
                 ForEach(SettingsModel.retentionChoices, id: \.self) { d in Text(SettingsModel.retentionLabel(d)).tag(d) }
             }

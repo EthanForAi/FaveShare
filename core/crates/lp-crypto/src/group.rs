@@ -262,6 +262,14 @@ impl GroupManager {
         self.store.set(GROUP_PASSWORD_SECRET, password.as_bytes())
     }
 
+    /// Store the configuration of a group joined with an invite (no password is known here,
+    /// so "Show password" is not possible on this device).
+    pub fn store_config_only(&self, config: &GroupConfig) -> Result<()> {
+        let _g = self.guard()?;
+        self.save_config(config)?;
+        self.store.delete(GROUP_PASSWORD_SECRET)
+    }
+
     /// Forget the group (leave, or after being removed).
     pub fn clear_group(&self) -> Result<()> {
         let _g = self.guard()?;

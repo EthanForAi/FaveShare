@@ -135,6 +135,7 @@ struct HistoryScreen: View {
 }
 
 struct HistoryRow: View {
+    @Environment(AppEnvironment.self) private var env
     let clip: HistoryClip
     let fresh: Bool
     let burst: Bool
@@ -157,7 +158,18 @@ struct HistoryRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 6)
-            StarButton(on: clip.favorited, dimmed: clip.sourceMissing, burst: burst, action: star)
+            if let r = clip.receivedFile, !r.downloaded {
+                if r.requested {
+                    ProgressView().controlSize(.small).accessibilityLabel(Text("Downloading"))
+                } else {
+                    Button { Task { await env.history.download(clip) } } label: { Label("Download", systemImage: "arrow.down.circle") }
+                        .buttonStyle(.ghostPill)
+                        .help(Text("Copied on \(clip.fromDevice ?? ""). Downloads to this Mac and is deleted later."))
+                        .accessibilityIdentifier("history.download")
+                }
+            } else {
+                StarButton(on: clip.favorited, dimmed: clip.sourceMissing, burst: burst, action: star)
+            }
         }
         .padding(.vertical, 4)
         .background {

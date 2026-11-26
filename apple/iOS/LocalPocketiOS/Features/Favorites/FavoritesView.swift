@@ -14,6 +14,9 @@ struct FavoritesView: View {
 
     /// Team collection waiting for "Make Only me" confirmation.
     @State private var unsharing: CollectionInfo?
+    /// "New collection" name prompt.
+    @State private var naming = false
+    @State private var newName = ""
     /// Which collection chip is selected.
     enum Scope: Hashable {
         case all, unsorted, collection(String)
@@ -68,6 +71,7 @@ struct FavoritesView: View {
             .scrollContentBackground(.hidden)
             .background(LP.bg)
             .navigationTitle("Favorites")
+            .keyboardDismissal()
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.syncNow() }
             .navigationDestination(for: String.self) { FavoriteDetailView(id: $0) }
@@ -80,6 +84,20 @@ struct FavoritesView: View {
             .sheet(isPresented: $model.showAddSheet) { AddSheet(defaultCollection: scope.collectionId) }
             .sheet(item: $pendingDelete) { f in
                 DeleteConfirmSheet(title: f.title) { Task { await model.delete(id: f.id, title: f.title) } }
+            }
+            .alert("New collection", isPresented: $naming) {
+                TextField("Name", text: $newName)
+                    .accessibilityIdentifier("collection.newName")
+                Button("Cancel", role: .cancel) { newName = "" }
+                Button("Create") {
+                    let name = newName
+                    newName = ""
+                    Task {
+                        if let id = await model.createCollection(named: name) { select(.collection(id)) }
+                    }
+                }
+            } message: {
+                Text("It starts as Only me. Press and hold it to share it with your team.")
             }
             .confirmationDialog(Text("Stop sharing “\(unsharing?.name ?? "")” with your team?"),
                                 isPresented: Binding(get: { unsharing != nil }, set: { if !$0 { unsharing = nil } }),
@@ -103,6 +121,7 @@ struct FavoritesView: View {
     }
 
     private var chips: some View {
+        ScrollViewReader { proxy in
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 Chip(title: String(localized: "All"), count: model.counts?.all, selected: scope == .all) { select(.all) }
@@ -110,6 +129,7 @@ struct FavoritesView: View {
                 ForEach(model.collections) { c in
                     Chip(title: c.name, color: LP.collectionColor(c.colorIndex), count: model.counts?.byCollection[c.id] ?? c.count,
                          team: c.team, selected: scope == .collection(c.id)) { select(.collection(c.id)) }
+                        .id(c.id)
                         .contextMenu {
                             if model.groupState?.hasGroup == true {
                                 if c.team {
@@ -127,9 +147,24 @@ struct FavoritesView: View {
                     Chip(title: String(localized: "Unsorted"), color: LP.muted, count: model.counts?.unsorted, selected: scope == .unsorted) { select(.unsorted) }
                         .accessibilityIdentifier("chip.unsorted")
                 }
+                Button { naming = true } label: {
+                    Label("New collection", systemImage: "plus")
+                        .labelStyle(.iconOnly)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(LP.primary)
+                        .frame(width: 40, height: 36)
+                        .background(Capsule().strokeBorder(LP.primary.opacity(0.35), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
+                }
+                .buttonStyle(PressScaleStyle(scale: 0.94))
+                .accessibilityIdentifier("chip.newCollection")
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 2)
+        }
+        .onChange(of: scope) {
+            // Keep the selected chip in view (a new collection is added at the end).
+            if let id = scope.collectionId { withAnimation(LP.spring) { proxy.scrollTo(id, anchor: .center) } }
+        }
         }
     }
 

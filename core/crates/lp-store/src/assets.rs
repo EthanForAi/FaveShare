@@ -626,6 +626,10 @@ impl Store {
         if self.paths.partial(hash).exists() {
             return Ok(true);
         }
+        // A file received from another of our devices, until its clip expires.
+        if self.history().received_needs(hash)? {
+            return Ok(true);
+        }
         conn.prepare_cached(
             "SELECT EXISTS(SELECT 1 FROM favorite WHERE purged = 0 AND asset_hash = ?1)
                  OR EXISTS(SELECT 1 FROM favorite WHERE purged = 0 AND thumb_hash = ?1)
@@ -828,15 +832,29 @@ impl AssetStore for Store {
         if let Some(size) = file_len(&self.paths.asset(hash)) {
             return Ok(AssetPresence::Full { size });
         }
-        Ok(match file_len(&self.paths.partial(hash)) {
-            Some(have) => AssetPresence::Partial { have },
-            None => AssetPresence::Missing,
-        })
+        if let Some(have) = file_len(&self.paths.partial(hash)) {
+            return Ok(AssetPresence::Partial { have });
+        }
+        // A file copied here, offered to our other devices: served from where it is.
+        if let Some(size) = self
+            .history()
+            .local_file_for(hash)?
+            .and_then(|p| file_len(&p))
+        {
+            return Ok(AssetPresence::Full { size });
+        }
+        Ok(AssetPresence::Missing)
     }
 
     fn read_chunk(&self, hash: &AssetHash, offset: u64, len: usize) -> Result<Vec<u8>> {
-        let mut f = File::open(self.paths.asset(hash))
-            .map_err(|_| CoreError::NotFound(format!("asset {hash}")))?;
+        let path = if self.paths.asset(hash).is_file() {
+            self.paths.asset(hash)
+        } else {
+            self.history()
+                .local_file_for(hash)?
+                .ok_or_else(|| CoreError::NotFound(format!("asset {hash}")))?
+        };
+        let mut f = File::open(path).map_err(|_| CoreError::NotFound(format!("asset {hash}")))?;
         let total = f.metadata().map_err(io_err)?.len();
         if offset > total {
             return Err(CoreError::Invalid("offset past end of file".into()));
@@ -919,6 +937,8 @@ impl AssetStore for Store {
             )
             .db()?;
         }
+        // A tapped clipboard file arrived: its 30 minutes start now.
+        self.history().mark_downloaded(hash, lp_model::wall_ms())?;
         self.emit(CoreEvent::LibraryChanged);
         Ok(true)
     }
@@ -979,6 +999,11 @@ impl AssetStore for Store {
                 .or_insert((size as u64, false));
             e.0 = e.0.max(size as u64);
             e.1 |= want != 0;
+        }
+        // Clipboard files the user tapped on this device.
+        for (hash, size) in self.history().wanted_files()? {
+            let e = by_hash.entry(hash).or_insert((size, true));
+            e.1 = true;
         }
         let mut out: Vec<WantedAsset> = by_hash
             .into_iter()

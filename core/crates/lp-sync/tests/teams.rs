@@ -195,3 +195,38 @@ async fn devices_without_team_support_are_refused_once_the_log_uses_teams() {
     assert!(matches!(ra, Err(CoreError::VersionMismatch { .. })));
     assert!(b.store.favorites().is_empty());
 }
+
+/// A clipboard store that says one file is a clipboard file and offers nothing.
+struct OneClipFile(lp_model::AssetHash);
+
+impl lp_model::ClipSource for OneClipFile {
+    fn clip_offers(&self) -> lp_model::Result<Vec<lp_model::ClipOffer>> {
+        Ok(Vec::new())
+    }
+    fn receive_clips(
+        &self,
+        _from: &DeviceId,
+        _offers: &[lp_model::ClipOffer],
+    ) -> lp_model::Result<usize> {
+        Ok(0)
+    }
+    fn is_clip_file(&self, hash: &lp_model::AssetHash) -> lp_model::Result<bool> {
+        Ok(*hash == self.0)
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn clipboard_files_are_served_to_my_own_devices_only() {
+    let (mut a1, a2, b, _c) = team();
+    let file = a1.assets.add_file(bytes(7, 120_000), "copied.mov");
+    a1.clips = Some(std::sync::Arc::new(OneClipFile(file.hash)));
+    // Ben knows the hash somehow and asks for it: refused.
+    b.assets.want(file.hash, file.size);
+    let (_, ob) = sync(&a1, &b).await;
+    assert!(b.assets.bytes(&file.hash).is_none());
+    assert!(ob.assets_unavailable.contains(&file.hash));
+    // My other device gets it.
+    a2.assets.want(file.hash, file.size);
+    sync(&a1, &a2).await;
+    assert!(a2.assets.bytes(&file.hash).is_some());
+}

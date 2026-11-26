@@ -848,6 +848,74 @@ impl Store {
         })
     }
 
+    /// After this device moved to a **different** group: everything it holds becomes private
+    /// to `me` (its person in the new group), so nothing shared with the old group reaches the
+    /// new one, and its own favorites keep reaching its own devices. Withdrawn copies of other
+    /// people's records from the old group are dropped. Returns how many records changed.
+    pub fn reset_sharing(&self, me: DeviceId) -> Result<usize> {
+        let people = self.people()?;
+        let mine = Visibility::Private(me);
+        self.write(|ctx| {
+            let mut n = 0;
+            // Withdrawn copies belong to the old group only.
+            n += ctx
+                .tx
+                .execute("DELETE FROM fav_short WHERE rid IN (SELECT rid FROM favorite WHERE hidden = 1)", [])
+                .db()?;
+            ctx.tx
+                .execute("DELETE FROM favorite_fts WHERE rowid IN (SELECT rid FROM favorite WHERE hidden = 1)", [])
+                .db()?;
+            n += ctx.tx.execute("DELETE FROM favorite WHERE hidden = 1", []).db()?;
+            n += ctx.tx.execute("DELETE FROM collection WHERE hidden = 1", []).db()?;
+
+            let favs: Vec<Vec<u8>> = {
+                let mut st = ctx
+                    .tx
+                    .prepare("SELECT rec FROM favorite WHERE purged = 0")
+                    .db()?;
+                let r = st
+                    .query_map([], |r| r.get(0))
+                    .db()?
+                    .collect::<rusqlite::Result<_>>()
+                    .db()?;
+                r
+            };
+            for blob in favs {
+                let rec: FavoriteRecord = lp_model::bytes::from_cbor(&blob)?;
+                if people.favorite_visibility(&rec) == mine {
+                    continue;
+                }
+                if Self::edit_in(ctx, &rec.id, |r, dot, hlc| {
+                    r.visibility = Some(Field::new(mine, dot, hlc));
+                    Ok(true)
+                })? {
+                    n += 1;
+                }
+            }
+            let colls: Vec<Vec<u8>> = {
+                let mut st = ctx.tx.prepare("SELECT rec FROM collection").db()?;
+                let r = st
+                    .query_map([], |r| r.get(0))
+                    .db()?
+                    .collect::<rusqlite::Result<_>>()
+                    .db()?;
+                r
+            };
+            for blob in colls {
+                let mut rec: CollectionRecord = lp_model::bytes::from_cbor(&blob)?;
+                if people.collection_visibility(&rec) == mine {
+                    continue;
+                }
+                let hlc = ctx.tick();
+                let (dot, hlc) = rec.begin_edit(ctx.device, hlc);
+                rec.visibility = Some(Field::new(mine, dot, hlc));
+                ctx.store_collection(&rec, hlc)?;
+                n += 1;
+            }
+            Ok(n)
+        })
+    }
+
     fn set_collection_parent_only(&self, id: &RecordId, parent: Option<RecordId>) -> Result<()> {
         self.edit_collection(id, |ctx, rec, dot, hlc| {
             if rec.parent.value == parent {

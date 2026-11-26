@@ -23,6 +23,10 @@ pub struct Settings {
     pub phone_auto_download_mb: i64,
     pub check_clipboard_on_open: bool,
     pub sync_paused: bool,
+    /// Share copied text, images and files with this person's other devices.
+    pub clipboard_sync: bool,
+    /// Minutes a received clipboard file stays (and a copied file can be tapped).
+    pub clip_file_minutes: u32,
 }
 
 impl Default for Settings {
@@ -36,6 +40,8 @@ impl Default for Settings {
             phone_auto_download_mb: (lp_model::PHONE_AUTO_DOWNLOAD_BYTES / (1024 * 1024)) as i64,
             check_clipboard_on_open: true,
             sync_paused: false,
+            clipboard_sync: true,
+            clip_file_minutes: (lp_model::clips::CLIP_FILE_TTL_MS / 60_000) as u32,
         }
     }
 }
@@ -143,12 +149,18 @@ impl Store {
                 .unwrap_or(d.phone_auto_download_mb),
             check_clipboard_on_open: b("check_clipboard_on_open", d.check_clipboard_on_open),
             sync_paused: b("sync_paused", d.sync_paused),
+            clipboard_sync: b("clips.sync", d.clipboard_sync),
+            clip_file_minutes: all
+                .get("clips.file_minutes")
+                .and_then(Value::as_u64)
+                .map(|v| v.clamp(1, 24 * 60) as u32)
+                .unwrap_or(d.clip_file_minutes),
         })
     }
 
     /// Save typed settings.
     pub fn update_settings(&self, s: &Settings) -> Result<()> {
-        let pairs: [(&str, Value); 8] = [
+        let pairs: [(&str, Value); 10] = [
             ("history.enabled", Value::from(s.history_enabled)),
             (
                 "history.retention_days",
@@ -172,6 +184,11 @@ impl Store {
                 Value::from(s.check_clipboard_on_open),
             ),
             ("sync_paused", Value::from(s.sync_paused)),
+            ("clips.sync", Value::from(s.clipboard_sync)),
+            (
+                "clips.file_minutes",
+                Value::from(s.clip_file_minutes.clamp(1, 24 * 60)),
+            ),
         ];
         let mut conn = lock(&self.db);
         let tx = conn.transaction().db()?;

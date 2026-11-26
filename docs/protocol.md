@@ -129,6 +129,21 @@ compared in constant time). A wrong or expired code is refused with `WrongDevice
 nothing is added. The code travels only inside the PAKE-sealed payload, after the password
 was proven. A then signs `Add{…, person: A's person}`; for a new person `Add{…, person: J}`.
 
+#### Joining with a one-time code (no password)
+
+A device can also join with only the one-time code another member shows (typed, or scanned
+from the QR code `faveshare://join?h=<host>&p=<port>&c=<code>&k=<mine|family>`). J sends
+`Hello { v, invite: true }`. Both sides then run the same SPAKE2 exchange, but with the
+secret `invite_verifier(code) = SHA-256("lp-invite-v1 " || normalized code)` (normalized =
+upper case, `-` and spaces removed) instead of the password verifier, so J never learns the
+group password. A uses the code it issued itself (same alphabet, 10 minutes, single use,
+withdrawn after 5 wrong tries); without one it refuses with `WrongDeviceCode`. J skips the
+`config.password_verifier == w` check and stores only the group config; A decides the
+person from the code: an **Add my device** code adds J to A's person, an **Invite family**
+code makes J a new person. A failed confirmation counts as a wrong code try and as an attempt
+(§3.4). Joining is always one device at a time: no device is added because another device of
+the same person joined.
+
 `Welcome = { config: GroupConfig, log: [MemberEntry] }` — the full log including the new
 `Add` entry for J, signed by A. J checks that `config` matches the challenge (`group_id`,
 `epoch`, `salt`, `kdf`), that `config.password_verifier == w`, that the log is valid with

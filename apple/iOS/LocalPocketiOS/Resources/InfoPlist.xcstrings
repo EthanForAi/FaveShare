@@ -528,6 +528,137 @@
           }
         }
       }
+    },
+    "NSCameraUsageDescription": {
+      "comment": "Camera permission: scanning the join QR code",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan the QR code another of your devices shows to join your group."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "امسح رمز QR الذي يعرضه أحد أجهزتك للانضمام إلى مجموعتك."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanne den QR-Code, den eines deiner Geräte zeigt, um deiner Gruppe beizutreten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escanea el código QR que muestra uno de tus dispositivos para unirte a tu grupo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scannez le code QR affiché par l'un de vos appareils pour rejoindre votre groupe."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपने समूह से जुड़ने के लिए अपने किसी डिवाइस पर दिखने वाला QR कोड स्कैन करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pindai kode QR yang ditampilkan salah satu perangkat Anda untuk bergabung dengan grup."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scansiona il codice QR mostrato da uno dei tuoi dispositivi per unirti al gruppo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "グループに参加するには、ほかのデバイスに表示されたQRコードを読み取ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그룹에 참여하려면 다른 기기에 표시된 QR 코드를 스캔하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imbas kod QR yang dipaparkan oleh salah satu peranti anda untuk menyertai kumpulan."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan de QR-code die een van je apparaten toont om lid te worden van je groep."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeskanuj kod QR z innego urządzenia, aby dołączyć do grupy."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escaneie o código QR que um dos seus dispositivos mostra para entrar no seu grupo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отсканируйте QR-код с другого вашего устройства, чтобы присоединиться к группе."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "สแกนรหัส QR ที่อุปกรณ์อีกเครื่องแสดงเพื่อเข้าร่วมกลุ่ม"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grubunuza katılmak için cihazlarınızdan birinin gösterdiği QR kodu tarayın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відскануйте QR-код з іншого вашого пристрою, щоб приєднатися до групи."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quét mã QR mà một thiết bị khác của bạn hiển thị để tham gia nhóm."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫描你另一台设备显示的二维码以加入你的群组。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "掃描你另一部裝置顯示的 QR 碼以加入你的群組。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
