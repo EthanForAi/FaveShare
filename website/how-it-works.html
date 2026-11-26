@@ -417,7 +417,7 @@
     </div>
     <div class="callout sp-top-s reveal" style="--c:var(--tang)">
       <svg class="ic" aria-hidden="true"><use href="#i-devices"/></svg>
-      <p><b>Your devices get everything. Your team gets only what you share.</b> All your own devices receive all your favorites. If you invite someone to your team — your partner, say — their devices receive only the collections you share with the team; everything else stays Only me.</p>
+      <p><b>Your devices get everything. Your team gets only what you share.</b> All your own devices receive all your favorites. If you invite someone to your team — your partner, say — their devices receive only the collections you share with the team; everything else stays Only me. Turn Team off and the collection leaves their devices — though copies they already saved elsewhere stay with them.</p>
     </div>
   </div>
     <details class="tech" id="architecture">
@@ -428,18 +428,19 @@
       <div class="reveal">
         <span class="eyebrow">Joining your group</span>
         <h2>One password. Never sent over the network.</h2>
-        <p class="lede">Your first device creates your sync group, and you choose a group password once. To add another device, you type that password on it while it can reach any device already in the group.</p>
+        <p class="lede">Your first device creates your sync group, and you choose a group password once. To add another device, you type that password on it while it can reach any device already in the group, then pick who it belongs to: <b>Another of my devices</b>, with the one-time code from <b>Add my device</b>, or <b>I’m new to this team</b>, with a name.</p>
         <ul class="checks">
           <li><span><b>Nothing to eavesdrop.</b> The password is checked with a password-authenticated key exchange (<span class="tech">SPAKE2</span>, with the password stretched by <span class="tech">Argon2id</span>). Someone recording your Wi-Fi learns neither the password nor anything they could use to guess it offline.</span></li>
           <li><span><b>Guessing is slow.</b> After 5 wrong tries a device stops answering for 5 minutes, then 10, 20 and so on, up to a day. No more than 20 wrong tries an hour are allowed in total.</span></li>
           <li><span><b>Strong by default.</b> FaveShare asks for a password of at least 8 characters, rejects common ones, and shows a strength meter and a suggestion.</span></li>
           <li><span><b>Forgot it?</b> Any device already in the group can set a new password. Existing members stay joined.</span></li>
+          <li><span><b>Your own devices, proven.</b> The <b>Add my device</b> code — 8 characters, valid for 10 minutes, good for one use — is checked inside the password-protected channel. Without it a device can only join as a new teammate, so it never gets your Only me favorites.</span></li>
         </ul>
       </div>
       <ol class="steps reveal">
         <li><div><b>Find a member</b><p>The new device finds your Mac with Bonjour, or you type its address. Both screens show the same short code, so you know you picked the right one.</p></div></li>
         <li><div><b>Prove the password</b><p>Both sides run the key exchange. It only succeeds if they used the same password, and each side confirms the other.</p></div></li>
-        <li><div><b>Exchange device keys</b><p>Inside that confirmed channel, the new device receives the group settings and the member list, and is added to the list with its own public keys.</p></div></li>
+        <li><div><b>Exchange device keys</b><p>Inside that confirmed channel, the new device receives the group settings and the member list, and is added to the list with its own public keys — as one of your devices, or as a new teammate.</p></div></li>
         <li><div><b>From then on, keys, not passwords</b><p>Every later connection is authenticated by device keys. The password isn't used again for syncing.</p></div></li>
       </ol>
     </div>
@@ -464,8 +465,9 @@
       <div class="reveal">
         <span class="eyebrow">Who's in the group</span>
         <h2>A signed member list, and removal that sticks.</h2>
-        <p class="lede">Membership is a list that every member signs and shares. A device admitted by any member is trusted by all — and a device removed by any member is removed everywhere.</p>
+        <p class="lede">Membership is a list that every member signs and shares. Everyone in it is trusted equally; there are no roles. A device admitted by any member is trusted by all — and a device removed by any member is removed everywhere.</p>
         <ul class="checks">
+          <li><span><b>Nobody adds devices for someone else.</b> A member can add their own devices or a new teammate — never a device for another person, so nobody can get someone else’s Only me favorites.</span></li>
           <li><span><b>Group-wide removal.</b> Remove a device on any member. Online members apply it at once; offline ones as soon as they reconnect to anyone in the group.</span></li>
           <li><span><b>Change the password next.</b> After a removal, FaveShare asks you to change the group password, because whoever had that device may know it. The removed device can't rejoin with the new one.</span></li>
           <li><span><b>Removed devices can't come back in.</b> Changes a removed device sends after the group knows about the removal are rejected, even if it tries to back-date them.</span></li>
