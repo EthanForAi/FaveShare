@@ -191,14 +191,14 @@
     snips.forEach(function (b, i) {
       b.addEventListener('click', function () {
         var f = fields[i]; if (!f || f.textContent) return;
-        f.textContent = b.dataset.snip; f.classList.add('done'); b.classList.add('used');
+        f.textContent = b.dataset.snip; f.classList.add('done'); f.classList.toggle('img', b.hasAttribute('data-img')); b.classList.add('used');
         note.textContent = next() ? card.dataset.msgPaste.replace('{v}', b.dataset.snip) : card.dataset.msgDone;
         mark();
       });
     });
     var reset = card.querySelector('.ff-reset');
     if (reset) reset.addEventListener('click', function () {
-      fields.forEach(function (f) { f.textContent = ''; f.classList.remove('done'); });
+      fields.forEach(function (f) { f.textContent = ''; f.classList.remove('done', 'img'); });
       snips.forEach(function (b) { b.classList.remove('used'); });
       note.textContent = card.dataset.msgStart; mark();
     });
@@ -244,18 +244,18 @@
       mSharedBig: function (app) { return 'The 486 MB video downloaded from the Mac over Wi-Fi first, then went to ' + app + ' — the original, not a thumbnail.'; },
       mNeedMac: 'This video is still on the Mac. Back on Wi-Fi, it downloads in a moment — or mark it Keep offline beforehand.',
       downloaded: 'On iPhone',
-      video: function (n) { return { t: 'Product demo ' + n + '.mp4', s: 'Video · 2:14 · 486 MB' }; },
+      video: function (n) { return { t: 'Family trip ' + n + '.mp4', s: 'Video · 4:12 · 486 MB' }; },
       copies: [
-        ['text', 'Reply: shipping times', 'Orders ship within 2 business days…'],
-        ['link', 'Pricing page', 'https://northwind.example/pricing'],
-        ['code', 'Deploy command', 'git pull && npm ci && npm run build'],
-        ['image', 'Winter promo banner.png', 'Image · 2400×1200 · 3.1 MB'],
-        ['text', '课程介绍（家长版）', '我们的课程每周两次，每次 90 分钟…']
+        ['text', 'Wei · Known Traveler no.', '•••• 9917'],
+        ['image', 'Insurance card (front).jpg', 'Image · 0.6 MB'],
+        ['link', 'Soccer club sign-up', 'https://club.example/register'],
+        ['text', 'Pediatrician: Dr. Patel', '555-0142 · Elm St Clinic'],
+        ['text', '王小雨 身份证号', '3101 •••• •••• 0618']
       ],
       notes: [
-        ['text', 'Studio is open Saturday', 'Studio is open Saturday 10–4'],
-        ['link', 'Supplier catalog', 'https://supplier.example/catalog'],
-        ['image', 'Whiteboard photo.heic', 'Image · 2.4 MB']
+        ['image', 'Immunization record.jpg', 'Image · 1.2 MB'],
+        ['text', 'Lily · allergies', 'Peanuts · carries an EpiPen'],
+        ['image', 'Car insurance card.jpg', 'Image · 0.5 MB']
       ]
     },
     hans: {
@@ -276,18 +276,18 @@
       mSharedBig: function (app) { return '这个 486 MB 的视频先通过 Wi-Fi 从 Mac 下载，再交给' + sp(app) + '——是原文件，不是缩略图。'; },
       mNeedMac: '这个视频还在 Mac 上。回到 Wi-Fi 后马上就能下载——也可以提前打开“离线保留”。',
       downloaded: '已在 iPhone',
-      video: function (n) { return { t: '产品演示 ' + n + '.mp4', s: '视频 · 2:14 · 486 MB' }; },
+      video: function (n) { return { t: '暑假旅行 ' + n + '.mp4', s: '视频 · 4:12 · 486 MB' }; },
       copies: [
-        ['text', '回复：发货时间', '订单在 2 个工作日内发货…'],
-        ['link', '价格页面', 'https://northwind.example/pricing'],
-        ['code', '部署命令', 'git pull && npm ci && npm run build'],
-        ['image', '冬季促销横幅.png', '图片 · 2400×1200 · 3.1 MB'],
-        ['text', '课程介绍（家长版）', '我们的课程每周两次，每次 90 分钟…']
+        ['text', '王伟 · 护照号', '•••• 7730 · 2031 年到期'],
+        ['image', '小雨 · 医保卡.jpg', '图片 · 0.6 MB'],
+        ['link', '疫苗预约小程序', 'https://vaccine.example/book'],
+        ['text', '家庭住址', '港口路 88 号 12 室'],
+        ['text', 'Lily · passport no.', '•••• 4821 · Aug 2030']
       ],
       notes: [
-        ['text', '周六工作室开放', '周六 10 点到 4 点开放'],
-        ['link', '供应商目录', 'https://supplier.example/catalog'],
-        ['image', '白板照片.heic', '图片 · 2.4 MB']
+        ['image', '疫苗接种记录.jpg', '图片 · 1.2 MB'],
+        ['text', '小雨 · 过敏史', '无'],
+        ['image', '行驶证.jpg', '图片 · 0.5 MB']
       ]
     },
     hant: {
@@ -308,18 +308,18 @@
       mSharedBig: function (app) { return '這部 486 MB 的影片先透過 Wi-Fi 從 Mac 下載，再交給' + sp(app) + '——是原始檔案，不是縮圖。'; },
       mNeedMac: '這部影片還在 Mac 上。回到 Wi-Fi 後馬上就能下載——也可以事先開啟「離線保留」。',
       downloaded: '已在 iPhone',
-      video: function (n) { return { t: '產品示範 ' + n + '.mp4', s: '影片 · 2:14 · 486 MB' }; },
+      video: function (n) { return { t: '暑假旅行 ' + n + '.mp4', s: '影片 · 4:12 · 486 MB' }; },
       copies: [
-        ['text', '回覆：出貨時間', '訂單在 2 個工作天內出貨…'],
-        ['link', '價格頁面', 'https://northwind.example/pricing'],
-        ['code', '部署指令', 'git pull && npm ci && npm run build'],
-        ['image', '冬季促銷橫幅.png', '圖片 · 2400×1200 · 3.1 MB'],
-        ['text', '課程介紹（家長版）', '我們的課程每週兩次，每次 90 分鐘…']
+        ['text', '王偉 · 護照號碼', '•••• 7730 · 2031 年到期'],
+        ['image', '小雨 · 健保卡.jpg', '圖片 · 0.6 MB'],
+        ['link', '疫苗預約小程式', 'https://vaccine.example/book'],
+        ['text', '住家地址', '港口路 88 號 12 室'],
+        ['text', 'Lily · passport no.', '•••• 4821 · Aug 2030']
       ],
       notes: [
-        ['text', '週六工作室開放', '週六 10 點到 4 點開放'],
-        ['link', '供應商目錄', 'https://supplier.example/catalog'],
-        ['image', '白板照片.heic', '圖片 · 2.4 MB']
+        ['image', '疫苗接種紀錄.jpg', '圖片 · 1.2 MB'],
+        ['text', '小雨 · 過敏史', '無'],
+        ['image', '行照.jpg', '圖片 · 0.5 MB']
       ]
     }
   }[L];
