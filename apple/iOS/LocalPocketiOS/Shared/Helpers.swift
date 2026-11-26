@@ -180,6 +180,13 @@ enum PasteboardFile {
             if kind == .image, type != .png, type != .jpeg, let img = UIImage(data: data), let jpeg = img.jpegData(compressionQuality: 0.92) {
                 item[UTType.jpeg.identifier] = jpeg   // HEIC and others: add a form every app reads
             }
+            if kind == .video, type == .mpeg4Movie || type == .quickTimeMovie {
+                // Offer both forms. Photos copies iPhone videos as QuickTime; WeCom takes only that and
+                // pastes anything else as a file path, while others look for MP4. Both are the same
+                // ISO media container, so the bytes read fine either way.
+                item[UTType.quickTimeMovie.identifier] = data
+                item[UTType.mpeg4Movie.identifier] = data
+            }
             pb.setItems([item], options: [:])
             return true
         }
