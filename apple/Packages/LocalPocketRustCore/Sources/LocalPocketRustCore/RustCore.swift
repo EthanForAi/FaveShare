@@ -25,12 +25,17 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         public var thumbnails: Bool
         /// Tests only: insecure fast password hashing, short back-offs, loopback listener.
         public var testMode: Bool
+        /// The model nearby devices see before joining ("iPhone 17") instead of the generic
+        /// "iPhone". Never the user's device name.
+        public var modelName: String?
 
-        public init(networkAllowed: Bool? = nil, listenPort: UInt16? = nil, thumbnails: Bool = true, testMode: Bool = false) {
+        public init(networkAllowed: Bool? = nil, listenPort: UInt16? = nil, thumbnails: Bool = true, testMode: Bool = false,
+                    modelName: String? = nil) {
             self.networkAllowed = networkAllowed
             self.listenPort = listenPort
             self.thumbnails = thumbnails
             self.testMode = testMode
+            self.modelName = modelName
         }
     }
 
@@ -86,6 +91,7 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         } catch let e as FfiError {
             throw CoreError(e)
         }
+        if let model = options.modelName { node.setModelName(model: model) }
         let core = RustCore(node: node, hub: hub, kind: kind, dataDirectory: dataDirectory, thumbnails: options.thumbnails)
         core.named.clean(olderThan: 0)
         core.thumbnails?.scheduleBackfill()

@@ -33,7 +33,7 @@ struct ScanStep: View {
                         Button("Settings") { openAppSettings() }.buttonStyle(PillButtonStyle())
                     }
                 case .unsupported:
-                    NoteBanner(icon: "camera.fill", text: Text("The camera isn't available. Go back, tap Find my Mac and type the code instead."), tint: LP.tang)
+                    NoteBanner(icon: "camera.fill", text: Text("The camera isn't available. Go back, tap Find my devices and type the code instead."), tint: LP.tang)
                 }
             }
             .task {

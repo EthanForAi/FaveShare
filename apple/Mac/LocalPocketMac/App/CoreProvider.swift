@@ -33,8 +33,9 @@ enum CoreProvider {
             let secrets: any FfiSecretStore = LaunchOptions.isolatedDataDirectory
                 ? FileSecretStore(directory: dir.appendingPathComponent("test-secrets", isDirectory: true))
                 : KeychainSecretStore()
+            // Nearby devices see the model ("MacBook Pro") before this Mac joins, not just "Mac".
             return try RustCore.make(dataDirectory: dir, deviceName: LaunchOptions.deviceName, kind: .mac,
-                                     profile: .desktop, secrets: secrets)
+                                     profile: .desktop, secrets: secrets, options: .init(modelName: MacModel.marketingName))
         } catch {
             let alert = NSAlert()
             alert.alertStyle = .critical

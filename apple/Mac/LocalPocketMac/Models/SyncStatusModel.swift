@@ -65,11 +65,16 @@ final class SyncStatusModel {
         }
         let others = otherDevices
         guard let first = others.first else { return (String(localized: "No other devices yet"), .quiet) }
-        let name = others.count == 1 ? first.name : String(localized: "\(others.count) devices")
+        // Count only the devices that are actually here: "2 devices nearby" while one of them
+        // showed "Away" in the list was wrong.
+        let online = others.filter(\.online)
         if peerReachable {
+            let here = online.isEmpty ? others : online
+            let name = here.count == 1 ? here[0].name : String(localized: "\(here.count) devices")
             if status.phase == .syncing { return (String(localized: "Syncing with \(name)"), .busy) }
             return (String(localized: "\(name) nearby"), .good)
         }
+        let name = others.count == 1 ? first.name : String(localized: "\(others.count) devices")
         return (String(localized: "\(name) away"), .warn)
     }
 

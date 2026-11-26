@@ -26,10 +26,12 @@ enum CoreProvider {
             // UI tests of the real core: an empty library and in-memory secrets for this launch only.
             try? FileManager.default.removeItem(at: location.url)
             return try RustCore.make(dataDirectory: location.url, deviceName: deviceName, kind: .iphone, profile: .phone,
-                                     secrets: InMemorySecretStore())
+                                     secrets: InMemorySecretStore(), options: .init(modelName: DeviceModel.marketingName))
         }
         #endif
-        return try RustCore.make(dataDirectory: location.url, deviceName: deviceName, kind: .iphone, profile: .phone)
+        // Nearby devices see the model ("iPhone 17") before this iPhone joins, not just "iPhone".
+        return try RustCore.make(dataDirectory: location.url, deviceName: deviceName, kind: .iphone, profile: .phone,
+                                 options: .init(modelName: DeviceModel.marketingName))
     }
 
     /// `<App Group>/LocalPocket`. Without a provisioned App Group (an unsigned build where the

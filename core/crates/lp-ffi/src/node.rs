@@ -201,6 +201,12 @@ impl LocalPocketNode {
         self.node.short_code()
     }
 
+    /// The device model nearby devices see before joining ("iPhone 17", TXT `n`) instead of the
+    /// generic "iPhone". Never pass the user's device name.
+    pub fn set_model_name(&self, model: Option<String>) {
+        self.node.set_model_name(model);
+    }
+
     pub fn data_dir(&self) -> String {
         path_str(&self.data_dir)
     }
