@@ -13,9 +13,6 @@
 <link rel="alternate" hreflang="en" href="../privacy.html">
 <link rel="alternate" hreflang="zh-Hans" href="../zh-hans/privacy.html">
 <link rel="alternate" hreflang="zh-Hant" href="privacy.html">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="../assets/styles.css">
 <style>
   .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 8px 0 8px; }
@@ -66,7 +63,7 @@
     <p class="lede">FaveShare 沒有帳號、沒有資料分析，也沒有伺服器。你複製和儲存的內容都留在你的裝置上。</p>
     <div class="callout draft" style="--c:var(--tang)">
       <svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>
-      <p><b>草稿——最後更新於 2026 年 11 月 26 日。</b>本政策適用於 Mac 和 iPhone 版 FaveShare 1.0。本政策待法律審核，正式發布前可能會有修改。</p>
+      <p><b>草稿——最後更新於 2026 年 11 月 27 日。</b>本政策適用於 Mac 和 iPhone 版 FaveShare 1.0。本政策待法律審核，正式發布前可能會有修改。</p>
     </div>
   </div>
 </section>
@@ -78,15 +75,18 @@
       <div class="summary">
         <div class="card"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-cloudoff"/></svg></div><h3>沒有伺服器</h3><p>我們沒有為 FaveShare 執行任何伺服器。你複製或儲存的內容都不會發送給我們。</p></div>
         <div class="card"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></div><h3>沒有追蹤</h3><p>沒有帳號、沒有資料分析、沒有廣告，也不會自動發送崩潰報告。</p></div>
-        <div class="card"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-devices"/></svg></div><h3>只在你的裝置之間</h3><p>收藏只在你自己同步群組里的裝置之間直接同步，並經過端對端加密。</p></div>
+        <div class="card"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-devices"/></svg></div><h3>只在你的裝置之間</h3><p>收藏只在你自己的裝置之間直接同步，並經過端對端加密。家人只能看到你與團隊共享的內容。</p></div>
       </div>
 
       <h2>我們是誰</h2>
-      <p>本政策適用於 Mac 版（直接下載版和 Mac App Store 版）和 iPhone 版 FaveShare App（包括 iPhone 分享擴展），以及本網站。發布者資訊將在正式發布時補充在這裡。</p>
+      <p>本政策適用於 iPhone 版（App Store）和 Mac 版（Mac App Store）FaveShare App（包括 iPhone 分享擴展），以及本網站。發布者資訊將在正式發布時補充在這裡。</p>
 
       <h2>我們收集什麼</h2>
       <p>什麼都不收集。FaveShare 不需要帳號，不包含任何資料分析或廣告程式碼，也不會把你的內容、你的使用情況，或關於你和你裝置的任何標識資訊發送給我們或其他任何人。</p>
-      <p>本網站不使用 Cookie，也不做資料分析。網站從 Google Fonts 載入字體，你訪問時，Google Fonts 會像任何網路伺服器一樣收到你的 IP 地址和瀏覽器資訊。網站會在瀏覽器的本地儲存中記住你選擇的淺色或深色主題；這個設定從不離開你的瀏覽器。</p>
+      <p>本網站不使用 Cookie，也不做資料分析，並且不從 Google 或其他任何地方載入字體，而是使用你裝置自帶的系統字體。和任何網站一樣，托管本網站的伺服器在你訪問時會收到你的 IP 地址和瀏覽器資訊。網站會在瀏覽器的本地儲存中記住你選擇的淺色或深色主題；這個設定從不離開你的瀏覽器。</p>
+
+      <h2>付款</h2>
+      <p>FaveShare 首月免費，之後是由 Apple 透過 App Store 銷售的訂閱。付款由 Apple 按照其自己的隱私政策處理，FaveShare 從來看不到你的付款資訊。為了確定能否儲存和同步，App 只會在你的裝置上向 Apple 詢問訂閱是否有效。你可以在 Apple 帳戶設定中管理或取消訂閱。</p>
 
       <h2>你的裝置上儲存了什麼</h2>
       <p>FaveShare 會把以下內容存放在每台裝置上它自己的資料夾里，直到你刪除這些內容或移除 App。</p>
@@ -94,36 +94,40 @@
         <table>
           <thead><tr><th scope="col">資料</th><th scope="col">存放位置</th><th scope="col">會離開裝置嗎？</th></tr></thead>
           <tbody>
-            <tr><td><b>歷史記錄</b>——你在 Mac 上複製的內容，以及你打開 App 或點「貼上」時 iPhone 剪貼簿上的內容</td><td>僅限這台裝置。複製的檔案只儲存引用；沒有檔案的圖片存放在臨時快取中（預設 500 MB，保留 7 天）</td><td class="n">從不</td></tr>
-            <tr><td><b>收藏</b>——你點了星標或儲存的內容，以及標題、收藏夾、標籤、備注和置頂</td><td>你的所有裝置；團隊收藏夾也在團隊成員的裝置上</td><td class="y">只發往你的同步群組</td></tr>
-            <tr><td><b>最近刪除</b>——已刪除的收藏，保留 30 天</td><td>你的所有裝置；團隊收藏夾也在團隊成員的裝置上</td><td class="y">只發往你的同步群組</td></tr>
+            <tr><td><b>歷史記錄</b>——你在 Mac 上複製的內容，以及你打開 App 或點「貼上」時 iPhone 剪貼簿上的內容</td><td>這台裝置。複製的檔案只儲存引用；沒有檔案的圖片存放在臨時快取中（預設 500 MB，保留 7 天）</td><td class="p">只發往你自己的裝置</td></tr>
+            <tr><td><b>來自你其他裝置的複製內容</b>——複製的文字，以及複製的圖片和檔案的名稱、大小和小預覽</td><td>你自己的裝置。圖片或檔案只在你點開時才下載，預設 30 分鐘後從那台裝置上刪除</td><td class="n">從不</td></tr>
+            <tr><td><b>收藏</b>——你點了星標或儲存的內容，以及標題、收藏夾、標籤、備注和置頂</td><td>你的所有裝置；團隊收藏夾也在家人的裝置上</td><td class="y">只發往你的同步群組</td></tr>
+            <tr><td><b>最近刪除</b>——已刪除的收藏，保留 30 天</td><td>你的所有裝置；團隊收藏夾也在家人的裝置上</td><td class="y">只發往你的同步群組</td></tr>
+            <tr><td><b>名稱</b>——你在團隊裡的名字和你的裝置名稱（由於 iOS 不提供裝置名稱，iPhone 會以你的名字加機型命名，例如「小美的 iPhone 15」）</td><td>你的裝置和家人的裝置</td><td class="y">只發往你的同步群組</td></tr>
             <tr><td><b>裝置密鑰和同步群組設定</b></td><td>鑰匙串，僅限這台裝置——不會同步到 iCloud</td><td class="n">從不（含公鑰的成員列表會與你的同步群組共享）</td></tr>
-            <tr><td><b>設定</b>——快速鍵、歷史記錄偏好、語言</td><td>僅限這台裝置</td><td class="n">從不</td></tr>
+            <tr><td><b>設定</b>——快速鍵、歷史記錄和剪貼簿偏好、語言</td><td>僅限這台裝置</td><td class="n">從不</td></tr>
           </tbody>
         </table>
       </div>
       <p>歷史記錄的日常清理絕不會刪除收藏。從某台裝置上移除 FaveShare 會刪除那台裝置上的本地副本；收藏仍保留在你的其他裝置上。</p>
 
       <h2>你的裝置之間會傳輸什麼</h2>
-      <p>如果你設定了同步群組，你的裝置會透過區域網路（Wi-Fi 或乙太網路）直接互相交換收藏、最近刪除、縮圖和簽名的成員列表。這些傳輸：</p>
+      <p>如果你設定了同步群組，你的裝置會透過區域網路（Wi-Fi 或乙太網路）直接互相交換收藏、最近刪除、縮圖、名稱和簽名的成員列表。這些傳輸：</p>
       <ul>
         <li>在裝置之間直接進行，從不經過我們或任何其他人的伺服器；</li>
-        <li>經過端對端加密，只有用你的群組密碼加入的裝置才能參與；</li>
-        <li>從不包含歷史記錄。</li>
+        <li>經過端對端加密，只有用一次性程式碼或群組密碼加入你同步群組的裝置才能參與；</li>
+        <li>從不包含你的歷史記錄列表，只包含你最近複製的內容，詳見下文。</li>
       </ul>
+      <p><b>剪貼簿。</b>如果打開了<b>與我的裝置共享</b>（在設定的「剪貼簿」中），你複製的內容也會發往你自己的其他裝置，絕不會發給家人或團隊成員。文字會立即送達。圖片和檔案起初只傳送名稱、大小和一張小預覽；只有你在另一台裝置上點開時才會傳送檔案本身，而且那份副本會在 30 分鐘後從接收裝置上刪除（可以修改）。原檔案始終不會被改動。關閉這項設定後，你複製的內容都不會離開這台裝置。</p>
       <p>為了互相發現，裝置會用 Bonjour 在區域網路上廣播自己：裝置名稱和類型、一個簡短的配對程式碼，以及每天更換的組標識。同一網路中的其他裝置能看到這些廣播，但絕對看不到你的任何內容。<a href="how-it-works.html#privacy">瞭解同步如何保障安全</a>。</p>
-      <p>你自己的裝置會收到你的全部收藏；團隊成員（比如另一半）的裝置只會收到你與團隊共享的收藏夾；停止共享後，它會從 TA 的裝置上移除，但 TA 已儲存到別處的副本無法收回。如果你把一台裝置移出同步群組，它將不再收到更新，但會保留已有的內容；FaveShare 無法遠程抹除它。</p>
+      <p>你自己的裝置會收到你的全部收藏；家人的裝置只會收到團隊收藏夾，以及你在團隊裡的名字和裝置名稱。新增的收藏夾預設是「僅自己」；停止共享後，它會從 TA 的裝置上移除，但 TA 已儲存到別處的副本無法收回。如果某台裝置停止同步，或你移除了某個人，相應的裝置將不再收到更新，但會保留已有的內容；FaveShare 無法遠程抹除。</p>
 
       <h2>我們請求哪些權限，以及原因</h2>
       <div class="table-wrap">
         <table>
           <thead><tr><th scope="col">權限</th><th scope="col">原因</th></tr></thead>
           <tbody>
-            <tr><td><b>剪貼簿</b>（Mac）</td><td>用於記錄歷史記錄。FaveShare 只在你打開歷史記錄後才讀取剪貼簿，會跳過標記為隱藏或臨時的內容，並允許你排除某些 App 或暫停歷史記錄。</td></tr>
-            <tr><td><b>貼上</b>（iPhone）</td><td>用於在你打開 App 時記錄剪貼簿上的內容。iOS 可能會詢問「允許貼上」；你可以在設定里關閉這項功能。App 內的「貼上」按鈕不會彈出詢問。</td></tr>
-            <tr><td><b>區域網路</b>（Mac 和 iPhone）</td><td>用於發現你同步群組里的其他裝置並與之同步。</td></tr>
-            <tr><td><b>照片</b>（iPhone）</td><td>只用於你選擇儲存的照片和影片，以及在你要求時把圖片存回「照片」。</td></tr>
-            <tr><td><b>檔案和資料夾</b>（Mac 和 iPhone）</td><td>只用於你複製、拖入或選擇的檔案。Mac 直接下載版會保留你複製的檔案的引用，方便你之後點星標。</td></tr>
+            <tr><td><b>區域網路</b>（Mac 和 iPhone）</td><td>用於在這個 Wi-Fi 上找到你的裝置，並直接與它們同步。不會有任何內容發到互聯網。</td></tr>
+            <tr><td><b>相機</b>（iPhone）</td><td>只用於在加入時掃描另一台裝置上顯示的QR 碼。不拍照，也不儲存任何畫面。你也可以改為輸入程式碼。</td></tr>
+            <tr><td><b>照片</b>（iPhone）</td><td>用於選擇要以原始畫質儲存的照片和影片，以及在你要求時把圖片存回「照片」。</td></tr>
+            <tr><td><b>剪貼簿</b>（Mac）</td><td>用於記錄歷史記錄，以及在你打開相應設定後把複製的內容共享給你自己的裝置。FaveShare 只在你打開歷史記錄後才讀取剪貼簿，會跳過標記為隱藏或臨時的內容，並允許你排除某些 App 或暫停歷史記錄。</td></tr>
+            <tr><td><b>貼上</b>（iPhone）</td><td>用於在你打開 App 或點「貼上」時讀取一次最近複製的內容。iOS 可能會詢問是否允許貼上；你可以在設定里關閉打開時的檢查。歷史記錄里的「貼上」按鈕不會彈出詢問。</td></tr>
+            <tr><td><b>檔案和資料夾</b>（Mac 和 iPhone）</td><td>只用於你複製、拖入或選擇的檔案。在 Mac 上，在「訪達」中複製的檔案，歷史記錄里只記下檔案名。</td></tr>
             <tr><td><b>登入時啓動</b>（Mac，可選）</td><td>讓歷史記錄和同步可以在後台執行。</td></tr>
           </tbody>
         </table>
@@ -135,9 +139,12 @@
       <h2>你的選擇</h2>
       <ul>
         <li>隨時暫停或關閉歷史記錄、修改保留時長、排除某些 App，或清空歷史記錄。</li>
+        <li>關閉<b>與我的裝置共享</b>，讓複製的內容只留在各自的裝置上；或修改收到的檔案保留多久。</li>
         <li>刪除收藏（會在「最近刪除」中保留 30 天），或將其永久刪除。</li>
-        <li>暫停同步、把裝置移出同步群組，或修改群組密碼。</li>
+        <li>讓收藏夾保持「僅自己」，或停止與團隊共享。</li>
+        <li>讓某台裝置停止同步、移除某個人，或修改群組密碼。</li>
         <li>完全不設定同步群組也能使用 FaveShare——所有內容都只留在一台裝置上。</li>
+        <li>隨時在 Apple 帳戶設定中取消訂閱。</li>
       </ul>
       <p>因為我們不持有你的任何資料，所以也沒有什麼需要我們代你導出、更正或刪除的：一切都在你的裝置上，由你掌控。</p>
 
@@ -150,7 +157,7 @@
       <h2>聯絡我們</h2>
       <p>隱私問題的聯絡方式將在正式發布時公佈在這裡。</p>
 
-      <p class="meta" style="margin-top:36px">草稿 · 最後更新於 2026 年 11 月 26 日</p>
+      <p class="meta" style="margin-top:36px">草稿 · 最後更新於 2026 年 11 月 27 日</p>
     </div>
   </div>
 </section>

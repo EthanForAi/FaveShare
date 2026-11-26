@@ -13,9 +13,6 @@
 <link rel="alternate" hreflang="en" href="privacy.html">
 <link rel="alternate" hreflang="zh-Hans" href="zh-hans/privacy.html">
 <link rel="alternate" hreflang="zh-Hant" href="zh-hant/privacy.html">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="assets/styles.css">
 <style>
   .summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 8px 0 8px; }
@@ -66,7 +63,7 @@
     <p class="lede">FaveShare has no account, no analytics and no servers. What you copy and save stays on your devices.</p>
     <div class="callout draft" style="--c:var(--tang)">
       <svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>
-      <p><b>Draft — last updated 26 November 2026.</b> This policy describes FaveShare 1.0 for Mac and iPhone. It is pending legal review and may change before launch.</p>
+      <p><b>Draft — last updated 27 November 2026.</b> This policy describes FaveShare 1.0 for Mac and iPhone. It is pending legal review and may change before launch.</p>
     </div>
   </div>
 </section>
@@ -78,15 +75,18 @@
       <div class="summary">
         <div class="card"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-cloudoff"/></svg></div><h3>No servers</h3><p>We don't run a server for FaveShare. Nothing you copy or save is sent to us.</p></div>
         <div class="card"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></div><h3>No tracking</h3><p>No account, no analytics, no advertising, no crash reports sent automatically.</p></div>
-        <div class="card"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-devices"/></svg></div><h3>Your devices only</h3><p>Favorites sync directly between devices in your own sync group, encrypted end to end.</p></div>
+        <div class="card"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-devices"/></svg></div><h3>Your devices only</h3><p>Favorites sync directly between your own devices, encrypted end to end. Family see only what you share with the team.</p></div>
       </div>
 
       <h2>Who we are</h2>
-      <p>This policy covers the FaveShare apps for Mac (direct download and Mac App Store) and iPhone, including the iPhone Share Extension, and this website. The publisher's details will be added here at launch.</p>
+      <p>This policy covers the FaveShare apps for iPhone (App Store) and Mac (Mac App Store), including the iPhone Share Extension, and this website. The publisher's details will be added here at launch.</p>
 
       <h2>What we collect</h2>
       <p>Nothing. FaveShare doesn't require an account, doesn't include analytics or advertising code, and doesn't send your content, your usage or identifiers about you or your devices to us or to anyone else.</p>
-      <p>This website doesn't use cookies or analytics. It loads fonts from Google Fonts, which receives your IP address and browser details when you visit, as any web server does. The website remembers whether you chose the light or dark theme in your browser's local storage; that setting never leaves your browser.</p>
+      <p>This website doesn't use cookies or analytics, and it doesn't load fonts from Google or anyone else: it uses your device's own system fonts. Like any website, the server that hosts it receives your IP address and browser details when you visit. The website remembers whether you chose the light or dark theme in your browser's local storage; that setting never leaves your browser.</p>
+
+      <h2>Payments</h2>
+      <p>FaveShare is free for the first month, then a subscription sold by Apple through the App Store. Apple handles payment under its own privacy policy, and FaveShare never sees your payment details. To know whether to save and sync, the app only asks Apple, on your device, whether your subscription is active. You manage or cancel it in your Apple Account settings.</p>
 
       <h2>What's stored on your devices</h2>
       <p>FaveShare stores the following in its own folder on each device. It stays there until you delete it or remove the app.</p>
@@ -94,36 +94,40 @@
         <table>
           <thead><tr><th scope="col">Data</th><th scope="col">Where</th><th scope="col">Leaves the device?</th></tr></thead>
           <tbody>
-            <tr><td><b>History</b> — what you copy on the Mac, and the iPhone clipboard when you open the app or tap Paste</td><td>That device only. Copied files are kept as references; images without a file in a temporary cache (500 MB, 7 days by default)</td><td class="n">Never</td></tr>
-            <tr><td><b>Favorites</b> — what you star or save, with titles, collections, tags, notes and pins</td><td>All your devices; Team collections also on teammates’ devices</td><td class="y">Only to your group</td></tr>
-            <tr><td><b>Recently deleted</b> — deleted favorites, for 30 days</td><td>All your devices; Team collections also on teammates’ devices</td><td class="y">Only to your group</td></tr>
+            <tr><td><b>History</b> — what you copy on the Mac, and the iPhone clipboard when you open the app or tap Paste</td><td>That device. Copied files are kept as references; images without a file in a temporary cache (500 MB, 7 days by default)</td><td class="p">Only to your own devices</td></tr>
+            <tr><td><b>Copies from your other devices</b> — copied text, and the name, size and a small preview of copied images and files</td><td>Your own devices. An image or file downloads only when you tap it, and is deleted from that device after 30 minutes by default</td><td class="n">Never</td></tr>
+            <tr><td><b>Favorites</b> — what you star or save, with titles, collections, tags, notes and pins</td><td>All your devices; Team collections also on family members’ devices</td><td class="y">Only to your group</td></tr>
+            <tr><td><b>Recently deleted</b> — deleted favorites, for 30 days</td><td>All your devices; Team collections also on family members’ devices</td><td class="y">Only to your group</td></tr>
+            <tr><td><b>Names</b> — your name in the team and your device names (an iPhone is named after you and its model, like “Mei's iPhone 15”, because iOS hides the device name)</td><td>Your devices and family members’ devices</td><td class="y">Only to your group</td></tr>
             <tr><td><b>Device keys and group settings</b></td><td>The Keychain, for this device only — not synced to iCloud</td><td class="n">Never (the member list with public keys is shared with your group)</td></tr>
-            <tr><td><b>Settings</b> — shortcuts, History preferences, language</td><td>That device only</td><td class="n">Never</td></tr>
+            <tr><td><b>Settings</b> — shortcuts, History and clipboard preferences, language</td><td>That device only</td><td class="n">Never</td></tr>
           </tbody>
         </table>
       </div>
       <p>Normal History cleanup never deletes Favorites. Removing FaveShare from a device deletes its local copy; favorites remain on your other devices.</p>
 
       <h2>What travels between your devices</h2>
-      <p>If you set up a sync group, your devices exchange Favorites, Recently deleted, thumbnails and the signed member list directly with each other over your local network (Wi-Fi or Ethernet). This traffic:</p>
+      <p>If you set up a sync group, your devices exchange Favorites, Recently deleted, thumbnails, names and the signed member list directly with each other over your local network (Wi-Fi or Ethernet). This traffic:</p>
       <ul>
         <li>goes device to device, never through a server of ours or anyone else's;</li>
-        <li>is encrypted end to end, and only devices that joined with your group password can take part;</li>
-        <li>never includes History.</li>
+        <li>is encrypted end to end, and only devices that joined your group, with a one-time code or the group password, can take part;</li>
+        <li>never includes your History list; only your latest copies, as described below.</li>
       </ul>
+      <p><b>Clipboard.</b> If <b>Share with my devices</b> is on (under Clipboard in Settings), what you copy also goes to your own other devices, never to family or teammates. Text arrives straight away. For images and files, only the name, size and a small preview travel at first; the file itself is sent only when you tap it on the other device, and that copy is deleted from the receiving device after 30 minutes (you can change this). The original file is never touched. Turn the setting off and nothing you copy leaves the device.</p>
       <p>To find each other, devices advertise themselves on the local network with Bonjour: a device name and type, a short pairing code and a group tag that changes daily. Other devices on the same network can see these adverts, but never any of your content. <a href="how-it-works.html#privacy">Read how sync is secured</a>.</p>
-      <p>Your own devices receive all your favorites. Teammates’ devices — your partner’s, for example — receive only collections you share with the team. Stop sharing one and it’s removed from their devices, though copies they already saved elsewhere stay with them. If you remove a device from the group, it stops receiving changes but keeps what it already had; FaveShare can't erase it remotely.</p>
+      <p>Your own devices receive all your favorites. Family members’ devices receive only Team collections, plus your name and device names in the team. Collections start as Only me; stop sharing one and it’s removed from their devices, though copies they already saved elsewhere stay with them. If a device stops syncing or you remove a person, their devices stop receiving changes but keep what they already had; FaveShare can't erase them remotely.</p>
 
       <h2>Permissions and why we ask</h2>
       <div class="table-wrap">
         <table>
           <thead><tr><th scope="col">Permission</th><th scope="col">Why</th></tr></thead>
           <tbody>
-            <tr><td><b>Clipboard</b> (Mac)</td><td>To record History. FaveShare reads the clipboard only after you turn History on, skips items marked concealed or temporary, and lets you exclude apps or pause History.</td></tr>
-            <tr><td><b>Paste</b> (iPhone)</td><td>To record what's on the clipboard when you open the app. iOS may ask “Allow Paste”; you can turn this off in Settings. The in-app Paste button doesn't ask.</td></tr>
-            <tr><td><b>Local Network</b> (Mac and iPhone)</td><td>To find and sync with the other devices in your group.</td></tr>
-            <tr><td><b>Photos</b> (iPhone)</td><td>Only for the photos and videos you pick to save, and to save an image back to Photos when you ask.</td></tr>
-            <tr><td><b>Files and folders</b> (Mac and iPhone)</td><td>Only for the files you copy, drag in or pick. The Mac direct-download build keeps a reference to files you copy so you can star them later.</td></tr>
+            <tr><td><b>Local Network</b> (Mac and iPhone)</td><td>To find your devices on this Wi-Fi and sync with them directly. Nothing goes to the internet.</td></tr>
+            <tr><td><b>Camera</b> (iPhone)</td><td>Only to scan the QR code shown by another device when you join. No photos are taken or stored. You can type the code instead.</td></tr>
+            <tr><td><b>Photos</b> (iPhone)</td><td>To choose photos and videos to save in original quality, and to save an image back to Photos when you ask.</td></tr>
+            <tr><td><b>Clipboard</b> (Mac)</td><td>To record History, and to share your copies with your own devices if you turn that on. FaveShare reads the clipboard only after you turn History on, skips items marked concealed or temporary, and lets you exclude apps or pause History.</td></tr>
+            <tr><td><b>Paste</b> (iPhone)</td><td>To read your latest copy once when you open the app, or when you tap Paste. iOS may ask you to allow paste; you can turn the check on open off in Settings. The Paste button in History never asks.</td></tr>
+            <tr><td><b>Files and folders</b> (Mac and iPhone)</td><td>Only for the files you copy, drag in or pick. On the Mac, a file copied in Finder is recorded in History by name only.</td></tr>
             <tr><td><b>Start at login</b> (Mac, optional)</td><td>So History and sync can run in the background.</td></tr>
           </tbody>
         </table>
@@ -135,9 +139,12 @@
       <h2>Your choices</h2>
       <ul>
         <li>Pause or turn off History, change how long it's kept, exclude apps, or clear it at any time.</li>
+        <li>Turn off <b>Share with my devices</b> to keep your copies on each device, or change how long received files are kept.</li>
         <li>Delete favorites (they go to Recently deleted for 30 days) or delete them permanently.</li>
-        <li>Pause sync, remove devices from your group, or change the group password.</li>
+        <li>Keep a collection Only me, or stop sharing it with the team.</li>
+        <li>Stop syncing a device, remove a person, or change the group password.</li>
         <li>Use FaveShare without a sync group at all — everything then stays on one device.</li>
+        <li>Cancel your subscription any time in your Apple Account settings.</li>
       </ul>
       <p>Because we hold none of your data, there's nothing for us to export, correct or delete on your behalf: it's all on your devices, under your control.</p>
 
@@ -150,7 +157,7 @@
       <h2>Contact</h2>
       <p>Contact details for privacy questions will be published here at launch.</p>
 
-      <p class="meta" style="margin-top:36px">Draft · Last updated 26 November 2026</p>
+      <p class="meta" style="margin-top:36px">Draft · Last updated 27 November 2026</p>
     </div>
   </div>
 </section>

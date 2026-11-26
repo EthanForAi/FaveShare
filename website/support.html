@@ -4,19 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Support &amp; FAQ — FaveShare</title>
-<meta name="description" content="Answers about FaveShare: getting started, saving and sharing, History, Favorites, sync and devices, the iPhone app, privacy, and troubleshooting when devices can't see each other.">
+<meta name="description" content="Answers about FaveShare: getting started, adding devices and family, History and clipboard, Favorites, sync, the iPhone app, pricing, privacy, and troubleshooting when devices can't see each other.">
 <meta property="og:title" content="Support &amp; FAQ — FaveShare">
-<meta property="og:description" content="Getting started, History, Favorites, sync and troubleshooting for FaveShare on Mac and iPhone.">
-<meta property="og:image" content="assets/img/mac-favorites.png">
+<meta property="og:description" content="Getting started, adding devices, clipboard, pricing, sync and troubleshooting for FaveShare on Mac and iPhone.">
+<meta property="og:image" content="assets/img/app-icon.png">
 <meta name="theme-color" content="#5B43E8">
 <link rel="icon" type="image/png" href="assets/img/favicon.png">
 <link rel="apple-touch-icon" href="assets/img/app-icon.png">
 <link rel="alternate" hreflang="en" href="support.html">
 <link rel="alternate" hreflang="zh-Hans" href="zh-hans/support.html">
 <link rel="alternate" hreflang="zh-Hant" href="zh-hant/support.html">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="assets/styles.css">
 <style>
   .page-hero { overflow-x: clip; }
@@ -77,7 +74,7 @@
     <label class="search-box sp-top" for="faq-search">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <span class="visually-hidden">Search the FAQ</span>
-      <input id="faq-search" type="search" placeholder="Search, e.g. “Wi-Fi”, “password”, “video”" autocomplete="off">
+      <input id="faq-search" type="search" placeholder="Search, e.g. “Wi-Fi”, “code”, “price”" autocomplete="off">
     </label>
   </div>
 </section>
@@ -87,10 +84,11 @@
     <nav class="toc" aria-label="FAQ topics">
       <b>Topics</b>
       <a href="#start"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg>Getting started</a>
-      <a href="#history"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>History</a>
+      <a href="#history"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>History &amp; clipboard</a>
       <a href="#favorites"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>Favorites</a>
       <a href="#sync"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg>Sync &amp; devices</a>
       <a href="#iphone"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>iPhone</a>
+      <a href="#pricing"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>Pricing</a>
       <a href="#privacy"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>Privacy</a>
       <a href="#troubleshooting"><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>Troubleshooting</a>
     </nav>
@@ -116,18 +114,18 @@
         <details id="account">
           <summary>Do I need an account?</summary>
           <div class="ans">
-            <p>No. There's no sign-up and no FaveShare server. Your devices form a private <b>sync group</b> protected by a group password you choose once.</p>
+            <p>No. There's no sign-up and no FaveShare server. Your devices form a private <b>sync group</b>, and you add each one with a one-time code from a device you already have. Your subscription goes through your Apple Account, like any App Store purchase.</p>
           </div>
         </details>
         <details id="first-group">
           <summary>How do I set up sync between my Mac and iPhone?</summary>
           <div class="ans">
             <ol>
-              <li>On the Mac, open <b>Devices</b> and choose <b>Create your sync group</b>. Pick a group password.</li>
-              <li>On the iPhone, open FaveShare and tap <b>Find my Mac</b>. Pick the Mac whose code matches the code shown on the Mac's Devices screen.</li>
-              <li>Type the group password, choose <b>Another of my devices</b> and type the code your Mac shows under <b>Devices › Add my device</b>. When you see <b>You are in</b>, your favorites start syncing.</li>
+              <li>On the Mac, open <b>Devices</b> and choose <b>Create your sync group</b>.</li>
+              <li>Still on the Mac, open <b>Devices › Add a device › Add my device</b>. It shows an 8-character code and a QR code.</li>
+              <li>On the iPhone, open FaveShare and tap <b>Find my devices</b>. Scan the QR code, or pick your Mac and type the code. If asked, choose <b>Another of my devices</b>. When you see <b>You are in</b>, your favorites start syncing.</li>
             </ol>
-            <p>To add more devices, do the same on each one, from any device already in the group.</p>
+            <p>To add more devices, do the same for each one, from any device already in the group.</p>
           </div>
         </details>
         <details id="languages">
@@ -137,19 +135,28 @@
           </div>
         </details>
         <details id="which-build">
-          <summary>Which Mac version should I install?</summary>
+          <summary>Where do I get the Mac version?</summary>
           <div class="ans">
-            <p>The <b>direct download</b> has every feature. The <b>Mac App Store</b> version runs in Apple's sandbox, so a file copied in Finder is recorded in History by name only — drag it onto FaveShare or use Add files to save it. Everything else is the same. <a href="download.html#which-mac">Compare the two builds</a>.</p>
+            <p>From the Mac App Store. It's the only Mac version, and it runs in Apple's App Sandbox. That means a file you copy in Finder shows in History by name only: drag the file onto the window or use <b>Add files</b> to save it in full. Everything else works as usual. <a href="download.html#which-mac">About the Mac version</a>.</p>
           </div>
         </details>
       </div>
 
       <div class="faq-group" id="history">
-        <h3><span class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span>History</h3>
-        <details id="history-sync">
-          <summary>Does my clipboard History sync to my other devices?</summary>
+        <h3><span class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg></span>History &amp; clipboard</h3>
+        <details id="clipboard-sync">
+          <summary>Can I copy on my Mac and paste on my iPhone?</summary>
           <div class="ans">
-            <p>Never. History stays on the device where you copied it. Only items you star or save as Favorites sync.</p>
+            <p>Yes, between your own devices. It’s on by default; the switch is <b>Share with my devices</b>, under <b>Clipboard</b> in Settings. Text you copy on one device then appears in History on your others, ready to paste.</p>
+            <p>Copied images and files show up with their name, size and a small preview. They download only when you tap them, and the downloaded copy is deleted from that device after 30 minutes (you can change this in Settings). The original file is never touched.</p>
+            <p>On the iPhone, FaveShare reads your latest copy once when you open it, and iPhone may ask you to allow paste. The <b>Paste</b> button in History never asks.</p>
+            <p>Your clipboard never goes to family or teammates, only to your own devices, encrypted, over your Wi-Fi.</p>
+          </div>
+        </details>
+        <details id="history-sync">
+          <summary>Does my History sync to my other devices?</summary>
+          <div class="ans">
+            <p>Each device keeps its own History. With <b>Share with my devices</b> on, what you copy also shows up in History on your other devices — never on family members' devices. Items you star or save as Favorites sync like all your favorites. <a href="#clipboard-sync">How clipboard sharing works</a>.</p>
           </div>
         </details>
         <details id="history-files">
@@ -255,29 +262,57 @@
           </div>
         </details>
         <details id="add-device">
-          <summary>How do I add another device?</summary>
+          <summary>How do I add another of my own devices?</summary>
           <div class="ans">
-            <p>Install FaveShare on it, choose to join a group, and enter the group password while it can reach any device already in your group. Then choose <b>Another of my devices</b> and type the one-time code shown under <b>Devices › Add my device</b> on a device you already have — it gets all your favorites, including Only me ones. On the Mac, <b>Devices › Add a device</b> shows the steps and this Mac's address.</p>
+            <ol>
+              <li>On a device already in your group, open <b>Devices › Add a device › Add my device</b>. It shows an 8-character code and a QR code.</li>
+              <li>On the new device, on the same Wi-Fi, scan the QR code (an iPhone uses its camera), or pick that device and type the code.</li>
+              <li>If asked, choose <b>Another of my devices</b>.</li>
+            </ol>
+            <p>It gets all your favorites, including Only me ones. A code works once and for 10 minutes; if it runs out, tap <b>Show a new code</b>.</p>
+          </div>
+        </details>
+        <details id="invite-family">
+          <summary>How do I invite family?</summary>
+          <div class="ans">
+            <ol>
+              <li>On one of your devices, open <b>Devices › Add a device › Invite family</b>. It shows a code and a QR code.</li>
+              <li>On their iPhone, they install FaveShare, tap <b>Find my devices</b> and choose <b>I’m new to this team</b>.</li>
+              <li>They scan the QR code or type the code.</li>
+            </ol>
+            <p>They join as a new person in your team and see only <b>Team</b> collections. Your Only me favorites stay yours.</p>
           </div>
         </details>
         <details id="team">
-          <summary>How do I share with my partner or team?</summary>
+          <summary>How does sharing with family work?</summary>
           <div class="ans">
-            <p>Give them the group password. On their device they join the group and choose <b>I’m new to this team</b>, with their name. Everyone in the team is trusted equally — there are no roles.</p>
-            <p>Then pick what to share. Each collection is <b>Only me</b> or <b>Team</b>: choose <b>Share with team</b> on a collection and its favorites reach every teammate; everything else stays Only me. Make it Only me again and it leaves teammates’ devices, but copies they already saved elsewhere can’t be taken back.</p>
+            <p>Each collection is <b>Only me</b> or <b>Team</b>. New collections start as Only me. To share one, press and hold it on the iPhone (or choose <b>Share with team</b> on the Mac); its favorites then reach everyone in your team. Your own devices always get everything.</p>
+            <p>Everyone in the team is trusted equally — there are no roles. Make a collection Only me again and it's removed from their devices, though copies they already saved elsewhere can’t be taken back.</p>
+          </div>
+        </details>
+        <details id="join-with-password">
+          <summary>Can I join with the group password instead of a code?</summary>
+          <div class="ans">
+            <p>Yes, as a fallback. Joining with the password makes you a new person in the team, so you see only Team collections. To bring in one of your own devices with all your favorites, use a code from <b>Add my device</b>.</p>
+          </div>
+        </details>
+        <details id="iphone-name">
+          <summary>Why is my iPhone called something like “Mei's iPhone 15”?</summary>
+          <div class="ans">
+            <p>iOS doesn't tell apps the name you gave your iPhone, so FaveShare names it after you and the model. Your own devices and your family see this name. You can rename it in FaveShare any time.</p>
           </div>
         </details>
         <details id="remove-device">
-          <summary>How do I remove a device, and what happens to its data?</summary>
+          <summary>How do I stop syncing a device, or remove someone?</summary>
           <div class="ans">
-            <p>On any device in the group, open <b>Devices</b> and choose <b>Remove</b> next to it. It's removed from the whole group: it stops syncing and can't reconnect. It keeps the favorites it already had — there's no remote erase.</p>
-            <p>FaveShare then asks you to change the group password, so the removed device can't rejoin with the old one.</p>
+            <p><b>A device:</b> on that device, open <b>Devices</b> and choose <b>Stop syncing this iPhone</b> (or <b>Stop syncing this Mac</b>). It keeps the favorites it already has, but no longer syncs.</p>
+            <p><b>A person:</b> choose <b>Remove person</b> in Devices, then change the group password. Their devices stop receiving changes. They keep what they already had — there's no remote erase.</p>
           </div>
         </details>
         <details id="forgot-password">
           <summary>I forgot the group password.</summary>
           <div class="ans">
-            <p>Set a new one from any device already in the group (in <b>Devices</b>). Devices already in the group stay joined; you only need the new password to add a device.</p>
+            <p>Set a new one from any device already in the group (in <b>Devices</b>). Devices already in the group stay joined. You rarely need it anyway: adding devices and family uses one-time codes.</p>
           </div>
         </details>
       </div>
@@ -287,7 +322,7 @@
         <details id="iphone-history">
           <summary>Why doesn't my iPhone record everything I copy?</summary>
           <div class="ans">
-            <p>iOS doesn't let apps watch the clipboard in the background. FaveShare records the clipboard once each time you open the app (iOS may ask “Allow Paste”), and you can tap the <b>Paste</b> button in History any time — that one never asks. Copies made while the app was closed aren't captured. You can turn off the check on open in Settings.</p>
+            <p>iOS doesn't let apps watch the clipboard in the background. FaveShare reads your latest copy once each time you open the app (iOS may ask “Allow Paste”), and you can tap the <b>Paste</b> button in History any time — that one never asks. Copies made while the app was closed aren't captured. You can turn off the check on open in Settings.</p>
           </div>
         </details>
         <details id="not-on-iphone">
@@ -315,6 +350,58 @@
             <p><b>To send:</b> open a favorite and tap <b>Share</b>, then pick the app. Text, links, images and files go out in full; the receiving app decides what it accepts and you confirm sending there.</p>
           </div>
         </details>
+        <details id="ipad">
+          <summary>Is there an iPad version?</summary>
+          <div class="ans">
+            <p>Not yet. FaveShare 1.0 is for iPhone (iOS 17 or later) and Mac (macOS 14 or later, Apple silicon).</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="pricing">
+        <h3><span class="badge-ic" style="--c:var(--sun)"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span>Pricing</h3>
+        <details id="price">
+          <summary>How much does FaveShare cost?</summary>
+          <div class="ans">
+            <p>Your first month is free, then it's <b>$0.99 per month</b>. That's the US price; in other countries and regions the App Store shows your local price. Tap <b>Start Free Month</b> in the app to begin.</p>
+          </div>
+        </details>
+        <details id="one-subscription">
+          <summary>Do I pay separately for my iPhone and my Mac?</summary>
+          <div class="ans">
+            <p>No. One subscription covers your iPhone and your Mac. Subscribe on either one; on the other, tap <b>Restore Purchases</b> if it hasn't noticed yet. Use the same Apple Account on both.</p>
+          </div>
+        </details>
+        <details id="without-subscription">
+          <summary>What happens if I don't subscribe, or stop?</summary>
+          <div class="ans">
+            <p>Nothing is lost. Your favorites stay on your devices, and you can still view and share them. Saving new favorites and syncing pause until you subscribe again.</p>
+          </div>
+        </details>
+        <details id="cancel">
+          <summary>How do I cancel?</summary>
+          <div class="ans">
+            <p>Tap <b>Manage Subscription</b> in FaveShare, or on the iPhone open Settings › your name › Subscriptions. Payment goes through your Apple Account, and the subscription renews automatically unless you cancel at least 24 hours before the current period ends. That goes for the free month too.</p>
+          </div>
+        </details>
+        <details id="restore">
+          <summary>I already subscribed, but FaveShare asks me again.</summary>
+          <div class="ans">
+            <p>Tap <b>Restore Purchases</b>. Check that you're signed in to the App Store with the same Apple Account you subscribed with.</p>
+          </div>
+        </details>
+        <details id="payment-privacy">
+          <summary>Does FaveShare see my payment details?</summary>
+          <div class="ans">
+            <p>No. Apple handles payment through the App Store. There's still no account and no server: the app only asks Apple, on your device, whether your subscription is active.</p>
+          </div>
+        </details>
+        <details id="availability">
+          <summary>Is FaveShare available in my country?</summary>
+          <div class="ans">
+            <p>FaveShare is on the App Store in most countries and regions. It isn't available in France.</p>
+          </div>
+        </details>
       </div>
 
       <div class="faq-group" id="privacy">
@@ -322,19 +409,25 @@
         <details id="data-collected">
           <summary>What data does FaveShare collect?</summary>
           <div class="ans">
-            <p>None. There's no account, no server and no analytics. Your History and Favorites stay on your devices; Favorites go only to devices in your own group. <a href="privacy.html">Read the privacy policy</a>.</p>
+            <p>None. There's no account, no server and no analytics. Your History and Favorites stay on your devices; Favorites go only to devices in your own group, and Team collections to your family. Payments are handled by Apple. <a href="privacy.html">Read the privacy policy</a>.</p>
           </div>
         </details>
         <details id="encryption">
           <summary>Is sync encrypted?</summary>
           <div class="ans">
-            <p>Yes, end to end between your devices. Joining uses a password-authenticated key exchange, so the password never travels over the network; after that, devices authenticate each other with their own keys. <a href="how-it-works.html#privacy">How sync stays private</a>.</p>
+            <p>Yes, end to end between your devices — no server in between. Joining uses a password-authenticated key exchange with the one-time code (or the group password), so neither ever travels over the network. After that, devices authenticate each other with their own keys. <a href="how-it-works.html#privacy">How sync stays private</a>.</p>
           </div>
         </details>
         <details id="who-sees">
           <summary>Who can see my favorites?</summary>
           <div class="ans">
-            <p>Your own devices see all of them. If you invite someone to your team — your partner, say — they see only the collections you share with the team; the rest stay Only me. Nobody outside your group sees anything.</p>
+            <p>Your own devices see all of them. Family you invite see only Team collections, plus your name and device names in the team; everything else stays Only me. Your clipboard goes only to your own devices. Nobody outside your group sees anything.</p>
+          </div>
+        </details>
+        <details id="camera">
+          <summary>Why does the iPhone app ask for the camera?</summary>
+          <div class="ans">
+            <p>Only to scan the QR code shown by another device when you join. FaveShare takes no photos and stores nothing from the camera. You can type the code instead.</p>
           </div>
         </details>
       </div>
@@ -348,7 +441,7 @@
             <ol>
               <li><b>Same network.</b> Both devices on the same Wi-Fi (or the Mac on Ethernet in the same network). The iPhone must be on Wi-Fi, not mobile data.</li>
               <li><b>Local Network permission.</b> On iPhone: Settings › Privacy &amp; Security › Local Network › FaveShare. On Mac: System Settings › Privacy &amp; Security › Local Network. FaveShare shows a banner if it was denied.</li>
-              <li><b>Guest or hotel Wi-Fi.</b> Many guest networks keep devices apart (“client isolation”). Try your home or office network, or the iPhone's personal hotspot.</li>
+              <li><b>Guest or hotel Wi-Fi.</b> Many guest networks keep devices apart (“client isolation”). Try your home network, or the iPhone's personal hotspot.</li>
               <li><b>VPN.</b> A VPN on either device can hide the local network. Pause it and try again.</li>
               <li><b>Discovery blocked.</b> Some routers block Bonjour (multicast). Connect by address instead — see below.</li>
             </ol>
@@ -357,19 +450,25 @@
         <details id="manual-address">
           <summary>How do I connect by address instead?</summary>
           <div class="ans">
-            <p>On the Mac, open <b>Devices</b>; its address is shown there (for example <code>192.168.1.20:47700</code>). On the iPhone, while finding your Mac, choose to enter an address and type it in, then enter the group password as usual.</p>
+            <p>On the Mac, open <b>Devices</b>; its address is shown there (for example <code>192.168.1.20:47700</code>). On the iPhone, while finding your devices, choose to enter the Mac's address and type it in, then type the code as usual.</p>
+          </div>
+        </details>
+        <details id="wrong-code">
+          <summary>“That code didn't match.”</summary>
+          <div class="ans">
+            <p>Check the code on the other device and type it again — letters and numbers only, no need for the dash. A code works once and for 10 minutes, and stops after a few wrong tries. On the other device, tap <b>Show a new code</b> and try with that one.</p>
           </div>
         </details>
         <details id="wrong-password">
           <summary>“Wrong password” — and now I have to wait.</summary>
           <div class="ans">
-            <p>To stop guessing, the device you're joining through allows 5 wrong tries, then waits 5 minutes. Each further lockout doubles the wait (10, 20 minutes and so on). The screen shows how many tries are left and how long to wait. Check the password on a device already in the group, or set a new one there.</p>
+            <p>When you join with the group password, the device you're joining through allows 5 wrong tries, then waits 5 minutes. Each further lockout doubles the wait (10, 20 minutes and so on). The screen shows how many tries are left and how long to wait. Easier: use a code from <b>Devices › Add a device</b> instead.</p>
           </div>
         </details>
         <details id="removed">
           <summary>My device says it was removed from the group.</summary>
           <div class="ans">
-            <p>Someone removed it on another device in the group. It keeps the favorites it already has, but stops syncing. To join again, choose <b>Join again</b> and enter the group password — if it was changed after the removal, you'll need the new one.</p>
+            <p>It stopped syncing, or someone removed it. It keeps the favorites it already has. To join again, show a code on one of your devices (<b>Devices › Add my device</b>) and scan it here.</p>
           </div>
         </details>
         <details id="update-banner">
@@ -378,10 +477,16 @@
             <p>Two of your devices run versions of FaveShare too far apart to sync. Sync with that device pauses — nothing is lost or rewritten — until you update FaveShare on the older one.</p>
           </div>
         </details>
-        <details id="name-only">
-          <summary>Mac App Store version: “File name only · drag it in to save”.</summary>
+        <details id="sync-paused">
+          <summary>“Sync is paused. Subscribe to keep your Mac and iPhone in sync.”</summary>
           <div class="ans">
-            <p>The App Store version can't open files copied in Finder after the fact, so History records just the name. To save the file, drag it onto FaveShare or use <b>Add files</b>. The direct-download version doesn't have this limit.</p>
+            <p>Your free month or subscription has ended. Your favorites are all still there to view and share. Subscribe, or tap <b>Restore Purchases</b> if you already have, and syncing picks up where it left off.</p>
+          </div>
+        </details>
+        <details id="name-only">
+          <summary>Mac: “File name only · drag it in to save”.</summary>
+          <div class="ans">
+            <p>The Mac App Store version can't open files copied in Finder after the fact, so History records just the name. To save the file, drag it onto FaveShare or use <b>Add files</b>.</p>
           </div>
         </details>
         <details id="download-stuck">
@@ -412,7 +517,7 @@
       <div class="badge-ic tilt" style="--c:var(--primary)"><svg class="ic lg" aria-hidden="true"><use href="#i-help"/></svg></div>
       <div>
         <h3>Still need help?</h3>
-        <p>FaveShare is in final testing. Support channels will be listed here at launch.</p>
+        <p>FaveShare is in App Store review. Support channels will be listed here at launch.</p>
       </div>
     </div>
   </div>
@@ -422,7 +527,7 @@
   <div class="cta reveal">
     <div>
       <h2>Ready to save it once and share it anywhere?</h2>
-      <p>Mac (App Store or direct download) and iPhone. One password, no account.</p>
+      <p>iPhone and Mac, from the App Store. Free for the first month, no account.</p>
       <div class="btn-row sp-top">
         <a class="btn sun" href="download.html">Get FaveShare</a>
         <a class="btn ghost" href="how-it-works.html#privacy">How sync stays private</a>
