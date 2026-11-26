@@ -28,13 +28,13 @@ struct FavoriteDetailPanel: View {
                 VStack(alignment: .leading, spacing: 3) {
                     TextField("Title", text: $title, axis: .vertical)
                         .textFieldStyle(.plain)
-                        .font(LP.display(19, .bold))
+                        .font(LP.display(17, .semibold))
                         .lineLimit(1...3)
                         .focused($titleFocused)
                         .onSubmit { commitTitle() }
                         .onChange(of: titleFocused) { _, f in if !f { commitTitle() } }
                         .accessibilityLabel(Text("Title"))
-                    Text(meta).font(.system(size: 12.5)).foregroundStyle(LP.muted)
+                    Text(meta).font(.system(size: 12)).foregroundStyle(LP.muted)
                 }
 
                 actions
@@ -58,13 +58,13 @@ struct FavoriteDetailPanel: View {
                     ForEach(detail.deliveries) { d in
                         HStack(spacing: 10) {
                             Image(systemName: d.deviceKind.symbol).foregroundStyle(LP.muted).frame(width: 18)
-                            Text(d.deviceName).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                            Text(d.deviceName).font(.system(size: 13, weight: .medium)).lineLimit(1)
                             Spacer(minLength: 6)
                             HStack(spacing: 4) {
-                                if d.ok { Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)) }
+                                if d.ok { Image(systemName: "checkmark.circle.fill").font(.system(size: 10)) }
                                 Text(Fmt.deliveryLine(d)).lineLimit(1)
                             }
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(d.ok ? LP.mint : (s.delivery == .conflict ? LP.coral : LP.tang))
                         }
                         .accessibilityElement(children: .combine)
@@ -118,7 +118,7 @@ struct FavoriteDetailPanel: View {
             .help(Text("Copy (⇧⌘C)"))
             .disabled(!s.kind.isTextual && s.localState != .local)
             ShareButton { view in Task { await lib.share(ids: [s.id], from: view) } }
-            IconButton(symbol: s.pinned ? "pin.fill" : "pin", label: s.pinned ? "Unpin" : "Pin to top", tint: s.pinned ? LP.sun : LP.ink, filled: s.pinned) {
+            IconButton(symbol: s.pinned ? "pin.fill" : "pin", label: s.pinned ? "Unpin" : "Pin to top", tint: s.pinned ? LP.primary : LP.ink, filled: s.pinned) {
                 Task { await lib.togglePin(id: s.id) }
             }
             if !s.kind.isTextual, let url = detail.fileURL {
@@ -154,9 +154,11 @@ struct FavoriteDetailPanel: View {
                                     .buttonStyle(.plain)
                                     .accessibilityLabel(Text("Remove tag \(tag)"))
                             }
-                            .font(.system(size: 12, weight: .semibold))
-                            .padding(.horizontal, 9).padding(.vertical, 3)
-                            .background(LP.primary.opacity(0.13), in: Capsule())
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(LP.ink)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(LP.surface2, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
                         }
                     }
                     TextField("Add a tag", text: $newTag)
@@ -253,8 +255,8 @@ struct PreviewBox: View {
                     .scrollContentBackground(.hidden)
                     .padding(8)
                     .frame(minHeight: 140, maxHeight: 240)
-                    .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.primary, lineWidth: 1.5))
+                    .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.primary, lineWidth: 1.5))
                 HStack {
                     Button("Cancel") { editing = false; draft = detail.body ?? "" }.buttonStyle(.ghostPill)
                     Button("Save") {
@@ -276,8 +278,8 @@ struct PreviewBox: View {
             }
             .frame(maxHeight: 200)
             .fixedSize(horizontal: false, vertical: true)
-            .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+            .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
             .overlay(alignment: .topTrailing) {
                 Button { draft = detail.body ?? ""; editing = true } label: { Image(systemName: "pencil") }
                     .buttonStyle(PillButtonStyle(kind: .ghost, square: true))
@@ -306,8 +308,8 @@ struct PreviewBox: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
     }
 
     @ViewBuilder private var imagePreview: some View {
@@ -316,7 +318,7 @@ struct PreviewBox: View {
                 .resizable()
                 .scaledToFit()
                 .frame(maxWidth: .infinity, maxHeight: 220)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
                 .accessibilityLabel(Text("Image preview"))
         } else {
             MediaCard(detail: detail, thumbnail: thumbnail, play: nil)
@@ -327,7 +329,7 @@ struct PreviewBox: View {
         if playing, let url = detail.fileURL {
             VideoPlayer(player: AVPlayer(url: url))
                 .frame(height: 200)
-                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
         } else {
             MediaCard(detail: detail, thumbnail: thumbnail, play: detail.fileURL == nil ? nil : { playing = true })
         }
@@ -363,8 +365,8 @@ struct PreviewBox: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
     }
 }
 
@@ -374,7 +376,8 @@ private struct PreviewKey: Hashable {
     let thumb: URL?
 }
 
-/// Colourful media card from the prototype (image/video without a renderable file).
+/// Media card for an image/video without a renderable file: the cover when there is one,
+/// otherwise a quiet surface with the type tile.
 struct MediaCard: View {
     let detail: FavoriteDetail
     let thumbnail: NSImage?
@@ -383,12 +386,10 @@ struct MediaCard: View {
     var body: some View {
         let s = detail.summary
         ZStack(alignment: .bottomLeading) {
-            s.kind.tint
-            RoundedRectangle(cornerRadius: 40, style: .continuous)
-                .fill(.white.opacity(0.18))
-                .frame(width: 150, height: 150)
-                .rotationEffect(.degrees(18))
-                .offset(x: 200, y: -80)
+            LP.surface2
+            if thumbnail == nil {
+                KindTile(s.kind, size: 44).frame(maxWidth: .infinity, maxHeight: .infinity).offset(y: -18)
+            }
             if let thumbnail {
                 // Color.clear keeps the cover's size; a filled image alone would grow the ZStack and
                 // push the title below the clipped edge.
@@ -398,18 +399,19 @@ struct MediaCard: View {
                 LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text((s.title as NSString).deletingPathExtension).font(LP.display(20, .bold)).lineLimit(2)
-                Text(s.subtitle).font(.system(size: 12)).opacity(0.9)
+                Text((s.title as NSString).deletingPathExtension).font(LP.display(15, .semibold)).lineLimit(2)
+                Text(s.subtitle).font(.system(size: 12)).opacity(0.85)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(thumbnail == nil ? LP.ink : .white)
             .padding(14)
             if let play {
                 Button(action: play) {
                     Image(systemName: "play.fill")
-                        .font(.system(size: 16, weight: .bold))
+                        .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(.white)
-                        .frame(width: 42, height: 42)
-                        .background(.white.opacity(0.25), in: Circle())
+                        .frame(width: 38, height: 38)
+                        .background(.black.opacity(0.45), in: Circle())
+                        .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("Play video"))
@@ -419,7 +421,8 @@ struct MediaCard: View {
         }
         .frame(height: 150)
         .frame(maxWidth: .infinity)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
         .accessibilityElement(children: .contain)
     }
 }
@@ -455,7 +458,7 @@ struct ConflictCard: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(LP.coral)
-                Text("Edited on both devices").font(.system(size: 14, weight: .bold))
+                Text("Edited on both devices").font(.system(size: 13, weight: .semibold))
             }
             Text("Both versions are safe. Choose the one to keep.").font(.system(size: 12.5)).foregroundStyle(LP.muted)
             version(conflict.a, choice: .a)
@@ -464,8 +467,8 @@ struct ConflictCard: View {
                 .buttonStyle(.textPill)
         }
         .padding(12)
-        .background(LP.coral.opacity(0.09), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.coral, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+        .background(LP.coral.opacity(0.06), in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.coral.opacity(0.45), lineWidth: 1))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Edited on both devices"))
     }
@@ -480,7 +483,7 @@ struct ConflictCard: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(LP.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
     }
 }

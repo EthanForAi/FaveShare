@@ -24,11 +24,11 @@ struct SidebarView: View {
                 row(.unsorted, title: String(localized: "Unsorted"), count: lib.unsortedCount) { CollectionDot(color: LP.muted) }
             }
             Section("Only on this Mac") {
-                row(.history, title: String(localized: "History"), count: lib.historyCount) { Image(systemName: "clock").foregroundStyle(LP.sky) }
-                row(.trash, title: String(localized: "Recently deleted"), count: lib.trash.count) { Image(systemName: "trash").foregroundStyle(LP.coral) }
+                row(.history, title: String(localized: "History"), count: lib.historyCount) { Image(systemName: "clock").foregroundStyle(LP.muted) }
+                row(.trash, title: String(localized: "Recently deleted"), count: lib.trash.count) { Image(systemName: "trash").foregroundStyle(LP.muted) }
             }
             Section("Sync") {
-                row(.devices, title: String(localized: "Devices"), count: env.status.group.members.count) { Image(systemName: "laptopcomputer.and.iphone").foregroundStyle(LP.mint) }
+                row(.devices, title: String(localized: "Devices"), count: env.status.group.members.count) { Image(systemName: "laptopcomputer.and.iphone").foregroundStyle(LP.muted) }
                 row(.settings, title: String(localized: "Settings"), count: nil) { Image(systemName: "gearshape").foregroundStyle(LP.muted) }
             }
         }
@@ -37,23 +37,28 @@ struct SidebarView: View {
         .background(LP.surface2)
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 10) {
-                PocketMark(size: 30)
-                Text("FaveShare").font(LP.display(17)).tracking(-0.3)
+                PocketMark(size: 26)
+                Text("FaveShare").font(LP.display(15, .semibold)).tracking(-0.2).foregroundStyle(LP.ink)
                 Spacer()
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
-            .padding(.bottom, 8)
+            .padding(.bottom, 10)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button { lib.beginCreateCollection() } label: {
-                Label("New collection", systemImage: "plus")
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 6) {
+                Button { lib.beginCreateCollection() } label: {
+                    Label("New collection", systemImage: "plus")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.textPill)
+                .help(Text("Create a collection (⇧⌘N)"))
+                Divider().overlay(LP.line)
+                TrustFootnote()
+                    .padding(.horizontal, 6)
             }
-            .buttonStyle(.textPill)
             .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .help(Text("Create a collection (⇧⌘N)"))
+            .padding(.vertical, 10)
         }
     }
 
@@ -65,7 +70,7 @@ struct SidebarView: View {
             if team {
                 Image(systemName: "person.2.fill")
                     .font(.system(size: 10))
-                    .foregroundStyle(LP.mint)
+                    .foregroundStyle(LP.muted)
                     .help(Text("Shared with your team"))
                     .accessibilityLabel(Text("Shared with your team"))
             }
@@ -91,14 +96,14 @@ struct CollectionEditorSheet: View {
         @Bindable var lib = env.library
         let isNew = lib.collectionEditor?.collectionId == nil
         VStack(alignment: .leading, spacing: 14) {
-            Text(isNew ? "New collection" : "Rename collection").font(LP.display(19, .bold))
+            Text(isNew ? "New collection" : "Rename collection").font(LP.display(17, .semibold))
             VStack(alignment: .leading, spacing: 5) {
                 Text("Name").font(.system(size: 13, weight: .semibold))
                 TextField("Sales kit", text: Binding(get: { lib.collectionEditor?.name ?? "" }, set: { lib.collectionEditor?.name = $0 }))
                     .textFieldStyle(.plain)
                     .padding(10)
-                    .background(LP.surface2, in: RoundedRectangle(cornerRadius: 12))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(focused ? LP.primary : LP.line, lineWidth: 1.5))
+                    .background(LP.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(focused ? LP.primary : LP.line, lineWidth: focused ? 1.5 : 1))
                     .focused($focused)
                     .onSubmit { Task { await lib.commitCollectionEditor() } }
             }

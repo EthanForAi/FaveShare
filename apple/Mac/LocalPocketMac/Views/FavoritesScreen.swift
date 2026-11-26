@@ -20,23 +20,23 @@ struct FavoritesScreen: View {
                         .help(Text("New text or link (⌘N)"))
                 }
                 SearchField(prompt: "Search titles, text, tags", text: $lib.search, focus: $searchFocused)
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, 20)
                 HStack(spacing: 6) {
                     ForEach(KindFilter.allCases, id: \.self) { f in
                         ChipButton(title: f.title, on: lib.kindFilter == f) { lib.kindFilter = f }
                     }
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 20)
                 .padding(.top, 10)
-                .padding(.bottom, 6)
+                .padding(.bottom, 8)
                 list
             }
             .frame(minWidth: 340, maxWidth: .infinity)
-            Divider()
+            Divider().overlay(LP.line)
             sidePanel
-                .frame(width: 330)
+                .frame(width: 340)
                 .frame(maxHeight: .infinity)
-                .background(LP.surface2)
+                .background(LP.bg)
         }
     }
 
@@ -112,14 +112,13 @@ struct FavoriteRow: View {
             Thumb(item: item)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(item.title).font(.system(size: 14, weight: .semibold)).lineLimit(1).truncationMode(.tail)
+                    Text(item.title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(LP.ink).lineLimit(1).truncationMode(.tail)
                     if item.pinned {
-                        Image(systemName: "pin.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(LP.sun)
-                            .rotationEffect(.degrees(35))
+                        Image(systemName: "pin.fill").font(.system(size: 9, weight: .semibold)).foregroundStyle(LP.muted)
                             .accessibilityLabel(Text("Pinned"))
                     }
                 }
-                Text(item.subtitle).font(.system(size: 12.5)).foregroundStyle(LP.muted).lineLimit(1)
+                Text(item.subtitle).font(.system(size: 12)).foregroundStyle(LP.muted).lineLimit(1)
             }
             Spacer(minLength: 6)
             if let progress {
@@ -132,12 +131,11 @@ struct FavoriteRow: View {
         .padding(.vertical, 5)
         .padding(.horizontal, 2)
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(LP.sun.opacity(fresh ? 0.28 : 0))
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(LP.primary.opacity(fresh ? 0.12 : 0))
                 .padding(-4)
         }
-        .scaleEffect(fresh ? 1.02 : 1)
-        .animation(.spring(response: 0.45, dampingFraction: 0.55), value: fresh)
+        .animation(.easeOut(duration: 0.4), value: fresh)
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text("Return copies it. Drag it into any app."))
     }
@@ -155,15 +153,15 @@ struct Thumb: View {
                 if item.kind == .image || item.kind == .video {
                     Image(nsImage: image).resizable().scaledToFill()
                         .frame(width: size, height: size)
-                        .clipShape(RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
                         .accessibilityLabel(Text(item.kind.localizedName))
                 } else {
                     // Documents: show the whole page (QuickLook thumbnails are tall or square).
                     Image(nsImage: image).resizable().scaledToFit()
                         .padding(3)
                         .frame(width: size, height: size)
-                        .background(LP.surface2, in: RoundedRectangle(cornerRadius: size * 0.32, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: size * 0.32, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+                        .background(LP.surface2, in: RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
                         .accessibilityLabel(Text(item.kind.localizedName))
                 }
             } else {
@@ -213,13 +211,12 @@ struct BulkPanel: View {
                 ForEach(Array(ids.prefix(3).enumerated()), id: \.offset) { i, id in
                     let kind = lib.items.first { $0.id == id }?.kind ?? .text
                     KindTile(kind, size: 52)
-                        .rotationEffect(.degrees(Double(i - 1) * 9))
-                        .offset(x: CGFloat(i - 1) * 22)
+                        .offset(x: CGFloat(i - 1) * 18, y: CGFloat(i - 1) * -4)
                 }
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 18)
-            Text("\(ids.count) favorites selected").font(LP.display(19, .bold))
+            Text("\(ids.count) favorites selected").font(LP.display(17, .semibold))
             Text("Move, share or delete them together.").font(.system(size: 13)).foregroundStyle(LP.muted)
             HStack(spacing: 6) {
                 Button { Task { await lib.copy(ids: ids) } } label: { Label("Copy", systemImage: "doc.on.doc") }.buttonStyle(.primaryPill)

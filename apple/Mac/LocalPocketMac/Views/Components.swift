@@ -24,21 +24,16 @@ struct PocketShape: Shape {
     }
 }
 
-/// Tilted violet tile with the pocket glyph and a dashed stitch, like the prototype's `.mark`.
+/// Upright indigo tile with the pocket glyph (the brand mark).
 struct PocketMark: View {
     var size: CGFloat = 34
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.31, style: .continuous)
-            .fill(LP.primary)
-            .overlay(
-                RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-                    .strokeBorder(LP.onPrimary.opacity(0.7), style: StrokeStyle(lineWidth: max(1, size / 28), dash: [size / 12, size / 16]))
-                    .padding(size * 0.1)
-            )
-            .overlay(PocketShape().stroke(LP.onPrimary, style: StrokeStyle(lineWidth: size / 14, lineCap: .round, lineJoin: .round)).padding(size * 0.2))
+        RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+            .fill(LinearGradient(colors: [LP.primary, LP.primary.opacity(0.86)], startPoint: .top, endPoint: .bottom))
+            .overlay(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 1))
+            .overlay(PocketShape().stroke(LP.onPrimary, style: StrokeStyle(lineWidth: size / 13, lineCap: .round, lineJoin: .round)).padding(size * 0.2))
             .frame(width: size, height: size)
-            .rotationEffect(.degrees(-6))
             .accessibilityHidden(true)
     }
 }
@@ -66,7 +61,7 @@ enum PocketIcon {
 
 // MARK: Buttons
 
-/// Pill buttons from the prototype: primary (violet), sun (yellow "New"), ghost, danger, text.
+/// Buttons: primary (indigo), sun (kept for call sites; same as primary), ghost (secondary), danger, text.
 struct PillButtonStyle: ButtonStyle {
     enum Kind { case primary, sun, ghost, danger, text }
     var kind: Kind = .ghost
@@ -75,31 +70,29 @@ struct PillButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let h: CGFloat = big ? 44 : 32
+        let h: CGFloat = big ? 40 : 30
+        let shape = RoundedRectangle(cornerRadius: big ? LP.radiusM : 7, style: .continuous)
         configuration.label
-            .font(.system(size: big ? 15 : 13, weight: .semibold))
+            .font(.system(size: big ? 14 : 13, weight: kind == .ghost ? .medium : .semibold))
             .labelStyle(PillLabelStyle())
             .lineLimit(1)
-            .padding(.horizontal, square ? 0 : (kind == .text ? 6 : 13))
+            .padding(.horizontal, square ? 0 : (kind == .text ? 6 : 12))
             .frame(minWidth: square ? h : nil, minHeight: h)
             .foregroundStyle(foreground)
-            .background(background, in: RoundedRectangle(cornerRadius: big ? 14 : h / 2, style: .continuous))
+            .background(background, in: shape)
             .overlay {
-                if kind == .ghost {
-                    RoundedRectangle(cornerRadius: big ? 14 : h / 2, style: .continuous).strokeBorder(LP.line, lineWidth: 1)
-                }
+                if kind == .ghost { shape.strokeBorder(LP.line, lineWidth: LP.hairline) }
             }
-            .shadow(color: kind == .primary ? LP.primary.opacity(0.35) : .clear, radius: 6, y: 4)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .overlay { if configuration.isPressed { shape.fill(Color.black.opacity(0.08)) } }
             .opacity(isEnabled ? 1 : 0.45)
-            .animation(.spring(response: 0.2, dampingFraction: 0.6), value: configuration.isPressed)
-            .contentShape(RoundedRectangle(cornerRadius: h / 2))
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .contentShape(shape)
     }
 
     private var foreground: Color {
         switch kind {
         case .primary: return LP.onPrimary
-        case .sun: return LP.onSun
+        case .sun: return LP.onPrimary
         case .ghost: return LP.ink
         case .danger: return .white
         case .text: return LP.primary
@@ -109,7 +102,7 @@ struct PillButtonStyle: ButtonStyle {
     private var background: Color {
         switch kind {
         case .primary: return LP.primary
-        case .sun: return LP.sun
+        case .sun: return LP.primary
         case .ghost: return LP.surface
         case .danger: return LP.danger
         case .text: return .clear
@@ -120,7 +113,7 @@ struct PillButtonStyle: ButtonStyle {
 private struct PillLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack(spacing: 6) {
-            configuration.icon.font(.system(size: 12, weight: .bold))
+            configuration.icon.font(.system(size: 12, weight: .medium))
             configuration.title
         }
     }
@@ -146,9 +139,9 @@ struct IconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(tint)
-                .symbolEffect(.bounce, value: filled)
+                .contentTransition(.symbolEffect(.replace))
         }
         .buttonStyle(.squarePill)
         .help(Text(label))
@@ -166,13 +159,13 @@ struct ChipButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 12.5, weight: .semibold))
-                .padding(.horizontal, 12)
-                .frame(minHeight: 28)
-                .foregroundStyle(on ? LP.bg : LP.ink)
-                .background(Capsule().fill(on ? LP.ink : LP.surface))
-                .overlay(Capsule().strokeBorder(on ? LP.ink : LP.line, lineWidth: 1.5))
-                .contentShape(Capsule())
+                .font(.system(size: 12.5, weight: on ? .semibold : .medium))
+                .padding(.horizontal, 11)
+                .frame(minHeight: 26)
+                .foregroundStyle(on ? LP.primary : LP.ink)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(on ? LP.primarySoft : LP.surface))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(on ? LP.primary.opacity(0.45) : LP.line, lineWidth: LP.hairline))
+                .contentShape(RoundedRectangle(cornerRadius: 7))
         }
         .buttonStyle(.plain)
         .animation(LP.spring, value: on)
@@ -188,13 +181,13 @@ struct Card<Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let title { Text(title).font(.system(size: 13, weight: .bold)) }
+            if let title { Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(LP.ink) }
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(padding)
-        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: LP.hairline))
     }
 }
 
@@ -207,7 +200,7 @@ struct NoteBanner<Trailing: View>: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).foregroundStyle(tint)
+            Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(tint)
             // Wrap within the available width. (`fixedSize(vertical:)` here broke the whole window's
             // layout on screens without a ScrollView, e.g. Recently deleted.)
             text.font(.system(size: 13))
@@ -217,7 +210,12 @@ struct NoteBanner<Trailing: View>: View {
             trailing
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .background(LP.surface2, in: RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous))
+        .overlay(alignment: .leading) {
+            UnevenRoundedRectangle(topLeadingRadius: LP.radiusM, bottomLeadingRadius: LP.radiusM, style: .continuous)
+                .fill(tint).frame(width: 3)
+        }
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).strokeBorder(LP.line, lineWidth: LP.hairline))
         .accessibilityElement(children: .contain)
     }
 }
@@ -233,10 +231,10 @@ struct CollectionDot: View {
     let color: Color
     var size: CGFloat = 10
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.4, style: .continuous)
+        Circle()
             .fill(color)
+            .frame(width: size * 0.85, height: size * 0.85)
             .frame(width: size, height: size)
-            .rotationEffect(.degrees(8))
             .accessibilityHidden(true)
     }
 }
@@ -250,16 +248,17 @@ struct ScreenHeader<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(title)
-                .font(LP.display(24))
-                .tracking(-0.4)
+                .font(LP.display(22, .bold))
+                .tracking(-0.3)
+                .foregroundStyle(LP.ink)
                 .lineLimit(1)
                 .accessibilityAddTraits(.isHeader)
-            if let count { Text(count).font(.system(size: 13)).foregroundStyle(LP.muted) }
+            if let count { Text(count).font(.system(size: 13)).monospacedDigit().foregroundStyle(LP.muted) }
             Spacer(minLength: 8)
             trailing
         }
-        .padding(.horizontal, 18)
-        .padding(.top, 14)
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
         .padding(.bottom, 10)
     }
 }
@@ -283,10 +282,10 @@ struct SearchField: View {
                     .accessibilityLabel(Text("Clear search"))
             }
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 38)
-        .background(LP.surface2, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(focus.wrappedValue ? LP.primary : LP.line, lineWidth: 1.5))
+        .padding(.horizontal, 10)
+        .frame(minHeight: 32)
+        .background(LP.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(focus.wrappedValue ? LP.primary : LP.line, lineWidth: focus.wrappedValue ? 1.5 : LP.hairline))
         .animation(.easeOut(duration: 0.15), value: focus.wrappedValue)
         .background {
             Button("") { focus.wrappedValue = true }.keyboardShortcut("f").opacity(0).accessibilityHidden(true)
@@ -302,9 +301,12 @@ struct EmptyState: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: symbol).font(.system(size: 30, weight: .semibold)).foregroundStyle(LP.primary.opacity(0.6))
-                .padding(.bottom, 4)
-            Text(title).font(LP.display(17, .bold)).foregroundStyle(LP.ink)
+            Image(systemName: symbol).font(.system(size: 22, weight: .regular)).foregroundStyle(LP.muted)
+                .frame(width: 52, height: 52)
+                .background(LP.surface2, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: LP.hairline))
+                .padding(.bottom, 6)
+            Text(title).font(LP.display(15, .semibold)).foregroundStyle(LP.ink)
             Text(message).font(.system(size: 13)).foregroundStyle(LP.muted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: 280)
@@ -326,15 +328,13 @@ struct StarButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: on ? "star.fill" : "star")
-                .font(.system(size: 19, weight: .semibold))
+                .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(on ? LP.sun : LP.muted)
-                .scaleEffect(burst ? 1.35 : 1)
-                .rotationEffect(.degrees(burst ? 14 : (hover ? -8 : 0)))
+                .scaleEffect(burst ? 1.2 : 1)
                 .animation(LP.pop, value: burst)
-                .frame(width: 36, height: 36)
-                .background(hover ? LP.sun.opacity(0.25) : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .scaleEffect(hover ? 1.08 : 1)
-                .animation(.easeOut(duration: 0.15), value: hover)
+                .frame(width: 32, height: 32)
+                .background(hover ? LP.surface2 : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .animation(.easeOut(duration: 0.12), value: hover)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -342,6 +342,29 @@ struct StarButton: View {
         .onHover { hover = $0 }
         .help(on ? Text("In Favorites") : Text("Save to Favorites"))
         .accessibilityLabel(on ? Text("In Favorites") : Text("Save to Favorites"))
+    }
+}
+
+// MARK: Trust
+
+/// Quiet line that states the security model once ("End-to-end encrypted · No server").
+struct TrustFootnote: View {
+    var body: some View {
+        Label {
+            Text("End-to-end encrypted · No server")
+        } icon: {
+            Image(systemName: "lock.shield")
+        }
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(LP.muted)
+        .labelStyle(TrustLabelStyle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct TrustLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 5) { configuration.icon; configuration.title }
     }
 }
 
@@ -362,14 +385,14 @@ struct ToastOverlay: View {
                         Button("Undo") { Task { await toasts.performUndo() } }
                             .buttonStyle(.plain)
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(LP.sun)
+                            .foregroundStyle(LP.primaryOnInk)
                             .keyboardShortcut("z")
                     }
                 }
                 .foregroundStyle(LP.bg)
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(LP.ink, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .shadow(color: .black.opacity(0.18), radius: 14, y: 8)
+                .background(LP.ink, in: RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous))
+                .shadow(color: .black.opacity(0.16), radius: 16, y: 6)
                 .frame(maxWidth: 520)
                 .id(t.id)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -393,9 +416,9 @@ struct ToastOverlay: View {
 
     private func tint(_ s: ToastCenter.Style) -> Color {
         switch s {
-        case .success: return LP.mint
-        case .warning: return LP.sun
-        case .error: return LP.coral
+        case .success: return Color(light: 0x4CC98F, dark: 0x167A4E)
+        case .warning: return Color(light: 0xF0A847, dark: 0x9E5A00)
+        case .error: return Color(light: 0xFF8BA3, dark: 0xC2385A)
         case .info: return LP.bg
         }
     }

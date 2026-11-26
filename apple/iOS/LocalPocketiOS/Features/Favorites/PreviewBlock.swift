@@ -24,8 +24,8 @@ struct PreviewBlock: View {
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(s.kind == .code ? LP.surface2 : LP.surface))
-                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LP.line))
+                .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(s.kind == .code ? LP.surface2 : LP.surface))
+                .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line))
         case .link:
             let url = URL(string: detail.body ?? "")
             Card {
@@ -45,7 +45,7 @@ struct PreviewBlock: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFit()
                     .frame(maxWidth: .infinity, maxHeight: 320)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
                     .onTapGesture { if let u = detail.fileURL { onQuickLook(u) } }
                     .accessibilityLabel(Text("Image \(detail.summary.title)"))
                     .accessibilityAddTraits(.isButton)
@@ -75,12 +75,19 @@ struct PreviewBlock: View {
         }
     }
 
-    /// Bold coloured cover from the prototype, with a play button for videos.
+    /// Cover for images and videos: the thumbnail when there is one, otherwise a quiet surface with
+    /// the type tile; a play button for videos.
     private func mediaCover(play: Bool) -> some View {
         let s = detail.summary
         let local = detail.fileURL
         return ZStack(alignment: .bottomLeading) {
-            LinearGradient(colors: [s.kind.tint, s.kind.tint.opacity(0.72)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            LP.surface2
+            if thumb == nil {
+                KindTile(s.kind, size: 52)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .offset(y: -20)
+                    .accessibilityHidden(true)
+            }
             if let thumb {
                 // Color.clear takes exactly the cover's size; the filled image must not grow the ZStack
                 // (it pushed the title below the clipped bottom edge).
@@ -90,23 +97,12 @@ struct PreviewBlock: View {
                     .overlay(LinearGradient(colors: [.clear, .black.opacity(0.55)], startPoint: .center, endPoint: .bottom))
                     .accessibilityHidden(true)
             }
-            RoundedRectangle(cornerRadius: 44, style: .continuous)
-                .fill(.white.opacity(0.18))
-                .frame(width: 170, height: 170)
-                .rotationEffect(.degrees(18))
-                .offset(x: 40, y: -60)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(.white.opacity(0.12))
-                .frame(width: 70, height: 70)
-                .rotationEffect(.degrees(-14))
-                .offset(x: -30, y: 30)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
             if play {
                 Button { if let local { onPlay(local) } } label: {
-                    Image(systemName: "play.fill").font(.title2.weight(.bold)).foregroundStyle(.white)
-                        .frame(width: 56, height: 56)
-                        .background(Circle().fill(.white.opacity(local == nil ? 0.18 : 0.3)))
+                    Image(systemName: "play.fill").font(.title3.weight(.semibold)).foregroundStyle(.white)
+                        .frame(width: 52, height: 52)
+                        .background(Circle().fill(.black.opacity(local == nil ? 0.25 : 0.45)))
+                        .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 1))
                 }
                 .disabled(local == nil)
                 .accessibilityLabel(local == nil ? Text("Download to play") : Text("Play"))
@@ -114,16 +110,17 @@ struct PreviewBlock: View {
                 .padding(16)
             }
             VStack(alignment: .leading, spacing: 2) {
-                Text((s.title as NSString).deletingPathExtension).font(.lpDisplay(.title2, weight: .heavy)).foregroundStyle(.white)
+                Text((s.title as NSString).deletingPathExtension).font(.lpDisplay(.title3, weight: .semibold))
+                    .foregroundStyle(thumb == nil ? LP.ink : .white)
                     .lineLimit(2)
                 Text([detail.info, Fmt.bytes(s.byteSize)].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                    .font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.9))
+                    .font(.subheadline).foregroundStyle(thumb == nil ? LP.muted : .white.opacity(0.9))
             }
             .padding(16)
         }
         .frame(height: 210)
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .shadow(color: s.kind.tint.opacity(0.35), radius: 14, y: 8)
+        .clipShape(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
         .accessibilityElement(children: .contain)
     }
 }

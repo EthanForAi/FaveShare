@@ -29,7 +29,8 @@ struct ShareComposeView: View {
             }
         }
         .background(LP.surface)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
         .padding(.horizontal, 12)
         .frame(maxHeight: .infinity, alignment: .center)
         .animation(LP.spring, value: model.phase)
@@ -39,7 +40,7 @@ struct ShareComposeView: View {
         HStack {
             Button("Cancel") { model.cancel() }.frame(minWidth: 44, minHeight: 44)
             Spacer()
-            Text("FaveShare").font(.system(.headline, design: .rounded, weight: .heavy))
+            Text("FaveShare").font(.headline)
             Spacer()
             Button {
                 Task { await model.save() }
@@ -81,9 +82,9 @@ struct ShareComposeView: View {
                     Task { await model.save() }
                 } label: {
                     Text(model.phase == .saving ? "Saving…" : "Save to FaveShare")
-                        .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
+                        .font(.body.weight(.semibold)).frame(maxWidth: .infinity, minHeight: 50)
                         .foregroundStyle(LP.onPrimary)
-                        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LP.primary))
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(LP.primary))
                 }
                 .disabled(model.phase != .ready)
                 Text("It syncs to your Mac the next time FaveShare is open on Wi-Fi.")
@@ -100,12 +101,14 @@ struct ShareComposeView: View {
         return Button { model.selectedCollection = id } label: {
             HStack(spacing: 6) {
                 if let color { Circle().fill(color).frame(width: 8, height: 8) }
-                Text(title).font(.subheadline.weight(.semibold))
+                Text(title).font(.subheadline.weight(on ? .semibold : .medium))
             }
-            .padding(.horizontal, 14).frame(minHeight: 36)
-            .foregroundStyle(on ? LP.bg : LP.ink)
-            .background(Capsule().fill(on ? LP.ink : LP.surface))
-            .overlay(Capsule().strokeBorder(on ? LP.ink : LP.line, lineWidth: 1.5))
+            .padding(.horizontal, 12).frame(minHeight: 34)
+            .foregroundStyle(on ? LP.primary : LP.ink)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(on ? LP.primarySoft : LP.surface))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(on ? LP.primary.opacity(0.45) : LP.line, lineWidth: 1))
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -113,9 +116,9 @@ struct ShareComposeView: View {
 
     private var done: some View {
         VStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill").font(.system(size: 54)).foregroundStyle(LP.mint)
+            Image(systemName: "checkmark.circle.fill").font(.system(size: 48, weight: .regular)).foregroundStyle(LP.mint)
                 .symbolEffect(.bounce, value: model.phase)
-            Text("Saved to FaveShare").font(.system(.title3, design: .rounded, weight: .heavy)).foregroundStyle(LP.ink)
+            Text("Saved to FaveShare").font(.title3.weight(.semibold)).foregroundStyle(LP.ink)
         }
         .frame(maxWidth: .infinity, minHeight: 180)
     }

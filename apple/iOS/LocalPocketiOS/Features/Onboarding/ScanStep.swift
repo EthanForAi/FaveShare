@@ -26,7 +26,7 @@ struct ScanStep: View {
                 case .ready:
                     QRScanner { text in found(text) }
                         .frame(height: 300)
-                        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
                         .accessibilityLabel(Text("Camera"))
                 case .denied:
                     NoteBanner(icon: "camera.fill", text: Text("FaveShare can't use the camera. Allow it in Settings, or type the code instead."), tint: LP.tang) {
@@ -116,7 +116,7 @@ struct InviteNameStep: View {
             Lead(text: "You're joining as a new person. Others in the group see this name and the collections they share with everyone.")
             TextField("Your name", text: $name)
                 .padding(12)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
+                .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface2))
                 .accessibilityIdentifier("invite.name")
             if let error {
                 Label(error, systemImage: "exclamationmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(LP.danger)

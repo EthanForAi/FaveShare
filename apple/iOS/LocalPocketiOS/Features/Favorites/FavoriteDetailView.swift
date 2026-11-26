@@ -74,7 +74,7 @@ struct FavoriteDetailView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { Task { await model.setPinned(s.id, !s.pinned) } } label: {
                     Image(systemName: s.pinned ? "pin.fill" : "pin")
-                        .foregroundStyle(s.pinned ? LP.sun : LP.ink)
+                        .foregroundStyle(s.pinned ? LP.primary : LP.ink)
                         .symbolEffect(.bounce, value: s.pinned)
                 }
                 .accessibilityLabel(s.pinned ? "Unpin" : "Pin to top")
@@ -110,14 +110,16 @@ struct FavoriteDetailView: View {
     private func titleBlock(_ d: FavoriteDetail) -> some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(d.summary.title).font(.lpDisplay(.title2, weight: .bold)).foregroundStyle(LP.ink)
+                Text(d.summary.title).font(.lpDisplay(.title3, weight: .semibold)).foregroundStyle(LP.ink)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(metaLine(d)).font(.subheadline).foregroundStyle(LP.muted)
             }
             Spacer()
             Button { showEdit = true } label: {
-                Image(systemName: "pencil").font(.headline).frame(width: 44, height: 44)
-                    .background(Circle().fill(LP.surface))
+                Image(systemName: "pencil").font(.body.weight(.medium)).foregroundStyle(LP.ink).frame(width: 40, height: 40)
+                    .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface))
+                    .overlay(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+                    .frame(width: 44, height: 44)
             }
             .accessibilityLabel("Edit")
         }
@@ -185,7 +187,7 @@ struct FavoriteDetailView: View {
                     Text("Stays on this iPhone even when space runs low.").font(.footnote).foregroundStyle(LP.muted)
                 }
             }
-            .tint(LP.mint)
+            .tint(LP.primary)
             .accessibilityIdentifier("detail.keepOffline")
         }
     }
@@ -370,8 +372,8 @@ struct ConflictCard: View {
                 .frame(minHeight: 44)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LP.coral.opacity(0.09)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LP.coral, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+        .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(LP.coral.opacity(0.06)))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.coral.opacity(0.45), lineWidth: 1))
     }
 
     private func version(_ v: ConflictVersion, _ choice: ConflictChoice) -> some View {
@@ -382,8 +384,8 @@ struct ConflictCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(LP.line))
+        .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).strokeBorder(LP.line))
     }
 
     private func resolve(_ c: ConflictChoice) {
@@ -404,7 +406,7 @@ struct BlockedShareSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Share “\(detail.summary.title)”").font(.lpDisplay(.title3, weight: .bold)).lineLimit(2)
+            Text("Share “\(detail.summary.title)”").font(.lpDisplay(.title3, weight: .semibold)).lineLimit(2)
             NoteBanner(icon: "arrow.down.circle.fill",
                        text: Text("Download it first (\(Fmt.bytes(detail.summary.byteSize))) to share the full file."), tint: LP.tang)
             Text("You choose the chat and press send in that app. FaveShare never sends for you.")

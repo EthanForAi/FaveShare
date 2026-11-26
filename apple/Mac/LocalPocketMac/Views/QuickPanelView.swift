@@ -14,20 +14,17 @@ struct QuickPanelView: View {
         @Bindable var q = env.quick
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                PocketMark(size: 26)
-                HStack(spacing: 8) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(LP.muted)
-                    TextField("Search your favorites", text: $q.query)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 16))
-                        .focused($focused)
-                        .accessibilityLabel(Text("Search your favorites"))
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 42)
-                .background(LP.surface2, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(LP.primary, lineWidth: 1.5))
+                Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .regular)).foregroundStyle(LP.muted)
+                TextField("Search your favorites", text: $q.query)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 18))
+                    .focused($focused)
+                    .accessibilityLabel(Text("Search your favorites"))
+                PocketMark(size: 22)
             }
+            .padding(.horizontal, 6)
+            .frame(height: 40)
+            Divider().overlay(LP.line).padding(.horizontal, -14)
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 2) {
@@ -46,16 +43,17 @@ struct QuickPanelView: View {
                     if q.results.indices.contains(i) { proxy.scrollTo(q.results[i].id) }
                 }
             }
+            Divider().overlay(LP.line).padding(.horizontal, -14)
             HStack(spacing: 10) {
-                Text("↑ ↓ to move · Enter to copy · Esc to close").font(.system(size: 12)).foregroundStyle(LP.muted)
+                Text("↑ ↓ to move · Enter to copy · Esc to close").font(.system(size: 11.5)).foregroundStyle(LP.muted)
                 Spacer()
                 Button("Open FaveShare", action: onOpenApp).buttonStyle(.textPill).font(.system(size: 12))
             }
         }
         .padding(14)
         .frame(width: QuickPanelController.size.width, height: QuickPanelController.size.height)
-        .background(LP.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
         .tint(LP.primary)
         .onAppear { focused = true }
         .onChange(of: q.presentation) { _, _ in focused = true }
@@ -70,22 +68,23 @@ private struct QuickRow: View {
         HStack(spacing: 10) {
             Thumb(item: item, size: 34)
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
+                Text(item.title).font(.system(size: 13.5, weight: .medium)).foregroundStyle(LP.ink).lineLimit(1)
                 Text(item.subtitle).font(.system(size: 12)).foregroundStyle(LP.muted).lineLimit(1)
             }
             Spacer(minLength: 6)
             if on {
                 Text("Enter")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(LP.muted)
-                    .padding(.horizontal, 7).padding(.vertical, 3)
-                    .background(LP.line.opacity(0.7), in: RoundedRectangle(cornerRadius: 6))
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(LP.surface, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
             } else if item.pinned {
-                Image(systemName: "pin.fill").font(.system(size: 10)).foregroundStyle(LP.sun)
+                Image(systemName: "pin.fill").font(.system(size: 9)).foregroundStyle(LP.muted)
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 7)
-        .background(on ? LP.primary.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(on ? LP.primarySoft : .clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .contentShape(Rectangle())
         .animation(.easeOut(duration: 0.12), value: on)
         .accessibilityElement(children: .combine)

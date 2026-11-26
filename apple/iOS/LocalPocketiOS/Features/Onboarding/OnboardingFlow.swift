@@ -87,7 +87,7 @@ struct StepPage<Content: View, Actions: View>: View {
 struct Headline: View {
     let text: LocalizedStringKey
     var body: some View {
-        Text(text).font(.lpDisplay(.largeTitle, weight: .heavy)).foregroundStyle(LP.ink)
+        Text(text).font(.lpDisplay(.largeTitle, weight: .bold)).foregroundStyle(LP.ink)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
     }
@@ -108,9 +108,9 @@ struct WelcomeStep: View {
 
     var body: some View {
         StepPage {
-            LogoMark(size: 72)
-                .scaleEffect(appeared ? 1 : 0.5)
-                .rotationEffect(.degrees(appeared ? 0 : -30))
+            LogoMark(size: 64)
+                .opacity(appeared ? 1 : 0)
+                .offset(y: appeared ? 0 : 8)
                 .padding(.top, 30)
             Headline(text: "Your favorites on your Mac and iPhone")
             Lead(text: "Save the text, photos and files you reuse. They sync over your own Wi-Fi. No account, no cloud.")
@@ -120,6 +120,7 @@ struct WelcomeStep: View {
                 feature("square.and.arrow.up.fill", LP.primary, "Share to WeChat, WhatsApp, Mail in two taps")
             }
             .padding(.top, 8)
+            TrustFootnote().padding(.top, 6)
         } actions: {
             Button { path.append(.scan) } label: { Label("Scan a code", systemImage: "qrcode.viewfinder") }
                 .buttonStyle(BigButtonStyle())
@@ -132,13 +133,16 @@ struct WelcomeStep: View {
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("onboarding.firstDevice")
         }
-        .onAppear { withAnimation(LP.pop.delay(0.1)) { appeared = true } }
+        .onAppear { withAnimation(.easeOut(duration: 0.4).delay(0.1)) { appeared = true } }
     }
 
     private func feature(_ icon: String, _ tint: Color, _ text: LocalizedStringKey) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).font(.headline).foregroundStyle(tint)
-                .frame(width: 36, height: 36).background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(tint.opacity(0.16)))
+            Image(systemName: icon).font(.body.weight(.medium)).foregroundStyle(tint)
+                .frame(width: 34, height: 34)
+                .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(LP.surface))
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+                .accessibilityHidden(true)
             Text(text).font(.subheadline.weight(.medium)).foregroundStyle(LP.ink)
         }
     }
@@ -150,7 +154,7 @@ struct RemovedStep: View {
 
     var body: some View {
         StepPage {
-            LogoMark(size: 72).saturation(0.2).padding(.top, 30)
+            LogoMark(size: 64).saturation(0.2).padding(.top, 30)
             Headline(text: "This iPhone was removed")
             Lead(text: "Your Mac stopped syncing with it. Favorites already saved here stay on this phone.")
             NoteBanner(icon: "lock.fill", text: Text("To join again you need the group's current password."), tint: LP.tang)
@@ -252,12 +256,11 @@ struct FoundDeviceRow: View {
                     .font(.subheadline).foregroundStyle(LP.muted)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Image(systemName: "chevron.right").font(.headline).foregroundStyle(LP.primary)
+            Image(systemName: "chevron.right").font(.subheadline.weight(.semibold)).foregroundStyle(LP.muted)
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LP.surface))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
-            .strokeBorder(LP.primary.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])))
+        .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(LP.surface))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.primary.opacity(0.45), lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 }
@@ -272,17 +275,17 @@ struct ManualAddressSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Enter the Mac's address").font(.lpDisplay(.title2, weight: .heavy))
+            Text("Enter the Mac's address").font(.lpDisplay(.title3, weight: .semibold))
             Text("On your Mac, open FaveShare > Devices. The address looks like 192.168.1.20:47600.")
                 .font(.subheadline).foregroundStyle(LP.muted)
             HStack(spacing: 10) {
                 TextField("192.168.1.20", text: $host)
                     .keyboardType(.numbersAndPunctuation).textInputAutocapitalization(.never).autocorrectionDisabled()
-                    .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(LP.surface2))
+                    .padding(12).background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface2))
                     .accessibilityLabel("Address")
                 TextField("Port", text: $port)
                     .keyboardType(.numberPad).frame(width: 90)
-                    .padding(12).background(RoundedRectangle(cornerRadius: 14).fill(LP.surface2))
+                    .padding(12).background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface2))
                     .accessibilityLabel("Port")
             }
             if let error { Text(error).font(.subheadline.weight(.semibold)).foregroundStyle(LP.danger) }
@@ -364,14 +367,14 @@ struct PasswordStep: View {
                     .onSubmit { field = .name }
                     .font(.body.monospaced())
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
+                    .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface2))
                     .accessibilityIdentifier("onboarding.deviceCode")
                 TextField("Your name (if it's a family invite)", text: $name)
                     .focused($field, equals: .name)
                     .submitLabel(.join)
                     .onSubmit { field = nil; join() }
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
+                    .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface2))
                     .accessibilityIdentifier("onboarding.personName")
                 Text("An Add my device code makes this iPhone yours, with all your favorites. An Invite family code makes you a new person.")
                     .font(.footnote).foregroundStyle(LP.muted)
@@ -383,7 +386,7 @@ struct PasswordStep: View {
                     .submitLabel(.join)
                     .onSubmit { join() }
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
+                    .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface2))
                     .accessibilityIdentifier("onboarding.passwordName")
                 Text("With the password you join as a new person and see only Team collections. For your own iPhone, use a code instead.")
                     .font(.footnote).foregroundStyle(LP.muted)
@@ -464,7 +467,7 @@ struct CreateGroupStep: View {
                 Text("Your name (optional, for a team)").font(.subheadline.weight(.semibold))
                 TextField("As teammates will see it", text: $name)
                     .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
+                    .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface2))
                     .accessibilityIdentifier("onboarding.createName")
             }
             PasswordField(text: $password, label: "New group password")
@@ -513,7 +516,7 @@ struct JoinedStep: View {
             } else if let code = model.groupState?.shortCode {
                 Card {
                     Text("On your Mac, pick the iPhone with this code:").font(.subheadline).foregroundStyle(LP.muted)
-                    Text(code).font(.lpDisplay(.title, weight: .heavy)).monospaced().foregroundStyle(LP.primary)
+                    Text(code).font(.title.monospaced().weight(.semibold)).tracking(3).foregroundStyle(LP.primary)
                         .accessibilityIdentifier("onboarding.code")
                 }
             }

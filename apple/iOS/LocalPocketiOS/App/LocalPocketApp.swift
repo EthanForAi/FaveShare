@@ -61,7 +61,7 @@ struct StartupErrorView: View {
     var body: some View {
         VStack(spacing: 16) {
             LogoMark(size: 64).saturation(0.2)
-            Text("FaveShare couldn't open your library").font(.lpDisplay(.title2, weight: .heavy))
+            Text("FaveShare couldn't open your library").font(.lpDisplay(.title2, weight: .bold))
                 .multilineTextAlignment(.center)
             Text(message).font(.subheadline).foregroundStyle(LP.muted).multilineTextAlignment(.center)
             Button("Try again", action: retry).buttonStyle(BigButtonStyle())
@@ -117,14 +117,16 @@ struct MainTabs: View {
 /// Top toast (the prototype shows phone toasts under the Dynamic Island).
 struct ToastLayer: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         VStack {
             if let t = model.toast {
                 HStack(spacing: 10) {
+                    // Content uses the opposite appearance so status colours stay readable on the ink toast.
                     Image(systemName: t.icon).foregroundStyle(t.tint == .clear ? LP.mint : t.tint)
                         .accessibilityHidden(true)
-                    Text(t.message).font(.subheadline.weight(.medium)).foregroundStyle(LP.bg)
+                    Text(t.message).font(.subheadline.weight(.medium)).foregroundStyle(LP.ink)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                     if let title = t.actionTitle, let action = t.action {
@@ -132,17 +134,18 @@ struct ToastLayer: View {
                             action()
                             withAnimation(LP.spring) { model.toast = nil }
                         }
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(LP.sun)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(LP.primary)
                         .frame(minWidth: 44, minHeight: 44)
                         .accessibilityIdentifier("toast.action")
                     }
                 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LP.ink))
-                .shadow(color: .black.opacity(0.18), radius: 16, y: 8)
+                .environment(\.colorScheme, scheme == .dark ? .light : .dark)
+                .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(LP.ink))
+                .shadow(color: .black.opacity(0.16), radius: 16, y: 6)
                 .padding(.horizontal, 14)
-                .transition(.move(edge: .top).combined(with: .opacity).combined(with: .scale(scale: 0.9)))
+                .transition(.move(edge: .top).combined(with: .opacity))
                 .id(t.id)
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("toast")

@@ -3,21 +3,21 @@ import UIKit
 import LocalPocketKit
 import LocalPocketUI
 
-// Small building blocks that follow the prototype: soft cards, tinted notes, chips, big rounded
-// buttons, a playful logo mark, a radar pulse, a star with a burst.
+// Small building blocks (see docs/design-direction.md): hairline cards, quiet notes with a
+// coloured icon, segmented chips, indigo primary buttons, the upright logo mark, a calm radar.
 
 // MARK: Typography
 
 extension Font {
-    /// Rounded heavy display face, scaled with Dynamic Type.
-    static func lpDisplay(_ style: Font.TextStyle, weight: Font.Weight = .heavy) -> Font {
-        .system(style, design: .rounded, weight: weight)
+    /// Display face (San Francisco), scaled with Dynamic Type. Heavy/black map to bold.
+    static func lpDisplay(_ style: Font.TextStyle, weight: Font.Weight = .bold) -> Font {
+        .system(style, design: .default, weight: weight == .heavy || weight == .black ? .bold : weight)
     }
 }
 
 // MARK: Screen header
 
-/// Big rounded title used at the top of each tab (the prototype's heavy display headings).
+/// Large title used at the top of each tab.
 /// Root screens hide the navigation bar and show this instead, so the look is the same on every iOS.
 struct ScreenHeader<Trailing: View>: View {
     let title: LocalizedStringKey
@@ -26,7 +26,7 @@ struct ScreenHeader<Trailing: View>: View {
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
             Text(title)
-                .font(.lpDisplay(.largeTitle, weight: .heavy))
+                .font(.lpDisplay(.largeTitle, weight: .bold))
                 .foregroundStyle(LP.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -83,28 +83,54 @@ struct SearchField: View {
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 44)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(focused ? LP.primary : LP.line, lineWidth: 1.5))
+        .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).strokeBorder(focused ? LP.primary : LP.line, lineWidth: focused ? 1.5 : 1))
         .animation(.easeOut(duration: 0.15), value: focused)
     }
 }
 
 // MARK: Containers
 
-/// White rounded card with a hairline border.
+/// Surface card with a hairline border.
 struct Card<Content: View>: View {
-    var padding: CGFloat = 14
+    var padding: CGFloat = 16
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 10) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LP.surface))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(LP.surface))
+            .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: LP.hairline))
     }
 }
 
-/// Tinted information strip ("Only on this iPhone", "Off Wi-Fi"…).
+/// Uppercase-free section label above a group of cards ("In your Team", "Storage").
+struct SectionLabel: View {
+    let title: LocalizedStringKey
+    var body: some View {
+        Text(title)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(LP.muted)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// One quiet line that states the security model ("End-to-end encrypted · No server").
+struct TrustFootnote: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "lock.shield").accessibilityHidden(true)
+            Text("End-to-end encrypted · No server")
+        }
+        .font(.footnote.weight(.medium))
+        .foregroundStyle(LP.muted)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Information strip ("Only on this iPhone", "Off Wi-Fi"…): neutral surface, coloured icon.
 struct NoteBanner<Trailing: View>: View {
     let icon: String
     let text: Text
@@ -113,13 +139,16 @@ struct NoteBanner<Trailing: View>: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Image(systemName: icon).font(.subheadline.weight(.semibold)).foregroundStyle(tint)
+            Image(systemName: icon).font(.subheadline.weight(.medium)).foregroundStyle(tint)
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.opacity(0.12)))
                 .accessibilityHidden(true)
             text.font(.subheadline).foregroundStyle(LP.ink).frame(maxWidth: .infinity, alignment: .leading)
             trailing
         }
         .padding(.horizontal, 12).padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(tint.opacity(0.13)))
+        .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).strokeBorder(LP.line, lineWidth: LP.hairline))
         .accessibilityElement(children: .combine)
     }
 }
@@ -145,24 +174,25 @@ struct Chip: View {
         Button(action: action) {
             HStack(spacing: 6) {
                 if let color { Circle().fill(color).frame(width: 8, height: 8) }
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(title).font(.subheadline.weight(selected ? .semibold : .medium)).lineLimit(1)
                 if team {
                     Image(systemName: "person.2.fill").font(.caption2)
-                        .foregroundStyle(selected ? LP.bg.opacity(0.75) : LP.mint)
+                        .foregroundStyle(selected ? LP.primary.opacity(0.8) : LP.muted)
                         .accessibilityLabel(Text("Shared with your team"))
                 }
                 if let count {
                     Text(count, format: .number).font(.footnote.weight(.semibold)).monospacedDigit()
-                        .foregroundStyle(selected ? LP.bg.opacity(0.75) : LP.muted)
+                        .foregroundStyle(selected ? LP.primary.opacity(0.8) : LP.muted)
                         .contentTransition(.numericText())
                 }
             }
-            .padding(.horizontal, 14)
-            .frame(minHeight: 36)
-            .foregroundStyle(selected ? LP.bg : LP.ink)
-            .background(Capsule().fill(selected ? LP.ink : LP.surface))
-            .overlay(Capsule().strokeBorder(selected ? LP.ink : LP.line, lineWidth: 1.5))
-            .contentShape(Capsule())
+            .padding(.horizontal, 12)
+            .frame(minHeight: 34)
+            .foregroundStyle(selected ? LP.primary : LP.ink)
+            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(selected ? LP.primarySoft : LP.surface))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(selected ? LP.primary.opacity(0.45) : LP.line, lineWidth: LP.hairline))
+            .contentShape(RoundedRectangle(cornerRadius: 9))
+            .frame(minHeight: 44)
         }
         .buttonStyle(PressScaleStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -171,26 +201,26 @@ struct Chip: View {
 
 // MARK: Buttons
 
-/// Big rounded button used for primary actions.
+/// Full-width button for primary actions (`sun` is kept for call sites and looks like primary).
 struct BigButtonStyle: ButtonStyle {
     enum Kind { case primary, ghost, danger, sun }
     var kind: Kind = .primary
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         configuration.label
-            .font(.headline)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .font(.body.weight(.semibold))
+            .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, 16)
             .foregroundStyle(foreground)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(background))
+            .background(shape.fill(background))
             .overlay {
-                if kind == .ghost { RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1) }
+                if kind == .ghost { shape.strokeBorder(LP.line, lineWidth: LP.hairline) }
             }
-            .shadow(color: kind == .primary ? LP.primary.opacity(0.35) : .clear, radius: 10, y: 6)
+            .overlay { if configuration.isPressed { shape.fill(Color.black.opacity(0.08)) } }
             .opacity(enabled ? 1 : 0.5)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(LP.pop, value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 
     private var background: Color {
@@ -198,42 +228,44 @@ struct BigButtonStyle: ButtonStyle {
         case .primary: return LP.primary
         case .ghost: return LP.surface
         case .danger: return LP.danger
-        case .sun: return LP.sun
+        case .sun: return LP.primary
         }
     }
     private var foreground: Color {
         switch kind {
         case .primary: return LP.onPrimary
         case .ghost: return LP.ink
-        case .danger: return LP.surface
-        case .sun: return LP.onSun
+        case .danger: return .white
+        case .sun: return LP.onPrimary
         }
     }
 }
 
-/// Small capsule button ("Sync now", "Keep this one").
+/// Compact button ("Sync now", "Keep this one").
 struct PillButtonStyle: ButtonStyle {
     var prominent = false
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous)
         configuration.label
             .font(.subheadline.weight(.semibold))
             .padding(.horizontal, 14)
             .frame(minHeight: 44)
             .foregroundStyle(prominent ? LP.onPrimary : LP.ink)
-            .background(Capsule().fill(prominent ? LP.primary : LP.surface))
-            .overlay { if !prominent { Capsule().strokeBorder(LP.line, lineWidth: 1) } }
-            .scaleEffect(configuration.isPressed ? 0.95 : 1)
-            .animation(LP.pop, value: configuration.isPressed)
+            .background(shape.fill(prominent ? LP.primary : LP.surface))
+            .overlay { if !prominent { shape.strokeBorder(LP.line, lineWidth: LP.hairline) } }
+            .overlay { if configuration.isPressed { shape.fill(Color.black.opacity(0.08)) } }
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
-/// Springy press feedback for custom rows.
+/// Subtle press feedback for custom rows (a small dim, no bounce).
 struct PressScaleStyle: ButtonStyle {
-    var scale: CGFloat = 0.97
+    var scale: CGFloat = 0.99
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? scale : 1)
-            .animation(LP.pop, value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.75 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -256,20 +288,18 @@ struct PocketShape: Shape {
     }
 }
 
-/// Tilted violet square with a stitched border and the pocket glyph.
+/// Upright indigo tile with the pocket glyph (the brand mark).
 struct LogoMark: View {
     var size: CGFloat = 64
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: size * 0.31, style: .continuous).fill(LP.primary)
-            RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-                .strokeBorder(LP.onPrimary.opacity(0.7), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                .padding(size * 0.07)
-            PocketShape().stroke(LP.onPrimary, style: StrokeStyle(lineWidth: size * 0.055, lineCap: .round, lineJoin: .round))
-                .padding(size * 0.08)
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
+                .fill(LinearGradient(colors: [LP.primary, LP.primary.opacity(0.86)], startPoint: .top, endPoint: .bottom))
+            RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).strokeBorder(.white.opacity(0.12), lineWidth: 1)
+            PocketShape().stroke(LP.onPrimary, style: StrokeStyle(lineWidth: size * 0.06, lineCap: .round, lineJoin: .round))
+                .padding(size * 0.1)
         }
         .frame(width: size, height: size)
-        .rotationEffect(.degrees(-6))
         .accessibilityHidden(true)
     }
 }
@@ -284,16 +314,17 @@ struct Radar: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(tint.opacity(0.18))
-                .scaleEffect(pulse ? 1.6 : 1)
+            Circle().strokeBorder(tint.opacity(0.35), lineWidth: 1)
+                .scaleEffect(pulse ? 1.5 : 1)
                 .opacity(pulse ? 0 : 1)
-            Circle().fill(tint.opacity(0.16))
-            Image(systemName: icon).font(.title.weight(.bold)).foregroundStyle(tint)
+            Circle().fill(tint.opacity(0.10))
+            Circle().strokeBorder(tint.opacity(0.22), lineWidth: 1)
+            Image(systemName: icon).font(.title2.weight(.medium)).foregroundStyle(tint)
         }
         .frame(width: 64, height: 64)
         .onAppear {
             guard animating, !reduceMotion else { return }
-            withAnimation(.easeOut(duration: 1.3).repeatForever(autoreverses: false)) { pulse = true }
+            withAnimation(.easeOut(duration: 1.8).repeatForever(autoreverses: false)) { pulse = true }
         }
         .accessibilityHidden(true)
     }
@@ -310,7 +341,7 @@ struct ProgressBar: View {
                 Capsule().fill(tint).frame(width: max(8, g.size.width * min(1, max(0, value))))
             }
         }
-        .frame(height: 8)
+        .frame(height: 6)
         .animation(.easeOut(duration: 0.25), value: value)
         .accessibilityElement()
         .accessibilityValue(Text("\(Int(value * 100)) percent"))
@@ -322,9 +353,10 @@ struct DeviceTile: View {
     let kind: DeviceKind
     var tint: Color = LP.primary
     var body: some View {
-        RoundedRectangle(cornerRadius: 13, style: .continuous)
-            .fill(tint.opacity(0.17))
-            .overlay(Image(systemName: kind.symbol).font(.title3.weight(.semibold)).foregroundStyle(tint))
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(LP.surface2)
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(LP.line, lineWidth: LP.hairline))
+            .overlay(Image(systemName: kind.symbol).font(.title3.weight(.regular)).foregroundStyle(tint))
             .frame(width: 44, height: 44)
             .accessibilityHidden(true)
     }
@@ -343,7 +375,7 @@ extension DeviceKind {
     }
 }
 
-/// Star toggle with a playful burst when it turns on.
+/// Star toggle with a small bounce when it turns on.
 struct StarButton: View {
     let on: Bool
     var disabled = false
@@ -356,13 +388,10 @@ struct StarButton: View {
             action()
         } label: {
             Image(systemName: on ? "star.fill" : "star")
-                .font(.title3.weight(.semibold))
+                .font(.title3.weight(.regular))
                 .foregroundStyle(on ? LP.sun : LP.muted)
-                .symbolEffect(.bounce.up.byLayer, value: burst)
-                .rotationEffect(.degrees(on ? 0 : -8))
-                .scaleEffect(on ? 1.08 : 1)
+                .symbolEffect(.bounce.byLayer, value: burst)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(on ? LP.sun.opacity(0.18) : .clear))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -384,7 +413,7 @@ struct ItemThumb: View {
             if let image {
                 Image(uiImage: image).resizable().scaledToFill()
                     .frame(width: size, height: size)
-                    .clipShape(RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
                     .accessibilityLabel(kind.label)
             } else {
                 KindTile(kind, size: size)
@@ -404,7 +433,7 @@ struct DeleteConfirmSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Delete “\(title)”?").font(.lpDisplay(.title3, weight: .bold)).lineLimit(2)
+            Text("Delete “\(title)”?").font(.lpDisplay(.title3, weight: .semibold)).lineLimit(2)
             Text("It leaves your iPhone and your Mac. You can restore it for 30 days.")
                 .font(.subheadline).foregroundStyle(LP.muted)
             Spacer(minLength: 0)
@@ -415,7 +444,7 @@ struct DeleteConfirmSheet: View {
         }
         .padding(20)
         .presentationDetents([.height(290)])
-        .presentationCornerRadius(28)
+        .presentationCornerRadius(20)
         .presentationBackground(LP.surface)
     }
 }

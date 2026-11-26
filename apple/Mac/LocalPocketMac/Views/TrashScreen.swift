@@ -17,7 +17,7 @@ struct TrashScreen: View {
             }
             NoteBanner(symbol: "clock.arrow.circlepath", tint: LP.sky,
                        text: Text("Deleted favorites wait here for 30 days on all your devices, then they are removed for good."))
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 20)
                 .padding(.bottom, 8)
             if lib.trash.isEmpty {
                 EmptyState(title: "Nothing deleted", message: "Deleted favorites wait here for 30 days on all your devices.", symbol: "trash")
@@ -28,9 +28,9 @@ struct TrashScreen: View {
                         HStack(spacing: 12) {
                             KindTile(item.kind, size: 40)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(item.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                                Text(item.title).font(.system(size: 13.5, weight: .medium)).lineLimit(1)
                                 Text(item.daysLeft == 1 ? String(localized: "1 day left") : String(localized: "\(item.daysLeft) days left"))
-                                    .font(.system(size: 12.5)).foregroundStyle(item.daysLeft <= 3 ? LP.tang : LP.muted)
+                                    .font(.system(size: 12)).foregroundStyle(item.daysLeft <= 3 ? LP.tang : LP.muted)
                             }
                             Spacer()
                             Button("Restore") { Task { await lib.restore(ids: [item.id]) } }.buttonStyle(.ghostPill)

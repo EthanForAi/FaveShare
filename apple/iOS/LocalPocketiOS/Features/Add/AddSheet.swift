@@ -19,13 +19,13 @@ struct AddSheet: View {
         NavigationStack(path: $path) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Add to Favorites").font(.lpDisplay(.title2, weight: .heavy)).padding(.bottom, 4)
+                    Text("Add to Favorites").font(.lpDisplay(.title3, weight: .semibold)).padding(.bottom, 4)
 
                     OptionRow(kind: .text, title: "Paste from clipboard", subtitle: nil) {
                         PasteButton(supportedContentTypes: [.image, .url, .plainText, .fileURL]) { providers in
                             Task { await pasted(providers) }
                         }
-                        .buttonBorderShape(.capsule)
+                        .buttonBorderShape(.roundedRectangle(radius: LP.radiusM))
                         .labelStyle(.titleAndIcon)
                         .tint(LP.primary)
                         .accessibilityIdentifier("add.paste")
@@ -106,14 +106,15 @@ struct OptionRow<Trailing: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             KindTile(kind, size: 40)
-            Text(title).font(.body.weight(.semibold)).foregroundStyle(LP.ink)
+            Text(title).font(.body.weight(.medium)).foregroundStyle(LP.ink)
             Spacer(minLength: 8)
             if let subtitle { Text(subtitle).font(.subheadline).foregroundStyle(LP.muted) }
             trailing
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 58)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LP.surface2))
+        .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface2))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
         .contentShape(Rectangle())
     }
 }

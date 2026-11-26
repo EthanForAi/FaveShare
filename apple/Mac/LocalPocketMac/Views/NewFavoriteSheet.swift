@@ -20,7 +20,7 @@ struct NewFavoriteSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
                 PocketMark(size: 28)
-                Text("New favorite").font(LP.display(20, .bold))
+                Text("New favorite").font(LP.display(17, .semibold))
             }
             field("Title") {
                 TextField("Reply: refund policy", text: $title)
@@ -85,8 +85,8 @@ struct NewFavoriteSheet: View {
             Text(label).font(.system(size: 13, weight: .semibold))
             content()
                 .padding(10)
-                .background(LP.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(LP.line, lineWidth: 1.5))
+                .background(LP.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
         }
     }
 

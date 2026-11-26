@@ -36,7 +36,7 @@ struct HistoryView: View {
 
                 if clips.isEmpty {
                     VStack(spacing: 6) {
-                        Text(query.isEmpty ? "Nothing here yet" : "No matches").font(.lpDisplay(.headline, weight: .bold))
+                        Text(query.isEmpty ? "Nothing here yet" : "No matches").font(.headline)
                         Text("Copy something in another app, then come back or tap Paste.")
                             .font(.subheadline).foregroundStyle(LP.muted).multilineTextAlignment(.center)
                     }
@@ -58,7 +58,7 @@ struct HistoryView: View {
                         .swipeActions(edge: .leading) {
                             Button { Task { try? await model.core.setClipPinned(id: c.id, pinned: !c.pinned) } } label: {
                                 Label(c.pinned ? "Unpin" : "Pin", systemImage: c.pinned ? "pin.slash" : "pin")
-                            }.tint(LP.sun)
+                            }.tint(LP.primary)
                         }
                 }
             }
@@ -95,8 +95,8 @@ struct HistoryView: View {
             .accessibilityIdentifier("history.paste")
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LP.surface))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LP.line))
+        .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(LP.surface))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line))
     }
 
     private func load() async {
@@ -227,10 +227,9 @@ struct HistoryRow: View {
             }
         }
         .padding(.vertical, 8).padding(.leading, 12).padding(.trailing, 4)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LP.surface))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(LP.sun, lineWidth: fresh ? 3 : 0))
-        .scaleEffect(fresh ? 1.02 : 1)
-        .animation(LP.pop, value: fresh)
+        .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(fresh ? LP.primarySoft : LP.surface))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(fresh ? LP.primary.opacity(0.5) : LP.line, lineWidth: 1))
+        .animation(.easeOut(duration: 0.4), value: fresh)
     }
 
     private var summary: some View {
@@ -238,8 +237,8 @@ struct HistoryRow: View {
             ClipThumb(clip: clip)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 4) {
-                    Text(clip.text).font(.subheadline.weight(.semibold)).foregroundStyle(LP.ink).lineLimit(2)
-                    if clip.pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(LP.sun) }
+                    Text(clip.text).font(.subheadline.weight(.medium)).foregroundStyle(LP.ink).lineLimit(2)
+                    if clip.pinned { Image(systemName: "pin.fill").font(.caption2).foregroundStyle(LP.muted) }
                 }
                 Text(meta).font(.caption).foregroundStyle(clip.sourceMissing ? LP.danger : LP.muted).lineLimit(1)
             }

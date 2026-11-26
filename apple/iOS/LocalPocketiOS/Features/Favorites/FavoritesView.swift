@@ -2,7 +2,7 @@ import SwiftUI
 import LocalPocketKit
 import LocalPocketUI
 
-/// Favorites tab: large title, sync pill, search, collection chips, rows, pull to sync, yellow +.
+/// Favorites tab: large title, sync pill, search, collection chips, rows, pull to sync, + button.
 struct FavoritesView: View {
     @Environment(AppModel.self) private var model
     @State private var query = ""
@@ -51,13 +51,13 @@ struct FavoritesView: View {
                         FavoriteRow(item: f, progress: model.transfers[f.id], fresh: model.arrived.contains(f.id))
                     }
                     .buttonStyle(PressScaleStyle(scale: 0.98))
-                    .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                    .listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .swipeActions(edge: .leading) {
                         Button { Task { await model.setPinned(f.id, !f.pinned) } } label: {
                             Label(f.pinned ? "Unpin" : "Pin", systemImage: f.pinned ? "pin.slash" : "pin")
-                        }.tint(LP.sun)
+                        }.tint(LP.primary)
                     }
                     .swipeActions(edge: .trailing) {
                         Button { pendingDelete = f } label: { Label("Delete", systemImage: "trash") }.tint(LP.danger)
@@ -183,8 +183,8 @@ struct FavoritesView: View {
             }
         } label: {
             Image(systemName: kind == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-                .font(.title2)
-                .foregroundStyle(LP.primary)
+                .font(.title2.weight(.regular))
+                .foregroundStyle(kind == .all ? LP.muted : LP.primary)
                 .frame(minWidth: 44, minHeight: 44)
         }
         .accessibilityLabel("Filter by type")
@@ -193,11 +193,14 @@ struct FavoritesView: View {
     private var emptyState: some View {
         VStack(spacing: 6) {
             Image(systemName: query.isEmpty ? "star.square.on.square" : "magnifyingglass")
-                .font(.system(size: 40, weight: .semibold)).foregroundStyle(LP.primary.opacity(0.6))
-                .padding(.bottom, 6)
+                .font(.title2.weight(.regular)).foregroundStyle(LP.muted)
+                .frame(width: 60, height: 60)
+                .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(LP.surface))
+                .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+                .padding(.bottom, 8)
             Text(query.isEmpty ? "No favorites here" : "Nothing matches “\(query)”")
-                .font(.lpDisplay(.headline, weight: .bold)).foregroundStyle(LP.ink)
-            Text(query.isEmpty ? "Tap the yellow button to add one." : "Try another word, or search all collections.")
+                .font(.headline).foregroundStyle(LP.ink)
+            Text(query.isEmpty ? "Tap + to add one." : "Try another word, or search all collections.")
                 .font(.subheadline).foregroundStyle(LP.muted).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -216,9 +219,9 @@ struct FavoriteRow: View {
             ItemThumb(kind: item.kind, url: item.thumbnailURL)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
-                    Text(item.title).font(.body.weight(.semibold)).foregroundStyle(LP.ink).lineLimit(1)
+                    Text(item.title).font(.body.weight(.medium)).foregroundStyle(LP.ink).lineLimit(1)
                     if item.pinned {
-                        Image(systemName: "pin.fill").font(.caption).foregroundStyle(LP.sun).rotationEffect(.degrees(30))
+                        Image(systemName: "pin.fill").font(.caption2).foregroundStyle(LP.muted)
                             .accessibilityLabel("Pinned")
                     }
                 }
@@ -233,40 +236,36 @@ struct FavoriteRow: View {
             }
         }
         .padding(12)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LP.surface))
+        .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(fresh ? LP.primarySoft : LP.surface))
         .overlay(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .strokeBorder(LP.sun, lineWidth: fresh ? 3 : 0)
-                .shadow(color: LP.sun.opacity(fresh ? 0.6 : 0), radius: 8)
+            RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous)
+                .strokeBorder(fresh ? LP.primary.opacity(0.5) : LP.line, lineWidth: 1)
         )
-        .scaleEffect(fresh ? 1.02 : 1)
-        .animation(LP.pop, value: fresh)
+        .animation(.easeOut(duration: 0.4), value: fresh)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Opens details")
     }
 }
 
-/// The sunny floating + button.
+/// The floating + button.
 struct AddButton: View {
     let action: () -> Void
-    @State private var wiggle = false
     var body: some View {
         Button(action: action) {
             Image(systemName: "plus")
-                .font(.system(size: 26, weight: .bold))
-                .foregroundStyle(LP.onSun)
-                .frame(width: 62, height: 62)
-                .background(RoundedRectangle(cornerRadius: 21, style: .continuous).fill(LP.sun))
-                .shadow(color: LP.sun.opacity(0.55), radius: 12, y: 8)
-                .rotationEffect(.degrees(wiggle ? 6 : -4))
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(LP.onPrimary)
+                .frame(width: 56, height: 56)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(LP.primary))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.14), lineWidth: 1))
+                .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
         }
-        .buttonStyle(PressScaleStyle(scale: 0.9))
+        .buttonStyle(PressScaleStyle(scale: 0.95))
         .padding(.trailing, 18)
         .padding(.bottom, 14)
         .accessibilityLabel("Add to Favorites")
         .accessibilityIdentifier("fab.add")
-        .onAppear { withAnimation(LP.pop.delay(0.3)) { wiggle = true } ; withAnimation(LP.spring.delay(0.6)) { wiggle = false } }
     }
 }
 

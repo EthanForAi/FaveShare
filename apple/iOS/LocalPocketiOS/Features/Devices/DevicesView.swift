@@ -87,6 +87,9 @@ struct DevicesView: View {
 
                     NoteBanner(icon: "arrow.down.circle", text: Text(thresholdNote), tint: LP.sky)
                     NoteBanner(icon: "wifi", text: Text("Sync runs only on your own network. This iPhone syncs on Wi-Fi, never on mobile data."), tint: LP.mint)
+                    TrustFootnote()
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 4)
                 }
                 .padding(16)
             }
@@ -163,7 +166,7 @@ struct DevicesView: View {
                 Radar(icon: allowed ? "wifi" : "antenna.radiowaves.left.and.right.slash", tint: allowed ? LP.mint : LP.tang, animating: allowed && syncing)
                     .scaleEffect(0.75).frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(allowed ? "Connected on Wi-Fi" : "Not on Wi-Fi").font(.lpDisplay(.headline, weight: .bold))
+                    Text(allowed ? "Connected on Wi-Fi" : "Not on Wi-Fi").font(.headline)
                     Text(statusLine(allowed: allowed, other: other)).font(.subheadline).foregroundStyle(LP.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -214,7 +217,7 @@ struct DevicesView: View {
         return HStack {
             Label(title, systemImage: p.isMe ? "person.fill" : "person")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(p.isMe ? LP.primary : LP.ink)
+                .foregroundStyle(LP.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             if !p.isMe {
@@ -234,13 +237,13 @@ struct DevicesView: View {
     private func sectionHeader(_ symbol: String, tint: Color, _ title: LocalizedStringKey, _ subtitle: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol)
-                .font(.subheadline.weight(.semibold))
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(tint)
-                .frame(width: 30, height: 30)
-                .background(Circle().fill(tint.opacity(0.14)))
+                .frame(width: 28, height: 28)
+                .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(tint.opacity(0.10)))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.lpDisplay(.headline, weight: .bold))
+                Text(title).font(.headline)
                 Text(subtitle).font(.footnote).foregroundStyle(LP.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -251,20 +254,27 @@ struct DevicesView: View {
     }
 
     private func memberCard(_ m: DeviceInfo, shared: Bool = false) -> some View {
-        let tint: Color = m.isThisDevice ? LP.primary : (m.online ? LP.mint : LP.muted)
+        let tint: Color = m.isThisDevice ? LP.primary : (m.online ? LP.ink : LP.muted)
         return HStack(spacing: 12) {
             DeviceTile(kind: m.kind, tint: tint)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(m.name).font(.headline).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Text(m.name).font(.body.weight(.semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     Text(shared ? String(localized: "Team") : String(localized: "My device"))
-                        .font(.caption2.weight(.bold))
+                        .font(.caption2.weight(.semibold))
                         .padding(.horizontal, 6).padding(.vertical, 2)
-                        .foregroundStyle(shared ? LP.mint : LP.primary)
-                        .background(Capsule().fill((shared ? LP.mint : LP.primary).opacity(0.13)))
+                        .foregroundStyle(LP.muted)
+                        .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(LP.surface2))
+                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
                         .fixedSize()
                 }
-                Text(m.isThisDevice ? thisDeviceLine(m) : Fmt.memberLine(m)).font(.subheadline).foregroundStyle(LP.muted)
+                HStack(spacing: 5) {
+                    if !m.isThisDevice {
+                        Circle().fill(m.online ? LP.mint : LP.muted.opacity(0.6)).frame(width: 6, height: 6)
+                            .accessibilityHidden(true)
+                    }
+                    Text(m.isThisDevice ? thisDeviceLine(m) : Fmt.memberLine(m)).font(.subheadline).foregroundStyle(LP.muted)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if m.isThisDevice {
@@ -282,14 +292,9 @@ struct DevicesView: View {
                 .accessibilityLabel(Text("Options for \(m.name)"))
             }
         }
-        .padding(14)
-        .background(LP.surface)
-        .overlay(alignment: .leading) {
-            // Colour stripe: purple for my devices, green for other people's.
-            Rectangle().fill(shared ? LP.mint : LP.primary).frame(width: 4).accessibilityHidden(true)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(shared ? LP.mint.opacity(0.45) : LP.line))
+        .padding(.vertical, 12).padding(.leading, 12).padding(.trailing, 4)
+        .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(LP.surface))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 
@@ -333,7 +338,10 @@ struct YourNameRow: View {
             if editing || current == nil {
                 HStack {
                     TextField("Your name", text: $name)
-                        .textFieldStyle(.roundedBorder)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface2))
+                        .overlay(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
                         .submitLabel(.done)
                         .onSubmit(save)
                         .accessibilityIdentifier("devices.personName")
@@ -376,7 +384,7 @@ struct AddDeviceSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Add a device").font(.lpDisplay(.title2, weight: .heavy))
+            Text("Add a device").font(.lpDisplay(.title3, weight: .semibold))
             step(1, "Install FaveShare on the other device.")
             step(2, "Open it on the same Wi-Fi and choose to join.")
             step(3, "Enter your group password there:")
@@ -394,7 +402,8 @@ struct AddDeviceSheet: View {
                             .accessibilityIdentifier("password.reveal")
                     }
                     .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LP.surface2))
+                    .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface2))
+                    .overlay(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
                 } else if loaded {
                     NoteBanner(icon: "key.slash", text: Text("The password isn't stored on this iPhone. Look it up on the device where you created the group."), tint: LP.tang)
                 }
@@ -442,7 +451,7 @@ struct AddDeviceSheet: View {
                                 .padding(8).background(Color.white, in: RoundedRectangle(cornerRadius: 14))
                                 .accessibilityLabel(Text("QR code"))
                         }
-                        Text(inv.code).font(.title2.monospaced().weight(.bold)).tracking(2)
+                        Text(inv.code).font(.title2.monospaced().weight(.semibold)).tracking(3)
                             .textSelection(.enabled)
                             .accessibilityLabel(Text("Device code \(inv.code)"))
                             .accessibilityIdentifier("devices.deviceCode")
@@ -455,7 +464,8 @@ struct AddDeviceSheet: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(14)
-                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LP.mint.opacity(0.12)))
+                    .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(LP.surface2))
+                    .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
                 } else {
                     Text("The code expired. Show a new one when you're ready.").font(.footnote).foregroundStyle(LP.muted)
                 }
@@ -469,8 +479,9 @@ struct AddDeviceSheet: View {
 
     private func step(_ n: Int, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Text("\(n)").font(.lpDisplay(.subheadline, weight: .heavy)).foregroundStyle(LP.onPrimary)
-                .frame(width: 28, height: 28).background(Circle().fill(LP.primary))
+            Text("\(n)").font(.subheadline.weight(.semibold).monospacedDigit()).foregroundStyle(LP.primary)
+                .frame(width: 26, height: 26).background(Circle().fill(LP.primarySoft))
+                .overlay(Circle().strokeBorder(LP.primary.opacity(0.3), lineWidth: 1))
                 .accessibilityHidden(true)
             Text(text).font(.body).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 3)
         }
@@ -486,7 +497,7 @@ struct ChangePasswordSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("New group password").font(.lpDisplay(.title2, weight: .heavy))
+            Text("New group password").font(.lpDisplay(.title3, weight: .semibold))
             Text("Your other devices learn it automatically. A removed device can't use the old one to rejoin.")
                 .font(.subheadline).foregroundStyle(LP.muted)
             PasswordField(text: $password)
@@ -540,8 +551,8 @@ struct PasswordField: View {
                 .accessibilityLabel(visible ? "Hide password" : "Show password")
             }
             .padding(.leading, 12)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
-            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(LP.line, lineWidth: 1.5))
+            .background(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).fill(LP.surface2))
+            .overlay(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
         }
     }
 }

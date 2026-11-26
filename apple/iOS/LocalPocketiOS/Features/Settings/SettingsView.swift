@@ -22,7 +22,7 @@ struct SettingsView: View {
                     Toggle(isOn: Binding(get: { model.settings.checkClipboardOnOpen }, set: { v in model.updateSettings { $0.checkClipboardOnOpen = v } })) {
                         Label("Check clipboard when opening", systemImage: "doc.on.clipboard")
                     }
-                    .tint(LP.mint)
+                    .tint(LP.primary)
                     .accessibilityIdentifier("settings.clipboard")
                 } header: { Text("History") } footer: {
                     Text("FaveShare reads your latest copy once each time you open it, so iPhone may ask to allow paste. The Paste button in History never asks.")
@@ -32,7 +32,7 @@ struct SettingsView: View {
                     Toggle(isOn: Binding(get: { model.settings.clipboardSync }, set: { v in model.updateSettings { $0.clipboardSync = v } })) {
                         Label("Share with my devices", systemImage: "laptopcomputer.and.iphone")
                     }
-                    .tint(LP.mint)
+                    .tint(LP.primary)
                     .accessibilityIdentifier("settings.clipboardSync")
                     Picker(selection: Binding(get: { model.settings.clipFileMinutes }, set: { v in model.updateSettings { $0.clipFileMinutes = v } })) {
                         ForEach([10, 30, 60], id: \.self) { n in Text("\(n) minutes").tag(n) }
@@ -81,10 +81,16 @@ struct SettingsView: View {
                 }
 
 
-                Section("About") {
+                Section {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
-                    Text("No account, no cloud. Your favorites travel only between your own devices, encrypted, on your Wi-Fi.")
-                        .font(.footnote).foregroundStyle(LP.muted)
+                    Label {
+                        Text("No account, no cloud. Your favorites travel only between your own devices, encrypted, on your Wi-Fi.")
+                            .font(.footnote).foregroundStyle(LP.muted)
+                    } icon: {
+                        Image(systemName: "lock.shield").foregroundStyle(LP.primary)
+                    }
+                } header: { Text("About") } footer: {
+                    TrustFootnote().padding(.top, 6)
                 }
 
                 #if LP_DEMO

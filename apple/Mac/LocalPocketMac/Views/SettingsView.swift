@@ -166,7 +166,7 @@ private struct HotKeyRow: View {
                 Button(m.isRecordingHotKey ? String(localized: "Type a shortcut…") : m.hotKey.display) {
                     m.isRecordingHotKey ? stopRecording() : startRecording()
                 }
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .font(.system(size: 13, weight: .medium, design: .monospaced))
                 .accessibilityLabel(Text("Quick panel shortcut, \(m.hotKey.display). Press to change."))
                 if m.hotKey != .quickPanelDefault {
                     Button("Reset") { m.resetHotKey() }

@@ -33,12 +33,14 @@ struct MainWindow: View {
                     HStack(spacing: 6) {
                         Text("Quick panel")
                         Text(env.settings.hotKey.prototypeDisplay)
-                            .font(.system(size: 11, design: .monospaced))
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(LP.onPrimary.opacity(0.22), in: RoundedRectangle(cornerRadius: 6))
+                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .foregroundStyle(LP.muted)
+                            .padding(.horizontal, 5).padding(.vertical, 1)
+                            .background(LP.surface2, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
                     }
                 }
-                .buttonStyle(.primaryPill)
+                .buttonStyle(.ghostPill)
                 .help(Text("Search favorites from any app"))
             }
             .hideSharedToolbarBackground()
@@ -126,17 +128,18 @@ struct MainWindow: View {
 /// Shown while files are dragged over the window.
 private struct DropHint: View {
     var body: some View {
-        RoundedRectangle(cornerRadius: 22, style: .continuous)
-            .strokeBorder(LP.primary, style: StrokeStyle(lineWidth: 3, dash: [10, 8]))
-            .background(LP.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous)
+            .strokeBorder(LP.primary, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+            .background(LP.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
             .overlay {
                 VStack(spacing: 10) {
-                    Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 34, weight: .semibold)).foregroundStyle(LP.primary)
-                    Text("Drop to save to Favorites").font(LP.display(20, .bold))
+                    Image(systemName: "tray.and.arrow.down").font(.system(size: 28, weight: .regular)).foregroundStyle(LP.primary)
+                    Text("Drop to save to Favorites").font(LP.display(17, .semibold))
                     Text("A full copy is kept, even if you delete the original.").font(.system(size: 13)).foregroundStyle(LP.muted)
                 }
                 .padding(24)
-                .background(LP.surface, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
             }
             .padding(12)
             .allowsHitTesting(false)

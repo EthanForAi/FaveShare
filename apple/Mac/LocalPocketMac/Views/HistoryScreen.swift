@@ -25,7 +25,7 @@ struct HistoryScreen: View {
                         .disabled(h.clips.isEmpty)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    NoteBanner(symbol: "lock.fill", tint: LP.sky, text: privacyText)
+                    NoteBanner(symbol: "lock.fill", tint: LP.primary, text: privacyText)
                     accessBanner
                 }
                 .padding(.horizontal, 18)
@@ -45,11 +45,11 @@ struct HistoryScreen: View {
             .frame(minWidth: 360, maxWidth: .infinity)
             // Always present: inserting/removing the column on selection rebuilt the list and
             // swallowed the next click, so selecting rows one after another stopped working.
-            Divider()
+            Divider().overlay(LP.line)
             HistoryInfoPanel()
                 .frame(width: 300)
                 .frame(maxHeight: .infinity)
-                .background(LP.surface2)
+                .background(LP.bg)
         }
         .confirmationDialog(Text("Clear History?"), isPresented: $h.confirmClear, titleVisibility: .visible) {
             Button("Clear History", role: .destructive) { Task { await h.clear() } }
@@ -146,14 +146,14 @@ struct HistoryRow: View {
             HistoryThumb(clip: clip, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(oneLine).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    Text(oneLine).font(.system(size: 13.5, weight: .medium)).foregroundStyle(LP.ink).lineLimit(1)
                     if clip.pinned {
-                        Image(systemName: "pin.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(LP.sun).rotationEffect(.degrees(35))
+                        Image(systemName: "pin.fill").font(.system(size: 9, weight: .semibold)).foregroundStyle(LP.muted)
                             .accessibilityLabel(Text("Pinned"))
                     }
                 }
                 Text(HistoryModel.subtitle(clip))
-                    .font(.system(size: 12.5))
+                    .font(.system(size: 12))
                     .foregroundStyle(clip.sourceMissing ? LP.danger : LP.muted)
                     .lineLimit(1)
             }
@@ -173,10 +173,9 @@ struct HistoryRow: View {
         }
         .padding(.vertical, 4)
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(LP.sun.opacity(fresh ? 0.28 : 0)).padding(-4)
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(LP.primary.opacity(fresh ? 0.12 : 0)).padding(-4)
         }
-        .scaleEffect(fresh ? 1.02 : 1)
-        .animation(.spring(response: 0.45, dampingFraction: 0.55), value: fresh)
+        .animation(.easeOut(duration: 0.4), value: fresh)
         .accessibilityElement(children: .contain)
     }
 
@@ -193,7 +192,7 @@ struct HistoryThumb: View {
     var size: CGFloat = 40
     @State private var image: NSImage?
 
-    private var corner: CGFloat { size * 0.3 }
+    private var corner: CGFloat { size * 0.24 }
 
     var body: some View {
         Group {
@@ -322,7 +321,7 @@ struct HistoryInfoPanel: View {
                     if clip.kind.isTextual { HistoryTextCard(clip: clip).id(clip.id) } else { HistoryPreviewCard(clip: clip).id(clip.id) }
                 } else {
                     VStack(spacing: 8) {
-                        Image(systemName: "hand.point.left").font(.system(size: 22, weight: .semibold)).foregroundStyle(LP.primary.opacity(0.6))
+                        Image(systemName: "hand.point.left").font(.system(size: 20, weight: .regular)).foregroundStyle(LP.muted)
                         Text("Select an item to see it here.").font(.system(size: 13)).foregroundStyle(LP.muted)
                             .multilineTextAlignment(.center)
                     }

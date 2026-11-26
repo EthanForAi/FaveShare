@@ -48,8 +48,9 @@ struct DevicesScreen: View {
                     }
                     NoteBanner(symbol: "wifi", tint: LP.sky,
                                text: Text("Sync runs only on your own network, encrypted device to device. Your iPhone syncs on Wi-Fi, never on mobile data."))
+                    TrustFootnote().padding(.top, 2).padding(.horizontal, 4)
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 20)
                 .padding(.bottom, 18)
                 .frame(maxWidth: 720, alignment: .leading)
             }
@@ -120,13 +121,13 @@ private struct DeviceSectionHeader: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(tint)
-                .frame(width: 28, height: 28)
-                .background(Circle().fill(tint.opacity(0.14)))
+                .frame(width: 26, height: 26)
+                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(tint.opacity(0.10)))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.system(size: 16, weight: .bold))
+                Text(title).font(.system(size: 14, weight: .semibold))
                 Text(subtitle).font(.system(size: 12)).foregroundStyle(LP.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -203,8 +204,8 @@ private struct YourNameCard: View {
             }
         }
         .padding(14)
-        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
     }
 
     private func save() {
@@ -235,8 +236,8 @@ private struct LeaveGroupCard: View {
                 .accessibilityIdentifier("devices.leave")
         }
         .padding(14)
-        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
         .confirmationDialog(Text("Stop syncing this Mac?"), isPresented: $confirm, titleVisibility: .visible) {
             Button("Stop syncing", role: .destructive) { Task { await env.devices.leaveGroup() } }
         } message: {
@@ -253,21 +254,23 @@ private struct MemberCard: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 13, style: .continuous)
-                .fill(tint.opacity(0.17))
-                .overlay(Image(systemName: member.kind.symbol).font(.system(size: 17, weight: .semibold)).foregroundStyle(tint))
-                .frame(width: 42, height: 42)
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(LP.surface2)
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+                .overlay(Image(systemName: member.kind.symbol).font(.system(size: 16, weight: .regular)).foregroundStyle(tint))
+                .frame(width: 38, height: 38)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(member.name).font(.system(size: 15, weight: .semibold))
+                    Text(member.name).font(.system(size: 13.5, weight: .semibold))
                     Text(shared ? String(localized: "Team") : String(localized: "My device"))
-                        .font(.system(size: 10, weight: .bold))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .foregroundStyle(shared ? LP.mint : LP.primary)
-                        .background(Capsule().fill((shared ? LP.mint : LP.primary).opacity(0.13)))
+                        .font(.system(size: 10, weight: .semibold))
+                        .padding(.horizontal, 5).padding(.vertical, 1)
+                        .foregroundStyle(LP.muted)
+                        .background(LP.surface2, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
                 }
-                Text(subtitle).font(.system(size: 13)).foregroundStyle(LP.muted)
+                Text(subtitle).font(.system(size: 12)).foregroundStyle(LP.muted)
             }
             Spacer()
             if member.isThisDevice {
@@ -278,18 +281,13 @@ private struct MemberCard: View {
                     .accessibilityLabel(Text("Remove \(member.name)"))
             }
         }
-        .padding(14)
-        .background(LP.surface)
-        .overlay(alignment: .leading) {
-            // Colour stripe: purple for my devices, green for other people's.
-            Rectangle().fill(shared ? LP.mint : LP.primary).frame(width: 4).accessibilityHidden(true)
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(shared ? LP.mint.opacity(0.45) : LP.line, lineWidth: 1))
+        .padding(12)
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
         .accessibilityElement(children: .contain)
     }
 
-    private var tint: Color { member.isThisDevice ? LP.primary : (member.online ? LP.mint : LP.muted) }
+    private var tint: Color { member.isThisDevice ? LP.primary : (member.online ? LP.ink : LP.muted) }
 
     private var subtitle: String {
         if member.isThisDevice {
@@ -318,15 +316,15 @@ private struct PasswordCard: View {
                 .tracking(0.6)
                 .textSelection(.enabled)
                 .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(LP.surface2, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(LP.primary.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                .background(LP.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
                 .accessibilityLabel(dev.revealedPassword == nil ? Text("Password hidden") : Text(dev.revealedPassword ?? ""))
             Button(dev.revealedPassword == nil ? "Show" : "Hide") { Task { await dev.toggleReveal() } }.buttonStyle(.ghostPill)
             Button("Change…") { dev.showChangePassword = true }.buttonStyle(.ghostPill)
         }
         .padding(14)
-        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
     }
 }
 
@@ -348,10 +346,11 @@ private struct AddDeviceCard: View {
                 HStack(spacing: 10) {
                     Text("This Mac's code").font(.system(size: 13, weight: .semibold))
                     Text(code)
-                        .font(.system(size: 17, weight: .bold, design: .monospaced))
-                        .tracking(2)
+                        .font(.system(size: 16, weight: .semibold, design: .monospaced))
+                        .tracking(3)
                         .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(LP.sun.opacity(0.25), in: RoundedRectangle(cornerRadius: 8))
+                        .background(LP.surface2, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
                         .textSelection(.enabled)
                         .accessibilityLabel(Text("Code \(code)"))
                 }
@@ -398,10 +397,11 @@ private struct AddDeviceCard: View {
     private func step(_ n: Int, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text("\(n)")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(LP.onSun)
+                .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                .foregroundStyle(LP.primary)
                 .frame(width: 20, height: 20)
-                .background(LP.sun, in: Circle())
+                .background(LP.primarySoft, in: Circle())
+                .overlay(Circle().strokeBorder(LP.primary.opacity(0.3), lineWidth: 1))
             Text(text).font(.system(size: 13))
         }
     }
@@ -481,7 +481,7 @@ struct JoinGroupCard: View {
         let dev = env.devices
         Card(padding: 16) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("Or join a group you already have").font(LP.display(17, .bold))
+                Text("Or join a group you already have").font(LP.display(15, .semibold))
                 Text("On a device in the group, open Devices › Add a device and show a code. Pick that device here and type the code, or use the group password.")
                     .font(.system(size: 13)).foregroundStyle(LP.muted)
             }
@@ -507,7 +507,7 @@ struct JoinGroupCard: View {
                                     .foregroundStyle(picked == p ? LP.primary : LP.muted)
                             }
                             .padding(8)
-                            .background(LP.surface2, in: RoundedRectangle(cornerRadius: 10))
+                            .background(LP.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -591,7 +591,7 @@ private struct RemovedCard: View {
         Card(padding: 16) {
             HStack(spacing: 10) {
                 Image(systemName: "person.crop.circle.badge.xmark").font(.system(size: 26)).foregroundStyle(LP.tang)
-                Text("This Mac was removed").font(LP.display(19, .bold))
+                Text("This Mac was removed").font(LP.display(17, .semibold))
             }
             Text("Another device stopped syncing with this Mac. Favorites already saved here stay on this Mac.")
                 .font(.system(size: 13)).foregroundStyle(LP.muted)
@@ -613,7 +613,7 @@ struct CreateGroupCard: View {
             HStack(spacing: 12) {
                 PocketMark(size: 40)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Create your sync group").font(LP.display(19, .bold))
+                    Text("Create your sync group").font(LP.display(17, .semibold))
                     Text("Pick a group password. You type it once on each device you add.")
                         .font(.system(size: 13)).foregroundStyle(LP.muted)
                 }
@@ -732,7 +732,7 @@ struct ChangePasswordSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Change group password").font(LP.display(19, .bold))
+            Text("Change group password").font(LP.display(17, .semibold))
             Text("Devices already in the group stay joined. New devices, and any device you removed, need the new password.")
                 .font(.system(size: 13)).foregroundStyle(LP.muted)
                 .fixedSize(horizontal: false, vertical: true)
