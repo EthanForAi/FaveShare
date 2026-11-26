@@ -34,6 +34,30 @@ enum Fmt {
         return date.formatted(.dateTime.month(.abbreviated).day())
     }
 
+    /// Date at the end of a list row: the time today, "Nov 12" this year, "Nov 12, 2025" before.
+    static func rowDate(_ date: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        if calendar.isDate(date, inSameDayAs: now) { return date.formatted(date: .omitted, time: .shortened) }
+        if calendar.isDate(date, equalTo: now, toGranularity: .year) { return date.formatted(.dateTime.month(.abbreviated).day()) }
+        return date.formatted(.dateTime.year().month(.abbreviated).day())
+    }
+
+    /// Second line of a favorite row. A text favorite's title is usually the start of its text, so
+    /// the excerpt under it would say the same thing twice: show what follows the title instead,
+    /// or the type when there is nothing more. Files and renamed favorites keep their subtitle.
+    static func rowDetail(_ item: FavoriteSummary) -> String {
+        guard item.kind.isTextual else { return item.subtitle }
+        func flat(_ s: String) -> String { s.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+        var title = flat(item.title)
+        while let cut = ["…", "..."].first(where: { title.hasSuffix($0) }) { title = String(title.dropLast(cut.count)) }
+        title = title.trimmingCharacters(in: .whitespaces)
+        let body = flat(item.subtitle)
+        guard !title.isEmpty, !body.isEmpty else { return body.isEmpty ? item.kind.localizedName : item.subtitle }
+        if body == title || title.hasPrefix(body) { return item.kind.localizedName }
+        guard body.hasPrefix(title) else { return item.subtitle }
+        let rest = body.dropFirst(title.count).drop { $0.isWhitespace || $0.isPunctuation }
+        return rest.isEmpty ? item.kind.localizedName : "…" + rest
+    }
+
     static func fileStamp(_ date: Date) -> String {
         let f = DateFormatter()
         f.dateFormat = "yyyy-MM-dd HH.mm.ss"

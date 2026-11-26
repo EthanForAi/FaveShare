@@ -6,12 +6,19 @@ import LocalPocketUI
 struct HistoryScreen: View {
     @Environment(AppEnvironment.self) private var env
     @FocusState private var searchFocused: Bool
+    /// The "History stays on this Mac" note is an introduction, not a fixture: once read, the
+    /// sidebar's "Only on this Mac" heading keeps saying it.
+    @AppStorage("history.privacyNoteDismissed") private var privacyNoteDismissed = false
 
     var body: some View {
         @Bindable var h = env.history
-        HStack(spacing: 0) {
+        InspectorSplit(storageKey: "history.inspectorWidth") {
             VStack(alignment: .leading, spacing: 0) {
                 ScreenHeader(title: String(localized: "History"), count: String(localized: "\(h.clips.count) copies")) {
+                    EmptyView()
+                } search: {
+                    SearchField(prompt: "Search History", text: $h.search, focus: $searchFocused)
+                } trailing: {
                     Button {
                         Task { await env.settings.update { $0.historyEnabled.toggle() } }
                     } label: {
@@ -25,31 +32,30 @@ struct HistoryScreen: View {
                         .disabled(h.clips.isEmpty)
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    NoteBanner(symbol: "lock.fill", tint: LP.primary, text: privacyText)
+                    if !privacyNoteDismissed {
+                        NoteBanner(symbol: "lock.fill", tint: LP.primary, text: privacyText) {
+                            Button("OK") { withAnimation(LP.spring) { privacyNoteDismissed = true } }
+                                .buttonStyle(.ghostPill)
+                                .accessibilityIdentifier("history.dismissNote")
+                        }
+                    }
                     accessBanner
                 }
-                .padding(.horizontal, 18)
+                .padding(.horizontal, 20)
                 .padding(.bottom, 8)
-                SearchField(prompt: "Search History", text: $h.search, focus: $searchFocused)
-                    .padding(.horizontal, 18)
                 HStack(spacing: 6) {
                     ForEach(KindFilter.allCases, id: \.self) { f in
                         ChipButton(title: f.title, on: h.kindFilter == f) { h.kindFilter = f }
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 10)
-                .padding(.bottom, 6)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 8)
                 list
             }
-            .frame(minWidth: 360, maxWidth: .infinity)
-            // Always present: inserting/removing the column on selection rebuilt the list and
-            // swallowed the next click, so selecting rows one after another stopped working.
-            Divider().overlay(LP.line)
+        } side: {
+            // Always present (see InspectorSplit): inserting/removing the column on selection
+            // rebuilt the list and swallowed the next click.
             HistoryInfoPanel()
-                .frame(width: 300)
-                .frame(maxHeight: .infinity)
-                .background(LP.bg)
         }
         .confirmationDialog(Text("Clear History?"), isPresented: $h.confirmClear, titleVisibility: .visible) {
             Button("Clear History", role: .destructive) { Task { await h.clear() } }
@@ -103,6 +109,7 @@ struct HistoryScreen: View {
                         Task { await h.star(clip) }
                     }
                     .tag(clip.id)
+                    .lpListRow(selected: h.selection.contains(clip.id))
                     // List-native drag source: unlike `.onDrag`, it doesn't compete with row selection.
                     .itemProvider { NSItemProvider(object: clip.text as NSString) }
                 }
@@ -228,108 +235,140 @@ struct HistoryThumb: View {
     }
 }
 
-/// Larger picture of the selected clip, at the top of History's right column.
-struct HistoryPreviewCard: View {
+/// Right column of History: the selected clip. What it is and its actions stay at the top; its
+/// content (the full text, or the picture) scrolls underneath, so a long text never pushes Copy
+/// and Save out of reach.
+struct HistoryInfoPanel: View {
     @Environment(AppEnvironment.self) private var env
-    let clip: HistoryClip
-    @State private var image: NSImage?
-    @State private var loadedId: String?
+
+    /// The one selected clip, if any.
+    static func selectedClip(_ h: HistoryModel) -> HistoryClip? {
+        guard h.selection.count == 1, let id = h.selection.first else { return nil }
+        return h.clips.first { $0.id == id }
+    }
 
     var body: some View {
-        Group {
-            if let image, loadedId == clip.id {
-                Card(title: "Preview") {
-                    Image(nsImage: image).resizable().scaledToFit()
-                        .frame(maxWidth: .infinity, maxHeight: 220)
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                        .accessibilityLabel(Text(clip.kind.localizedName))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(clip.text).font(.system(size: 13, weight: .semibold)).lineLimit(2).truncationMode(.middle)
-                        Text(clip.storedAs).font(.system(size: 12)).foregroundStyle(LP.muted).lineLimit(2)
-                    }
-                    if HistoryModel.canShowInFinder(clip) {
-                        Button { Task { await env.history.showInFinder(clip) } } label: {
-                            Label("Show in Finder", systemImage: "folder")
-                        }
-                        .buttonStyle(.ghostPill)
-                    }
+        if let clip = Self.selectedClip(env.history) {
+            VStack(spacing: 0) {
+                HistoryClipHeader(clip: clip)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 14)
+                    .padding(.bottom, 12)
+                Divider().overlay(LP.line)
+                ScrollView {
+                    HistoryClipContent(clip: clip)
+                        .id(clip.id)
+                        .padding(16)
                 }
-            } else {
-                // A real (zero-height) view, so `.task` runs while the picture loads.
-                Color.clear.frame(height: 0)
             }
-        }
-        .task(id: clip.id) {
-            let img = await HistoryThumbnails.shared.thumbnail(for: clip, core: env.core, maxPixel: HistoryThumbnails.previewPixels)
-            image = img
-            loadedId = clip.id
+        } else if env.history.visibleClips.isEmpty {
+            // Nothing to select: the list's empty state says what to do.
+            Color.clear
+        } else {
+            VStack(spacing: 8) {
+                Image(systemName: "hand.point.left").font(.system(size: 20, weight: .regular)).foregroundStyle(LP.muted)
+                Text("Select an item to see it here.").font(.system(size: 13)).foregroundStyle(LP.muted)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .padding(.top, 96)
         }
     }
 }
 
-/// Right column of History: the selected clip's preview, how it works (prototype cards), plus the
-/// App Store build note.
-/// Full text of a selected text, link or code clip, selectable, with Copy and Save.
-struct HistoryTextCard: View {
+/// What the selected clip is, and what can be done with it.
+private struct HistoryClipHeader: View {
     @Environment(AppEnvironment.self) private var env
     let clip: HistoryClip
 
     var body: some View {
         let h = env.history
-        Card(title: "Content") {
-            Group {
-                if clip.kind == .link, let url = URL(string: clip.text) {
-                    Link(clip.text, destination: url).font(.system(size: 13))
-                } else {
-                    Text(clip.text)
-                        .font(clip.kind == .code ? .system(size: 12.5, design: .monospaced) : .system(size: 13.5))
-                        .foregroundStyle(LP.ink)
-                }
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(clip.kind.isTextual ? clip.kind.localizedName : clip.text)
+                    .font(LP.display(15, .semibold))
+                    .foregroundStyle(LP.ink)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                Text(detail)
+                    .font(.system(size: 12))
+                    .foregroundStyle(clip.sourceMissing ? LP.danger : LP.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Text(HistoryModel.subtitle(clip) + " · " + String(localized: "\(clip.text.count) characters"))
-                .font(.system(size: 12)).foregroundStyle(LP.muted)
-            HStack(spacing: 8) {
+            HStack(spacing: 6) {
                 Button { Task { await h.copy(clip) } } label: { Label("Copy", systemImage: "doc.on.doc") }
-                    .buttonStyle(.ghostPill)
+                    .buttonStyle(.primaryPill)
+                    .disabled(clip.nameOnly || clip.sourceMissing)
+                    .accessibilityIdentifier("history.panel.copy")
                 Button { Task { await h.star(clip) } } label: {
                     Label(clip.favorited ? "In Favorites" : "Save to Favorites", systemImage: clip.favorited ? "star.fill" : "star")
                 }
                 .buttonStyle(.ghostPill)
-                .disabled(clip.favorited)
+                .disabled(clip.favorited || clip.sourceMissing)
+                .accessibilityIdentifier("history.panel.save")
+                if HistoryModel.canShowInFinder(clip) {
+                    IconButton(symbol: "folder", label: "Show in Finder") { Task { await h.showInFinder(clip) } }
+                }
+                Spacer(minLength: 0)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var detail: String {
+        var s = HistoryModel.subtitle(clip)
+        if clip.kind.isTextual, !clip.sourceMissing { s += " · " + String(localized: "\(clip.text.count) characters") }
+        return s
     }
 }
 
-struct HistoryInfoPanel: View {
+/// The selected clip's content: the whole text (selectable), or the picture as large as the
+/// column allows.
+private struct HistoryClipContent: View {
     @Environment(AppEnvironment.self) private var env
-
-    /// The selected clip when it has a preview (image, video, PDF…); the panel shows only then.
-    static func previewClip(_ h: HistoryModel) -> HistoryClip? {
-        guard h.selection.count == 1, let id = h.selection.first,
-              let clip = h.clips.first(where: { $0.id == id }) else { return nil }
-        if clip.kind.isTextual { return clip }
-        return HistoryThumbnails.applies(to: clip) ? clip : nil
-    }
+    let clip: HistoryClip
+    @State private var image: NSImage?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                if let clip = Self.previewClip(env.history) {
-                    if clip.kind.isTextual { HistoryTextCard(clip: clip).id(clip.id) } else { HistoryPreviewCard(clip: clip).id(clip.id) }
-                } else {
-                    VStack(spacing: 8) {
-                        Image(systemName: "hand.point.left").font(.system(size: 20, weight: .regular)).foregroundStyle(LP.muted)
-                        Text("Select an item to see it here.").font(.system(size: 13)).foregroundStyle(LP.muted)
-                            .multilineTextAlignment(.center)
+        Group {
+            if clip.kind.isTextual {
+                Group {
+                    if clip.kind == .link, let url = URL(string: clip.text) {
+                        Link(clip.text, destination: url).font(.system(size: 13))
+                    } else {
+                        Text(clip.text)
+                            .font(clip.kind == .code ? .system(size: 12.5, design: .monospaced) : .system(size: 13.5))
+                            .foregroundStyle(LP.ink)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 80)
                 }
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: LP.hairline))
+            } else if let image {
+                Image(nsImage: image).resizable().scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: 520)
+                    .clipShape(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: LP.hairline))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel(Text(clip.kind.localizedName))
+            } else {
+                // No picture (name-only reference, missing original, not downloaded yet).
+                VStack(spacing: 10) {
+                    KindTile(clip.kind, size: 56)
+                    Text(clip.storedAs).font(.system(size: 12)).foregroundStyle(LP.muted).multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 28)
+                .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: LP.hairline))
             }
-            .padding(16)
+        }
+        .task(id: "\(clip.id)|\(clip.sourceMissing)|\(clip.receivedFile?.downloaded ?? true)") {
+            guard HistoryThumbnails.applies(to: clip) else { image = nil; return }
+            image = await HistoryThumbnails.shared.thumbnail(for: clip, core: env.core, maxPixel: HistoryThumbnails.previewPixels)
         }
     }
 }
+

@@ -15,7 +15,7 @@ final class HistoryThumbnails {
     /// Longest side in pixels for list rows (40 pt tiles at 2×, with room for cropping).
     static let rowPixels = 120
     /// Longest side for the selected-clip preview in the right column.
-    static let previewPixels = 640
+    static let previewPixels = 1200
 
     private let cache = NSCache<NSString, NSImage>()
     private var misses = Set<String>()

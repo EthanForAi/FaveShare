@@ -9,9 +9,13 @@ struct FavoritesScreen: View {
 
     var body: some View {
         @Bindable var lib = env.library
-        HStack(spacing: 0) {
+        InspectorSplit(storageKey: "favorites.inspectorWidth") {
             VStack(alignment: .leading, spacing: 0) {
                 ScreenHeader(title: lib.title, count: countText) {
+                    sharingTag
+                } search: {
+                    SearchField(prompt: "Search titles, text, tags", text: $lib.search, focus: $searchFocused)
+                } trailing: {
                     Button { Task { await lib.importWithPicker() } } label: { Label("Add files", systemImage: "doc.badge.plus") }
                         .buttonStyle(.ghostPill)
                         .help(Text("Choose files to save (⌘O). You can also drop files on the window."))
@@ -19,24 +23,27 @@ struct FavoritesScreen: View {
                         .buttonStyle(.sunPill)
                         .help(Text("New text or link (⌘N)"))
                 }
-                SearchField(prompt: "Search titles, text, tags", text: $lib.search, focus: $searchFocused)
-                    .padding(.horizontal, 20)
                 HStack(spacing: 6) {
                     ForEach(KindFilter.allCases, id: \.self) { f in
                         ChipButton(title: f.title, on: lib.kindFilter == f) { lib.kindFilter = f }
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 10)
                 .padding(.bottom, 8)
                 list
             }
-            .frame(minWidth: 340, maxWidth: .infinity)
-            Divider().overlay(LP.line)
+        } side: {
             sidePanel
-                .frame(width: 340)
-                .frame(maxHeight: .infinity)
-                .background(LP.bg)
+        }
+    }
+
+    /// "Only me" / "Team" next to a collection's title (only with a group: before that there is
+    /// no one to share with).
+    @ViewBuilder private var sharingTag: some View {
+        let lib = env.library
+        if case .collection(let id) = lib.sidebar, env.status.group.hasGroup,
+           let c = lib.collections.first(where: { $0.id == id }) {
+            SharingTag(collection: c)
         }
     }
 
@@ -56,12 +63,19 @@ struct FavoritesScreen: View {
             }
             Spacer()
         } else {
+            // Outside a collection each row names its collection (and whether the team sees it).
+            let named = lib.currentCollectionId == nil
+                ? Dictionary(lib.collections.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }) : [:]
+            let showOnlyHere = !env.status.otherDevices.isEmpty
             List(selection: $lib.selection) {
                 ForEach(lib.items) { item in
                     FavoriteRow(item: item,
                                 fresh: lib.freshIds.contains(item.id),
-                                progress: lib.transfers[item.id])
+                                progress: lib.transfers[item.id],
+                                collection: item.collectionId.flatMap { named[$0] },
+                                showOnlyHere: showOnlyHere)
                         .tag(item.id)
+                        .lpListRow(selected: lib.selection.contains(item.id))
                         .onAppear {
                             lib.prefetchFile(item)
                             if item.id == lib.items.last?.id { Task { await lib.loadMore() } }
@@ -96,18 +110,36 @@ struct FavoritesScreen: View {
             FavoriteDetailPanel(detail: d)
                 .id(d.id)
                 .transition(.opacity.combined(with: .offset(y: 8)))
-        } else {
+        } else if !lib.items.isEmpty {
             EmptyState(title: "Pick a favorite", message: "Select a favorite to see it here.", symbol: "hand.point.left")
                 .frame(maxHeight: .infinity)
+        } else {
+            // Nothing to pick from: the list's own empty state says what to do.
+            Color.clear
         }
     }
 }
 
-/// One favorite row: type tile, title + pin, subtitle, delivery badge.
+/// One favorite row: thumbnail, title + pin, one line of metadata, then a status only when
+/// something needs attention (not "Synced" on every row) and the date.
 struct FavoriteRow: View {
     let item: FavoriteSummary
     let fresh: Bool
     let progress: Double?
+    /// The collection to name in the metadata line (All, Unsorted); nil inside a collection.
+    var collection: CollectionInfo?
+    /// "Only here" is worth saying only when there is another device it could be on.
+    var showOnlyHere = false
+
+    /// A status earns its place only when it is not the normal one.
+    static func showsBadge(_ item: FavoriteSummary, showOnlyHere: Bool) -> Bool {
+        if item.localState == .remote || item.localState == .downloading { return true }
+        switch item.delivery {
+        case .synced: return false
+        case .onlyHere: return showOnlyHere
+        case .sending, .waiting, .conflict: return true
+        }
+    }
 
     var body: some View {
         HStack(spacing: 12) {
@@ -120,14 +152,35 @@ struct FavoriteRow: View {
                             .accessibilityLabel(Text("Pinned"))
                     }
                 }
-                Text(item.subtitle).font(.system(size: 12)).foregroundStyle(LP.muted).lineLimit(1)
+                HStack(spacing: 5) {
+                    if let collection {
+                        CollectionDot(color: LP.collectionColor(collection.colorIndex), size: 7)
+                        Text(collection.name).lineLimit(1).fixedSize()
+                        if collection.team {
+                            Image(systemName: "person.2.fill").font(.system(size: 9))
+                                .help(Text("Shared with your team"))
+                                .accessibilityLabel(Text("Shared with your team"))
+                        }
+                        Text(verbatim: "·").accessibilityHidden(true)
+                    }
+                    Text(Fmt.rowDetail(item)).lineLimit(1).truncationMode(.tail)
+                }
+                .font(.system(size: 12))
+                .foregroundStyle(LP.muted)
             }
             Spacer(minLength: 6)
             if let progress {
                 ProgressView(value: progress).progressViewStyle(.circular).controlSize(.small)
                     .accessibilityLabel(Text("Receiving, \(Int(progress * 100)) percent"))
             } else {
-                DeliveryBadge(item.delivery, localState: item.localState, byteSize: item.byteSize)
+                if Self.showsBadge(item, showOnlyHere: showOnlyHere) {
+                    DeliveryBadge(item.delivery, localState: item.localState, byteSize: item.byteSize)
+                }
+                Text(Fmt.rowDate(item.updatedAt))
+                    .font(.system(size: 11.5).monospacedDigit())
+                    .foregroundStyle(LP.muted)
+                    .lineLimit(1)
+                    .fixedSize()
             }
         }
         .padding(.vertical, 5)

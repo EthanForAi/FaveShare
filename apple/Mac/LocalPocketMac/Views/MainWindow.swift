@@ -18,6 +18,9 @@ struct MainWindow: View {
             screen
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(LP.surface)
+                // The toolbar band takes the content's surface instead of the system's neutral
+                // grey, which showed as a seam above the list in dark mode.
+                .toolbarBackground(LP.surface, for: .windowToolbar)
         }
         .toolbar {
             ToolbarItem(placement: .automatic) {

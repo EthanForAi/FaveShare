@@ -38,7 +38,9 @@ final class QuickPanelController: NSObject, NSWindowDelegate {
         panel.setAccessibilityLabel(String(localized: "Quick panel"))
         let root = QuickPanelView(onPick: { [weak self] item in self?.pick(item) },
                                   onClose: { [weak self] in self?.hide() },
-                                  onOpenApp: { [weak self] in self?.hide(); self?.env.openMainWindow() })
+                                  onOpenApp: { [weak self] in self?.hide(); self?.env.openMainWindow() },
+                                  // The card is as tall as its results: redraw the shadow around its new shape.
+                                  onResize: { [weak self] in DispatchQueue.main.async { self?.panel.invalidateShadow() } })
             .environment(env)
         let host = NSHostingView(rootView: root)
         host.frame = NSRect(origin: .zero, size: Self.size)

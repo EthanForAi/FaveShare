@@ -18,7 +18,7 @@ final class HistoryModel {
 
     private(set) var clips: [HistoryClip] = []
     var search = "" { didSet { if oldValue != search { Task { await refresh() } } } }
-    var kindFilter: KindFilter = .all
+    var kindFilter: KindFilter = .all { didSet { if oldValue != kindFilter { ensureSelection() } } }
     var selection: Set<String> = []
     private(set) var freshIds: Set<String> = []
     /// Ids whose star just turned on (drives the burst animation).
@@ -46,7 +46,22 @@ final class HistoryModel {
         }
         if search.isEmpty { knownIds = ids }
         clips = list
-        selection.formIntersection(ids)
+        ensureSelection()
+    }
+
+    /// Keeps the selection on rows that are shown, and selects the first one when nothing is
+    /// selected, so the side panel shows a clip instead of a "select something" placeholder
+    /// (Favorites does the same).
+    private func ensureSelection() {
+        let visible = visibleClips
+        let kept = selection.intersection(visible.map(\.id))
+        if !kept.isEmpty {
+            if kept != selection { selection = kept }
+        } else if let first = visible.first {
+            selection = [first.id]
+        } else if !selection.isEmpty {
+            selection = []
+        }
     }
 
     private func markFresh(_ id: String) {
@@ -122,6 +137,7 @@ final class HistoryModel {
         do {
             try await core.removeClips(ids: ids)
             selection.subtract(ids)
+            await refresh()
         } catch { toasts.show(error: error) }
     }
 
