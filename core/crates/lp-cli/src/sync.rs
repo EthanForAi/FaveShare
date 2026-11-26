@@ -129,7 +129,12 @@ pub async fn start(o: &NodeOpts<'_>) -> Result<Node> {
 
 /// `lp serve`: run until Ctrl-C (or stdin closes with `--until-stdin-closes`), printing events.
 /// Changes made by other `lp` processes on the same directory are picked up by polling.
-pub async fn serve(o: &NodeOpts<'_>, peers: &[String], until_stdin_closes: bool) -> Result<()> {
+pub async fn serve(
+    o: &NodeOpts<'_>,
+    peers: &[String],
+    until_stdin_closes: bool,
+    issue_device_code: bool,
+) -> Result<()> {
     let node = start(o).await?;
     for p in peers {
         node.add_static_peer(p)?;
@@ -139,16 +144,25 @@ pub async fn serve(o: &NodeOpts<'_>, peers: &[String], until_stdin_closes: bool)
         .await
         .ok_or(CoreError::NetworkNotAllowed)?;
     let id = node.device_id().to_hex();
+    // "Add my device": a joiner with this code becomes one of this person's devices.
+    let device_code = if issue_device_code {
+        Some(node.new_device_code()?)
+    } else {
+        None
+    };
     if o.json {
         println!(
             "{}",
-            json!({"listening": port, "device": id, "code": node.short_code()})
+            json!({"listening": port, "device": id, "code": node.short_code(), "device_code": device_code})
         );
     } else {
         println!(
             "listening on port {port} (device {id}, code {})",
             node.short_code()
         );
+        if let Some(c) = &device_code {
+            println!("add-my-device code: {c} (valid 10 minutes)");
+        }
     }
     let poll = {
         let node = node.clone();

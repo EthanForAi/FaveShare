@@ -12,6 +12,8 @@ struct FavoritesView: View {
     @State private var loaded = false
     @State private var pendingDelete: FavoriteSummary?
 
+    /// Team collection waiting for "Make Only me" confirmation.
+    @State private var unsharing: CollectionInfo?
     /// Which collection chip is selected.
     enum Scope: Hashable {
         case all, unsorted, collection(String)
@@ -79,6 +81,13 @@ struct FavoritesView: View {
             .sheet(item: $pendingDelete) { f in
                 DeleteConfirmSheet(title: f.title) { Task { await model.delete(id: f.id, title: f.title) } }
             }
+            .confirmationDialog(Text("Stop sharing “\(unsharing?.name ?? "")” with your team?"),
+                                isPresented: Binding(get: { unsharing != nil }, set: { if !$0 { unsharing = nil } }),
+                                titleVisibility: .visible, presenting: unsharing) { c in
+                Button("Make Only me", role: .destructive) { Task { await model.setCollectionTeam(c, team: false) } }
+            } message: { _ in
+                Text("Teammates' devices remove it and its favorites, including ones they added. Copies they already saved elsewhere can't be taken back.")
+            }
         }
     }
 
@@ -100,7 +109,18 @@ struct FavoritesView: View {
                     .accessibilityIdentifier("chip.all")
                 ForEach(model.collections) { c in
                     Chip(title: c.name, color: LP.collectionColor(c.colorIndex), count: model.counts?.byCollection[c.id] ?? c.count,
-                         selected: scope == .collection(c.id)) { select(.collection(c.id)) }
+                         team: c.team, selected: scope == .collection(c.id)) { select(.collection(c.id)) }
+                        .contextMenu {
+                            if model.groupState?.hasGroup == true {
+                                if c.team {
+                                    Button(role: .destructive) { unsharing = c } label: { Label("Make Only me…", systemImage: "lock.fill") }
+                                } else {
+                                    Button { Task { await model.setCollectionTeam(c, team: true) } } label: {
+                                        Label("Share with team", systemImage: "person.2.fill")
+                                    }
+                                }
+                            }
+                        }
                 }
                 // Unsorted shows only when something is in it (or it is selected).
                 if (model.counts?.unsorted ?? 0) > 0 || scope == .unsorted {

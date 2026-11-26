@@ -1,13 +1,16 @@
 # chinese-l10n — in-app language choice and Chinese for core text
 
+> Since 26 Nov 2026 the apps ship 21 languages, not 3; the mechanism below is unchanged. See
+> `docs/launch-and-distribution.md` §1 for the list and the translation workflow.
+
 Owner paths: `apple/**`, this file.
 
 ## 1. What changed
 
 **Language setting (both apps)**
-- `LocalPocketKit/AppLanguage.swift`: `AppLanguage` = `system` / `english` / `simplifiedChinese` / `traditionalChinese`. `apply()` writes `AppleLanguages = ["zh-Hans"]` (etc.) to the app's own defaults domain, or removes the key for "Follow system". `current()` reads only the app's persistent domain (not the global list, not a `-AppleLanguages` launch argument), so it also picks up a choice made in iOS Settings › LocalPocket › Language or macOS System Settings › Language & Region › Applications. `atLaunch` is the choice the running process uses, so the UI knows when a restart is needed.
-- Mac `Views/SettingsView.swift`: a **Language** section at the top of Settings (sidebar screen and ⌘,). The options are "Follow system" (localized), then "English", "简体中文" and "繁體中文", each always shown in its own language. After a change it shows "Restart LocalPocket to switch language" with a **Restart now** button. `AppDelegate.relaunch()` sets a flag and calls `NSApp.terminate`. `applicationWillTerminate` stops discovery and waits for `RustCore.shutdown()` as before. Only after that does it open a new instance (`NSWorkspace.openApplication(at: Bundle.main.bundleURL)`, `createsNewApplicationInstance = true`), so the new process never opens the library while the old one still holds it. The new instance keeps the launch arguments, minus `-AppleLanguages`/`-AppleLocale`/`-LPSnapshotDir`/`-LPSelfTest`.
-- iPhone `Features/Settings/SettingsView.swift`: the old "open iPhone Settings" row is replaced by the same picker, at the top of Settings. The footer reads "Close and reopen LocalPocket to switch language".
+- `LocalPocketKit/AppLanguage.swift`: `AppLanguage` = `system` / `english` / `simplifiedChinese` / `traditionalChinese`. `apply()` writes `AppleLanguages = ["zh-Hans"]` (etc.) to the app's own defaults domain, or removes the key for "Follow system". `current()` reads only the app's persistent domain (not the global list, not a `-AppleLanguages` launch argument), so it also picks up a choice made in iOS Settings › FaveShare › Language or macOS System Settings › Language & Region › Applications. `atLaunch` is the choice the running process uses, so the UI knows when a restart is needed.
+- Mac `Views/SettingsView.swift`: a **Language** section at the top of Settings (sidebar screen and ⌘,). The options are "Follow system" (localized), then "English", "简体中文" and "繁體中文", each always shown in its own language. After a change it shows "Restart FaveShare to switch language" with a **Restart now** button. `AppDelegate.relaunch()` sets a flag and calls `NSApp.terminate`. `applicationWillTerminate` stops discovery and waits for `RustCore.shutdown()` as before. Only after that does it open a new instance (`NSWorkspace.openApplication(at: Bundle.main.bundleURL)`, `createsNewApplicationInstance = true`), so the new process never opens the library while the old one still holds it. The new instance keeps the launch arguments, minus `-AppleLanguages`/`-AppleLocale`/`-LPSnapshotDir`/`-LPSelfTest`.
+- iPhone `Features/Settings/SettingsView.swift`: the old "open iPhone Settings" row is replaced by the same picker, at the top of Settings. The footer reads "Close and reopen FaveShare to switch language".
 - Mac `Support/Info.plist` already had `CFBundleLocalizations = en, zh-Hans, zh-Hant`. It is a static file (`GENERATE_INFOPLIST_FILE: NO`), so `project.yml` needs no change. iOS already set it in `project.yml`.
 - New `InfoPlist.xcstrings` in both apps, so the Local Network prompt, Photos prompts and copyright line are translated.
 
@@ -24,7 +27,7 @@ Owner paths: `apple/**`, this file.
 - Markdown bold fixed in zh: "**…。**text" does not render as bold (CommonMark's flanking rule with CJK punctuation), so the punctuation now sits after the closing `**`. This showed up as literal `**` on the iPhone History banner.
 
 ## 2. How to switch language
-Settings › Language (top section) on Mac or iPhone, then restart. Mac: **Restart now**. iPhone: close the app in the app switcher and reopen it. The system per-app language settings (iOS Settings › LocalPocket › Language, macOS Language & Region › Applications) set the same thing.
+Settings › Language (top section) on Mac or iPhone, then restart. Mac: **Restart now**. iPhone: close the app in the app switcher and reopen it. The system per-app language settings (iOS Settings › FaveShare › Language, macOS Language & Region › Applications) set the same thing.
 
 ## 3. Build and test (25 Nov 2026)
 - `swift test`: LocalPocketKit 7/7 (4 new in `LocalizationTests`: language round trip on a private defaults suite, identifier mapping, English byte-identical, MockCore codes). LocalPocketRustCore 9 (1 Keychain test skipped as before). LocalPocketPlatform 41 (1 skipped).
@@ -39,7 +42,7 @@ Settings › Language (top section) on Mac or iPhone, then restart. Mac: **Resta
 - User data and sample data: titles, bodies, collection names ("Sales kit"), source app names, the mock's "6 pages".
 - `CoreError.other(detail)` for low-level I/O, DB and protocol errors (technical, rare).
 - The Bonjour TXT kind names ("Mac", "Windows PC") are protocol data.
-- Brand names (LocalPocket, Bonjour, App Store) and Developer-section values (RustCore, "shared").
+- Brand names (FaveShare, Bonjour, App Store) and Developer-section values (RustCore, "shared").
 - Mac and iPhone catalogs word some things differently: 收藏夹 vs 合集 for collections, and 文字 vs 文本 for Text (zh-Hans). Unifying them is a product wording call.
 
 ## 5. Not verified

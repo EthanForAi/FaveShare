@@ -280,6 +280,7 @@ fn add(n: u8, d: DeviceId) -> MemberEntry {
             kind: DeviceKind::Mac,
             sign_pub: Key32([n; 32]),
             dh_pub: Key32([n; 32]),
+            person: None,
         },
         d,
     )

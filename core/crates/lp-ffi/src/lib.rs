@@ -1,4 +1,4 @@
-//! lp-ffi — the UniFFI boundary of the LocalPocket core. This is the only crate the Apple apps
+//! lp-ffi — the UniFFI boundary of the FaveShare core. This is the only crate the Apple apps
 //! link (as a static library inside `LocalPocketCoreFFI.xcframework`); the Swift bindings are
 //! generated from this crate in library mode by `scripts/build-core.sh`.
 //!

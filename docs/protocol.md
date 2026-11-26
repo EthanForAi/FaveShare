@@ -1,4 +1,4 @@
-# LocalPocket wire protocol — security layer (v1, draft for external review)
+# FaveShare wire protocol — security layer (v1, draft for external review)
 
 Status: implemented in `core/crates/lp-crypto` (plan tasks SEC-01…SEC-05). The sync
 messages that run *inside* the secure channel are specified separately in
@@ -117,9 +117,17 @@ message), AAD = `th`.
 
 ### 3.3 Sealed payloads
 
-`JoinerInfo = { device, name, kind, sign_pub, dh_pub, pop }` where
+`JoinerInfo = { device, name, kind, sign_pub, dh_pub, pop, join_as? }` where
 `pop = Ed25519_sign(sign_key, "lp-join-v1 pop" || th)` proves possession of `sign_pub`.
 A sanitises `name` (control characters removed, at most 64 characters).
+
+`join_as` (teams, §5.1) is `"new_person"` or `{"my_device": {code}}`; absent (joiners built
+before teams) counts as a new person. For `my_device`, A checks `code` against the one-time
+"Add my device" code it issued itself (8 characters from `23456789ABCDEFGHJKMNPQRSTUVWXYZ`,
+shown as `XXXX-XXXX`, valid 10 minutes, used up on success, withdrawn after 5 wrong tries,
+compared in constant time). A wrong or expired code is refused with `WrongDeviceCode` and
+nothing is added. The code travels only inside the PAKE-sealed payload, after the password
+was proven. A then signs `Add{…, person: A's person}`; for a new person `Add{…, person: J}`.
 
 `Welcome = { config: GroupConfig, log: [MemberEntry] }` — the full log including the new
 `Add` entry for J, signed by A. J checks that `config` matches the challenge (`group_id`,
@@ -169,8 +177,9 @@ Every step has a 30 s receive timeout; pre-authentication messages from J are li
 ## 5. Membership log
 
 `MemberEntry = { id: RecordId(UUIDv7), op, author: DeviceId, hlc: Hlc, sig: bytes64 }`,
-`op ∈ Add{device, name, kind, sign_pub, dh_pub} | Remove{device} | Rename{device, name} |
-PasswordChanged{epoch}`. `sig = Ed25519(author_sign_key, "localpocket-member-v1" ||
+`op ∈ Add{device, name, kind, sign_pub, dh_pub, person?} | Remove{device} | Rename{device, name} |
+PasswordChanged{epoch} | PersonName{person, name}`. `person` is omitted from the CBOR when
+absent, so entries written before teams keep their signatures. `sig = Ed25519(author_sign_key, "localpocket-member-v1" ||
 CBOR([id, op, author, hlc]))` (`MemberEntry::signing_bytes` in `lp-model`).
 
 Deriving membership (`membership::derive`): de-duplicate by id, sort by `(hlc, id)`, then
@@ -184,6 +193,20 @@ Deriving membership (`membership::derive`): de-duplicate by id, sort by `(hlc, i
    invalid.
 4. `Remove` of a removed or unknown device: no-op (still valid). `Rename` of a removed device:
    no-op. `PasswordChanged{epoch}`: the log's epoch is the maximum seen.
+
+### 5.1 People (teams)
+
+Every device belongs to one person, identified by the device id of that person's first device.
+
+5. The founder is its own person. `Add{person: None}` (every entry written before teams):
+   the author's person, so an older group is one person with all its devices.
+   `Add{person: Some(p)}` is valid only if `p` is the added device itself (a new person) or the
+   author's person: nobody can add a device to someone else, which would hand it that
+   person's private records.
+6. `PersonName{person, name}` is valid only from one of that person's devices (≤ 128 bytes).
+
+`membership::people(log)` returns this mapping (`lp_model::People`). Who may see a record is
+decided from it (`docs/protocol-sync.md` §2.7).
 
 Accepting entries from a peer (`accept_members`, the `GroupAuthority` method), additionally:
 
@@ -216,7 +239,7 @@ Assets: favorites and files; the group password; membership (who may sync).
 | Active LAN attacker without the password | connect to a member and try passwords online; MITM a join | make more than 5 guesses per address per lockout window or 20/hour in total; complete a join or a Noise session as a member; learn anything from a failed MITM beyond one guess per session |
 | Device of another group | find our devices | complete the Noise handshake (prologue binds group id) |
 | Removed member | keep the data it already had; keep the old password, verifier and its keys | re-join after a password change (TC33); recognise new discovery tags; be accepted by members that have seen its removal (including back-dated entries); open sessions with members (NotMember) |
-| Current member (malicious) | everything a member can do: add/remove devices, change the password | (out of scope: members are trusted) |
+| Current member (malicious) | everything a member can do: add/remove devices, change the password, edit or delete Team favorites | add a device as another person's (§5.1); receive another person's private records from an honest member (`protocol-sync.md` §2.7). Otherwise members are trusted |
 | Stolen unlocked device / extracted Keychain | obtain the verifier (password-equivalent for joining) and keys | recover the plain password cheaply (Argon2id) unless it was stored for "Show password" on that device |
 
 ## 8. Open items for the external review

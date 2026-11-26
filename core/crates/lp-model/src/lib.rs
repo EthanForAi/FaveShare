@@ -1,4 +1,4 @@
-//! Shared data model and interfaces for the LocalPocket core.
+//! Shared data model and interfaces for the FaveShare core.
 //!
 //! This crate is the contract between the other crates:
 //! - `lp-store` implements [`SyncStore`] and [`AssetStore`] on SQLite and the file system.
@@ -13,6 +13,7 @@ pub mod clock;
 pub mod error;
 pub mod events;
 pub mod ids;
+pub mod people;
 pub mod records;
 pub mod traits;
 pub mod vv;
@@ -21,12 +22,16 @@ pub use clock::{wall_ms, Hlc, HlcClock};
 pub use error::{CoreError, Result};
 pub use events::{CoreEvent, EventSink, NullSink, PauseReason};
 pub use ids::{AssetHash, DeviceId, RecordId};
+pub use people::{log_uses_teams, People, Visibility};
 pub use records::*;
 pub use traits::*;
 pub use vv::{Causality, Dot, VersionVector};
 
 /// Wire protocol version spoken by this build. `lp-sync` negotiates with peers.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;
+/// First protocol version that understands teams (people, visibility, withdrawn copies).
+/// Sessions at an older version are refused once a group has more than one person.
+pub const TEAM_PROTOCOL_VERSION: u32 = 2;
 /// Lowest protocol version this build can still talk to.
 pub const MIN_PROTOCOL_VERSION: u32 = 1;
 /// Largest frame any channel accepts (bytes, after decryption).

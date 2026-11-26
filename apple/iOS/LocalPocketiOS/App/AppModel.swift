@@ -125,7 +125,7 @@ final class AppModel {
     func didEnterBackground() {
         let app = UIApplication.shared
         let box = BackgroundTaskBox()
-        box.id = app.beginBackgroundTask(withName: "LocalPocket sync") { box.end() }
+        box.id = app.beginBackgroundTask(withName: "FaveShare sync") { box.end() }
         Task {
             await coordinator.enterBackground()
             box.end()
@@ -218,7 +218,7 @@ final class AppModel {
                 break
             }
         case let .versionMismatch(name):
-            show(String(localized: "Update LocalPocket on \(name) to keep syncing."), icon: "arrow.triangle.2.circlepath", tint: LP.tang)
+            show(String(localized: "Update FaveShare on \(name) to keep syncing."), icon: "arrow.triangle.2.circlepath", tint: LP.tang)
         case .removedFromGroup:
             onboarding = .removed
             Task { await reloadGroup() }
@@ -241,6 +241,16 @@ final class AppModel {
     func reloadGroup() async {
         groupState = try? await core.groupState()
         syncStatus = await core.syncStatus()
+    }
+
+    /// Share a collection with the team, or make it "Only me" (withdraws it from teammates).
+    func setCollectionTeam(_ c: CollectionInfo, team: Bool) async {
+        do {
+            try await core.setCollectionTeam(id: c.id, team: team)
+            await reloadCollections()
+            show(team ? String(localized: "“\(c.name)” is shared with your team") : String(localized: "“\(c.name)” is Only me now"),
+                 icon: team ? "person.2.fill" : "lock.fill")
+        } catch { showError(error) }
     }
 
     func reloadCollections() async {

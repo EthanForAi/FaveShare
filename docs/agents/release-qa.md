@@ -4,7 +4,7 @@ Release-QA pass on 25 November 2026 (Xcode 26.4, Swift 6.3, macOS 26 host on App
 
 ## 1. What I did
 
-1. **Ran the real cross-device scenario** four times: the Mac app (Direct, Debug, real core, `-LPDataDir` scratch folder, `-LPDeviceName "QA Mac"`) and the iPhone app freshly installed in the simulator (real core, real Keychain, App Group). The final run happened after all code changes and passed 38/38 checks. I did the onboarding by hand in the simulator UI: Find my Mac, check the code, wrong password, right password, Open LocalPocket. The rest was scripted through each app's own models.
+1. **Ran the real cross-device scenario** four times: the Mac app (Direct, Debug, real core, `-LPDataDir` scratch folder, `-LPDeviceName "QA Mac"`) and the iPhone app freshly installed in the simulator (real core, real Keychain, App Group). The final run happened after all code changes and passed 38/38 checks. I did the onboarding by hand in the simulator UI: Find my Mac, check the code, wrong password, right password, Open FaveShare. The rest was scripted through each app's own models.
    - New Mac self-test role `e2e` (`SelfTestRunner.crossDevice`, Debug only).
    - New iPhone debug agent `E2EAgent` (`apple/iOS/LocalPocketiOS/App/E2EAgent.swift`, `LP_DEMO`/Debug only, `-LPE2EDir <folder>`). It runs the commands the Mac writes as `cmd-N.json` into a shared host folder against `AppModel` and the core, then answers with `res-N.json`. Commands: state, find, detail, createText, importFile, download, file (SHA-256), delete, restore, trash, network (the coordinator's Wi-Fi override), updateBody, resolve, recordClip, history, arrived (itemArrived time), ui (tab/detail).
    - iPhone screenshots are taken with `xcrun simctl io <udid> screenshot` from the Mac runner (`-LPSimulator <udid>`).
@@ -66,15 +66,15 @@ apple/Mac/build/Build/Products/Debug/LocalPocketMac.app/Contents/MacOS/LocalPock
   -LPDeviceName "QA Mac" -LPTestPassword violet-comet-2741-test -LPSimulator $UDID &
 xcrun simctl launch $UDID com.localpocket.ios -LPE2EDir $E/chan -LPNoClipboardCheck YES
 # In the simulator: Find my Mac → Continue → pick the Mac (code = Mac's Devices screen) →
-# a wrong password, then violet-comet-2741-test → Join → Open LocalPocket.
+# a wrong password, then violet-comet-2741-test → Join → Open FaveShare.
 # Result: $E/out/selftest.log (last line RESULT: …), screenshots in $E/out/.
 ```
 
-The runner waits up to 20 minutes for the join and 5 minutes for "Open LocalPocket". Its watchdog quits after 30 minutes. It puts two strings on the Mac's general pasteboard (History step).
+The runner waits up to 20 minutes for the join and 5 minutes for "Open FaveShare". Its watchdog quits after 30 minutes. It puts two strings on the Mac's general pasteboard (History step).
 
 ## 5. Cleanup done
 
-All app instances quit. No `lp serve` was started. The iPhone app was uninstalled and the simulator shut down. Scratch data was deleted: the e2e data folders, self-test folders, the App Store self-test temp library in the container, and the debug file and drag folders this pass created in `$TMPDIR`. `~/Library/Application Support/LocalPocket` was never created. No Mac Keychain items were written (`-LPDataDir` uses file secrets). LocalPocket Keychain items stay in the simulator's Keychain from the runs; they are harmless now (fix 1). Erase the simulator to remove them.
+All app instances quit. No `lp serve` was started. The iPhone app was uninstalled and the simulator shut down. Scratch data was deleted: the e2e data folders, self-test folders, the App Store self-test temp library in the container, and the debug file and drag folders this pass created in `$TMPDIR`. `~/Library/Application Support/LocalPocket` was never created. No Mac Keychain items were written (`-LPDataDir` uses file secrets). FaveShare Keychain items stay in the simulator's Keychain from the runs; they are harmless now (fix 1). Erase the simulator to remove them.
 
 ## 6. Left for later (not done here)
 

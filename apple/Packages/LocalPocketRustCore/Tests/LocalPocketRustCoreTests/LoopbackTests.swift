@@ -26,13 +26,21 @@ final class LoopbackTests: RustCoreTestCase {
 
         // TC31: wrong password fails and says how many tries are left.
         do {
-            try await b.join(endpoint: ep, password: "not the password")
+            try await b.join(endpoint: ep, password: "not the password", as: .newPerson(name: nil))
             XCTFail("wrong password joined")
         } catch let e as CoreError {
             XCTAssertEqual(e, .wrongPassword(attemptsLeft: 4))
         }
-        try await b.join(endpoint: ep, password: password)
+        // A wrong "Add my device" code is refused; the code A shows makes B another of A's devices.
+        do {
+            try await b.join(endpoint: ep, password: password, as: .myDevice(code: "ZZZZ-ZZZZ"))
+            XCTFail("a made-up device code joined")
+        } catch let e as CoreError {
+            XCTAssertEqual(e, .wrongDeviceCode)
+        }
+        try await b.join(endpoint: ep, password: password, as: .myDevice(code: try await a.newDeviceCode()))
         let g = try await b.groupState()
+        XCTAssertFalse(g.isTeam, "one person with two devices")
         XCTAssertTrue(g.hasGroup)
         XCTAssertEqual(Set(g.members.map(\.name)), ["Studio Mac", "MacBook Air"])
         await eventually("A sees B online") { try await a.groupState().members.contains { !$0.isThisDevice && $0.online } }

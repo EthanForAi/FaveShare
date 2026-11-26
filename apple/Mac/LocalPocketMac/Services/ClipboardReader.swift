@@ -8,7 +8,7 @@ import LocalPocketRustCore
 /// Pure functions over an `NSPasteboard`, so tests can use a private named pasteboard.
 /// Type priority (architecture §9.2): file URLs → image → URL → string.
 enum ClipboardReader {
-    /// Marker added to everything LocalPocket writes, so the monitor ignores its own copies.
+    /// Marker added to everything FaveShare writes, so the monitor ignores its own copies.
     static let ownWriteType = NSPasteboard.PasteboardType("com.localpocket.mac.own-write")
     /// nspasteboard.org markers used by password managers and clipboard tools.
     static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")

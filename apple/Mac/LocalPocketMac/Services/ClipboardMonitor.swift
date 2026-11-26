@@ -144,7 +144,7 @@ final class ClipboardMonitor {
             if urls.count == 1, TemporaryImages.isTemporaryImage(urls[0]) {
                 pasteboardImage = ClipboardReader.pasteboardImage(pasteboard)
             }
-            // Finder (or LocalPocket) in front while the file sits in another app's folder:
+            // Finder (or FaveShare) in front while the file sits in another app's folder:
             // name that app instead ("WeChat", not "Finder").
             if TemporaryImages.shouldAttributeToOwner(frontmostBundleId: front?.bundleIdentifier),
                let owner = urls.lazy.filter(TemporaryImages.isTemporary).compactMap({ TemporaryImages.owningAppName(for: $0) }).first {

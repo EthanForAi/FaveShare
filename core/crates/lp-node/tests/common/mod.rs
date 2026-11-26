@@ -128,6 +128,23 @@ impl Dev {
         format!("127.0.0.1:{}", self.port().await)
     }
 
+    /// Join `admitter`'s group as another device of the admitter's person (with the code
+    /// the admitter issues for "Add my device").
+    pub async fn join_mine(
+        &self,
+        admitter: &Dev,
+        password: &str,
+    ) -> lp_model::Result<lp_node::JoinResult> {
+        let code = admitter.node.new_device_code().unwrap();
+        self.node
+            .join_as(
+                &admitter.addr().await,
+                password,
+                lp_node::JoinChoice::MyDevice { code },
+            )
+            .await
+    }
+
     pub fn note(&self, body: &str) -> RecordId {
         self.node
             .store()
@@ -209,9 +226,8 @@ pub async fn group(names: &[&str], root: &Path) -> Vec<Dev> {
         devs.push(Dev::start(n, &root.join(n)).await);
     }
     devs[0].node.create_group(PW).await.unwrap();
-    let addr = devs[0].addr().await;
     for d in &devs[1..] {
-        d.node.join(&addr, PW).await.unwrap();
+        d.join_mine(&devs[0], PW).await.unwrap();
     }
     let n = devs.len() as u32 - 1;
     wait_until(10, "everyone connected to the founder", || {

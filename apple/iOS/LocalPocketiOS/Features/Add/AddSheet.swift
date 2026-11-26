@@ -52,7 +52,7 @@ struct AddSheet: View {
                         .buttonStyle(PressScaleStyle())
                         .accessibilityIdentifier("add.link")
 
-                    Text("In WeChat, Photos or Files you can also tap Share, then LocalPocket.")
+                    Text("In WeChat, Photos or Files you can also tap Share, then FaveShare.")
                         .font(.footnote).foregroundStyle(LP.muted).padding(.top, 4)
                 }
                 .padding(20)

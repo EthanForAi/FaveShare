@@ -1,4 +1,4 @@
-//! `lp` — LocalPocket command-line tool for local testing, benchmarks and end-to-end tests.
+//! `lp` — FaveShare command-line tool for local testing, benchmarks and end-to-end tests.
 //!
 //! Every command works on a data directory (`--dir`, default `./lp-data`). Add new commands
 //! by extending [`Command`] and the `match` in [`run`]. Sync commands (`serve`, `group`,
@@ -18,7 +18,7 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 #[derive(Parser)]
-#[command(name = "lp", about = "LocalPocket command-line tool", version)]
+#[command(name = "lp", about = "FaveShare command-line tool", version)]
 struct Cli {
     /// Data directory.
     #[arg(long, global = true, default_value = "lp-data", env = "LP_DIR")]
@@ -146,15 +146,26 @@ enum Command {
         /// Stop when standard input closes (for scripts and tests) instead of on Ctrl-C.
         #[arg(long, hide = true)]
         until_stdin_closes: bool,
+        /// Print an "Add my device" code: a device that joins with it (`join --code`) becomes
+        /// another device of this person.
+        #[arg(long)]
+        issue_device_code: bool,
     },
     /// Sync group of this device.
     #[command(subcommand)]
     Group(GroupCmd),
-    /// Join the group of the member at `host:port`.
+    /// Join the group of the member at `host:port`: as a new person (optionally `--name`),
+    /// or with `--code` (from `serve --issue-device-code`) as that member's person's device.
     Join {
         endpoint: String,
         #[arg(long)]
         password: String,
+        /// "Add my device" code shown by the member.
+        #[arg(long)]
+        code: Option<String>,
+        /// Your name in the team (new person only).
+        #[arg(long)]
+        name: Option<String>,
     },
     /// Devices in the group.
     Members,
@@ -804,9 +815,15 @@ fn run(cli: Cli) -> lp_model::Result<()> {
             bind,
             peers,
             until_stdin_closes,
+            issue_device_code,
         } => {
             let o = node_opts(&cli, true, Some(*port), *bind, true);
-            sync::runtime()?.block_on(sync::serve(&o, peers, *until_stdin_closes))?;
+            sync::runtime()?.block_on(sync::serve(
+                &o,
+                peers,
+                *until_stdin_closes,
+                *issue_device_code,
+            ))?;
         }
         Command::Group(GroupCmd::Create {
             password,
@@ -842,11 +859,20 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                 Ok::<_, CoreError>(())
             })?;
         }
-        Command::Join { endpoint, password } => {
+        Command::Join {
+            endpoint,
+            password,
+            code,
+            name,
+        } => {
             let o = node_opts(&cli, true, None, None, false);
+            let choice = match code {
+                Some(code) => lp_node::JoinChoice::MyDevice { code: code.clone() },
+                None => lp_node::JoinChoice::NewPerson { name: name.clone() },
+            };
             sync::runtime()?.block_on(async {
                 let node = sync::start(&o).await?;
-                let r = node.join(endpoint, password).await;
+                let r = node.join_as(endpoint, password, choice).await;
                 node.shutdown().await;
                 let r = r?;
                 out(&cli, json!({"joined": true, "admitter": r.admitter_name, "members": r.members.iter().map(sync::member_json).collect::<Vec<_>>()}), || {

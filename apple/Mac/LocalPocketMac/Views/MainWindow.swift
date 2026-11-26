@@ -78,8 +78,19 @@ struct MainWindow: View {
                 Text("It's empty. This removes it on all your devices.")
             }
         }
+        .confirmationDialog(Text(unshareTitle), isPresented: Binding(get: { lib.collectionToUnshare != nil }, set: { if !$0 { lib.collectionToUnshare = nil } }), titleVisibility: .visible, presenting: lib.collectionToUnshare) { c in
+            Button("Make Only me", role: .destructive) { Task { await lib.setTeam(c, team: false) } }
+            Button("Cancel", role: .cancel) { lib.collectionToUnshare = nil }
+        } message: { _ in
+            Text("Teammates' devices remove it and its favorites, including ones they added. Copies they already saved elsewhere can't be taken back.")
+        }
         .tint(LP.primary)
         .onAppear { env.openWindowAction = openWindow }
+    }
+
+    private var unshareTitle: String {
+        guard let c = env.library.collectionToUnshare else { return "" }
+        return String(localized: "Stop sharing “\(c.name)” with your team?")
     }
 
     private var deleteCollectionTitle: String {

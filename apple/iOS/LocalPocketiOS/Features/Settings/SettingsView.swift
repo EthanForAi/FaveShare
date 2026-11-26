@@ -25,7 +25,7 @@ struct SettingsView: View {
                     .tint(LP.mint)
                     .accessibilityIdentifier("settings.clipboard")
                 } header: { Text("History") } footer: {
-                    Text("LocalPocket reads your latest copy once each time you open it, so iPhone may ask to allow paste. The Paste button in History never asks.")
+                    Text("FaveShare reads your latest copy once each time you open it, so iPhone may ask to allow paste. The Paste button in History never asks.")
                 }
 
                 Section {
@@ -84,9 +84,9 @@ struct SettingsView: View {
     }
 }
 
-/// Language: follow the iPhone, or pick English / 简体中文 / 繁體中文 for LocalPocket only. Saved
-/// as the app's `AppleLanguages` (the key iOS Settings › LocalPocket › Language writes). iOS
-/// apps can't relaunch themselves, so the change applies the next time LocalPocket opens.
+/// Language: follow the iPhone, or pick one of the 21 shipped languages (each shown in its own name) for FaveShare only. Saved
+/// as the app's `AppleLanguages` (the key iOS Settings › FaveShare › Language writes). iOS
+/// apps can't relaunch themselves, so the change applies the next time FaveShare opens.
 struct LanguageSection: View {
     @State private var choice = AppLanguage.current()
 
@@ -97,11 +97,12 @@ struct LanguageSection: View {
             } label: {
                 Label("Language", systemImage: "globe")
             }
+            .pickerStyle(.navigationLink)   // 22 choices: a pushed list, not a long menu
             .onChange(of: choice) { _, new in new.apply() }
             .accessibilityIdentifier("settings.language")
         } header: { Text("Language") } footer: {
             if choice != AppLanguage.atLaunch {
-                Text("Close and reopen LocalPocket to switch language").foregroundStyle(LP.tang)
+                Text("Close and reopen FaveShare to switch language").foregroundStyle(LP.tang)
             }
         }
     }

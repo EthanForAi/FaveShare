@@ -38,7 +38,7 @@ enum CoreProvider {
         } catch {
             let alert = NSAlert()
             alert.alertStyle = .critical
-            alert.messageText = String(localized: "LocalPocket can't open its library")
+            alert.messageText = String(localized: "FaveShare can't open its library")
             alert.informativeText = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             alert.addButton(withTitle: String(localized: "Quit"))
             alert.runModal()

@@ -367,6 +367,12 @@ impl Store {
                     rec.tags.add(t, dot);
                 }
             }
+            if let Some(cid) = opts.collection {
+                if crate::rows::is_team(&ctx.collection(&cid)?.visibility) {
+                    rec.visibility =
+                        Some(lp_model::Field::new(lp_model::Visibility::Team, dot, hlc));
+                }
+            }
             ctx.store_favorite(&rec, Some(Vec::new()), None, hlc)?;
             Ok(SaveResult {
                 favorite_id: id,

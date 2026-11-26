@@ -1,4 +1,4 @@
-//! LocalPocket storage layer.
+//! FaveShare storage layer.
 //!
 //! A [`Store`] owns one data directory:
 //!
@@ -43,7 +43,10 @@ pub use search::{CollectionFilter, KindFilter, ListQuery};
 pub use settings::{DuplicateGroup, MaintenanceReport, Settings, StorageReport};
 pub use sync::ConflictChoice;
 
-use lp_model::{CoreError, CoreEvent, DeviceId, DeviceKind, EventSink, Hlc, HlcClock, Result};
+use lp_model::{
+    CoreError, CoreEvent, DeviceId, DeviceKind, EventSink, Hlc, HlcClock, MemberEntry, People,
+    Result, SyncStore,
+};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -119,7 +122,7 @@ impl Paths {
     }
 }
 
-/// The LocalPocket store. See the crate docs.
+/// The FaveShare store. See the crate docs.
 pub struct Store {
     paths: Paths,
     device: DeviceId,
@@ -136,7 +139,14 @@ pub struct Store {
     free_space_override: Mutex<Option<u64>>,
     /// Serializes partial-download writes.
     partial_lock: Mutex<()>,
+    /// Derives who belongs to whom from the membership log (teams); see [`Store::people`].
+    people_source: Mutex<Option<PeopleFn>>,
+    /// Last derived view, keyed by the log's length and last entry.
+    people_cache: Mutex<Option<(usize, Option<lp_model::RecordId>, People)>>,
 }
+
+/// Derives the device → person view from a (verified) membership log.
+pub type PeopleFn = Arc<dyn Fn(&[MemberEntry]) -> People + Send + Sync>;
 
 impl Store {
     /// Open (or create) the data directory `dir`. Runs migrations and startup recovery
@@ -220,6 +230,8 @@ impl Store {
             history,
             free_space_override: Mutex::new(None),
             partial_lock: Mutex::new(()),
+            people_source: Mutex::new(None),
+            people_cache: Mutex::new(None),
         };
         store.recover()?;
         Ok(store)
@@ -228,6 +240,39 @@ impl Store {
     /// This device's id.
     pub fn device_id(&self) -> DeviceId {
         self.device
+    }
+
+    /// Set how people are derived from the membership log (the node passes
+    /// `lp_crypto::membership::people`). Without it the store uses the single-person view.
+    pub fn set_people_source(&self, f: PeopleFn) {
+        *lock(&self.people_source) = Some(f);
+        *lock(&self.people_cache) = None;
+    }
+
+    /// Who belongs to whom, from the current membership log.
+    pub fn people(&self) -> Result<People> {
+        let Some(f) = lock(&self.people_source).clone() else {
+            return Ok(People::single());
+        };
+        let log = self.membership_log()?;
+        let key = (log.len(), log.last().map(|e| e.id));
+        if let Some((n, last, p)) = lock(&self.people_cache).as_ref() {
+            if (*n, *last) == key {
+                return Ok(p.clone());
+            }
+        }
+        let p = f(&log).seen_from(self.device);
+        *lock(&self.people_cache) = Some((key.0, key.1, p.clone()));
+        Ok(p)
+    }
+
+    pub(crate) fn forget_people(&self) {
+        *lock(&self.people_cache) = None;
+    }
+
+    /// This device's person (see `lp_model::people`).
+    pub fn my_person(&self) -> Result<DeviceId> {
+        Ok(self.people()?.person_of(&self.device))
     }
     pub fn device_kind(&self) -> DeviceKind {
         self.device_kind

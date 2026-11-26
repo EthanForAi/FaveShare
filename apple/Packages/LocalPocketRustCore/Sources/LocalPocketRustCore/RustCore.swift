@@ -207,6 +207,10 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         try await ffi { try await node.renameCollection(id: id, name: name) }
     }
 
+    public func setCollectionTeam(id: String, team: Bool) async throws {
+        try await ffi { try await node.setCollectionTeam(id: id, team: team) }
+    }
+
     public func deleteCollection(id: String, deleteContents: Bool) async throws {
         try await ffi { try await node.deleteCollection(id: id, deleteContents: deleteContents) }
     }
@@ -298,28 +302,45 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         var members = g.members.filter { $0.isThisDevice || !$0.removed }.map { m in
             DeviceInfo(id: m.deviceId, name: m.name, kind: Map.deviceKind(m.kind), isThisDevice: m.isThisDevice,
                        online: m.isThisDevice || m.online, status: Map.memberStatus(m), favoriteCount: m.isThisDevice ? all : nil,
-                       statusCode: Map.memberStatusCode(m), pendingChanges: Int(clamping: m.pendingChanges))
+                       statusCode: Map.memberStatusCode(m), pendingChanges: Int(clamping: m.pendingChanges),
+                       personId: m.personId, personName: m.personName)
         }
         if !members.contains(where: \.isThisDevice) {
             members.insert(DeviceInfo(id: deviceId, name: g.thisName, kind: deviceKind, isThisDevice: true, online: true,
-                                      status: CoreText.thisDevice, favoriteCount: all, statusCode: .thisDevice), at: 0)
+                                      status: CoreText.thisDevice, favoriteCount: all, statusCode: .thisDevice,
+                                      personId: g.myPersonId, personName: g.myPersonName), at: 0)
         }
         return GroupState(hasGroup: g.inGroup && !g.removed, members: members,
-                          passwordChangeRecommended: g.passwordChangeRecommended, removedFromGroup: g.removed, shortCode: g.shortCode)
+                          passwordChangeRecommended: g.passwordChangeRecommended, removedFromGroup: g.removed, shortCode: g.shortCode,
+                          myPersonId: g.myPersonId, myPersonName: g.myPersonName, isTeam: g.isTeam)
     }
 
-    public func createGroup(password: String) async throws {
-        try await ffi { try await node.createGroup(password: password) }
+    public func createGroup(password: String, personName: String?) async throws {
+        try await ffi { try await node.createGroup(password: password, personName: personName) }
         emit(.membersChanged, .syncStatusChanged)
     }
 
-    public func join(endpoint: PeerEndpoint, password: String) async throws {
+    public func newDeviceCode() async throws -> String {
+        try await ffi { try node.newDeviceCode() }
+    }
+
+    public func setPersonName(_ name: String) async throws {
+        try await ffi { try await node.setPersonName(name: name) }
+        emit(.membersChanged)
+    }
+
+    public func join(endpoint: PeerEndpoint, password: String, as joinAs: JoinAs) async throws {
+        let ffiAs: FfiJoinAs
+        switch joinAs {
+        case .newPerson(let name): ffiAs = .newPerson(name: name)
+        case .myDevice(let code): ffiAs = .myDevice(code: code)
+        }
         do {
-            _ = try await node.join(host: endpoint.host, port: endpoint.port, password: password)
+            _ = try await node.join(host: endpoint.host, port: endpoint.port, password: password, joinAs: ffiAs)
         } catch let e as FfiError {
             switch e {
             case .Io, .Closed, .Timeout:
-                throw CoreError.other(CoreText.l("Couldn't reach that device. Make sure it is on the same Wi-Fi and LocalPocket is open on it."))
+                throw CoreError.other(CoreText.l("Couldn't reach that device. Make sure it is on the same Wi-Fi and FaveShare is open on it."))
             default: throw CoreError(e)
             }
         }

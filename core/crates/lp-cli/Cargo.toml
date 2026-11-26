@@ -1,6 +1,6 @@
 [package]
 name = "lp-cli"
-description = "LocalPocket command-line tool for local testing and benchmarks."
+description = "FaveShare command-line tool for local testing and benchmarks."
 edition.workspace = true
 version.workspace = true
 license.workspace = true

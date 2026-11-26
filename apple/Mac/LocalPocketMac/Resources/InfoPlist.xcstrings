@@ -5,22 +5,130 @@
       "comment": "Bundle display name",
       "extractionState": "extracted_with_value",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "LocalPocket"
+            "value": "FaveShare"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket"
+            "value": "FaveShare"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket"
+            "value": "FaveShare"
           }
         }
       }
@@ -29,22 +137,130 @@
       "comment": "Bundle name",
       "extractionState": "extracted_with_value",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "LocalPocket"
+            "value": "FaveShare"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket"
+            "value": "FaveShare"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket"
+            "value": "FaveShare"
           }
         }
       }
@@ -53,22 +269,130 @@
       "comment": "Privacy - Local Network Usage Description",
       "extractionState": "extracted_with_value",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعثر FaveShare على أجهزتك الأخرى على هذه الشبكة ويزامن مفضلتك معها مباشرةً. لا يذهب شيء إلى الإنترنت."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare findet deine anderen Geräte in diesem Netzwerk und synchronisiert deine Favoriten direkt mit ihnen. Es wird nichts ins Internet gesendet."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "LocalPocket finds your other devices on this network and syncs your favorites with them directly. Nothing goes to the internet."
+            "value": "FaveShare finds your other devices on this network and syncs your favorites with them directly. Nothing goes to the internet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare encuentra tus otros dispositivos en esta red y sincroniza tus favoritos directamente con ellos. Nada sale a internet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare trouve vos autres appareils sur ce réseau et synchronise vos favoris directement avec eux. Rien ne part sur Internet."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare इस नेटवर्क पर आपके अन्य डिवाइस ढूँढता है और उनके साथ सीधे आपके पसंदीदा सिंक करता है। कुछ भी इंटरनेट पर नहीं जाता।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare menemukan perangkat Anda yang lain di jaringan ini dan menyinkronkan favorit Anda langsung dengannya. Tidak ada yang dikirim ke internet."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare trova gli altri tuoi dispositivi su questa rete e sincronizza con loro i tuoi preferiti direttamente. Nulla viene inviato a Internet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShareは、このネットワーク上のほかのデバイスを見つけ、お気に入りを直接同期します。インターネットには何も送信されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare가 이 네트워크에서 사용자의 다른 기기를 찾아 즐겨찾기를 직접 동기화합니다. 인터넷으로 전송되는 것은 없습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare menemui peranti anda yang lain pada rangkaian ini dan menyegerakkan kegemaran anda dengannya secara terus. Tiada apa yang dihantar ke internet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare vindt je andere apparaten op dit netwerk en synchroniseert je favorieten er rechtstreeks mee. Er gaat niets naar internet."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare znajduje Twoje inne urządzenia w tej sieci i synchronizuje z nimi Twoje ulubione bezpośrednio. Nic nie trafia do internetu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FaveShare encontra seus outros dispositivos nesta rede e sincroniza seus favoritos diretamente com eles. Nada vai para a internet."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare находит другие ваши устройства в этой сети и напрямую синхронизирует с ними ваше избранное. В интернет ничего не отправляется."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare ค้นหาอุปกรณ์อื่นของคุณในเครือข่ายนี้และซิงค์รายการโปรดกับอุปกรณ์เหล่านั้นโดยตรง ไม่มีข้อมูลใดส่งไปยังอินเทอร์เน็ต"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare, bu ağdaki diğer aygıtlarınızı bulur ve favorilerinizi onlarla doğrudan eşitler. İnternete hiçbir şey gitmez."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare знаходить інші ваші пристрої в цій мережі та напряму синхронізує з ними ваше вибране. Нічого не передається в інтернет."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare tìm các thiết bị khác của bạn trên mạng này và đồng bộ trực tiếp các mục yêu thích với chúng. Không có gì được gửi lên internet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket 会在这个网络中查找你的其他设备，并直接与它们同步你的收藏。不会有任何内容上传到互联网。"
+            "value": "FaveShare 会在这个网络中查找你的其他设备，并直接与它们同步你的收藏。不会有任何内容上传到互联网。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket 會在這個網路中尋找你的其他裝置，並直接與它們同步你的收藏。不會有任何內容上傳到網際網路。"
+            "value": "FaveShare 會在這個網路中尋找你的其他裝置，並直接與它們同步你的收藏。不會有任何內容上傳到網際網路。"
           }
         }
       }
@@ -77,10 +401,118 @@
       "comment": "Copyright line",
       "extractionState": "extracted_with_value",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبقى مفضلتك على أجهزتك الخاصة."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Favoriten bleiben auf deinen eigenen Geräten."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "new",
             "value": "Your favorites stay on your own devices."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus favoritos se quedan en tus propios dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos favoris restent sur vos propres appareils."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपके पसंदीदा आपके अपने डिवाइस पर ही रहते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorit Anda tetap di perangkat Anda sendiri."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I tuoi preferiti restano sui tuoi dispositivi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お気に入りは、あなた自身のデバイスにとどまります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "즐겨찾기는 사용자의 기기에만 보관됩니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kegemaran anda kekal pada peranti anda sendiri."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je favorieten blijven op je eigen apparaten."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje ulubione zostają na Twoich urządzeniach."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus favoritos ficam nos seus próprios dispositivos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваше избранное остаётся на ваших устройствах."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รายการโปรดของคุณอยู่บนอุปกรณ์ของคุณเอง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorileriniz yalnızca kendi aygıtlarınızda kalır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваше вибране залишається на ваших власних пристроях."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Các mục yêu thích của bạn chỉ nằm trên thiết bị của riêng bạn."
           }
         },
         "zh-Hans": {

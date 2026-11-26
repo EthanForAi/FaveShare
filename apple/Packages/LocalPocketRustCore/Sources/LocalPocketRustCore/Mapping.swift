@@ -154,10 +154,13 @@ enum Map {
             return DeviceDelivery(deviceId: l.deviceId, deviceName: l.name, deviceKind: deviceKind(l.kind),
                                   isThisDevice: l.isThisDevice, status: text, ok: ok, code: code)
         }
-        return FavoriteDetail(summary: summary(d.summary), body: d.body, notes: d.notes, tags: d.tags,
-                              filename: d.summary.filename, mime: d.summary.mime, info: d.summary.info,
-                              fileURL: fileURL, keepOffline: d.keepOffline, createdAt: date(d.summary.createdMs),
-                              originDeviceName: d.originName, deliveries: lines, conflict: conflict)
+        var out = FavoriteDetail(summary: summary(d.summary), body: d.body, notes: d.notes, tags: d.tags,
+                                 filename: d.summary.filename, mime: d.summary.mime, info: d.summary.info,
+                                 fileURL: fileURL, keepOffline: d.keepOffline, createdAt: date(d.summary.createdMs),
+                                 originDeviceName: d.originName, deliveries: lines, conflict: conflict)
+        out.team = d.team
+        out.addedBy = d.addedBy
+        return out
     }
 
     static func save(_ r: FfiSaveResult) -> SaveResult {
@@ -169,7 +172,8 @@ enum Map {
     }
 
     static func collection(_ c: FfiCollection) -> CollectionInfo {
-        CollectionInfo(id: c.id, name: c.name, parentId: c.parentId, colorIndex: Int(c.color), count: Int(clamping: c.count))
+        CollectionInfo(id: c.id, name: c.name, parentId: c.parentId, colorIndex: Int(c.color), count: Int(clamping: c.count),
+                       team: c.team)
     }
 
     // MARK: History
@@ -321,6 +325,7 @@ extension CoreError {
         case .NotFound: self = .notFound
         case .Corrupt: self = .corrupt
         case .WrongPassword(let left): self = .wrongPassword(attemptsLeft: left.map { Int($0) })
+        case .WrongDeviceCode: self = .wrongDeviceCode
         case .TooManyAttempts(let s): self = .tooManyAttempts(retryAfterSeconds: Int(clamping: s))
         case .VersionMismatch: self = .versionMismatch
         case .NotMember: self = .notMember

@@ -119,6 +119,8 @@ struct Chip: View {
     var color: Color?
     /// Number of favorites, shown after the title when known.
     var count: Int?
+    /// A Team collection (shared with every teammate).
+    var team: Bool = false
     let selected: Bool
     let action: () -> Void
 
@@ -127,6 +129,11 @@ struct Chip: View {
             HStack(spacing: 6) {
                 if let color { Circle().fill(color).frame(width: 8, height: 8) }
                 Text(title).font(.subheadline.weight(.semibold)).lineLimit(1)
+                if team {
+                    Image(systemName: "person.2.fill").font(.caption2)
+                        .foregroundStyle(selected ? LP.bg.opacity(0.75) : LP.mint)
+                        .accessibilityLabel(Text("Shared with your team"))
+                }
                 if let count {
                     Text(count, format: .number).font(.footnote.weight(.semibold)).monospacedDigit()
                         .foregroundStyle(selected ? LP.bg.opacity(0.75) : LP.muted)

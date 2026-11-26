@@ -24,13 +24,21 @@ struct DevicesView: View {
                     }
                     statusCard
                     if model.coordinator.browserState == .permissionDenied {
-                        NoteBanner(icon: "wifi.slash", text: Text("Local Network is off for LocalPocket, so it can't see your Mac. Turn it on in Settings."), tint: LP.coral) {
+                        NoteBanner(icon: "wifi.slash", text: Text("Local Network is off for FaveShare, so it can't see your Mac. Turn it on in Settings."), tint: LP.coral) {
                             Button("Settings") { openAppSettings() }.buttonStyle(PillButtonStyle())
                         }
                     }
 
                     Text("In your sync group").font(.lpDisplay(.headline, weight: .bold)).padding(.top, 6)
-                    ForEach(model.groupState?.members ?? []) { m in memberCard(m) }
+                    if let g = model.groupState, g.isTeam {
+                        ForEach(g.people) { person in
+                            personHeader(person)
+                            ForEach(person.devices) { m in memberCard(m) }
+                        }
+                    } else {
+                        ForEach(model.groupState?.members ?? []) { m in memberCard(m) }
+                    }
+                    if model.groupState?.hasGroup == true { YourNameRow() }
 
                     #if LP_DEMO
                     if model.isMock && model.demoMac == nil { demoCard }
@@ -129,7 +137,18 @@ struct DevicesView: View {
         if other.online { return String(localized: "Your \(other.name) is nearby. Changes sync in a moment, encrypted.") }
         let pending = model.syncStatus.pendingChanges
         if pending > 0 { return String(localized: "\(other.name) is away. \(pending) changes wait until it's back.") }
-        return String(localized: "\(other.name) is away. Open LocalPocket on it to catch up.")
+        return String(localized: "\(other.name) is away. Open FaveShare on it to catch up.")
+    }
+
+    private func personHeader(_ p: PersonGroup) -> some View {
+        let title: String = p.isMe
+            ? (p.name.map { String(localized: "You (\($0))") } ?? String(localized: "You"))
+            : (p.name ?? String(localized: "Teammate"))
+        return Label(title, systemImage: p.isMe ? "person.fill" : "person")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(p.isMe ? LP.primary : LP.ink)
+            .padding(.top, 4)
+            .accessibilityAddTraits(.isHeader)
     }
 
     private func memberCard(_ m: DeviceInfo) -> some View {
@@ -173,18 +192,67 @@ struct DevicesView: View {
     #endif
 }
 
-/// "Add a device": steps and the group password (revealed on demand).
+/// The name teammates see for this person.
+struct YourNameRow: View {
+    @Environment(AppModel.self) private var model
+    @State private var editing = false
+    @State private var name = ""
+
+    var body: some View {
+        let current = model.groupState?.myPersonName
+        Card(padding: 14) {
+            Text("Your name in the team").font(.headline)
+            Text("Teammates see it next to your devices and on favorites you add to Team collections.")
+                .font(.footnote).foregroundStyle(LP.muted)
+            if editing || current == nil {
+                HStack {
+                    TextField("Your name", text: $name)
+                        .textFieldStyle(.roundedBorder)
+                        .submitLabel(.done)
+                        .onSubmit(save)
+                        .accessibilityIdentifier("devices.personName")
+                    Button("Save", action: save)
+                        .buttonStyle(PillButtonStyle(prominent: true))
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            } else if let current {
+                HStack {
+                    Text(current).font(.body.weight(.semibold))
+                    Spacer()
+                    Button("Change") { name = current; editing = true }.buttonStyle(PillButtonStyle())
+                }
+            }
+        }
+    }
+
+    private func save() {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty else { return }
+        Task {
+            do {
+                try await model.core.setPersonName(n)
+                editing = false
+                await model.reloadGroup()
+                model.show(String(localized: "Teammates now see you as \(n)"), icon: "person.fill")
+            } catch { model.showError(error) }
+        }
+    }
+}
+
+/// "Add a device": steps, the group password (revealed on demand) and the "Add my device" code.
 struct AddDeviceSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var password: String?
     @State private var revealed = false
     @State private var loaded = false
+    @State private var code: String?
+    @State private var codeUntil: Date?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Add a device").font(.lpDisplay(.title2, weight: .heavy))
-            step(1, "Install LocalPocket on the other device.")
+            step(1, "Install FaveShare on the other device.")
             step(2, "Open it on the same Wi-Fi and choose to join.")
             step(3, "Enter your group password there:")
             Group {
@@ -207,6 +275,8 @@ struct AddDeviceSheet: View {
                 }
             }
             Text("The password is used only to join. It never leaves your devices.").font(.footnote).foregroundStyle(LP.muted)
+            step(4, "Your own device: choose **Another of my devices** and type this code. A teammate: they choose **I'm new to this team**.")
+            deviceCode
             Spacer(minLength: 0)
             Button("Done") { dismiss() }.buttonStyle(BigButtonStyle())
         }
@@ -219,6 +289,41 @@ struct AddDeviceSheet: View {
             password = try? await model.core.revealPassword()
             loaded = true
         }
+    }
+
+    @ViewBuilder private var deviceCode: some View {
+        if let code, let until = codeUntil {
+            TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                if until > ctx.date {
+                    let left = Int(until.timeIntervalSince(ctx.date))
+                    HStack {
+                        Text(code).font(.title3.monospaced().weight(.bold)).tracking(2)
+                            .textSelection(.enabled)
+                            .accessibilityLabel(Text("Device code \(code)"))
+                            .accessibilityIdentifier("devices.deviceCode")
+                        Spacer()
+                        Text("Valid for \(left / 60):\(String(format: "%02d", left % 60))").font(.footnote.monospacedDigit()).foregroundStyle(LP.muted)
+                    }
+                    .padding(14)
+                    .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LP.mint.opacity(0.15)))
+                } else {
+                    Button("Show a new code") { Task { await makeCode() } }.buttonStyle(PillButtonStyle())
+                }
+            }
+        } else {
+            Button { Task { await makeCode() } } label: { Label("Add my device: show code", systemImage: "key.fill") }
+                .buttonStyle(PillButtonStyle(prominent: true))
+                .accessibilityIdentifier("devices.showDeviceCode")
+        }
+        Text("Only for your own devices: a device that joins with this code gets your Only me favorites too.")
+            .font(.footnote).foregroundStyle(LP.muted)
+    }
+
+    private func makeCode() async {
+        do {
+            code = try await model.core.newDeviceCode()
+            codeUntil = Date().addingTimeInterval(10 * 60)
+        } catch { model.showError(error) }
     }
 
     private func step(_ n: Int, _ text: LocalizedStringKey) -> some View {

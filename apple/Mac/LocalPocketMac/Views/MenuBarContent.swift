@@ -21,7 +21,7 @@ struct MenuBarContent: View {
             .disabled(!env.status.group.hasGroup || env.status.isPaused)
         Divider()
         Button("Open Quick Panel  \(env.settings.hotKey.prototypeDisplay)") { env.quickPanel?.show() }
-        Button("Open LocalPocket") {
+        Button("Open FaveShare") {
             env.openWindowAction = openWindow
             env.openMainWindow()
         }
@@ -31,7 +31,7 @@ struct MenuBarContent: View {
         }
         SettingsLink { Text("Settings…") }
         Divider()
-        Button("Quit LocalPocket") { NSApp.terminate(nil) }
+        Button("Quit FaveShare") { NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
 }
@@ -43,6 +43,6 @@ struct MenuBarLabel: View {
     var body: some View {
         let quiet = status.isPaused || !status.group.hasGroup
         Image(nsImage: PocketIcon.template(paused: quiet))
-            .accessibilityLabel(Text("LocalPocket, \(status.pill.text)"))
+            .accessibilityLabel(Text("FaveShare, \(status.pill.text)"))
     }
 }

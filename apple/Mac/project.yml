@@ -1,4 +1,4 @@
-# LocalPocket for macOS. Generate the project with `xcodegen generate` (do not hand-edit the .xcodeproj).
+# FaveShare for macOS. Generate the project with `xcodegen generate` (do not hand-edit the .xcodeproj).
 #
 # Two flavours of the same app, one code base (architecture §9.3):
 #   - LocalPocketMac          → scheme LocalPocketMac-Direct   (no sandbox, hardened runtime, FULL_FILE_ACCESS)
@@ -68,7 +68,7 @@ targetTemplates:
         GENERATE_INFOPLIST_FILE: NO
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        MARKETING_VERSION: "0.1.0"
+        MARKETING_VERSION: "1.0.0"
         CURRENT_PROJECT_VERSION: "1"
         COMBINE_HIDPI_IMAGES: YES
         ENABLE_HARDENED_RUNTIME: YES
@@ -80,6 +80,12 @@ targets:
         PRODUCT_NAME: LocalPocketMac
         CODE_SIGN_ENTITLEMENTS: LocalPocketMac/Support/Direct.entitlements
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) FULL_FILE_ACCESS"
+      configs:
+        # Shipped builds install as FaveShare.app; the module (and Debug/test bundle) keep the
+        # internal name.
+        Release:
+          PRODUCT_NAME: FaveShare
+          PRODUCT_MODULE_NAME: LocalPocketMac
   LocalPocketMacAppStore:
     templates: [MacApp]
     settings:
@@ -92,6 +98,9 @@ targets:
         # and must be signed with the team's profile (architecture Q2).
         Debug:
           CODE_SIGN_ENTITLEMENTS: LocalPocketMac/Support/AppStore-Local.entitlements
+        Release:
+          PRODUCT_NAME: FaveShare
+          PRODUCT_MODULE_NAME: LocalPocketMacAppStore
   LocalPocketMacTests:
     type: bundle.unit-test
     platform: macOS

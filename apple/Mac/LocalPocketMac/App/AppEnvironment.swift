@@ -172,7 +172,7 @@ final class AppEnvironment {
             }
         case .versionMismatch(let name):
             devices.versionMismatchDevice = name
-            toasts.show(String(localized: "Update LocalPocket on \(name) to keep syncing."), style: .warning)
+            toasts.show(String(localized: "Update FaveShare on \(name) to keep syncing."), style: .warning)
         case .removedFromGroup:
             toasts.show(String(localized: "This Mac was removed from your sync group."), style: .warning)
             Task {

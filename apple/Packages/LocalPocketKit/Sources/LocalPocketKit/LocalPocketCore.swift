@@ -39,6 +39,9 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     func collections() async throws -> [CollectionInfo]
     func createCollection(name: String, parentId: String?) async throws -> String
     func renameCollection(id: String, name: String) async throws
+    /// Share a collection (with its sub-collections and favorites) with the whole team, or make
+    /// it "Only me" again, which withdraws it from teammates' devices.
+    func setCollectionTeam(id: String, team: Bool) async throws
     /// `deleteContents == false` moves the favorites to Unsorted.
     func deleteCollection(id: String, deleteContents: Bool) async throws
 
@@ -63,8 +66,15 @@ public protocol LocalPocketCore: AnyObject, Sendable {
 
     // MARK: Group and sync
     func groupState() async throws -> GroupState
-    func createGroup(password: String) async throws
-    func join(endpoint: PeerEndpoint, password: String) async throws
+    /// `personName`: what teammates will see for this person.
+    func createGroup(password: String, personName: String?) async throws
+    /// Join as a new person, or as another of my devices with the code my other device shows.
+    func join(endpoint: PeerEndpoint, password: String, as joinAs: JoinAs) async throws
+    /// A one-time "Add my device" code (valid 10 minutes). A device that joins through this one
+    /// with it becomes another of this person's devices and gets their "Only me" favorites.
+    func newDeviceCode() async throws -> String
+    /// Set the name teammates see for this person.
+    func setPersonName(_ name: String) async throws
     func removeMember(deviceId: String) async throws
     func changePassword(_ newPassword: String) async throws
     /// The plain password, only on devices where it was typed.
@@ -99,6 +109,10 @@ public protocol LocalPocketCore: AnyObject, Sendable {
 
 public extension LocalPocketCore {
     func addPeer(host: String, port: UInt16) async throws {}
+
+    func createGroup(password: String) async throws {
+        try await createGroup(password: password, personName: nil)
+    }
 
     func counts() async throws -> LibraryCounts {
         let all = try await favorites(FavoriteQuery(limit: Int.max))

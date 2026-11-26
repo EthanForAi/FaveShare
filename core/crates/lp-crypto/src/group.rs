@@ -217,6 +217,7 @@ impl GroupManager {
             kind,
             sign_pub: self.identity.sign_pub(),
             dh_pub: self.identity.dh_pub(),
+            person: None,
         };
         let entry = sign_entry_with_id(&self.identity, id, op, hlc);
         let cfg = GroupConfig::new(id.0, 1, password, kdf)?;
@@ -308,6 +309,10 @@ impl GroupAuthority for GroupManager {
 
     fn is_member(&self, log: &[MemberEntry], device: &DeviceId) -> bool {
         membership::is_member(log, device)
+    }
+
+    fn people(&self, log: &[MemberEntry]) -> lp_model::People {
+        membership::people(log)
     }
 
     fn group_config(&self) -> Option<Vec<u8>> {

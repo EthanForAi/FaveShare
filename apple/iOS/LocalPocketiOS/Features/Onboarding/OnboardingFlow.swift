@@ -147,8 +147,8 @@ struct LocalNetworkStep: View {
     var body: some View {
         StepPage {
             Radar(icon: "network", tint: LP.sky).padding(.top, 20)
-            Headline(text: "Let LocalPocket see your Mac")
-            Lead(text: "iPhone asks once to let LocalPocket find devices on your network. Choose Allow. Nothing goes to the internet.")
+            Headline(text: "Let FaveShare see your Mac")
+            Lead(text: "iPhone asks once to let FaveShare find devices on your network. Choose Allow. Nothing goes to the internet.")
             Card {
                 Label("Only devices on this Wi-Fi", systemImage: "house.fill").font(.subheadline.weight(.semibold))
                 Label("Encrypted, device to device", systemImage: "lock.fill").font(.subheadline.weight(.semibold))
@@ -181,12 +181,12 @@ struct FindMacStep: View {
         StepPage {
             Radar(icon: "wifi").padding(.top, 20)
             Headline(text: "Finding your Mac")
-            Lead(text: "Open LocalPocket on your Mac and keep it on the same Wi-Fi.")
+            Lead(text: "Open FaveShare on your Mac and keep it on the same Wi-Fi.")
             if !model.coordinator.networkAllowed {
-                NoteBanner(icon: "wifi.exclamationmark", text: Text("Join a Wi-Fi network to find your Mac. LocalPocket never syncs over mobile data."), tint: LP.tang)
+                NoteBanner(icon: "wifi.exclamationmark", text: Text("Join a Wi-Fi network to find your Mac. FaveShare never syncs over mobile data."), tint: LP.tang)
             }
             if model.coordinator.browserState == .permissionDenied {
-                NoteBanner(icon: "wifi.slash", text: Text("Local Network is off for LocalPocket. Turn it on in Settings to find your Mac."), tint: LP.coral) {
+                NoteBanner(icon: "wifi.slash", text: Text("Local Network is off for FaveShare. Turn it on in Settings to find your Mac."), tint: LP.coral) {
                     Button("Settings") { openAppSettings() }.buttonStyle(PillButtonStyle())
                 }
             }
@@ -252,7 +252,7 @@ struct ManualAddressSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Enter the Mac's address").font(.lpDisplay(.title2, weight: .heavy))
-            Text("On your Mac, open LocalPocket > Devices. The address looks like 192.168.1.20:47600.")
+            Text("On your Mac, open FaveShare > Devices. The address looks like 192.168.1.20:47600.")
                 .font(.subheadline).foregroundStyle(LP.muted)
             HStack(spacing: 10) {
                 TextField("192.168.1.20", text: $host)
@@ -297,10 +297,16 @@ struct ManualAddressSheet: View {
     }
 }
 
+/// Whose device the joining iPhone is (teams).
+enum JoinChoice: Hashable { case myDevice, newPerson }
+
 struct PasswordStep: View {
     let endpoint: PeerEndpoint
     @Binding var path: [OnboardingFlow.Step]
     @Environment(AppModel.self) private var model
+    @State private var choice: JoinChoice = .myDevice
+    @State private var code = ""
+    @State private var name = ""
     @State private var password = ""
     @State private var error: String?
     @State private var joining = false
@@ -322,6 +328,37 @@ struct PasswordStep: View {
             PasswordField(text: $password) { join() }
                 .modifier(Shake(animatableData: CGFloat(shake)))
                 .animation(.linear(duration: 0.4), value: shake)
+            Picker("Whose iPhone is this?", selection: $choice) {
+                Text("Another of my devices").tag(JoinChoice.myDevice)
+                Text("I'm new to this team").tag(JoinChoice.newPerson)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("onboarding.choice")
+            switch choice {
+            case .myDevice:
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Device code").font(.subheadline.weight(.semibold))
+                    TextField("K7Q2-M9XD", text: $code)
+                        .textInputAutocapitalization(.characters)
+                        .autocorrectionDisabled()
+                        .font(.body.monospaced())
+                        .padding(12)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
+                        .accessibilityIdentifier("onboarding.deviceCode")
+                    Text("On your Mac, open Devices and click Show code under Add my device. This iPhone gets all your favorites.")
+                        .font(.footnote).foregroundStyle(LP.muted)
+                }
+            case .newPerson:
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Your name").font(.subheadline.weight(.semibold))
+                    TextField("As teammates will see it", text: $name)
+                        .padding(12)
+                        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
+                        .accessibilityIdentifier("onboarding.personName")
+                    Text("You get what teammates share in Team collections. Your own favorites stay Only me.")
+                        .font(.footnote).foregroundStyle(LP.muted)
+                }
+            }
             if let error {
                 Label(error, systemImage: "exclamationmark.circle.fill")
                     .font(.subheadline.weight(.semibold)).foregroundStyle(LP.danger)
@@ -347,7 +384,8 @@ struct PasswordStep: View {
                 }
             }
             .buttonStyle(BigButtonStyle())
-            .disabled(password.isEmpty || joining || (lockedUntil.map { $0 > Date() } ?? false))
+            .disabled(password.isEmpty || joining || (choice == .myDevice && code.trimmingCharacters(in: .whitespaces).isEmpty)
+                      || (lockedUntil.map { $0 > Date() } ?? false))
             .accessibilityIdentifier("onboarding.join")
         }
         .animation(LP.spring, value: error)
@@ -360,7 +398,9 @@ struct PasswordStep: View {
         Task {
             defer { joining = false }
             do {
-                try await model.core.join(endpoint: endpoint, password: password)
+                let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                let joinAs: JoinAs = choice == .myDevice ? .myDevice(code: code) : .newPerson(name: n.isEmpty ? nil : n)
+                try await model.core.join(endpoint: endpoint, password: password, as: joinAs)
                 path.append(.joined(created: false))
             } catch let e as CoreError {
                 if case .tooManyAttempts(let s) = e { lockedUntil = Date().addingTimeInterval(TimeInterval(s)) }
@@ -377,6 +417,7 @@ struct PasswordStep: View {
 struct CreateGroupStep: View {
     @Binding var path: [OnboardingFlow.Step]
     @Environment(AppModel.self) private var model
+    @State private var name = ""
     @State private var password = ""
     @State private var error: String?
 
@@ -385,6 +426,13 @@ struct CreateGroupStep: View {
             LogoMark(size: 56).padding(.top, 20)
             Headline(text: "Create your sync group")
             Lead(text: "Pick a password you'll type once on each of your devices. It never leaves them.")
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Your name (optional, for a team)").font(.subheadline.weight(.semibold))
+                TextField("As teammates will see it", text: $name)
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(LP.surface2))
+                    .accessibilityIdentifier("onboarding.createName")
+            }
             PasswordField(text: $password, label: "New group password")
             StrengthMeter(password: password)
             if let error { Text(error).font(.subheadline.weight(.semibold)).foregroundStyle(LP.danger) }
@@ -392,7 +440,8 @@ struct CreateGroupStep: View {
             Button("Create group") {
                 Task {
                     do {
-                        try await model.core.createGroup(password: password)
+                        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        try await model.core.createGroup(password: password, personName: n.isEmpty ? nil : n)
                         path.append(.joined(created: true))
                     } catch { self.error = (error as? LocalizedError)?.errorDescription }
                 }
@@ -417,7 +466,7 @@ struct JoinedStep: View {
                 .scaleEffect(pop ? 1 : 0.4)
                 .padding(.top, 20)
             Headline(text: created ? "Your group is ready" : "You are in")
-            Lead(text: created ? "Now open LocalPocket on your Mac and join with the same password." :
+            Lead(text: created ? "Now open FaveShare on your Mac and join with the same password. For your own Mac, choose Another of my devices and use the code from Devices › Add a device here." :
                     "Your \(model.otherDeviceName()) and this iPhone now trust each other.")
             if !created {
                 Card {
@@ -435,7 +484,7 @@ struct JoinedStep: View {
                 }
             }
         } actions: {
-            Button("Open LocalPocket") { Task { await model.finishOnboarding() } }
+            Button("Open FaveShare") { Task { await model.finishOnboarding() } }
                 .buttonStyle(BigButtonStyle())
                 .accessibilityIdentifier("onboarding.open")
         }

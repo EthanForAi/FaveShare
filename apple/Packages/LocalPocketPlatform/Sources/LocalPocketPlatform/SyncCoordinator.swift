@@ -21,7 +21,7 @@ public final class SyncCoordinator {
     /// Demo/testing: force the network rule ("Leave Wi-Fi"). nil = follow the monitor.
     public var networkOverride: Bool? { didSet { if networkOverride != oldValue { Task { await self.applyNetwork() } } } }
     public private(set) var browserState: BrowserState = .idle
-    /// LocalPocket devices nearby (excluding this one).
+    /// FaveShare devices nearby (excluding this one).
     public private(set) var discovered: [PeerEndpoint] = []
     /// What is being advertised now, nil when not advertising.
     public private(set) var advertised: DiscoveryInfo?

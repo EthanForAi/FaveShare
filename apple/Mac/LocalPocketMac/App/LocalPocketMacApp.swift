@@ -9,7 +9,7 @@ struct LocalPocketMacApp: App {
     @State private var env = AppEnvironment.shared
 
     var body: some Scene {
-        Window("LocalPocket", id: WindowID.main) {
+        Window("FaveShare", id: WindowID.main) {
             MainWindow()
                 .environment(env)
                 .frame(minWidth: 900, minHeight: 560)
@@ -95,7 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         _ = done.wait(timeout: .now() + 5)
     }
 
-    /// Closing the window keeps LocalPocket running in the menu bar (sync and History keep working).
+    /// Closing the window keeps FaveShare running in the menu bar (sync and History keep working).
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -151,7 +151,7 @@ struct DebugMenu: View {
             Button(sim.phoneOnWiFi ? "iPhone: Leave Wi-Fi" : "iPhone: Rejoin Wi-Fi") { sim.phoneToggleWiFi() }
                 .disabled(!sim.isOn)
         } else {
-            Button("Copy a Test Text") { DebugPasteboard.putText("LocalPocket test text \(Fmt.fileStamp(Date()))") }
+            Button("Copy a Test Text") { DebugPasteboard.putText("FaveShare test text \(Fmt.fileStamp(Date()))") }
             Button("Copy a Test File (as in Finder)") { DebugPasteboard.putTestFile() }
             Divider()
             Button("Reveal Data Folder") {

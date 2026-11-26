@@ -1,4 +1,4 @@
-# LocalPocket — release status (macOS + iPhone, first release)
+# FaveShare — release status (macOS + iPhone, first release)
 
 Status as of 25 November 2026, after the release-QA pass (`docs/agents/release-qa.md`). Build: Xcode 26.4, Swift 6.3, macOS 26 host (Apple silicon), iPhone 17 Pro simulator (iOS 26.4), Rust stable, core built in release mode for the apps.
 
@@ -57,7 +57,7 @@ Status legend:
 | TC38 | 30-day purge, never resurrect | Pass (simulated) | `lp-store::library::trash_restore_purge_and_expiry`; `lp-node::e2e::maintenance_collects_acknowledged_tombstones`. |
 | TC39 | Phone: > 20 MB on demand, verify; Keep offline | **Pass** | e2e 4: 26.9 MB file shows "Not on this iPhone yet · stored on your QA Mac" with the Mac's thumbnail (screenshot 3), Download → verified, bytes identical. Keep offline/eviction: `lp-store::assets::phone_eviction_rules`, `RustCoreAppTests`. Keep offline with the Mac switched off not driven. |
 | TC40 | Phone on mobile data doesn't sync; resumes on Wi-Fi | Pass (simulated) | e2e 7 uses the iPhone app's network gate (the same path `NWPathMonitor` drives): offline → no sync, back → catch-up. `LocalPocketPlatform` `SyncCoordinatorTests`; `lp-node::e2e::network_gate_queues_and_catches_up`. No real cellular path change. |
-| TC41 | Protocol versions: unknown fields kept; incompatible pause | Pass (simulated) | `lp-sync::session::version_mismatch`, `overlapping_versions_pick_highest_common`, `unknown_messages_and_fields_survive`. The apps' "update LocalPocket" banner not driven end to end. |
+| TC41 | Protocol versions: unknown fields kept; incompatible pause | Pass (simulated) | `lp-sync::session::version_mismatch`, `overlapping_versions_pick_highest_common`, `unknown_messages_and_fields_survive`. The apps' "update FaveShare" banner not driven end to end. |
 | TC42 | First merge suggests duplicates, merges nothing | Pass (simulated) | `lp-node::e2e::join_then_first_merge_then_live_sync` (12 + 12 → 24, duplicates suggested); `lp-sync::session::first_merge_keeps_everything_and_lists_duplicates`. |
 | TC43 | 90+ days inactive: full reconciliation | Pass (simulated) | `lp-sync::session::stale_member_full_reconciliation_does_not_resurrect`, `lost_cursor_full_reconciliation_fills_gaps`; simulator. |
 | TC44 | Mac App Store build: Finder file → name only; drag/picker save in full | Pass (simulated) | App Store build self-test 41/41: Finder copy stored as "File name only · drag it in to save", can't be re-copied, star asks for the file. `ClipboardReaderTests`, `ModelTests`, `RealCoreWiringTests` (TC44). Drag-in and file picker not driven in the sandboxed build. |

@@ -1,4 +1,4 @@
-//! LocalPocket sync engine: record merge, sync sessions and chunked file transfer.
+//! FaveShare sync engine: record merge, sync sessions and chunked file transfer.
 //!
 //! The engine is independent of TCP and cryptography: it talks to its peer through
 //! [`lp_model::FrameSender`] / [`lp_model::FrameReceiver`] and to storage through
@@ -31,7 +31,10 @@ pub use claims::DownloadClaims;
 pub use collections::{effective_parents, resolve_cycles, FixReason, ParentFix};
 pub use delivery::{delivery_state, is_delivered, safe_tombstone_seq, DeliveryState};
 pub use duplicates::{find_duplicates, DuplicateGroup, DuplicateReason};
-pub use merge::{conflicts_of, merge_collection, merge_favorite, MergeResult};
+pub use merge::{
+    conflicts_of, merge_collection, merge_collection_for, merge_favorite, merge_favorite_for,
+    outgoing, MergeResult,
+};
 pub use protocol::{negotiate, Message};
 pub use session::{
     run_session, EndReason, SessionConfig, SessionControl, SessionCtx, SessionMode, SessionOutcome,

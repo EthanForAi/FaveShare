@@ -14,6 +14,8 @@ pub enum CoreError {
     Corrupt(String),
     #[error("wrong group password")]
     WrongPassword,
+    #[error("wrong or expired device code")]
+    WrongDeviceCode,
     #[error("too many attempts; retry after {retry_after_secs} s")]
     TooManyAttempts { retry_after_secs: u64 },
     #[error("peer speaks protocol {peer_min}..={peer_max}, we speak {ours_min}..={ours_max}")]

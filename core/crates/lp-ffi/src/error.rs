@@ -19,6 +19,9 @@ pub enum FfiError {
     /// `None` when unknown.
     #[error("wrong group password")]
     WrongPassword { attempts_left: Option<u32> },
+    /// "Another of my devices" with a code the chosen device did not show (or it expired).
+    #[error("wrong or expired device code")]
+    WrongDeviceCode,
     #[error("too many attempts; retry after {retry_after_secs} s")]
     TooManyAttempts { retry_after_secs: u64 },
     #[error("incompatible protocol version")]
@@ -64,6 +67,7 @@ impl From<CoreError> for FfiError {
             CoreError::WrongPassword => Self::WrongPassword {
                 attempts_left: None,
             },
+            CoreError::WrongDeviceCode => Self::WrongDeviceCode,
             CoreError::TooManyAttempts { retry_after_secs } => {
                 Self::TooManyAttempts { retry_after_secs }
             }
@@ -151,6 +155,7 @@ mod tests {
                 },
             ),
             (CoreError::SourceMissing, FfiError::SourceMissing),
+            (CoreError::WrongDeviceCode, FfiError::WrongDeviceCode),
             (
                 CoreError::Invalid("i".into()),
                 FfiError::Invalid { detail: "i".into() },

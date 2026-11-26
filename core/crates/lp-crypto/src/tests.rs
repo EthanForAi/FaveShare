@@ -118,6 +118,23 @@ async fn attempt(
     Result<join::AdmitOutcome>,
     Vec<MemberEntry>,
 ) {
+    attempt_as(f, joiner, password, rl, tap, join::JoinAs::NewPerson, None).await
+}
+
+/// [`attempt`] with a join choice and the admitter's device-code check.
+async fn attempt_as(
+    f: &Founder,
+    joiner: &DeviceIdentity,
+    password: &str,
+    rl: &RateLimiter,
+    tap: Option<Arc<Mutex<Vec<Vec<u8>>>>>,
+    join_as: join::JoinAs,
+    device_code: Option<&(dyn Fn(&str) -> bool + Send + Sync)>,
+) -> (
+    Result<join::JoinOutcome>,
+    Result<join::AdmitOutcome>,
+    Vec<MemberEntry>,
+) {
     let ((mut jtx, mut jrx), (mut atx, mut arx)) = tapped_pair(tap);
     let persisted = Mutex::new(Vec::new());
     let persist = |e: &MemberEntry| -> Result<()> {
@@ -133,6 +150,7 @@ async fn attempt(
         name: "Studio Mac",
         now: Hlc::new(2_000, 0),
         persist: Some(&persist),
+        device_code,
     };
     let (j, a) = tokio::join!(
         async {
@@ -143,6 +161,7 @@ async fn attempt(
                 joiner,
                 "Wen's iPhone",
                 DeviceKind::Iphone,
+                join_as,
             )
             .await;
             drop(jtx);
@@ -163,6 +182,80 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
 }
 
 // ------------------------------------------------------------------ join
+
+#[tokio::test]
+async fn join_as_new_person_or_my_device() {
+    let f = founder();
+    let founder_dev = f.mgr.identity().device();
+
+    // New person: its own person.
+    let (_, rl) = limiter();
+    let phone = DeviceIdentity::generate(DeviceId([2; 16]));
+    let (j, a, _) = attempt(&f, &phone, PW, &rl, None).await;
+    let out = j.unwrap();
+    assert_eq!(a.unwrap().member.person, phone.device());
+    let st = membership::derive(&out.log);
+    assert_eq!(st.person_of(&phone.device()), Some(phone.device()));
+
+    // My device with the code the admitter issued: the admitter's person; the code is used up.
+    let issued = Mutex::new(Some("K7Q2-M9XD".to_string()));
+    let check = |c: &str| -> bool {
+        let mut g = issued.lock().unwrap();
+        if g.as_deref() == Some(c) {
+            *g = None;
+            true
+        } else {
+            false
+        }
+    };
+    let (_, rl) = limiter();
+    let mine = DeviceIdentity::generate(DeviceId([3; 16]));
+    let (j, a, _) = attempt_as(
+        &f,
+        &mine,
+        PW,
+        &rl,
+        None,
+        join::JoinAs::MyDevice {
+            code: " K7Q2-M9XD ".into(),
+        },
+        Some(&check),
+    )
+    .await;
+    j.unwrap();
+    assert_eq!(a.unwrap().member.person, founder_dev);
+
+    // The same code again (used up), or no code checker at all: refused, nobody is added.
+    let (_, rl) = limiter();
+    let other = DeviceIdentity::generate(DeviceId([4; 16]));
+    let (j, a, p) = attempt_as(
+        &f,
+        &other,
+        PW,
+        &rl,
+        None,
+        join::JoinAs::MyDevice {
+            code: "K7Q2-M9XD".into(),
+        },
+        Some(&check),
+    )
+    .await;
+    assert_eq!(j.unwrap_err(), CoreError::WrongDeviceCode);
+    assert_eq!(a.unwrap_err(), CoreError::WrongDeviceCode);
+    assert!(p.is_empty());
+    let (_, rl) = limiter();
+    let (j, _, _) = attempt_as(
+        &f,
+        &other,
+        PW,
+        &rl,
+        None,
+        join::JoinAs::MyDevice { code: "x".into() },
+        None,
+    )
+    .await;
+    assert_eq!(j.unwrap_err(), CoreError::WrongDeviceCode);
+}
 
 #[tokio::test]
 async fn successful_join() {
@@ -303,6 +396,7 @@ async fn mitm_with_own_spake_fails_confirmation() {
         name: "Studio Mac",
         now: Hlc::new(2_000, 0),
         persist: None,
+        device_code: None,
     };
 
     let mitm = async {
@@ -392,7 +486,15 @@ async fn mitm_with_own_spake_fails_confirmation() {
     };
 
     let (j, a, ()) = tokio::join!(
-        join(&mut jtx, &mut jrx, PW, &phone, "Phone", DeviceKind::Iphone),
+        join(
+            &mut jtx,
+            &mut jrx,
+            PW,
+            &phone,
+            "Phone",
+            DeviceKind::Iphone,
+            join::JoinAs::NewPerson,
+        ),
         admit(&mut atx, &mut arx, &ctx),
         mitm
     );
@@ -460,6 +562,7 @@ async fn admitter_that_is_not_a_member_refuses() {
             kind: DeviceKind::Mac,
             sign_pub: other.sign_pub(),
             dh_pub: other.dh_pub(),
+            person: None,
         },
         Hlc::new(1, 0),
     );

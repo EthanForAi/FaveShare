@@ -6,7 +6,7 @@ use crate::hub::Hub;
 use crate::types::*;
 use crate::wire::{Preamble, TapRx, TapTx};
 use lp_crypto::membership;
-use lp_crypto::{day_number, sign_entry, DeviceIdentity, GroupManager, RateLimiter};
+use lp_crypto::{day_number, sign_entry, DeviceIdentity, GroupManager, JoinAs, RateLimiter};
 use lp_model::{
     wall_ms, CoreError, DeviceId, DeviceKind, FrameSender, MemberOp, RecordId, Result, SyncStore,
     PROTOCOL_VERSION,
@@ -27,6 +27,14 @@ pub(crate) const SETTING_INSTANCE: &str = "node.instance";
 pub(crate) const SETTING_REMOVED: &str = "node.removed";
 pub(crate) const SETTING_PW_RECOMMENDED: &str = "group.password_change_recommended";
 pub(crate) const SETTING_STATIC_PEERS: &str = "node.static_peers";
+
+/// Constant-time byte comparison.
+fn subtle_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.iter().zip(b).fold(0u8, |acc, (x, y)| acc | (x ^ y)) == 0
+}
 
 pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|p| p.into_inner())
@@ -82,9 +90,42 @@ pub(crate) struct Inner {
     pub port: watch::Receiver<Option<u16>>,
     pub next_conn: AtomicU64,
     pub join_failures: AtomicU32,
+    /// The "Add my device" code this device shows, if any (one at a time).
+    pub device_code: Mutex<Option<DeviceCode>>,
 }
 
-/// The running LocalPocket core on one device: the store, group membership, the listener,
+/// A one-time code that lets a joining device become one of this person's devices.
+pub(crate) struct DeviceCode {
+    /// Normalized (upper case, no separators).
+    pub code: String,
+    pub expires: std::time::Instant,
+    pub wrong_tries: u32,
+}
+
+/// How long an "Add my device" code stays valid.
+pub const DEVICE_CODE_TTL: Duration = Duration::from_secs(10 * 60);
+/// Wrong codes tried against one issued code before it is withdrawn.
+const DEVICE_CODE_MAX_TRIES: u32 = 5;
+/// No 0/O, 1/I/L: easy to read out and type.
+const DEVICE_CODE_ALPHABET: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+fn normalize_code(c: &str) -> String {
+    c.chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .map(|c| c.to_ascii_uppercase())
+        .collect()
+}
+
+/// What a joining device asks to become (see [`Node::join`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum JoinChoice {
+    /// A new person in the team, with their name.
+    NewPerson { name: Option<String> },
+    /// Another device of the person whose device we join through, with the code it shows.
+    MyDevice { code: String },
+}
+
+/// The running FaveShare core on one device: the store, group membership, the listener,
 /// dialers and one sync session per connected member, and periodic maintenance.
 ///
 /// `Node` is a cheap handle (`Clone`, `Send`, `Sync`). It runs on the Tokio runtime it was
@@ -158,6 +199,7 @@ impl Node {
         };
         let dir = cfg.data_dir.clone();
         let store = Arc::new(blocking_on(move || Store::open(dir, opts)).await?);
+        store.set_people_source(Arc::new(membership::people));
         let device = store.device_id();
         let secrets = cfg.secrets.clone();
         let identity = Arc::new(DeviceIdentity::load_or_create(secrets.as_ref(), device)?);
@@ -237,6 +279,7 @@ impl Node {
             port,
             next_conn: AtomicU64::new(1),
             join_failures: AtomicU32::new(0),
+            device_code: Mutex::new(None),
         });
 
         // Inbound connections.
@@ -568,6 +611,11 @@ impl Node {
 
     /// Create a group with this device as founder. Argon2id runs on the blocking pool.
     pub async fn create_group(&self, password: &str) -> Result<()> {
+        self.create_team(password, None).await
+    }
+
+    /// [`Node::create_group`] with the name teammates will see for this person ("Anna").
+    pub async fn create_team(&self, password: &str, person_name: Option<&str>) -> Result<()> {
         let i = self.inner.clone();
         let pw = password.to_string();
         let removed = lock(&i.state).removed;
@@ -603,6 +651,11 @@ impl Node {
         })
         .await?;
         i.set_removed(false)?;
+        if let Some(n) = person_name {
+            if !n.trim().is_empty() {
+                self.set_person_name(n)?;
+            }
+        }
         Ok(())
     }
 
@@ -610,6 +663,19 @@ impl Node {
     /// On success the configuration, membership log and password are stored and syncing with
     /// that member starts at once (it is added as a static peer; Bonjour finds the others).
     pub async fn join(&self, endpoint: &str, password: &str) -> Result<JoinResult> {
+        self.join_as(endpoint, password, JoinChoice::NewPerson { name: None })
+            .await
+    }
+
+    /// [`Node::join`] as a new person or as another device of the admitter's person (with
+    /// the code that device shows under "Add my device"). Fails with `WrongDeviceCode` if
+    /// the code is wrong or expired.
+    pub async fn join_as(
+        &self,
+        endpoint: &str,
+        password: &str,
+        choice: JoinChoice,
+    ) -> Result<JoinResult> {
         let i = self.inner.clone();
         let removed = lock(&i.state).removed;
         if !removed && i.group.config()?.is_some() {
@@ -645,6 +711,10 @@ impl Node {
                 &i.identity,
                 &name,
                 i.device_kind,
+                match &choice {
+                    JoinChoice::NewPerson { .. } => JoinAs::NewPerson,
+                    JoinChoice::MyDevice { code } => JoinAs::MyDevice { code: code.clone() },
+                },
             ),
         )
         .await
@@ -665,6 +735,11 @@ impl Node {
         })
         .await?;
         i.set_removed(false)?;
+        if let JoinChoice::NewPerson { name: Some(n) } = &choice {
+            if !n.trim().is_empty() {
+                self.set_person_name(n)?;
+            }
+        }
         // Remembered, so the device reconnects after a restart even without Bonjour.
         i.add_static(ep)?;
         let members = self.group_state()?.members;
@@ -733,6 +808,60 @@ impl Node {
         Ok(self.inner.group.stored_password()?.map(|p| p.to_string()))
     }
 
+    /// Set the name teammates see for this device's person (signed `PersonName`).
+    pub fn set_person_name(&self, name: &str) -> Result<()> {
+        let name = lp_crypto::join::sanitize_name(name);
+        let i = &self.inner;
+        if i.group.config()?.is_none() {
+            return Err(CoreError::NoGroup);
+        }
+        if lock(&i.state).removed {
+            return Err(CoreError::NotMember);
+        }
+        let log = i.store.membership_log()?;
+        let person = membership::derive(&log)
+            .person_of(&i.device)
+            .ok_or(CoreError::NotMember)?;
+        let e = sign_entry(
+            &i.identity,
+            MemberOp::PersonName { person, name },
+            i.store.now_hlc(),
+        );
+        let ok = membership::accept_members(&log, std::slice::from_ref(&e));
+        if ok.is_empty() {
+            return Err(CoreError::Invalid("name not accepted".into()));
+        }
+        i.store.append_members(&ok)?;
+        Ok(())
+    }
+
+    /// Issue a one-time "Add my device" code (valid [`DEVICE_CODE_TTL`], replaces any earlier
+    /// one). A device that joins through this device with the code becomes one of this
+    /// person's devices and receives their private favorites. Formatted `XXXX-XXXX`.
+    pub fn new_device_code(&self) -> Result<String> {
+        let i = &self.inner;
+        if i.group.config()?.is_none() {
+            return Err(CoreError::NoGroup);
+        }
+        let raw: String = (0..8)
+            .map(|_| {
+                let n = rand::random::<u32>() as usize % DEVICE_CODE_ALPHABET.len();
+                DEVICE_CODE_ALPHABET[n] as char
+            })
+            .collect();
+        *lock(&i.device_code) = Some(DeviceCode {
+            code: raw.clone(),
+            expires: std::time::Instant::now() + DEVICE_CODE_TTL,
+            wrong_tries: 0,
+        });
+        Ok(format!("{}-{}", &raw[..4], &raw[4..]))
+    }
+
+    /// Withdraw the "Add my device" code.
+    pub fn cancel_device_code(&self) {
+        *lock(&self.inner.device_code) = None;
+    }
+
     /// Rename this device here and, in a group, for every member (signed `Rename`).
     pub fn rename_this_device(&self, name: &str) -> Result<()> {
         let name = lp_crypto::join::sanitize_name(name);
@@ -761,6 +890,27 @@ impl Node {
 }
 
 impl Inner {
+    /// Check a code a joiner presented: valid, unexpired codes are used up; wrong ones count
+    /// towards withdrawing the code.
+    pub(crate) fn check_device_code(&self, presented: &str) -> bool {
+        let mut g = lock(&self.device_code);
+        let Some(dc) = g.as_mut() else { return false };
+        if std::time::Instant::now() >= dc.expires {
+            *g = None;
+            return false;
+        }
+        let ok: bool = subtle_eq(normalize_code(presented).as_bytes(), dc.code.as_bytes());
+        if ok {
+            *g = None;
+            return true;
+        }
+        dc.wrong_tries += 1;
+        if dc.wrong_tries >= DEVICE_CODE_MAX_TRIES {
+            *g = None;
+        }
+        false
+    }
+
     /// Recompute the effective gate from the network rule, pause, removal and lifecycle.
     pub(crate) fn recompute_gate(&self) {
         let (allowed, sessions) = {

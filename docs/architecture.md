@@ -1,4 +1,4 @@
-# LocalPocket — Technical Architecture (macOS + iPhone)
+# FaveShare — Technical Architecture (macOS + iPhone)
 
 Version 0.1 · 25 November 2026 · Based on PRD v1.2 and the web prototype in `prototype/localpocket-prototype.html`
 
@@ -16,7 +16,7 @@ Companion document: [development-plan.md](development-plan.md) breaks this archi
 | History on iPhone (capture on app open + Paste button) | Encrypted backup/restore (P1) |
 | Favorites: text, links, images, video, files; collections, tags, search, edit, pin | Comprehensive bulk operations (P1) |
 | Recently Deleted (30 days, synced) | Full revision history, OCR, selective sync (P2) |
-| Personal sync group, joined with one group password | iPad-specific layouts (iPhone layout runs on iPad) |
+| Sync group joined with one group password; teams: people, "Only me" or Team collections | iPad-specific layouts (iPhone layout runs on iPad) |
 | Two-way sync, conflict copies, offline catch-up | Remote analytics |
 | Chunked, resumable, verified file transfer | |
 | iPhone: large files download on demand, Wi-Fi only | |
@@ -78,7 +78,7 @@ flowchart LR
     PPL["Platform services<br/>paste control, pickers, share sheet,<br/>thumbnails, background tasks"]
     EXT["Share Extension<br/>writes to App Group inbox"]
   end
-  subgraph Core["LocalPocket Core (Rust, same code on both)"]
+  subgraph Core["FaveShare Core (Rust, same code on both)"]
     API["FFI API (UniFFI)"]
     LIB["Library<br/>favorites, collections, tags, trash"]
     AST["Asset store<br/>SHA-256 files, thumbnails"]
@@ -144,7 +144,7 @@ LocalPocket/
 │  ├─ LocalPocketMac/            macOS app target (two schemes: AppStore, Direct)
 │  ├─ LocalPocketiOS/            iPhone app target
 │  ├─ ShareExtension/            iOS share extension
-│  └─ LocalPocket.xcodeproj
+│  └─ FaveShare.xcodeproj
 ├─ docs/                         this document, the plan, protocol spec
 ├─ prototype/                    web prototype (design reference)
 └─ scripts/                      build-xcframework.sh, CI helpers
@@ -355,7 +355,7 @@ When two devices that both already hold favorites join, records merge by ID, so 
 
 ### 6.6 Protocol versions
 
-`Hello` carries `min_version`, `max_version` and capability flags. Messages are Protocol Buffers; unknown fields are preserved and re-sent untouched, so an older app does not strip data written by a newer one. If the ranges do not overlap, sync pauses and both apps show "Update LocalPocket on *device*" (TC41).
+`Hello` carries `min_version`, `max_version` and capability flags. Messages are Protocol Buffers; unknown fields are preserved and re-sent untouched, so an older app does not strip data written by a newer one. If the ranges do not overlap, sync pauses and both apps show "Update FaveShare on *device*" (TC41).
 
 ---
 
@@ -436,11 +436,22 @@ Noise `XX` pattern (`Noise_XX_25519_ChaChaPoly_BLAKE2s`, `snow` crate). After th
 - **After a removal** the app prompts for a password change. A change creates a new salt and password key, bumps `password_epoch`, and syncs to members. The removed device knows only the old password, so it cannot rejoin (TC33). The group secret is also rotated so the removed device can no longer recognize the group's discovery tag.
 - With two devices this is simple; the design already works for more.
 
+### 8.4.1 Teams
+
+A group can hold several people (a family, a small shop). Everyone is trusted equally; there
+are no roles. Each device belongs to a person; a joining device is either **another of my
+devices** (proven with the one-time code the admitting device shows under "Add my device") or
+**a new person** with a name. Favorites are **Only me** unless they are in a **Team**
+collection; only Team records and a person's own records reach that person's devices.
+Making a collection private again withdraws it from teammates' devices (copies they saved
+elsewhere stay with them, and the apps say so). Details: `protocol.md` §3.3 and §5.1,
+`protocol-sync.md` §2.7.
+
 ### 8.5 Discovery privacy
 
 - Service type `_localpocket._tcp`, advertised only while sync is allowed.
 - Instance name: a random per-install label, not the device's real name.
-- TXT record: protocol version and a **rotating group tag** = first 8 bytes of HMAC(group secret, current day). Members recognize each other; outsiders cannot link the tag across days or learn the group ID. A device that is not yet in a group shows all nearby LocalPocket instances as "Mac" / "iPhone" plus a short code that the member device also displays, so the user can pick the right one.
+- TXT record: protocol version and a **rotating group tag** = first 8 bytes of HMAC(group secret, current day). Members recognize each other; outsiders cannot link the tag across days or learn the group ID. A device that is not yet in a group shows all nearby FaveShare instances as "Mac" / "iPhone" plus a short code that the member device also displays, so the user can pick the right one.
 - Manual fallback: the Mac's Devices screen shows `address:port` for networks that block Bonjour.
 
 ### 8.6 Input hardening
@@ -508,7 +519,7 @@ The extension must be small: iOS gives extensions a low memory limit (roughly 12
 
 1. Copy the shared item into `AppGroup/inbox/<uuid>/` using file coordination and streaming, never loading it into memory.
 2. Write a small `manifest.json` (type, original name, chosen collection, source app if known).
-3. Show "Saved to LocalPocket" and finish.
+3. Show "Saved to FaveShare" and finish.
 
 The extension does not open the database and does not link the Rust core. The main app ingests `inbox/` on launch and on returning to the foreground, running the normal commit flow (§5.4), and then syncs. If the main app is running, a Darwin notification wakes it immediately.
 

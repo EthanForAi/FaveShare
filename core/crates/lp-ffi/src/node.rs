@@ -28,7 +28,7 @@ const MAX_PAGE: u32 = 2000;
 /// milliseconds; the bound only matters when the gate stays closed (paused, removed).
 const LISTEN_WAIT: Duration = Duration::from_millis(500);
 
-/// The running LocalPocket core. Create one per process (one data directory) and keep it for
+/// The running FaveShare core. Create one per process (one data directory) and keep it for
 /// the app's lifetime; call [`LocalPocketNode::shutdown`] before dropping it.
 #[derive(uniffi::Object)]
 pub struct LocalPocketNode {
@@ -248,6 +248,11 @@ impl LocalPocketNode {
             let d = n.store().favorite(&id)?;
             let del = n.delivery(&id)?;
             let me = n.device_id();
+            let people = n.store().people()?;
+            let origin_person = people.person_of(&d.summary.origin_device);
+            let added_by = (origin_person != people.person_of(&me))
+                .then(|| people.name_of(&origin_person).map(str::to_string))
+                .flatten();
             let store = n.store().clone();
             let name = move |dev: &lp_model::DeviceId| {
                 if *dev == me {
@@ -263,6 +268,8 @@ impl LocalPocketNode {
                 file_path: d.file_path.as_deref().map(path_str),
                 keep_offline: d.keep_offline,
                 origin_name: name(&d.summary.origin_device),
+                team: d.team,
+                added_by,
                 deleted_ms: d.deleted_at.map(ms),
                 delivery_lines: del.lines.into_iter().map(Into::into).collect(),
                 conflicts: d
@@ -480,6 +487,13 @@ impl LocalPocketNode {
         .await
     }
 
+    /// Shares a collection (with its sub-collections and favorites) with the whole team, or
+    /// makes it private to this person again, which withdraws it from teammates' devices.
+    pub async fn set_collection_team(&self, id: String, team: bool) -> Result<(), FfiError> {
+        self.blocking(move |n| Ok(n.store().set_collection_team(&rid(&id)?, team)?))
+            .await
+    }
+
     /// `delete_contents == false` moves its favorites to Unsorted.
     pub async fn delete_collection(
         &self,
@@ -660,29 +674,58 @@ impl LocalPocketNode {
     }
 
     /// Creates a group with this device as founder (password ≥ 10 characters).
-    pub async fn create_group(&self, password: String) -> Result<(), FfiError> {
+    /// `person_name`: what teammates will see for this person, if any.
+    pub async fn create_group(
+        &self,
+        password: String,
+        person_name: Option<String>,
+    ) -> Result<(), FfiError> {
         self.check_open()?;
         let node = self.node.clone();
         self.rt
-            .run(async move { Ok(node.create_group(&password).await?) })
+            .run(async move { Ok(node.create_team(&password, person_name.as_deref()).await?) })
             .await
+    }
+
+    /// Sets the name teammates see for this device's person.
+    pub async fn set_person_name(&self, name: String) -> Result<(), FfiError> {
+        self.blocking(move |n| Ok(n.set_person_name(&name)?)).await
+    }
+
+    /// Issues a one-time "Add my device" code (`XXXX-XXXX`, valid 10 minutes, replaces any
+    /// earlier one). A device that joins through this one with it becomes this person's device.
+    pub fn new_device_code(&self) -> Result<String, FfiError> {
+        self.check_open()?;
+        Ok(self.node.new_device_code()?)
+    }
+
+    /// Withdraws the "Add my device" code.
+    pub fn cancel_device_code(&self) {
+        self.node.cancel_device_code();
     }
 
     /// Joins the group of the member at `host:port`. A wrong password throws
     /// `WrongPassword { attempts_left }`; a locked-out address `TooManyAttempts`.
+    /// `join_as`: a new person, or this person's device with the code the other device shows
+    /// (a wrong or expired code throws `WrongDeviceCode`).
     pub async fn join(
         &self,
         host: String,
         port: u16,
         password: String,
+        join_as: FfiJoinAs,
     ) -> Result<FfiJoinResult, FfiError> {
         self.check_open()?;
         let ep = endpoint(&host, port);
         let key = host.trim().trim_end_matches('.').to_lowercase();
         let node = self.node.clone();
+        let choice = match join_as {
+            FfiJoinAs::NewPerson { name } => lp_node::JoinChoice::NewPerson { name },
+            FfiJoinAs::MyDevice { code } => lp_node::JoinChoice::MyDevice { code },
+        };
         let r = self
             .rt
-            .run(async move { Ok(node.join(&ep, &password).await?) })
+            .run(async move { Ok(node.join_as(&ep, &password, choice).await?) })
             .await;
         let mut failures = self.join_failures.lock().unwrap_or_else(|p| p.into_inner());
         match r {

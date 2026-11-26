@@ -19,6 +19,9 @@
 //!   last-writer-wins on `(hlc, device)`.
 //! * `tags`: add-wins observed-remove set ([`TagSet::merge`]).
 //! * `purged` dominates: once purged, the record stays a tombstone with its content cleared.
+//! * `visibility` (teams) is last-writer-wins; an explicit value beats an absent one.
+//!   Merging with a person's view ([`merge_favorite_for`], [`merge_collection_for`]) also
+//!   decides whether this device keeps the content or only a withdrawn copy (`hidden`).
 //! * `vv` is the point-wise maximum.
 //! * Unknown fields (`extra`) are unioned; when both sides hold a key with different values,
 //!   the side whose version vector is strictly newer wins, otherwise the side with the later
@@ -31,7 +34,7 @@
 use lp_model::bytes::{from_cbor, to_cbor};
 use lp_model::{
     AssetRef, CollectionRecord, ConflictCopy, ConflictField, ConflictSide, ConflictValue, DeviceId,
-    Dot, Extra, FavoriteRecord, Field, Hlc, RecordId, TagSet, VersionVector,
+    Dot, Extra, FavoriteRecord, Field, Hlc, People, RecordId, TagSet, VersionVector, Visibility,
 };
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
@@ -261,9 +264,48 @@ pub fn purge_favorite(rec: &mut FavoriteRecord) {
     rec.extra = Extra::new();
 }
 
+/// Turn a favorite into a withdrawn copy (it became private to another person): content
+/// cleared like a tombstone, but `purged` keeps its own value and `hidden` is set, so the
+/// copy is never shown, never collected, and comes back to life if it is shared again.
+pub fn hide_favorite(rec: &mut FavoriteRecord) {
+    let purged = rec.purged;
+    purge_favorite(rec);
+    rec.purged = purged;
+    rec.hidden = true;
+}
+
+/// Collection counterpart of [`hide_favorite`].
+pub fn hide_collection(rec: &mut CollectionRecord) {
+    rec.hidden = true;
+    rec.name.value = String::new();
+    rec.parent.value = None;
+    rec.sort_key.value = String::new();
+    rec.color.value = 0;
+    rec.extra = Extra::new();
+}
+
+/// Merge the optional visibility register.
+pub fn merge_visibility(
+    l: &Option<Field<Visibility>>,
+    lvv: &VersionVector,
+    r: &Option<Field<Visibility>>,
+    rvv: &VersionVector,
+) -> Option<Field<Visibility>> {
+    match (l, r) {
+        (None, None) => None,
+        (Some(a), None) => Some(a.clone()),
+        (None, Some(b)) => Some(b.clone()),
+        (Some(a), Some(b)) => Some(merge_lww(a, lvv, b, rvv)),
+    }
+}
+
 /// Bring a favorite into canonical form: drop stale or malformed siblings and clear purged
 /// content. Local edits should call this (or merge will do it on the next sync).
 pub fn normalize_favorite(rec: &mut FavoriteRecord) {
+    if rec.hidden {
+        hide_favorite(rec);
+        return;
+    }
     if rec.purged {
         purge_favorite(rec);
         return;
@@ -367,12 +409,14 @@ pub fn collection_stamp(rec: &CollectionRecord) -> (Hlc, DeviceId) {
 
 /// Highest HLC anywhere in a favorite (fields, tags excluded). Used to advance the local clock.
 pub fn favorite_max_hlc(rec: &FavoriteRecord) -> Hlc {
-    favorite_stamp(rec).0.max(rec.created)
+    let v = rec.visibility.as_ref().map(|f| f.hlc).unwrap_or_default();
+    favorite_stamp(rec).0.max(rec.created).max(v)
 }
 
 /// Highest HLC anywhere in a collection.
 pub fn collection_max_hlc(rec: &CollectionRecord) -> Hlc {
-    collection_stamp(rec).0
+    let v = rec.visibility.as_ref().map(|f| f.hlc).unwrap_or_default();
+    collection_stamp(rec).0.max(v)
 }
 
 fn value_bytes(v: &ciborium::Value) -> Vec<u8> {
@@ -443,6 +487,7 @@ pub fn validate_favorite(rec: &FavoriteRecord) -> bool {
         rec.deleted.dot,
     ]
     .iter()
+    .chain(rec.visibility.as_ref().map(|f| &f.dot))
     .all(|d| d.counter > 0 && vv.covers(d))
 }
 
@@ -457,6 +502,7 @@ pub fn validate_collection(rec: &CollectionRecord) -> bool {
         rec.deleted.dot,
     ]
     .iter()
+    .chain(rec.visibility.as_ref().map(|f| &f.dot))
     .all(|d| d.counter > 0 && vv.covers(d))
 }
 
@@ -513,6 +559,7 @@ pub fn merge_favorite(
     out.notes = merge_lww(&local.notes, &local.vv, &remote.notes, &remote.vv);
     out.deleted = merge_lww(&local.deleted, &local.vv, &remote.deleted, &remote.vv);
     out.purged = local.purged || remote.purged;
+    out.visibility = merge_visibility(&local.visibility, &local.vv, &remote.visibility, &remote.vv);
     out.tags = local.tags.clone();
     out.tags.merge(&remote.tags);
     out.vv = local.vv.merged(&remote.vv);
@@ -556,6 +603,8 @@ pub fn merge_collection(
         color: merge_lww(&local.color, lv, &remote.color, rv),
         deleted: merge_lww(&local.deleted, lv, &remote.deleted, rv),
         vv: lv.merged(rv),
+        visibility: merge_visibility(&local.visibility, lv, &remote.visibility, rv),
+        hidden: local.hidden,
         extra: merge_extra(
             &local.extra,
             lv,
@@ -565,6 +614,180 @@ pub fn merge_collection(
             collection_stamp(remote),
             "",
         ),
+    }
+}
+
+/// Merge a remote favorite as seen by device `me` of a team ([`People`]).
+///
+/// On top of [`merge_favorite`]: if the merged record is private to another person, only a
+/// withdrawn copy is kept (content cleared, [`FavoriteRecord::hidden`]). A withdrawn copy
+/// that meets a newer write sharing it again (or making it ours) is replaced by that full
+/// record; one that meets an older full copy stays withdrawn and only learns its clock.
+pub fn merge_favorite_for(
+    local: Option<&FavoriteRecord>,
+    remote: &FavoriteRecord,
+    local_conflicts: &[ConflictCopy],
+    people: &People,
+    me: &DeviceId,
+) -> MergeResult {
+    let allowed = |v: &Option<Field<Visibility>>, origin: &FavoriteRecord| {
+        let mut probe = origin.clone();
+        probe.visibility = v.clone();
+        people.allows(&people.favorite_visibility(&probe), me)
+    };
+    let withdrawn_merge = |l: &FavoriteRecord, v: Option<Field<Visibility>>| {
+        let mut out = l.clone();
+        out.visibility = v;
+        out.vv = l.vv.merged(&remote.vv);
+        out.deleted = merge_lww(&l.deleted, &l.vv, &remote.deleted, &remote.vv);
+        out.purged = l.purged || remote.purged;
+        hide_favorite(&mut out);
+        let changed = out != *l;
+        MergeResult {
+            record: out,
+            conflicts: Vec::new(),
+            changed,
+        }
+    };
+    match local {
+        None => {
+            let mut res = merge_favorite(None, remote, &[]);
+            if remote.hidden || !allowed(&res.record.visibility, &res.record) {
+                hide_favorite(&mut res.record);
+                res.conflicts.clear();
+            }
+            res
+        }
+        Some(l) => {
+            let v = merge_visibility(&l.visibility, &l.vv, &remote.visibility, &remote.vv);
+            match (l.hidden, remote.hidden) {
+                (false, false) => {
+                    let mut res = merge_favorite(Some(l), remote, local_conflicts);
+                    if !allowed(&res.record.visibility, &res.record) {
+                        hide_favorite(&mut res.record);
+                        res.conflicts.clear();
+                        res.changed = res.record != *l || !local_conflicts.is_empty();
+                    }
+                    res
+                }
+                (false, true) => {
+                    if allowed(&v, l) {
+                        // A withdrawn copy that still lets us see it: ours is the better one.
+                        MergeResult {
+                            record: l.clone(),
+                            conflicts: local_conflicts.to_vec(),
+                            changed: false,
+                        }
+                    } else {
+                        withdrawn_merge(l, v)
+                    }
+                }
+                (true, false) => {
+                    if allowed(&v, remote) {
+                        let mut res = merge_favorite(None, remote, &[]);
+                        if l.purged && !res.record.purged {
+                            purge_favorite(&mut res.record);
+                            res.conflicts.clear();
+                        }
+                        res.changed = res.record != *l;
+                        res
+                    } else {
+                        withdrawn_merge(l, v)
+                    }
+                }
+                (true, true) => withdrawn_merge(l, v),
+            }
+        }
+    }
+}
+
+/// Collection counterpart of [`merge_favorite_for`]. Returns the record to store.
+pub fn merge_collection_for(
+    local: Option<&CollectionRecord>,
+    remote: &CollectionRecord,
+    people: &People,
+    me: &DeviceId,
+) -> CollectionRecord {
+    let allowed = |v: &Option<Field<Visibility>>, origin: &CollectionRecord| {
+        let mut probe = origin.clone();
+        probe.visibility = v.clone();
+        people.allows(&people.collection_visibility(&probe), me)
+    };
+    let withdrawn_merge = |l: &CollectionRecord, v: Option<Field<Visibility>>| {
+        let mut out = l.clone();
+        out.visibility = v;
+        out.vv = l.vv.merged(&remote.vv);
+        out.deleted = merge_lww(&l.deleted, &l.vv, &remote.deleted, &remote.vv);
+        hide_collection(&mut out);
+        out
+    };
+    match local {
+        None => {
+            let mut out = remote.clone();
+            if remote.hidden || !allowed(&out.visibility, &out) {
+                hide_collection(&mut out);
+            }
+            out
+        }
+        Some(l) => {
+            let v = merge_visibility(&l.visibility, &l.vv, &remote.visibility, &remote.vv);
+            match (l.hidden, remote.hidden) {
+                (false, false) => {
+                    let mut out = merge_collection(Some(l), remote);
+                    if !allowed(&out.visibility, &out) {
+                        hide_collection(&mut out);
+                    }
+                    out
+                }
+                (false, true) if allowed(&v, l) => l.clone(),
+                (true, false) if allowed(&v, remote) => {
+                    let mut out = remote.clone();
+                    out.hidden = false;
+                    out
+                }
+                _ => withdrawn_merge(l, v),
+            }
+        }
+    }
+}
+
+/// What to send to `peer` for a stored record, or `None` to send nothing.
+///
+/// - A record the peer may see goes as it is.
+/// - A record private to another person goes as a withdrawn copy, but only if it was ever
+///   shared (it has an explicit visibility); a record that was always private is never
+///   mentioned to anyone else.
+/// - A withdrawn copy goes only to peers that may not see the record either (it tells them to
+///   withdraw theirs); a peer allowed to see it gets the full record from somewhere else.
+pub fn outgoing(
+    rec: &lp_model::SyncRecord,
+    people: &People,
+    peer: &DeviceId,
+) -> Option<lp_model::SyncRecord> {
+    use lp_model::SyncRecord;
+    if people.is_single() {
+        return Some(rec.clone());
+    }
+    let allowed = people.may_see(rec, peer);
+    match (rec.is_hidden(), allowed) {
+        (false, true) => Some(rec.clone()),
+        (true, true) => None,
+        (true, false) => Some(rec.clone()),
+        (false, false) => {
+            rec.visibility_field()?;
+            Some(match rec {
+                SyncRecord::Favorite(f) => {
+                    let mut f = f.clone();
+                    hide_favorite(&mut f);
+                    SyncRecord::Favorite(f)
+                }
+                SyncRecord::Collection(c) => {
+                    let mut c = c.clone();
+                    hide_collection(&mut c);
+                    SyncRecord::Collection(c)
+                }
+            })
+        }
     }
 }
 

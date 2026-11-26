@@ -6,7 +6,7 @@ use crate::util::{derive_title, DbExt};
 use crate::{Store, WriteCtx};
 use lp_model::{
     AssetHash, CollectionRecord, ConflictCopy, CoreError, DeviceId, FavoriteKind, FavoriteRecord,
-    Hlc, RecordId, Result, VersionVector, TRASH_RETENTION_MS,
+    Field, Hlc, RecordId, Result, VersionVector, Visibility, TRASH_RETENTION_MS,
 };
 use rusqlite::{params, OptionalExtension, Row};
 use std::path::PathBuf;
@@ -56,6 +56,8 @@ pub struct FavoriteDetail {
     pub purged: bool,
     pub conflicts: Vec<ConflictCopy>,
     pub vv: VersionVector,
+    /// Shared with the whole team.
+    pub team: bool,
 }
 
 /// A text, link or code favorite to create.
@@ -87,6 +89,8 @@ pub struct CollectionInfo {
     pub color: u8,
     /// Live favorites directly in this collection.
     pub count: u64,
+    /// Shared with the whole team (otherwise only this person's devices have it).
+    pub team: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -169,6 +173,7 @@ impl Store {
                 .db()?
                 .ok_or_else(|| CoreError::NotFound(format!("favorite {id}")))?;
             let rec = rows::load_favorite(c, id)?
+                .filter(|r| !r.hidden)
                 .ok_or_else(|| CoreError::NotFound(format!("favorite {id}")))?;
             let keep_offline: bool = c
                 .query_row(
@@ -194,6 +199,7 @@ impl Store {
                 purged: rec.purged,
                 conflicts: load_conflicts(c, id)?,
                 vv: rec.vv.clone(),
+                team: rows::is_team(&rec.visibility),
                 summary,
             })
         })
@@ -230,11 +236,64 @@ impl Store {
     fn check_collection(ctx: &WriteCtx<'_>, collection: Option<RecordId>) -> Result<()> {
         if let Some(cid) = collection {
             let c = ctx.collection(&cid)?;
-            if c.deleted.value.is_some() {
+            if c.deleted.value.is_some() || c.hidden {
                 return Err(CoreError::NotFound(format!("collection {cid}")));
             }
         }
         Ok(())
+    }
+
+    /// Whether a collection is shared with the team (`None` = Unsorted, never shared).
+    fn collection_is_team(ctx: &WriteCtx<'_>, collection: Option<RecordId>) -> Result<bool> {
+        Ok(match collection {
+            Some(cid) => rows::is_team(&ctx.collection(&cid)?.visibility),
+            None => false,
+        })
+    }
+
+    /// The visibility a favorite gets when it lands in `collection` (teams): a Team
+    /// collection shares it; Unsorted or a private collection makes a shared favorite private
+    /// to `me` (the person moving it). `None`: leave it as it is.
+    fn visibility_in(
+        ctx: &WriteCtx<'_>,
+        collection: Option<RecordId>,
+        current: &Option<Field<Visibility>>,
+        me: DeviceId,
+    ) -> Result<Option<Visibility>> {
+        let target = Self::collection_is_team(ctx, collection)?;
+        Ok(match (target, rows::is_team(current)) {
+            (true, false) => Some(Visibility::Team),
+            (false, true) => Some(Visibility::Private(me)),
+            _ => None,
+        })
+    }
+
+    /// A collection and every live collection below it.
+    fn subtree(ctx: &WriteCtx<'_>, id: &RecordId) -> Result<Vec<RecordId>> {
+        let mut subtree = vec![*id];
+        let mut i = 0;
+        while i < subtree.len() {
+            let parent = subtree[i];
+            let mut st = ctx
+                .tx
+                .prepare("SELECT id FROM collection WHERE parent_id = ?1 AND deleted = 0")
+                .db()?;
+            let kids: Vec<Vec<u8>> = st
+                .query_map([&parent.0[..]], |r| r.get(0))
+                .db()?
+                .collect::<rusqlite::Result<_>>()
+                .db()?;
+            drop(st);
+            for k in kids {
+                if let Some(a) = blob16(Some(k)) {
+                    if !subtree.contains(&RecordId(a)) {
+                        subtree.push(RecordId(a));
+                    }
+                }
+            }
+            i += 1;
+        }
+        Ok(subtree)
     }
 
     /// Create a text, link or code favorite. Returns its id.
@@ -289,6 +348,9 @@ impl Store {
                 for t in clean_tags(&it.tags) {
                     rec.tags.add(&t, first);
                 }
+                if Self::collection_is_team(ctx, it.collection)? {
+                    rec.visibility = Some(Field::new(Visibility::Team, first, hlc));
+                }
                 ctx.store_favorite(&rec, Some(Vec::new()), None, hlc)?;
                 ids.push(id);
             }
@@ -303,6 +365,10 @@ impl Store {
         F: FnOnce(&mut FavoriteRecord, lp_model::Dot, Hlc) -> Result<bool>,
     {
         let old = ctx.favorite(id)?;
+        if old.hidden {
+            // A withdrawn copy of another person's private favorite: not ours to edit.
+            return Err(CoreError::NotFound(format!("favorite {id}")));
+        }
         let mut rec = old.clone();
         let hlc = ctx.tick();
         let (dot, hlc) = rec.begin_edit(ctx.device, hlc);
@@ -384,16 +450,24 @@ impl Store {
         })
     }
 
-    /// Move favorites to a collection (`None` = Unsorted).
+    /// Move favorites to a collection (`None` = Unsorted). Into a Team collection shares
+    /// them with the team; out of one into Unsorted or a private collection makes them
+    /// private to this device's person.
     pub fn move_to(&self, ids: &[RecordId], collection: Option<RecordId>) -> Result<()> {
+        let me = self.my_person()?;
         self.write(|ctx| {
             Self::check_collection(ctx, collection)?;
             for id in ids {
+                let current = ctx.favorite(id)?.visibility;
+                let vis = Self::visibility_in(ctx, collection, &current, me)?;
                 Self::edit_in(ctx, id, |rec, dot, hlc| {
-                    if rec.collection.value == collection || rec.purged {
+                    if (rec.collection.value == collection && vis.is_none()) || rec.purged {
                         return Ok(false);
                     }
                     rec.collection = lp_model::Field::new(collection, dot, hlc);
+                    if let Some(v) = vis {
+                        rec.visibility = Some(Field::new(v, dot, hlc));
+                    }
                     Ok(true)
                 })?;
             }
@@ -529,7 +603,7 @@ impl Store {
                 let rid: Option<i64> = ctx
                     .tx
                     .query_row(
-                        "SELECT rid FROM favorite WHERE id = ?1 AND purged = 1",
+                        "SELECT rid FROM favorite WHERE id = ?1 AND purged = 1 AND hidden = 0",
                         [&id.0[..]],
                         |r| r.get(0),
                     )
@@ -578,7 +652,7 @@ impl Store {
     pub fn collectable_tombstones(&self, max_seq: u64) -> Result<Vec<RecordId>> {
         self.read(|c| {
             let mut st = c
-                .prepare("SELECT id FROM favorite WHERE purged = 1 AND last_change_seq <= ?1")
+                .prepare("SELECT id FROM favorite WHERE purged = 1 AND hidden = 0 AND last_change_seq <= ?1")
                 .db()?;
             let rows = st
                 .query_map([max_seq as i64], |r| r.get::<_, Vec<u8>>(0))
@@ -655,7 +729,10 @@ impl Store {
             Self::check_collection(ctx, parent)?;
             let hlc = ctx.tick();
             let id = RecordId::new();
-            let rec = CollectionRecord::new(id, ctx.device, hlc, name.to_string(), parent, 0);
+            let mut rec = CollectionRecord::new(id, ctx.device, hlc, name.to_string(), parent, 0);
+            if Self::collection_is_team(ctx, parent)? {
+                rec.visibility = Some(Field::new(Visibility::Team, rec.name.dot, hlc));
+            }
             ctx.store_collection(&rec, hlc)?;
             Ok(id)
         })
@@ -667,7 +744,7 @@ impl Store {
     {
         self.write(|ctx| {
             let mut rec = ctx.collection(id)?;
-            if rec.deleted.value.is_some() {
+            if rec.deleted.value.is_some() || rec.hidden {
                 return Err(CoreError::NotFound(format!("collection {id}")));
             }
             let hlc = ctx.tick();
@@ -704,8 +781,74 @@ impl Store {
         })
     }
 
-    /// Move a collection under another one (`None` = top level). Refuses cycles.
+    /// Move a collection under another one (`None` = top level). Refuses cycles. Moving it
+    /// into a Team collection shares it (and everything in it) with the team.
     pub fn set_collection_parent(&self, id: &RecordId, parent: Option<RecordId>) -> Result<()> {
+        self.set_collection_parent_only(id, parent)?;
+        let (parent_team, own_team) = self.write(|ctx| {
+            Ok((
+                Self::collection_is_team(ctx, parent)?,
+                Self::collection_is_team(ctx, Some(*id))?,
+            ))
+        })?;
+        if parent_team && !own_team {
+            self.set_collection_team(id, true)?;
+        }
+        Ok(())
+    }
+
+    /// Share a collection, its sub-collections and their favorites (live and in Recently
+    /// Deleted) with the whole team, or make them private to this device's person. Making
+    /// a collection private withdraws it from teammates' devices, including favorites they
+    /// added to it.
+    pub fn set_collection_team(&self, id: &RecordId, team: bool) -> Result<()> {
+        let me = self.my_person()?;
+        let v = if team {
+            Visibility::Team
+        } else {
+            Visibility::Private(me)
+        };
+        self.write(|ctx| {
+            Self::check_collection(ctx, Some(*id))?;
+            for cid in Self::subtree(ctx, id)? {
+                let mut rec = ctx.collection(&cid)?;
+                if rec.deleted.value.is_some() || rec.hidden {
+                    continue;
+                }
+                if rows::is_team(&rec.visibility) != team {
+                    let hlc = ctx.tick();
+                    let (dot, hlc) = rec.begin_edit(ctx.device, hlc);
+                    rec.visibility = Some(Field::new(v, dot, hlc));
+                    ctx.store_collection(&rec, hlc)?;
+                }
+                let favs: Vec<Vec<u8>> = {
+                    let mut st = ctx
+                        .tx
+                        .prepare("SELECT id FROM favorite WHERE collection_id = ?1 AND purged = 0")
+                        .db()?;
+                    let r = st
+                        .query_map([&cid.0[..]], |r| r.get(0))
+                        .db()?
+                        .collect::<rusqlite::Result<_>>()
+                        .db()?;
+                    r
+                };
+                for f in favs {
+                    let Some(a) = blob16(Some(f)) else { continue };
+                    Self::edit_in(ctx, &RecordId(a), |rec, dot, hlc| {
+                        if rows::is_team(&rec.visibility) == team {
+                            return Ok(false);
+                        }
+                        rec.visibility = Some(Field::new(v, dot, hlc));
+                        Ok(true)
+                    })?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    fn set_collection_parent_only(&self, id: &RecordId, parent: Option<RecordId>) -> Result<()> {
         self.edit_collection(id, |ctx, rec, dot, hlc| {
             if rec.parent.value == parent {
                 return Ok(false);
@@ -735,24 +878,7 @@ impl Store {
     /// Recently Deleted; otherwise they move to Unsorted.
     pub fn delete_collection(&self, id: &RecordId, delete_contents: bool) -> Result<()> {
         self.write(|ctx| {
-            // Collect the subtree.
-            let mut subtree = vec![*id];
-            let mut i = 0;
-            while i < subtree.len() {
-                let parent = subtree[i];
-                let mut st = ctx.tx.prepare("SELECT id FROM collection WHERE parent_id = ?1 AND deleted = 0").db()?;
-                let kids: Vec<Vec<u8>> =
-                    st.query_map([&parent.0[..]], |r| r.get(0)).db()?.collect::<rusqlite::Result<_>>().db()?;
-                drop(st);
-                for k in kids {
-                    if let Some(a) = blob16(Some(k)) {
-                        if !subtree.contains(&RecordId(a)) {
-                            subtree.push(RecordId(a));
-                        }
-                    }
-                }
-                i += 1;
-            }
+            let subtree = Self::subtree(ctx, id)?;
             for cid in &subtree {
                 let mut rec = ctx.collection(cid)?;
                 if rec.deleted.value.is_some() {
@@ -806,7 +932,8 @@ impl Store {
             let mut st = c
                 .prepare(
                     "SELECT c.id, c.name, c.parent_id, c.color,
-                       (SELECT COUNT(*) FROM favorite f WHERE f.collection_id = c.id AND f.deleted_hlc IS NULL AND f.purged = 0)
+                       (SELECT COUNT(*) FROM favorite f WHERE f.collection_id = c.id AND f.deleted_hlc IS NULL AND f.purged = 0),
+                       c.team
                      FROM collection c WHERE c.deleted = 0 ORDER BY c.name COLLATE NOCASE",
                 )
                 .db()?;
@@ -818,6 +945,7 @@ impl Store {
                         parent: blob16(r.get(2)?).map(RecordId),
                         color: r.get::<_, i64>(3)?.clamp(0, 255) as u8,
                         count: r.get::<_, i64>(4)? as u64,
+                        team: r.get::<_, i64>(5)? != 0,
                     })
                 })
                 .db()?;

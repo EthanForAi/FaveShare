@@ -81,7 +81,7 @@ Generated `LocalPocketCoreFFI.swift` + XCFramework (from `scripts/build-core.sh`
 Mapping decisions:
 - `CoreEvent`: `deliveryChanged` → `libraryChanged` + `syncStatusChanged`; `peerStatus` → `syncStatusChanged` + `membersChanged`; file `transferFinished` → `transferFinished(favoriteId:ok:)` + `libraryChanged` + `syncStatusChanged`; thumbnail transfers → only `libraryChanged` on finish; `transferPaused` → `libraryChanged` + `syncStatusChanged` (not a failure); `removedFromGroup` → + `membersChanged` + `syncStatusChanged`; `joinAttemptFailed` → `membersChanged`. RustCore also emits `syncStatusChanged` after `setNetworkAllowed`/`setForeground`/`updateSettings`, `membersChanged` after group calls, so `SyncCoordinator` re-advertises.
 - `SyncPhase`: `removedFromGroup` → `.noGroup` (with `GroupState.removedFromGroup`), `waitingForNetwork` → `.offline` on a Mac / `.waitingForWiFi` on phones (as MockCore), `upToDate` → `.idle`.
-- `DeviceDelivery.code`: `paused` and `updateRequired` → `.other` ("Sync paused", "Needs a LocalPocket update"); when the favorite has a conflict the other devices' lines are `.differentVersion`.
+- `DeviceDelivery.code`: `paused` and `updateRequired` → `.other` ("Sync paused", "Needs a FaveShare update"); when the favorite has a conflict the other devices' lines are `.differentVersion`.
 - `GroupState.members`: removed devices are hidden; this device is always listed (also without a group); `favoriteCount` for this device only.
 - `FavoriteSummary.subtitle`: textual → one-line excerpt; files → "PDF · 2.4 MB" / "Image · 2400×1200 · 3.1 MB" (info when present).
 - `fileURL(favoriteId:)` and `FavoriteDetail.fileURL` return the *named* hard link.
@@ -106,7 +106,7 @@ enum CoreProvider {
         do {
             return try RustCore.make(dataDirectory: RustCore.defaultDataDirectory(), deviceName: thisMacName, kind: .mac)
         } catch {
-            fatalError("LocalPocket could not open its library: \(error.localizedDescription)")  // or show an error window
+            fatalError("FaveShare could not open its library: \(error.localizedDescription)")  // or show an error window
         }
     }
     // thisMacName unchanged
@@ -132,7 +132,7 @@ enum CoreProvider {
         do {
             return try RustCore.make(dataDirectory: dir, deviceName: UIDevice.current.name, kind: .iphone)
         } catch {
-            fatalError("LocalPocket could not open its library: \(error.localizedDescription)")
+            fatalError("FaveShare could not open its library: \(error.localizedDescription)")
         }
     }
 }

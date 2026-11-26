@@ -77,7 +77,7 @@ The sandboxed App Store build can't write outside its container: run it without 
 - The self-test drives the **models**, not clicks; the new Join card and address field were checked in screenshots only. The Local Network **denied** banner was not seen live (Bonjour worked here), nor the macOS paste-privacy prompt (the self-test sets `assumeConsent` without persisting it; reading the app's own pasteboard writes raised no prompt).
 - Snapshots taken late in a long scripted run sometimes show a faded band (an offscreen-render artifact after many pasteboard/toast changes); the shipped screenshots come from the clean `reopen` pass. The live app is unaffected.
 - `DeviceInfo.status` (member lines on Devices, e.g. "Nearby · up to date") is still the core's English text.
-- Bonjour `n` is the generic kind ("Mac"), so the Join list identifies devices by code, not name (by design, §8.5). Other LocalPocket instances on the LAN (e.g. the iOS agent's) also appear in that list.
+- Bonjour `n` is the generic kind ("Mac"), so the Join list identifies devices by code, not name (by design, §8.5). Other FaveShare instances on the LAN (e.g. the iOS agent's) also appear in that list.
 - No Xcode pre-build phase runs `build-core.sh` (user-script sandboxing); run it by hand after core changes.
 - Debug menu's simulated iPhone is MockCore-only.
 

@@ -59,7 +59,7 @@ async fn join_then_first_merge_then_live_sync() {
     assert!(!b.node.group_state().unwrap().in_group);
 
     // Right password.
-    let res = b.node.join(&addr, PW).await.unwrap();
+    let res = b.join_mine(&a, PW).await.unwrap();
     let join_time = t.elapsed();
     assert_eq!(res.admitter_name, "MacBook");
     assert_eq!(res.members.len(), 2);
@@ -137,7 +137,7 @@ async fn large_file_resumes_after_restart() {
     slow.frame_tap = Some(tap.clone());
     let mut b = Dev::start_with("Mac 2", &root.path().join("b"), Profile::Desktop, slow).await;
     a.node.create_group(PW).await.unwrap();
-    b.node.join(&a.addr().await, PW).await.unwrap();
+    b.join_mine(&a, PW).await.unwrap();
 
     const SIZE: usize = 32 * 1024 * 1024;
     let data = bytes(42, SIZE);
@@ -431,10 +431,7 @@ async fn remove_member_then_change_password() {
     assert_eq!(err, CoreError::WrongPassword);
 
     // With the new password B is a member again and catches up.
-    b.node
-        .join(&a.addr().await, "a brand new password")
-        .await
-        .unwrap();
+    b.join_mine(a, "a brand new password").await.unwrap();
     assert!(!b.node.group_state().unwrap().removed);
     wait_until(10, "B catches up", || b.has(&after)).await;
     eprintln!("timings: removal reached the removed device in {told:?}");
@@ -528,7 +525,7 @@ async fn history_never_crosses_the_wire() {
         .record_clip(NewClip::text(&format!("phone {secret} clip")))
         .unwrap();
     a.node.create_group(PW).await.unwrap();
-    b.node.join(&a.addr().await, PW).await.unwrap();
+    b.join_mine(&a, PW).await.unwrap();
     let fav = a
         .node
         .store()
@@ -577,7 +574,7 @@ async fn phone_background_and_foreground() {
     let a = Dev::start("Mac", &root.path().join("a")).await;
     let b = Dev::start_with("iPhone", &root.path().join("b"), Profile::Phone, tuning()).await;
     a.node.create_group(PW).await.unwrap();
-    b.node.join(&a.addr().await, PW).await.unwrap();
+    b.join_mine(&a, PW).await.unwrap();
     wait_until(5, "connected", || a.online() == 1).await;
     let id = b.note("written just before switching apps");
     b.node.set_foreground(false);
@@ -671,7 +668,7 @@ async fn bonjour_results_are_dialed_by_group_tag() {
     let mut b = Dev::start("iPhone", &root.path().join("b")).await;
     a.node.create_group(PW).await.unwrap();
     let addr = a.addr().await;
-    b.node.join(&addr, PW).await.unwrap();
+    b.join_mine(&a, PW).await.unwrap();
     b.node.remove_static_peer(&addr).unwrap();
     b.restart(tuning()).await;
     assert!(b.node.static_peers().unwrap().is_empty());
@@ -733,7 +730,7 @@ async fn reinstall_with_stale_keychain_can_join_again() {
     let a = Dev::start("MacBook", &root.path().join("a")).await;
     let mut b = Dev::start_with("iPhone", &root.path().join("b"), Profile::Phone, tuning()).await;
     a.node.create_group(PW).await.unwrap();
-    b.node.join(&a.addr().await, PW).await.unwrap();
+    b.join_mine(&a, PW).await.unwrap();
     assert!(b.node.group_state().unwrap().in_group);
 
     b.reinstall(&root.path().join("b-reinstalled")).await;
@@ -744,8 +741,7 @@ async fn reinstall_with_stale_keychain_can_join_again() {
     );
     assert_eq!(b.node.sync_status().unwrap().phase, SyncPhase::NoGroup);
     let res = b
-        .node
-        .join(&a.addr().await, PW)
+        .join_mine(&a, PW)
         .await
         .expect("joins again after reinstall");
     assert_eq!(res.admitter_name, "MacBook");
@@ -762,4 +758,86 @@ async fn reinstall_with_stale_keychain_can_join_again() {
         .await
         .expect("creates a new group after reinstall");
     assert!(c.node.group_state().unwrap().in_group);
+}
+
+// Teams: Anna's Mac founds the group, Anna's phone joins as her device (with the code her Mac
+// shows), Ben joins as a new person. Ben gets only what is in Team collections; Anna's phone
+// gets everything of Anna's. A wrong code adds nobody.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn team_members_see_shared_collections_only() {
+    let root = tmp();
+    let mac = Dev::start("Anna's Mac", &root.path().join("mac")).await;
+    let phone = Dev::start("Anna's iPhone", &root.path().join("phone")).await;
+    let ben = Dev::start("Ben's Mac", &root.path().join("ben")).await;
+    let eve = Dev::start("Unknown", &root.path().join("eve")).await;
+    let private = mac.note("Anna's own note");
+    mac.node.create_team(PW, Some("Anna")).await.unwrap();
+    let addr = mac.addr().await;
+
+    // A made-up code: refused, nobody added.
+    let err = eve
+        .node
+        .join_as(
+            &addr,
+            PW,
+            lp_node::JoinChoice::MyDevice {
+                code: "AAAA-BBBB".into(),
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(err, CoreError::WrongDeviceCode);
+    assert!(!eve.node.group_state().unwrap().in_group);
+
+    phone.join_mine(&mac, PW).await.unwrap();
+    ben.node
+        .join_as(
+            &addr,
+            PW,
+            lp_node::JoinChoice::NewPerson {
+                name: Some("Ben".into()),
+            },
+        )
+        .await
+        .unwrap();
+
+    let menus = mac.node.store().create_collection("Menus", None).unwrap();
+    mac.node.store().set_collection_team(&menus, true).unwrap();
+    let shared = mac
+        .node
+        .store()
+        .create_text(FavoriteKind::Text, None, "Lunch menu", Some(menus))
+        .unwrap();
+
+    wait_until(10, "phone has everything of Anna's", || {
+        phone.has(&private) && phone.has(&shared)
+    })
+    .await;
+    wait_until(10, "Ben has the shared favorite", || ben.has(&shared)).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert!(!ben.has(&private), "Anna's own note never reaches Ben");
+
+    let g = ben.node.group_state().unwrap();
+    assert!(g.is_team);
+    assert_eq!(g.my_person_name.as_deref(), Some("Ben"));
+    let anna_mac = g.members.iter().find(|m| m.name == "Anna's Mac").unwrap();
+    assert_eq!(anna_mac.person_name.as_deref(), Some("Anna"));
+    let pg = phone.node.group_state().unwrap();
+    assert_eq!(pg.my_person, mac.node.group_state().unwrap().my_person);
+
+    // Ben adds to the shared collection; Anna's devices get it.
+    let from_ben = ben
+        .node
+        .store()
+        .create_text(FavoriteKind::Text, None, "Dinner menu", Some(menus))
+        .unwrap();
+    wait_until(10, "Ben's favorite reaches Anna", || mac.has(&from_ben)).await;
+
+    // Anna turns Team off: Ben's copies are withdrawn.
+    mac.node.store().set_collection_team(&menus, false).unwrap();
+    wait_until(10, "withdrawn from Ben", || !ben.has(&shared)).await;
+    assert!(mac.has(&from_ben), "what Ben added stays with Anna");
+    for d in [&mac, &phone, &ben, &eve] {
+        d.node.shutdown().await;
+    }
 }

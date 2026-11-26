@@ -71,12 +71,12 @@ struct HistoryScreen: View {
         switch env.clipboard.access {
         case .needsConsent:
             NoteBanner(symbol: "hand.raised.fill", tint: LP.primary,
-                       text: Text("**Turn on History to record what you copy.** macOS may ask whether LocalPocket can paste from other apps. Choose **Always Allow** so History keeps up.")) {
+                       text: Text("**Turn on History to record what you copy.** macOS may ask whether FaveShare can paste from other apps. Choose **Always Allow** so History keeps up.")) {
                 Button("Turn on") { env.clipboard.grantConsent() }.buttonStyle(.primaryPill)
             }
         case .blocked:
             NoteBanner(symbol: "exclamationmark.triangle.fill", tint: LP.tang,
-                       text: Text("**macOS is blocking clipboard access.** Allow LocalPocket to paste from other apps in System Settings › Privacy & Security.")) {
+                       text: Text("**macOS is blocking clipboard access.** Allow FaveShare to paste from other apps in System Settings › Privacy & Security.")) {
                 Button("Open Settings") { SettingsModel.openPrivacySettings() }.buttonStyle(.ghostPill)
             }
         case .paused:

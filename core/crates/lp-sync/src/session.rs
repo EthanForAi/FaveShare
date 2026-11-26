@@ -24,16 +24,16 @@ use crate::cancel::CancelToken;
 use crate::claims::{Claim, DownloadClaims};
 use crate::delivery::is_stale;
 use crate::merge::{
-    collection_max_hlc, conflicts_of, favorite_max_hlc, merge_collection, merge_favorite,
-    purge_favorite, validate_collection, validate_favorite,
+    collection_max_hlc, conflicts_of, favorite_max_hlc, merge_collection_for, merge_favorite_for,
+    outgoing, purge_favorite, validate_collection, validate_favorite,
 };
 use crate::protocol::{decode, negotiate, Decoded, Hello, IndexEntry, Message, CAPABILITIES};
 use lp_model::bytes::to_cbor;
 use lp_model::{
     AssetHash, AssetPresence, AssetStore, CoreError, CoreEvent, DeviceId, EventSink, FrameReceiver,
-    FrameSender, GroupAuthority, MemberEntry, MergeBase, PauseReason, PeerCursor, RecordId,
+    FrameSender, GroupAuthority, MemberEntry, MergeBase, PauseReason, PeerCursor, People, RecordId,
     RecordKind, Result, SyncRecord, SyncStore, CHUNK_BYTES, MAX_FRAME_BYTES, MIN_PROTOCOL_VERSION,
-    PROTOCOL_VERSION,
+    PROTOCOL_VERSION, TEAM_PROTOCOL_VERSION,
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -326,6 +326,8 @@ struct Engine {
     ctx: SessionCtx,
     local: DeviceId,
     version: u32,
+    /// Who belongs to whom (teams): decides what this peer may receive.
+    people: People,
     ctrl: mpsc::UnboundedSender<Vec<u8>>,
     bulk: mpsc::Sender<Vec<u8>>,
     inbox: mpsc::Receiver<Incoming>,
@@ -382,6 +384,7 @@ impl Engine {
         let mode = ctx.config.mode;
         Engine {
             version: ctx.config.proto_max,
+            people: People::single(),
             ctx,
             local,
             ctrl,
@@ -649,7 +652,7 @@ impl Engine {
             hello.proto_min,
             hello.proto_max,
         ) else {
-            // TC41: pause sync with a clear state; the apps show "Update LocalPocket on <device>".
+            // TC41: pause sync with a clear state; the apps show "Update FaveShare on <device>".
             self.emit(CoreEvent::VersionMismatch {
                 peer: self.ctx.peer,
                 peer_max: hello.proto_max,
@@ -667,6 +670,7 @@ impl Engine {
 
         // Membership first.
         let log = self.st(|s| s.membership_log()).await?;
+        self.check_team_version(&log, hello.proto_max)?;
         self.send(&Message::Members {
             entries: log.clone(),
         })?;
@@ -683,6 +687,7 @@ impl Engine {
         if let Some(r) = self.process_members(log, incoming).await? {
             return Ok(Some(r));
         }
+        self.refresh_people().await?;
 
         // Group configuration.
         let blob = self.ctx.authority.group_config();
@@ -759,9 +764,44 @@ impl Engine {
         Ok(None)
     }
 
+    /// A device built before teams cannot verify team membership entries and would hand
+    /// private records to anyone: once the log uses teams, sessions below
+    /// [`TEAM_PROTOCOL_VERSION`] are refused like any version mismatch (TC41).
+    fn check_team_version(&mut self, log: &[MemberEntry], peer_max: u32) -> Result<()> {
+        if self.version >= TEAM_PROTOCOL_VERSION || !lp_model::log_uses_teams(log) {
+            return Ok(());
+        }
+        self.emit(CoreEvent::VersionMismatch {
+            peer: self.ctx.peer,
+            peer_max,
+        });
+        let _ = self.send(&Message::Bye);
+        let cfg = &self.ctx.config;
+        Err(CoreError::VersionMismatch {
+            peer_min: MIN_PROTOCOL_VERSION.min(peer_max),
+            peer_max,
+            ours_min: TEAM_PROTOCOL_VERSION,
+            ours_max: cfg.proto_max,
+        })
+    }
+
+    /// Re-derive who belongs to whom after the membership log may have changed.
+    async fn refresh_people(&mut self) -> Result<()> {
+        let log = self.st(|s| s.membership_log()).await?;
+        let peer_max = self.version;
+        self.check_team_version(&log, peer_max)?;
+        let people = self.ctx.authority.people(&log).seen_from(self.local);
+        if people != self.people {
+            self.people = people;
+            self.send_wanted = true;
+        }
+        Ok(())
+    }
+
     /// Send the local membership log and group configuration again (after a local change).
     /// Ends the session if the peer is no longer a member.
     async fn push_membership(&mut self) -> Result<Option<EndReason>> {
+        self.refresh_people().await?;
         let log = self.st(|s| s.membership_log()).await?;
         self.send(&Message::Members {
             entries: log.clone(),
@@ -812,6 +852,7 @@ impl Engine {
                 if let Some(r) = self.process_members(log, entries).await? {
                     return Ok(Some(r));
                 }
+                self.refresh_people().await?;
             }
             Message::GroupConfig { blob } => self.apply_group_config(blob)?,
             Message::Records {
@@ -930,6 +971,7 @@ impl Engine {
                 if !validate_favorite(&remote) {
                     return Err(CoreError::Protocol("invalid favorite record".into()));
                 }
+                let people = self.people.clone();
                 self.st(move |s| {
                     s.observe_hlc(favorite_max_hlc(&remote));
                     let local_dev = s.local_device();
@@ -957,7 +999,7 @@ impl Engine {
                                 return Ok(Some((SyncRecord::Favorite(t), Vec::new())));
                             }
                             let lc = local.map(conflicts_of).unwrap_or_default();
-                            let res = merge_favorite(local, &remote, &lc);
+                            let res = merge_favorite_for(local, &remote, &lc, &people, &local_dev);
                             arrived = (local.is_none()
                                 && res.record.is_live()
                                 && remote.origin_device != local_dev)
@@ -978,8 +1020,10 @@ impl Engine {
                 if !validate_collection(&remote) {
                     return Err(CoreError::Protocol("invalid collection record".into()));
                 }
+                let people = self.people.clone();
                 self.st(move |s| {
                     s.observe_hlc(collection_max_hlc(&remote));
+                    let local_dev = s.local_device();
                     let changed = s.merge_put(
                         RecordKind::Collection,
                         &remote.id,
@@ -991,7 +1035,7 @@ impl Engine {
                                 }
                                 None => None,
                             };
-                            let merged = merge_collection(local, &remote);
+                            let merged = merge_collection_for(local, &remote, &people, &local_dev);
                             if local == Some(&merged) {
                                 return Ok(None);
                             }
@@ -1053,9 +1097,11 @@ impl Engine {
                     return Ok(());
                 }
                 let fetched = batch.records.len();
+                let peer = self.ctx.peer;
                 let records: Vec<SyncRecord> = batch
                     .records
-                    .into_iter()
+                    .iter()
+                    .filter_map(|r| outgoing(r, &self.people, &peer))
                     .filter(|r| !self.is_echo(r))
                     .collect();
                 let last_seq = batch.last_seq.max(self.sent_upto);
@@ -1092,8 +1138,29 @@ impl Engine {
 
     // ---------- full reconciliation ----------
 
-    async fn send_index(&mut self) -> Result<()> {
+    /// The index entries this peer may know about (see [`outgoing`]).
+    async fn visible_index(&self) -> Result<Vec<IndexEntry>> {
         let idx = self.st(|s| s.record_index()).await?;
+        if self.people.is_single() {
+            return Ok(idx);
+        }
+        let (people, peer) = (self.people.clone(), self.ctx.peer);
+        self.st(move |s| {
+            let mut out = Vec::with_capacity(idx.len());
+            for (k, id, _) in idx {
+                if let Some(r) = s.get(k, &id)? {
+                    if let Some(o) = outgoing(&r, &people, &peer) {
+                        out.push((k, id, o.vv().clone()));
+                    }
+                }
+            }
+            Ok(out)
+        })
+        .await
+    }
+
+    async fn send_index(&mut self) -> Result<()> {
+        let idx = self.visible_index().await?;
         if idx.is_empty() {
             return self.send(&Message::Index {
                 entries: Vec::new(),
@@ -1137,6 +1204,7 @@ impl Engine {
                 .collect();
             if !missing.is_empty() {
                 let acked = self.acked;
+                let (people, peer) = (self.people.clone(), self.ctx.peer);
                 let purged = self
                     .st(move |s| {
                         // Records the peer has not acknowledged yet are new to it, not collected.
@@ -1154,6 +1222,12 @@ impl Engine {
                         for id in missing {
                             if unacked.contains(&id) {
                                 continue;
+                            }
+                            // Only records the peer may see in full are in its index; a
+                            // private or withdrawn one missing there was never collected.
+                            match s.get(RecordKind::Favorite, &id)? {
+                                Some(r) if !r.is_hidden() && people.may_see(&r, &peer) => {}
+                                _ => continue,
                             }
                             let purged = s.merge_put(
                                 RecordKind::Favorite,
@@ -1195,12 +1269,13 @@ impl Engine {
         if ids.len() > IDS_PER_REQUEST * 4 {
             return Err(CoreError::Protocol("record request too large".into()));
         }
+        let (people, peer) = (self.people.clone(), self.ctx.peer);
         let records = self
             .st(move |s| {
                 let mut out = Vec::new();
                 for (k, id) in ids {
                     if let Some(r) = s.get(k, &id)? {
-                        out.push(r);
+                        out.extend(outgoing(&r, &people, &peer));
                     }
                 }
                 Ok(out)
@@ -1517,6 +1592,10 @@ impl Engine {
                 let Some((hash, offset)) = self.serve_queue.pop_front() else {
                     return Ok(());
                 };
+                if !self.may_serve(hash).await? {
+                    self.send(&Message::AssetUnavailable { hash })?;
+                    continue;
+                }
                 let pres = self.at(move |a| a.presence(&hash)).await;
                 match pres {
                     Ok(AssetPresence::Full { size }) if offset <= size => {
@@ -1578,6 +1657,26 @@ impl Engine {
             self.serve = Some(s);
             return Ok(());
         }
+    }
+
+    /// Whether the peer may download this file: some favorite it may see uses it.
+    async fn may_serve(&self, hash: AssetHash) -> Result<bool> {
+        if self.people.is_single() {
+            return Ok(true);
+        }
+        let Some(favs) = self.st(move |s| s.favorites_with_asset(&hash)).await? else {
+            return Ok(true);
+        };
+        if favs.is_empty() {
+            return Ok(true);
+        }
+        let peer = self.ctx.peer;
+        Ok(favs.iter().any(|f| {
+            !f.hidden
+                && self
+                    .people
+                    .allows(&self.people.favorite_visibility(f), &peer)
+        }))
     }
 
     // ---------- idle ----------

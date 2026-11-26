@@ -7,7 +7,7 @@ import LocalPocketKit
 public enum BrowserState: Equatable, Sendable {
     case idle
     case browsing
-    /// The user turned off Local Network access for LocalPocket (Settings > Privacy > Local Network).
+    /// The user turned off Local Network access for FaveShare (Settings > Privacy > Local Network).
     case permissionDenied
     /// Waiting for a usable network, or another DNS-SD error.
     case waiting(String)
@@ -22,7 +22,7 @@ public struct DiscoveredService: Equatable, Sendable {
     public init(instanceName: String, endpoint: PeerEndpoint) { self.instanceName = instanceName; self.endpoint = endpoint }
 }
 
-/// Something that browses for LocalPocket services.
+/// Something that browses for FaveShare services.
 @MainActor
 public protocol ServiceBrowsing: AnyObject {
     var onResults: (([DiscoveredService]) -> Void)? { get set }

@@ -6,6 +6,7 @@
 
 use crate::clock::Hlc;
 use crate::ids::{AssetHash, DeviceId, Key32, RecordId};
+use crate::people::Visibility;
 use crate::vv::{Dot, VersionVector};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -161,6 +162,14 @@ pub struct FavoriteRecord {
     pub purged: bool,
     pub tags: TagSet,
     pub vv: VersionVector,
+    /// Who may see it. `None`: private to the creator's person and never shared (see
+    /// [`crate::people`]). Last writer wins.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<Field<Visibility>>,
+    /// A withdrawn copy: the record became private to another person, so only its id,
+    /// version vector, dots and visibility are kept (content cleared, never shown).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -195,6 +204,8 @@ impl FavoriteRecord {
             purged: false,
             tags: TagSet::default(),
             vv,
+            visibility: None,
+            hidden: false,
             extra: Extra::new(),
         }
     }
@@ -205,10 +216,10 @@ impl FavoriteRecord {
     }
 
     pub fn is_live(&self) -> bool {
-        self.deleted.value.is_none() && !self.purged
+        self.deleted.value.is_none() && !self.purged && !self.hidden
     }
     pub fn in_trash(&self) -> bool {
-        self.deleted.value.is_some() && !self.purged
+        self.deleted.value.is_some() && !self.purged && !self.hidden
     }
     /// Assets this record keeps alive (file and thumbnail).
     pub fn asset_hashes(&self) -> Vec<AssetHash> {
@@ -234,6 +245,12 @@ pub struct CollectionRecord {
     pub color: Field<u8>,
     pub deleted: Field<Option<Hlc>>,
     pub vv: VersionVector,
+    /// Who may see it (see [`FavoriteRecord::visibility`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<Field<Visibility>>,
+    /// A withdrawn copy (see [`FavoriteRecord::hidden`]).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
     #[serde(flatten)]
     pub extra: Extra,
 }
@@ -257,6 +274,8 @@ impl CollectionRecord {
             color: Field::new(color, dot, hlc),
             deleted: Field::new(None, dot, hlc),
             vv,
+            visibility: None,
+            hidden: false,
             extra: Extra::new(),
         }
     }
@@ -298,6 +317,20 @@ impl SyncRecord {
         match self {
             SyncRecord::Favorite(f) => &f.vv,
             SyncRecord::Collection(c) => &c.vv,
+        }
+    }
+    /// The explicit visibility field, if set.
+    pub fn visibility_field(&self) -> Option<&Field<Visibility>> {
+        match self {
+            SyncRecord::Favorite(f) => f.visibility.as_ref(),
+            SyncRecord::Collection(c) => c.visibility.as_ref(),
+        }
+    }
+    /// Whether this is a withdrawn copy without content.
+    pub fn is_hidden(&self) -> bool {
+        match self {
+            SyncRecord::Favorite(f) => f.hidden,
+            SyncRecord::Collection(c) => c.hidden,
         }
     }
 }
@@ -352,12 +385,15 @@ pub enum DeviceKind {
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum MemberOp {
     /// `device` joined. `sign_pub` is its Ed25519 identity key, `dh_pub` its X25519 static key.
+    /// `person`: whose device it is (see [`crate::people`]); `None` = the author's person.
     Add {
         device: DeviceId,
         name: String,
         kind: DeviceKind,
         sign_pub: Key32,
         dh_pub: Key32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        person: Option<DeviceId>,
     },
     Remove {
         device: DeviceId,
@@ -369,6 +405,11 @@ pub enum MemberOp {
     /// The group password changed; joining now requires `epoch`'s password.
     PasswordChanged {
         epoch: u32,
+    },
+    /// A person's display name. Valid only when written by one of that person's devices.
+    PersonName {
+        person: DeviceId,
+        name: String,
     },
 }
 
@@ -402,6 +443,8 @@ pub struct Member {
     pub sign_pub: Key32,
     pub dh_pub: Key32,
     pub removed: bool,
+    /// The person this device belongs to (see [`crate::people`]).
+    pub person: DeviceId,
 }
 
 #[cfg(test)]

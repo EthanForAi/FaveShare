@@ -215,7 +215,19 @@ struct FavoriteDetailView: View {
             }
             Divider().overlay(LP.line)
             InfoRow(label: "Added") {
-                Text("\(Fmt.day(d.createdAt)) on \(d.originDeviceName)").foregroundStyle(LP.ink)
+                if let who = d.addedBy {
+                    Text("\(Fmt.day(d.createdAt)) by \(who)").foregroundStyle(LP.ink)
+                } else {
+                    Text("\(Fmt.day(d.createdAt)) on \(d.originDeviceName)").foregroundStyle(LP.ink)
+                }
+            }
+            if model.groupState?.isTeam == true {
+                Divider().overlay(LP.line)
+                InfoRow(label: "Shared") {
+                    Label(d.team ? String(localized: "With your team") : String(localized: "Only me"),
+                          systemImage: d.team ? "person.2.fill" : "lock.fill")
+                        .foregroundStyle(d.team ? LP.mint : LP.muted)
+                }
             }
             Divider().overlay(LP.line)
             InfoRow(label: "Sync") { DeliveryBadge(s.delivery, localState: s.localState, byteSize: s.byteSize) }
@@ -253,7 +265,7 @@ struct FavoriteDetailView: View {
         case .differentVersion: return String(localized: "Has a different version")
         case .notPaired: return String(localized: "Not paired")
         case .paused: return String(localized: "Sync paused")
-        case .updateRequired: return String(localized: "Needs a LocalPocket update")
+        case .updateRequired: return String(localized: "Needs a FaveShare update")
         case .other: return dv.status
         }
     }
@@ -394,7 +406,7 @@ struct BlockedShareSheet: View {
             Text("Share “\(detail.summary.title)”").font(.lpDisplay(.title3, weight: .bold)).lineLimit(2)
             NoteBanner(icon: "arrow.down.circle.fill",
                        text: Text("Download it first (\(Fmt.bytes(detail.summary.byteSize))) to share the full file."), tint: LP.tang)
-            Text("You choose the chat and press send in that app. LocalPocket never sends for you.")
+            Text("You choose the chat and press send in that app. FaveShare never sends for you.")
                 .font(.footnote).foregroundStyle(LP.muted)
             Spacer(minLength: 0)
             Button { dismiss(); Task { await model.download(detail.id) } } label: {

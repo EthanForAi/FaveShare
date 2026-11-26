@@ -140,15 +140,16 @@ fn write_favorite_row(
     conn.prepare_cached(
         "INSERT INTO favorite(id, kind, title, excerpt, filename, mime, info, byte_size, asset_hash, thumb_hash,
             collection_id, pinned, deleted_hlc, purged, created_hlc, updated_hlc, origin_device, tags, has_conflict,
-            last_change_seq, dup_key, vv, rec, thumb_size)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24)
+            last_change_seq, dup_key, vv, rec, thumb_size, hidden, team)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22, ?23, ?24, ?25, ?26)
          ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, title=excluded.title, excerpt=excluded.excerpt,
             filename=excluded.filename, mime=excluded.mime, info=excluded.info, byte_size=excluded.byte_size,
             asset_hash=excluded.asset_hash, thumb_hash=excluded.thumb_hash, collection_id=excluded.collection_id,
             pinned=excluded.pinned, deleted_hlc=excluded.deleted_hlc, purged=excluded.purged,
             created_hlc=excluded.created_hlc, updated_hlc=excluded.updated_hlc, origin_device=excluded.origin_device,
             tags=excluded.tags, has_conflict=excluded.has_conflict, last_change_seq=excluded.last_change_seq,
-            dup_key=excluded.dup_key, vv=excluded.vv, rec=excluded.rec, thumb_size=excluded.thumb_size",
+            dup_key=excluded.dup_key, vv=excluded.vv, rec=excluded.rec, thumb_size=excluded.thumb_size,
+            hidden=excluded.hidden, team=excluded.team",
     )
     .db()?
     .execute(params![
@@ -165,7 +166,7 @@ fn write_favorite_row(
         rec.collection.value.map(|c| c.0.to_vec()),
         rec.pinned.value as i64,
         deleted,
-        rec.purged as i64,
+        (rec.purged || rec.hidden) as i64,
         rec.created.0 as i64,
         favorite_updated(rec).0 as i64,
         &rec.origin_device.0[..],
@@ -176,6 +177,8 @@ fn write_favorite_row(
         vv,
         blob,
         asset.and_then(|a| a.thumb.and(a.thumb_size)).map(|s| s as i64),
+        rec.hidden as i64,
+        is_team(&rec.visibility) as i64,
     ])
     .db()?;
     let rid: i64 = conn
@@ -188,7 +191,7 @@ fn write_favorite_row(
         .db()?
         .execute([rid])
         .db()?;
-    if rec.purged {
+    if rec.purged || rec.hidden {
         conn.prepare_cached("DELETE FROM fav_short WHERE rid = ?1")
             .db()?
             .execute([rid])
@@ -246,11 +249,11 @@ fn write_favorite_row(
 
 fn write_collection_row(conn: &Connection, rec: &CollectionRecord, seq: u64) -> Result<()> {
     conn.prepare_cached(
-        "INSERT INTO collection(id, name, parent_id, color, sort_key, deleted, last_change_seq, vv, rec)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+        "INSERT INTO collection(id, name, parent_id, color, sort_key, deleted, last_change_seq, vv, rec, hidden, team)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
          ON CONFLICT(id) DO UPDATE SET name=excluded.name, parent_id=excluded.parent_id, color=excluded.color,
            sort_key=excluded.sort_key, deleted=excluded.deleted, last_change_seq=excluded.last_change_seq,
-           vv=excluded.vv, rec=excluded.rec",
+           vv=excluded.vv, rec=excluded.rec, hidden=excluded.hidden, team=excluded.team",
     )
     .db()?
     .execute(params![
@@ -259,13 +262,26 @@ fn write_collection_row(conn: &Connection, rec: &CollectionRecord, seq: u64) -> 
         rec.parent.value.map(|p| p.0.to_vec()),
         rec.color.value as i64,
         rec.sort_key.value,
-        rec.deleted.value.is_some() as i64,
+        (rec.deleted.value.is_some() || rec.hidden) as i64,
         seq as i64,
         to_cbor(&rec.vv)?,
         to_cbor(rec)?,
+        rec.hidden as i64,
+        is_team(&rec.visibility) as i64,
     ])
     .db()?;
     Ok(())
+}
+
+/// Whether a visibility field shares the record with the whole team.
+pub(crate) fn is_team(v: &Option<lp_model::Field<lp_model::Visibility>>) -> bool {
+    matches!(
+        v,
+        Some(lp_model::Field {
+            value: lp_model::Visibility::Team,
+            ..
+        })
+    )
 }
 
 pub(crate) fn decode_vv(b: &[u8]) -> Result<VersionVector> {
@@ -290,7 +306,11 @@ impl WriteCtx<'_> {
             Some(c) => c,
             None => lp_sync::merge::conflicts_of(rec),
         };
-        let conflicts = if rec.purged { Vec::new() } else { conflicts };
+        let conflicts = if rec.purged || rec.hidden {
+            Vec::new()
+        } else {
+            conflicts
+        };
         let seq = append_change(&self.tx, KIND_FAVORITE, &rec.id, hlc)?;
         write_favorite_row(&self.tx, rec, &conflicts, seq)?;
         // Assets the old state or old conflicts referenced but the new state may not.

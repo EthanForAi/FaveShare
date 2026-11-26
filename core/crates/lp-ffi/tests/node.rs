@@ -508,10 +508,10 @@ fn two_nodes_join_sync_and_remove() {
     let (b, eb) = start(db.path(), "Laptop");
     block(async {
         assert!(matches!(
-            a.create_group("short".into()).await,
+            a.create_group("short".into(), None).await,
             Err(FfiError::Invalid { .. })
         ));
-        a.create_group("correct horse battery".into())
+        a.create_group("correct horse battery".into(), Some("Wen".into()))
             .await
             .unwrap();
         a.set_network_allowed(true).await;
@@ -523,7 +523,12 @@ fn two_nodes_join_sync_and_remove() {
         assert_eq!(info.txt["k"], "mac");
 
         let wrong = b
-            .join("127.0.0.1".into(), info.port, "wrong password!!".into())
+            .join(
+                "127.0.0.1".into(),
+                info.port,
+                "wrong password!!".into(),
+                FfiJoinAs::NewPerson { name: None },
+            )
             .await;
         assert_eq!(
             wrong.unwrap_err(),
@@ -532,7 +537,12 @@ fn two_nodes_join_sync_and_remove() {
             }
         );
         let wrong = b
-            .join("127.0.0.1".into(), info.port, "wrong password!!".into())
+            .join(
+                "127.0.0.1".into(),
+                info.port,
+                "wrong password!!".into(),
+                FfiJoinAs::NewPerson { name: None },
+            )
             .await;
         assert_eq!(
             wrong.unwrap_err(),
@@ -544,14 +554,32 @@ fn two_nodes_join_sync_and_remove() {
             ea.any(|e| matches!(e, FfiEvent::JoinAttemptFailed { .. }))
         })
         .await;
+        // A code the Mac did not issue is refused; the one it shows makes B the same person.
+        let bad = b
+            .join(
+                "127.0.0.1".into(),
+                info.port,
+                "correct horse battery".into(),
+                FfiJoinAs::MyDevice {
+                    code: "ZZZZ-ZZZZ".into(),
+                },
+            )
+            .await;
+        assert_eq!(bad.unwrap_err(), FfiError::WrongDeviceCode);
+        let code = a.new_device_code().unwrap();
+        assert_eq!(code.len(), 9);
         let j = b
             .join(
                 "127.0.0.1".into(),
                 info.port,
                 "correct horse battery".into(),
+                FfiJoinAs::MyDevice { code },
             )
             .await
             .unwrap();
+        let g = b.group_state().await.unwrap();
+        assert_eq!(g.my_person_name.as_deref(), Some("Wen"));
+        assert!(!g.is_team);
         assert_eq!(j.admitter_name, "Studio Mac");
         assert_eq!(
             b.static_peers().unwrap(),

@@ -7,7 +7,7 @@ import LocalPocketKit
 import LocalPocketRustCore
 
 /// Debug helpers that put content on the general pasteboard the way other apps do (no
-/// LocalPocket own-write marker), so History records it.
+/// FaveShare own-write marker), so History records it.
 @MainActor
 enum DebugPasteboard {
     static func putText(_ s: String) {
@@ -28,7 +28,7 @@ enum DebugPasteboard {
     static func putTestFile(name: String? = nil, contents: String = "Hello from a file copied in Finder.\n") -> URL? {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("LocalPocket-DebugFiles", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        let url = dir.appendingPathComponent(name ?? "LocalPocket test \(Fmt.fileStamp(Date())).txt")
+        let url = dir.appendingPathComponent(name ?? "FaveShare test \(Fmt.fileStamp(Date())).txt")
         do { try contents.write(to: url, atomically: true, encoding: .utf8) } catch { return nil }
         putFiles([url])
         return url
@@ -294,7 +294,7 @@ final class SelfTestRunner {
         env.clipboard.assumeConsent = true
         env.clipboard.updateAccess()
         check("clipboard monitor running", env.clipboard.access == .running, "\(env.clipboard.access)")
-        let marker = "LocalPocket self-test \(UUID().uuidString.prefix(8))"
+        let marker = "FaveShare self-test \(UUID().uuidString.prefix(8))"
         DebugPasteboard.putText(marker)
         let recorded = await wait(5) { ((try? await self.core.history(search: marker)) ?? []).count == 1 }
         check("History records a copied string", recorded)
@@ -597,7 +597,10 @@ final class SelfTestRunner {
         try? Self.sharedFileContents().write(to: file, atomically: true, encoding: .utf8)
         await env.library.importFiles([file])
         check("host: note and file saved", note != nil && env.library.items.contains { $0.title == "Shared price list.txt" })
-        let infoJSON: [String: Any] = ["port": Int(disc?.port ?? 0), "instance": disc?.instanceName ?? "", "code": g?.shortCode ?? ""]
+        // The second Mac joins as another of this person's devices ("Add my device").
+        let deviceCode = (try? await core.newDeviceCode()) ?? ""
+        let infoJSON: [String: Any] = ["port": Int(disc?.port ?? 0), "instance": disc?.instanceName ?? "", "code": g?.shortCode ?? "",
+                                       "deviceCode": deviceCode]
         if let data = try? JSONSerialization.data(withJSONObject: infoJSON) {
             try? data.write(to: out.appendingPathComponent("host.json"), options: .atomic)
         }
@@ -638,6 +641,7 @@ final class SelfTestRunner {
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let port = obj["port"] as? Int, port > 0 else { check("join: host info", false); return }
         let hostCode = obj["code"] as? String
+        let deviceCode = obj["deviceCode"] as? String ?? ""
         await snap("join-devices-fresh", .devices)
         // Bonjour on the same Mac should find the host.
         var endpoint: PeerEndpoint?
@@ -649,10 +653,10 @@ final class SelfTestRunner {
         if let e = endpoint { check("join: Bonjour shows the host's short code", e.shortCode == hostCode, "\(e.shortCode ?? "nil") vs \(hostCode ?? "nil")") }
         let target = endpoint ?? PeerEndpoint(host: "127.0.0.1", port: UInt16(port), name: "127.0.0.1", kind: .mac, shortCode: nil, groupTag: nil)
         info("joining \(target.host):\(target.port)")
-        let wrong = await env.devices.join(target, password: "definitely-not-the-password")
+        let wrong = await env.devices.join(target, password: "definitely-not-the-password", as: .myDevice(code: deviceCode))
         // Language-independent: the wording comes from the catalog (e.g. "4 tries left", "还能再试 4 次").
         check("join: wrong password is refused with tries left", wrong?.contains("tries left") == true || wrong?.contains(where: \.isNumber) == true, wrong ?? "nil")
-        let err = await env.devices.join(target, password: password)
+        let err = await env.devices.join(target, password: password, as: .myDevice(code: deviceCode))
         check("join: right password joins", err == nil, err ?? "")
         let g = try? await core.groupState()
         check("join: in the group with 2 members", g?.hasGroup == true && g?.members.count == 2, g?.members.map(\.name).joined(separator: ", ") ?? "")
@@ -773,7 +777,9 @@ final class SelfTestRunner {
         let macCode = g0?.shortCode ?? ""
         let disc = await core.discoveryInfo()
         info("Mac code \(macCode), port \(disc?.port ?? 0), addresses \(env.devices.manualAddresses.joined(separator: ", "))")
-        try? JSONSerialization.data(withJSONObject: ["code": macCode, "port": Int(disc?.port ?? 0), "password": password])
+        let deviceCode = (try? await core.newDeviceCode()) ?? ""
+        try? JSONSerialization.data(withJSONObject: ["code": macCode, "port": Int(disc?.port ?? 0), "password": password,
+                                                     "deviceCode": deviceCode])
             .write(to: e2eDir.appendingPathComponent("mac.json"), options: .atomic)
         await snap("e2e-mac-devices-code", .devices)
 
@@ -792,9 +798,9 @@ final class SelfTestRunner {
         info("iPhone Bonjour list: \(found.map { "\($0["name"] ?? "")@\($0["host"] ?? ""):\($0["port"] ?? "") code \($0["code"] ?? "")" })")
         check("e2e 2: iPhone's Bonjour list shows this Mac's code", found.contains { $0["code"] as? String == macCode && $0["port"] as? Int == Int(disc?.port ?? 0) })
         _ = await wait(20) { ((try? await self.core.groupState())?.members.first { !$0.isThisDevice }?.online) == true }
-        // The tester taps "Open LocalPocket" on the iPhone ("You are in"), so later screenshots show the app.
+        // The tester taps "Open FaveShare" on the iPhone ("You are in"), so later screenshots show the app.
         let opened = await wait(300) { await self.phoneDict("state")["onboarding"] as? String == "none" }
-        check("e2e 2: iPhone onboarding finished (\"Open LocalPocket\")", opened)
+        check("e2e 2: iPhone onboarding finished (\"Open FaveShare\")", opened)
 
         // 3. Notes both ways (≤ 5 s).
         let phoneNote = "Pickup code \(tag) from the iPhone"

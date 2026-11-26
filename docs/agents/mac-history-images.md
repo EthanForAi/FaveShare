@@ -35,7 +35,7 @@ Problem: copying a picture in WeChat or ChatGPT showed a file-name row with a ge
   - It bounds the memory the monitor holds.
   - The same cap applies to the pasteboard fallback.
 - Image types the core can't name (`ext_for_mime`: png, jpeg, gif, heic, webp, tiff, bmp) are re-encoded to PNG. Bytes that don't decode keep the reference.
-- **Source app**: if Finder or LocalPocket is frontmost (or nothing is) and the copied file sits in a temporary place, the app is taken from the path:
+- **Source app**: if Finder or FaveShare is frontmost (or nothing is) and the copied file sits in a temporary place, the app is taken from the path:
   - `Containers/<bundle id>`
   - `Group Containers/<TEAMID>.<id>` or `group.<id>`
   - any reverse-DNS folder name in a temp or cache path
@@ -83,7 +83,7 @@ Do not run `xcodebuild test` for the Mac app (rule). Never quit test instances b
 
 ## 4. Deviations
 
-- **All of another app's container counts as temporary**, not only its `Data/tmp` and `Data/Library/Caches`. WeChat keeps message pictures under `Data/Library/Application Support/…`. Files in another app's private container are managed by that app, not the user, and can vanish at any time. Containers' `Desktop`/`Downloads` symlinks don't matter, because copied paths are the real ones under `~`. LocalPocket's own container is excluded.
+- **All of another app's container counts as temporary**, not only its `Data/tmp` and `Data/Library/Caches`. WeChat keeps message pictures under `Data/Library/Application Support/…`. Files in another app's private container are managed by that app, not the user, and can vanish at any time. Containers' `Desktop`/`Downloads` symlinks don't matter, because copied paths are the real ones under `~`. FaveShare's own container is excluded.
 - Only **images** get temporary copies. A temporary PDF or video from a chat app is still a reference, because the core's pathless cache takes images only (`NewClip.Content.imageData`).
 - A cached image's title is **"Image"**: `imageData` has no file name, so `msg_picture_….jpg` is not kept and can't be searched for. That name was meaningless in the reported cases, but see the contract request below.
 

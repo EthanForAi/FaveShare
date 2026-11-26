@@ -5,22 +5,130 @@
       "comment": "Bundle display name",
       "extractionState": "extracted_with_value",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "LocalPocket"
+            "value": "FaveShare"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket"
+            "value": "FaveShare"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket"
+            "value": "FaveShare"
           }
         }
       }
@@ -29,22 +137,130 @@
       "comment": "Privacy - Local Network Usage Description",
       "extractionState": "extracted_with_value",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعثر FaveShare على الـ Mac على شبكة Wi-Fi هذه ويزامن مفضلتك معه مباشرةً. لا يذهب شيء إلى الإنترنت."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare findet deinen Mac in diesem WLAN und synchronisiert deine Favoriten direkt mit ihm. Es wird nichts ins Internet gesendet."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "LocalPocket finds your Mac on this Wi-Fi and syncs your favorites directly with it. Nothing goes to the internet."
+            "value": "FaveShare finds your Mac on this Wi-Fi and syncs your favorites directly with it. Nothing goes to the internet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare encuentra tu Mac en esta red Wi-Fi y sincroniza tus favoritos directamente con él. Nada sale a internet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare trouve votre Mac sur ce Wi-Fi et synchronise vos favoris directement avec lui. Rien ne part sur Internet."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare इस Wi-Fi पर आपका Mac ढूँढता है और उसके साथ सीधे आपके पसंदीदा सिंक करता है। कुछ भी इंटरनेट पर नहीं जाता।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare menemukan Mac Anda di Wi-Fi ini dan menyinkronkan favorit Anda langsung dengannya. Tidak ada yang dikirim ke internet."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare trova il tuo Mac su questa rete Wi-Fi e sincronizza con lui i tuoi preferiti direttamente. Nulla viene inviato a Internet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShareは、このWi-Fi上のMacを見つけ、お気に入りを直接同期します。インターネットには何も送信されません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare가 이 Wi-Fi에서 Mac을 찾아 즐겨찾기를 직접 동기화합니다. 인터넷으로 전송되는 것은 없습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare menemui Mac anda pada Wi-Fi ini dan menyegerakkan kegemaran anda dengannya secara terus. Tiada apa yang dihantar ke internet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare vindt je Mac op dit wifi-netwerk en synchroniseert je favorieten er rechtstreeks mee. Er gaat niets naar internet."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare znajduje Twojego Maca w tej sieci Wi-Fi i synchronizuje z nim Twoje ulubione bezpośrednio. Nic nie trafia do internetu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FaveShare encontra seu Mac neste Wi-Fi e sincroniza seus favoritos diretamente com ele. Nada vai para a internet."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare находит ваш Mac в этой сети Wi-Fi и напрямую синхронизирует с ним ваше избранное. В интернет ничего не отправляется."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare ค้นหา Mac ของคุณบน Wi-Fi นี้และซิงค์รายการโปรดกับ Mac โดยตรง ไม่มีข้อมูลใดส่งไปยังอินเทอร์เน็ต"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare, Mac'inizi bu Wi-Fi ağında bulur ve favorilerinizi onunla doğrudan eşitler. İnternete hiçbir şey gitmez."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare знаходить ваш Mac у цій мережі Wi-Fi та напряму синхронізує з ним ваше вибране. Нічого не передається в інтернет."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare tìm Mac của bạn trên Wi-Fi này và đồng bộ trực tiếp các mục yêu thích với Mac. Không có gì được gửi lên internet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket 会在这个 Wi-Fi 中查找你的 Mac，并直接与它同步你的收藏。不会有任何内容上传到互联网。"
+            "value": "FaveShare 会在这个 Wi-Fi 中查找你的 Mac，并直接与它同步你的收藏。不会有任何内容上传到互联网。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "LocalPocket 會在這個 Wi-Fi 中尋找你的 Mac，並直接與它同步你的收藏。不會有任何內容上傳到網際網路。"
+            "value": "FaveShare 會在這個 Wi-Fi 中尋找你的 Mac，並直接與它同步你的收藏。不會有任何內容上傳到網際網路。"
           }
         }
       }
@@ -53,22 +269,130 @@
       "comment": "Privacy - Photo Library Usage Description",
       "extractionState": "extracted_with_value",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر الصور والفيديوهات لحفظها في FaveShare بالجودة الأصلية."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wähle Fotos und Videos aus, die du in Originalqualität in FaveShare sichern möchtest."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Choose photos and videos to save to LocalPocket in original quality."
+            "value": "Choose photos and videos to save to FaveShare in original quality."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Elige fotos y vídeos para guardarlos en FaveShare en calidad original."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choisissez des photos et des vidéos à enregistrer dans FaveShare en qualité d’origine."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मूल क्वालिटी में FaveShare में सहेजने के लिए फ़ोटो और वीडियो चुनें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilih foto dan video untuk disimpan ke FaveShare dalam kualitas asli."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scegli foto e video da salvare in FaveShare in qualità originale."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写真とビデオをオリジナル品質でFaveShareに保存するために選択します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사진과 비디오를 원본 화질로 FaveShare에 저장할 수 있도록 선택하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilih foto dan video untuk disimpan ke FaveShare dalam kualiti asal."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kies foto's en video's om in originele kwaliteit in FaveShare te bewaren."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wybierz zdjęcia i filmy, aby zapisać je w FaveShare w oryginalnej jakości."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha fotos e vídeos para salvar no FaveShare em qualidade original."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выберите фото и видео, чтобы сохранить их в FaveShare в исходном качестве."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เลือกรูปภาพและวิดีโอเพื่อบันทึกลง FaveShare ในคุณภาพต้นฉบับ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare'e orijinal kalitede kaydetmek için fotoğraf ve video seçin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виберіть фото й відео, щоб зберегти їх у FaveShare в оригінальній якості."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn ảnh và video để lưu vào FaveShare ở chất lượng gốc."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择照片和视频，以原画质保存到 LocalPocket。"
+            "value": "选择照片和视频，以原画质保存到 FaveShare。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇照片和影片，以原畫質儲存到 LocalPocket。"
+            "value": "選擇照片和影片，以原畫質儲存到 FaveShare。"
           }
         }
       }
@@ -77,10 +401,118 @@
       "comment": "Privacy - Photo Library Additions Usage Description",
       "extractionState": "extracted_with_value",
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "احفظ الصور من مفضلتك في الصور."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sichere Bilder aus deinen Favoriten in Fotos."
+          }
+        },
         "en": {
           "stringUnit": {
             "state": "new",
             "value": "Save images from your favorites to Photos."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guarda en Fotos las imágenes de tus favoritos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enregistrez des images de vos favoris dans Photos."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अपने पसंदीदा की छवियाँ फ़ोटो में सहेजें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simpan gambar dari favorit Anda ke Foto."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salva le immagini dei tuoi preferiti in Foto."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お気に入りの画像を写真に保存します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "즐겨찾기의 이미지를 사진에 저장합니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Simpan imej daripada kegemaran anda ke Foto."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bewaar afbeeldingen uit je favorieten in Foto's."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisuj obrazy ze swoich ulubionych w Zdjęciach."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salve imagens dos seus favoritos em Fotos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сохраняйте изображения из избранного в приложение «Фото»."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "บันทึกรูปภาพจากรายการโปรดของคุณลงในรูปภาพ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Favorilerinizdeki görselleri Fotoğraflar'a kaydedin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зберігайте зображення зі свого вибраного у Фото."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu ảnh từ các mục yêu thích của bạn vào Ảnh."
           }
         },
         "zh-Hans": {

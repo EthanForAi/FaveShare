@@ -85,7 +85,7 @@ final class ShareModel {
         // Safari shares a URL plus the page text; keep the link only.
         if found.contains(where: { $0.type == .link }) { found.removeAll { $0.type == .text } }
         items = found
-        phase = found.isEmpty ? .failed(String(localized: "LocalPocket can't save this kind of item.")) : .ready
+        phase = found.isEmpty ? .failed(String(localized: "FaveShare can't save this kind of item.")) : .ready
     }
 
     static func classify(_ p: NSItemProvider) async -> SharedItem? {

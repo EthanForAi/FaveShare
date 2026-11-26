@@ -1,6 +1,6 @@
 [package]
 name = "lp-ffi"
-description = "UniFFI boundary of the LocalPocket core: the only crate the Apple apps link."
+description = "UniFFI boundary of the FaveShare core: the only crate the Apple apps link."
 edition.workspace = true
 version.workspace = true
 license.workspace = true

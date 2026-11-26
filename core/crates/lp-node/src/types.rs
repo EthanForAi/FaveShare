@@ -67,7 +67,7 @@ pub enum DeviceStatus {
     Paused,
     /// The peer is not reachable now.
     Offline,
-    /// The peer runs an incompatible protocol version ("Update LocalPocket on …").
+    /// The peer runs an incompatible protocol version ("Update FaveShare on …").
     UpdateRequired,
 }
 
@@ -129,6 +129,10 @@ pub struct MemberInfo {
     pub last_seen: Hlc,
     /// This device's changes that member has not acknowledged.
     pub pending_changes: u64,
+    /// The person this device belongs to (teams).
+    pub person: DeviceId,
+    /// That person's name, if they set one.
+    pub person_name: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -150,6 +154,12 @@ pub struct GroupState {
     pub join_failures: u32,
     /// Short code this device shows during setup (TXT `c`).
     pub short_code: String,
+    /// This device's person (teams).
+    pub my_person: DeviceId,
+    /// This person's name, if set.
+    pub my_person_name: Option<String>,
+    /// The group has more than one person: favorites are "Only me" unless shared with the team.
+    pub is_team: bool,
 }
 
 /// Result of a successful [`crate::Node::join`].

@@ -117,12 +117,13 @@ final class RustCoreAppTests: XCTestCase {
 
         let ep = PeerEndpoint(host: "127.0.0.1", port: info.port, name: "Mac", kind: .mac, shortCode: nil, groupTag: nil)
         do {
-            try await phone.join(endpoint: ep, password: "wrong-password-1")
+            try await phone.join(endpoint: ep, password: "wrong-password-1", as: .myDevice(code: try await mac.newDeviceCode()))
             XCTFail("wrong password joined")
         } catch let e as CoreError {
             XCTAssertEqual(e, .wrongPassword(attemptsLeft: 4))
         }
-        try await phone.join(endpoint: ep, password: "harbor-maple-71")
+        // The phone is another device of the Mac's person: it joins with the Mac's device code.
+        try await phone.join(endpoint: ep, password: "harbor-maple-71", as: .myDevice(code: try await mac.newDeviceCode()))
         await model.finishOnboarding()
         await eventually("Mac online on the phone") { try await phone.groupState().members.contains { !$0.isThisDevice && $0.online } }
 

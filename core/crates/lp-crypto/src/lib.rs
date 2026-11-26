@@ -1,4 +1,4 @@
-//! LocalPocket security layer.
+//! FaveShare security layer.
 //!
 //! - [`secret_store`]: where keys and group secrets live ([`SecretStore`]; Keychain in the apps).
 //! - [`identity`]: the device's Ed25519 signing key and X25519 Noise key.
@@ -24,10 +24,10 @@ pub use channel::{
 };
 pub use group::{day_number, discovery_tag, tag_matches, GroupConfig, GroupManager};
 pub use identity::DeviceIdentity;
-pub use join::{admit, join, AdmitContext, AdmitOutcome, JoinOutcome};
+pub use join::{admit, join, AdmitContext, AdmitOutcome, JoinAs, JoinOutcome};
 pub use kdf::{check_password_rules, KdfParams};
 pub use membership::{
-    accept_members, authenticate_member, is_member, member_by_dh_key, members, sign_entry,
+    accept_members, authenticate_member, is_member, member_by_dh_key, members, people, sign_entry,
     verify_log,
 };
 pub use ratelimit::{Clock, ManualClock, RateLimitConfig, RateLimiter, SystemClock};

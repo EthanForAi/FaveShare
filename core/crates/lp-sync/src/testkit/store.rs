@@ -404,6 +404,15 @@ impl MemStore {
         self.edit_collection(id, edit::delete_collection)
     }
 
+    pub fn set_visibility(&self, id: &RecordId, v: lp_model::Visibility) -> Result<()> {
+        self.edit_favorite(id, move |r, d, h| edit::set_visibility(r, d, h, v))
+    }
+    pub fn set_collection_visibility(&self, id: &RecordId, v: lp_model::Visibility) -> Result<()> {
+        self.edit_collection(id, move |r, d, h| {
+            edit::set_collection_visibility(r, d, h, v)
+        })
+    }
+
     /// Append a membership entry as if it were created locally.
     pub fn add_member_entry(&self, e: MemberEntry) {
         self.lock().members.push(e);
@@ -489,6 +498,22 @@ impl SyncStore for MemStore {
     fn was_collected(&self, id: &RecordId) -> Result<bool> {
         let g = self.lock();
         Ok(!g.records.contains_key(id) && g.collected.contains(id))
+    }
+
+    fn favorites_with_asset(
+        &self,
+        hash: &lp_model::AssetHash,
+    ) -> Result<Option<Vec<FavoriteRecord>>> {
+        let g = self.lock();
+        Ok(Some(
+            g.records
+                .values()
+                .filter_map(|(r, _)| match r {
+                    SyncRecord::Favorite(f) if f.asset_hashes().contains(hash) => Some(f.clone()),
+                    _ => None,
+                })
+                .collect(),
+        ))
     }
 
     fn record_index(&self) -> Result<Vec<(RecordKind, RecordId, VersionVector)>> {

@@ -461,6 +461,10 @@ pub struct FfiFavoriteDetail {
     pub file_path: Option<String>,
     pub keep_offline: bool,
     pub origin_name: String,
+    /// Shared with the whole team (teams). `false`: only this person's devices have it.
+    pub team: bool,
+    /// Name of the person who added it, when that is someone else (teams).
+    pub added_by: Option<String>,
     /// Set while in Recently Deleted.
     pub deleted_ms: Option<i64>,
     pub delivery_lines: Vec<FfiDeviceLine>,
@@ -527,6 +531,8 @@ pub struct FfiCollection {
     pub color: u8,
     /// Live favorites directly in this collection.
     pub count: u64,
+    /// Shared with the whole team (teams).
+    pub team: bool,
 }
 
 impl From<store::CollectionInfo> for FfiCollection {
@@ -537,6 +543,7 @@ impl From<store::CollectionInfo> for FfiCollection {
             parent_id: c.parent.map(|p| p.to_hex()),
             color: c.color,
             count: c.count,
+            team: c.team,
         }
     }
 }
@@ -746,6 +753,16 @@ pub(crate) fn clip_content(c: store::HistoryClip) -> FfiClipContent {
 
 // ------------------------------------------------------------------ group and sync
 
+/// What a joining device becomes (teams).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiJoinAs {
+    /// A new person in the team; `name` is what teammates see.
+    NewPerson { name: Option<String> },
+    /// Another device of the person whose device it joins through, with the code that device
+    /// shows under "Add my device".
+    MyDevice { code: String },
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct FfiMember {
     pub device_id: String,
@@ -759,6 +776,10 @@ pub struct FfiMember {
     /// Last completed exchange (0 = never).
     pub last_seen_ms: i64,
     pub pending_changes: u64,
+    /// The person this device belongs to (teams): equal ids = the same person.
+    pub person_id: String,
+    /// That person's name, if they set one.
+    pub person_name: Option<String>,
 }
 
 impl From<node::MemberInfo> for FfiMember {
@@ -773,6 +794,8 @@ impl From<node::MemberInfo> for FfiMember {
             status: m.status.into(),
             last_seen_ms: ms(m.last_seen),
             pending_changes: m.pending_changes,
+            person_id: m.person.to_hex(),
+            person_name: m.person_name,
         }
     }
 }
@@ -794,6 +817,11 @@ pub struct FfiGroupState {
     pub join_failures: u32,
     /// Short code this device shows during setup (TXT `c`).
     pub short_code: String,
+    /// This device's person (teams).
+    pub my_person_id: String,
+    pub my_person_name: Option<String>,
+    /// More than one person: favorites are "Only me" unless in a Team collection.
+    pub is_team: bool,
 }
 
 impl From<node::GroupState> for FfiGroupState {
@@ -809,6 +837,9 @@ impl From<node::GroupState> for FfiGroupState {
             password_known: g.password_known,
             join_failures: g.join_failures,
             short_code: g.short_code,
+            my_person_id: g.my_person.to_hex(),
+            my_person_name: g.my_person_name,
+            is_team: g.is_team,
         }
     }
 }

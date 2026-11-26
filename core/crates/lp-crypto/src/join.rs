@@ -65,6 +65,8 @@ pub(crate) enum RefuseCode {
     Version,
     WrongPassword,
     Invalid,
+    /// "Another of my devices" with a device code the admitter did not issue (or expired).
+    WrongDeviceCode,
 }
 
 /// Admitter → joiner.
@@ -96,6 +98,17 @@ pub(crate) enum AdmitterMsg {
     },
 }
 
+/// Whose device the joiner is (teams, see `lp_model::people`).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum JoinAs {
+    /// A new person in the team.
+    NewPerson,
+    /// Another device of the admitter's person, proven with the device code that person's
+    /// device shows ("Add my device"). The join must go through that same device.
+    MyDevice { code: String },
+}
+
 /// Sealed by the joiner after key confirmation.
 #[derive(Serialize, Deserialize)]
 struct JoinerInfo {
@@ -107,6 +120,9 @@ struct JoinerInfo {
     /// Ed25519 signature over `"lp-join-v1 pop" || th` (proof of possession of `sign_pub`).
     #[serde(with = "vec_bytes")]
     pop: Vec<u8>,
+    /// Absent from joiners built before teams: treated as a new person.
+    #[serde(default)]
+    join_as: Option<JoinAs>,
 }
 
 /// Sealed by the admitter at the end.
@@ -147,7 +163,13 @@ pub struct AdmitContext<'a> {
     /// Optional: append the new entry to the local log before the welcome goes out, so a
     /// crash cannot leave the joiner admitted but unknown here.
     pub persist: Option<PersistFn<'a>>,
+    /// Checks (and uses up) a device code this device issued for "Add my device". `None`:
+    /// no codes are accepted, every joiner becomes a new person.
+    pub device_code: Option<DeviceCodeFn<'a>>,
 }
+
+/// See [`AdmitContext::device_code`]: `true` if the code is valid; a valid code is used up.
+pub type DeviceCodeFn<'a> = &'a (dyn Fn(&str) -> bool + Send + Sync);
 
 /// Result of admitting a device.
 #[derive(Debug)]
@@ -292,6 +314,7 @@ fn refused_error(code: RefuseCode, retry_after_secs: u64) -> CoreError {
         RefuseCode::Version => CoreError::Protocol("join protocol version not supported".into()),
         RefuseCode::WrongPassword => CoreError::WrongPassword,
         RefuseCode::Invalid => CoreError::Protocol("join refused".into()),
+        RefuseCode::WrongDeviceCode => CoreError::WrongDeviceCode,
     }
 }
 
@@ -307,6 +330,7 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
     identity: &DeviceIdentity,
     name: &str,
     kind: DeviceKind,
+    join_as: JoinAs,
 ) -> Result<JoinOutcome> {
     let mut tr = Transcript::new();
     let hello = send_msg(tx, &JoinerMsg::Hello { v: JOIN_VERSION }).await?;
@@ -390,6 +414,7 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
         sign_pub: identity.sign_pub(),
         dh_pub: identity.dh_pub(),
         pop: identity.sign(&pop_message(&th)).to_vec(),
+        join_as: Some(join_as),
     };
     let sealed = seal(&keys.seal_joiner, &th, &to_cbor(&info)?)?;
     send_msg(
@@ -585,10 +610,14 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
     let (entry, member, welcome) = match prepared {
         Ok(v) => v,
         Err(e) => {
+            let code = match e {
+                CoreError::WrongDeviceCode => RefuseCode::WrongDeviceCode,
+                _ => RefuseCode::Invalid,
+            };
             let _ = send_msg(
                 tx,
                 &AdmitterMsg::Refused {
-                    code: RefuseCode::Invalid,
+                    code,
                     retry_after_secs: 0,
                 },
             )
@@ -639,12 +668,26 @@ fn admit_checked(
             return Err(CoreError::Invalid("device id already in use".into()));
         }
     }
+    // Whose device: only a code this device issued makes the joiner one of our person's
+    // devices (and so able to see that person's private records).
+    let person = match &info.join_as {
+        Some(JoinAs::MyDevice { code }) => {
+            let ok = ctx.device_code.is_some_and(|check| check(code.trim()));
+            if !ok {
+                return Err(CoreError::WrongDeviceCode);
+            }
+            st.person_of(&ctx.identity.device())
+                .ok_or(CoreError::NotMember)?
+        }
+        Some(JoinAs::NewPerson) | None => info.device,
+    };
     let op = MemberOp::Add {
         device: info.device,
         name: sanitize_name(&info.name),
         kind: info.kind,
         sign_pub: info.sign_pub,
         dh_pub: info.dh_pub,
+        person: Some(person),
     };
     let entry = sign_entry(ctx.identity, op, ctx.now);
     if membership::accept_members(ctx.log, std::slice::from_ref(&entry)) != [entry.clone()] {

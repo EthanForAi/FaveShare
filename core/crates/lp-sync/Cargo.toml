@@ -1,6 +1,6 @@
 [package]
 name = "lp-sync"
-description = "LocalPocket sync engine: record merge, sync sessions and chunked file transfer."
+description = "FaveShare sync engine: record merge, sync sessions and chunked file transfer."
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -33,4 +33,8 @@ required-features = ["testkit"]
 
 [[test]]
 name = "transfer"
+required-features = ["testkit"]
+
+[[test]]
+name = "teams"
 required-features = ["testkit"]

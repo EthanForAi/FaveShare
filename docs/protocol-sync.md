@@ -1,4 +1,4 @@
-# LocalPocket sync and transfer protocol (v1)
+# FaveShare sync and transfer protocol (v1)
 
 Owner: core-sync (`core/crates/lp-sync`). Implements architecture §6 and §7.
 
@@ -72,7 +72,10 @@ are skipped during the handshake; `bye` ends it. Anything else out of order is a
 `hello.proto_min..=proto_max` of both sides are intersected. If they overlap, the session uses
 the highest common version. Otherwise both sides emit `CoreEvent::VersionMismatch{peer, peer_max}`,
 send `bye` and end with `CoreError::VersionMismatch`; the apps show
-"Update LocalPocket on *device*". This build speaks `1..=1` (`lp_model::{MIN_PROTOCOL_VERSION, PROTOCOL_VERSION}`).
+"Update FaveShare on *device*". This build speaks `1..=2` (`lp_model::{MIN_PROTOCOL_VERSION, PROTOCOL_VERSION}`).
+Version 2 adds teams (§2.7). A session negotiated below 2 is refused the same way once the
+membership log uses teams (any `Add` with `person`, any `PersonName`): an older build could not
+verify those entries and would pass private records on to anyone.
 `hello.device` must equal the device the transport authenticated, or the session ends.
 
 ### 2.2 Membership and group configuration
@@ -130,6 +133,9 @@ persisted before sending. If either side asks, **both** do:
 
 ### 2.5 Files (TC11, TC12, TC24, TC25)
 
+A file is served only if some favorite that uses it (as file, thumbnail or conflict side) may
+be seen by the peer (§2.7); otherwise the answer is `asset_unavailable`.
+
 Files are requested by hash, one download at a time per session, smallest first
 (`AssetStore::wanted()`); a device-wide `DownloadClaims` registry keeps two sessions from
 downloading the same file.
@@ -167,6 +173,39 @@ downloading the same file.
 - `bye`: the sender is leaving; the receiver ends with `EndReason::PeerBye`. Cancelling sends
   `bye` (`EndReason::Cancelled`). A closed channel ends with `EndReason::ChannelClosed`. None of
   these lose data: unacked work is resent next time.
+
+### 2.7 Teams: what each peer receives
+
+Every favorite and collection has a `visibility` (last writer wins): `Team`, or
+`Private(person)`. Absent = private to the creator's person, never shared (a favorite's
+`origin_device`, a collection's name writer; a creator from an earlier group counts as the
+person of the device looking at it). A device may see a record if it is `Team` or private to
+its own person.
+
+Everything a device sends goes through `lp_sync::outgoing(record, people, peer)`:
+
+| Record here | Peer may see it | Sent |
+|---|---|---|
+| full | yes | the record |
+| full | no, and it was ever shared (explicit visibility) | a **withdrawn copy**: content cleared, `hidden = true`; id, dots, `vv`, `deleted`, `purged`, `visibility` kept |
+| full | no, never shared | nothing (not even in the index) |
+| withdrawn copy | no | the withdrawn copy |
+| withdrawn copy | yes | nothing (it gets the full record from its own person) |
+
+This covers the records stream, the full-reconciliation index, `record_reply` and files.
+Batches are still acked as a whole, so delivery and tombstone collection work unchanged.
+
+Receiving (`merge_favorite_for`, `merge_collection_for`): after the normal merge, a record
+this device may not see is stored only as a withdrawn copy (never listed, edited or collected,
+its files released). A withdrawn copy meeting a newer write that shares it again (or makes it
+this person's) is replaced by the full record; one meeting an older full copy stays withdrawn
+and only learns the version vector, and is relayed so that copy is withdrawn too. Full
+reconciliation (§2.4) treats as "collected by the peer" only records the peer may see in full.
+
+Local edits: a favorite created in a Team collection is `Team`; moving one into a Team
+collection shares it, moving it out to Unsorted or a private collection makes it private to
+the person moving it. The Team switch on a collection applies to its sub-collections and their
+favorites; turning it off makes them private to the person who turned it off.
 
 ## 3. Messages
 

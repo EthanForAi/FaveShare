@@ -1,4 +1,4 @@
-//! lp-net — TCP transport for the LocalPocket core.
+//! lp-net — TCP transport for the FaveShare core.
 //!
 //! - [`framing`]: length-prefixed frames (u32 big-endian length + body) over a TCP stream,
 //!   exposed as [`TcpFrameSender`] / [`TcpFrameReceiver`] which implement lp-model's

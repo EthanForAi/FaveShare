@@ -1,6 +1,6 @@
 [package]
 name = "lp-node"
-description = "The running LocalPocket core: store, group, listener, dialers, sync sessions and maintenance behind one Node object."
+description = "The running FaveShare core: store, group, listener, dialers, sync sessions and maintenance behind one Node object."
 edition.workspace = true
 version.workspace = true
 license.workspace = true

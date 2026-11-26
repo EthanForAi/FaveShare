@@ -1,6 +1,6 @@
-# LocalPocket
+# FaveShare
 
-LocalPocket keeps the things you copy and the things you want to keep:
+FaveShare keeps the things you copy and the things you want to keep:
 
 - **History** — what you copy on the Mac (and what is on the iPhone clipboard when you open the app) is listed for a while. Files are kept as references, not copies. History never leaves the device.
 - **Favorites** — text, links, code, images, videos and files you star or save are stored in full, organised in collections, searchable (English and Chinese), and kept in *Recently deleted* for 30 days.
@@ -142,7 +142,7 @@ E=/tmp/lp-e2e; mkdir -p $E/chan
 LocalPocketMac -LPDataDir $E/mac -LPSelfTest $E/out -LPSelfTestRole e2e -LPE2EDir $E/chan \
   -LPDeviceName "QA Mac" -LPTestPassword violet-comet-2741-test -LPSimulator <udid> &
 xcrun simctl launch <udid> com.localpocket.ios -LPE2EDir $E/chan -LPNoClipboardCheck YES
-# then join in the iPhone UI (Find my Mac → password → Open LocalPocket); results in $E/out/selftest.log
+# then join in the iPhone UI (Find my Mac → password → Open FaveShare); results in $E/out/selftest.log
 ```
 
 **Two Macs on one machine**: run two instances with different `-LPDataDir` (see `docs/agents/mac-wiring.md`, roles `host`/`join`).

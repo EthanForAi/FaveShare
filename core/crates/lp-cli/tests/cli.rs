@@ -129,6 +129,8 @@ fn end_to_end() {
 struct Serve {
     child: std::process::Child,
     port: u16,
+    /// "Add my device" code, with `--issue-device-code`.
+    device_code: Option<String>,
 }
 
 impl Serve {
@@ -149,9 +151,14 @@ impl Serve {
         let mut lines = std::io::BufReader::new(child.stdout.take().unwrap()).lines();
         let first: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
         let port = first["listening"].as_u64().unwrap() as u16;
+        let device_code = first["device_code"].as_str().map(str::to_string);
         // Keep draining the event lines so the child never blocks on a full pipe.
         std::thread::spawn(move || for _ in lines.map_while(Result::ok) {});
-        Serve { child, port }
+        Serve {
+            child,
+            port,
+            device_code,
+        }
     }
 }
 
@@ -198,7 +205,8 @@ fn two_serve_processes_sync_a_note() {
             "--insecure-test-kdf",
         ],
     );
-    let sa = Serve::start(&a, &[]);
+    let sa = Serve::start(&a, &["--issue-device-code"]);
+    let code = sa.device_code.clone().expect("device code");
 
     // Wrong password fails with a clear error; the right one joins.
     let (success, _) = lp(
@@ -218,6 +226,8 @@ fn two_serve_processes_sync_a_note() {
             &format!("127.0.0.1:{}", sa.port),
             "--password",
             "a long group password",
+            "--code",
+            &code,
         ],
     );
     assert_eq!(joined["admitter"], "Studio Mac");

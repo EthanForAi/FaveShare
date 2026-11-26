@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>LocalPocket</string>
+	<string>FaveShare</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -13,7 +13,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>LocalPocket</string>
+	<string>FaveShare</string>
 	<key>CFBundlePackageType</key>
 	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
 	<key>CFBundleShortVersionString</key>
@@ -25,7 +25,27 @@
 		<string>en</string>
 		<string>zh-Hans</string>
 		<string>zh-Hant</string>
+		<string>ja</string>
+		<string>ko</string>
+		<string>de</string>
+		<string>es</string>
+		<string>fr</string>
+		<string>it</string>
+		<string>nl</string>
+		<string>pl</string>
+		<string>pt-BR</string>
+		<string>ru</string>
+		<string>uk</string>
+		<string>tr</string>
+		<string>ar</string>
+		<string>hi</string>
+		<string>id</string>
+		<string>ms</string>
+		<string>th</string>
+		<string>vi</string>
 	</array>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.productivity</string>
 	<key>LSMinimumSystemVersion</key>
@@ -37,7 +57,7 @@
 		<string>_localpocket._tcp</string>
 	</array>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>LocalPocket finds your other devices on this network and syncs your favorites with them directly. Nothing goes to the internet.</string>
+	<string>FaveShare finds your other devices on this network and syncs your favorites with them directly. Nothing goes to the internet.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Your favorites stay on your own devices.</string>
 	<key>NSPrincipalClass</key>

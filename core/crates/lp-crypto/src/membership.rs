@@ -7,14 +7,17 @@
 //!   point where it is applied and the signature verifies with the author's `sign_pub`.
 //! - `Add` of a current member is a no-op; `Add` of a removed device re-admits it (with the
 //!   keys in the entry). `Remove` of a removed or unknown device is a no-op.
+//! - People (see `lp_model::people`): an `Add` with `person: None` belongs to the author's
+//!   person; `Some(p)` is valid only if `p` is the new device itself (a new person) or the
+//!   author's person. `PersonName` is valid only from one of that person's devices.
 //! - When entries arrive from a peer ([`accept_members`]) two extra checks apply: nothing
 //!   may sort before the local founder entry, and nothing new is accepted from a device that
 //!   is already removed locally (a removed device could otherwise back-date entries).
 
 use crate::identity::{verify_signature, DeviceIdentity};
 use lp_model::ids::Key32;
-use lp_model::{CoreError, DeviceId, Hlc, Member, MemberEntry, MemberOp, RecordId, Result};
-use std::collections::{HashMap, HashSet};
+use lp_model::{CoreError, DeviceId, Hlc, Member, MemberEntry, MemberOp, People, RecordId, Result};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Longest device name accepted in a membership entry (bytes).
 pub const MAX_NAME_BYTES: usize = 128;
@@ -63,6 +66,10 @@ pub struct MembershipState {
     pub epoch: u32,
     /// The founder entry's id (= group id), if the log is valid.
     pub genesis: Option<(Hlc, RecordId)>,
+    /// The founding device.
+    pub founder: Option<DeviceId>,
+    /// Person → display name (`PersonName` entries).
+    pub person_names: BTreeMap<DeviceId, String>,
     /// Ids of entries that are valid under the rules.
     pub valid: HashSet<RecordId>,
     index: HashMap<DeviceId, usize>,
@@ -85,6 +92,20 @@ impl MembershipState {
         self.members.iter().find(|m| !m.removed && m.dh_pub == *key)
     }
 
+    /// The person a device in the log belongs to (`None` if the device is unknown).
+    pub fn person_of(&self, device: &DeviceId) -> Option<DeviceId> {
+        self.member(device).map(|m| m.person)
+    }
+
+    /// Device → person view for visibility decisions (single-person view without a group).
+    pub fn people(&self) -> People {
+        let Some(founder) = self.founder else {
+            return People::single();
+        };
+        let persons = self.members.iter().map(|m| (m.device, m.person)).collect();
+        People::new(persons, self.person_names.clone(), founder)
+    }
+
     fn apply(&mut self, e: &MemberEntry) -> bool {
         match &e.op {
             MemberOp::Add {
@@ -93,10 +114,27 @@ impl MembershipState {
                 kind,
                 sign_pub,
                 dh_pub,
+                person,
             } => {
                 if name.len() > MAX_NAME_BYTES {
                     return false;
                 }
+                // Whose device: the author's person unless it starts a new person. Nobody can
+                // add a device to another person (that would hand it their private records).
+                let author_person = if e.author == *device {
+                    // Only the founder entry is self-authored.
+                    *device
+                } else {
+                    match self.person_of(&e.author) {
+                        Some(p) => p,
+                        None => return false,
+                    }
+                };
+                let person = match person {
+                    None => author_person,
+                    Some(p) if p == device || *p == author_person => *p,
+                    Some(_) => return false,
+                };
                 // A Noise key must identify exactly one current member.
                 if self
                     .members
@@ -112,6 +150,7 @@ impl MembershipState {
                     sign_pub: *sign_pub,
                     dh_pub: *dh_pub,
                     removed: false,
+                    person,
                 };
                 match self.index.get(device) {
                     Some(&i) if !self.members[i].removed => {} // already a member: no-op
@@ -139,6 +178,12 @@ impl MembershipState {
             }
             MemberOp::PasswordChanged { epoch } => {
                 self.epoch = self.epoch.max(*epoch);
+            }
+            MemberOp::PersonName { person, name } => {
+                if name.len() > MAX_NAME_BYTES || self.person_of(&e.author) != Some(*person) {
+                    return false;
+                }
+                self.person_names.insert(*person, name.clone());
             }
         }
         true
@@ -174,6 +219,7 @@ fn derive_refs(entries: &[&MemberEntry]) -> MembershipState {
             }
             st.valid.insert(first.id);
             st.genesis = Some(order_key(first));
+            st.founder = Some(first.author);
         }
         _ => return st,
     }
@@ -205,6 +251,11 @@ pub fn members(log: &[MemberEntry]) -> Vec<Member> {
 /// The current member whose Noise static key is `key`.
 pub fn member_by_dh_key(log: &[MemberEntry], key: &Key32) -> Option<DeviceId> {
     derive(log).by_dh_key(key).map(|m| m.device)
+}
+
+/// Device → person view of a log (see `lp_model::people`).
+pub fn people(log: &[MemberEntry]) -> People {
+    derive(log).people()
 }
 
 /// Whether `device` is a current member.
@@ -280,7 +331,16 @@ mod tests {
             kind: DeviceKind::Mac,
             sign_pub: id.sign_pub(),
             dh_pub: id.dh_pub(),
+            person: None,
         }
+    }
+
+    fn add_as(id: &DeviceIdentity, name: &str, person: DeviceId) -> MemberOp {
+        let mut op = add_op(id, name);
+        if let MemberOp::Add { person: p, .. } = &mut op {
+            *p = Some(person);
+        }
+        op
     }
 
     fn dev(n: u8) -> DeviceIdentity {
@@ -445,6 +505,71 @@ mod tests {
         }
         let e = sign_entry(&a, op, h(2));
         assert!(accept_members(&[g], &[e]).is_empty());
+    }
+
+    #[test]
+    fn people_rules() {
+        let a = dev(1);
+        let a2 = dev(2);
+        let b = dev(3);
+        let b2 = dev(4);
+        let c = dev(5);
+        let g = sign_entry(&a, add_op(&a, "A"), h(1));
+        // Legacy add (no person): the author's person.
+        let add_a2 = sign_entry(&a, add_op(&a2, "A2"), h(2));
+        // A admits B as a new person.
+        let add_b = sign_entry(&a, add_as(&b, "B", b.device()), h(3));
+        // B adds its own second device.
+        let add_b2 = sign_entry(&b, add_as(&b2, "B2", b.device()), h(4));
+        let log = vec![g.clone(), add_a2.clone(), add_b.clone(), add_b2.clone()];
+        let st = derive(&log);
+        assert_eq!(st.person_of(&a2.device()), Some(a.device()));
+        assert_eq!(st.person_of(&b.device()), Some(b.device()));
+        assert_eq!(st.person_of(&b2.device()), Some(b.device()));
+        let people = st.people();
+        assert_eq!(people.count(), 2);
+        assert_eq!(people.person_of(&dev(9).device()), a.device());
+
+        // A cannot add a device as B's (it would receive B's private records).
+        let steal = sign_entry(&a, add_as(&c, "C", b.device()), h(5));
+        assert!(accept_members(&log, std::slice::from_ref(&steal)).is_empty());
+
+        // Names: only the person's own devices may set them.
+        let name_b = sign_entry(
+            &b2,
+            MemberOp::PersonName {
+                person: b.device(),
+                name: "Ben".into(),
+            },
+            h(6),
+        );
+        let forged = sign_entry(
+            &a,
+            MemberOp::PersonName {
+                person: b.device(),
+                name: "Bob".into(),
+            },
+            h(7),
+        );
+        let acc = accept_members(&log, &[name_b.clone(), forged]);
+        assert_eq!(acc, vec![name_b.clone()]);
+        let full = [log, acc].concat();
+        assert_eq!(derive(&full).people().name_of(&b.device()), Some("Ben"));
+    }
+
+    #[test]
+    fn legacy_entries_keep_their_signatures() {
+        // An entry written before `person` existed encodes without the field.
+        let a = dev(1);
+        let g = sign_entry(&a, add_op(&a, "A"), h(1));
+        let bytes = lp_model::bytes::to_cbor(&g.op).unwrap();
+        let v: ciborium::Value = lp_model::bytes::from_cbor(&bytes).unwrap();
+        let has_person = v
+            .as_map()
+            .unwrap()
+            .iter()
+            .any(|(k, _)| k.as_text() == Some("person"));
+        assert!(!has_person);
     }
 
     #[test]

@@ -60,7 +60,7 @@ struct StartupErrorView: View {
     var body: some View {
         VStack(spacing: 16) {
             LogoMark(size: 64).saturation(0.2)
-            Text("LocalPocket couldn't open your library").font(.lpDisplay(.title2, weight: .heavy))
+            Text("FaveShare couldn't open your library").font(.lpDisplay(.title2, weight: .heavy))
                 .multilineTextAlignment(.center)
             Text(message).font(.subheadline).foregroundStyle(LP.muted).multilineTextAlignment(.center)
             Button("Try again", action: retry).buttonStyle(BigButtonStyle())

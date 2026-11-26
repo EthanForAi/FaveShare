@@ -39,7 +39,7 @@ struct ShareComposeView: View {
         HStack {
             Button("Cancel") { model.cancel() }.frame(minWidth: 44, minHeight: 44)
             Spacer()
-            Text("LocalPocket").font(.system(.headline, design: .rounded, weight: .heavy))
+            Text("FaveShare").font(.system(.headline, design: .rounded, weight: .heavy))
             Spacer()
             Button {
                 Task { await model.save() }
@@ -80,13 +80,13 @@ struct ShareComposeView: View {
                 Button {
                     Task { await model.save() }
                 } label: {
-                    Text(model.phase == .saving ? "Saving…" : "Save to LocalPocket")
+                    Text(model.phase == .saving ? "Saving…" : "Save to FaveShare")
                         .font(.headline).frame(maxWidth: .infinity, minHeight: 50)
                         .foregroundStyle(LP.onPrimary)
                         .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(LP.primary))
                 }
                 .disabled(model.phase != .ready)
-                Text("It syncs to your Mac the next time LocalPocket is open on Wi-Fi.")
+                Text("It syncs to your Mac the next time FaveShare is open on Wi-Fi.")
                     .font(.footnote).foregroundStyle(LP.muted)
             }
             .padding(16)
@@ -115,7 +115,7 @@ struct ShareComposeView: View {
         VStack(spacing: 10) {
             Image(systemName: "checkmark.circle.fill").font(.system(size: 54)).foregroundStyle(LP.mint)
                 .symbolEffect(.bounce, value: model.phase)
-            Text("Saved to LocalPocket").font(.system(.title3, design: .rounded, weight: .heavy)).foregroundStyle(LP.ink)
+            Text("Saved to FaveShare").font(.system(.title3, design: .rounded, weight: .heavy)).foregroundStyle(LP.ink)
         }
         .frame(maxWidth: .infinity, minHeight: 180)
     }

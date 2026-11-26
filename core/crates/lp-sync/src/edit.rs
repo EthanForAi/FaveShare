@@ -109,6 +109,28 @@ pub fn resolve_conflict(
     }
 }
 
+/// Share with the whole team or make private to one person (teams).
+pub fn set_visibility(
+    rec: &mut FavoriteRecord,
+    device: DeviceId,
+    hlc: Hlc,
+    visibility: lp_model::Visibility,
+) {
+    let (dot, hlc) = rec.begin_edit(device, hlc);
+    rec.visibility = Some(Field::new(visibility, dot, hlc));
+}
+
+/// Collection counterpart of [`set_visibility`].
+pub fn set_collection_visibility(
+    rec: &mut CollectionRecord,
+    device: DeviceId,
+    hlc: Hlc,
+    visibility: lp_model::Visibility,
+) {
+    let (dot, hlc) = rec.begin_edit(device, hlc);
+    rec.visibility = Some(Field::new(visibility, dot, hlc));
+}
+
 /// Rename a collection.
 pub fn rename_collection(rec: &mut CollectionRecord, device: DeviceId, hlc: Hlc, name: String) {
     let (dot, hlc) = rec.begin_edit(device, hlc);

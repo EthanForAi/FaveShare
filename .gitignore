@@ -9,3 +9,6 @@ apple/Packages/*/.swiftpm/
 apple/Generated/
 *.xcframework
 ~$*
+
+# Built release binaries (signed/notarized Mac downloads)
+release/downloads/

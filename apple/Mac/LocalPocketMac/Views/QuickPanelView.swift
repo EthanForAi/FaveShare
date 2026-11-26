@@ -49,7 +49,7 @@ struct QuickPanelView: View {
             HStack(spacing: 10) {
                 Text("↑ ↓ to move · Enter to copy · Esc to close").font(.system(size: 12)).foregroundStyle(LP.muted)
                 Spacer()
-                Button("Open LocalPocket", action: onOpenApp).buttonStyle(.textPill).font(.system(size: 12))
+                Button("Open FaveShare", action: onOpenApp).buttonStyle(.textPill).font(.system(size: 12))
             }
         }
         .padding(14)

@@ -81,7 +81,12 @@ struct FavoriteDetailPanel: View {
         let s = detail.summary
         var parts = [s.kind.localizedName]
         if let info = detail.info { parts.append(info) }
-        parts.append(String(localized: "added \(Fmt.day(detail.createdAt)) on \(detail.originDeviceName)"))
+        if let who = detail.addedBy {
+            parts.append(String(localized: "added \(Fmt.day(detail.createdAt)) by \(who)"))
+        } else {
+            parts.append(String(localized: "added \(Fmt.day(detail.createdAt)) on \(detail.originDeviceName)"))
+        }
+        if detail.team { parts.append(String(localized: "Shared with team")) }
         return parts.joined(separator: " · ")
     }
 

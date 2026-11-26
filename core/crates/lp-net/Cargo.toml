@@ -1,6 +1,6 @@
 [package]
 name = "lp-net"
-description = "TCP transport for LocalPocket: length-prefixed framing, listener, dialer, back-off and network gating."
+description = "TCP transport for FaveShare: length-prefixed framing, listener, dialer, back-off and network gating."
 edition.workspace = true
 version.workspace = true
 license.workspace = true

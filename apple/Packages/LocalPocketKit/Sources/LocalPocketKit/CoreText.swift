@@ -34,7 +34,7 @@ public enum CoreText {
         case .differentVersion: return l("Has a different version")
         case .notPaired: return l("Not paired")
         case .paused: return l("Sync paused")
-        case .updateRequired: return l("Needs a LocalPocket update")
+        case .updateRequired: return l("Needs a FaveShare update")
         case .other: return ""
         }
     }
@@ -50,7 +50,7 @@ public enum CoreText {
         case .waitingForNetwork: return l("Off Wi-Fi · catches up when it is back")
         case .paused: return l("Sync paused")
         case .offline: return l("Not nearby · catches up when it is back")
-        case .updateRequired: return l("Needs a LocalPocket update")
+        case .updateRequired: return l("Needs a FaveShare update")
         case .receiving: return l("Receiving…")
         case .connected: return online ? l("Nearby") : l("Not nearby")
         }

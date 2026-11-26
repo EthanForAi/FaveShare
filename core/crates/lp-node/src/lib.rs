@@ -1,4 +1,4 @@
-//! lp-node — the running LocalPocket core on one device.
+//! lp-node — the running FaveShare core on one device.
 //!
 //! A [`Node`] ties the crates together (architecture §3, §6.3, §7, §8, §11):
 //!
@@ -24,7 +24,7 @@ mod types;
 mod wire;
 
 pub use config::{FrameTap, NodeConfig, Tuning};
-pub use node::{kind_code, Node};
+pub use node::{kind_code, JoinChoice, Node, DEVICE_CODE_TTL};
 pub use types::*;
 
 // Re-exports so users of the node need not depend on every crate.

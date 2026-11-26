@@ -19,7 +19,7 @@ struct SettingsView: View {
                 }
                 Section("General") {
                     Toggle(isOn: Binding(get: { m.loginItem == .on || m.loginItem == .needsApproval }, set: { m.setLoginItem($0) })) {
-                        Text("Open LocalPocket at login")
+                        Text("Open FaveShare at login")
                         Text("Keeps History and sync running in the background.")
                     }
                     if m.loginItem == .needsApproval {
@@ -67,7 +67,7 @@ struct SettingsView: View {
             }
             Toggle(isOn: Binding(get: { m.settings.skipConcealed }, set: { v in Task { await m.update { $0.skipConcealed = v } } })) {
                 Text("Skip passwords and private copies")
-                Text("Password managers mark what they copy as private, and LocalPocket skips it. It can't catch everything, so pause History when you need to.")
+                Text("Password managers mark what they copy as private, and FaveShare skips it. It can't catch everything, so pause History when you need to.")
             }
             ExcludedAppsRow()
             LabeledContent {
@@ -77,7 +77,7 @@ struct SettingsView: View {
                 }
             } label: {
                 Text("Clipboard access")
-                Text("If macOS asks whether LocalPocket may paste from other apps, choose Always Allow so History keeps up.")
+                Text("If macOS asks whether FaveShare may paste from other apps, choose Always Allow so History keeps up.")
             }
         } header: {
             Text("Clipboard History")
@@ -85,7 +85,7 @@ struct SettingsView: View {
     }
 }
 
-/// Language: follow macOS, or pick English / 简体中文 / 繁體中文 for LocalPocket only. Saved as
+/// Language: follow macOS, or pick one of the 21 shipped languages (each shown in its own name) for FaveShare only. Saved as
 /// the app's `AppleLanguages` (the same key System Settings' per-app language writes); macOS
 /// loads it at launch, so the change needs a restart.
 private struct LanguageSection: View {
@@ -99,7 +99,7 @@ private struct LanguageSection: View {
             .onChange(of: choice) { _, new in new.apply() }
             if choice != AppLanguage.atLaunch {
                 HStack {
-                    Text("Restart LocalPocket to switch language").foregroundStyle(LP.tang)
+                    Text("Restart FaveShare to switch language").foregroundStyle(LP.tang)
                     Spacer()
                     Button("Restart now") { AppDelegate.relaunch() }
                         .buttonStyle(.borderedProminent)

@@ -163,7 +163,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     private func fileFor(_ f: Fav) -> URL {
         let url = filesDir.appendingPathComponent(f.filename ?? f.s.id)
         if !FileManager.default.fileExists(atPath: url.path) {
-            try? Data("LocalPocket sample file: \(f.s.title)".utf8).write(to: url)
+            try? Data("FaveShare sample file: \(f.s.title)".utf8).write(to: url)
         }
         return url
     }
@@ -318,6 +318,12 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         replicate([]) { p in p.lock.withLock { p.colls[id]?.name = name } }
     }
 
+    public func setCollectionTeam(id: String, team: Bool) async throws {
+        lock.withLock { colls[id]?.team = team }
+        emit(.libraryChanged)
+        replicate([]) { p in p.lock.withLock { p.colls[id]?.team = team } }
+    }
+
     public func deleteCollection(id: String, deleteContents: Bool) async throws {
         let members = lock.withLock { favs.values.filter { $0.s.collectionId == id }.map(\.s.id) }
         if deleteContents { try await delete(ids: members) } else { try await move(ids: members, toCollection: nil) }
@@ -435,24 +441,44 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
                                       status: CoreText.member(online ? .upToDate : .waitingForNetwork, online: online), favoriteCount: nil,
                                       statusCode: online ? .upToDate : .waitingForNetwork))
         }
-        return GroupState(hasGroup: hasGroup && !removed, members: members, passwordChangeRecommended: pwNudge, removedFromGroup: removed)
+        return GroupState(hasGroup: hasGroup && !removed, members: members, passwordChangeRecommended: pwNudge, removedFromGroup: removed,
+                          myPersonName: personName)
     }
 
-    public func createGroup(password: String) async throws {
+    public func createGroup(password: String, personName: String?) async throws {
         guard password.count >= 10 else { throw CoreError.invalid(CoreText.l("Use at least 10 characters.")) }
         self.password = password
+        self.personName = personName
         hasGroup = true
         emit(.membersChanged)
     }
 
+    /// Mock: the code a linked peer would show (fixed, so UI tests can type it).
+    public static let demoDeviceCode = "K7Q2-M9XD"
+    private var personName: String?
+
+    public func newDeviceCode() async throws -> String { Self.demoDeviceCode }
+
+    public func setPersonName(_ name: String) async throws {
+        personName = name
+        emit(.membersChanged)
+    }
+
     private var attempts = 5
-    public func join(endpoint: PeerEndpoint, password: String) async throws {
+    public func join(endpoint: PeerEndpoint, password: String, as joinAs: JoinAs) async throws {
         try await Task.sleep(for: .milliseconds(600))
         let expected = peer?.password ?? "harbor-maple-71"
         guard password == expected else {
             attempts -= 1
             if attempts <= 0 { throw CoreError.tooManyAttempts(retryAfterSeconds: 300) }
             throw CoreError.wrongPassword(attemptsLeft: attempts)
+        }
+        switch joinAs {
+        case .myDevice(let code):
+            let normalized = code.uppercased().filter { $0.isLetter || $0.isNumber }
+            guard normalized == Self.demoDeviceCode.filter({ $0 != "-" }) else { throw CoreError.wrongDeviceCode }
+        case .newPerson(let name):
+            personName = name
         }
         hasGroup = true
         removed = false
@@ -530,7 +556,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         if c.kind.isTextual { return .text(c.text) }
         if c.sourceMissing || c.nameOnly { return .unavailable }
         let url = filesDir.appendingPathComponent(c.text)
-        if !FileManager.default.fileExists(atPath: url.path) { try? Data("LocalPocket sample clip".utf8).write(to: url) }
+        if !FileManager.default.fileExists(atPath: url.path) { try? Data("FaveShare sample clip".utf8).write(to: url) }
         return .file(url)
     }
 

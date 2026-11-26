@@ -25,7 +25,15 @@ struct DevicesScreen: View {
                         CreateGroupCard()
                         JoinGroupCard()
                     } else {
-                        ForEach(dev.group.members) { m in MemberCard(member: m) }
+                        if dev.group.isTeam {
+                            ForEach(dev.group.people) { person in
+                                PersonHeader(person: person)
+                                ForEach(person.devices) { m in MemberCard(member: m) }
+                            }
+                        } else {
+                            ForEach(dev.group.members) { m in MemberCard(member: m) }
+                        }
+                        YourNameCard()
                         PasswordCard()
                         AddDeviceCard()
                     }
@@ -61,7 +69,7 @@ struct DevicesScreen: View {
         let dev = env.devices
         if dev.localNetworkDenied {
             NoteBanner(symbol: "network.slash", tint: LP.coral,
-                       text: Text("**Local Network access is off for LocalPocket.** Your devices can't find this Mac. Turn it on in System Settings › Privacy & Security › Local Network.")) {
+                       text: Text("**Local Network access is off for FaveShare.** Your devices can't find this Mac. Turn it on in System Settings › Privacy & Security › Local Network.")) {
                 Button("Open Settings") { DevicesScreen.openLocalNetworkSettings() }.buttonStyle(.ghostPill)
             }
         } else if dev.networkUnavailable {
@@ -70,7 +78,7 @@ struct DevicesScreen: View {
         }
         if let name = dev.versionMismatchDevice {
             NoteBanner(symbol: "arrow.down.app.fill", tint: LP.tang,
-                       text: Text("**Update LocalPocket on \(name).** Sync with it is paused until both run a compatible version. Nothing is lost.")) {
+                       text: Text("**Update FaveShare on \(name).** Sync with it is paused until both run a compatible version. Nothing is lost.")) {
                 Button("OK") { dev.versionMismatchDevice = nil }.buttonStyle(.ghostPill)
             }
         }
@@ -79,6 +87,78 @@ struct DevicesScreen: View {
                        text: Text("A device was removed. Change the password so it cannot rejoin.")) {
                 Button("Change it") { dev.showChangePassword = true }.buttonStyle(.primaryPill)
             }
+        }
+    }
+}
+
+/// "You" or a teammate's name above their devices (teams).
+private struct PersonHeader: View {
+    let person: PersonGroup
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: person.isMe ? "person.fill" : "person")
+                .font(.system(size: 12, weight: .semibold))
+                .accessibilityHidden(true)
+            Text(title).font(.system(size: 13, weight: .semibold))
+            Text(String(localized: "· \(person.devices.count) devices")).font(.system(size: 12)).foregroundStyle(LP.muted)
+        }
+        .foregroundStyle(person.isMe ? LP.primary : LP.ink)
+        .padding(.top, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+
+    private var title: String {
+        if person.isMe {
+            if let n = person.name { return String(localized: "You (\(n))") }
+            return String(localized: "You")
+        }
+        return person.name ?? String(localized: "Teammate")
+    }
+}
+
+/// The name teammates see for this person.
+private struct YourNameCard: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var name = ""
+    @State private var error: String?
+    @State private var editing = false
+
+    var body: some View {
+        let current = env.devices.group.myPersonName
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Your name in the team").font(.system(size: 15, weight: .semibold))
+                Text("Teammates see it next to your devices and on favorites you add to Team collections.")
+                    .font(.system(size: 13)).foregroundStyle(LP.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let error { Text(error).font(.system(size: 12, weight: .semibold)).foregroundStyle(LP.danger) }
+            }
+            Spacer(minLength: 8)
+            if editing || current == nil {
+                TextField("Your name", text: $name)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 160)
+                    .onSubmit(save)
+                    .accessibilityIdentifier("devices.personName")
+                Button("Save", action: save).buttonStyle(.ghostPill)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            } else if let current {
+                Text(current).font(.system(size: 14, weight: .semibold))
+                Button("Change…") { name = current; editing = true }.buttonStyle(.ghostPill)
+            }
+        }
+        .padding(14)
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+    }
+
+    private func save() {
+        let n = name
+        Task {
+            error = await env.devices.setPersonName(n)
+            if error == nil { editing = false; name = "" }
         }
     }
 }
@@ -164,9 +244,9 @@ private struct AddDeviceCard: View {
         let dev = env.devices
         Card(title: "Add a device", padding: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                step(1, "Install LocalPocket on your iPhone and connect it to this Wi-Fi.")
-                step(2, "Open it and tap **Find my Mac**.")
-                step(3, "Pick the Mac showing this code, then type the group password.")
+                step(1, "Install FaveShare on the device and connect it to this Wi-Fi.")
+                step(2, "Open it, pick the Mac showing this code and type the group password.")
+                step(3, "Your own device: choose **Another of my devices** and type the code from **Add my device** below. A teammate: they choose **I'm new to this team**.")
             }
             if let code = dev.shortCode {
                 HStack(spacing: 10) {
@@ -180,6 +260,7 @@ private struct AddDeviceCard: View {
                         .accessibilityLabel(Text("Code \(code)"))
                 }
             }
+            DeviceCodeRow()
             if !dev.manualAddresses.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Not showing up? On the other device, enter this Mac's address:")
@@ -230,6 +311,54 @@ private struct AddDeviceCard: View {
     }
 }
 
+/// "Add my device": a one-time code that makes the joining device one of this person's devices,
+/// so it also gets their "Only me" favorites.
+private struct DeviceCodeRow: View {
+    @Environment(AppEnvironment.self) private var env
+
+    var body: some View {
+        let dev = env.devices
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Text("Add my device").font(.system(size: 13, weight: .semibold))
+                if let code = dev.deviceCode, let until = dev.deviceCodeExpires {
+                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                        if until > ctx.date {
+                            HStack(spacing: 8) {
+                                Text(code)
+                                    .font(.system(size: 17, weight: .bold, design: .monospaced))
+                                    .tracking(2)
+                                    .padding(.horizontal, 10).padding(.vertical, 4)
+                                    .background(LP.mint.opacity(0.22), in: RoundedRectangle(cornerRadius: 8))
+                                    .textSelection(.enabled)
+                                    .accessibilityLabel(Text("Device code \(code)"))
+                                    .accessibilityIdentifier("devices.deviceCode")
+                                let left = Int(until.timeIntervalSince(ctx.date))
+                                Text("Valid for \(left / 60):\(String(format: "%02d", left % 60))")
+                                    .font(.system(size: 12).monospacedDigit()).foregroundStyle(LP.muted)
+                            }
+                        } else {
+                            Button("Show a new code") { Task { await dev.makeDeviceCode() } }.buttonStyle(.ghostPill)
+                        }
+                    }
+                } else {
+                    Button("Show code") { Task { await dev.makeDeviceCode() } }
+                        .buttonStyle(.ghostPill)
+                        .accessibilityIdentifier("devices.showDeviceCode")
+                }
+            }
+            Text("Only for your own devices: a device that joins with this code gets your Only me favorites too. Never give it to a teammate.")
+                .font(.system(size: 12)).foregroundStyle(LP.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Who the joining device belongs to (teams).
+enum JoinChoice: Hashable {
+    case myDevice, newPerson
+}
+
 /// Join the group another device already has: pick it from the Bonjour list (or type its
 /// address), then type the group password.
 struct JoinGroupCard: View {
@@ -239,20 +368,23 @@ struct JoinGroupCard: View {
     @State private var password = ""
     @State private var error: String?
     @State private var busy = false
+    @State private var choice: JoinChoice = .myDevice
+    @State private var code = ""
+    @State private var name = ""
 
     var body: some View {
         let dev = env.devices
         Card(padding: 16) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Or join a group you already have").font(LP.display(17, .bold))
-                Text("Open LocalPocket on a device in your group, pick it here and type the group password.")
+                Text("Open FaveShare on a device in your group, pick it here and type the group password.")
                     .font(.system(size: 13)).foregroundStyle(LP.muted)
             }
             if dev.nearby.isEmpty {
                 HStack(spacing: 8) {
                     if dev.sync != nil, !dev.localNetworkDenied { ProgressView().controlSize(.small) }
                     Text(dev.localNetworkDenied ? "Local Network access is off, so nearby devices can't be found. Enter the address instead."
-                                                : "Looking for LocalPocket on this network…")
+                                                : "Looking for FaveShare on this network…")
                         .font(.system(size: 12)).foregroundStyle(LP.muted)
                 }
             } else {
@@ -288,6 +420,27 @@ struct JoinGroupCard: View {
             SecureField("Group password", text: $password)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit(join)
+            Picker("Whose device is this Mac?", selection: $choice) {
+                Text("Another of my devices").tag(JoinChoice.myDevice)
+                Text("I'm new to this team").tag(JoinChoice.newPerson)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("join.choice")
+            switch choice {
+            case .myDevice:
+                TextField("Code from Devices › Add my device, like K7Q2-M9XD", text: $code)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 13, design: .monospaced))
+                    .accessibilityIdentifier("join.deviceCode")
+                Text("Gets all your favorites, including Only me ones.")
+                    .font(.system(size: 12)).foregroundStyle(LP.muted)
+            case .newPerson:
+                TextField("Your name, as teammates will see it", text: $name)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("join.personName")
+                Text("Gets only what teammates share in Team collections. Your own favorites stay Only me.")
+                    .font(.system(size: 12)).foregroundStyle(LP.muted)
+            }
             if let error { Text(error).font(.system(size: 13, weight: .semibold)).foregroundStyle(LP.danger) }
             HStack {
                 Spacer()
@@ -302,16 +455,18 @@ struct JoinGroupCard: View {
     private func join() {
         let pw = password, target = picked, typed = address
         guard !busy, target != nil || !typed.isEmpty else { return }
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let joinAs: JoinAs = choice == .myDevice ? .myDevice(code: code) : .newPerson(name: n.isEmpty ? nil : n)
         busy = true
         error = nil
         Task {
             if let target {
-                error = await env.devices.join(target, password: pw)
+                error = await env.devices.join(target, password: pw, as: joinAs)
             } else {
-                error = await env.devices.join(address: typed, password: pw)
+                error = await env.devices.join(address: typed, password: pw, as: joinAs)
             }
             busy = false
-            if error == nil { password = "" }
+            if error == nil { password = ""; code = "" }
         }
     }
 }
@@ -335,6 +490,7 @@ private struct RemovedCard: View {
 /// Create the sync group with a password (≥ 10 characters, strength meter).
 struct CreateGroupCard: View {
     @Environment(AppEnvironment.self) private var env
+    @State private var name = ""
     @State private var password = ""
     @State private var error: String?
     @State private var busy = false
@@ -349,10 +505,13 @@ struct CreateGroupCard: View {
                         .font(.system(size: 13)).foregroundStyle(LP.muted)
                 }
             }
+            TextField("Your name (optional, for a team)", text: $name)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("create.personName")
             PasswordEntry(password: $password, onSubmit: create)
             if let error { Text(error).font(.system(size: 13, weight: .semibold)).foregroundStyle(LP.danger) }
             HStack {
-                Text("All your favorites are shared with every device in the group.")
+                Text("Your favorites go to all your devices. Teammates only see collections you share with the team.")
                     .font(.system(size: 12)).foregroundStyle(LP.muted)
                 Spacer()
                 if env.devices.startingNewGroup {
@@ -367,9 +526,9 @@ struct CreateGroupCard: View {
 
     private func create() {
         busy = true
-        let pw = password
+        let pw = password, n = name
         Task {
-            error = await env.devices.createGroup(password: pw)
+            error = await env.devices.createGroup(password: pw, personName: n)
             busy = false
             if error == nil { password = "" }
         }

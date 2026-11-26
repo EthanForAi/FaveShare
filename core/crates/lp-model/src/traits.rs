@@ -3,7 +3,8 @@
 use crate::clock::Hlc;
 use crate::error::{CoreError, Result};
 use crate::ids::{AssetHash, DeviceId, RecordId};
-use crate::records::{ConflictCopy, MemberEntry, RecordKind, SyncRecord};
+use crate::people::People;
+use crate::records::{ConflictCopy, FavoriteRecord, MemberEntry, RecordKind, SyncRecord};
 use crate::vv::VersionVector;
 use std::future::Future;
 
@@ -91,6 +92,12 @@ pub trait SyncStore: Send + Sync + 'static {
     fn was_collected(&self, id: &RecordId) -> Result<bool>;
     /// Every record id with its version vector. Used for full reconciliation.
     fn record_index(&self) -> Result<Vec<(RecordKind, RecordId, VersionVector)>>;
+    /// Favorites that reference this file (as file, thumbnail or conflict side), so the sync
+    /// engine serves a file only to a peer allowed to see one of them. `None`: unknown (the
+    /// file is served as before teams).
+    fn favorites_with_asset(&self, _hash: &AssetHash) -> Result<Option<Vec<FavoriteRecord>>> {
+        Ok(None)
+    }
     fn peer_cursor(&self, peer: &DeviceId) -> Result<PeerCursor>;
     fn set_peer_cursor(&self, peer: &DeviceId, cursor: &PeerCursor) -> Result<()>;
     /// Advance the local clock past a timestamp seen from a peer.
@@ -157,6 +164,11 @@ pub trait GroupAuthority: Send + Sync + 'static {
     ) -> Vec<MemberEntry>;
     /// Whether `device` is a current (not removed) member according to `log`.
     fn is_member(&self, log: &[MemberEntry], device: &DeviceId) -> bool;
+    /// Device → person view of `log`, for visibility decisions. The default is the
+    /// single-person view (everything visible to every member).
+    fn people(&self, _log: &[MemberEntry]) -> People {
+        People::single()
+    }
     /// Opaque group configuration (password verifier, salt, epoch, group secret) to give to an
     /// authenticated member over the encrypted session. `None` if this device has no group.
     fn group_config(&self) -> Option<Vec<u8>>;

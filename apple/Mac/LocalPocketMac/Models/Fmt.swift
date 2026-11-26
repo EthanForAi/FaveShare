@@ -56,7 +56,7 @@ enum Fmt {
         case .differentVersion: return String(localized: "Has a different version")
         case .notPaired: return String(localized: "Not paired")
         case .paused: return String(localized: "Sync paused")
-        case .updateRequired: return String(localized: "Needs a LocalPocket update")
+        case .updateRequired: return String(localized: "Needs a FaveShare update")
         case .other: return d.status
         }
     }
@@ -71,7 +71,7 @@ enum Fmt {
         case .waitingForNetwork?: return String(localized: "Off Wi-Fi · catches up when it is back")
         case .paused?: return String(localized: "Sync paused")
         case .offline?: return String(localized: "Not nearby · catches up when it is back")
-        case .updateRequired?: return String(localized: "Needs a LocalPocket update")
+        case .updateRequired?: return String(localized: "Needs a FaveShare update")
         case .receiving?: return String(localized: "Receiving…")
         case .connected?: return String(localized: "Nearby")
         case .thisDevice?, nil: return m.status

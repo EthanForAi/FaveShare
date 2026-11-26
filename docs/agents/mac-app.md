@@ -1,4 +1,4 @@
-# mac-app — LocalPocket for macOS (SwiftUI + AppKit)
+# mac-app — FaveShare for macOS (SwiftUI + AppKit)
 
 Owner paths: `apple/Mac/**`, this file. Built against `LocalPocketCore` with `MockCore`; no shared package was edited.
 
@@ -8,7 +8,7 @@ Plan tasks MAC-01…MAC-10, plus the Mac UI parts of UI-02 (group/devices), UI-0
 
 **Project** (`apple/Mac/project.yml`, xcodegen → `LocalPocketMac.xcodeproj`)
 - Targets: `LocalPocketMac` (Direct: no sandbox, hardened runtime, `FULL_FILE_ACCESS`), `LocalPocketMacAppStore` (sandbox: network client+server, user-selected read-write, bookmarks app-scope, app group in Release), `LocalPocketMacTests`. Both apps use bundle id `com.localpocket.mac`, macOS 14, ad-hoc "Sign to Run Locally".
-- Schemes `LocalPocketMac-Direct` and `LocalPocketMac-AppStore`, each with standard Debug/Release, so `-configuration Debug` always builds the right flavour. Product names differ (`LocalPocketMac.app`, `LocalPocketMacAppStore.app`) so both fit in one derived-data folder; both show as "LocalPocket".
+- Schemes `LocalPocketMac-Direct` and `LocalPocketMac-AppStore`, each with standard Debug/Release, so `-configuration Debug` always builds the right flavour. Product names differ (`LocalPocketMac.app`, `LocalPocketMacAppStore.app`) so both fit in one derived-data folder; both show as "FaveShare".
 - `Info.plist`: `LSUIElement` NO, `NSLocalNetworkUsageDescription`, `NSBonjourServices = _localpocket._tcp`, en/zh-Hans/zh-Hant. Asset catalog with violet AccentColor and a generated app icon.
 
 **App structure** (`LocalPocketMac/`)

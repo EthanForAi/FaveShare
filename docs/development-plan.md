@@ -1,4 +1,4 @@
-# LocalPocket — Development Plan (macOS + iPhone)
+# FaveShare — Development Plan (macOS + iPhone)
 
 Version 0.1 · 25 November 2026 · Implements [architecture.md](architecture.md) for PRD v1.2
 

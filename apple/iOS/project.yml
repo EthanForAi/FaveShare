@@ -1,4 +1,4 @@
-# xcodegen spec for the LocalPocket iPhone app. Generate with: xcodegen generate
+# xcodegen spec for the FaveShare iPhone app. Generate with: xcodegen generate
 # Do not hand-edit LocalPocketiOS.xcodeproj.
 name: LocalPocketiOS
 options:
@@ -15,7 +15,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
     # Simulator builds need no team: ad-hoc "Sign to Run Locally" keeps the App Group entitlement.
@@ -67,16 +67,22 @@ targets:
     info:
       path: LocalPocketiOS/Info.plist
       properties:
-        CFBundleDisplayName: LocalPocket
-        CFBundleLocalizations: [en, zh-Hans, zh-Hant]
+        CFBundleDisplayName: FaveShare
+        CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, ko, de, es, fr, it, nl, pl, pt-BR, ru, uk, tr, ar, hi, id, ms, th, vi]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen:
           UIColorName: LaunchBackground
         UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        # Sync uses only standard algorithms (SPAKE2, Noise XX, ChaCha20-Poly1305). With the app not
+        # offered in France, App Store Connect's encryption questions say no documents are needed and
+        # to declare NO here. Offering it in France needs the French declaration and YES plus the
+        # compliance code. See docs/launch-and-distribution.md §6.
         ITSAppUsesNonExemptEncryption: false
-        NSLocalNetworkUsageDescription: "LocalPocket finds your Mac on this Wi-Fi and syncs your favorites directly with it. Nothing goes to the internet."
+        NSLocalNetworkUsageDescription: "FaveShare finds your Mac on this Wi-Fi and syncs your favorites directly with it. Nothing goes to the internet."
         NSBonjourServices: [_localpocket._tcp]
-        NSPhotoLibraryUsageDescription: "Choose photos and videos to save to LocalPocket in original quality."
+        NSPhotoLibraryUsageDescription: "Choose photos and videos to save to FaveShare in original quality."
         NSPhotoLibraryAddUsageDescription: "Save images from your favorites to Photos."
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.localpocket.ios.refresh]
@@ -84,9 +90,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.localpocket.ios
+        TARGETED_DEVICE_FAMILY: "1"   # iPhone only (first release); the target default is "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        INFOPLIST_KEY_CFBundleDisplayName: LocalPocket
+        INFOPLIST_KEY_CFBundleDisplayName: FaveShare
       configs:
         Debug:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG LP_DEMO
@@ -112,8 +119,10 @@ targets:
     info:
       path: ShareExtension/Info.plist
       properties:
-        CFBundleDisplayName: LocalPocket
-        CFBundleLocalizations: [en, zh-Hans, zh-Hant]
+        CFBundleDisplayName: FaveShare
+        CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, ko, de, es, fr, it, nl, pl, pt-BR, ru, uk, tr, ar, hi, id, ms, th, vi]
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
@@ -128,6 +137,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.localpocket.ios.share
+        TARGETED_DEVICE_FAMILY: "1"   # iPhone only (first release); the target default is "1,2"
         APPLICATION_EXTENSION_API_ONLY: YES
 
   LocalPocketiOSTests:

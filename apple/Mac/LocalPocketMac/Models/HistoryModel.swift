@@ -97,7 +97,7 @@ final class HistoryModel {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.message = String(localized: "Choose “\(clip.text)” to save it. The App Store version of LocalPocket can only read files you pick or drag in.")
+        panel.message = String(localized: "Choose “\(clip.text)” to save it. The App Store version of FaveShare can only read files you pick or drag in.")
         panel.prompt = String(localized: "Save to Favorites")
         guard panel.runModal() == .OK else { return }
         await importFiles?(panel.urls)
@@ -155,7 +155,7 @@ final class HistoryModel {
         }
     }
 
-    /// Reveals the clip's file in Finder: the original for references, or LocalPocket's
+    /// Reveals the clip's file in Finder: the original for references, or FaveShare's
     /// temporary copy for cached images.
     func showInFinder(_ clip: HistoryClip) async {
         if clip.nameOnly {

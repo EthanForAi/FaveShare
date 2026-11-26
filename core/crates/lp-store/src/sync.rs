@@ -63,6 +63,7 @@ impl Store {
             let conn = lock(&self.db);
             conn.execute("DELETE FROM member_log", []).db()?;
         }
+        self.forget_people();
         self.emit(CoreEvent::MembersChanged);
         Ok(())
     }
@@ -167,6 +168,11 @@ impl Store {
             );
             copy.notes.value = other.notes.value.clone();
             let first = copy.title.dot;
+            // The kept copy is shared exactly like the original.
+            copy.visibility = rec
+                .visibility
+                .as_ref()
+                .map(|v| Field::new(v.value, first, hlc2));
             for t in other.tags.tags() {
                 copy.tags.add(&t, first);
             }
@@ -358,6 +364,30 @@ impl SyncStore for Store {
             .optional()
             .db()
             .map(|o| o.is_some())
+        })
+    }
+
+    fn favorites_with_asset(
+        &self,
+        hash: &lp_model::AssetHash,
+    ) -> Result<Option<Vec<FavoriteRecord>>> {
+        self.read(|c| {
+            let mut st = c
+                .prepare(
+                    "SELECT rec FROM favorite WHERE asset_hash = ?1 OR thumb_hash = ?1
+                     UNION ALL
+                     SELECT f.rec FROM favorite f JOIN conflict_ref r ON r.favorite_id = f.id
+                     WHERE r.hash = ?1",
+                )
+                .db()?;
+            let rows = st
+                .query_map([&hash.0[..]], |r| r.get::<_, Vec<u8>>(0))
+                .db()?;
+            let mut out = Vec::new();
+            for r in rows {
+                out.push(from_cbor(&r.db()?)?);
+            }
+            Ok(Some(out))
         })
     }
 

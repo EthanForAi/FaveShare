@@ -93,10 +93,11 @@ final class DevicesModel {
     }
 
     /// Creates the group. Returns an error message for the form, or nil on success.
-    func createGroup(password: String) async -> String? {
+    func createGroup(password: String, personName: String? = nil) async -> String? {
         guard PasswordStrength.evaluate(password) != .tooShort else { return PasswordStrength.tooShort.label }
+        let name = personName?.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            try await core.createGroup(password: password)
+            try await core.createGroup(password: password, personName: (name?.isEmpty ?? true) ? nil : name)
             startingNewGroup = false
             revealedPassword = nil
             toasts.show(String(localized: "Sync group created. Add your iPhone next."), style: .success)
@@ -145,22 +146,53 @@ final class DevicesModel {
     /// First manual address (kept for callers that show one).
     var manualAddress: String? { manualAddresses.last ?? manualAddresses.first }
 
-    /// The user turned off Local Network access for LocalPocket.
+    /// The user turned off Local Network access for FaveShare.
     var localNetworkDenied: Bool { sync?.browserState == .permissionDenied }
 
     /// Sync may not use the current network (no Wi-Fi or Ethernet).
     var networkUnavailable: Bool { sync.map { $0.isStarted && !$0.networkAllowed } ?? false }
 
-    /// LocalPocket devices nearby (Bonjour), for joining an existing group.
+    /// FaveShare devices nearby (Bonjour), for joining an existing group.
     var nearby: [PeerEndpoint] {
         (sync?.discovered ?? []).sorted { ($0.name, $0.host) < ($1.name, $1.host) }
     }
 
-    /// Joins the group of another device. Returns an error message for the form, or nil on success.
-    func join(_ endpoint: PeerEndpoint, password: String) async -> String? {
-        guard !password.isEmpty else { return String(localized: "Type the group password.") }
+    // MARK: Teams
+
+    /// The "Add my device" code this Mac shows, and until when it is valid.
+    var deviceCode: String?
+    var deviceCodeExpires: Date?
+
+    /// Shows a new one-time code for adding another of this person's devices.
+    func makeDeviceCode() async {
         do {
-            try await core.join(endpoint: endpoint, password: password)
+            deviceCode = try await core.newDeviceCode()
+            deviceCodeExpires = Date().addingTimeInterval(10 * 60)
+        } catch { toasts.show(error: error) }
+    }
+
+    /// Sets the name teammates see. Returns an error message, or nil on success.
+    func setPersonName(_ name: String) async -> String? {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty else { return String(localized: "Type your name.") }
+        do {
+            try await core.setPersonName(n)
+            toasts.show(String(localized: "Teammates now see you as \(n)"), style: .success)
+            await refresh()
+            return nil
+        } catch {
+            return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
+        }
+    }
+
+    /// Joins the group of another device. Returns an error message for the form, or nil on success.
+    func join(_ endpoint: PeerEndpoint, password: String, as joinAs: JoinAs) async -> String? {
+        guard !password.isEmpty else { return String(localized: "Type the group password.") }
+        if case .myDevice(let code) = joinAs, code.trimmingCharacters(in: .whitespaces).isEmpty {
+            return String(localized: "Type the code your other device shows under Devices › Add my device.")
+        }
+        do {
+            try await core.join(endpoint: endpoint, password: password, as: joinAs)
             startingNewGroup = false
             toasts.show(String(localized: "Joined. Your favorites are on their way."), style: .success)
             await refresh()
@@ -171,10 +203,10 @@ final class DevicesModel {
     }
 
     /// Joins through a typed address ("192.168.1.20:52011").
-    func join(address: String, password: String) async -> String? {
+    func join(address: String, password: String, as joinAs: JoinAs) async -> String? {
         guard let a = LocalAddress.parse(address) else { return String(localized: "Type the address as shown on the other device, like 192.168.1.20:52011.") }
         let endpoint = PeerEndpoint(host: a.host, port: a.port, name: a.host, kind: .other, shortCode: nil, groupTag: nil)
-        return await join(endpoint, password: password)
+        return await join(endpoint, password: password, as: joinAs)
     }
 
     /// Remembers a member's address when Bonjour can't find it (kept across restarts).

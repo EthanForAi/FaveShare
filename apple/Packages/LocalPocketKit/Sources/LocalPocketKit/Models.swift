@@ -151,6 +151,10 @@ public struct FavoriteDetail: Hashable, Sendable, Identifiable {
     public var originDeviceName: String
     public var deliveries: [DeviceDelivery]
     public var conflict: ConflictInfo?
+    /// Shared with the whole team (teams). `false`: only this person's devices have it.
+    public var team: Bool = false
+    /// Name of the teammate who added it, when it was someone else.
+    public var addedBy: String?
 
     public init(summary: FavoriteSummary, body: String?, notes: String, tags: [String], filename: String?, mime: String?, info: String?,
                 fileURL: URL?, keepOffline: Bool, createdAt: Date, originDeviceName: String, deliveries: [DeviceDelivery], conflict: ConflictInfo?) {
@@ -167,8 +171,10 @@ public struct CollectionInfo: Identifiable, Hashable, Sendable {
     /// Index into `LPPalette.collectionColors`.
     public var colorIndex: Int
     public var count: Int
-    public init(id: String, name: String, parentId: String?, colorIndex: Int, count: Int) {
-        self.id = id; self.name = name; self.parentId = parentId; self.colorIndex = colorIndex; self.count = count
+    /// Shared with the whole team: every teammate's devices have it and its favorites.
+    public var team: Bool
+    public init(id: String, name: String, parentId: String?, colorIndex: Int, count: Int, team: Bool = false) {
+        self.id = id; self.name = name; self.parentId = parentId; self.colorIndex = colorIndex; self.count = count; self.team = team
     }
 }
 
@@ -293,10 +299,15 @@ public struct DeviceInfo: Identifiable, Hashable, Sendable {
     public var statusCode: MemberStatusCode?
     /// Changes of this device still waiting for that member.
     public var pendingChanges: Int
+    /// The person this device belongs to (teams); equal ids are the same person.
+    public var personId: String?
+    /// That person's name, if they set one.
+    public var personName: String?
     public init(id: String, name: String, kind: DeviceKind, isThisDevice: Bool, online: Bool, status: String, favoriteCount: Int?,
-                statusCode: MemberStatusCode? = nil, pendingChanges: Int = 0) {
+                statusCode: MemberStatusCode? = nil, pendingChanges: Int = 0, personId: String? = nil, personName: String? = nil) {
         self.id = id; self.name = name; self.kind = kind; self.isThisDevice = isThisDevice; self.online = online
         self.status = status; self.favoriteCount = favoriteCount; self.statusCode = statusCode; self.pendingChanges = pendingChanges
+        self.personId = personId; self.personName = personName
     }
 }
 
@@ -309,13 +320,59 @@ public struct GroupState: Hashable, Sendable {
     public var removedFromGroup: Bool
     /// Short code this device shows during setup, so the user can pick it on the new device.
     public var shortCode: String?
-    public init(hasGroup: Bool, members: [DeviceInfo], passwordChangeRecommended: Bool, removedFromGroup: Bool, shortCode: String? = nil) {
+    /// This device's person (teams).
+    public var myPersonId: String?
+    /// This person's name as teammates see it.
+    public var myPersonName: String?
+    /// More than one person in the group: favorites stay "Only me" unless in a Team collection.
+    public var isTeam: Bool
+    public init(hasGroup: Bool, members: [DeviceInfo], passwordChangeRecommended: Bool, removedFromGroup: Bool, shortCode: String? = nil,
+                myPersonId: String? = nil, myPersonName: String? = nil, isTeam: Bool = false) {
         self.hasGroup = hasGroup; self.members = members
         self.passwordChangeRecommended = passwordChangeRecommended; self.removedFromGroup = removedFromGroup; self.shortCode = shortCode
+        self.myPersonId = myPersonId; self.myPersonName = myPersonName; self.isTeam = isTeam
+    }
+
+    /// Members grouped by person, this person first (teams). Devices without a person id form
+    /// one group with this device.
+    public var people: [PersonGroup] {
+        var order: [String] = []
+        var byPerson: [String: [DeviceInfo]] = [:]
+        let mine = myPersonId ?? ""
+        for m in members {
+            let p = m.personId ?? mine
+            if byPerson[p] == nil { order.append(p) }
+            byPerson[p, default: []].append(m)
+        }
+        order.sort { a, b in a == mine ? true : (b == mine ? false : a < b) }
+        return order.map { p in
+            let devices = byPerson[p] ?? []
+            return PersonGroup(id: p, name: devices.compactMap(\.personName).first ?? (p == mine ? myPersonName : nil),
+                               isMe: p == mine, devices: devices)
+        }
     }
 }
 
-/// A LocalPocket instance found on the local network (from Bonjour) or typed by the user.
+/// One person and their devices (teams).
+public struct PersonGroup: Identifiable, Hashable, Sendable {
+    public var id: String
+    public var name: String?
+    public var isMe: Bool
+    public var devices: [DeviceInfo]
+    public init(id: String, name: String?, isMe: Bool, devices: [DeviceInfo]) {
+        self.id = id; self.name = name; self.isMe = isMe; self.devices = devices
+    }
+}
+
+/// What a joining device becomes (teams).
+public enum JoinAs: Hashable, Sendable {
+    /// A new person in the team, with the name teammates will see.
+    case newPerson(name: String?)
+    /// Another of my devices: the code my other device shows under Devices › Add my device.
+    case myDevice(code: String)
+}
+
+/// A FaveShare instance found on the local network (from Bonjour) or typed by the user.
 public struct PeerEndpoint: Identifiable, Hashable, Sendable {
     public var id: String { "\(host):\(port)" }
     public var host: String
@@ -430,6 +487,8 @@ public enum CoreError: Error, Equatable, Sendable, LocalizedError {
     case notFound
     case corrupt
     case wrongPassword(attemptsLeft: Int?)
+    /// "Another of my devices" with a code the chosen device didn't show (or it expired).
+    case wrongDeviceCode
     case tooManyAttempts(retryAfterSeconds: Int)
     case versionMismatch
     case notMember
@@ -449,8 +508,10 @@ public enum CoreError: Error, Equatable, Sendable, LocalizedError {
         case .wrongPassword(let left):
             if let left { return CoreText.f("That password didn't work. %lld tries left before a short wait.", Int64(left)) }
             return CoreText.l("That password didn't work.")
+        case .wrongDeviceCode:
+            return CoreText.l("That code didn't match. On your other device, open Devices, tap Add my device and type the code it shows.")
         case .tooManyAttempts(let s): return CoreText.f("Too many tries. Wait %lld minutes, then try again.", Int64(max(1, s / 60)))
-        case .versionMismatch: return CoreText.l("Update LocalPocket on all your devices to keep syncing.")
+        case .versionMismatch: return CoreText.l("Update FaveShare on all your devices to keep syncing.")
         case .notMember: return CoreText.l("This device isn't in your sync group.")
         case .noGroup: return CoreText.l("Set up your sync group first.")
         case .networkNotAllowed: return CoreText.l("Sync waits for Wi-Fi. Nothing uses mobile data.")

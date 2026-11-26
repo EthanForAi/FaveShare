@@ -12,9 +12,12 @@ struct SidebarView: View {
             Section("Favorites") {
                 row(.all, title: String(localized: "All"), count: lib.allCount) { Image(systemName: "star.fill").foregroundStyle(LP.sun) }
                 ForEach(lib.collections) { c in
-                    row(.collection(c.id), title: c.name, count: lib.count(of: c)) { CollectionDot(color: LP.collectionColor(c.colorIndex)) }
+                    row(.collection(c.id), title: c.name, count: lib.count(of: c), team: c.team) { CollectionDot(color: LP.collectionColor(c.colorIndex)) }
                         .contextMenu {
                             Button("Rename…") { lib.beginRename(c) }
+                            if env.status.group.hasGroup {
+                                Button(c.team ? "Make Only me…" : "Share with team") { Task { await lib.toggleTeam(c) } }
+                            }
                             Button("Delete…", role: .destructive) { lib.requestDeleteCollection(c) }
                         }
                 }
@@ -35,7 +38,7 @@ struct SidebarView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 10) {
                 PocketMark(size: 30)
-                Text("LocalPocket").font(LP.display(17)).tracking(-0.3)
+                Text("FaveShare").font(LP.display(17)).tracking(-0.3)
                 Spacer()
             }
             .padding(.horizontal, 16)
@@ -54,10 +57,18 @@ struct SidebarView: View {
         }
     }
 
-    private func row<Icon: View>(_ item: SidebarItem, title: String, count: Int?, @ViewBuilder icon: () -> Icon) -> some View {
+    private func row<Icon: View>(_ item: SidebarItem, title: String, count: Int?, team: Bool = false,
+                                 @ViewBuilder icon: () -> Icon) -> some View {
         HStack(spacing: 9) {
             icon().frame(width: 18)
             Text(title).lineLimit(1)
+            if team {
+                Image(systemName: "person.2.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(LP.mint)
+                    .help(Text("Shared with your team"))
+                    .accessibilityLabel(Text("Shared with your team"))
+            }
             Spacer(minLength: 4)
             if let count {
                 Text("\(count)")

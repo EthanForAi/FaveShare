@@ -1,6 +1,6 @@
 [package]
 name = "lp-model"
-description = "Shared data model and interfaces for the LocalPocket core. Owned by the integration lead; other crates depend on it."
+description = "Shared data model and interfaces for the FaveShare core. Owned by the integration lead; other crates depend on it."
 edition.workspace = true
 version.workspace = true
 license.workspace = true

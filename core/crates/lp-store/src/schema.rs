@@ -99,6 +99,14 @@ ALTER TABLE favorite ADD COLUMN thumb_size INTEGER;
 -- local only: favorites whose tombstone was removed for good; never resurrect them.
 CREATE TABLE collected(id BLOB PRIMARY KEY) WITHOUT ROWID;
 "#,
+    // 3: teams. `hidden`: withdrawn copy of a record private to another person (also stored
+    // as purged/deleted so no list shows it, but never collected). `team`: shared with the team.
+    r#"
+ALTER TABLE favorite ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE favorite ADD COLUMN team INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE collection ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE collection ADD COLUMN team INTEGER NOT NULL DEFAULT 0;
+"#,
 ];
 
 /// `history.sqlite`. Never synced, never opened by sync code.
@@ -156,7 +164,7 @@ pub(crate) fn migrate(conn: &mut Connection, migrations: &[&str]) -> Result<()> 
     Ok(())
 }
 
-/// Open a connection with the pragmas every LocalPocket database uses.
+/// Open a connection with the pragmas every FaveShare database uses.
 pub(crate) fn open_conn(path: &std::path::Path) -> Result<Connection> {
     let conn = Connection::open(path).db()?;
     conn.busy_timeout(std::time::Duration::from_secs(10)).db()?;

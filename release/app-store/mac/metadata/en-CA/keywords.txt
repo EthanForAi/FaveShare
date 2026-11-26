@@ -1,0 +1,1 @@
+share,favorites,snippets,quick replies,templates,clipboard,paste,sync,files,photos,forms,library

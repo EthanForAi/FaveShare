@@ -505,6 +505,25 @@ final class LibraryModel {
         } catch { toasts.show(error: error) }
     }
 
+    /// Making a Team collection "Only me" withdraws it from teammates: confirm first.
+    var collectionToUnshare: CollectionInfo?
+
+    /// Share with the whole team, or ask before making it "Only me" again.
+    func toggleTeam(_ c: CollectionInfo) async {
+        if c.team { collectionToUnshare = c; return }
+        await setTeam(c, team: true)
+    }
+
+    func setTeam(_ c: CollectionInfo, team: Bool) async {
+        collectionToUnshare = nil
+        do {
+            try await core.setCollectionTeam(id: c.id, team: team)
+            toasts.show(team ? String(localized: "“\(c.name)” is shared with your team") : String(localized: "“\(c.name)” is Only me now"),
+                        style: .success)
+            await refreshCounts()
+        } catch { toasts.show(error: error) }
+    }
+
     /// Deleting asks what happens to the contents: move to Unsorted, or delete them too.
     func requestDeleteCollection(_ c: CollectionInfo) { collectionToDelete = c }
 

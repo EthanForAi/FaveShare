@@ -142,7 +142,7 @@ enum TemporaryImages {
 
     // MARK: Source app
 
-    /// Bundle ids Finder or LocalPocket might be "blamed" for when the real source is another app.
+    /// Bundle ids Finder or FaveShare might be "blamed" for when the real source is another app.
     static func shouldAttributeToOwner(frontmostBundleId: String?) -> Bool {
         guard let id = frontmostBundleId else { return true }
         return id == "com.apple.finder" || id == Bundle.main.bundleIdentifier

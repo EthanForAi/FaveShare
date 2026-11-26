@@ -54,7 +54,9 @@ impl Node {
         let i = &self.inner;
         let cfg = i.group.config()?;
         let log = i.store.membership_log()?;
-        let all = membership::members(&log);
+        let derived = membership::derive(&log);
+        let people = derived.people().seen_from(i.device);
+        let all = derived.members.clone();
         let removed = lock(&i.state).removed;
         let current_seq = i.store.current_seq()?;
         let mut members = Vec::new();
@@ -91,6 +93,8 @@ impl Node {
                 status,
                 last_seen,
                 pending_changes: pending,
+                person: m.person,
+                person_name: people.name_of(&m.person).map(str::to_string),
             });
         }
         members.sort_by_key(|m| (!m.is_self, m.removed, m.name.clone()));
@@ -111,6 +115,11 @@ impl Node {
             password_known: i.group.stored_password()?.is_some(),
             join_failures: i.join_failures.load(std::sync::atomic::Ordering::SeqCst),
             short_code: i.short_code.clone(),
+            my_person: people.person_of(&i.device),
+            my_person_name: people
+                .name_of(&people.person_of(&i.device))
+                .map(str::to_string),
+            is_team: people.count() > 1,
         })
     }
 

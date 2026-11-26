@@ -65,12 +65,18 @@ final class MainFlowUITests: XCTestCase {
 
     /// Onboarding: find the (simulated) Mac, wrong password shows attempts left, right one joins.
     func testOnboardingJoin() {
-        let app = launch(["-LPOnboarding", "YES"])
+        // The assertions read English text ("tries left"), so run in English whatever the device uses.
+        let app = launch(["-LPOnboarding", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
         app.buttons["onboarding.findMac"].tap()
         app.buttons["onboarding.continue"].tap()
         let found = app.buttons["onboarding.found"].firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 8))
         found.tap()
+        // "Another of my devices" is the default: type the code the Mac shows (MockCore's demo code).
+        let code = app.textFields["onboarding.deviceCode"]
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        code.tap()
+        code.typeText("K7Q2-M9XD")
         let field = app.textFields["password.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.tap()

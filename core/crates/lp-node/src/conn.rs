@@ -123,6 +123,7 @@ impl Inner {
         let name = self.store.device_name();
         let store = self.store.clone();
         let persist = move |e: &MemberEntry| store.append_members(std::slice::from_ref(e));
+        let device_code = |c: &str| self.check_device_code(c);
         let ctx = AdmitContext {
             config: &cfg,
             log: &log,
@@ -132,6 +133,7 @@ impl Inner {
             name: &name,
             now: self.store.now_hlc(),
             persist: Some(&persist),
+            device_code: Some(&device_code),
         };
         match tokio::time::timeout(self.tuning.join_timeout, admit(&mut tx, &mut rx, &ctx)).await {
             Ok(Ok(_)) => {}

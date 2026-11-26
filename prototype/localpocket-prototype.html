@@ -1,4 +1,4 @@
-<title>LocalPocket Web Prototype</title>
+<title>FaveShare Web Prototype</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Figtree:wght@400;500;600;700&display=swap">
 <style>
@@ -319,7 +319,7 @@ h1, h2, h3, p { margin: 0; }
   <header class="top">
     <div class="mark"><svg class="ic lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v7a7 7 0 0 1-14 0z"/><path d="M9 10l3 3 3-3"/></svg></div>
     <div class="brand">
-      <h1>LocalPocket</h1>
+      <h1>FaveShare</h1>
       <p>Clickable prototype. Your Mac and iPhone, synced over your own Wi-Fi.</p>
     </div>
     <div class="grow"></div>
@@ -335,10 +335,10 @@ h1, h2, h3, p { margin: 0; }
   </div>
 
   <main class="stage" id="stage" data-show="mac">
-    <section class="mac" id="mac" aria-label="LocalPocket on Mac">
+    <section class="mac" id="mac" aria-label="FaveShare on Mac">
       <div class="m-bar">
         <div class="lights" aria-hidden="true"><span style="background:var(--coral)"></span><span style="background:var(--sun)"></span><span style="background:var(--mint)"></span></div>
-        <b class="hide-s">LocalPocket</b>
+        <b class="hide-s">FaveShare</b>
         <div class="grow"></div>
         <span id="m-pill"></span>
         <button class="btn pri" data-act="m-quick">Quick panel <span class="kbd hide-s">⌘⇧V</span></button>
@@ -354,7 +354,7 @@ h1, h2, h3, p { margin: 0; }
 
     <div class="wire" id="wire"></div>
 
-    <section class="phone" id="phone" aria-label="LocalPocket on iPhone">
+    <section class="phone" id="phone" aria-label="FaveShare on iPhone">
       <div class="ph-screen">
         <div class="island" aria-hidden="true"></div>
         <div id="ph-pages"></div>
@@ -778,9 +778,9 @@ function phHTML(r) {
   const logo = '<div class="mark bigmark"><svg class="ic lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v7a7 7 0 0 1-14 0z"/><path d="M9 10l3 3 3-3"/></svg></div>';
   if (p.step === 'welcome') return `<div class="join">${logo}<h2>Your favorites on your Mac and iPhone</h2><p>Save the text, photos and files you reuse. They sync over your own Wi-Fi. No account, no cloud.</p><div class="grow"></div><button class="btn pri big" data-act="j-find">Find my Mac</button></div>`;
   if (p.step === 'removed') return `<div class="join">${logo}<h2>This iPhone was removed</h2><p>Your Mac stopped syncing with it. Favorites already saved here stay on this phone.</p><div class="grow"></div><button class="btn pri big" data-act="j-find">Join again</button></div>`;
-  if (p.step === 'find') return `<div class="join"><div class="radar">${ic('wifi', 'lg')}</div><h2>Finding your Mac</h2><p>iPhone asks once to let LocalPocket see devices on your network. Nothing goes to the internet.</p><div id="j-found"></div><div class="grow"></div><button class="btn text" data-act="j-pick">Not showing? Enter the Mac address</button></div>`;
+  if (p.step === 'find') return `<div class="join"><div class="radar">${ic('wifi', 'lg')}</div><h2>Finding your Mac</h2><p>iPhone asks once to let FaveShare see devices on your network. Nothing goes to the internet.</p><div id="j-found"></div><div class="grow"></div><button class="btn text" data-act="j-pick">Not showing? Enter the Mac address</button></div>`;
   if (p.step === 'pw') return `<div class="join"><button class="iconbtn" data-act="j-find" aria-label="Back" style="margin-left:-10px">${ic('back')}</button><h2>Enter your group password</h2><p>You can see it on your Mac under Devices.</p><label class="field">Group password<input id="j-pw" autocomplete="off" autocapitalize="off" spellcheck="false"></label><div class="err" id="j-err" ${p.err ? '' : 'hidden'}>${esc(p.err)}</div><small style="color:var(--muted)">Demo password: ${esc(PWS[S.pw])}</small><div class="grow"></div><button class="btn pri big" data-act="j-join">Join</button></div>`;
-  return `<div class="join"><div class="radar" style="animation:none;background:color-mix(in srgb,var(--mint) 20%,var(--surface));color:var(--mint)">${ic('check', 'lg')}</div><h2>You are in</h2><p>Your MacBook and this iPhone now trust each other.</p><div class="card"><h3>${S.lib.phone.length} favorites on this iPhone</h3><div class="bar go"><i></i></div><small style="color:var(--muted)">Text and previews first. Big files download when you open them.</small></div><div class="grow"></div><button class="btn pri big" data-act="j-open">Open LocalPocket</button></div>`;
+  return `<div class="join"><div class="radar" style="animation:none;background:color-mix(in srgb,var(--mint) 20%,var(--surface));color:var(--mint)">${ic('check', 'lg')}</div><h2>You are in</h2><p>Your MacBook and this iPhone now trust each other.</p><div class="card"><h3>${S.lib.phone.length} favorites on this iPhone</h3><div class="bar go"><i></i></div><small style="color:var(--muted)">Text and previews first. Big files download when you open them.</small></div><div class="grow"></div><button class="btn pri big" data-act="j-open">Open FaveShare</button></div>`;
 }
 function phChrome() {
   const r = phRoute(), root = !S.ph.onboard && !S.ph.stack.length;
@@ -892,7 +892,7 @@ const A = {
       <button class="opt" data-act="p-add" data-kind="photo">${tile('image')}Photo or video<small>from Photos</small></button>
       <button class="opt" data-act="p-add" data-kind="text">${tile('code')}Write a note</button>
       <button class="opt" data-act="p-add" data-kind="link">${tile('link')}Add a link</button>
-      <small style="color:var(--muted)">In WeChat, Photos or Files you can also tap Share, then LocalPocket.</small></div>`),
+      <small style="color:var(--muted)">In WeChat, Photos or Files you can also tap Share, then FaveShare.</small></div>`),
   'p-add': (d) => {
     unveil('phone');
     if (d.kind === 'paste') { const c = CLIPS[S.clip++ % CLIPS.length]; addFav('phone', { type: c.type, title: short(c.text, 40), body: c.text, coll: 'inbox' }, { done: 't2' }); S.ph.coll = 'all'; phRefresh(); toast('phone', 'Pasted into Favorites'); }
@@ -911,7 +911,7 @@ const A = {
   'p-share': () => { const f = phDetail(); if (!f) return; const blocked = f.local === 'meta';
     veil('phone', `<div class="sheet"><h3>Share “${esc(short(f.title, 24))}”</h3>${blocked ? `<div class="note" style="--c:var(--tang);margin:0">${ic('down')}<span>Download it first (${esc(f.size)}) to share the full file.</span></div>` : ''}
       <div class="targets ${blocked ? 'blocked' : ''}">${[['WeChat', 'mint', 'We'], ['WhatsApp', 'mint', 'Wa'], ['Telegram', 'sky', 'Tg'], ['Mail', 'primary', 'M'], ['Messages', 'mint', 'Ms'], ['AirDrop', 'sky', 'Ad'], ['Files', 'tang', 'F'], ['More', 'muted', '…']].map(([n, c, a]) => `<button data-act="p-target" data-n="${n}"><i style="--c:var(--${c})">${a}</i>${n}</button>`).join('')}</div>
-      <small style="color:var(--muted)">You choose the chat and press send in that app. LocalPocket never sends for you.</small></div>`); },
+      <small style="color:var(--muted)">You choose the chat and press send in that app. FaveShare never sends for you.</small></div>`); },
   'p-target': (d) => { const f = phDetail(); if (f && f.local === 'meta') { toast('phone', 'Download the file first.'); return; } unveil('phone'); if (d.n === 'WeChat') tick('t3'); toast('phone', d.n === 'Files' ? 'Saved to Files' : `Opening ${d.n}. Pick the chat there.`); },
   'p-pin': () => { const f = phDetail(); if (!f) return; patch('phone', f.id, { pin: !f.pin }); phRefresh(); toast('phone', f.pin ? 'Pinned on both devices' : 'Unpinned'); },
   'p-del': () => { const f = phDetail(); if (!f) return; veil('phone', `<div class="sheet"><h3>Delete “${esc(short(f.title, 24))}”?</h3><p style="color:var(--muted)">It leaves your iPhone and your Mac. You can restore it for 30 days.</p><button class="btn danger big" data-act="p-del-yes">Delete on both</button><button class="btn ghost big" data-act="x" data-dev="phone">Cancel</button></div>`); },

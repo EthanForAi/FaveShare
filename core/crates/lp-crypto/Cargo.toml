@@ -1,6 +1,6 @@
 [package]
 name = "lp-crypto"
-description = "LocalPocket security layer: device keys, secret store, PAKE join, Noise sessions, membership log."
+description = "FaveShare security layer: device keys, secret store, PAKE join, Noise sessions, membership log."
 edition.workspace = true
 version.workspace = true
 license.workspace = true
