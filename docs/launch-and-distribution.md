@@ -32,8 +32,9 @@ App Store Connect (team OPENIM CORPORATION LIMITED):
   China Security Assessment: No (account holder's decision, 2026-11-26).
 - App price Free (the subscription is the only charge), available in 174 countries or regions:
   everything except France (§6), China mainland included.
-- Build 1.0.0 (2), with the subscription, is uploaded for iOS and macOS (both bundle ID
-  `com.localpocket.ios`) and attached to both versions. Build 1 (no subscription) must not be used.
+- Build 1.0.0 (3) (branch `release-1.0`: subscription, Teams, QR joining, device model names,
+  the new design) is uploaded for iOS and macOS (both bundle ID `com.localpocket.ios`) and
+  attached to both versions. Builds 1 and 2 must not be used.
 - Both versions: App Review contact saved, "Sign-in required" off, review notes explain no
   account, the subscription and how to test sync. "What's New" must stay empty on a first version
   (App Store Connect refuses to save otherwise).
@@ -43,13 +44,16 @@ App Store Connect (team OPENIM CORPORATION LIMITED):
   built by `scripts/store_metadata.py`, which appends the subscription paragraph from
   `release/app-store/subscription_paragraph.json` with the Terms of Use and Privacy links).
   Screenshots: en-US, ja, ko, zh-Hans; other locales fall back to en-US.
-- Draft submissions (not sent): iOS = app 1.0.0 (2) + FaveShare Monthly + subscription group;
-  macOS = app 1.0.0 (2). Both "Ready for Review". Release: iOS automatic after approval, Mac manual.
+- **Submitted for review 26 Nov 2026** (Waiting for Review): iOS = app 1.0.0 (3) + FaveShare
+  Monthly + subscription group; macOS = app 1.0.0 (3). Release: iOS automatic after approval,
+  Mac manual (release it in App Store Connect once approved).
+- Store screenshots and description still show the pre-redesign look and don't mention Team
+  sharing; update them with the next version.
 
 Waiting on the account holder:
-- A test purchase in TestFlight (internal group "FaveShare team" with the account holder, invited
-  2026-11-26; TestFlight purchases are free and renew about daily), then press Submit for Review
-  on both drafts (App Review page in App Store Connect).
+- A test purchase in TestFlight (internal group "FaveShare team"; build 3 is in it; TestFlight
+  purchases are free and renew about daily). Builds installed from Xcode ask for a Sandbox Apple
+  Account instead; none exists.
 - ICP: if App Store Connect asks for a filing number for China mainland at submission (§5).
 
 ## 1. Languages (done in the apps)
