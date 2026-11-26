@@ -86,7 +86,15 @@ final class AppModel {
         // Demo data is unlocked unless a state is forced, or `-LPSubscription store` asks StoreKit
         // for real (StoreKit testing in UI tests).
         let askStore = launch.subscription == "store"
-        self.subscription = Subscription(alwaysUnlocked: launch.useMock && forced == nil && !askStore, forced: forced)
+        // Personal installs straight to the owner's phone (built with `LP_UNLOCKED`, like the Mac's
+        // direct-download build) can't buy anything without a Sandbox account, so they're unlocked.
+        // App Store and TestFlight builds never set it.
+        #if LP_UNLOCKED
+        let personalInstall = true
+        #else
+        let personalInstall = false
+        #endif
+        self.subscription = Subscription(alwaysUnlocked: (personalInstall || launch.useMock) && forced == nil && !askStore, forced: forced)
     }
 
     /// True when paid features may be used; otherwise opens the subscription screen.
