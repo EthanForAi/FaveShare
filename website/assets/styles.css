@@ -592,3 +592,11 @@ details.tech[open] > summary::after { transform: translateY(-30%) rotate(-135deg
 .panel-h { font-size: clamp(30px, 3.8vw, 44px); }
 .tab-panel > .lede { margin-top: 12px; }
 .tab-panel > .btn-row { margin-top: 22px; }
+
+/* illustration text colours (real content inside the scenes) */
+.ill .mint { fill: var(--mint); }
+.ill .on-pr-t { fill: var(--on-primary); }
+.ill .coral-t { fill: var(--coral); }
+.ill .ln-star { fill: none; stroke: var(--muted); stroke-width: 1.6; opacity: .6; }
+.ill .ring-s { stroke-dasharray: 82; animation-name: ringS; }
+@keyframes ringS { 0% { stroke-dashoffset: 82; } 70%, 100% { stroke-dashoffset: 0; } }
