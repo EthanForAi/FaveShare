@@ -11,6 +11,7 @@ struct LocalPocketMacApp: App {
     var body: some Scene {
         Window("FaveShare", id: WindowID.main) {
             MainWindow()
+                .modifier(PaywallPresenter())
                 .environment(env)
                 .frame(minWidth: 900, minHeight: 560)
         }

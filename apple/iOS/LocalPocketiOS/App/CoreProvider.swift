@@ -71,6 +71,10 @@ struct LaunchOptions {
     var screen: String?
     /// Simulate being off Wi-Fi.
     var offWiFi = false
+    /// Fixed subscription state for tests and screenshots: active, trial or inactive; `store`
+    /// checks StoreKit even on demo data.
+    /// Without it, mock/demo runs are unlocked and real runs ask StoreKit.
+    var subscription: String?
 
     /// Launch arguments land in the UserDefaults argument domain.
     static let current = LaunchOptions(defaults: .standard)
@@ -86,5 +90,6 @@ struct LaunchOptions {
         if d.object(forKey: "LPSimulateMac") != nil { simulateMac = d.bool(forKey: "LPSimulateMac") }
         screen = d.string(forKey: "LPScreen")
         offWiFi = d.bool(forKey: "LPOffWiFi")
+        subscription = d.string(forKey: "LPSubscription")
     }
 }

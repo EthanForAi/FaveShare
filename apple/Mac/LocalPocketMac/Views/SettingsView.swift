@@ -13,6 +13,7 @@ struct SettingsView: View {
             if embedded { ScreenHeader(title: String(localized: "Settings"), count: nil) { EmptyView() } }
             Form {
                 LanguageSection()
+                SubscriptionSection()
                 historySection
                 Section("Quick panel") {
                     HotKeyRow()

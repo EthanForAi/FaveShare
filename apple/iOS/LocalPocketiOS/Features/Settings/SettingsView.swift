@@ -18,6 +18,7 @@ struct SettingsView: View {
                         .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 }
                 LanguageSection()
+                SubscriptionSection()
                 Section {
                     Toggle(isOn: Binding(get: { model.settings.checkClipboardOnOpen }, set: { v in model.updateSettings { $0.checkClipboardOnOpen = v } })) {
                         Label("Check clipboard when opening", systemImage: "doc.on.clipboard")

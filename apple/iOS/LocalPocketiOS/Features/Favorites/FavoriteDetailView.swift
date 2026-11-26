@@ -314,8 +314,7 @@ struct FavoriteDetailView: View {
                 model.show(String(localized: "Download it first to copy the file."), icon: "arrow.down.circle", tint: LP.tang)
                 return
             }
-            let named = (try? ShareService.namedCopy(of: url, filename: d.filename)) ?? url
-            if let provider = NSItemProvider(contentsOf: named) { pb.setItemProviders([provider], localOnly: false, expirationDate: nil) }
+            PasteboardFile.write(url, kind: s.kind, filename: d.filename, mime: d.mime, to: pb)
         }
         ClipboardReader.markOwnWrite()
         model.show(String(localized: "Copied. Paste it in any app."), icon: "doc.on.doc.fill")

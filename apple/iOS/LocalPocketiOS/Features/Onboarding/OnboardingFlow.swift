@@ -86,6 +86,7 @@ private struct Lead: View {
 
 struct WelcomeStep: View {
     @Binding var path: [OnboardingFlow.Step]
+    @Environment(AppModel.self) private var model
     @State private var appeared = false
 
     var body: some View {
@@ -103,7 +104,7 @@ struct WelcomeStep: View {
             }
             .padding(.top, 8)
         } actions: {
-            Button("Find my Mac") { path.append(.localNetwork) }
+            Button("Find my Mac") { if model.requirePaid() { path.append(.localNetwork) } }
                 .buttonStyle(BigButtonStyle())
                 .accessibilityIdentifier("onboarding.findMac")
             Button("This is my first device") { path.append(.create) }
@@ -134,7 +135,7 @@ struct RemovedStep: View {
             Lead(text: "Your Mac stopped syncing with it. Favorites already saved here stay on this phone.")
             NoteBanner(icon: "lock.fill", text: Text("To join again you need the group's current password."), tint: LP.tang)
         } actions: {
-            Button("Join again") { path.append(.localNetwork) }.buttonStyle(BigButtonStyle())
+            Button("Join again") { if model.requirePaid() { path.append(.localNetwork) } }.buttonStyle(BigButtonStyle())
             Button("Keep using offline") { model.onboarding = nil }
                 .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
         }

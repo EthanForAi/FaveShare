@@ -69,7 +69,7 @@ targetTemplates:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         MARKETING_VERSION: "1.0.0"
-        CURRENT_PROJECT_VERSION: "1"
+        CURRENT_PROJECT_VERSION: "2"
         COMBINE_HIDPI_IMAGES: YES
         ENABLE_HARDENED_RUNTIME: YES
 targets:
@@ -92,6 +92,9 @@ targets:
       base:
         PRODUCT_NAME: LocalPocketMacAppStore
         CODE_SIGN_ENTITLEMENTS: LocalPocketMac/Support/AppStore.entitlements
+        # One App Store listing for iPhone and Mac ("universal purchase"), so one subscription
+        # unlocks both. The direct-download build keeps com.localpocket.mac (and its data).
+        PRODUCT_BUNDLE_IDENTIFIER: com.localpocket.ios
       configs:
         # Ad-hoc local signing cannot carry an App Group (it needs a provisioning profile),
         # so Debug uses the same sandbox entitlements minus the group. Release keeps the group
@@ -179,6 +182,7 @@ schemes:
             "$SRCROOT/../../scripts/build-core.sh" auto --if-needed > "$SRCROOT/../../core/target/build-core-xcode.log" 2>&1
     run:
       config: Debug
+      storeKitConfiguration: ../StoreKit/FaveShare.storekit
     profile:
       config: Release
     analyze:

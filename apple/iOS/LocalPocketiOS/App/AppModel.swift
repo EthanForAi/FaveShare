@@ -32,6 +32,8 @@ final class AppModel {
     let coordinator: SyncCoordinator
     let group: AppGroup
     let launch: LaunchOptions
+    /// $0.99/month with a free first month; gates adding favorites and sync.
+    let subscription: Subscription
     @ObservationIgnored private let ingestor: InboxIngestor
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
     @ObservationIgnored private var inboxObserver: InboxSignal.Observer?
@@ -64,6 +66,7 @@ final class AppModel {
     var tab: AppTab = .favorites
     var favoritesPath: [String] = []
     var showAddSheet = false
+    var showPaywall = false
     var onboarding: OnboardingEntry?
     /// Demo: a simulated Mac linked to this iPhone's MockCore.
     var demoMac: DemoMac?
@@ -77,6 +80,19 @@ final class AppModel {
         self.group = group
         self.launch = launch
         self.ingestor = InboxIngestor(group: group, importer: CoreAdapter(core))
+        let forced = Subscription.forcedState(launch.subscription)
+        // Demo data is unlocked unless a state is forced, or `-LPSubscription store` asks StoreKit
+        // for real (StoreKit testing in UI tests).
+        let askStore = launch.subscription == "store"
+        self.subscription = Subscription(alwaysUnlocked: launch.useMock && forced == nil && !askStore, forced: forced)
+    }
+
+    /// True when paid features may be used; otherwise opens the subscription screen.
+    @discardableResult
+    func requirePaid() -> Bool {
+        if subscription.allowsPaidFeatures { return true }
+        showPaywall = true
+        return false
     }
 
     // MARK: Lifecycle
@@ -100,6 +116,9 @@ final class AppModel {
         if launch.simulateMac, let phone = core as? MockCore { demoMac = DemoMac(phone: phone) }
         if launch.offWiFi { coordinator.networkOverride = false }
         #endif
+        subscription.onChange = { [weak self] allowed in self?.coordinator.syncEntitled = allowed }
+        coordinator.syncEntitled = subscription.allowsPaidFeatures
+        subscription.start()
         coordinator.start()
         inboxObserver = InboxSignal.Observer { [weak self] in
             Task { @MainActor in await self?.ingestInbox() }
@@ -417,6 +436,7 @@ final class AppModel {
         case "devices": tab = .devices
         case "settings": tab = .settings
         case "add": showAddSheet = true
+        case "paywall": showPaywall = true
         case "onboarding": onboarding = .welcome
         case "removed": onboarding = .removed
         default:

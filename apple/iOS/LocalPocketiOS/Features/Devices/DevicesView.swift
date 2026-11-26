@@ -22,7 +22,14 @@ struct DevicesView: View {
                             Button("Change it") { showChangePassword = true }.buttonStyle(PillButtonStyle(prominent: true))
                         }
                     }
-                    statusCard
+                    if !model.subscription.allowsPaidFeatures {
+                        NoteBanner(icon: "pause.circle.fill", text: Text("Sync is paused. Subscribe to keep your Mac and iPhone in sync."), tint: LP.tang) {
+                            Button("Subscribe") { model.showPaywall = true }.buttonStyle(PillButtonStyle(prominent: true))
+                        }
+                        .accessibilityIdentifier("devices.subscribe")
+                    } else {
+                        statusCard   // would read "Not on Wi-Fi" while sync is paused for the subscription
+                    }
                     if model.coordinator.browserState == .permissionDenied {
                         NoteBanner(icon: "wifi.slash", text: Text("Local Network is off for FaveShare, so it can't see your Mac. Turn it on in Settings."), tint: LP.coral) {
                             Button("Settings") { openAppSettings() }.buttonStyle(PillButtonStyle())
@@ -44,11 +51,11 @@ struct DevicesView: View {
                     if model.isMock && model.demoMac == nil { demoCard }
                     #endif
 
-                    Button { showAdd = true } label: { Label("Add a device", systemImage: "plus.circle.fill") }
+                    Button { if model.requirePaid() { showAdd = true } } label: { Label("Add a device", systemImage: "plus.circle.fill") }
                         .buttonStyle(BigButtonStyle(kind: .ghost))
                         .accessibilityIdentifier("devices.add")
                     if model.groupState?.hasGroup == true {
-                        Button("Not connecting? Enter the Mac's address") { showAddress = true }
+                        Button("Not connecting? Enter the Mac's address") { if model.requirePaid() { showAddress = true } }
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .accessibilityIdentifier("devices.address")

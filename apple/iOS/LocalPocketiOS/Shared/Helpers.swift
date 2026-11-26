@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import ImageIO
+import UniformTypeIdentifiers
 import LocalPocketKit
 import LocalPocketUI
 
@@ -160,6 +161,50 @@ enum ShareService {
         let dest = dir.appendingPathComponent(safe)
         do { try FileManager.default.linkItem(at: url, to: dest) } catch { try FileManager.default.copyItem(at: url, to: dest) }
         return dest
+    }
+}
+
+/// Puts a saved file on the clipboard so other apps paste the thing itself. Videos and images go on
+/// as their bytes under their real type (what Photos does), because chat apps such as WeChat read a
+/// file-URL item as text and paste a sandbox path. Other files keep an item provider, which Files
+/// and Mail can take.
+@MainActor
+enum PasteboardFile {
+    @discardableResult
+    static func write(_ url: URL, kind: FavoriteKind, filename: String? = nil, mime: String? = nil,
+                      to pb: UIPasteboard = .general) -> Bool {
+        if kind == .video || kind == .image,
+           let data = try? Data(contentsOf: url, options: .mappedIfSafe), !data.isEmpty {
+            let type = contentType(url: url, filename: filename, mime: mime, kind: kind, data: data)
+            var item: [String: Any] = [type.identifier: data]
+            if kind == .image, type != .png, type != .jpeg, let img = UIImage(data: data), let jpeg = img.jpegData(compressionQuality: 0.92) {
+                item[UTType.jpeg.identifier] = jpeg   // HEIC and others: add a form every app reads
+            }
+            pb.setItems([item], options: [:])
+            return true
+        }
+        let named = (try? ShareService.namedCopy(of: url, filename: filename)) ?? url
+        guard let provider = NSItemProvider(contentsOf: named) else { return false }
+        pb.setItemProviders([provider], localOnly: false, expirationDate: nil)
+        return true
+    }
+
+    /// Asset files are stored under a hash name, so the type comes from the original name or MIME type
+    /// first, then from the bytes.
+    static func contentType(url: URL, filename: String?, mime: String?, kind: FavoriteKind, data: Data) -> UTType {
+        for ext in [filename.map { ($0 as NSString).pathExtension }, url.pathExtension] {
+            if let ext, !ext.isEmpty, let t = UTType(filenameExtension: ext), t.conforms(to: kind == .video ? .movie : .image) { return t }
+        }
+        if let mime, let t = UTType(mimeType: mime), t.conforms(to: kind == .video ? .movie : .image) { return t }
+        if kind == .video {
+            // ISO media: bytes 4..<8 are "ftyp", then the brand; "qt  " is QuickTime.
+            if data.count >= 12, data[data.startIndex + 4 ..< data.startIndex + 8] == Data("ftyp".utf8) {
+                return data[data.startIndex + 8 ..< data.startIndex + 12] == Data("qt  ".utf8) ? .quickTimeMovie : .mpeg4Movie
+            }
+            return .mpeg4Movie
+        }
+        if let src = CGImageSourceCreateWithData(data as CFData, nil), let id = CGImageSourceGetType(src) as String?, let t = UTType(id) { return t }
+        return .png
     }
 }
 

@@ -16,7 +16,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0.0"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
     TARGETED_DEVICE_FAMILY: "1"
     # Simulator builds need no team: ad-hoc "Sign to Run Locally" keeps the App Group entitlement.
     # For device builds set DEVELOPMENT_TEAM and CODE_SIGN_STYLE: Automatic (see docs/agents/ios-app.md).
@@ -160,6 +160,8 @@ targets:
     platform: iOS
     sources:
       - path: LocalPocketiOSUITests
+      - path: ../StoreKit/FaveShare.storekit
+        buildPhase: resources
     dependencies:
       - target: LocalPocketiOS
     settings:
@@ -185,6 +187,8 @@ schemes:
             "$SRCROOT/../../scripts/build-core.sh" auto --if-needed > "$SRCROOT/../../core/target/build-core-xcode.log" 2>&1
     run:
       config: Debug
+      # Local StoreKit testing (subscription + free month) without App Store Connect.
+      storeKitConfiguration: ../StoreKit/FaveShare.storekit
     test:
       config: Debug
       gatherCoverageData: false

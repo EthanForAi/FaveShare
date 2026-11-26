@@ -71,7 +71,7 @@ struct FavoritesView: View {
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.syncNow() }
             .navigationDestination(for: String.self) { FavoriteDetailView(id: $0) }
-            .overlay(alignment: .bottomTrailing) { AddButton { model.showAddSheet = true } }
+            .overlay(alignment: .bottomTrailing) { AddButton { if model.requirePaid() { model.showAddSheet = true } } }
             .task(id: LoadKey(q: query, s: scope, k: kind, v: model.libraryVersion)) { await load() }
             .onChange(of: model.collections) { _, cs in
                 // The selected collection was deleted (here or on another device).
