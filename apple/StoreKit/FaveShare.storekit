@@ -1,0 +1,65 @@
+{
+  "identifier" : "6F1D2C4B",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21610001",
+      "localizations" : [
+
+      ],
+      "name" : "FaveShare",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "0.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6761000001",
+          "introductoryOffer" : {
+            "internalID" : "6761000002",
+            "numberOfPeriods" : 1,
+            "paymentMode" : "free",
+            "subscriptionPeriod" : "P1M"
+          },
+          "localizations" : [
+            {
+              "description" : "Save, sync and share on iPhone and Mac.",
+              "displayName" : "FaveShare Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.localpocket.faveshare.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "FaveShare Monthly",
+          "subscriptionGroupID" : "21610001",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

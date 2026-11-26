@@ -20,6 +20,9 @@ public final class SyncCoordinator {
     public private(set) var monitorAllowed = false
     /// Demo/testing: force the network rule ("Leave Wi-Fi"). nil = follow the monitor.
     public var networkOverride: Bool? { didSet { if networkOverride != oldValue { Task { await self.applyNetwork() } } } }
+    /// False while the FaveShare subscription is inactive: sync then behaves as if this device were
+    /// off the network (no advertising, browsing or sessions). The library itself is untouched.
+    public var syncEntitled = true { didSet { if syncEntitled != oldValue { Task { await self.applyNetwork() } } } }
     public private(set) var browserState: BrowserState = .idle
     /// FaveShare devices nearby (excluding this one).
     public private(set) var discovered: [PeerEndpoint] = []
@@ -114,7 +117,7 @@ public final class SyncCoordinator {
     // MARK: Internals
 
     private func applyNetwork() async {
-        let allowed = networkOverride ?? monitorAllowed
+        let allowed = (networkOverride ?? monitorAllowed) && syncEntitled
         networkAllowed = allowed
         await core.setNetworkAllowed(allowed)
         await refreshAdvertisement()

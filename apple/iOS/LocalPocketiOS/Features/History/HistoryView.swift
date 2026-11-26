@@ -118,6 +118,7 @@ struct HistoryView: View {
     private func star(_ c: HistoryClip) async {
         if c.favorited { model.show(String(localized: "Already in Favorites"), icon: "star.fill", tint: LP.sun); return }
         if c.sourceMissing { model.showError(CoreError.sourceMissing); return }
+        guard model.requirePaid() else { return }
         do {
             let r = try await model.core.favoriteFromHistory(clipId: c.id)
             if let already = r.alreadyIn {
@@ -166,11 +167,7 @@ struct HistoryView: View {
             case .text(let t):
                 if c.kind == .link, let u = URL(string: t) { pb.url = u; pb.string = t } else { pb.string = t }
             case .file(let url):
-                if c.kind == .image, let img = UIImage(contentsOfFile: url.path) {
-                    pb.image = img
-                } else if let provider = NSItemProvider(contentsOf: url) {
-                    pb.setItemProviders([provider], localOnly: false, expirationDate: nil)
-                } else {
+                if !PasteboardFile.write(url, kind: c.kind, filename: c.text, to: pb) {
                     model.show(String(localized: "This copy is no longer available. Star clips you want to keep."), icon: "star", tint: LP.sun)
                     return
                 }

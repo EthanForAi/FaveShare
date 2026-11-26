@@ -104,6 +104,7 @@ struct Lead: View {
 
 struct WelcomeStep: View {
     @Binding var path: [OnboardingFlow.Step]
+    @Environment(AppModel.self) private var model
     @State private var appeared = false
 
     var body: some View {
@@ -122,10 +123,10 @@ struct WelcomeStep: View {
             .padding(.top, 8)
             TrustFootnote().padding(.top, 6)
         } actions: {
-            Button { path.append(.scan) } label: { Label("Scan a code", systemImage: "qrcode.viewfinder") }
+            Button { if model.requirePaid() { path.append(.scan) } } label: { Label("Scan a code", systemImage: "qrcode.viewfinder") }
                 .buttonStyle(BigButtonStyle())
                 .accessibilityIdentifier("onboarding.scan")
-            Button("Find my devices") { path.append(.localNetwork) }
+            Button("Find my devices") { if model.requirePaid() { path.append(.localNetwork) } }
                 .buttonStyle(BigButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("onboarding.findMac")
             Button("This is my first device") { path.append(.create) }
@@ -159,10 +160,10 @@ struct RemovedStep: View {
             Lead(text: "Your other devices stopped syncing with it. Favorites already saved here stay on this phone.")
             NoteBanner(icon: "qrcode", text: Text("To join again, show a code on one of your devices (Devices › Add my device) and scan it here."), tint: LP.primary)
         } actions: {
-            Button { path.append(.scan) } label: { Label("Scan a code", systemImage: "qrcode.viewfinder") }
+            Button { if model.requirePaid() { path.append(.scan) } } label: { Label("Scan a code", systemImage: "qrcode.viewfinder") }
                 .buttonStyle(BigButtonStyle())
                 .accessibilityIdentifier("removed.scan")
-            Button("Find my devices") { path.append(.localNetwork) }
+            Button("Find my devices") { if model.requirePaid() { path.append(.localNetwork) } }
                 .buttonStyle(BigButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("removed.find")
             Button("Keep using offline") { model.onboarding = nil }

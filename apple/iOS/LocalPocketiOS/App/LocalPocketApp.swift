@@ -14,6 +14,7 @@ struct LocalPocketApp: App {
             switch boot {
             case .ready(let model):
                 RootView()
+                    .modifier(PaywallPresenter())
                     .environment(model)
                     .tint(LP.primary)
                     .task { await model.start() }

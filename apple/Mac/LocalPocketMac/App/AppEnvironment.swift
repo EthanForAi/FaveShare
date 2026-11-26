@@ -21,6 +21,10 @@ final class AppEnvironment {
     let quick: QuickPanelModel
     let simulator: DebugSimulator
     let clipboard: ClipboardMonitor
+    /// $0.99/month with a free first month (Mac App Store build); gates adding favorites and sync.
+    /// The direct-download build and mock/test runs are always unlocked.
+    let subscription: Subscription
+    var showPaywall = false
 
     @ObservationIgnored private(set) var quickPanel: QuickPanelController?
     @ObservationIgnored private let hotKeys = HotKeyCenter()
@@ -46,11 +50,18 @@ final class AppEnvironment {
         self.settings = SettingsModel(core: core, toasts: toasts)
         self.quick = QuickPanelModel(core: core)
         self.simulator = DebugSimulator(macCore: core)
+        let forced = Subscription.forcedState(LaunchOptions.subscription)
+        let askStore = LaunchOptions.subscription == "store"   // StoreKit even on demo data
+        self.subscription = Subscription(alwaysUnlocked: (BuildFlavor.fullFileAccess || core is MockCore) && forced == nil && !askStore, forced: forced)
         var settingsBox: (() -> CoreSettings)?
         let history = self.history
         self.clipboard = ClipboardMonitor(settings: { settingsBox?() ?? CoreSettings() }, record: { clip in await history.record(clip) })
         settingsBox = { [unowned self] in self.cachedSettings }
         history.importFiles = { [unowned self] urls in await self.library.importFiles(urls) }
+        let requirePaid: () -> Bool = { [unowned self] in self.requirePaid() }
+        library.requirePaid = requirePaid
+        history.requirePaid = requirePaid
+        devices.requirePaid = requirePaid
         settings.onChange = { [unowned self] in
             self.cachedSettings = self.settings.settings
             self.clipboard.updateAccess()
@@ -60,10 +71,21 @@ final class AppEnvironment {
         simulator.onChange = { [unowned self] in Task { await self.refreshAll() } }
     }
 
+    /// True when paid features may be used; otherwise opens the subscription screen.
+    @discardableResult
+    func requirePaid() -> Bool {
+        if subscription.allowsPaidFeatures { return true }
+        showPaywall = true
+        openMainWindow()
+        return false
+    }
+
     /// Starts listening to the core and, outside tests, the platform services.
     func start() {
         guard !started else { return }
         started = true
+        subscription.onChange = { [weak self] allowed in self?.sync?.syncEntitled = allowed }
+        subscription.start()
         subscribe()
         Task {
             cachedSettings = await core.settings()
@@ -95,6 +117,7 @@ final class AppEnvironment {
             return
         }
         let coordinator = SyncCoordinator(core: core)
+        coordinator.syncEntitled = subscription.allowsPaidFeatures
         coordinator.start()
         sync = coordinator
         devices.sync = coordinator

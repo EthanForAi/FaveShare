@@ -152,6 +152,13 @@ final class ShareModel {
     func save() async {
         guard phase == .ready else { return }
         phase = .saving
+        // Saving needs the subscription (the free month counts). StoreKit reads it on device.
+        let subscription = Subscription(alwaysUnlocked: false)
+        await subscription.refresh()
+        guard subscription.allowsPaidFeatures else {
+            phase = .failed(String(localized: "Saving needs a FaveShare subscription. Open FaveShare to start your free month."))
+            return
+        }
         let collection = selectedCollection
         let title = items.count == 1 ? pageTitle : nil
         var failures = 0

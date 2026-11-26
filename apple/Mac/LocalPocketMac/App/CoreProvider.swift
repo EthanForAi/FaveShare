@@ -19,7 +19,7 @@ enum BuildFlavor {
 /// Creates the core the app talks to.
 ///
 /// - Normal launch: `RustCore` in `~/Library/Application Support/LocalPocket` (the App Store
-///   build's sandbox container maps this into `~/Library/Containers/com.localpocket.mac/…`),
+///   build's sandbox container maps this into `~/Library/Containers/com.localpocket.ios/…`, the App Store build sharing the iPhone app's ID),
 ///   secrets in the Keychain.
 /// - `-LPMock YES`, unit tests: the in-memory `MockCore` (seeded sample library).
 /// - `-LPDataDir <path>`: `RustCore` in that folder with secrets in a file inside it, so test runs
@@ -66,6 +66,10 @@ enum LaunchOptions {
     private static var defaults: UserDefaults { .standard }
 
     static let useMock: Bool = AppRuntime.isTesting || defaults.bool(forKey: "LPMock")
+
+    /// `-LPSubscription active|trial|inactive`: fixed subscription state for tests and screenshots;
+    /// `store` checks StoreKit even on demo data.
+    static let subscription: String? = defaults.string(forKey: "LPSubscription")
 
     static let deviceName: String = {
         if let n = defaults.string(forKey: "LPDeviceName")?.trimmingCharacters(in: .whitespaces), !n.isEmpty { return n }

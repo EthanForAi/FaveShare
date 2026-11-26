@@ -56,6 +56,8 @@ enum PasswordStrength: Int, Comparable {
 final class DevicesModel {
     @ObservationIgnored let core: any LocalPocketCore
     @ObservationIgnored let toasts: ToastCenter
+    /// Set by AppEnvironment: true when paid features may be used, else opens the subscription screen.
+    @ObservationIgnored var requirePaid: () -> Bool = { true }
 
     private(set) var group = GroupState(hasGroup: false, members: [], passwordChangeRecommended: false, removedFromGroup: false)
     private(set) var revealedPassword: String?
@@ -177,11 +179,13 @@ final class DevicesModel {
     }
 
     func makeInvite(myDevice: Bool) async {
+        guard requirePaid() else { return }
         do { invite = try await core.newInvite(myDevice: myDevice) } catch { toasts.show(error: error) }
     }
 
     /// Joins with the code another device shows. Returns an error message, or nil on success.
     func joinWithCode(_ endpoint: PeerEndpoint, code: String, name: String?) async -> String? {
+        guard requirePaid() else { return String(localized: "Syncing needs a FaveShare subscription.") }
         guard code.filter({ $0.isLetter || $0.isNumber }).count >= 8 else {
             return String(localized: "Type the 8-character code the other device shows.")
         }
@@ -245,6 +249,7 @@ final class DevicesModel {
 
     /// Joins the group of another device. Returns an error message for the form, or nil on success.
     func join(_ endpoint: PeerEndpoint, password: String, as joinAs: JoinAs) async -> String? {
+        guard requirePaid() else { return String(localized: "Syncing needs a FaveShare subscription.") }
         guard !password.isEmpty else { return String(localized: "Type the group password.") }
         if case .myDevice(let code) = joinAs, code.trimmingCharacters(in: .whitespaces).isEmpty {
             return String(localized: "Type the code your other device shows under Devices › Add my device.")
@@ -262,6 +267,7 @@ final class DevicesModel {
 
     /// Joins through a typed address ("192.168.1.20:52011").
     func join(address: String, password: String, as joinAs: JoinAs) async -> String? {
+        guard requirePaid() else { return String(localized: "Syncing needs a FaveShare subscription.") }
         guard let a = LocalAddress.parse(address) else { return String(localized: "Type the address as shown on the other device, like 192.168.1.20:52011.") }
         let endpoint = PeerEndpoint(host: a.host, port: a.port, name: a.host, kind: .other, shortCode: nil, groupTag: nil)
         return await join(endpoint, password: password, as: joinAs)

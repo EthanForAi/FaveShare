@@ -119,6 +119,22 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertTrue(sut.networkAllowed)
     }
 
+    /// Without an active subscription sync stops as if off the network, and resumes when it's back.
+    func testSubscriptionGateStopsAndResumesSync() async {
+        monitor.emit(true)
+        await sut.enterForeground()
+        await settle()
+        sut.syncEntitled = false
+        await settle()
+        XCTAssertFalse(sut.networkAllowed)
+        XCTAssertEqual(core.networkAllowed.last, false)
+        XCTAssertNil(sut.advertised)
+        sut.syncEntitled = true
+        await settle()
+        XCTAssertTrue(sut.networkAllowed)
+        XCTAssertEqual(core.networkAllowed.last, true)
+    }
+
     func testBrowserPermissionStateIsExposed() async {
         browser.onStateChange?(.permissionDenied)
         XCTAssertEqual(sut.browserState, .permissionDenied)

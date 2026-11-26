@@ -9,6 +9,8 @@ import LocalPocketUI
 final class HistoryModel {
     @ObservationIgnored let core: any LocalPocketCore
     @ObservationIgnored let toasts: ToastCenter
+    /// Set by AppEnvironment: true when paid features may be used, else opens the subscription screen.
+    @ObservationIgnored var requirePaid: () -> Bool = { true }
     @ObservationIgnored let status: SyncStatusModel
     /// Imports a file the user picks (App Store build: starring a name-only file).
     @ObservationIgnored var importFiles: (([URL]) async -> Void)?
@@ -74,6 +76,7 @@ final class HistoryModel {
 
     /// Star = save as a favorite (runs the commit flow in the core).
     func star(_ clip: HistoryClip) async {
+        guard requirePaid() else { return }
         if clip.favorited { toasts.show(String(localized: "Already in Favorites")); return }
         if clip.sourceMissing {
             toasts.show(CoreError.sourceMissing.errorDescription ?? "", style: .error)

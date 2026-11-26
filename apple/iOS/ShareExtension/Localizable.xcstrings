@@ -2481,6 +2481,131 @@
         }
       },
       "extractionState": "manual"
+    },
+    "Saving needs a FaveShare subscription. Open FaveShare to start your free month.": {
+      "extractionState": "manual",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتطلب الحفظ اشتراكًا في FaveShare. افتح FaveShare لبدء شهرك المجاني."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Sichern ist ein FaveShare-Abo nötig. Öffne FaveShare, um deinen Gratismonat zu starten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar requiere una suscripción a FaveShare. Abre FaveShare para empezar tu mes gratis."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’enregistrement nécessite un abonnement FaveShare. Ouvrez FaveShare pour commencer votre mois gratuit."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सहेजने के लिए FaveShare की सदस्यता चाहिए। मुफ़्त महीना शुरू करने के लिए FaveShare खोलें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menyimpan memerlukan langganan FaveShare. Buka FaveShare untuk memulai bulan gratis Anda."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvare richiede un abbonamento a FaveShare. Apri FaveShare per iniziare il mese gratuito."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存には FaveShare のサブスクリプションが必要です。FaveShare を開いて無料の1か月を始めましょう。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장하려면 FaveShare 구독이 필요합니다. FaveShare를 열어 한 달 무료를 시작하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Penyimpanan memerlukan langganan FaveShare. Buka FaveShare untuk memulakan bulan percuma anda."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bewaren vereist een FaveShare-abonnement. Open FaveShare om je gratis maand te starten."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zapisywanie wymaga subskrypcji FaveShare. Otwórz FaveShare, aby rozpocząć darmowy miesiąc."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salvar requer uma assinatura do FaveShare. Abra o FaveShare para começar seu mês grátis."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для сохранения нужна подписка FaveShare. Откройте FaveShare, чтобы начать бесплатный месяц."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การบันทึกต้องมีการสมัครสมาชิก FaveShare เปิด FaveShare เพื่อเริ่มใช้ฟรีหนึ่งเดือน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kaydetmek için FaveShare aboneliği gerekir. Ücretsiz ayını başlatmak için FaveShare'i aç."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для збереження потрібна підписка FaveShare. Відкрийте FaveShare, щоб почати безкоштовний місяць."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Việc lưu cần có gói đăng ký FaveShare. Hãy mở FaveShare để bắt đầu tháng miễn phí."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存需要 FaveShare 订阅。打开 FaveShare 即可开始免费月。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "儲存需要 FaveShare 訂閱。打開 FaveShare 即可開始免費月。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

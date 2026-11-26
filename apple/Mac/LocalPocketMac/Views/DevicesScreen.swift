@@ -87,12 +87,18 @@ struct DevicesScreen: View {
 
     @ViewBuilder private var banners: some View {
         let dev = env.devices
+        if !env.subscription.allowsPaidFeatures {
+            NoteBanner(symbol: "pause.circle.fill", tint: LP.tang,
+                       text: Text("**Sync is paused.** Subscribe to keep your Mac and iPhone in sync. Your favorites stay viewable and shareable.")) {
+                Button("Subscribe") { env.showPaywall = true }.buttonStyle(.ghostPill)
+            }
+        }
         if dev.localNetworkDenied {
             NoteBanner(symbol: "network.slash", tint: LP.coral,
                        text: Text("**Local Network access is off for FaveShare.** Your devices can't find this Mac. Turn it on in System Settings › Privacy & Security › Local Network.")) {
                 Button("Open Settings") { DevicesScreen.openLocalNetworkSettings() }.buttonStyle(.ghostPill)
             }
-        } else if dev.networkUnavailable {
+        } else if dev.networkUnavailable && env.subscription.allowsPaidFeatures {
             NoteBanner(symbol: "wifi.slash", tint: LP.tang,
                        text: Text("**Not on Wi-Fi or Ethernet.** Sync starts again when this Mac is back on your network."))
         }

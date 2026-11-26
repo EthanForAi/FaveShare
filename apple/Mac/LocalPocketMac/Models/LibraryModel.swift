@@ -28,6 +28,8 @@ enum SidebarItem: Hashable {
 final class LibraryModel {
     @ObservationIgnored let core: any LocalPocketCore
     @ObservationIgnored let toasts: ToastCenter
+    /// Set by AppEnvironment: true when paid features may be used, else opens the subscription screen.
+    @ObservationIgnored var requirePaid: () -> Bool = { true }
     @ObservationIgnored let status: SyncStatusModel
 
     static let pageSize = 200
@@ -398,6 +400,7 @@ final class LibraryModel {
     /// New text or link favorite. Returns the new id.
     @discardableResult
     func createText(title: String, body: String, collectionId: String?) async -> String? {
+        guard requirePaid() else { return nil }
         let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
         let kind: FavoriteKind = ClipboardReader.isLink(trimmed) ? .link : (ClipboardReader.looksLikeCode(body) ? .code : .text)
         do {
@@ -419,6 +422,7 @@ final class LibraryModel {
 
     /// Imports files (drop or picker). Shows "Already saved in X" without blocking the save (PRD §4.5).
     func importFiles(_ urls: [URL], collectionId: String? = nil) async {
+        guard requirePaid() else { return }
         let files = urls.filter { !DragOut.isOurs($0) }
         if files.isEmpty, !urls.isEmpty { toasts.show(String(localized: "That's already in your favorites.")); return }
         var saved: [SaveResult] = []
@@ -450,6 +454,7 @@ final class LibraryModel {
 
     /// Opens the file picker and imports the chosen files.
     func importWithPicker(message: String? = nil) async {
+        guard requirePaid() else { return }
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
@@ -462,6 +467,7 @@ final class LibraryModel {
 
     /// Saves whatever is on the clipboard now as a favorite (a user action, so no privacy prompt).
     func saveClipboard() async {
+        guard requirePaid() else { return }
         guard let captured = ClipboardReader.read(.general) else {
             toasts.show(String(localized: "The clipboard is empty."), style: .warning); return
         }
