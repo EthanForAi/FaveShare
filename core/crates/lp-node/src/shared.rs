@@ -439,6 +439,8 @@ impl Inner {
         let ok = membership::accept_members(&log, &entries);
         if !ok.is_empty() {
             self.store.append_shared(&ok)?;
+            // Wake every session so each pushes the removals now.
+            self.hub.emit(CoreEvent::MembersChanged);
             if self.has_sessions(Layer::Shared) {
                 tokio::time::sleep(LEAVE_PUSH_GRACE).await;
             }

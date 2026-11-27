@@ -823,6 +823,9 @@ async fn removal_updates_the_member_list_and_counts() {
     assert_eq!(names(a), ["Zed", "Mike", "Alpha"]);
     let mb = member(&g.members, ib);
     assert!(mb.removed);
+    // Not online from the moment it is removed, while its last session still closes (as the
+    // online count; it used to show online until then).
+    assert!(!mb.online);
     assert_eq!(mb.status, DeviceStatus::SavedHere);
     assert_eq!(mb.pending_changes, 0);
     assert!(g.password_change_recommended);

@@ -61,6 +61,8 @@ pub(crate) struct State {
     /// Between `sign_out` and `forget_group` (leaving on purpose): a session that ends with
     /// "removed" in that window reports our own leave, not a removal.
     pub leaving: bool,
+    /// Sessions that ended after pushing our own Remove while leaving (`sign_out` waits for one).
+    pub left_pushed: u32,
     pub shut: bool,
     /// One running session per peer.
     pub sessions: HashMap<DeviceId, SessionSlot>,
@@ -334,6 +336,7 @@ impl Node {
                 paused: settings.sync_paused,
                 removed,
                 leaving: false,
+                left_pushed: 0,
                 shut: false,
                 sessions: HashMap::new(),
                 dialers: HashMap::new(),

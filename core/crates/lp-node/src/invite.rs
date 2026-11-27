@@ -662,17 +662,37 @@ impl Inner {
                 lock(&self.state).leaving = false;
                 return Err(err);
             }
-            // Each My devices session pushes the Remove, says Bye and ends. Wait for that (a
-            // session busy streaming a file gets there later than an idle one): a short first
-            // pause, then until they have ended, at most `LEAVE_PUSH_MAX`.
-            if lock(&self.state).sessions.values().any(|s| s.layer == crate::layer::Layer::Personal) {
-                let start = tokio::time::Instant::now();
-                tokio::time::sleep(LEAVE_PUSH_GRACE.min(Duration::from_millis(100))).await;
-                while start.elapsed() < crate::node::LEAVE_PUSH_MAX
-                    && lock(&self.state).sessions.values().any(|s| s.layer == crate::layer::Layer::Personal)
+            // Wake every session: each pushes the Remove (then says Bye). Without this a
+            // session only pushes it when something else happens to wake it.
+            self.hub.emit(CoreEvent::MembersChanged);
+            // Each My devices session pushes the Remove, says Bye and ends; one that comes up now
+            // does too (see `conn.rs`). Wait until one has pushed it and none is left open:
+            // - my devices are reachable (a My devices session is open, or a dialer is trying
+            //   one, e.g. right after connecting or after leaving the shared group): up to
+            //   `LEAVE_PUSH_MAX`, which a busy device may need;
+            // - nothing to reach (my devices are away): the grace period only.
+            let personal = |st: &crate::node::State| {
+                st.sessions.values().any(|s| s.layer == crate::layer::Layer::Personal)
+            };
+            let (reachable, pushed_before) = {
+                let st = lock(&self.state);
+                let dialing = st.dialers.values().any(|d| d.layer == crate::layer::Layer::Personal);
+                (personal(&st) || dialing, st.left_pushed)
+            };
+            let start = tokio::time::Instant::now();
+            loop {
+                let (open, pushed) = {
+                    let st = lock(&self.state);
+                    (personal(&st), st.left_pushed > pushed_before)
+                };
+                let waited = start.elapsed();
+                if waited >= crate::node::LEAVE_PUSH_MAX
+                    || (pushed && !open)
+                    || (!reachable && !open && waited >= LEAVE_PUSH_GRACE)
                 {
-                    tokio::time::sleep(Duration::from_millis(50)).await;
+                    break;
                 }
+                tokio::time::sleep(Duration::from_millis(50)).await;
             }
         }
         Ok(())
