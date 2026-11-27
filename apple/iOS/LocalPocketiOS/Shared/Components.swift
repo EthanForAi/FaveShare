@@ -373,6 +373,45 @@ extension DeviceKind {
         case .other: return "desktopcomputer"
         }
     }
+
+    /// "Mac", "PC", "Android phone"… for phrases like "your Mac".
+    var displayName: String {
+        switch self {
+        case .mac: return String(localized: "Mac")
+        case .iphone: return String(localized: "iPhone")
+        case .ipad: return String(localized: "iPad")
+        case .windows: return String(localized: "PC")
+        case .android: return String(localized: "Android phone")
+        case .other: return String(localized: "device")
+        }
+    }
+}
+
+/// Wording that names the other group devices by kind, so a PC or an Android phone is not called a Mac.
+enum PeerWording {
+    /// The single kind all other devices share; nil with no other device or with mixed kinds.
+    static func sharedKind(_ members: [DeviceInfo]) -> DeviceKind? {
+        let kinds = Set(members.filter { !$0.isThisDevice }.map(\.kind))
+        return kinds.count == 1 ? kinds.first : nil
+    }
+
+    private static func hasOthers(_ members: [DeviceInfo]) -> Bool { members.contains { !$0.isThisDevice } }
+
+    /// Sync pill when every other device is away.
+    static func awayLabel(_ members: [DeviceInfo]) -> String {
+        guard hasOthers(members) else { return String(localized: "Mac away") }
+        guard let kind = sharedKind(members) else { return String(localized: "Devices away") }
+        if kind == .mac { return String(localized: "Mac away") }
+        return String(localized: "\(kind.displayName) away")
+    }
+
+    /// Body of the delete confirmation.
+    static func deleteMessage(_ members: [DeviceInfo]) -> String {
+        guard hasOthers(members) else { return String(localized: "It leaves your iPhone and your Mac. You can restore it for 30 days.") }
+        guard let kind = sharedKind(members) else { return String(localized: "It leaves all your devices. You can restore it for 30 days.") }
+        if kind == .mac { return String(localized: "It leaves your iPhone and your Mac. You can restore it for 30 days.") }
+        return String(localized: "It leaves your iPhone and your \(kind.displayName). You can restore it for 30 days.")
+    }
 }
 
 /// Star toggle with a small bounce when it turns on.
@@ -428,13 +467,14 @@ struct ItemThumb: View {
 /// Bottom sheet that confirms a delete that affects every group device.
 struct DeleteConfirmSheet: View {
     let title: String
+    var members: [DeviceInfo] = []
     let onDelete: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Delete “\(title)”?").font(.lpDisplay(.title3, weight: .semibold)).lineLimit(2)
-            Text("It leaves your iPhone and your Mac. You can restore it for 30 days.")
+            Text(PeerWording.deleteMessage(members))
                 .font(.subheadline).foregroundStyle(LP.muted)
             Spacer(minLength: 0)
             Button("Delete on both") { dismiss(); onDelete() }

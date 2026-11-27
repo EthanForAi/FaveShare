@@ -156,7 +156,7 @@ final class FmtTests: XCTestCase {
         XCTAssertEqual([FavoriteKind.text, .link, .image, .video, .file, .code].map(\.localizedName), ["Text", "Link", "Image", "Video", "File", "Code"])
         let kinds: [DeviceKind] = [.mac, .iphone, .ipad, .windows, .android, .other]
         XCTAssertEqual(kinds.map(\.displayName), ["Mac", "iPhone", "iPad", "PC", "Android phone", "device"])
-        XCTAssertEqual(kinds.map(\.symbol), ["laptopcomputer", "iphone", "ipad", "pc", "candybarphone", "desktopcomputer"])
+        XCTAssertEqual(kinds.map(\.symbol), ["laptopcomputer", "iphone", "ipad", "pc", "smartphone", "desktopcomputer"])
     }
 }
 

@@ -249,7 +249,7 @@ enum Map {
         switch s.phase {
         case .noGroup, .removedFromGroup: phase = .noGroup
         case .paused: phase = .paused
-        case .waitingForNetwork: phase = kind == .mac ? .offline : .waitingForWiFi
+        case .waitingForNetwork: phase = kind.isComputer ? .offline : .waitingForWiFi
         case .offline: phase = .offline
         case .syncing: phase = .syncing
         case .upToDate: phase = .idle

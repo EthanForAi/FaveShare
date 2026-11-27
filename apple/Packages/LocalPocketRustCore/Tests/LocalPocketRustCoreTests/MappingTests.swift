@@ -699,4 +699,28 @@ final class MappingTests: XCTestCase {
         struct Other: Error {}
         do { _ = try await ffi { () async throws -> Int in throw Other() }; XCTFail("no throw") } catch { XCTAssertTrue(error is Other) }
     }
+
+    // MARK: Android and Windows
+
+    func testSyncPhaseOnAndroidAndWindows() {
+        // Case: waitingForNetwork and upToDate mapped for an Android and a Windows device.
+        // Expected: waitingForNetwork → .waitingForWiFi on Android (a phone), .offline on Windows (a computer); upToDate → idle on both.
+        let wait = FfiSyncStatus(phase: .waitingForNetwork, onlinePeers: 0, totalPeers: 1, pendingChanges: 0, transfersInFlight: 0)
+        XCTAssertEqual(Map.syncStatus(wait, kind: .android).phase, .waitingForWiFi)
+        XCTAssertEqual(Map.syncStatus(wait, kind: .windows).phase, .offline)
+        let ok = FfiSyncStatus(phase: .upToDate, onlinePeers: 1, totalPeers: 1, pendingChanges: 0, transfersInFlight: 0)
+        XCTAssertEqual(Map.syncStatus(ok, kind: .android).phase, .idle)
+        XCTAssertEqual(Map.syncStatus(ok, kind: .windows).phase, .idle)
+    }
+
+    func testAndroidAndWindowsMembersMapWithTheirKind() {
+        // Case: FFI members of kind android and windows.
+        // Expected: kind .android / .windows; FFI round trip keeps the kind; status code upToDate like any member.
+        for (f, k) in [(FfiDeviceKind.android, DeviceKind.android), (.windows, .windows)] {
+            let m = Self.member(status: .upToDate, kind: f)
+            XCTAssertEqual(Map.deviceKind(m.kind), k)
+            XCTAssertEqual(Map.deviceKind(Map.ffiDeviceKind(k)), k)
+            XCTAssertEqual(Map.memberStatusCode(m), .upToDate)
+        }
+    }
 }

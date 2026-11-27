@@ -79,7 +79,7 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         // Sync must be able to finish in the background after the first unlock (architecture §5.1).
         try? fm.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: dataDirectory.path)
         #endif
-        let isPhone = kind == .iphone || kind == .ipad
+        let isPhone = kind.isPhone
         let profile = profile ?? (isPhone ? .phone : .desktop)
         let config = FfiNodeConfig(dataDir: dataDirectory.path, deviceName: deviceName, deviceKind: Map.ffiDeviceKind(kind),
                                    profile: profile == .phone ? .phone : .desktop, listenPort: options.listenPort,

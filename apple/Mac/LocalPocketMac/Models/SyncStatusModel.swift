@@ -153,7 +153,7 @@ extension DeviceKind {
         case .iphone: return "iphone"
         case .ipad: return "ipad"
         case .windows: return "pc"
-        case .android: return "candybarphone"
+        case .android: return "smartphone"
         case .other: return "desktopcomputer"
         }
     }

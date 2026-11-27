@@ -83,7 +83,7 @@ struct FavoritesView: View {
             }
             .sheet(isPresented: $model.showAddSheet) { AddSheet(defaultCollection: scope.collectionId) }
             .sheet(item: $pendingDelete) { f in
-                DeleteConfirmSheet(title: f.title) { Task { await model.delete(id: f.id, title: f.title) } }
+                DeleteConfirmSheet(title: f.title, members: model.groupState?.members ?? []) { Task { await model.delete(id: f.id, title: f.title) } }
             }
             .alert("New collection", isPresented: $naming) {
                 TextField("Name", text: $newName)
@@ -290,7 +290,7 @@ struct SyncPill: View {
         case .offline, .waitingForWiFi: return (String(localized: "Off Wi-Fi"), LP.tang)
         case .syncing: return (String(localized: "Syncing…"), LP.primary)
         case .idle:
-            if s.totalPeers > 0 && s.onlinePeers == 0 { return (String(localized: "Mac away"), LP.muted) }
+            if s.totalPeers > 0 && s.onlinePeers == 0 { return (PeerWording.awayLabel(model.groupState?.members ?? []), LP.muted) }
             return (String(localized: "Synced"), LP.mint)
         }
     }
