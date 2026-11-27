@@ -135,9 +135,6 @@ struct WelcomeStep: View {
             Button { if model.requirePaid() { path.append(.scan) } } label: { Label("Scan a code", systemImage: "qrcode.viewfinder") }
                 .buttonStyle(BigButtonStyle())
                 .accessibilityIdentifier("onboarding.scan")
-            Button("Find my devices") { if model.requirePaid() { path.append(.localNetwork) } }
-                .buttonStyle(BigButtonStyle(kind: .ghost))
-                .accessibilityIdentifier("onboarding.findMac")
             Button { if model.requirePaid() { path.append(.nearby(mine: true)) } } label: { Label("Add my device", systemImage: "iphone.and.arrow.forward") }
                 .buttonStyle(BigButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("onboarding.addMine")

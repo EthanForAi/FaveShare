@@ -69,7 +69,11 @@ final class MainFlowUITests: XCTestCase {
         // The assertions read English text ("tries left"), so run in English whatever the device uses.
         let app = launch(["-LPOnboarding", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
         XCTAssertTrue(app.buttons["onboarding.scan"].waitForExistence(timeout: 5))
-        app.buttons["onboarding.findMac"].tap()
+        // Typing a code is reached from the scan screen ("Find my devices" left the home screen).
+        app.buttons["onboarding.scan"].tap()
+        let typeCode = app.buttons["scan.typeCode"]
+        XCTAssertTrue(typeCode.waitForExistence(timeout: 5))
+        typeCode.tap()
         app.buttons["onboarding.continue"].tap()
         let found = app.buttons["onboarding.found"].firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 8))

@@ -33,7 +33,7 @@ struct ScanStep: View {
                         Button("Settings") { openAppSettings() }.buttonStyle(PillButtonStyle())
                     }
                 case .unsupported:
-                    NoteBanner(icon: "camera.fill", text: Text("The camera isn't available. Go back, tap Find my devices and type the code instead."), tint: LP.tang)
+                    NoteBanner(icon: "camera.fill", text: Text("The camera isn't available. Tap Type the code instead below."), tint: LP.tang)
                 }
             }
             .task {
@@ -57,6 +57,7 @@ struct ScanStep: View {
         } actions: {
             Button("Type the code instead") { path.append(.localNetwork) }
                 .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                .accessibilityIdentifier("scan.typeCode")
         }
     }
 
