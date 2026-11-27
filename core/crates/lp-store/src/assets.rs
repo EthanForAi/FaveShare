@@ -213,7 +213,7 @@ impl Store {
             .parent()
             .ok_or_else(|| CoreError::Io("bad asset path".into()))?;
         fs::create_dir_all(parent).map_err(io_err)?;
-        fs::rename(&staged.tmp, &dest).map_err(io_err)?;
+        crate::portable::rename_with_retry(&staged.tmp, &dest).map_err(io_err)?;
         fsync_dir(parent)?;
         Ok(false)
     }
@@ -929,7 +929,7 @@ impl AssetStore for Store {
                 .parent()
                 .ok_or_else(|| CoreError::Io("bad asset path".into()))?;
             fs::create_dir_all(parent).map_err(io_err)?;
-            fs::rename(&partial, &dest).map_err(io_err)?;
+            crate::portable::rename_with_retry(&partial, &dest).map_err(io_err)?;
             fsync_dir(parent)?;
             conn.execute(
                 "INSERT INTO asset_local(hash) VALUES (?1) ON CONFLICT(hash) DO UPDATE SET evicted = 0",

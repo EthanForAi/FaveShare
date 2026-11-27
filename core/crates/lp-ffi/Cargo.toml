@@ -8,8 +8,10 @@ publish.workspace = true
 
 [lib]
 name = "lp_ffi"
-# staticlib: linked into the XCFramework. lib: used by the bindgen binary and Rust tests.
-crate-type = ["staticlib", "lib"]
+# staticlib: linked into the XCFramework. cdylib: liblp_ffi.so / lp_ffi.dll / liblp_ffi.dylib
+# loaded through JNA by the Kotlin apps (Android, Windows, JVM tests). lib: used by the bindgen
+# binary and Rust tests.
+crate-type = ["staticlib", "cdylib", "lib"]
 
 [[bin]]
 # Library-mode binding generator: `cargo run -p lp-ffi --features bindgen --bin uniffi-bindgen -- generate ...`

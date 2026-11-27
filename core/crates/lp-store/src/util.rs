@@ -33,10 +33,27 @@ pub(crate) fn io_err(e: io::Error) -> CoreError {
 
 /// Whether an I/O error means the disk (or quota) is full.
 pub(crate) fn is_no_space(e: &io::Error) -> bool {
-    matches!(e.raw_os_error(), Some(code) if code == libc::ENOSPC || code == libc::EDQUOT)
+    let Some(code) = e.raw_os_error() else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        code == libc::ENOSPC || code == libc::EDQUOT
+    }
+    #[cfg(windows)]
+    {
+        is_windows_disk_full_code(code)
+    }
+}
+
+/// Windows `ERROR_HANDLE_DISK_FULL` (39) and `ERROR_DISK_FULL` (112).
+#[cfg_attr(not(windows), allow(dead_code))]
+pub(crate) fn is_windows_disk_full_code(code: i32) -> bool {
+    code == 39 || code == 112
 }
 
 /// Free bytes available to this process on the volume holding `path`.
+#[cfg(unix)]
 pub(crate) fn free_space(path: &Path) -> Result<u64> {
     use std::ffi::CString;
     use std::os::unix::ffi::OsStrExt;
@@ -51,6 +68,35 @@ pub(crate) fn free_space(path: &Path) -> Result<u64> {
         #[allow(clippy::unnecessary_cast)]
         Ok((s.f_bavail as u64).saturating_mul(s.f_frsize as u64))
     }
+}
+
+/// Free bytes available to this process (honouring quotas) on the volume holding `path`.
+#[cfg(windows)]
+pub(crate) fn free_space(path: &Path) -> Result<u64> {
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    let mut wide: Vec<u16> = path.as_os_str().encode_wide().collect();
+    if wide.contains(&0) {
+        return Err(CoreError::Invalid("path contains NUL".into()));
+    }
+    if !path.exists() {
+        return Err(CoreError::Io(format!("{} does not exist", path.display())));
+    }
+    wide.push(0);
+    let mut avail: u64 = 0;
+    // SAFETY: `wide` is NUL-terminated; the out pointers are valid or null.
+    let ok = unsafe {
+        GetDiskFreeSpaceExW(
+            wide.as_ptr(),
+            &mut avail,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    if ok == 0 {
+        return Err(CoreError::Io(io::Error::last_os_error().to_string()));
+    }
+    Ok(avail)
 }
 
 /// fsync a directory so a rename inside it is durable.
@@ -826,17 +872,32 @@ mod edge_tests {
     fn io_errors_map_to_no_space_or_io() {
         // Case: ENOSPC, EDQUOT, ENOENT and an error without an OS code.
         // Expected: NoSpace{needed: 0} for the first two; Io(_) for the others.
-        for code in [libc::ENOSPC, libc::EDQUOT] {
+        #[cfg(unix)]
+        let full = [libc::ENOSPC, libc::EDQUOT];
+        #[cfg(windows)]
+        let full = [39, 112];
+        for code in full {
             let e = io::Error::from_raw_os_error(code);
             assert!(is_no_space(&e), "code {code}");
             assert_eq!(io_err(e), CoreError::NoSpace { needed: 0 }, "code {code}");
         }
-        let e = io::Error::from_raw_os_error(libc::ENOENT);
+        let e = io::Error::from_raw_os_error(2); // ENOENT / ERROR_FILE_NOT_FOUND
         assert!(!is_no_space(&e));
         assert!(matches!(io_err(e), CoreError::Io(_)));
         let e = io::Error::other("boom");
         assert!(!is_no_space(&e));
         assert_eq!(io_err(e), CoreError::Io("boom".into()));
+    }
+
+    #[test]
+    fn windows_disk_full_codes_are_recognised() {
+        // Case: Windows error codes 39 (ERROR_HANDLE_DISK_FULL), 112 (ERROR_DISK_FULL),
+        // 2 (ERROR_FILE_NOT_FOUND) and 5 (ERROR_ACCESS_DENIED).
+        // Expected: true for 39 and 112 only.
+        assert!(is_windows_disk_full_code(39));
+        assert!(is_windows_disk_full_code(112));
+        assert!(!is_windows_disk_full_code(2));
+        assert!(!is_windows_disk_full_code(5));
     }
 
     #[test]

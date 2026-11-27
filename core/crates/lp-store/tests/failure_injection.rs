@@ -1,5 +1,7 @@
 //! Failure injection: unreadable sources, read-only store folders, a panic inside a write
 //! transaction. Every failure must leave the library exactly as it was.
+//! Unix only: the cases use POSIX permission bits (chmod) to make files unreadable.
+#![cfg(unix)]
 
 mod common;
 

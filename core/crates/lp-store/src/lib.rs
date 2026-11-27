@@ -23,6 +23,7 @@ mod assets;
 mod clips;
 mod history;
 mod library;
+pub mod portable;
 mod rows;
 mod schema;
 mod search;

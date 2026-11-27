@@ -41,3 +41,58 @@ pub fn core_version() -> String {
 pub fn protocol_version() -> u32 {
     lp_model::PROTOCOL_VERSION
 }
+
+/// A file name valid on Windows, macOS, iOS and Android for exporting or sharing a file named
+/// `name` (NFC, no reserved characters or device names, no trailing dots or spaces, at most 255
+/// UTF-8 bytes and UTF-16 units). Empty results become `fallback`, then `"file"`.
+/// Used by the Kotlin apps for `named/` links and Save as (architecture-android-windows §3).
+#[uniffi::export]
+pub fn export_file_name(name: String, fallback: String) -> String {
+    lp_store::portable::export_file_name(&name, &fallback)
+}
+
+/// Makes `dst` refer to the bytes of `src`: a hard link, or a copy when the volume has no hard
+/// links (FAT/exFAT, some network drives). Returns `true` for a link, `false` for a copy.
+#[uniffi::export]
+pub fn link_or_copy_file(src: String, dst: String) -> Result<bool, FfiError> {
+    match lp_store::portable::link_or_copy(std::path::Path::new(&src), std::path::Path::new(&dst)) {
+        Ok(o) => Ok(o == lp_store::portable::LinkOutcome::Linked),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Err(FfiError::NotFound {
+            what: format!("file {src}"),
+        }),
+        Err(e) => Err(FfiError::Io {
+            detail: e.to_string(),
+        }),
+    }
+}
+
+#[cfg(test)]
+mod portable_tests {
+    use super::*;
+
+    #[test]
+    fn export_file_name_is_exported_unchanged() {
+        // Case: "a:b.txt" with fallback "x", and "" with fallback "01HXYZ".
+        // Expected: "a-b.txt" and "01HXYZ" (the lp-store rule, unchanged through the FFI).
+        assert_eq!(export_file_name("a:b.txt".into(), "x".into()), "a-b.txt");
+        assert_eq!(export_file_name("".into(), "01HXYZ".into()), "01HXYZ");
+    }
+
+    #[test]
+    fn link_or_copy_file_links_and_reports_missing_sources() {
+        // Case: an existing file linked into the same temp dir; then a missing source.
+        // Expected: Ok(true) and identical bytes; then Err(NotFound).
+        let d = tempfile::tempdir().unwrap();
+        let src = d.path().join("s");
+        std::fs::write(&src, b"abc").unwrap();
+        let dst = d.path().join("d.txt");
+        let r = link_or_copy_file(src.display().to_string(), dst.display().to_string());
+        assert_eq!(r, Ok(true));
+        assert_eq!(std::fs::read(&dst).unwrap(), b"abc");
+        let r = link_or_copy_file(
+            d.path().join("none").display().to_string(),
+            dst.display().to_string(),
+        );
+        assert!(matches!(r, Err(FfiError::NotFound { .. })), "{r:?}");
+    }
+}

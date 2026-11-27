@@ -43,8 +43,10 @@ impl SocketOptions {
             Some(idle) => {
                 let ka = TcpKeepalive::new()
                     .with_time(idle)
-                    .with_interval(self.keepalive_interval)
-                    .with_retries(self.keepalive_retries);
+                    .with_interval(self.keepalive_interval);
+                // socket2 has no retry count on Windows (the system default of 10 applies there).
+                #[cfg(not(windows))]
+                let ka = ka.with_retries(self.keepalive_retries);
                 sock.set_tcp_keepalive(&ka)?;
             }
             None => sock.set_keepalive(false)?,

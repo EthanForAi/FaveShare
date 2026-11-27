@@ -57,9 +57,11 @@ The app picks the core profile at start (`FfiNodeConfig.profile`, as the Apple a
 ```
 kotlin/                          Gradle build (Kotlin, Compose Multiplatform)
 ├─ settings.gradle.kts, gradle/libs.versions.toml, gradlew
-├─ core/        :core            UniFFI-generated bindings + JNA, Kotlin coroutine wrapper (FaveCore),
-│                                events as Flow, mapping to the shared models; Android + JVM targets
-├─ shared/      :shared          models, state holders (FavoritesState, HistoryState, DevicesState,
+├─ core/        :core            Kotlin Multiplatform (jvm + android). commonMain: the models (Models.kt,
+│                                mirrors Models.swift), the FaveCore interface, CoreText, SecretStore.
+│                                jnaShared (compiled into jvmMain and androidMain): UniFFI-generated
+│                                bindings + JNA, RustFaveCore, Mapping, events as Flow
+├─ shared/      :shared          state holders (FavoritesState, HistoryState, DevicesState,
 │                                OnboardingState, SettingsState, SubscriptionState), FakeCore for
 │                                tests and previews, design tokens (FaveTheme), shared components,
 │                                Compose resources: strings in the 21 app languages, icons
@@ -86,6 +88,8 @@ Small and portable; each gets Rust tests and must keep every existing test passi
 | `named/` hard links | fall back to a copy when the volume has no hard links (FAT/exFAT SD cards, some network drives) |
 | Renames on Windows | `rename` fails if the target is open in another process: retry briefly, then report; never leave a half file |
 | Exported file names | names coming from other devices must be valid on Windows: replace `<>:"/\|?*` and control characters, avoid reserved names (`CON`, `PRN`, `AUX`, `NUL`, `COM1`…, `LPT1`…), trailing dots and spaces, keep under 255 UTF-16 units; macOS NFD names are shown and exported in NFC |
+| Shared helpers (added in step 2) | the rules above live in `lp-store/src/portable.rs` (`export_file_name`, `link_or_copy`, `rename_with_retry`; asset renames use the retry). Two **additive** FFI free functions expose them to the Kotlin apps, which own `named/` (as the Swift `NamedFiles` does on Apple): `export_file_name(name, fallback) -> String` and `link_or_copy_file(src, dst) -> bool` (true = hard link, false = copy). No existing FFI signature changes. |
+| TCP keepalive | `socket2` has no keepalive retry count on Windows; the system default (10) applies there |
 | Long paths | the data folder is short (`%LOCALAPPDATA%\LocalPocket`); asset paths are fixed-length hashes, so `MAX_PATH` is not reached |
 
 ---
