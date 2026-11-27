@@ -14,6 +14,8 @@ private func makeEnv() -> (MockCore, ToastCenter, SyncStatusModel, LibraryModel)
 @MainActor
 final class ToastCenterTests: XCTestCase {
     func testShowReplaceAndDismiss() async throws {
+        // Case: show "One", then "Two", then wait past the 80 ms duration.
+        // Expected: the newer toast replaces the older one, and none is left afterwards.
         let t = ToastCenter()
         t.duration = .milliseconds(80)
         t.show("One")
@@ -25,6 +27,8 @@ final class ToastCenterTests: XCTestCase {
     }
 
     func testUndoRunsOnceAndHides() async {
+        // Case: a toast with Undo; Undo pressed twice.
+        // Expected: the undo action runs once and the toast is gone.
         let t = ToastCenter()
         var runs = 0
         t.show("Deleted", undo: { runs += 1 })
@@ -36,6 +40,8 @@ final class ToastCenterTests: XCTestCase {
     }
 
     func testNewToastDropsOldUndo() async {
+        // Case: a toast with Undo replaced by a plain one, then Undo.
+        // Expected: the old undo action never runs.
         let t = ToastCenter()
         var runs = 0
         t.show("Deleted", undo: { runs += 1 })
@@ -48,6 +54,8 @@ final class ToastCenterTests: XCTestCase {
 @MainActor
 final class LibraryModelTests: XCTestCase {
     func testFiltersCollectionsAndSearch() async {
+        // Case: sample library: kind chips, the Sales kit collection, then a Chinese search under All.
+        // Expected: 8 items with the pinned one first and preselected; kind filters as listed; Sales kit has 4; "课程" finds only 课程介绍（家长版）.
         let (_, _, _, lib) = makeEnv()
         await lib.reload()
         XCTAssertEqual(lib.items.count, 8)
@@ -75,6 +83,8 @@ final class LibraryModelTests: XCTestCase {
     }
 
     func testUnsortedIsFilteredLocally() async {
+        // Case: a note saved with no collection, then the Unsorted sidebar item.
+        // Expected: Unsorted lists only that note; counts: unsorted 1, all 9.
         let (_, _, _, lib) = makeEnv()
         let id = await lib.createText(title: "Loose note", body: "Not in any collection", collectionId: nil)
         lib.sidebar = .unsorted
@@ -85,6 +95,8 @@ final class LibraryModelTests: XCTestCase {
     }
 
     func testCreateTextDetectsKindAndSelects() async {
+        // Case: save a URL as a new favorite, then a blank body.
+        // Expected: the URL becomes a link, selected, toast "Saved to Favorites"; the blank body is refused with an error toast.
         let (_, toasts, _, lib) = makeEnv()
         let id = await lib.createText(title: "", body: "https://northwind.example/catalog", collectionId: nil)
         XCTAssertNotNil(id)
@@ -97,6 +109,8 @@ final class LibraryModelTests: XCTestCase {
     }
 
     func testDeleteConfirmThenUndoRestores() async throws {   // TC37 wording + undo
+        // Case: delete the first favorite with confirmation, then Undo in the toast.
+        // Expected: it goes to Recently deleted, the toast has Undo, Undo restores it and selects it.
         let (core, toasts, _, lib) = makeEnv()
         await lib.reload()
         let id = lib.items[0].id
@@ -115,6 +129,8 @@ final class LibraryModelTests: XCTestCase {
     }
 
     func testMoveTagsPinAndPurge() async throws {
+        // Case: move a favorite to Snippets, set tags with # and duplicates, pin it, delete and purge it.
+        // Expected: collection changed, tags [demo, promo], pinned; after purge it no longer exists.
         let (core, _, _, lib) = makeEnv()
         await lib.reload()
         let id = lib.items.first { !$0.pinned }!.id
@@ -133,6 +149,8 @@ final class LibraryModelTests: XCTestCase {
     }
 
     func testDeleteCollectionMovesToUnsorted() async throws {
+        // Case: delete the Sales kit collection keeping its favorites.
+        // Expected: all 8 favorites stay, 4 are now Unsorted, the collection is gone.
         let (core, _, _, lib) = makeEnv()
         await lib.refreshCounts()
         let sales = lib.collections.first { $0.name == "Sales kit" }!
@@ -144,6 +162,8 @@ final class LibraryModelTests: XCTestCase {
     }
 
     func testImportShowsAlreadySavedHint() async throws {   // PRD §4.5
+        // Case: import a PDF twice, then a file from FaveShare's own drag-out folder.
+        // Expected: "Saved to Favorites", then "Already saved in …", then "That's already in your favorites.".
         let (_, toasts, _, lib) = makeEnv()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lp-\(UUID().uuidString)/Brochure.pdf")
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -158,6 +178,8 @@ final class LibraryModelTests: XCTestCase {
     }
 
     func testPagingLoadsMore() async {
+        // Case: 230 notes, first page then load more.
+        // Expected: 200 then 230 rows; hasMore true then false.
         let core = MockCore(deviceName: "MacBook", kind: .mac, seed: false)
         for i in 0..<(LibraryModel.pageSize + 30) { _ = try? await core.createText(title: "Note \(i)", body: "Body \(i)", kind: .text, collectionId: nil) }
         let toasts = ToastCenter(), status = SyncStatusModel(core: core)
@@ -180,6 +202,8 @@ final class HistoryModelTests: XCTestCase {
     }
 
     func testStarTextAndMissingSource() async throws {   // TC05
+        // Case: star a text clip twice, then the clip whose file is missing.
+        // Expected: one favorite made, then "Already in Favorites"; the missing one shows an error and creates nothing (9 favorites).
         let (core, toasts, h) = make()
         await h.refresh()
         let text = h.clips.first { $0.kind == .text }!
@@ -198,6 +222,8 @@ final class HistoryModelTests: XCTestCase {
     }
 
     func testAppStoreBuildNeedsFilePickForFiles() async {   // TC44
+        // Case: needsFilePick for a video and a text clip in the App Store and Direct builds.
+        // Expected: only the App Store video needs a pick.
         let (_, _, h) = make()
         await h.refresh()
         let video = h.clips.first { $0.kind == .video }!
@@ -210,6 +236,8 @@ final class HistoryModelTests: XCTestCase {
     }
 
     func testClearKeepsPinnedAndFiltersPinnedFirst() async {
+        // Case: pin the oldest clip, then Clear History.
+        // Expected: the pinned clip is listed first and is the only one left.
         let (_, _, h) = make()
         await h.refresh()
         let last = h.clips.last!
@@ -222,6 +250,8 @@ final class HistoryModelTests: XCTestCase {
     }
 
     func testRecordMarksFreshAndSubtitle() async {
+        // Case: record a text from Messages; subtitle of a Finder video reference.
+        // Expected: the new clip is fresh, subtitle "Just now · Messages"; the reference ends "Finder · Reference only · 0 bytes copied".
         let (_, _, h) = make()
         await h.refresh()
         await h.record(NewClip(content: .text("Your order ships tomorrow morning."), sourceApp: "Messages"))
@@ -238,6 +268,8 @@ final class HistoryModelTests: XCTestCase {
 @MainActor
 final class QuickPanelModelTests: XCTestCase {
     func testKeysMoveWithinBoundsAndPick() async {
+        // Case: quick panel keys with no results, then with 8 results, moving past both ends.
+        // Expected: none without results; index stays within 0…7; Enter picks the last; Esc closes.
         let q = QuickPanelModel(core: MockCore(deviceName: "MacBook", kind: .mac))
         XCTAssertEqual(q.handle(.down), .none, "no results yet")
         await q.search()
@@ -251,6 +283,8 @@ final class QuickPanelModelTests: XCTestCase {
     }
 
     func testQueryResetsIndexAndFilters() async {
+        // Case: move down, then type "price".
+        // Expected: index back to 0 and only the price list is found.
         let q = QuickPanelModel(core: MockCore(deviceName: "MacBook", kind: .mac))
         await q.search()
         _ = q.handle(.down)
@@ -261,6 +295,8 @@ final class QuickPanelModelTests: XCTestCase {
     }
 
     func testKeyMapping() {
+        // Case: key codes for arrows, Return, Enter, Esc, ⌃N and a plain letter.
+        // Expected: down/up/enter/enter/escape/down and nil for the letter.
         XCTAssertEqual(QuickPanelController.key(keyCode: 125, control: false, characters: nil), .down)
         XCTAssertEqual(QuickPanelController.key(keyCode: 126, control: false, characters: nil), .up)
         XCTAssertEqual(QuickPanelController.key(keyCode: 36, control: false, characters: nil), .enter)
@@ -278,6 +314,8 @@ final class SyncStatusAndDevicesTests: XCTestCase {
     }
 
     func testPillAndMessages() {
+        // Case: an iPhone nearby, then away with 2 changes waiting, then no group.
+        // Expected: "iPhone nearby"/"On its way…", "iPhone away"/"…on Wi-Fi."/"2 changes waiting…", "Sync not set up"/"Saved to Favorites".
         let s = SyncStatusModel(core: MockCore(deviceName: "MacBook", kind: .mac))
         let mac = member("MacBook", .mac, this: true, online: true)
         s.apply(status: SyncStatus(phase: .idle, onlinePeers: 1, totalPeers: 1, pendingChanges: 0),
@@ -296,6 +334,8 @@ final class SyncStatusAndDevicesTests: XCTestCase {
     }
 
     func testPasswordStrength() {
+        // Case: short, repeated, common and good passwords and a suggestion.
+        // Expected: tooShort, weak, weak, at least good, strong; the suggestion is not too short.
         XCTAssertEqual(PasswordStrength.evaluate("short"), .tooShort)
         XCTAssertEqual(PasswordStrength.evaluate("aaaaaaaaaaaa"), .weak)
         XCTAssertEqual(PasswordStrength.evaluate("password1234"), .weak)
@@ -305,6 +345,8 @@ final class SyncStatusAndDevicesTests: XCTestCase {
     }
 
     func testCreateGroupAndRemoveFlow() async {   // TC18, TC33 nudge
+        // Case: a too-short password; remove the linked iPhone; change the password; Show.
+        // Expected: error; nudge to change the password; nudge gone after the change; the new password is shown.
         let mac = MockCore(deviceName: "MacBook", kind: .mac)
         let phone = MockCore(deviceName: "iPhone", kind: .iphone)
         MockCore.link(mac, phone)
@@ -328,6 +370,8 @@ final class SyncStatusAndDevicesTests: XCTestCase {
 
 final class UtilityTests: XCTestCase {
     func testDragOutNamesFileAfterOriginal() throws {   // TC23
+        // Case: drag-out copy named "Price list: Q4/2026.pdf"; a name with dots and spaces; the same file again.
+        // Expected: "Price list- Q4-2026.pdf" with the same bytes in our folder; "hidden"; the same URL back.
         let src = FileManager.default.temporaryDirectory.appendingPathComponent("lp-\(UUID().uuidString)")
         try Data("bytes".utf8).write(to: src)
         defer { try? FileManager.default.removeItem(at: src) }
@@ -340,6 +384,8 @@ final class UtilityTests: XCTestCase {
     }
 
     func testHotKeyDisplay() {
+        // Case: the default quick panel shortcut.
+        // Expected: "⌘⇧V" in prototype order and "⇧⌘V" in macOS order.
         XCTAssertEqual(HotKeyShortcut.quickPanelDefault.prototypeDisplay, "⌘⇧V")
         XCTAssertEqual(HotKeyShortcut.quickPanelDefault.display, "⇧⌘V")
     }

@@ -252,6 +252,13 @@ impl LocalPocketNode {
         self.blocking(move |n| {
             let id = rid(&id)?;
             let d = n.store().favorite(&id)?;
+            // The store keeps a content-free tombstone of a permanently deleted favorite
+            // (until every member has acknowledged it). For the app it is gone.
+            if d.purged {
+                return Err(FfiError::NotFound {
+                    what: format!("favorite {id}"),
+                });
+            }
             let del = n.delivery(&id)?;
             let me = n.device_id();
             let people = n.store().people()?;

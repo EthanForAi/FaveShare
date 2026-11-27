@@ -186,11 +186,17 @@ mod tests {
         assert!(s.set("", b"x").is_err());
     }
 
+    // Case: run the shared exercise on MemorySecretStore: get/set/overwrite/delete a key, bad names.
+    // Expected: missing key is None; values read back "one" then "two"; delete (twice) leaves None;
+    // names "../etc", "a/b" and "" are refused with an error.
     #[test]
     fn memory_store() {
         exercise(&MemorySecretStore::new());
     }
 
+    // Case: run the same exercise on FileSecretStore, store "k" = "secret", reopen the folder.
+    // Expected: the exercise passes; on Unix the key file is mode 0600 and the folder 0700; a second
+    // instance reads "secret" back.
     #[test]
     fn file_store_round_trip_and_permissions() {
         let dir =

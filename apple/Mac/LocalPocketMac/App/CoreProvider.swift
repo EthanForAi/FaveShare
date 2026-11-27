@@ -27,7 +27,14 @@ enum BuildFlavor {
 ///   `-LPDataDir` get a fresh temporary folder.
 enum CoreProvider {
     static func makeCore() -> any LocalPocketCore {
-        if LaunchOptions.useMock { return MockCore(deviceName: LaunchOptions.deviceName, kind: .mac) }
+        if LaunchOptions.useMock {
+            let mock = MockCore(deviceName: LaunchOptions.deviceName, kind: .mac, hasGroup: !LaunchOptions.mockNoGroup)
+            #if DEBUG
+            // UI tests: how a nearby invitation this Mac sends ends.
+            if let o = LaunchOptions.mockInviteOutcome { mock.demoInviteOutcome = o; mock.demoInviteDelay = .milliseconds(2500) }   // long enough to see the waiting sheet
+            #endif
+            return mock
+        }
         let dir = LaunchOptions.dataDirectory
         do {
             let secrets: any FfiSecretStore = LaunchOptions.isolatedDataDirectory
@@ -66,6 +73,21 @@ enum LaunchOptions {
     private static var defaults: UserDefaults { .standard }
 
     static let useMock: Bool = AppRuntime.isTesting || defaults.bool(forKey: "LPMock")
+
+    /// `-LPMockNoGroup YES` (Debug, with `-LPMock`): the demo Mac starts without a sync group.
+    static let mockNoGroup: Bool = {
+        #if DEBUG
+        return defaults.bool(forKey: "LPMockNoGroup")
+        #else
+        return false
+        #endif
+    }()
+
+    /// `-LPInviteOutcome joined|declined|busy|alreadyMember|noAnswer|failed` (Debug, with `-LPMock`).
+    static let mockInviteOutcome: InviteOutcome? = defaults.string(forKey: "LPInviteOutcome").flatMap(InviteOutcome.init(rawValue:))
+
+    /// `-LPIncomingInvite mine|team` (Debug, with `-LPMock`): an invitation arrives right after launch.
+    static let mockIncomingInvite: String? = defaults.string(forKey: "LPIncomingInvite")
 
     /// `-LPSubscription active|trial|inactive`: fixed subscription state for tests and screenshots;
     /// `store` checks StoreKit even on demo data.

@@ -71,10 +71,12 @@ struct SettingsView: View {
                     Button {
                         Task {
                             cleaning = true
-                            do { try await model.core.runMaintenance() } catch { model.showError(error) }
+                            do {
+                                try await model.core.runMaintenance()
+                                model.show(String(localized: "Cleaned up"), icon: "sparkles")
+                            } catch { model.showError(error) }
                             report = try? await model.core.storageReport()
                             cleaning = false
-                            model.show(String(localized: "Cleaned up"), icon: "sparkles")
                         }
                     } label: { Label(cleaning ? "Cleaning up…" : "Clean up now", systemImage: "sparkles") }
                     .disabled(cleaning)

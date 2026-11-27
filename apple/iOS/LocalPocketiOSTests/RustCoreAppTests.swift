@@ -51,6 +51,9 @@ final class RustCoreAppTests: XCTestCase {
     }
 
     /// A fresh install has no group, so onboarding opens for real.
+    // Case: start the app model on a fresh real Rust core with no group.
+    // Expected: groupState.hasGroup is false, onboarding is .welcome, isMock is false, counts.all is 0,
+    // sync phase is .noGroup.
     func testFreshInstallOpensOnboarding() async throws {
         let core = try makeCore("iPhone", kind: .iphone)
         let model = makeModel(core)
@@ -63,6 +66,8 @@ final class RustCoreAppTests: XCTestCase {
     }
 
     /// "This is my first device": create a group; this iPhone then has a code to show the Mac.
+    // Case: create a group on the phone's real core, then finish onboarding.
+    // Expected: onboarding is nil, groupState.hasGroup is true and a shortCode is present.
     func testCreateGroupOnThePhone() async throws {
         let core = try makeCore("iPhone", kind: .iphone)
         let model = makeModel(core)
@@ -75,6 +80,9 @@ final class RustCoreAppTests: XCTestCase {
     }
 
     /// Share Extension items in the App Group inbox are imported into the real core (§10.2).
+    // Case: the share inbox holds a text item and a 64 KB "Price list.pdf"; the model ingests the inbox.
+    // Expected: favorites are one .text and one .file; toast "Saved 2 shared items"; the file is .local
+    // with file name "Price list.pdf"; counts all 2, unsorted 2; the inbox folder is empty.
     func testInboxIngestIntoRealCore() async throws {
         let core = try makeCore("iPhone", kind: .iphone)
         let model = makeModel(core)
@@ -103,6 +111,12 @@ final class RustCoreAppTests: XCTestCase {
     /// Join a "Mac" by address (wrong password first), then a note made on the Mac arrives on the
     /// phone (highlight + toast), a note made on the phone reaches the Mac, and a large file arrives
     /// as "not on this iPhone yet" and downloads on request with progress.
+    // Case: the phone joins a real "Mac" core by address (wrong password first), notes go both ways,
+    // the Mac imports a 24 MB file, the phone downloads it, then deletes the Mac's note.
+    // Expected: wrong password throws .wrongPassword(attemptsLeft: 4); after join the Mac shows online;
+    // notes arrive both ways with an arrival toast; the big file is .remote with a downloadsWhenOpened
+    // delivery and no file URL; after download it is .local, progress cleared, toast "Downloaded and
+    // checked. Ready offline.", file "Product demo.mov" of 24 MiB; the deleted note is in the Mac's trash.
     func testJoinByAddressSyncAndOnDemandDownload() async throws {
         let mac = try makeCore("Studio Mac", kind: .mac)
         let phone = try makeCore("iPhone", kind: .iphone)

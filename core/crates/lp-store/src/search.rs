@@ -113,7 +113,10 @@ impl Store {
             sql.push_str(&format!(" AND f.kind IN ({})", list.join(",")));
         }
         let mut long_terms = Vec::new();
-        for term in q.text.split_whitespace() {
+        // NUL characters are invisible and end the string for SQLite's FTS and LIKE parsers
+        // ("unterminated string" errors, patterns cut short), so they are ignored.
+        let text = q.text.replace('\0', "");
+        for term in text.split_whitespace() {
             if term.chars().count() >= 3 {
                 long_terms.push(fts_phrase(term));
             } else {
@@ -134,7 +137,8 @@ impl Store {
         sql.push_str(" ORDER BY f.pinned DESC, f.created_hlc DESC");
         args.push(Value::Integer(q.limit.min(10_000) as i64));
         sql.push_str(&format!(" LIMIT ?{}", args.len()));
-        args.push(Value::Integer(q.offset as i64));
+        // Clamp: a huge offset must stay "past the end", not wrap to a negative (= no) offset.
+        args.push(Value::Integer(q.offset.min(i64::MAX as usize) as i64));
         sql.push_str(&format!(" OFFSET ?{}", args.len()));
 
         self.read(|c| {
@@ -155,5 +159,78 @@ impl Store {
             limit,
             ..Default::default()
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fts_phrase_quotes_and_doubles_quotes() {
+        // Case: search terms with FTS5 syntax characters.
+        // Expected: the term wrapped in double quotes, every inner '"' doubled, nothing else changed.
+        let rows = [
+            ("plain", "report", "\"report\""),
+            ("inner quote", "say\"hi", "\"say\"\"hi\""),
+            ("only quotes", "\"\"\"", "\"\"\"\"\"\"\"\""),
+            ("star and minus", "a*-b", "\"a*-b\""),
+            ("FTS keyword", "NEAR", "\"NEAR\""),
+            ("column filter syntax", "title:x", "\"title:x\""),
+            ("single quote", "it's", "\"it's\""),
+            ("Chinese", "销售额", "\"销售额\""),
+        ];
+        for (label, term, want) in rows {
+            assert_eq!(fts_phrase(term), want, "{label}");
+        }
+    }
+
+    #[test]
+    fn kind_filter_groups_and_names() {
+        // Case: kinds() of every filter chip, and KindFilter::parse on the chip names the apps send plus bad names.
+        // Expected: All=[], Text=[text, code], Links=[link], Images=[image], Files=[file, video]; "all", "text",
+        // "links"/"link", "images"/"image", "files"/"file" parse to their chip; "", "All", "video", "code" give None.
+        assert_eq!(KindFilter::All.kinds(), &[] as &[&str]);
+        assert_eq!(KindFilter::Text.kinds(), &["text", "code"]);
+        assert_eq!(KindFilter::Links.kinds(), &["link"]);
+        assert_eq!(KindFilter::Images.kinds(), &["image"]);
+        assert_eq!(KindFilter::Files.kinds(), &["file", "video"]);
+        let rows = [
+            ("all", Some(KindFilter::All)),
+            ("text", Some(KindFilter::Text)),
+            ("links", Some(KindFilter::Links)),
+            ("link", Some(KindFilter::Links)),
+            ("images", Some(KindFilter::Images)),
+            ("image", Some(KindFilter::Images)),
+            ("files", Some(KindFilter::Files)),
+            ("file", Some(KindFilter::Files)),
+            ("", None),
+            ("All", None),
+            ("video", None),
+            ("code", None),
+        ];
+        for (name, want) in rows {
+            assert_eq!(KindFilter::parse(name), want, "{name:?}");
+        }
+    }
+
+    #[test]
+    fn list_query_defaults() {
+        // Case: ListQuery::default() and ListQuery::search("x").
+        // Expected: no text, all collections, all kinds, offset 0, limit 200; search() only sets the text.
+        let d = ListQuery::default();
+        assert_eq!(
+            (d.text.as_str(), d.collection, d.kind, d.offset, d.limit),
+            ("", CollectionFilter::All, KindFilter::All, 0, 200)
+        );
+        assert_eq!(
+            ListQuery::search("x"),
+            ListQuery {
+                text: "x".into(),
+                ..ListQuery::default()
+            }
+        );
+        assert_eq!(KindFilter::default(), KindFilter::All);
+        assert_eq!(CollectionFilter::default(), CollectionFilter::All);
     }
 }

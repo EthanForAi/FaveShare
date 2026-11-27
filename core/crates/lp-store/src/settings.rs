@@ -127,7 +127,8 @@ impl Store {
             history_retention_days: all
                 .get("history.retention_days")
                 .and_then(Value::as_u64)
-                .map(|v| v as u32)
+                // Clamp, never wrap: 2^32 + 7 must not read as "7 days" (or 2^32 as 0 = forever).
+                .map(|v| v.min(u32::MAX as u64) as u32)
                 .unwrap_or(d.history_retention_days),
             history_cache_limit_mb: all
                 .get("history.cache_limit_mb")

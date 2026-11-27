@@ -281,6 +281,8 @@ pub(crate) fn tcp_halves(
 mod tests {
     use super::*;
 
+    // Case: send frames of 0, 1 and 50,000 bytes over a 1 KiB duplex, then close the writer.
+    // Expected: each frame is received byte for byte in order, then recv returns None twice (EOF sticks).
     #[tokio::test]
     async fn duplex_round_trip_and_eof() {
         let (a, b) = tokio::io::duplex(1024);
@@ -302,6 +304,8 @@ mod tests {
         t.await.unwrap();
     }
 
+    // Case: header announces 10 bytes, only 3 arrive before the writer drops.
+    // Expected: recv returns Err(CoreError::Closed), and again Closed on the next call.
     #[tokio::test]
     async fn truncated_frame_is_an_error() {
         let (mut a, b) = tokio::io::duplex(64);
@@ -313,6 +317,8 @@ mod tests {
         assert_eq!(r.recv().await, Err(CoreError::Closed));
     }
 
+    // Case: reader with max frame 100 receives a header announcing 101 bytes.
+    // Expected: Err(CoreError::Protocol(_)), then Err(CoreError::Closed) on the next recv.
     #[tokio::test]
     async fn oversize_announced_length_is_rejected() {
         let (mut a, b) = tokio::io::duplex(64);
@@ -322,16 +328,35 @@ mod tests {
         assert_eq!(r.recv().await, Err(CoreError::Closed));
     }
 
+    // Case: writer with max frame 10 sends 11 bytes, then a 3-byte frame [1, 2, 3], then closes;
+    // the peer reads every raw byte until end of stream.
+    // Expected: the 11-byte send is Err(Invalid("frame of 11 bytes exceeds the 10 byte limit")),
+    // the 3-byte send is Ok, and the peer receives exactly [0, 0, 0, 3, 1, 2, 3] (no byte of the
+    // refused frame was written).
     #[tokio::test]
     async fn oversize_send_is_rejected_without_writing() {
-        let (a, _b) = tokio::io::duplex(64);
+        use tokio::io::AsyncReadExt;
+        let (a, mut b) = tokio::io::duplex(64);
         let mut w = FrameWriter::new(a).with_max_frame(10);
-        assert!(matches!(
+        assert_eq!(
             w.send(vec![0; 11]).await,
-            Err(CoreError::Invalid(_))
-        ));
+            Err(CoreError::Invalid(
+                "frame of 11 bytes exceeds the 10 byte limit".into()
+            ))
+        );
+        w.send(vec![1, 2, 3]).await.unwrap();
+        w.close().await.unwrap();
+        let mut got = Vec::new();
+        tokio::time::timeout(Duration::from_secs(2), b.read_to_end(&mut got))
+            .await
+            .expect("peer read did not finish")
+            .unwrap();
+        assert_eq!(got, vec![0, 0, 0, 3, 1, 2, 3]);
     }
 
+    // Case: a 10,000-byte frame delivered in 777-byte pieces, with recv cancelled by a 5 ms timeout
+    // between pieces.
+    // Expected: the frame is finally received intact (no bytes lost to cancelled reads).
     #[tokio::test]
     async fn recv_is_cancellation_safe() {
         let (mut a, b) = tokio::io::duplex(1 << 20);
@@ -351,6 +376,8 @@ mod tests {
         assert_eq!(r.recv().await.unwrap().unwrap(), frame);
     }
 
+    // Case: 5 s idle timeout with nothing sent; then a 2-byte frame [9, 9] arrives.
+    // Expected: first recv is Err(CoreError::Timeout); the next returns Some([9, 9]).
     #[tokio::test(start_paused = true)]
     async fn idle_timeout_fires_and_reader_survives() {
         let (mut a, b) = tokio::io::duplex(64);
@@ -359,5 +386,77 @@ mod tests {
         assert_eq!(r.recv().await, Err(CoreError::Timeout));
         a.write_all(&[0, 0, 0, 2, 9, 9]).await.unwrap();
         assert_eq!(r.recv().await.unwrap(), Some(vec![9, 9]));
+    }
+}
+
+#[cfg(test)]
+mod map_io_tests {
+    use super::*;
+
+    #[test]
+    fn io_error_kinds_map_to_core_errors() {
+        // Case: every I/O error kind the transport distinguishes, plus a few others.
+        // Expected: BrokenPipe / ConnectionReset / ConnectionAborted / UnexpectedEof /
+        // NotConnected -> Closed; TimedOut -> Timeout; anything else -> Io with the message.
+        use io::ErrorKind::*;
+        for kind in [
+            BrokenPipe,
+            ConnectionReset,
+            ConnectionAborted,
+            UnexpectedEof,
+            NotConnected,
+        ] {
+            assert_eq!(map_io(kind.into()), CoreError::Closed, "{kind:?}");
+        }
+        assert_eq!(map_io(TimedOut.into()), CoreError::Timeout);
+        for kind in [
+            ConnectionRefused,
+            AddrInUse,
+            AddrNotAvailable,
+            PermissionDenied,
+            InvalidData,
+            WouldBlock,
+            Interrupted,
+            Other,
+        ] {
+            let e = io::Error::new(kind, "detail text");
+            assert_eq!(
+                map_io(e),
+                CoreError::Io("detail text".into()),
+                "{kind:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn default_limits_of_reader_and_writer() {
+        // Case: a new reader and writer; a writer limit above u32::MAX.
+        // Expected: both default to MAX_WIRE_FRAME_BYTES; the writer limit is clamped to
+        // u32::MAX (the header cannot announce more); the reader starts open with no timeout.
+        let (a, b) = tokio::io::duplex(8);
+        let w = FrameWriter::new(a);
+        let r = FrameReader::new(b);
+        assert_eq!(w.max_frame, MAX_WIRE_FRAME_BYTES);
+        assert_eq!(w.write_timeout, None);
+        assert_eq!(r.max_frame, MAX_WIRE_FRAME_BYTES);
+        assert_eq!(r.idle_timeout, None);
+        assert!(r.state == ReaderState::Open);
+        assert_eq!(w.with_max_frame(usize::MAX).max_frame, u32::MAX as usize);
+        assert_eq!(r.with_max_frame(usize::MAX).max_frame, usize::MAX);
+    }
+
+    #[tokio::test]
+    async fn tcp_halves_use_the_default_limits_and_no_timeouts() {
+        // Case: the TCP halves built from a split loopback stream.
+        // Expected: wire limit on both halves, no timeouts until the connection sets them.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = listener.local_addr().unwrap();
+        let (client, _server) = tokio::join!(tokio::net::TcpStream::connect(addr), listener.accept());
+        let (r, w) = client.unwrap().into_split();
+        let (tx, rx) = tcp_halves(r, w);
+        assert_eq!(tx.max_frame, MAX_WIRE_FRAME_BYTES);
+        assert_eq!(tx.write_timeout, None);
+        assert_eq!(rx.max_frame, MAX_WIRE_FRAME_BYTES);
+        assert_eq!(rx.idle_timeout(), None);
     }
 }

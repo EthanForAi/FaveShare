@@ -101,6 +101,8 @@ mod tests {
 
     const MS: fn(u64) -> Duration = Duration::from_millis;
 
+    // Case: base 100 ms, cap 1000 ms, no jitter, 7 delays.
+    // Expected: 100, 200, 400, 800, 1000, 1000, 1000 ms and attempt() = 7.
     #[test]
     fn doubles_until_cap() {
         let mut b = Backoff::new(MS(100), MS(1000)).with_jitter(0.0);
@@ -120,6 +122,8 @@ mod tests {
         assert_eq!(b.attempt(), 7);
     }
 
+    // Case: two delays, then reset().
+    // Expected: attempt() = 0 and the next delay is 100 ms.
     #[test]
     fn reset_starts_over() {
         let mut b = Backoff::new(MS(100), MS(1000)).with_jitter(0.0);
@@ -130,6 +134,8 @@ mod tests {
         assert_eq!(b.next_delay(), MS(100));
     }
 
+    // Case: 1000 ms with jitter 0.5; fixed draws 0.0, 1.0, 0.5; then 1000 random delays.
+    // Expected: 1000, 500, 750 ms for the fixed draws; every random delay is within 500..=1000 ms.
     #[test]
     fn jitter_stays_in_range() {
         let mut b = Backoff::new(MS(1000), MS(1000)).with_jitter(0.5);
@@ -142,6 +148,9 @@ mod tests {
         }
     }
 
+    // Case: 5000 delays at base 250 ms / cap 30 s; nominal(u32::MAX); cap below base; factor 3.
+    // Expected: every delay <= 30 s and nominal(u32::MAX) = 30 s; cap 10 ms under base 500 ms gives
+    // 500 ms; base 100 ms with factor 3 gives 900 ms at attempt 2.
     #[test]
     fn huge_attempts_do_not_overflow() {
         let mut b = Backoff::new(MS(250), Duration::from_secs(30)).with_jitter(0.0);

@@ -23,6 +23,9 @@ final class SubscriptionUITests: XCTestCase {
         return app
     }
 
+    // Case: the iOS app (mock core, StoreKit store, not subscribed) is launched and the + button is tapped.
+    // Expected: the paywall text "Save once. Share anywhere." appears and no add.note button; a "FaveShare Monthly…" button
+    // appears whose label contains "1 month free" (the purchase itself is not tested).
     func testWithoutSubscriptionAddOpensPaywallWithFreeMonth() throws {
         let app = launch()
 

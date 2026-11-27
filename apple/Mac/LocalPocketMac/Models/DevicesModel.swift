@@ -76,6 +76,27 @@ final class DevicesModel {
     }
 
     var thisDevice: DeviceInfo? { group.members.first(where: \.isThisDevice) }
+
+    /// The Devices screen shows the start (invite nearby, create, join) instead of the group:
+    /// no group yet, this Mac was removed, or the user chose to start a new group.
+    var showsStartScreen: Bool { !group.hasGroup || group.removedFromGroup || startingNewGroup }
+
+    /// What accepting an invitation leaves behind (one group at a time), or nil when this Mac
+    /// syncs with no one now.
+    static func leaveWarning(_ g: GroupState) -> String? {
+        guard g.hasGroup, !g.removedFromGroup else { return nil }
+        let others = g.members.filter { !$0.isThisDevice }
+        guard !others.isEmpty else { return nil }
+        let names = ListFormatter.localizedString(byJoining: others.prefix(3).map(\.name))
+        return String(localized: "This Mac leaves its current group first and stops syncing with \(names). To link your own devices again, use Add my device.")
+    }
+
+    /// "Valid for 9:59" under a code, or nil once it expired.
+    static func validFor(_ expiresAt: Date, now: Date) -> String? {
+        let left = Int(expiresAt.timeIntervalSince(now))
+        guard expiresAt > now else { return nil }
+        return String(localized: "Valid for \(left / 60):\(String(format: "%02d", left % 60))")
+    }
     var others: [DeviceInfo] { group.members.filter { !$0.isThisDevice } }
 
     func refresh() async {
@@ -318,8 +339,10 @@ final class DevicesModel {
         guard !n.isEmpty else { return String(localized: "Type your name.") }
         do {
             try await core.setPersonName(n)
-            toasts.show(String(localized: "Teammates now see you as \(n)"), style: .success)
+            // The core cleans the name (64 characters, 128 bytes): say the name it kept.
             await refresh()
+            let kept = group.myPersonName ?? n
+            toasts.show(String(localized: "Teammates now see you as \(kept)"), style: .success)
             return nil
         } catch {
             return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")

@@ -15,6 +15,8 @@ final class HistoryModel {
     /// Imports a file the user picks (App Store build: starring a name-only file).
     @ObservationIgnored var importFiles: (([URL]) async -> Void)?
     @ObservationIgnored var fullFileAccess = BuildFlavor.fullFileAccess
+    /// Where "Copy" puts a clip (unit tests use a private pasteboard).
+    @ObservationIgnored var pasteboard: NSPasteboard = .general
 
     private(set) var clips: [HistoryClip] = []
     var search = "" { didSet { if oldValue != search { Task { await refresh() } } } }
@@ -141,7 +143,7 @@ final class HistoryModel {
             return
         }
         if clip.kind.isTextual {
-            PasteboardWriter.write([clip.kind == .link ? .link(clip.text) : .text(clip.text)])
+            PasteboardWriter.write([clip.kind == .link ? .link(clip.text) : .text(clip.text)], to: pasteboard)
             toasts.show(String(localized: "Copied. Paste it anywhere."), style: .success)
             return
         }
@@ -152,10 +154,10 @@ final class HistoryModel {
         do {
             switch try await core.clipContent(id: clip.id) {
             case .text(let t):
-                PasteboardWriter.write([clip.kind == .link ? .link(t) : .text(t)])
+                PasteboardWriter.write([clip.kind == .link ? .link(t) : .text(t)], to: pasteboard)
                 toasts.show(String(localized: "Copied. Paste it anywhere."), style: .success)
             case .file(let url):
-                PasteboardWriter.write([.file(url, kind: clip.kind)])
+                PasteboardWriter.write([.file(url, kind: clip.kind)], to: pasteboard)
                 toasts.show(String(localized: "Copied “\(Fmt.short(url.lastPathComponent, 26))”. Paste it anywhere."), style: .success)
             case .unavailable:
                 toasts.show(String(localized: "The original is gone, so it can't be copied again."), style: .warning)

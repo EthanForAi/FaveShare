@@ -57,6 +57,15 @@ final class LoopbackTests: RustCoreTestCase {
 
     /// APP-02: a nearby invite through `RustCore`: A (no group) invites B (no group), B gets the
     /// invitation with the same number and accepts; both end in one group, B a new person.
+    // Case: two real cores without a group on loopback; A sees B's advertisement, invites it (not as
+    // its own device), B accepts as "Anna"; then B answers the same invitation again.
+    // Expected: B's TXT has i="1" and no g; A lists B nearby with B's short code, not in another group;
+    // the number is 0...99 and B gets inviteReceived with it from "Wen's Mac"; A gets inviteAnswered
+    // .joined "Anna's iPhone"; B gets inviteClosed; both in a group with autoPassword, B isTeam with
+    // person "Anna", members {"Wen's Mac", "Anna's iPhone"}; revealPassword is nil on both (the
+    // random password is never shown); they connect; answering again throws
+    // exactly .other("The invitation is no longer open. Ask them to invite you again.") and leaves B
+    // in the group as "Anna" with the same members and no pending invitation.
     func testNearbyInviteJoins() async throws {
         let a = try makeCore("Wen's Mac")
         let b = try makeCore("Anna's iPhone")
@@ -97,17 +106,35 @@ final class LoopbackTests: RustCoreTestCase {
         XCTAssertTrue(gb.isTeam, "B is a new person")
         XCTAssertEqual(gb.myPersonName, "Anna")
         XCTAssertEqual(Set(gb.members.map(\.name)), ["Wen's Mac", "Anna's iPhone"])
-        let pw = try await a.revealPassword()
-        _ = pw   // a random password exists on A, but the apps never show it (autoPassword)
+        // A group made by a nearby invite has a random password that is never shown (autoPassword):
+        // revealPassword gives nil on the inviter, and the invitee never knew one.
+        let pwA = try await a.revealPassword()
+        XCTAssertNil(pwA, "no password to show in an invite-made group")
+        let pwB = try await b.revealPassword()
+        XCTAssertNil(pwB)
+        let autoA = try await a.groupState().autoPassword
+        XCTAssertTrue(autoA)
         await eventually("connected") { try await b.groupState().members.contains { !$0.isThisDevice && $0.online } }
 
-        // Answering again (it is gone) is refused with a message.
-        do {
-            try await b.answerInvite(id: pending.id, accept: true, name: nil)
-            XCTFail("answered a closed invitation")
-        } catch {}
+        // Answering again (it is gone) is refused with a message, and changes nothing.
+        let membersBefore = Set(try await b.groupState().members.map(\.name))
+        let e = await caught { try await b.answerInvite(id: pending.id, accept: true, name: nil) }
+        XCTAssertEqual(e, .other("The invitation is no longer open. Ask them to invite you again."))
+        let after = try await b.groupState()
+        XCTAssertTrue(after.hasGroup)
+        XCTAssertEqual(after.myPersonName, "Anna")
+        XCTAssertEqual(Set(after.members.map(\.name)), membersBefore)
+        let stillPending = await b.pendingInvite()
+        XCTAssertNil(stillPending)
     }
 
+    // Case: a joined pair (clipboard sharing off on A): A records a clip and a note, B imports a ~5 MB
+    // video, A deletes the note, then A removes B and changes the password.
+    // Expected: B gets itemArrived "Shipping" from "Studio Mac" with the same body/origin; A shows it
+    // .synced with deliveries [savedHere, upToDate] (last "MacBook Air"); A gets the file (.video,
+    // .local, same name and bytes, with progress events); the note lands in B's trash; the clip stays
+    // on A only; B counts all 1, trash 1, history 0; B gets removedFromGroup, no group, phase .noGroup,
+    // keeps the file; password change recommended, then cleared, new password revealed on A.
     func testJoinSyncFilesTrashHistoryAndRemoval() async throws {
         let (a, b, ea, eb) = try await pair()
 
@@ -196,6 +223,10 @@ final class LoopbackTests: RustCoreTestCase {
         XCTAssertEqual(v35, "a brand new password")
     }
 
+    // Case: a synced note; both go offline, edit its body differently, reconnect; A resolves with .b.
+    // Expected: offline A advertises nothing and the note's delivery is .waiting; after reconnect both
+    // have a conflict on field "body" between "Studio Mac" and "MacBook Air", delivery .conflict, last
+    // delivery code .differentVersion; after resolving both have no conflict and B's text as the body.
     func testConcurrentEditsMakeAConflictThatResolvesEverywhere() async throws {
         let (a, b, _, eb) = try await pair()
         let id = try await a.createText(title: "Reply", body: "Orders ship within 2 business days.", kind: .text, collectionId: nil)

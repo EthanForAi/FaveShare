@@ -37,6 +37,13 @@ fn push(from: &Store, to: &Store) -> usize {
     n
 }
 
+// Case: A makes a collection, 7 notes, one edit, one tag and one delete, pushes to B; B pushes
+// back; B edits a body and restores the deleted note and pushes to A.
+// Expected: seq 11; changes_since(0,3) gives 3 records with more=true, (0,100) gives 8 once each,
+// last_seq 11; B gets 8 records, LibraryChanged and no ItemArrived, 6 listed, 1 in trash, tag "x",
+// collection count 6, search "first" finds 1; pushing back sends 0 and an identical put writes
+// nothing; B's 2 changes reach A; record indexes match; B's cursor is acked to its current seq
+// with 0 changes after it.
 #[test]
 fn round_trip_converges() {
     let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -125,6 +132,8 @@ fn round_trip_converges() {
     assert_eq!(b.count_changes_after(cur.sent_acked_seq).unwrap(), 0);
 }
 
+// Case: B takes a snapshot of a record, edits it locally to "local edit", then puts the old snapshot.
+// Expected: put_merged fails with CoreError::Invalid and the title stays "local edit".
 #[test]
 fn stale_put_is_rejected() {
     let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -142,6 +151,8 @@ fn stale_put_is_rejected() {
     assert_eq!(b.favorite(&id).unwrap().summary.title, "local edit");
 }
 
+// Case: the store observes an HLC 10,000 s in the future, then creates a note.
+// Expected: now_hlc() is greater than the observed HLC, and so is the note's created stamp.
 #[test]
 fn hlc_observe_and_now() {
     let d = tempfile::tempdir().unwrap();
@@ -153,6 +164,9 @@ fn hlc_observe_and_now() {
     assert!(s.favorite_record(&id).unwrap().unwrap().created > far);
 }
 
+// Case: append an Add entry, then the same Add again with a Rename; set a peer cursor.
+// Expected: the log is [add, rename] (no duplicate), MembersChanged is emitted, display name is
+// "Wen's iPhone"; the cursor starts default and reads back as set, peer_cursors lists only it.
 #[test]
 fn membership_log_and_cursors() {
     let d = tempfile::tempdir().unwrap();
@@ -239,6 +253,12 @@ fn conflicted(s: &Store, other: DeviceId) -> (RecordId, lp_model::FavoriteRecord
     (id, rec)
 }
 
+// Case: a body conflict between "version from mac" and "version from phone", resolved by A, by B,
+// by KeepBoth, and by a later local edit.
+// Expected: A: returns None, body "version from mac", vv dominates with own counter raised, no
+// conflicts, has_conflict false, "_lp_siblings" removed; B: body "version from phone"; KeepBoth:
+// original keeps the mac text and a copy "Plan (iPhone version)" holds the phone text; a local
+// edit of the body clears the conflict.
 #[test]
 fn resolve_conflict_choices() {
     let d = tempfile::tempdir().unwrap();
@@ -305,6 +325,8 @@ fn resolve_conflict_choices() {
     assert!(s.conflicts(&id).unwrap().is_empty());
 }
 
+// Case: two texts equal after case/space folding, one different text, and the same file imported twice.
+// Expected: 2 suggestion groups, [f1, f2] and [a, b]; library count stays 5 (nothing merged).
 #[test]
 fn duplicate_suggestions_never_merge() {
     // TC42
@@ -329,6 +351,8 @@ fn duplicate_suggestions_never_merge() {
     assert_eq!(s.library_counts().unwrap().all, 5, "nothing merged");
 }
 
+// Case: import a 1000-byte file, record a 300-byte image clip, write a 50-byte partial file.
+// Expected: favorites 1000 B, history cache 300 B with limit 500 MiB, partial 50 B, database > 0 B.
 #[test]
 fn storage_report_counts() {
     let d = tempfile::tempdir().unwrap();

@@ -18,6 +18,8 @@ async fn pair() -> (Connection, Connection) {
     (a.unwrap(), b.unwrap())
 }
 
+// Case: bind a Listener to 127.0.0.1:0.
+// Expected: port() is not 0 and equals local_addr().port().
 #[tokio::test]
 async fn bind_port_zero_exposes_port() {
     let l = Listener::bind(any_port()).await.unwrap();
@@ -25,6 +27,9 @@ async fn bind_port_zero_exposes_port() {
     assert_eq!(l.local_addr().port(), l.port());
 }
 
+// Case: send frames of 0 bytes, 1 byte and MAX_FRAME_BYTES over a loopback pair.
+// Expected: the dialer's peer_addr equals the acceptor's local_addr; each frame arrives in order
+// with the same length and bytes.
 #[tokio::test]
 async fn frames_of_0_1_and_2mib_round_trip() {
     let (mut a, mut b) = pair().await;
@@ -46,6 +51,9 @@ async fn frames_of_0_1_and_2mib_round_trip() {
     sender.await.unwrap();
 }
 
+// Case: send a frame of exactly MAX_WIRE_FRAME_BYTES, then one of MAX_WIRE_FRAME_BYTES + 1.
+// Expected: the first arrives with length MAX_WIRE_FRAME_BYTES; the second send fails with
+// CoreError::Invalid.
 #[tokio::test]
 async fn max_wire_frame_is_accepted_and_one_more_byte_is_not() {
     let (mut a, mut b) = pair().await;
@@ -67,6 +75,8 @@ async fn max_wire_frame_is_accepted_and_one_more_byte_is_not() {
     t.await.unwrap();
 }
 
+// Case: a raw TCP peer writes a length prefix of MAX_WIRE_FRAME_BYTES + 1.
+// Expected: recv returns Err(CoreError::Protocol); the next recv returns Err(CoreError::Closed).
 #[tokio::test]
 async fn oversize_announcement_from_peer_is_rejected() {
     use tokio::io::AsyncWriteExt;
@@ -85,6 +95,8 @@ async fn oversize_announcement_from_peer_is_rejected() {
     assert_eq!(conn.receiver.recv().await, Err(CoreError::Closed));
 }
 
+// Case: both ends send 500 frames of varying size (up to ~40 KB) while receiving at the same time.
+// Expected: each side receives frame numbers 0..500 in order.
 #[tokio::test]
 async fn concurrent_send_and_recv_in_both_directions() {
     let (a, b) = pair().await;
@@ -116,6 +128,9 @@ async fn concurrent_send_and_recv_in_both_directions() {
     assert_eq!(gb, expected);
 }
 
+// Case: the peer drops the connection; then, on a new pair, the peer sends "bye" and half-closes.
+// Expected: recv gives Ok(None) after a drop; after half-close it gives Some("bye") then None,
+// and the half-closed side still receives "ack" sent back.
 #[tokio::test]
 async fn peer_close_yields_none() {
     let (a, mut b) = pair().await;
@@ -132,22 +147,27 @@ async fn peer_close_yields_none() {
     assert_eq!(a.receiver.recv().await.unwrap(), Some(b"ack".to_vec()));
 }
 
+// Case: drop the peer, then send 64 KB frames up to 50 times, 10 ms apart.
+// Expected: a send fails within those 50 tries, and its error is exactly CoreError::Closed (the
+// peer reset or broke the connection), not Io or Timeout.
 #[tokio::test]
 async fn send_after_peer_closed_fails() {
     let (mut a, b) = pair().await;
     drop(b);
     // The first writes may still succeed (kernel buffer); within a few tries we must see an error.
-    let mut failed = false;
+    let mut failed = None;
     for _ in 0..50 {
-        if a.sender.send(vec![0; 64 * 1024]).await.is_err() {
-            failed = true;
+        if let Err(e) = a.sender.send(vec![0; 64 * 1024]).await {
+            failed = Some(e);
             break;
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    assert!(failed);
+    assert_eq!(failed, Some(CoreError::Closed));
 }
 
+// Case: dial an address whose listener was just dropped.
+// Expected: dial returns Err(CoreError::Io) or Err(CoreError::Closed).
 #[tokio::test]
 async fn dial_refused_is_an_error_not_a_hang() {
     let l = Listener::bind(any_port()).await.unwrap();
@@ -160,6 +180,8 @@ async fn dial_refused_is_an_error_not_a_hang() {
     );
 }
 
+// Case: dial the unroutable 192.0.2.1:9 with a 300 ms timeout.
+// Expected: the call ends in under 2 s; if it took 290 ms or more, the error is CoreError::Timeout.
 #[tokio::test]
 async fn dial_timeout_is_bounded() {
     // 192.0.2.1 (TEST-NET-1) is never routed. Depending on the host the connect hangs (our
@@ -178,6 +200,8 @@ async fn dial_timeout_is_bounded() {
     }
 }
 
+// Case: dial Endpoint "localhost:<port>" with dial_endpoint and send [1, 2, 3].
+// Expected: the accepted connection receives Some([1, 2, 3]).
 #[tokio::test]
 async fn dial_endpoint_by_name() {
     let l = Listener::bind(any_port()).await.unwrap();
@@ -193,6 +217,8 @@ async fn dial_endpoint_by_name() {
     assert_eq!(s.receiver.recv().await.unwrap(), Some(vec![1, 2, 3]));
 }
 
+// Case: open a loopback pair with default SocketOptions.
+// Expected: the dialer's socket has TCP_NODELAY and SO_KEEPALIVE both on.
 #[tokio::test]
 async fn socket_options_are_applied() {
     let (a, _b) = pair().await;
@@ -202,6 +228,8 @@ async fn socket_options_are_applied() {
     assert!(sock.keepalive().unwrap());
 }
 
+// Case: listener with read_idle_timeout 100 ms; the client sends nothing, then sends [5].
+// Expected: the first recv returns Err(CoreError::Timeout); the next recv returns Some([5]).
 #[tokio::test]
 async fn read_idle_timeout() {
     let opts = SocketOptions {
@@ -217,6 +245,8 @@ async fn read_idle_timeout() {
     assert_eq!(s.receiver.recv().await.unwrap(), Some(vec![5]));
 }
 
+// Case: poll the Listener as a futures Stream while a client dials it.
+// Expected: the stream yields a connection whose peer address equals the client's local_addr.
 #[tokio::test]
 async fn listener_is_a_stream() {
     use std::future::poll_fn;
@@ -231,6 +261,9 @@ async fn listener_is_a_stream() {
 }
 
 // TC40: nothing listens while the network gate is closed.
+// Case: ListenerService with the gate closed, then opened, closed and opened again, then shut down.
+// Expected: port() is None while closed; when open a dial connects and "hi" arrives; when closed
+// again dial fails; reopening rebinds the same port; after shutdown dial fails.
 #[tokio::test]
 async fn listener_service_follows_the_gate() {
     let gate = NetworkGate::new(false);
@@ -263,6 +296,11 @@ async fn listener_service_follows_the_gate() {
     assert!(dial(addr, Duration::from_secs(1)).await.is_err());
 }
 
+// Case: PeerDialer points at a closed port; after 2+ backoff attempts a listener appears; later
+// the owner calls connection_lost().
+// Expected: status reaches BackingOff (attempt >= 2), then a connection arrives within 3 s and status
+// is Connected; [9] gets through; no second connection while connected; after connection_lost a new
+// connection arrives within 3 s.
 #[tokio::test]
 async fn peer_dialer_retries_until_peer_appears_then_reconnects() {
     let gate = NetworkGate::new(true);
@@ -308,6 +346,9 @@ async fn peer_dialer_retries_until_peer_appears_then_reconnects() {
 }
 
 // TC40: the dialer does nothing while sync is not allowed, and starts when it is.
+// Case: PeerDialer with the gate closed is given an endpoint via set_endpoints; then the gate opens.
+// Expected: while closed status is Idle, no connection is produced and the listener accepts nothing in
+// 100 ms; once open a connection arrives within 3 s and is accepted.
 #[tokio::test]
 async fn peer_dialer_obeys_the_gate_and_endpoint_updates() {
     let gate = NetworkGate::new(false);
@@ -333,6 +374,8 @@ async fn peer_dialer_obeys_the_gate_and_endpoint_updates() {
     let _s = l.accept().await.unwrap();
 }
 
+// Case: PeerDialer gets a dead endpoint first and a live listener second.
+// Expected: a connection arrives within 3 s and its peer port is the live listener's port.
 #[tokio::test]
 async fn peer_dialer_tries_each_endpoint() {
     let gate = NetworkGate::new(true);
@@ -353,6 +396,9 @@ async fn peer_dialer_tries_each_endpoint() {
 // Bonjour hands over mDNS host names (`Studio-Mac.local`), not IPs: the dialer resolves names
 // through the OS resolver. `localhost` stands in for a `.local` name here; a listener on the
 // dual-stack wildcard accepts whichever address family the name resolves to first.
+// Case: PeerDialer is given "localhost:<port>" (a host name, not an IP).
+// Expected: the endpoint host is "localhost" with no socket_addr; a connection arrives within 3 s
+// and [4, 2] reaches the listener.
 #[tokio::test]
 async fn peer_dialer_resolves_host_names() {
     let gate = NetworkGate::new(true);

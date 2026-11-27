@@ -237,7 +237,9 @@ impl GroupManager {
         let id = RecordId::new();
         let op = MemberOp::Add {
             device: self.identity.device(),
-            name: name.to_string(),
+            // Cleaned like a joiner's name: a name over the membership limit would make the
+            // founder entry (and with it the whole group) invalid.
+            name: crate::join::sanitize_name(name),
             kind,
             sign_pub: self.identity.sign_pub(),
             dh_pub: self.identity.dh_pub(),
@@ -413,6 +415,14 @@ mod tests {
         GroupManager::new(store, id)
     }
 
+    // Case: create a group with "short", with a too-weak KDF (1024 KiB), with valid input, and a
+    // second time (another password); then format the config with Debug.
+    // Expected: "short" → Invalid("password must have at least 10 characters"); weak KDF →
+    // Invalid("KDF parameters below the minimum"); after both, no config and no password stored;
+    // valid → epoch 1, group_id == entry id, log verifies with this device a member, config and
+    // password stored; the second create → Invalid("this device is already in a group") and the
+    // stored config and password are unchanged; Debug output has neither the group secret nor the
+    // verifier in hex.
     #[test]
     fn create_group_rules() {
         let m = manager(1);
@@ -427,8 +437,8 @@ mod tests {
             .unwrap_err(),
             CoreError::Invalid("password must have at least 10 characters".into())
         );
-        assert!(m
-            .create_group_with_params(
+        assert_eq!(
+            m.create_group_with_params(
                 "long enough pw",
                 "Mac",
                 DeviceKind::Mac,
@@ -439,7 +449,12 @@ mod tests {
                     p: 1
                 }
             )
-            .is_err());
+            .unwrap_err(),
+            CoreError::Invalid("KDF parameters below the minimum".into())
+        );
+        // Neither refused create stored anything.
+        assert_eq!(m.config().unwrap(), None);
+        assert!(m.stored_password().unwrap().is_none());
         let (cfg, entry) = m
             .create_group_with_params(
                 "long enough pw",
@@ -453,20 +468,28 @@ mod tests {
         assert_eq!(cfg.group_id, entry.id.0);
         let st = membership::verify_log(&cfg.group_id, &[entry]).unwrap();
         assert!(st.is_member(&m.device()));
-        assert_eq!(m.config().unwrap(), Some(cfg));
+        assert_eq!(m.config().unwrap(), Some(cfg.clone()));
         assert_eq!(
             m.stored_password().unwrap().as_deref().map(|s| s.as_str()),
             Some("long enough pw")
         );
-        assert!(m
-            .create_group_with_params(
-                "long enough pw",
+        assert_eq!(
+            m.create_group_with_params(
+                "another password",
                 "Mac",
                 DeviceKind::Mac,
                 Hlc::new(1, 0),
                 KdfParams::INSECURE_TEST
             )
-            .is_err());
+            .unwrap_err(),
+            CoreError::Invalid("this device is already in a group".into())
+        );
+        // The refused second create left the first group as it was.
+        assert_eq!(m.config().unwrap(), Some(cfg.clone()));
+        assert_eq!(
+            m.stored_password().unwrap().as_deref().map(|s| s.as_str()),
+            Some("long enough pw")
+        );
         // Debug output never contains secrets.
         let cfg = m.config().unwrap().unwrap();
         let dbg = format!("{cfg:?}");
@@ -477,6 +500,11 @@ mod tests {
     }
 
     // TC33 (config part): password change bumps the epoch and rotates every secret.
+    // Case: A changes the password; member B applies A's new config, then the old and the same
+    // config again; then another group's config (epoch 99) and garbage.
+    // Expected: epoch 2, entry PasswordChanged{epoch: 2}, new salt, verifier and secret, same group
+    // id; B applies it (true), epoch 2, no stored password; older and equal configs return false, B
+    // keeps c2; the foreign config and garbage are errors.
     #[test]
     fn change_password_and_apply_newest_epoch() {
         let a = manager(1);
@@ -528,6 +556,10 @@ mod tests {
         assert!(b.apply_group_config(b"garbage").is_err());
     }
 
+    // Case: discovery tags of a secret for day 20,000, neighbouring days, another secret, upper
+    // case and a bad tag.
+    // Expected: 16 chars; differs by day and by secret; matches on days 19,999-20,001 and in upper
+    // case; no match on 20,002, with another secret or for "zz"; day_number(3 days + 5 ms) == 3.
     #[test]
     fn discovery_tags() {
         let secret = [5u8; 32];

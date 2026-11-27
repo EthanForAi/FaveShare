@@ -96,6 +96,9 @@ pub fn derive_verifier(
 mod tests {
     use super::*;
 
+    // Case: passwords "short", 9 digits, 10 digits, 9 and 10 Chinese characters.
+    // Expected: 9 digits and 9 Chinese characters are rejected, 10 of either are accepted (length in
+    // characters, not bytes); "short" is rejected.
     #[test]
     fn password_rules() {
         assert!(check_password_rules("short").is_err());
@@ -106,6 +109,10 @@ mod tests {
         assert!(check_password_rules("密码密码密码密码密码").is_ok());
     }
 
+    // Case: derive with the same password and salt twice, a one-letter-different password, another
+    // salt, and memory cost 1 << 30 KiB.
+    // Expected: the same inputs give equal verifiers, a changed password or salt gives a different
+    // one, and the huge memory cost returns an error.
     #[test]
     fn verifier_depends_on_password_and_salt() {
         let p = KdfParams::INSECURE_TEST;
@@ -130,6 +137,8 @@ mod tests {
 
     /// Prints the cost of the production parameters. Run with
     /// `cargo test -p lp-crypto --release -- --ignored kdf_timing --nocapture`.
+    // Case: 5 hashes each with the DEFAULT and MIN parameters (ignored; manual timing run).
+    // Expected: every derive_verifier call returns Ok; the time per hash is only printed, not checked.
     #[test]
     #[ignore]
     fn kdf_timing() {

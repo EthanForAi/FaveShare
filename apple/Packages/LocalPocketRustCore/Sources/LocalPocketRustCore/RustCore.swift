@@ -154,6 +154,11 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
     }
 
     public func update(id: String, title: String?, body: String?, notes: String?) async throws {
+        // The core refuses a blank body with one wording; links get their own, as in `createText`.
+        if let body, body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           let d = try? await node.favorite(id: id), d.summary.kind == .link {
+            throw CoreError.invalid(CoreText.l("Add a link first."))
+        }
         try await ffi { try await node.update(id: id, title: title, body: body, notes: notes) }
     }
 

@@ -14,6 +14,11 @@ fn clip(c: ClipContent, at: u64) -> NewClip {
     }
 }
 
+// Case: record a text twice in a row, a link, the text again, a file reference and a name-only file; pin and search.
+// Expected: the repeat returns None, count stays 1 and copied_at updates; the later repeat is a new id;
+// HistoryChanged fires; list order is [c, b, a], newest stored as Text{11}; pinned a lists first;
+// "example" finds 1; the .mov is Video, 5000 bytes, Reference, cache 0 bytes; name-only is NameOnly with
+// no path/size; library seq and count stay 0.
 #[test]
 fn record_dedupe_list_pin_search() {
     let dir = tempfile::tempdir().unwrap();
@@ -100,6 +105,11 @@ fn record_dedupe_list_pin_search() {
     assert_eq!(s.library_counts().unwrap().all, 0);
 }
 
+// Case: history policy 30 days / 5 entries / 2500-byte cache / 7-day cache age; record images (one 8 days
+// old, three 1000-byte, one 3000-byte), old text, pin one image, add 10 texts, cleanup, clear, cleanup later.
+// Expected: new image CachedCopy{1000} on disk, old one Expired; over the cap the oldest copy is Expired,
+// cache <= 2500; the 3000-byte image is source_missing; 40-day text gone, count <= 5, pinned kept;
+// clear leaves only the pinned image, whose copy later Expires; library seq, favorite, file and asset count unchanged.
 #[test]
 fn image_cache_caps_and_cleanup_never_touch_library() {
     // TC03, TC04
@@ -249,6 +259,11 @@ fn image_cache_caps_and_cleanup_never_touch_library() {
     assert_eq!(count_files(&s.paths().assets), assets_before);
 }
 
+// Case: favorite_from_history for a code clip (twice), a cached image, a file reference, a deleted
+// file, and a name-only clip with and without a resolved path.
+// Expected: code favorite with body "SELECT 1;" and favorited_as set, same id on repeat; image favorite
+// .png whose bytes survive history clear; file favorite named "notes.txt"; deleted source gives
+// SourceMissing, no new favorite, clip marked source_missing; name-only gives SourceMissing, with a path already_in is Some.
 #[test]
 fn favorite_from_history_flows() {
     let dir = tempfile::tempdir().unwrap();
@@ -364,6 +379,9 @@ fn favorite_from_history_flows() {
     assert!(r.already_in.is_some(), "same bytes as notes.txt");
 }
 
+// Case: history disabled, record a clip; enable with 1Password excluded, record from 1Password and from no app.
+// Expected: disabled returns None and count 0; settings round-trip; the excluded app's clip is None,
+// the other is recorded; final count 1.
 #[test]
 fn history_disabled_records_nothing() {
     let dir = tempfile::tempdir().unwrap();

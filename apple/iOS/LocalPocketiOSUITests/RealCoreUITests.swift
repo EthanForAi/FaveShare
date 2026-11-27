@@ -6,6 +6,11 @@ import XCTest
 final class RealCoreUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
+    // Case: fresh real-core install; tap "This is my first device", create a group with a password,
+    // open the app, add a note "Saved on the real core." through the composer.
+    // Expected: onboarding appears unforced, the device code is shown, the empty library shows "No
+    // favorites here", the saved note's row appears; the chips read exactly "All, 1" (selected) and
+    // "Unsorted, 1"; exactly one favorite row is listed and it is the saved note.
     func testFreshInstallCreatesGroupAndSavesANote() {
         let app = XCUIApplication()
         app.launchArguments = ["-LPFreshData", "YES", "-LPNoClipboardCheck", "YES", "-LPSubscription", "active"]
@@ -38,6 +43,17 @@ final class RealCoreUITests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Saved on the real core")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8))
         // Counts come from the core: All 1, Unsorted 1.
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Unsorted")).firstMatch.waitForExistence(timeout: 5))
+        for (id, label) in [("chip.all", "All, 1"), ("chip.unsorted", "Unsorted, 1")] {
+            let chip = app.buttons[id]
+            XCTAssertTrue(chip.waitForExistence(timeout: 5), id)
+            let counted = expectation(for: NSPredicate(format: "label == %@", label), evaluatedWith: chip)
+            wait(for: [counted], timeout: 5)
+            XCTAssertEqual(chip.label, label)
+        }
+        XCTAssertTrue(app.buttons["chip.all"].isSelected)
+        // Exactly one favorite is listed: the saved note.
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "favorite.row."))
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertTrue(rows.firstMatch.label.contains("Saved on the real core."))
     }
 }

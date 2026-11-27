@@ -235,3 +235,192 @@ pub fn resolve_device(node: &Node, s: &str) -> Result<DeviceId> {
         _ => Err(CoreError::Invalid(format!("ambiguous device {s}"))),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lp_model::{AssetHash, DeviceKind, Hlc, PauseReason, RecordId};
+    use lp_node::DeviceStatus;
+
+    const PEER: DeviceId = DeviceId([0xab; 16]);
+
+    fn peer_hex() -> String {
+        "ab".repeat(16)
+    }
+
+    // Case: every core event printed by `lp serve --json`.
+    // Expected: the JSON object in the row: an `event` name in snake case plus the ids and
+    // numbers of that event; simple events have only the name.
+    #[test]
+    fn event_json_table() {
+        let hash = AssetHash([0x11; 32]);
+        let hx = "11".repeat(32);
+        let rows: Vec<(CoreEvent, Value)> = vec![
+            (
+                CoreEvent::LibraryChanged,
+                json!({"event": "librarychanged"}),
+            ),
+            (
+                CoreEvent::HistoryChanged,
+                json!({"event": "historychanged"}),
+            ),
+            (
+                CoreEvent::MembersChanged,
+                json!({"event": "memberschanged"}),
+            ),
+            (
+                CoreEvent::RemovedFromGroup,
+                json!({"event": "removedfromgroup"}),
+            ),
+            (
+                CoreEvent::ItemArrived {
+                    id: RecordId([0xcd; 16]),
+                    title: "a private title".into(),
+                    from: PEER,
+                },
+                json!({"event": "item_arrived", "id": "cd".repeat(16), "from": peer_hex()}),
+            ),
+            (
+                CoreEvent::PeerStatus {
+                    peer: PEER,
+                    online: true,
+                },
+                json!({"event": "peer_status", "peer": peer_hex(), "online": true}),
+            ),
+            (
+                CoreEvent::PeerStatus {
+                    peer: PEER,
+                    online: false,
+                },
+                json!({"event": "peer_status", "peer": peer_hex(), "online": false}),
+            ),
+            (
+                CoreEvent::TransferProgress {
+                    hash,
+                    done: 5,
+                    total: 10,
+                    incoming: true,
+                },
+                json!({"event": "transfer_progress", "hash": hx, "done": 5, "total": 10, "incoming": true}),
+            ),
+            (
+                CoreEvent::TransferFinished {
+                    hash,
+                    ok: false,
+                    incoming: false,
+                },
+                json!({"event": "transfer_finished", "hash": hx, "ok": false, "incoming": false}),
+            ),
+            (
+                CoreEvent::TransferPaused {
+                    hash,
+                    reason: PauseReason::Disconnected,
+                },
+                json!({"event": "transfer_paused", "hash": hx, "reason": "Disconnected"}),
+            ),
+            (
+                CoreEvent::TransferPaused {
+                    hash,
+                    reason: PauseReason::NetworkNotAllowed,
+                },
+                json!({"event": "transfer_paused", "hash": hx, "reason": "NetworkNotAllowed"}),
+            ),
+            (
+                CoreEvent::TransferPaused {
+                    hash,
+                    reason: PauseReason::NoSpace { needed: 9 },
+                },
+                json!({"event": "transfer_paused", "hash": hx, "reason": "NoSpace { needed: 9 }"}),
+            ),
+            (
+                CoreEvent::DeliveryChanged { peer: PEER },
+                json!({"event": "delivery_changed", "peer": peer_hex()}),
+            ),
+            (
+                CoreEvent::VersionMismatch {
+                    peer: PEER,
+                    peer_max: 7,
+                },
+                json!({"event": "version_mismatch", "peer": peer_hex(), "peer_max": 7}),
+            ),
+            (
+                CoreEvent::JoinAttemptFailed { attempts: 3 },
+                json!({"event": "join_attempt_failed", "attempts": 3}),
+            ),
+        ];
+        for (e, want) in rows {
+            assert_eq!(event_json(&e), want, "{e:?}");
+        }
+    }
+
+    // Case: an arrived favorite with a title.
+    // Expected: the title (user content) is not in the printed event at all.
+    #[test]
+    fn event_json_never_prints_titles() {
+        let v = event_json(&CoreEvent::ItemArrived {
+            id: RecordId([1; 16]),
+            title: "TOP-SECRET-TITLE".into(),
+            from: PEER,
+        });
+        assert!(!v.to_string().contains("TOP-SECRET-TITLE"));
+        assert_eq!(v.as_object().unwrap().len(), 3);
+    }
+
+    // Case: a member as printed by `lp members --json`, for this device and for a removed
+    // phone with pending changes.
+    // Expected: device id in hex, name, kind code, flags, the status code name and the
+    // pending count.
+    #[test]
+    fn member_json_fields() {
+        let me = MemberInfo {
+            device: PEER,
+            name: "Studio Mac".into(),
+            kind: DeviceKind::Mac,
+            is_self: true,
+            online: false,
+            removed: false,
+            status: DeviceStatus::SavedHere,
+            last_seen: Hlc::ZERO,
+            pending_changes: 0,
+            person: PEER,
+            person_name: None,
+        };
+        assert_eq!(
+            member_json(&me),
+            json!({
+                "device": peer_hex(), "name": "Studio Mac", "kind": "mac", "this_device": true,
+                "online": false, "removed": false, "status": "SavedHere", "pending_changes": 0,
+            })
+        );
+        let other = MemberInfo {
+            name: "小明的 iPhone".into(),
+            kind: DeviceKind::Iphone,
+            is_self: false,
+            online: true,
+            removed: true,
+            status: DeviceStatus::Downloading { have: 1, total: 2 },
+            pending_changes: 12,
+            ..me
+        };
+        assert_eq!(
+            member_json(&other),
+            json!({
+                "device": peer_hex(), "name": "小明的 iPhone", "kind": "iphone",
+                "this_device": false, "online": true, "removed": true,
+                "status": "Downloading { have: 1, total: 2 }", "pending_changes": 12,
+            })
+        );
+    }
+
+    // Case: the runtime the sync commands run on.
+    // Expected: it builds, and a task with a timer runs on it.
+    #[test]
+    fn runtime_runs_timers() {
+        let rt = runtime().unwrap();
+        let v = rt.block_on(async {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+            7
+        });
+        assert_eq!(v, 7);
+    }
+}

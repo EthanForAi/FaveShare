@@ -9,6 +9,13 @@ fn sha(b: &[u8]) -> lp_model::AssetHash {
     lp_model::AssetHash(Sha256::digest(b).into())
 }
 
+// Case: import a 3,000,000-byte Report.pdf into Work, the same bytes again as "copy.pdf", delete
+// the source, then import shot.PNG and demo.mov.
+// Expected: first import has no already_in; File kind, title "Report.pdf", mime application/pdf,
+// exact size and SHA-256, Local, same bytes on disk; second is a new favorite whose hint names the
+// first and "Work"; 1 asset file, empty import-tmp.
+// Expected: the stored file still exists after the source is deleted; the PNG imports as Image and
+// the MOV as Video.
 #[test]
 fn import_streams_hashes_and_dedupes() {
     // TC10
@@ -67,6 +74,9 @@ fn import_streams_hashes_and_dedupes() {
     );
 }
 
+// Case: import a missing path, then a directory.
+// Expected: both fail with CoreError::SourceMissing; change seq unchanged, 0 favorites, no asset or
+// import-tmp files.
 #[test]
 fn missing_source_creates_nothing() {
     // TC05
@@ -89,23 +99,48 @@ fn missing_source_creates_nothing() {
     assert_eq!(count_files(&s.paths().import_tmp), 0);
 }
 
+// Case: import a 10,000-byte big.bin with free space forced to 5,000, then with the override
+// removed.
+// Expected: first exactly CoreError::NoSpace{needed: 11000} (size plus 10%), with the change seq
+// unchanged, 0 favorites, no asset or import-tmp files; then the import succeeds with no
+// already_in hint, 1 favorite of kind File titled "big.bin", byte_size 10000, the bytes' SHA-256,
+// Local, the same bytes on disk, 1 asset file and an empty import-tmp.
 #[test]
 fn no_space_refuses_import() {
     // TC24
     let dir = tempfile::tempdir().unwrap();
     let s = open(dir.path());
-    let p = write_file(dir.path(), "big.bin", &vec![7u8; 10_000]);
+    let bytes = vec![7u8; 10_000];
+    let p = write_file(dir.path(), "big.bin", &bytes);
+    let seq = s.current_seq().unwrap();
     s.set_free_space_override(Some(5_000));
-    assert!(matches!(
-        s.import_file(&p, None, None),
-        Err(CoreError::NoSpace { .. })
-    ));
+    assert_eq!(
+        s.import_file(&p, None, None).unwrap_err(),
+        CoreError::NoSpace { needed: 11_000 }
+    );
+    assert_eq!(s.current_seq().unwrap(), seq);
     assert_eq!(s.library_counts().unwrap().all, 0);
     assert_eq!(count_files(&s.paths().assets), 0);
+    assert_eq!(count_files(&s.paths().import_tmp), 0);
     s.set_free_space_override(None);
-    assert!(s.import_file(&p, None, None).is_ok());
+    let r = s.import_file(&p, None, None).unwrap();
+    assert!(r.already_in.is_none());
+    assert_eq!(s.library_counts().unwrap().all, 1);
+    let d = s.favorite(&r.favorite_id).unwrap();
+    assert_eq!(d.summary.kind, FavoriteKind::File);
+    assert_eq!(d.summary.title, "big.bin");
+    assert_eq!(d.summary.byte_size, Some(10_000));
+    assert_eq!(d.summary.asset, Some(sha(&bytes)));
+    assert_eq!(d.summary.local_state, LocalState::Local);
+    assert_eq!(std::fs::read(d.file_path.unwrap()).unwrap(), bytes);
+    assert_eq!(count_files(&s.paths().assets), 1);
+    assert_eq!(count_files(&s.paths().import_tmp), 0);
 }
 
+// Case: leave a temp import file, an orphan asset and two stray partial downloads, then reopen and
+// run maintenance.
+// Expected: import-tmp and partial dirs are empty after reopening, 0 favorites; maintenance reports
+// 1 asset removed and the assets dir is empty.
 #[test]
 fn crash_mid_import_leaves_no_broken_favorite() {
     // TC05 / TC24: simulate a crash after streaming into import-tmp (and one after the rename
@@ -132,6 +167,10 @@ fn crash_mid_import_leaves_no_broken_favorite() {
     assert_eq!(count_files(&s.paths().assets), 0);
 }
 
+// Case: two favorites share one file; the first gets a 4-byte thumbnail; delete and purge the
+// first, then the second.
+// Expected: 2 asset files; after delete still 2 and trash_bytes 4; after purging the first the
+// thumbnail is gone and 1 file remains; after purging both, 0.
 #[test]
 fn purge_releases_unreferenced_assets_only() {
     let dir = tempfile::tempdir().unwrap();
@@ -155,6 +194,14 @@ fn purge_releases_unreferenced_assets_only() {
     assert_eq!(count_files(&s.paths().assets), 0);
 }
 
+// Case: download a 2,500,000-byte asset in chunks with a wrong offset, a disk-full refusal and a
+// restart; then finish corrupted and wrong-size downloads.
+// Expected: Missing → Partial{1,000,000}; wrong offset CoreError::Invalid; disk full
+// CoreError::NoSpace with have unchanged; after reopen Partial{1,000,000} and
+// Downloading{1,000,000}; finish true → Full{size}, read_chunk at 2,000,000 returns the tail,
+// Local.
+// Expected: corrupted bytes and a wrong size make finish return false and leave it Missing;
+// discard_partial also leaves it Missing.
 #[test]
 fn write_chunk_finish_and_verification_failure() {
     // TC11 / TC12 / TC24
@@ -266,6 +313,11 @@ fn remote_file(size: u64, seed: u8) -> lp_model::FavoriteRecord {
     )
 }
 
+// Case: a 1 MiB and a 500 MiB remote file (each with a thumbnail) on a desktop, a phone, a phone
+// with auto-download -1 and a phone with keep offline.
+// Expected: desktop wants 4, largest last; phone wants 3 (not the big file) and the big file is
+// Remote until request_download adds it; always-download phone wants 2; keep-offline goes from 1 to
+// 2 and keep_offline is true.
 #[test]
 fn wanted_by_profile() {
     let mb = 1024 * 1024;
@@ -328,6 +380,12 @@ fn wanted_by_profile() {
     assert!(phone3.favorite(&big.id).unwrap().keep_offline);
 }
 
+// Case: a phone holds a kept-offline, a recently opened and a plain downloaded file plus its own
+// unverified import; evict for unlimited space now, then a week later after the Mac verified the
+// import; a desktop store also evicts.
+// Expected: the import is unreplicated; first eviction frees 3000 (plain only, now Remote, others
+// Local); nothing is wanted until request_download (then 1); later eviction frees 6000; desktop
+// frees 0.
 #[test]
 fn phone_eviction_rules() {
     let pd = tempfile::tempdir().unwrap();
@@ -384,6 +442,9 @@ fn phone_eviction_rules() {
     assert_eq!(desk.evict_for_space(u64::MAX, now).unwrap(), 0);
 }
 
+// Case: import a file, set its thumbnail, then look up hashes.
+// Expected: the file hash gives (favorite, false), the thumbnail hash (favorite, true), an unknown
+// hash None.
 #[test]
 fn favorite_for_hash_finds_file_and_thumbnail() {
     let dir = tempfile::tempdir().unwrap();

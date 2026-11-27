@@ -284,6 +284,13 @@ pub(crate) fn utc_stamp(ms: u64) -> String {
 mod tests {
     use super::*;
 
+    // Case: derive_title on a leading blank line, 100 x's, short and long lines, a long Chinese
+    // line; prefix_chars, normalize_text and like_escape on one sample each.
+    // Expected: "hello world"; 100 x's cut to TITLE_MAX_CHARS + 1 chars; "Studio is open Saturday"
+    // (runs collapsed); word-boundary cuts "Studio is open Saturday from 10am to 4pm…" and "The
+    // quarterly report for the northern…"; Chinese hard-cut to TITLE_MAX_CHARS + "…".
+    // Expected: prefix_chars("销售季度报告", 2) == "销售"; normalize_text → "hello world";
+    // like_escape("50%_a\\") == "50\\%\\_a\\\\".
     #[test]
     fn titles_and_prefixes() {
         assert_eq!(derive_title("\n  hello world \nsecond"), "hello world");
@@ -313,17 +320,551 @@ mod tests {
         assert_eq!(like_escape("50%_a\\"), "50\\%\\_a\\\\");
     }
 
+    // Case: utc_stamp of 0 ms and 1,764,000,000,000 ms.
+    // Expected: "1970-01-01 00.00.00" and "2025-11-24 16.00.00".
     #[test]
     fn stamp() {
         assert_eq!(utc_stamp(0), "1970-01-01 00.00.00");
         assert_eq!(utc_stamp(1_764_000_000_000), "2025-11-24 16.00.00");
     }
 
+    // Case: detect_kind of "A.PNG", "demo.mov", "report.pdf", "noext".
+    // Expected: Image, Video, MIME "application/pdf", File.
     #[test]
     fn kinds() {
         assert_eq!(detect_kind("A.PNG").0, FavoriteKind::Image);
         assert_eq!(detect_kind("demo.mov").0, FavoriteKind::Video);
         assert_eq!(detect_kind("report.pdf").1, "application/pdf");
         assert_eq!(detect_kind("noext").0, FavoriteKind::File);
+    }
+}
+
+/// Edge cases of the text, file-system and error helpers (one behaviour per test).
+#[cfg(test)]
+mod edge_tests {
+    use super::*;
+
+    // ---- derive_title ----
+
+    #[test]
+    fn derive_title_table() {
+        // Case: bodies of every shape that reaches derive_title (see each row's label).
+        // Expected: exactly the title in the second column.
+        let a40 = "a".repeat(40);
+        let a41 = "a".repeat(41);
+        let zh39 = "字".repeat(39);
+        let emoji50 = "😀".repeat(50);
+        let rows: Vec<(&str, String, String)> = vec![
+            ("empty body", String::new(), String::new()),
+            ("whitespace only", "   \n\t\n".into(), String::new()),
+            (
+                "exactly 40 characters stays whole",
+                a40.clone(),
+                a40.clone(),
+            ),
+            (
+                "41 characters without spaces: hard cut at 40",
+                a41,
+                format!("{a40}…"),
+            ),
+            (
+                "cut at the last word boundary inside the first 40 characters",
+                "The quick brown fox jumps over the lazy dog again and again".into(),
+                "The quick brown fox jumps over the lazy…".into(),
+            ),
+            (
+                "cut falls exactly on a space: all 40 characters kept",
+                format!("{a40} more"),
+                format!("{a40}…"),
+            ),
+            (
+                "only space is before character 20: hard cut instead",
+                format!("Hi {}", "x".repeat(60)),
+                format!("Hi {}…", "x".repeat(37)),
+            ),
+            (
+                "trailing comma dropped after the word cut",
+                "Dear team, please review the attached, and reply soon".into(),
+                "Dear team, please review the attached…".into(),
+            ),
+            (
+                "trailing Chinese comma dropped after a hard cut",
+                format!("{zh39}，后面还有文字"),
+                format!("{zh39}…"),
+            ),
+            (
+                "trailing full stop dropped when the cut is on a boundary",
+                format!("{}. tail of the sentence", "x".repeat(39)),
+                format!("{}…", "x".repeat(39)),
+            ),
+            (
+                "CRLF line ends",
+                "line one\r\nline two".into(),
+                "line one".into(),
+            ),
+            (
+                "leading blank lines and indentation skipped",
+                "\n\t\n  Title here  \nrest".into(),
+                "Title here".into(),
+            ),
+            (
+                "tabs and runs of spaces collapse",
+                "a\t\tb   c".into(),
+                "a b c".into(),
+            ),
+            (
+                "only the first non-empty line counts",
+                format!("short\n{}", "y".repeat(80)),
+                "short".into(),
+            ),
+            (
+                "long URL: hard cut, nothing trimmed",
+                "https://example.com/a/very/long/path/that/keeps/going/and/going".into(),
+                "https://example.com/a/very/long/path/tha…".into(),
+            ),
+            (
+                "emoji are cut on character boundaries",
+                emoji50,
+                format!("{}…", "😀".repeat(40)),
+            ),
+            (
+                "short Chinese line stays whole",
+                "周三下午开会".into(),
+                "周三下午开会".into(),
+            ),
+        ];
+        for (label, body, want) in rows {
+            assert_eq!(derive_title(&body), want, "{label}");
+        }
+    }
+
+    #[test]
+    fn derive_title_never_exceeds_41_characters() {
+        // Case: 200 bodies of growing length made of words, CJK and emoji.
+        // Expected: every title has at most TITLE_MAX_CHARS + 1 characters ("…" included).
+        for n in 0..200usize {
+            let body = "word 文字 😀 ".repeat(n);
+            let t = derive_title(&body);
+            assert!(
+                t.chars().count() <= TITLE_MAX_CHARS + 1,
+                "n={n} title={t:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn derive_title_of_a_separator_line_is_only_an_ellipsis() {
+        // Case: a first line of 50 dashes (a Markdown rule). Characterization: every dash is
+        // "trailing punctuation", so nothing is left before the "…". MockCore.defaultTitle in
+        // the Swift package applies the same rule, so both layers agree.
+        // Expected: "…".
+        assert_eq!(derive_title(&"-".repeat(50)), "…");
+    }
+
+    // ---- prefix_chars / normalize_text / like_escape ----
+
+    #[test]
+    fn prefix_chars_table() {
+        // Case: (string, n).
+        // Expected: the first n characters, never splitting a code point.
+        let rows = [
+            ("zero characters", "hello", 0, ""),
+            ("fewer than the length", "hello", 2, "he"),
+            ("exactly the length", "hello", 5, "hello"),
+            ("more than the length", "hello", 99, "hello"),
+            ("empty string", "", 3, ""),
+            ("multi-byte CJK", "销售季度报告", 3, "销售季"),
+            ("emoji", "😀😃😄", 2, "😀😃"),
+            ("mixed", "a销😀b", 3, "a销😀"),
+        ];
+        for (label, s, n, want) in rows {
+            assert_eq!(prefix_chars(s, n), want, "{label}");
+        }
+    }
+
+    #[test]
+    fn normalize_text_table() {
+        // Case: text with mixed case and whitespace.
+        // Expected: lower case, single spaces, trimmed.
+        let rows = [
+            ("empty", "", ""),
+            ("whitespace only", " \n\t ", ""),
+            ("ASCII case and runs", "  Hello\n\tWORLD  ", "hello world"),
+            ("accented upper case", "ÉCOLE  Été", "école été"),
+            ("Chinese is unchanged", "销售  报告", "销售 报告"),
+            ("full-width space is whitespace", "a\u{3000}b", "a b"),
+            ("no-break space is whitespace", "a\u{a0}b", "a b"),
+        ];
+        for (label, s, want) in rows {
+            assert_eq!(normalize_text(s), want, "{label}");
+        }
+    }
+
+    #[test]
+    fn like_escape_table() {
+        // Case: search terms with LIKE metacharacters.
+        // Expected: %, _ and \ get a backslash.
+        let rows = [
+            ("plain", "abc", "abc"),
+            ("empty", "", ""),
+            ("percent", "%", "\\%"),
+            ("underscore", "_", "\\_"),
+            ("backslash", "\\", "\\\\"),
+            ("all three", "50%_a\\b", "50\\%\\_a\\\\b"),
+            ("quote is not special for LIKE", "it's", "it's"),
+            ("Chinese", "销售%", "销售\\%"),
+        ];
+        for (label, s, want) in rows {
+            assert_eq!(like_escape(s), want, "{label}");
+        }
+    }
+
+    // ---- kinds and MIME types ----
+
+    #[test]
+    fn detect_kind_covers_every_known_extension() {
+        // Case: one file name per extension in the table.
+        // Expected: the listed kind and MIME type.
+        use FavoriteKind::*;
+        let rows = [
+            ("a.png", Image, "image/png"),
+            ("a.jpg", Image, "image/jpeg"),
+            ("a.jpeg", Image, "image/jpeg"),
+            ("a.gif", Image, "image/gif"),
+            ("a.heic", Image, "image/heic"),
+            ("a.heif", Image, "image/heif"),
+            ("a.webp", Image, "image/webp"),
+            ("a.bmp", Image, "image/bmp"),
+            ("a.tif", Image, "image/tiff"),
+            ("a.tiff", Image, "image/tiff"),
+            ("a.svg", Image, "image/svg+xml"),
+            ("a.mp4", Video, "video/mp4"),
+            ("a.m4v", Video, "video/x-m4v"),
+            ("a.mov", Video, "video/quicktime"),
+            ("a.avi", Video, "video/x-msvideo"),
+            ("a.mkv", Video, "video/x-matroska"),
+            ("a.webm", Video, "video/webm"),
+            ("a.pdf", File, "application/pdf"),
+            ("a.txt", File, "text/plain"),
+            ("a.md", File, "text/markdown"),
+            ("a.csv", File, "text/csv"),
+            ("a.json", File, "application/json"),
+            ("a.zip", File, "application/zip"),
+            ("a.doc", File, "application/msword"),
+            (
+                "a.docx",
+                File,
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            ),
+            ("a.xls", File, "application/vnd.ms-excel"),
+            (
+                "a.xlsx",
+                File,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            ),
+            ("a.ppt", File, "application/vnd.ms-powerpoint"),
+            (
+                "a.pptx",
+                File,
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            ),
+            ("a.key", File, "application/x-iwork-keynote-sffkey"),
+            ("a.pages", File, "application/x-iwork-pages-sffpages"),
+            ("a.numbers", File, "application/x-iwork-numbers-sffnumbers"),
+            ("a.mp3", File, "audio/mpeg"),
+            ("a.m4a", File, "audio/mp4"),
+            ("a.wav", File, "audio/wav"),
+        ];
+        for (name, kind, mime) in rows {
+            assert_eq!(detect_kind(name), (kind, mime), "{name}");
+        }
+    }
+
+    #[test]
+    fn detect_kind_edge_names() {
+        // Case: names without a usable extension, or with unusual shapes.
+        // Expected: the listed kind and MIME type (unknown → a generic file).
+        use FavoriteKind::*;
+        let rows = [
+            ("no extension", "README", File, "application/octet-stream"),
+            ("empty name", "", File, "application/octet-stream"),
+            (
+                "unknown extension",
+                "a.xyz",
+                File,
+                "application/octet-stream",
+            ),
+            ("upper case", "PHOTO.JPG", Image, "image/jpeg"),
+            ("mixed case", "Clip.MoV", Video, "video/quicktime"),
+            (
+                "only the last extension counts",
+                "a.tar.gz",
+                File,
+                "application/octet-stream",
+            ),
+            (
+                "double extension ending in a known one",
+                "a.pdf.png",
+                Image,
+                "image/png",
+            ),
+            (
+                "dot file is a name, not an extension",
+                ".png",
+                File,
+                "application/octet-stream",
+            ),
+            ("trailing dot", "photo.", File, "application/octet-stream"),
+            ("Chinese name", "发票.pdf", File, "application/pdf"),
+            (
+                "spaces in the name",
+                "my holiday photo.heic",
+                Image,
+                "image/heic",
+            ),
+            (
+                "path components are ignored",
+                "dir.png/notes.txt",
+                File,
+                "text/plain",
+            ),
+        ];
+        for (label, name, kind, mime) in rows {
+            assert_eq!(detect_kind(name), (kind, mime), "{label}");
+        }
+    }
+
+    #[test]
+    fn kind_for_mime_table() {
+        // Case: MIME types.
+        // Expected: image/* → Image, video/* → Video, everything else → File.
+        use FavoriteKind::*;
+        let rows = [
+            ("image/png", Image),
+            ("image/svg+xml", Image),
+            ("video/mp4", Video),
+            ("video/quicktime", Video),
+            ("application/pdf", File),
+            ("audio/mpeg", File),
+            ("text/plain", File),
+            ("", File),
+            ("IMAGE/PNG", File), // characterization: the prefix test is case-sensitive
+        ];
+        for (mime, kind) in rows {
+            assert_eq!(kind_for_mime(mime), kind, "{mime:?}");
+        }
+    }
+
+    #[test]
+    fn ext_for_mime_table() {
+        // Case: MIME types of clipboard images.
+        // Expected: the listed extension; unknown → "bin".
+        let rows = [
+            ("image/png", "png"),
+            ("image/jpeg", "jpg"),
+            ("image/gif", "gif"),
+            ("image/heic", "heic"),
+            ("image/webp", "webp"),
+            ("image/tiff", "tiff"),
+            ("image/bmp", "bmp"),
+            ("image/svg+xml", "bin"),
+            ("application/pdf", "bin"),
+            ("", "bin"),
+        ];
+        for (mime, ext) in rows {
+            assert_eq!(ext_for_mime(mime), ext, "{mime:?}");
+        }
+    }
+
+    // ---- utc_stamp ----
+
+    #[test]
+    fn utc_stamp_table() {
+        // Case: milliseconds since the Unix epoch.
+        // Expected: the UTC date and time shown.
+        let rows = [
+            (
+                "sub-second part is dropped",
+                1_999u64,
+                "1970-01-01 00.00.01",
+            ),
+            (
+                "last second of 1999",
+                946_684_799_000,
+                "1999-12-31 23.59.59",
+            ),
+            (
+                "leap day of a 400-year",
+                951_782_400_000,
+                "2000-02-29 00.00.00",
+            ),
+            ("leap day 2024", 1_709_164_800_000, "2024-02-29 00.00.00"),
+            (
+                "day after leap day 2024",
+                1_709_251_200_000,
+                "2024-03-01 00.00.00",
+            ),
+            (
+                "2100 is not a leap year",
+                4_107_542_400_000,
+                "2100-03-01 00.00.00",
+            ),
+            ("afternoon time", 1_764_079_402_000, "2025-11-25 14.03.22"),
+        ];
+        for (label, ms, want) in rows {
+            assert_eq!(utc_stamp(ms), want, "{label}");
+        }
+    }
+
+    // ---- hashing and the file system ----
+
+    #[test]
+    fn sha256_known_vectors() {
+        // Case: the empty input and "abc".
+        // Expected: the standard SHA-256 digests.
+        assert_eq!(
+            sha256(b"").to_hex(),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            sha256(b"abc").to_hex(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+
+    #[test]
+    fn hash_file_matches_sha256_and_counts_bytes() {
+        // Case: an empty file, a 3-byte file and a file larger than the 1 MiB read buffer.
+        // Expected: the same hash as sha256() of the bytes, and the exact byte count.
+        let d = tempfile::tempdir().unwrap();
+        let big: Vec<u8> = (0..(1 << 20) + 17).map(|i| (i % 253) as u8).collect();
+        for (name, bytes) in [
+            ("empty", Vec::new()),
+            ("abc", b"abc".to_vec()),
+            ("big", big),
+        ] {
+            let p = d.path().join(name);
+            fs::write(&p, &bytes).unwrap();
+            assert_eq!(
+                hash_file(&p).unwrap(),
+                (sha256(&bytes), bytes.len() as u64),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn hash_file_of_a_missing_file_is_an_io_error() {
+        // Case: a path that does not exist.
+        // Expected: Err(CoreError::Io(_)).
+        let d = tempfile::tempdir().unwrap();
+        assert!(matches!(
+            hash_file(&d.path().join("nope")),
+            Err(CoreError::Io(_))
+        ));
+    }
+
+    #[test]
+    fn file_len_only_counts_regular_files() {
+        // Case: a 5-byte file, a directory and a missing path.
+        // Expected: Some(5), None, None.
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("f");
+        fs::write(&p, b"12345").unwrap();
+        assert_eq!(file_len(&p), Some(5));
+        assert_eq!(file_len(d.path()), None);
+        assert_eq!(file_len(&d.path().join("missing")), None);
+    }
+
+    #[test]
+    fn dir_size_sums_nested_files() {
+        // Case: files of 3 and 4 bytes at the top and 5 bytes two levels down; a missing dir.
+        // Expected: 12 for the tree, 0 for the missing directory and for an empty one.
+        let d = tempfile::tempdir().unwrap();
+        fs::write(d.path().join("a"), b"123").unwrap();
+        fs::write(d.path().join("b"), b"1234").unwrap();
+        fs::create_dir_all(d.path().join("x/y")).unwrap();
+        fs::write(d.path().join("x/y/c"), b"12345").unwrap();
+        assert_eq!(dir_size(d.path()), 12);
+        assert_eq!(dir_size(&d.path().join("missing")), 0);
+        assert_eq!(dir_size(&d.path().join("x/y").join("..").join("y")), 5);
+        let empty = tempfile::tempdir().unwrap();
+        assert_eq!(dir_size(empty.path()), 0);
+    }
+
+    #[test]
+    fn free_space_reports_bytes_or_an_error() {
+        // Case: an existing directory; a missing path; a path containing a NUL byte.
+        // Expected: more than 0 bytes; Err(Io); Err(Invalid("path contains NUL")).
+        let d = tempfile::tempdir().unwrap();
+        assert!(free_space(d.path()).unwrap() > 0);
+        assert!(matches!(
+            free_space(&d.path().join("missing")),
+            Err(CoreError::Io(_))
+        ));
+        assert_eq!(
+            free_space(Path::new("a\0b")),
+            Err(CoreError::Invalid("path contains NUL".into()))
+        );
+    }
+
+    #[test]
+    fn fsync_dir_ok_for_a_directory_and_error_for_a_missing_one() {
+        // Case: an existing directory, then a missing one.
+        // Expected: Ok(()), then Err(Io).
+        let d = tempfile::tempdir().unwrap();
+        assert_eq!(fsync_dir(d.path()), Ok(()));
+        assert!(matches!(
+            fsync_dir(&d.path().join("missing")),
+            Err(CoreError::Io(_))
+        ));
+    }
+
+    // ---- error mapping and locking ----
+
+    #[test]
+    fn io_errors_map_to_no_space_or_io() {
+        // Case: ENOSPC, EDQUOT, ENOENT and an error without an OS code.
+        // Expected: NoSpace{needed: 0} for the first two; Io(_) for the others.
+        for code in [libc::ENOSPC, libc::EDQUOT] {
+            let e = io::Error::from_raw_os_error(code);
+            assert!(is_no_space(&e), "code {code}");
+            assert_eq!(io_err(e), CoreError::NoSpace { needed: 0 }, "code {code}");
+        }
+        let e = io::Error::from_raw_os_error(libc::ENOENT);
+        assert!(!is_no_space(&e));
+        assert!(matches!(io_err(e), CoreError::Io(_)));
+        let e = io::Error::other("boom");
+        assert!(!is_no_space(&e));
+        assert_eq!(io_err(e), CoreError::Io("boom".into()));
+    }
+
+    #[test]
+    fn db_errors_map_to_core_error_db() {
+        // Case: a rusqlite error (invalid SQL) passed through DbExt::db.
+        // Expected: Err(CoreError::Db(_)) whose text names the syntax error; Ok stays Ok.
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        let err = conn.execute("NOT SQL", []).db().unwrap_err();
+        let CoreError::Db(msg) = err else {
+            panic!("expected Db, got {err:?}")
+        };
+        assert!(msg.contains("syntax error"), "{msg}");
+        assert_eq!(conn.execute("CREATE TABLE t(x)", []).db(), Ok(0));
+    }
+
+    #[test]
+    fn lock_recovers_a_poisoned_mutex() {
+        // Case: a thread panics while holding the mutex (poisoning it).
+        // Expected: lock() still returns the guard with the value written before the panic.
+        let m = std::sync::Arc::new(Mutex::new(1));
+        let m2 = m.clone();
+        let _ = std::thread::spawn(move || {
+            let mut g = m2.lock().unwrap();
+            *g = 2;
+            panic!("poison");
+        })
+        .join();
+        assert!(m.is_poisoned());
+        assert_eq!(*lock(&m), 2);
     }
 }

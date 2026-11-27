@@ -202,10 +202,14 @@ impl AssetStore for MemAssets {
 
     fn finish(&self, hash: &AssetHash, expected_size: u64) -> Result<bool> {
         let mut g = self.lock();
-        let p = g
-            .partial
-            .remove(hash)
-            .ok_or_else(|| CoreError::NotFound("partial asset".into()))?;
+        let p = match g.partial.remove(hash) {
+            Some(p) => p,
+            // Already complete (as in lp-store).
+            None if g.full.contains_key(hash) => return Ok(true),
+            // An empty file: no chunk was written, so there is no partial yet (as in lp-store).
+            None if expected_size == 0 => Vec::new(),
+            None => return Err(CoreError::NotFound("partial asset".into())),
+        };
         if p.len() as u64 == expected_size && hash_bytes(&p) == *hash {
             g.full.insert(*hash, Arc::new(p));
             g.explicit_wants.remove(hash);

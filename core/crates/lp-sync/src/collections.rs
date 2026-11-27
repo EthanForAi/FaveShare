@@ -5,7 +5,8 @@
 //! values; the tree is repaired deterministically when it is read, so every replica holding
 //! the same records shows the same tree without writing anything:
 //!
-//! * a parent that is missing or deleted is treated as the top level (no orphans);
+//! * a parent that is missing, deleted or only a withdrawn copy (teams: private to another
+//!   person, never listed) is treated as the top level (no orphans);
 //! * in every remaining cycle, the move with the lowest `(hlc, device)` is undone: that
 //!   collection goes to the top level.
 
@@ -32,12 +33,12 @@ pub struct ParentFix {
     pub reason: FixReason,
 }
 
-/// Parent fixes for a set of collections. Deleted collections are ignored. Deterministic:
-/// the result does not depend on input order.
+/// Parent fixes for a set of collections. Deleted collections and withdrawn copies are
+/// ignored. Deterministic: the result does not depend on input order.
 pub fn resolve_cycles(collections: &[CollectionRecord]) -> Vec<ParentFix> {
     let live: BTreeMap<RecordId, &CollectionRecord> = collections
         .iter()
-        .filter(|c| c.deleted.value.is_none())
+        .filter(|c| c.deleted.value.is_none() && !c.hidden)
         .map(|c| (c.id, c))
         .collect();
     let mut fixes = Vec::new();
@@ -115,7 +116,7 @@ pub fn resolve_cycles(collections: &[CollectionRecord]) -> Vec<ParentFix> {
 pub fn effective_parents(collections: &[CollectionRecord]) -> BTreeMap<RecordId, Option<RecordId>> {
     let mut out: BTreeMap<RecordId, Option<RecordId>> = collections
         .iter()
-        .filter(|c| c.deleted.value.is_none())
+        .filter(|c| c.deleted.value.is_none() && !c.hidden)
         .map(|c| (c.id, c.parent.value))
         .collect();
     for f in resolve_cycles(collections) {
@@ -124,8 +125,8 @@ pub fn effective_parents(collections: &[CollectionRecord]) -> BTreeMap<RecordId,
     out
 }
 
-/// The collection a favorite is shown in: its stored collection if that exists and is not
-/// deleted, otherwise Unsorted (`None`).
+/// The collection a favorite is shown in: its stored collection if that exists and is neither
+/// deleted nor a withdrawn copy, otherwise Unsorted (`None`).
 pub fn effective_collection(
     fav: &FavoriteRecord,
     collections: &[CollectionRecord],
@@ -133,7 +134,7 @@ pub fn effective_collection(
     let c = fav.collection.value?;
     collections
         .iter()
-        .find(|x| x.id == c && x.deleted.value.is_none())
+        .find(|x| x.id == c && x.deleted.value.is_none() && !x.hidden)
         .map(|x| x.id)
 }
 
@@ -174,6 +175,11 @@ mod tests {
     }
 
     // TC36: concurrent moves A→B and B→A resolve without a cycle, same on every device.
+    // Case: device 1 moves A under B (t=10) while device 2 moves B under A (t=20); each merges the
+    // other.
+    // Expected: both devices hold identical records; resolve_cycles gives exactly 1 fix, for A with
+    // reason Cycle, the same in reversed input order; the result is acyclic and B's effective
+    // parent is A.
     #[test]
     fn concurrent_moves_resolve_without_cycle() {
         let a0 = col(1, None, 1);
@@ -202,6 +208,9 @@ mod tests {
         );
     }
 
+    // Case: a child of a deleted collection and a collection whose parent id does not exist.
+    // Expected: exactly 2 fixes, both MissingParent with effective parent None (root); the tree is
+    // acyclic.
     #[test]
     fn missing_or_deleted_parent_becomes_root() {
         let mut p = col(1, None, 1);
@@ -217,6 +226,8 @@ mod tests {
         assert_acyclic(&cols);
     }
 
+    // Case: a 3-cycle 1→2→3→1, a self-loop on 4, and 5 under 1.
+    // Expected: exactly 2 Cycle fixes, one for collection 2 and one for 4; the tree is acyclic.
     #[test]
     fn long_cycle_and_self_loop() {
         let cols = vec![

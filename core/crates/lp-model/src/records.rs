@@ -452,6 +452,8 @@ mod tests {
     use super::*;
     use crate::bytes::{from_cbor, to_cbor};
 
+    // Case: a favorite with an extra "future_field" = 42 is CBOR-encoded and decoded as a SyncRecord.
+    // Expected: the decoded record equals the original, extra field included.
     #[test]
     fn favorite_round_trip_keeps_unknown_fields() {
         let d = DeviceId([7; 16]);
@@ -472,6 +474,8 @@ mod tests {
         assert_eq!(back, SyncRecord::Favorite(f));
     }
 
+    // Case: tag "sales" is removed on one copy while the other concurrently re-adds it with a new dot; merge.
+    // Expected: the merged set still contains "sales".
     #[test]
     fn tags_add_wins() {
         let a = Dot {

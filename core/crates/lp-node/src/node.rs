@@ -53,6 +53,9 @@ pub(crate) struct State {
     pub background_epoch: u64,
     pub paused: bool,
     pub removed: bool,
+    /// Between `sign_out` and `forget_group` (leaving on purpose): a session that ends with
+    /// "removed" in that window reports our own leave, not a removal.
+    pub leaving: bool,
     pub shut: bool,
     /// One running session per peer.
     pub sessions: HashMap<DeviceId, SessionSlot>,
@@ -231,7 +234,9 @@ impl Node {
     pub async fn start(cfg: NodeConfig) -> Result<Node> {
         let hub = Hub::new(cfg.events.clone());
         let opts = StoreOptions {
-            device_name: cfg.device_name.clone(),
+            // The name every other device sees is cut to the membership limits; keep the same
+            // here so this device does not list itself under a longer name.
+            device_name: lp_crypto::join::sanitize_name(&cfg.device_name),
             device_kind: cfg.device_kind,
             profile: cfg.profile,
             events: hub.clone(),
@@ -306,6 +311,7 @@ impl Node {
                 background_epoch: 0,
                 paused: settings.sync_paused,
                 removed,
+                leaving: false,
                 shut: false,
                 sessions: HashMap::new(),
                 dialers: HashMap::new(),
@@ -464,11 +470,19 @@ impl Node {
 
     /// Port the listener is bound to now (`None` while the gate is closed).
     pub fn listen_port(&self) -> Option<u16> {
+        // After `shutdown` the listener task is gone and can no longer clear the port it last
+        // published.
+        if lock(&self.inner.state).shut {
+            return None;
+        }
         *self.inner.port.borrow()
     }
 
     /// Wait until the listener is bound (or `timeout`); returns the port.
     pub async fn wait_listening(&self, timeout: Duration) -> Option<u16> {
+        if lock(&self.inner.state).shut {
+            return None;
+        }
         let mut rx = self.inner.port.clone();
         let r = tokio::time::timeout(timeout, rx.wait_for(|p| p.is_some()))
             .await
@@ -760,7 +774,7 @@ impl Node {
         i.set_removed(false)?;
         i.entered_group(created)?;
         if let Some(n) = person_name {
-            if !n.trim().is_empty() {
+            if has_visible_char(n) {
                 self.set_person_name(n)?;
             }
         }
@@ -884,7 +898,7 @@ impl Node {
             // Only a new person names itself (an invite may have made us someone's device).
             let log = i.store.membership_log()?;
             let new_person = membership::derive(&log).person_of(&i.device) == Some(i.device);
-            if new_person && !n.trim().is_empty() {
+            if new_person && has_visible_char(n) {
                 self.set_person_name(n)?;
             }
         }
@@ -968,6 +982,11 @@ impl Node {
 
     /// The password as typed on this device ("Show password"), if known for the current epoch.
     pub fn reveal_password(&self) -> Result<Option<String>> {
+        // A group made by a nearby invite has a random password nobody is shown (§3.5), as
+        // `GroupState::password_known` already says.
+        if self.inner.group.config()?.is_some_and(|c| c.auto) {
+            return Ok(None);
+        }
         Ok(self.inner.group.stored_password()?.map(|p| p.to_string()))
     }
 
@@ -1022,6 +1041,11 @@ impl Node {
 
     /// Set the name teammates see for this device's person (signed `PersonName`).
     pub fn set_person_name(&self, name: &str) -> Result<()> {
+        // Checked before `sanitize_name`, which turns an empty name into "Device" (as in
+        // `rename_this_device`); the error is the one this call already gives a refused name.
+        if !has_visible_char(name) {
+            return Err(CoreError::Invalid("name not accepted".into()));
+        }
         let name = lp_crypto::join::sanitize_name(name);
         let i = &self.inner;
         if i.group.config()?.is_none() {
@@ -1089,10 +1113,16 @@ impl Node {
 
     /// Rename this device here and, in a group, for every member (signed `Rename`).
     pub fn rename_this_device(&self, name: &str) -> Result<()> {
-        let name = lp_crypto::join::sanitize_name(name);
-        if name.trim().is_empty() {
+        // Checked before `sanitize_name`, which turns an empty name into "Device".
+        let visible: String = name
+            .chars()
+            .filter(|c| !c.is_control())
+            .take(lp_crypto::join::MAX_DEVICE_NAME_CHARS)
+            .collect();
+        if visible.trim().is_empty() {
             return Err(CoreError::Invalid("empty device name".into()));
         }
+        let name = lp_crypto::join::sanitize_name(name);
         let i = &self.inner;
         i.store.set_device_name(&name)?;
         if i.group.config()?.is_some() && !lock(&i.state).removed {
@@ -1139,6 +1169,7 @@ impl Inner {
     pub(crate) fn forget_group(&self) -> Result<()> {
         let dialers = {
             let mut st = lock(&self.state);
+            st.leaving = false;
             for s in st.sessions.values() {
                 s.cancel.cancel();
             }
@@ -1264,6 +1295,10 @@ impl Inner {
         if !matches!(self.group.config(), Ok(Some(_))) {
             return;
         }
+        // While leaving on purpose, the sessions that push our own Remove end with "removed".
+        if lock(&self.state).leaving {
+            return;
+        }
         if let Err(e) = self.set_removed(true) {
             tracing::warn!(error = %e, "cannot persist the removed state");
         }
@@ -1279,5 +1314,624 @@ impl Inner {
         let mut set = lock(&self.conns);
         while set.try_join_next().is_some() {}
         set.spawn(fut);
+    }
+}
+
+/// Whether a name has something to show: a join or create with a name made only of spaces or
+/// control characters names no one, and `set_person_name` refuses such a name.
+pub(crate) fn has_visible_char(name: &str) -> bool {
+    name.chars().any(|c| !c.is_control() && !c.is_whitespace())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lp_crypto::MemorySecretStore;
+    use std::time::Instant;
+
+    const PW: &str = "correct horse battery";
+
+    async fn start(dir: &std::path::Path, profile: Profile) -> Node {
+        let mut cfg = NodeConfig::new(
+            dir,
+            "Unit",
+            Arc::new(MemorySecretStore::new()),
+            Arc::new(lp_model::NullSink),
+        );
+        cfg.profile = profile;
+        cfg.listen_addr = Some(IpAddr::V4(Ipv4Addr::LOCALHOST));
+        cfg.tuning.kdf = lp_crypto::KdfParams::INSECURE_TEST;
+        cfg.tuning.maintenance_interval = None;
+        Node::start(cfg).await.unwrap()
+    }
+
+    async fn founder(dir: &std::path::Path) -> Node {
+        let n = start(dir, Profile::Desktop).await;
+        n.create_group(PW).await.unwrap();
+        n
+    }
+
+    // Case: byte strings of equal and different content and length.
+    // Expected: equal only when length and every byte match.
+    #[test]
+    fn subtle_eq_table() {
+        let rows: [(&[u8], &[u8], bool); 8] = [
+            (b"", b"", true),
+            (b"A", b"A", true),
+            (b"ABCD2345", b"ABCD2345", true),
+            (b"ABCD2345", b"ABCD2346", false),
+            (b"XBCD2345", b"ABCD2345", false),
+            (b"ABCD", b"ABCD2345", false),
+            (b"ABCD2345", b"ABCD", false),
+            (b"", b"A", false),
+        ];
+        for (a, b, want) in rows {
+            assert_eq!(subtle_eq(a, b), want, "{a:?} vs {b:?}");
+        }
+    }
+
+    // Case: device codes as people type them.
+    // Expected: upper case, ASCII letters and digits only; everything else is dropped.
+    #[test]
+    fn normalize_code_table() {
+        let rows = [
+            ("ABCD-2345", "ABCD2345"),
+            ("abcd-2345", "ABCD2345"),
+            ("  ab cd 23 45 ", "ABCD2345"),
+            ("ab_cd.23/45", "ABCD2345"),
+            ("", ""),
+            ("----", ""),
+            ("ÀBCD", "BCD"),
+            ("ＡＢ12", "12"),
+            ("ab\tcd\n", "ABCD"),
+        ];
+        for (input, want) in rows {
+            assert_eq!(normalize_code(input), want, "{input:?}");
+        }
+    }
+
+    // Case: every device kind.
+    // Expected: the TXT `k` code and the generic TXT `n` name in the row.
+    #[test]
+    fn kind_codes_and_generic_names() {
+        let rows = [
+            (DeviceKind::Mac, "mac", "Mac"),
+            (DeviceKind::Iphone, "iphone", "iPhone"),
+            (DeviceKind::Ipad, "ipad", "iPad"),
+            (DeviceKind::Windows, "windows", "Windows PC"),
+            (DeviceKind::Android, "android", "Android"),
+            (DeviceKind::Other, "other", "Device"),
+        ];
+        for (k, code, name) in rows {
+            assert_eq!(kind_code(k), code, "{k:?}");
+            assert_eq!(generic_name(k), name, "{k:?}");
+        }
+    }
+
+    // Case: short codes of 20 fresh identities, and the same identity asked twice.
+    // Expected: always four ASCII digits; the same identity always gives the same code.
+    #[test]
+    fn short_code_is_four_digits_and_stable() {
+        for _ in 0..20 {
+            let id = DeviceIdentity::generate(DeviceId::random());
+            let c = short_code_for(&id);
+            assert_eq!(c.len(), 4, "{c}");
+            assert!(c.chars().all(|ch| ch.is_ascii_digit()), "{c}");
+            assert_eq!(short_code_for(&id), c);
+        }
+    }
+
+    // Case: the default listen address on this machine.
+    // Expected: a wildcard address (`::` when IPv6 is available, else `0.0.0.0`).
+    #[test]
+    fn default_listen_addr_is_a_wildcard() {
+        assert!(default_listen_addr().is_unspecified());
+    }
+
+    // Case: a node started on an empty directory.
+    // Expected: the Bonjour instance name is "lp-" plus 12 lowercase hex digits and is stored
+    // as setting `node.instance`.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn instance_name_format() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = start(dir.path(), Profile::Desktop).await;
+        let inst = n.inner.instance.clone();
+        assert_eq!(inst.len(), 15, "{inst}");
+        assert_eq!(&inst[..3], "lp-");
+        assert!(
+            inst[3..]
+                .chars()
+                .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c)),
+            "{inst}"
+        );
+        assert_eq!(
+            n.store().get_setting(SETTING_INSTANCE).unwrap(),
+            Some(serde_json::Value::from(inst))
+        );
+        n.shutdown().await;
+    }
+
+    // Case: 50 "Add my device" codes issued in a group.
+    // Expected: each is `XXXX-XXXX` (9 characters) from the alphabet without 0/O/1/I/L, and
+    // the stored code is the same without the dash, unexpired, with no wrong tries.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn device_code_format() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        for _ in 0..50 {
+            let before = Instant::now();
+            let code = n.new_device_code().unwrap();
+            assert_eq!(code.len(), 9, "{code}");
+            assert_eq!(code.as_bytes()[4], b'-', "{code}");
+            let raw: String = code.chars().filter(|c| *c != '-').collect();
+            assert_eq!(raw.len(), 8, "{code}");
+            assert!(
+                raw.bytes().all(|b| DEVICE_CODE_ALPHABET.contains(&b)),
+                "{code}"
+            );
+            assert!(
+                !raw.chars().any(|c| "01OIL".contains(c)),
+                "ambiguous character in {code}"
+            );
+            let g = lock(&n.inner.device_code);
+            let dc = g.as_ref().unwrap();
+            assert_eq!(dc.code, raw);
+            assert_eq!(dc.wrong_tries, 0);
+            assert!(dc.expires >= before + DEVICE_CODE_TTL);
+            assert!(dc.expires <= Instant::now() + DEVICE_CODE_TTL);
+        }
+        assert_eq!(DEVICE_CODE_TTL, Duration::from_secs(600));
+        n.shutdown().await;
+    }
+
+    // Case: a device asks for an "Add my device" code without being in a group.
+    // Expected: NoGroup, and no code is stored.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn device_code_needs_a_group() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = start(dir.path(), Profile::Desktop).await;
+        assert_eq!(n.new_device_code(), Err(CoreError::NoGroup));
+        assert!(lock(&n.inner.device_code).is_none());
+        assert!(!n.inner.check_device_code("ABCD-2345"));
+        n.shutdown().await;
+    }
+
+    // Case: the issued code is presented exactly as shown, then presented again.
+    // Expected: accepted once; the second time it is refused (one-time code).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn device_code_is_used_up_by_one_success() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        let code = n.new_device_code().unwrap();
+        assert!(n.inner.check_device_code(&code));
+        assert!(!n.inner.check_device_code(&code));
+        assert!(lock(&n.inner.device_code).is_none());
+        n.shutdown().await;
+    }
+
+    // Case: the code typed in lower case, without the dash, with spaces.
+    // Expected: accepted in each spelling (a fresh code per spelling).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn device_code_spelling_is_forgiving() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        let spellings: [fn(&str) -> String; 4] = [
+            |c| c.to_lowercase(),
+            |c| c.replace('-', ""),
+            |c| format!("  {}  ", c.replace('-', " ")),
+            |c| c.chars().flat_map(|ch| [ch, ' ']).collect(),
+        ];
+        for (i, f) in spellings.iter().enumerate() {
+            let code = n.new_device_code().unwrap();
+            assert!(n.inner.check_device_code(&f(&code)), "spelling {i}");
+        }
+        n.shutdown().await;
+    }
+
+    // Case: four wrong codes, then the right one.
+    // Expected: the four are refused (and counted), the right one is still accepted.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn four_wrong_codes_leave_the_code_valid() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        let code = n.new_device_code().unwrap();
+        for i in 1..=4u32 {
+            assert!(!n.inner.check_device_code("0000-0000"));
+            assert_eq!(lock(&n.inner.device_code).as_ref().unwrap().wrong_tries, i);
+        }
+        assert!(n.inner.check_device_code(&code));
+        n.shutdown().await;
+    }
+
+    // Case: five wrong codes, then the right one.
+    // Expected: the code is withdrawn after the fifth wrong try, so the right one is refused.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn five_wrong_codes_withdraw_the_code() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        let code = n.new_device_code().unwrap();
+        for _ in 0..5 {
+            assert!(!n.inner.check_device_code("0000-0000"));
+        }
+        assert!(lock(&n.inner.device_code).is_none());
+        assert!(!n.inner.check_device_code(&code));
+        n.shutdown().await;
+    }
+
+    // Case: wrong codes of other lengths (empty, a prefix, the code plus one character).
+    // Expected: refused; each counts as one wrong try.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn codes_of_the_wrong_length_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        let code = n.new_device_code().unwrap();
+        assert!(!n.inner.check_device_code(""));
+        assert!(!n.inner.check_device_code(&code[..4]));
+        assert!(!n.inner.check_device_code(&format!("{code}2")));
+        assert_eq!(lock(&n.inner.device_code).as_ref().unwrap().wrong_tries, 3);
+        assert!(n.inner.check_device_code(&code));
+        n.shutdown().await;
+    }
+
+    // Case: the code's time is up when it is presented.
+    // Expected: refused, and the code is forgotten.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_expired_code_is_refused_and_forgotten() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        let code = n.new_device_code().unwrap();
+        lock(&n.inner.device_code).as_mut().unwrap().expires = Instant::now();
+        assert!(!n.inner.check_device_code(&code));
+        assert!(lock(&n.inner.device_code).is_none());
+        n.shutdown().await;
+    }
+
+    // Case: a second code is issued, then the first one is presented, then the second.
+    // Expected: the first is refused (replaced), the second is accepted.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_new_code_replaces_the_earlier_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        let first = n.new_device_code().unwrap();
+        let second = n.new_device_code().unwrap();
+        assert_ne!(first, second);
+        assert!(!n.inner.check_device_code(&first));
+        assert!(n.inner.check_device_code(&second));
+        n.shutdown().await;
+    }
+
+    // Case: the code is withdrawn with cancel_device_code (twice), then presented.
+    // Expected: refused; cancelling with no code is harmless.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_cancelled_code_is_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        let code = n.new_device_code().unwrap();
+        n.cancel_device_code();
+        n.cancel_device_code();
+        assert!(!n.inner.check_device_code(&code));
+        n.shutdown().await;
+    }
+
+    /// Sets the lifecycle flags and returns (accept/dial gate, running-sessions gate).
+    fn gates(
+        n: &Node,
+        (network, paused, removed, shut, foreground, background_closed): (
+            bool,
+            bool,
+            bool,
+            bool,
+            bool,
+            bool,
+        ),
+    ) -> (bool, bool) {
+        {
+            let mut st = lock(&n.inner.state);
+            st.network_allowed = network;
+            st.paused = paused;
+            st.removed = removed;
+            st.shut = shut;
+            st.foreground = foreground;
+            st.background_closed = background_closed;
+        }
+        n.inner.recompute_gate();
+        (n.inner.gate.is_allowed(), n.inner.session_gate.is_allowed())
+    }
+
+    // Case: every combination of network / paused / removed / shut down / foreground /
+    // background-grace-over, on a desktop and on a phone.
+    // Expected: with the network off, or paused or shut down, both gates are closed. Removal
+    // alone does not close them (since 0f0ee15 a removed device keeps listening so it can be
+    // invited again; conn.rs refuses its sync and join connections instead), so with only
+    // `removed` set the gates are as if nothing blocked. Otherwise a desktop has both open
+    // whatever the lifecycle; a phone has both open in the foreground, only the session gate
+    // open in the background grace period, and both closed once the grace period ran out.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn gate_table() {
+        for profile in [Profile::Desktop, Profile::Phone] {
+            let dir = tempfile::tempdir().unwrap();
+            let n = start(dir.path(), profile).await;
+            // (foreground, background_closed) → (gate, session gate), nothing blocking.
+            let open_rows = match profile {
+                Profile::Desktop => [
+                    ((true, false), (true, true)),
+                    ((true, true), (true, true)),
+                    ((false, false), (true, true)),
+                    ((false, true), (true, true)),
+                ],
+                Profile::Phone => [
+                    ((true, false), (true, true)),
+                    ((true, true), (true, true)),
+                    ((false, false), (false, true)),
+                    ((false, true), (false, false)),
+                ],
+            };
+            for ((fg, closed), want) in open_rows {
+                for removed in [false, true] {
+                    assert_eq!(
+                        gates(&n, (true, false, removed, false, fg, closed)),
+                        want,
+                        "{profile:?} foreground={fg} background_closed={closed} removed={removed}"
+                    );
+                }
+            }
+            // Any blocker closes both gates, whatever the lifecycle and removal.
+            for bits in 1u8..16 {
+                let (no_net, paused, removed, shut) =
+                    (bits & 1 != 0, bits & 2 != 0, bits & 4 != 0, bits & 8 != 0);
+                if !no_net && !paused && !shut {
+                    continue; // only `removed`: covered above
+                }
+                for (fg, closed) in [(true, false), (true, true), (false, false), (false, true)] {
+                    assert_eq!(
+                        gates(&n, (!no_net, paused, removed, shut, fg, closed)),
+                        (false, false),
+                        "{profile:?} no_net={no_net} paused={paused} removed={removed} \
+                         shut={shut} foreground={fg} background_closed={closed}"
+                    );
+                }
+            }
+            lock(&n.inner.state).shut = false;
+            n.shutdown().await;
+        }
+    }
+
+    // Case: the gate goes from closed to open, then is recomputed again while open.
+    // Expected: the "kick" counter (which cuts reconnect delays short) goes up by exactly one
+    // on the opening and not on the second recompute.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn opening_the_gate_kicks_the_dialers_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = start(dir.path(), Profile::Desktop).await;
+        n.set_network_allowed(false);
+        let k0 = *n.inner.kick.borrow();
+        n.set_network_allowed(true);
+        assert_eq!(*n.inner.kick.borrow(), k0 + 1);
+        n.set_network_allowed(true);
+        assert_eq!(*n.inner.kick.borrow(), k0 + 1);
+        n.sync_now();
+        assert_eq!(*n.inner.kick.borrow(), k0 + 2, "Sync now also kicks");
+        n.shutdown().await;
+    }
+
+    // ---------------------------------------------------------------- model names (TXT `n`)
+
+    // Case: each device kind with the model the platform reported: real models, the iMac
+    // exception, models of another kind, surrounding spaces, empty/blank, punctuation (a
+    // possessive, a dash), non-ASCII, control characters, exactly 40 and 41 characters, wrong
+    // case, and no model.
+    // Expected: the row's TXT `n` value: the trimmed model when it starts with the kind's
+    // generic name (or "iMac" on a Mac), is at most 40 characters and only ASCII letters,
+    // digits and spaces; otherwise the generic kind name.
+    #[test]
+    fn advertised_name_table() {
+        let forty = format!("Mac{}", "a".repeat(37));
+        let forty_one = format!("Mac{}", "a".repeat(38));
+        let rows: Vec<(&str, DeviceKind, Option<&str>, &str)> = vec![
+            ("Mac mini", DeviceKind::Mac, Some("Mac mini"), "Mac mini"),
+            ("MacBook Pro", DeviceKind::Mac, Some("MacBook Pro"), "MacBook Pro"),
+            ("bare kind", DeviceKind::Mac, Some("Mac"), "Mac"),
+            ("iMac on a Mac", DeviceKind::Mac, Some("iMac"), "iMac"),
+            ("iMac Pro", DeviceKind::Mac, Some("iMac Pro"), "iMac Pro"),
+            ("trimmed", DeviceKind::Mac, Some("  Mac Studio \t"), "Mac Studio"),
+            ("empty", DeviceKind::Mac, Some(""), "Mac"),
+            ("blank", DeviceKind::Mac, Some("   "), "Mac"),
+            ("possessive", DeviceKind::Mac, Some("Mac of Wen's"), "Mac"),
+            ("user name first", DeviceKind::Mac, Some("Wen's Mac"), "Mac"),
+            ("dash", DeviceKind::Mac, Some("Mac-mini"), "Mac"),
+            ("non-ASCII", DeviceKind::Mac, Some("Mac mini é"), "Mac"),
+            ("control char", DeviceKind::Mac, Some("Mac\u{0}mini"), "Mac"),
+            ("newline inside", DeviceKind::Mac, Some("Mac\nmini"), "Mac"),
+            ("40 characters", DeviceKind::Mac, Some(&forty), &forty),
+            ("41 characters", DeviceKind::Mac, Some(&forty_one), "Mac"),
+            ("lower case", DeviceKind::Mac, Some("mac mini"), "Mac"),
+            ("iPhone model on a Mac", DeviceKind::Mac, Some("iPhone 17"), "Mac"),
+            ("none", DeviceKind::Mac, None, "Mac"),
+            ("iPhone 17 Pro Max", DeviceKind::Iphone, Some("iPhone 17 Pro Max"), "iPhone 17 Pro Max"),
+            ("iMac on an iPhone", DeviceKind::Iphone, Some("iMac"), "iPhone"),
+            ("iphone lower", DeviceKind::Iphone, Some("iphone 15"), "iPhone"),
+            ("iPad model on an iPhone", DeviceKind::Iphone, Some("iPad Air"), "iPhone"),
+            ("iPhone none", DeviceKind::Iphone, None, "iPhone"),
+            ("iPad Air", DeviceKind::Ipad, Some("iPad Air 13"), "iPad Air 13"),
+            ("iMac on an iPad", DeviceKind::Ipad, Some("iMac"), "iPad"),
+            ("Windows", DeviceKind::Windows, Some("Windows PC 11"), "Windows PC 11"),
+            ("Windows no PC", DeviceKind::Windows, Some("Windows 11"), "Windows PC"),
+            ("Android", DeviceKind::Android, Some("Android 15"), "Android 15"),
+            ("Other", DeviceKind::Other, Some("Device X"), "Device X"),
+            ("Other none", DeviceKind::Other, None, "Device"),
+        ];
+        for (label, kind, model, want) in rows {
+            assert_eq!(advertised_name(kind, model), want, "{label}");
+        }
+    }
+
+    // Case: a node in a group sets a model, changes it, sets an invalid one, then clears it.
+    // Expected: discovery_info's TXT `n` follows each call at once ("Mac mini", "MacBook Air",
+    // "Mac", "Mac"); TXT `c` stays the short code.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn model_name_takes_effect_on_the_next_discovery_info() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        n.wait_listening(Duration::from_secs(5)).await.unwrap();
+        let txt = |k: &str| {
+            let i = n.discovery_info().expect("advertising");
+            i.txt.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone())
+        };
+        for (label, model, want) in [
+            ("set", Some("Mac mini"), "Mac mini"),
+            ("changed", Some("MacBook Air"), "MacBook Air"),
+            ("invalid", Some("Wen's MacBook"), "Mac"),
+            ("cleared", None, "Mac"),
+        ] {
+            n.set_model_name(model.map(str::to_string));
+            assert_eq!(txt("n").as_deref(), Some(want), "{label}");
+            assert_eq!(txt("c"), Some(n.short_code()), "{label}");
+        }
+        n.shutdown().await;
+    }
+
+    // ---------------------------------------------------------------- invites
+
+    // Case: an "Invite family" and an "Add my device" invite issued in a group.
+    // Expected: each `XXXX-XXXX` from the code alphabet, with the requested my_device;
+    // expires_ms is 600 000 ms after issuing (between the wall clock before and after + TTL);
+    // the stored code is the same without the dash, with that my_device and no wrong tries.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn new_invite_format_and_kind() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        for my_device in [false, true] {
+            let before = wall_ms();
+            let inv = n.new_invite(my_device).unwrap();
+            let after = wall_ms();
+            assert_eq!(inv.my_device, my_device);
+            assert_eq!(inv.code.len(), 9, "{inv:?}");
+            assert_eq!(inv.code.as_bytes()[4], b'-');
+            let raw: String = inv.code.chars().filter(|c| *c != '-').collect();
+            assert!(raw.bytes().all(|b| DEVICE_CODE_ALPHABET.contains(&b)), "{inv:?}");
+            assert!(inv.expires_ms >= before + 600_000, "{inv:?}");
+            assert!(inv.expires_ms <= after + 600_000, "{inv:?}");
+            let g = lock(&n.inner.device_code);
+            let dc = g.as_ref().unwrap();
+            assert_eq!((dc.code.as_str(), dc.my_device, dc.wrong_tries), (raw.as_str(), my_device, 0));
+        }
+        n.shutdown().await;
+    }
+
+    // Case: new_invite (both kinds) and new_device_code on a node in no group.
+    // Expected: NoGroup each time and nothing is stored.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn invites_need_a_group() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = start(dir.path(), Profile::Desktop).await;
+        assert_eq!(n.new_invite(false), Err(CoreError::NoGroup));
+        assert_eq!(n.new_invite(true), Err(CoreError::NoGroup));
+        assert!(lock(&n.inner.device_code).is_none());
+        assert!(n.inner.current_invite().is_none());
+        n.shutdown().await;
+    }
+
+    // Case: new_device_code, i.e. the "Add my device" code of the password join.
+    // Expected: the stored invite is a my_device one; current_invite reports that code
+    // normalized with my_device = true.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn new_device_code_is_a_my_device_invite() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        let code = n.new_device_code().unwrap();
+        let cur = n.inner.current_invite().unwrap();
+        assert_eq!(cur.code, code.replace('-', ""));
+        assert!(cur.my_device);
+        n.shutdown().await;
+    }
+
+    // Case: an "Invite family" code presented as the code of a password join ("Another of my
+    // devices"), spelled exactly as shown.
+    // Expected: refused (a family invite never makes the joiner my device); the invite stays
+    // issued with 0 wrong tries, so it still works as an invite.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_family_invite_is_not_a_device_code() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        let inv = n.new_invite(false).unwrap();
+        assert!(!n.inner.check_device_code(&inv.code));
+        {
+            let g = lock(&n.inner.device_code);
+            let dc = g.as_ref().expect("still issued");
+            assert_eq!((dc.my_device, dc.wrong_tries), (false, 0));
+        }
+        let cur = n.inner.current_invite().unwrap();
+        assert_eq!((cur.code, cur.my_device), (inv.code.replace('-', ""), false));
+        n.shutdown().await;
+    }
+
+    // Case: current_invite with no invite, with a valid one, and with one whose time is up.
+    // Expected: None; Some(the normalized code, kind); None and the expired invite forgotten.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn current_invite_drops_an_expired_invite() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        assert!(n.inner.current_invite().is_none());
+        let inv = n.new_invite(false).unwrap();
+        let cur = n.inner.current_invite().unwrap();
+        assert_eq!((cur.code, cur.my_device), (inv.code.replace('-', ""), false));
+        lock(&n.inner.device_code).as_mut().unwrap().expires = Instant::now();
+        assert!(n.inner.current_invite().is_none());
+        assert!(lock(&n.inner.device_code).is_none());
+        n.shutdown().await;
+    }
+
+    // Case: invite_result: one success; four failures then a success; five failures; a result
+    // with no invite issued.
+    // Expected: a success uses the invite up (gone); failures count wrong tries (4 → still
+    // issued with wrong_tries 4); the fifth failure withdraws it; with none issued nothing
+    // happens (still none, no panic).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn invite_results_use_up_count_and_withdraw() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        n.new_invite(false).unwrap();
+        n.inner.invite_result(true);
+        assert!(lock(&n.inner.device_code).is_none(), "used up");
+
+        n.new_invite(true).unwrap();
+        for _ in 0..4 {
+            n.inner.invite_result(false);
+        }
+        assert_eq!(lock(&n.inner.device_code).as_ref().unwrap().wrong_tries, 4);
+        n.inner.invite_result(true);
+        assert!(lock(&n.inner.device_code).is_none(), "used up after 4 wrong");
+
+        n.new_invite(false).unwrap();
+        for _ in 0..5 {
+            n.inner.invite_result(false);
+        }
+        assert!(lock(&n.inner.device_code).is_none(), "withdrawn after 5 wrong");
+
+        n.inner.invite_result(false);
+        n.inner.invite_result(true);
+        assert!(lock(&n.inner.device_code).is_none(), "nothing issued");
+        n.shutdown().await;
+    }
+
+    // ---------------------------------------------------------------- removal after leaving
+
+    // Case: on_removed (a session reports this device removed) on a node in a group, and on a
+    // node in no group (e.g. after leave_group, a late session end).
+    // Expected: in a group → removed = true; in no group → nothing changes (removed stays
+    // false, so the device can create or join again).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn on_removed_is_ignored_outside_a_group() {
+        let dir = tempfile::tempdir().unwrap();
+        let loner = start(&dir.path().join("loner"), Profile::Desktop).await;
+        loner.inner.on_removed();
+        assert!(!lock(&loner.inner.state).removed);
+        assert_eq!(loner.store().get_setting(SETTING_REMOVED).unwrap(), None);
+        loner.shutdown().await;
+
+        let member = founder(&dir.path().join("member")).await;
+        member.inner.on_removed();
+        assert!(lock(&member.inner.state).removed);
+        member.shutdown().await;
     }
 }

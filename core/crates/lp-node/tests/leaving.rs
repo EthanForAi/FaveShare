@@ -37,6 +37,13 @@ async fn new_person(d: &Dev, admitter: &Dev, name: &str) {
         .unwrap();
 }
 
+// Case: my Mac and iPhone (mine) and an old teammate; the Mac shares a Team collection and
+// keeps an Only me note; the Mac leaves; it joins my wife's new group as a new person and
+// makes a note; then it leaves again and creates a group.
+// Expected: leaving is per device: the Mac is in no group (not "removed") and keeps its
+// library, the teammate sees it removed, the iPhone stays in the group; in the wife's group
+// nothing that was Team before nor anything Only me reaches her and no collection is Team any
+// more; leaving again and creating a group works.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn leave_is_per_device_and_a_new_group_never_gets_old_team_content() {
     let root = tmp();
@@ -111,6 +118,10 @@ async fn leave_is_per_device_and_a_new_group_never_gets_old_team_content() {
     }
 }
 
+// Case: me plus my wife's Mac (new person) and her iPhone (her device); I remove my own
+// person, then hers.
+// Expected: removing my own person is refused; removing hers removes 2 devices and both of
+// her devices learn they were removed; I stay in the group.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn remove_person_removes_all_their_devices() {
     let root = tmp();
@@ -142,6 +153,12 @@ async fn remove_person_removes_all_their_devices() {
     }
 }
 
+// Case: invite codes on my Mac: a stranger tries "ZZZZ-ZZZZ"; my iPhone joins with the "Add my
+// device" code typed in lower case; my wife tries the same (used) code; she joins with an
+// "Invite family" code and the name "Lin".
+// Expected: the wrong code is WrongDeviceCode and adds nobody; the iPhone becomes my device
+// (same person, not a Team, password not known) and gets my Only me note; the used code is
+// WrongDeviceCode; my wife is a new person named "Lin" and never gets the Only me note.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn invites_join_without_the_password_as_my_device_or_as_family() {
     let root = tmp();
@@ -196,6 +213,9 @@ async fn invites_join_without_the_password_as_my_device_or_as_family() {
     }
 }
 
+// Case: my iPhone joins with an "Add my device" code, leaves, then joins again with a new code.
+// Expected: after leaving it is in no group and the Mac sees it removed; the new code admits
+// it again as my device (same keys, same person).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_device_that_stopped_syncing_can_join_again_with_a_new_code() {
     let root = tmp();
@@ -205,7 +225,11 @@ async fn a_device_that_stopped_syncing_can_join_again_with_a_new_code() {
     let addr = mac.addr().await;
 
     let code = mac.node.new_invite(true).unwrap().code;
-    phone.node.join_with_invite(&addr, &code, None).await.unwrap();
+    phone
+        .node
+        .join_with_invite(&addr, &code, None)
+        .await
+        .unwrap();
     browse(&[&mac, &phone]);
     wait_until(10, "connected", || mac.online() == 1).await;
 
@@ -235,4 +259,233 @@ async fn a_device_that_stopped_syncing_can_join_again_with_a_new_code() {
     for d in [&mac, &phone] {
         d.node.shutdown().await;
     }
+}
+
+// ---------------------------------------------------------------- further cases (test pass)
+
+// Case: leave_group on a device in no group; then a device in a group whose peers are all
+// offline (no session) leaves; its teammate comes back online later.
+// Expected: NoGroup without a group. Leaving offline works: no group, not removed, static peers
+// emptied, MembersChanged emitted; the teammate that was offline still lists the device as a
+// current member (it never got the removal) and no session forms between them again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn leaving_without_a_group_and_while_nobody_is_online() {
+    let root = tmp();
+    let loner = Dev::start("Loner", &root.path().join("loner")).await;
+    assert_eq!(
+        loner.node.leave_group().await,
+        Err(lp_model::CoreError::NoGroup)
+    );
+
+    let mac = Dev::start("My Mac", &root.path().join("mac")).await;
+    let mate = Dev::start("Mate", &root.path().join("mate")).await;
+    mac.node.create_team(PW, Some("Wen")).await.unwrap();
+    new_person(&mate, &mac, "Mate").await;
+    wait_until(10, "connected", || mac.online() == 1).await;
+    mate.node.set_network_allowed(false);
+    wait_until(10, "apart", || mac.online() == 0).await;
+    mac.events.clear();
+    mac.node.leave_group().await.unwrap();
+    let g = mac.node.group_state().unwrap();
+    assert!(!g.in_group && !g.removed && g.members.is_empty());
+    assert_eq!(mac.node.static_peers().unwrap(), Vec::<String>::new());
+    assert!(
+        mac.events
+            .count(|e| matches!(e, lp_model::CoreEvent::MembersChanged))
+            >= 1
+    );
+
+    mate.node.set_network_allowed(true);
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    let m = mate
+        .node
+        .group_state()
+        .unwrap()
+        .members
+        .into_iter()
+        .find(|m| m.device == mac.node.device_id())
+        .unwrap();
+    assert!(!m.removed, "never told: still listed until removed by hand");
+    assert_eq!((mac.online(), mate.online()), (0, 0));
+}
+
+// Case: remove_person with my own person id, an id nobody has, and a teammate who has only
+// removed devices left.
+// Expected: Invalid("that is you: remove your devices one by one or leave"); NotFound for the
+// unknown id; NotFound again once all of that person's devices are already removed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn remove_person_refusals() {
+    let root = tmp();
+    let me = Dev::start("My Mac", &root.path().join("me")).await;
+    let mate = Dev::start("Mate", &root.path().join("mate")).await;
+    me.node.create_team(PW, Some("Wen")).await.unwrap();
+    new_person(&mate, &me, "Mate").await;
+    let mine = me.node.group_state().unwrap().my_person;
+    assert_eq!(
+        me.node.remove_person(&mine),
+        Err(lp_model::CoreError::Invalid(
+            "that is you: remove your devices one by one or leave".into()
+        ))
+    );
+    let nobody = lp_model::DeviceId::random();
+    assert!(matches!(
+        me.node.remove_person(&nobody),
+        Err(lp_model::CoreError::NotFound(_))
+    ));
+    let theirs = mate.node.group_state().unwrap().my_person;
+    assert_eq!(me.node.remove_person(&theirs), Ok(1));
+    assert!(matches!(
+        me.node.remove_person(&theirs),
+        Err(lp_model::CoreError::NotFound(_))
+    ));
+}
+
+// Case: invite codes that must not work through join_with_invite: a cancelled one, an
+// "Invite family" code used in a password join as "Another of my devices", and (on a second
+// admitter) the right code after five wrong ones from the same address; then an "Add my device" invite used with a name; then a device
+// already in a group uses a fresh invite; and an invite to a device in no group.
+// Expected: WrongDeviceCode for the cancelled code, for the family code in the password join
+// and for each of the five wrong codes; the right code after them is TooManyAttempts (1–300 s)
+// and adds nobody; the my-device join ignores the name (my person keeps "Wen" and the
+// joiner names nobody); a device already in a group gets Invalid("this device is already in a
+// group") without using up the invite (it still works for another device); a device in no
+// group never admits: the joiner's attempt fails (no group made anywhere).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn invite_codes_that_must_not_work_and_names_with_my_device_invites() {
+    let root = tmp();
+    let mac = Dev::start("My Mac", &root.path().join("mac")).await;
+    let j = |n: &str| root.path().join(n);
+    let phone = Dev::start("My iPhone", &j("phone")).await;
+    let other = Dev::start("Other", &j("other")).await;
+    mac.node.create_team(PW, Some("Wen")).await.unwrap();
+    let addr = mac.addr().await;
+    let wrong = lp_model::CoreError::WrongDeviceCode;
+
+    let code = mac.node.new_invite(false).unwrap().code;
+    mac.node.cancel_device_code();
+    assert_eq!(
+        phone
+            .node
+            .join_with_invite(&addr, &code, None)
+            .await
+            .unwrap_err(),
+        wrong,
+        "cancelled"
+    );
+
+    let fam = mac.node.new_invite(false).unwrap().code;
+    assert_eq!(
+        phone
+            .node
+            .join_as(&addr, PW, JoinChoice::MyDevice { code: fam.clone() })
+            .await
+            .unwrap_err(),
+        wrong,
+        "a family code is not a device code"
+    );
+
+    // Five wrong invite codes from one address, on a second admitter: each is
+    // WrongDeviceCode; then the right code from that address is refused with TooManyAttempts
+    // (a failed confirmation also counts as an attempt, §3.4; the code itself is withdrawn
+    // too, see node.rs `invite_results_use_up_count_and_withdraw`).
+    let mac2 = Dev::start("My Mac 2", &j("mac2")).await;
+    mac2.node.create_team(PW, Some("Wen")).await.unwrap();
+    let addr2 = mac2.addr().await;
+    let code = mac2.node.new_invite(true).unwrap().code;
+    let burner = Dev::start("Burner", &j("burner")).await;
+    for _ in 0..5 {
+        assert_eq!(
+            burner
+                .node
+                .join_with_invite(&addr2, "2222-2222", None)
+                .await
+                .unwrap_err(),
+            wrong
+        );
+    }
+    match burner.node.join_with_invite(&addr2, &code, None).await {
+        Err(lp_model::CoreError::TooManyAttempts { retry_after_secs }) => {
+            assert!((1..=300).contains(&retry_after_secs), "{retry_after_secs}")
+        }
+        other => panic!("expected TooManyAttempts, got {other:?}"),
+    }
+    assert!(!burner.in_group());
+    assert!(mac2.node.group_state().unwrap().members.len() == 1);
+
+    let code = mac.node.new_invite(true).unwrap().code;
+    phone
+        .node
+        .join_with_invite(&addr, &code, Some("Not a person".into()))
+        .await
+        .unwrap();
+    let g = phone.node.group_state().unwrap();
+    assert_eq!(g.my_person, mac.node.group_state().unwrap().my_person);
+    assert_eq!(g.my_person_name.as_deref(), Some("Wen"));
+
+    let code = mac.node.new_invite(false).unwrap().code;
+    assert_eq!(
+        phone
+            .node
+            .join_with_invite(&addr, &code, None)
+            .await
+            .unwrap_err(),
+        lp_model::CoreError::Invalid("this device is already in a group".into())
+    );
+    other
+        .node
+        .join_with_invite(&addr, &code, Some("Olga".into()))
+        .await
+        .unwrap();
+    assert_eq!(
+        other.node.group_state().unwrap().my_person_name.as_deref(),
+        Some("Olga")
+    );
+
+    let loner = Dev::start("Loner", &j("loner")).await;
+    let late = Dev::start("Late", &j("late")).await;
+    assert!(late
+        .node
+        .join_with_invite(&loner.addr().await, "ABCD-2345", None)
+        .await
+        .is_err());
+    assert!(!loner.in_group() && !late.in_group());
+}
+
+// Case: my Mac and my iPhone are synced and connected; the iPhone leaves the group
+// (leave_group) while its session with the Mac is running.
+// Expected: leaving is not a removal: the iPhone gets no RemovedFromGroup event at any point
+// (0 events, also during the push grace), ends in no group and not removed; the Mac sees the
+// iPhone as removed (it keeps listing it, marked removed, as after any leave). Before the fix the running session ended with
+// RemovedFromGroup during the grace, `on_removed` marked the device removed and emitted the
+// event, and the apps briefly showed "This iPhone was removed from its group".
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn leaving_is_never_reported_as_being_removed() {
+    let root = tmp();
+    let mac = Dev::start("My Mac", &root.path().join("mac")).await;
+    let phone = Dev::start("My iPhone", &root.path().join("phone")).await;
+    mac.node.create_group(PW).await.unwrap();
+    phone.join_mine(&mac, PW).await.unwrap();
+    browse(&[&mac, &phone]);
+    let note = mac.note("before leaving");
+    wait_until(15, "synced", || phone.has(&note)).await;
+    let removed_events = |d: &Dev| d.events.count(|e| matches!(e, lp_model::CoreEvent::RemovedFromGroup));
+    assert_eq!(removed_events(&phone), 0);
+
+    phone.node.leave_group().await.unwrap();
+    // Give a late session end the time to arrive (it ends within the push grace).
+    tokio::time::sleep(Duration::from_millis(1500)).await;
+    assert_eq!(removed_events(&phone), 0, "a voluntary leave is not a removal");
+    let g = phone.node.group_state().unwrap();
+    assert!(!g.in_group && !g.removed);
+    let me = phone.node.device_id();
+    wait_until(15, "the Mac sees the iPhone removed", || {
+        mac.node
+            .group_state()
+            .unwrap()
+            .members
+            .iter()
+            .any(|m| m.device == me && m.removed)
+    })
+    .await;
+    assert_eq!(removed_events(&mac), 0, "the Mac itself was not removed either");
 }

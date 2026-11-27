@@ -185,6 +185,11 @@ fn contains(hay: &[u8], needle: &[u8]) -> bool {
 
 // ------------------------------------------------------------------ join
 
+// Case: a phone joins as a new person; a device joins as MyDevice with the issued code " K7Q2-M9XD
+// "; another reuses the used-up code; another uses a code with no checker.
+// Expected: new person's person == its own device id; MyDevice joiner's person == the founder's
+// device; reused code and no checker both give WrongDeviceCode (joiner and admitter), with nothing
+// persisted.
 #[tokio::test]
 async fn join_as_new_person_or_my_device() {
     let f = founder();
@@ -259,6 +264,12 @@ async fn join_as_new_person_or_my_device() {
     assert_eq!(j.unwrap_err(), CoreError::WrongDeviceCode);
 }
 
+// Case: a phone joins the founder's group with the right password, then retries the join after the
+// welcome is lost.
+// Expected: joiner gets the founder's config and admitter name "Studio Mac"; exactly the new entry
+// is persisted with the phone's device, name "Wen's iPhone" and kind Iphone; both members lists
+// match, the phone authenticates, discovery tags match after store_joined.
+// Expected: the retry returns the same entry and the log does not grow.
 #[tokio::test]
 async fn successful_join() {
     let f = founder();
@@ -307,6 +318,8 @@ async fn successful_join() {
 }
 
 // TC31 / TC32: a wrong password fails on both sides and nobody is admitted.
+// Case: a phone tries to join with the wrong password.
+// Expected: joiner and admitter both return CoreError::WrongPassword; nothing is persisted.
 #[tokio::test]
 async fn wrong_password_fails_both_sides() {
     let f = founder();
@@ -319,6 +332,10 @@ async fn wrong_password_fails_both_sides() {
 }
 
 // TC31: 5 failures lock the address out for 5 minutes; the joiner is told when to retry.
+// Case: five wrong-password attempts, then the right password at 0s, +120s and +300s.
+// Expected: each wrong try is WrongPassword; then TooManyAttempts{retry_after_secs: 300} on both
+// sides with nothing persisted, then 180 after 120s; after 300s in total the join succeeds on both
+// sides.
 #[tokio::test]
 async fn rate_limit_after_five_failures_and_expiry() {
     let f = founder();
@@ -359,6 +376,9 @@ async fn rate_limit_after_five_failures_and_expiry() {
 
 // TC32: nothing in the recorded join traffic reveals the password, the verifier or the
 // group secret.
+// Case: the join traffic is recorded for a right and a wrong password.
+// Expected: at least 4 frames each time; the bytes contain neither password, the verifier (or its
+// first 8 bytes), the first 8 bytes of the group secret, nor the wrong password's verifier prefix.
 #[tokio::test]
 async fn transcript_does_not_contain_secrets() {
     let f = founder();
@@ -382,6 +402,9 @@ async fn transcript_does_not_contain_secrets() {
 
 /// A man in the middle relays the plain messages but substitutes its own SPAKE2 messages
 /// (with its best password guess) towards both sides. Key confirmation fails on both.
+// Case: a man in the middle relays the plain messages but runs its own SPAKE2 with a guessed
+// password towards each side.
+// Expected: the joiner sends Abort; both joiner and admitter return CoreError::WrongPassword.
 #[tokio::test]
 async fn mitm_with_own_spake_fails_confirmation() {
     let f = founder();
@@ -508,6 +531,11 @@ async fn mitm_with_own_spake_fails_confirmation() {
 
 // TC33: after removal and a password change, the removed device (knowing only the old
 // password) cannot join again; a device with the new password can.
+// Case: a joined phone is removed and the password is changed; the phone retries with the old
+// password, then a laptop joins with the new one.
+// Expected: phone is no longer a member and epoch is 2; its retry is WrongPassword on both sides,
+// nothing persisted; group secret differs and the old discovery tag no longer matches; the laptop
+// joins with config epoch 2.
 #[tokio::test]
 async fn removed_device_cannot_rejoin_after_password_change() {
     let mut f = founder();
@@ -552,6 +580,9 @@ async fn removed_device_cannot_rejoin_after_password_change() {
     a.unwrap();
 }
 
+// Case: the admitter's log is another device's group, so the admitter is not a member.
+// Expected: the joiner gets CoreError::Protocol("join refused") (the admitter's Refused{Invalid});
+// the admitter returns CoreError::NotMember; nothing persisted.
 #[tokio::test]
 async fn admitter_that_is_not_a_member_refuses() {
     let mut f = founder();
@@ -573,7 +604,7 @@ async fn admitter_that_is_not_a_member_refuses() {
     f.log = vec![g];
     let phone = DeviceIdentity::generate(DeviceId([2; 16]));
     let (j, a, p) = attempt(&f, &phone, PW, &rl, None).await;
-    assert!(j.is_err());
+    assert_eq!(j.unwrap_err(), CoreError::Protocol("join refused".into()));
     assert_eq!(a.unwrap_err(), CoreError::NotMember);
     assert!(p.is_empty());
 }
@@ -604,6 +635,11 @@ async fn handshake(
     )
 }
 
+// Case: two devices handshake, then both send frames (max size, empty, MAX_FRAGMENT,
+// MAX_FRAGMENT+1, "hello") while receiving concurrently.
+// Expected: each side sees the other's DH key and receives exactly the same frames in order; a
+// MAX_FRAME_BYTES+1 frame is refused with CoreError::Invalid; after the sender drops, recv returns
+// None.
 #[tokio::test]
 async fn noise_round_trip_fragmented_and_concurrent() {
     let a = DeviceIdentity::generate(DeviceId([1; 16]));
@@ -672,6 +708,9 @@ async fn noise_round_trip_fragmented_and_concurrent() {
     assert_eq!(b_rx.recv().await.unwrap(), None);
 }
 
+// Case: the first transport message after the handshake has its last byte flipped on the way.
+// Expected: the receiver returns CoreError::Crypto and stays failed for the next message; the
+// recorded bytes never contain "secret clipboard".
 #[tokio::test]
 async fn noise_ciphertext_hides_plaintext_and_rejects_tampering() {
     let a = DeviceIdentity::generate(DeviceId([1; 16]));
@@ -715,6 +754,9 @@ async fn noise_ciphertext_hides_plaintext_and_rejects_tampering() {
     fwd.abort();
 }
 
+// Case: two devices handshake with prologues for different group ids.
+// Expected: the initiator gets CoreError::Crypto (message 2 does not decrypt); the responder then
+// gets CoreError::Closed (the initiator hung up before message 3).
 #[tokio::test]
 async fn handshake_fails_across_groups() {
     let a = DeviceIdentity::generate(DeviceId([1; 16]));
@@ -727,10 +769,14 @@ async fn handshake_fails_across_groups() {
     )
     .await;
     assert!(matches!(ra, Err(CoreError::Crypto(_))));
-    assert!(rb.is_err());
+    assert_eq!(rb.err(), Some(CoreError::Closed));
 }
 
 // TC17: a device whose static key is not a current member is refused after the handshake.
+// Case: a stranger handshakes with the founder, then each side's peer key is checked against the
+// founder's log.
+// Expected: the handshake completes; authenticate_member gives NotMember for the stranger's key and
+// Ok(founder device) for the founder's.
 #[tokio::test]
 async fn non_member_static_key_is_refused() {
     let f = founder();
@@ -751,6 +797,11 @@ async fn non_member_static_key_is_refused() {
 
 // TC18 / TC26 end-to-end: a removal reaches a member that syncs with the remover, after
 // which the removed device's key no longer authenticates there either.
+// Case: phone and laptop join; the founder removes the phone; the laptop accepts the founder's log,
+// then a later rename signed by the phone.
+// Expected: accept_members returns exactly the remove entry; the phone's key then gives NotMember
+// on the laptop and the laptop's own key authenticates; the phone's later entry is rejected (empty
+// result).
 #[tokio::test]
 async fn removal_propagates_through_accept_members() {
     let mut f = founder();
@@ -804,6 +855,12 @@ impl Founder {
     }
 }
 
+// More join-protocol cases (every error path, modified and replayed messages, scripted peers).
+mod join_edge;
+
+// Nearby invites: wire form, every answer, tampering, timeouts, welcome checks, invite_entry.
+mod invite_edge;
+
 // ------------------------------------------------------------------ nearby invites
 
 mod invites {
@@ -823,6 +880,9 @@ mod invites {
     }
 
     /// A invites B; B accepts; A adds B as a new person; B checks the welcome.
+    // Case: A invites B nearby; B reads the offer and accepts; A adds B and sends the welcome.
+    // Expected: B reads the exact offer; both show the same number (< 100); B gets the founder's
+    // group id and the same full log; B is a member and its own person.
     #[tokio::test]
     async fn accepted_invite_makes_a_new_person() {
         let f = founder();
@@ -859,6 +919,10 @@ mod invites {
 
     /// "Add my device": B becomes another device of A's person, and B refuses a welcome that
     /// makes it something else than what it accepted.
+    // Case: "Add my device" with (sent mine, accepted mine) = (true,true), (false,true),
+    // (true,false).
+    // Expected: B reads offer.mine as offered; when they agree B's person equals A's person; when
+    // they differ B's accept fails with CoreError::Protocol.
     #[tokio::test]
     async fn my_device_invite_joins_the_inviters_person() {
         for (sent_mine, accepted_mine) in [(true, true), (false, true), (true, false)] {
@@ -891,6 +955,8 @@ mod invites {
         }
     }
 
+    // Case: B declines the offer, once not busy and once busy.
+    // Expected: the inviter's answer is InviteAnswer::Declined and InviteAnswer::Busy respectively.
     #[tokio::test]
     async fn declined_and_busy_reach_the_inviter() {
         for busy in [false, true] {
@@ -914,6 +980,8 @@ mod invites {
     }
 
     /// Nobody answers: the inviter gives up with a timeout.
+    // Case: B reads the offer and never answers; the inviter waits 120 s (paused clock).
+    // Expected: the inviter's answer fails with CoreError::Timeout.
     #[tokio::test(start_paused = true)]
     async fn no_answer_times_out() {
         let a = new_manager(1);
@@ -933,6 +1001,9 @@ mod invites {
 
     /// A device in the middle runs one handshake with each side: the numbers differ (and the
     /// welcome, if any, could not name the real inviter's key).
+    // Case: a middle device runs one handshake with A and another with B.
+    // Expected: each leg's two hashes match, A's and B's hashes differ, and A's number equals the
+    // middle's number on A's leg.
     #[tokio::test]
     async fn device_in_the_middle_sees_different_numbers() {
         let a = new_manager(1);
@@ -961,6 +1032,8 @@ mod invites {
     }
 
     /// The invited device must use the key it used in the handshake.
+    // Case: B accepts the invite using another device's keys.
+    // Expected: the inviter's answer fails with CoreError::Invalid.
     #[tokio::test]
     async fn accept_with_another_key_is_refused() {
         let a = new_manager(1);
@@ -985,6 +1058,9 @@ mod invites {
     }
 
     /// A welcome whose log does not name the device at the other end as a member is refused.
+    // Case: a stranger invites B and sends a welcome with a log signed by a group the stranger is
+    // not in.
+    // Expected: B's accept fails with CoreError::Protocol.
     #[tokio::test]
     async fn welcome_from_a_non_member_is_refused() {
         let f = founder(); // device 1's group
@@ -1014,6 +1090,10 @@ mod invites {
 
     /// Same epoch, different secrets (two automatic changes at once): every device settles
     /// on the same configuration.
+    // Case: two devices with the same config both make an automatic password change at the same
+    // epoch, then apply each other's config.
+    // Expected: both changes have the same epoch; exactly one side switches; both end with the same
+    // group secret and auto == true.
     #[test]
     fn concurrent_password_changes_converge() {
         use lp_model::GroupAuthority;
@@ -1039,6 +1119,9 @@ mod invites {
     }
 
     /// `auto` is omitted from the CBOR when false (older configurations stay identical).
+    // Case: a config with auto false and one with auto true are encoded and decoded.
+    // Expected: the false one's CBOR has no "auto" bytes and decodes with auto false; the true one
+    // decodes with auto true.
     #[test]
     fn auto_flag_is_optional_in_cbor() {
         let f = founder();

@@ -91,6 +91,9 @@ impl VersionVector {
 mod tests {
     use super::*;
 
+    // Case: x has a dot from a; y is empty, then gets a dot from b; merge them.
+    // Expected: x is After y, then Concurrent; the merge dominates both, covers b's counter 1 but
+    // not counter 2.
     #[test]
     fn compare_and_merge() {
         let a = DeviceId([1; 16]);

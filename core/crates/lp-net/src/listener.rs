@@ -261,7 +261,18 @@ async fn run_listener(
                 }
                 res = listener.accept() => match res {
                     Ok(conn) => {
-                        if conn_tx.send(conn).await.is_err() { return; }
+                        // Wait for room in the queue, but keep following the gate: a full
+                        // queue must not keep the socket open after the gate has closed.
+                        tokio::select! {
+                            permit = conn_tx.reserve() => match permit {
+                                Ok(p) => p.send(conn),
+                                Err(_) => return,
+                            },
+                            r = async { gate_rx.wait_for(|v| !*v).await.map(|_| ()) } => {
+                                if r.is_err() { return; }
+                                break;
+                            }
+                        }
                     }
                     // Transient (e.g. aborted handshake, fd limit): pause briefly.
                     Err(_) => tokio::time::sleep(Duration::from_millis(50)).await,
@@ -278,6 +289,8 @@ async fn run_listener(
 mod tests {
     use super::*;
 
+    // Case: with_timeout(5 s) around a future that never completes, and around one that returns Ok(7).
+    // Expected: Err(CoreError::Timeout) for the first, Ok(7) for the second.
     #[tokio::test(start_paused = true)]
     async fn dial_times_out() {
         // A connect that never completes (like a SYN into a black hole).

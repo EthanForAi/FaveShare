@@ -4,6 +4,8 @@ import LocalPocketInbox
 @testable import LocalPocketiOS
 
 final class HelpersTests: XCTestCase {
+    // Case: TextClassifier.link on a full https URL, a padded bare domain/path, a sentence, ftp://, "hello.world how are you", "v1.2".
+    // Expected: the first two give "https://northwind.example/pricing"; the other four give nil.
     func testLinkClassification() {
         XCTAssertEqual(TextClassifier.link(from: "https://northwind.example/pricing")?.absoluteString, "https://northwind.example/pricing")
         XCTAssertEqual(TextClassifier.link(from: "  northwind.example/pricing \n")?.absoluteString, "https://northwind.example/pricing")
@@ -13,23 +15,31 @@ final class HelpersTests: XCTestCase {
         XCTAssertNil(TextClassifier.link(from: "v1.2"))
     }
 
+    // Case: looksLikeCode on "git pull && npm ci" and on a plain English sentence.
+    // Expected: true for the shell command, false for the sentence.
     func testCodeHeuristic() {
         XCTAssertTrue(TextClassifier.looksLikeCode("git pull && npm ci"))
         XCTAssertFalse(TextClassifier.looksLikeCode("Orders ship within 2 business days."))
     }
 
+    // Case: PastedContent.from on a URL string, plain text, and whitespace only.
+    // Expected: .link(URL), .text("Hi there"), and nil.
     func testPastedContentFromString() {
         XCTAssertEqual(PastedContent.from(string: "https://example.com/a"), .link(URL(string: "https://example.com/a")!))
         XCTAssertEqual(PastedContent.from(string: "Hi there"), .text("Hi there"))
         XCTAssertNil(PastedContent.from(string: "   "))
     }
 
+    // Case: asClip on a link, a shell-command text, and "Thanks!".
+    // Expected: clip content is .link("https://a.example"), .code, and .text respectively.
     func testPastedClipKinds() {
         if case .link(let s) = PastedContent.link(URL(string: "https://a.example")!).asClip.content { XCTAssertEqual(s, "https://a.example") } else { XCTFail() }
         if case .code = PastedContent.text("npm run build && git push").asClip.content {} else { XCTFail("shell snippets are recorded as code") }
         if case .text = PastedContent.text("Thanks!").asClip.content {} else { XCTFail() }
     }
 
+    // Case: evaluate "short", twelve "a"s, "harbor-maple-71", "Harbor-Maple-71-Sunny!".
+    // Expected: .tooShort, .weak, at least .fair, and .strong.
     func testPasswordStrength() {
         XCTAssertEqual(PasswordStrength.evaluate("short"), .tooShort)
         XCTAssertEqual(PasswordStrength.evaluate("aaaaaaaaaaaa"), .weak)
@@ -37,6 +47,8 @@ final class HelpersTests: XCTestCase {
         XCTAssertEqual(PasswordStrength.evaluate("Harbor-Maple-71-Sunny!"), .strong)
     }
 
+    // Case: namedCopy of an asset file "3f2a9c" with filename "Price list 2026 Q4.pdf", then with nil.
+    // Expected: the copy is named "Price list 2026 Q4.pdf" with the same bytes; with nil the asset URL itself is returned.
     func testNamedCopyUsesOriginalFilename() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -48,6 +60,8 @@ final class HelpersTests: XCTestCase {
         XCTAssertEqual(try ShareService.namedCopy(of: asset, filename: nil), asset)
     }
 
+    // Case: readIfChanged twice on an unchanged pasteboard, then after setting a URL.
+    // Expected: first read non-nil, second nil (same change count); after the URL the clip content is .link.
     @MainActor
     func testClipboardReaderSkipsUnchangedPasteboard() {
         let pb = UIPasteboard.withUniqueName()
@@ -71,6 +85,9 @@ final class AppModelTests: XCTestCase {
         return AppModel(core: core, group: AppGroup(root: root), launch: launch)
     }
 
+    // Case: start() an AppModel on a seeded iPhone MockCore.
+    // Expected: 4 collections, groupState.hasGroup true, onboarding nil, and the saved CollectionsSnapshot
+    // has the same collection names.
     func testStartLoadsStateAndWritesCollectionsSnapshot() async throws {
         let core = MockCore(deviceName: "iPhone", kind: .iphone)
         let model = makeModel(core)
@@ -81,6 +98,8 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(CollectionsSnapshot.load(from: model.group).collections.map(\.name).sorted(), model.collections.map(\.name).sorted())
     }
 
+    // Case: a link is written to the share-extension inbox, then start() and ingestInbox() on an empty core.
+    // Expected: the core's first favorite is titled "Shared page"; toast is "Saved from the share sheet".
     func testInboxIngestOnActivate() async throws {
         let core = MockCore(deviceName: "iPhone", kind: .iphone, seed: false)
         let model = makeModel(core)
@@ -92,6 +111,8 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.toast?.message, "Saved from the share sheet")
     }
 
+    // Case: a linked Mac creates "From the Mac" while the phone model is running.
+    // Expected: within ~1 s the id is in model.arrived and the toast message contains "From the Mac".
     func testItemArrivedHighlightsAndToasts() async throws {
         let phone = MockCore(deviceName: "iPhone", kind: .iphone)
         let mac = MockCore(deviceName: "MacBook", kind: .mac)
@@ -106,6 +127,8 @@ final class AppModelTests: XCTestCase {
         _ = mac
     }
 
+    // Case: delete the first favorite through the model, then run the toast's action.
+    // Expected: the id is gone from the core after delete and present again after the undo action.
     func testDeleteOffersUndo() async throws {
         let core = MockCore(deviceName: "iPhone", kind: .iphone)
         let model = makeModel(core)
@@ -120,6 +143,8 @@ final class AppModelTests: XCTestCase {
         XCTAssertTrue(ids.contains(id))
     }
 
+    // Case: the linked Mac removes the phone from the group.
+    // Expected: within ~1 s model.onboarding becomes .removed.
     func testRemovedFromGroupShowsRemovedScreen() async throws {
         let phone = MockCore(deviceName: "iPhone", kind: .iphone)
         let mac = MockCore(deviceName: "MacBook", kind: .mac)
@@ -132,6 +157,8 @@ final class AppModelTests: XCTestCase {
         _ = mac
     }
 
+    // Case: network override set to not-Wi-Fi; download a remote video favorite.
+    // Expected: video localState is .remote; no transfer is started (transfers[id] nil); toast "Downloads wait for Wi-Fi."
     func testDownloadWaitsForWiFi() async throws {
         let core = MockCore(deviceName: "iPhone", kind: .iphone)
         let model = makeModel(core)

@@ -57,9 +57,9 @@ class RustCoreTestCase: XCTestCase {
     }
 
     /// A core in a fresh temp dir with in-memory secrets (the Keychain may prompt under `swift test`).
-    func makeCore(_ name: String, kind: DeviceKind = .mac, thumbnails: Bool = false) throws -> RustCore {
-        let core = try RustCore.make(dataDirectory: tempDir(name), deviceName: name, kind: kind, secrets: InMemorySecretStore(),
-                                     options: .init(networkAllowed: true, thumbnails: thumbnails, testMode: true))
+    func makeCore(_ name: String, kind: DeviceKind = .mac, thumbnails: Bool = false, modelName: String? = nil) throws -> RustCore {
+        let core = try RustCore.make(dataDirectory: tempDir(name.replacingOccurrences(of: "/", with: "-")), deviceName: name, kind: kind, secrets: InMemorySecretStore(),
+                                     options: .init(networkAllowed: true, thumbnails: thumbnails, testMode: true, modelName: modelName))
         cores.append(core)
         return core
     }
@@ -82,4 +82,9 @@ func unwrap<T>(_ value: T?, _ message: String = "", file: StaticString = #filePa
         throw Unwrapped(description: "nil \(message)")
     }
     return value
+}
+
+/// The CoreError `body` throws (nil when it succeeds), so it can be checked inside `XCTExpectFailure`.
+func caught(_ body: () async throws -> Void) async -> CoreError? {
+    do { try await body(); return nil } catch let e as CoreError { return e } catch { return .other("not a CoreError: \(error)") }
 }

@@ -69,7 +69,7 @@ struct NearbySection: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func detail(_ d: NearbyDevice) -> String {
+    func detail(_ d: NearbyDevice) -> String {
         let code = d.shortCode.map { String(localized: "Code \($0)") }
         let group = d.inOtherGroup ? String(localized: "In another group") : nil
         return [code, group].compactMap { $0 }.joined(separator: " · ")
@@ -95,7 +95,8 @@ struct InvitingSheet: View {
                 Text("Check that \(state.model) shows the same number. If it doesn't, cancel.")
                     .font(.subheadline).foregroundStyle(LP.muted).multilineTextAlignment(.center)
                 Button("Cancel invitation", role: .cancel) {
-                    Task { await model.cancelOutgoing() }
+                    let shown = state
+                    Task { await model.cancelOutgoing(shown) }
                     dismiss()
                 }
                 .buttonStyle(BigButtonStyle(kind: .ghost))
@@ -187,6 +188,9 @@ struct InvitePromptSheet: View {
         .presentationBackground(LP.surface)
         .interactiveDismissDisabled(working)
         .onAppear { name = model.groupState?.myPersonName ?? "" }
+        // Accept without a subscription opens the paywall; it has to come from this sheet, since the
+        // root can't present a second sheet while this one is up.
+        .modifier(PaywallPresenter())
     }
 
     /// One group at a time: say what accepting leaves behind.

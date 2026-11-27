@@ -28,6 +28,15 @@ fn ok(dir: &Path, args: &[&str]) -> Value {
     }
 }
 
+// Case: run the lp CLI through init, collections, add/list/search/show, import, delete/restore, history, info, gen-library and reports.
+// Expected: name "Test Mac"; 2 listed, 1 in Work; search finds 1 each for "销售" and "example"; tag "sales"; re-import says
+// already_in "Work"; missing source exits with code 4; trash shows days_left 30 then empty after restore; a duplicate clip
+// gives null id and history has 1; the starred clip keeps body "copied text" after history clear; info shows 5 favorites,
+// then gen-library creates 303 and info shows 308; changes --limit 5 reports more true; the stored PDF's asset is the SHA-256
+// of its bytes; bench prints one row per default query in order (invoice, report, 服务器, 销售报告, 销售, 菜, qu, 鲸鱼), each
+// with the same hit count as `search <q> --limit 200` (销售报告 at least 1, 鲸鱼 0) and ms >= 0; maintenance reports exactly
+// {trash_purged 0, clips_removed 0, assets_removed 0}, twice; duplicates lists exactly one group: key "asset:<pdf hash>",
+// title "doc.pdf", ids [first import, second import].
 #[test]
 fn end_to_end() {
     let tmp = tempfile::tempdir().unwrap();
@@ -68,9 +77,22 @@ fn end_to_end() {
     let f = tmp.path().join("doc.pdf");
     std::fs::write(&f, b"%PDF test").unwrap();
     let f_s = f.to_str().unwrap();
-    ok(&d, &["import", f_s, "--collection", "Work"]);
+    let first = ok(&d, &["import", f_s, "--collection", "Work"]);
     let second = ok(&d, &["import", f_s]);
     assert_eq!(second["already_in"], "Work");
+    let pdf_ids: Vec<String> = [&first, &second]
+        .iter()
+        .map(|v| v["id"].as_str().unwrap().to_string())
+        .collect();
+    let pdf_asset = ok(&d, &["show", &pdf_ids[0]])["asset"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // SHA-256 of b"%PDF test".
+    assert_eq!(
+        pdf_asset,
+        "bb094c25184067415837d8dc66cfa65366384a80625877252719369a2dc80575"
+    );
     // Missing source fails with exit code 4 and creates nothing.
     let out = Command::new(env!("CARGO_BIN_EXE_lp"))
         .arg("--dir")
@@ -116,13 +138,51 @@ fn end_to_end() {
     assert_eq!(gen["created"], 303);
     assert_eq!(ok(&d, &["info"])["favorites"], 308);
     let bench = ok(&d, &["bench"]);
-    assert!(!bench.as_array().unwrap().is_empty());
+    let rows = bench.as_array().unwrap();
+    let queries = [
+        "invoice",
+        "report",
+        "服务器",
+        "销售报告",
+        "销售",
+        "菜",
+        "qu",
+        "鲸鱼",
+    ];
+    assert_eq!(rows.len(), queries.len(), "one row per default query");
+    for (row, q) in rows.iter().zip(queries) {
+        assert_eq!(row["query"], q);
+        let hits = ok(&d, &["search", q, "--limit", "200"])
+            .as_array()
+            .unwrap()
+            .len();
+        assert_eq!(row["hits"].as_u64(), Some(hits as u64), "hits for {q}");
+        let ms = row["ms"].as_f64().unwrap_or(-1.0);
+        assert!(ms >= 0.0, "ms for {q}: {}", row["ms"]);
+    }
+    assert!(
+        rows[3]["hits"].as_u64().unwrap() >= 1,
+        "销售报告 finds the Q3 report"
+    );
+    assert_eq!(rows[7]["hits"], 0, "鲸鱼 is in no favorite");
     let rep = ok(&d, &["report"]);
     assert!(rep["favorites_bytes"].as_u64().unwrap() > 0);
     let ch = ok(&d, &["changes", "--since", "0", "--limit", "5"]);
     assert_eq!(ch["more"], true);
-    ok(&d, &["maintenance"]);
-    ok(&d, &["duplicates"]);
+    // Nothing is due: the trash is empty, history was cleared, every stored file is in use.
+    let maint = serde_json::json!({ "trash_purged": 0, "clips_removed": 0, "assets_removed": 0 });
+    assert_eq!(ok(&d, &["maintenance"]), maint);
+    // The PDF imported twice is the only probable duplicate.
+    assert_eq!(
+        ok(&d, &["duplicates"]),
+        serde_json::json!([{
+            "key": format!("asset:{pdf_asset}"),
+            "title": "doc.pdf",
+            "ids": pdf_ids,
+        }])
+    );
+    // Maintenance changed nothing: running it again reports the same.
+    assert_eq!(ok(&d, &["maintenance"]), maint);
 }
 
 /// A running `lp serve` process; stops when dropped (stdin closed, then killed if needed).
@@ -188,6 +248,9 @@ fn wait_for(secs: u64, what: &str, mut f: impl FnMut() -> bool) {
 }
 
 // Two real `lp serve` processes sync a note over TCP (NET-02 / core end-to-end in CI).
+// Case: two real `lp serve` processes: B joins A's group with a wrong password, then the right one plus A's device code; each adds a note.
+// Expected: the wrong password fails; the join returns admitter "Studio Mac"; A's note appears on B and B's reply on A;
+// B lists 2 members; A's status has in_group true and epoch 1.
 #[test]
 fn two_serve_processes_sync_a_note() {
     let tmp = tempfile::tempdir().unwrap();

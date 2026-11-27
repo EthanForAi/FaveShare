@@ -6,6 +6,11 @@ use lp_store::{CollectionFilter, KindFilter, ListQuery, Profile, Store, StoreOpt
 
 const DAY: u64 = 24 * 3600 * 1000;
 
+// Case: create a two-line text favorite, edit its title and notes, repeat the same edit, then try
+// empty bodies and a text Image.
+// Expected: seq goes 0 -> 1 with LibraryChanged; title is the first line, body kept, origin this
+// device; after the edit title "Sales", notes "for Monday", seq 2, vv 2, title dot 2, body dot 1,
+// title hlc > created; no-op edit keeps seq 2; empty body, empty create and Image text give Invalid.
 #[test]
 fn create_read_update_with_change_log() {
     let dir = tempfile::tempdir().unwrap();
@@ -62,6 +67,9 @@ fn create_read_update_with_change_log() {
     ));
 }
 
+// Case: move an existing favorite and an unknown id into a collection in one call.
+// Expected: Err(CoreError::NotFound); current_seq stays at its value before the move and the
+// existing favorite is still in no collection.
 #[test]
 fn failed_batch_rolls_back_records_and_log() {
     let dir = tempfile::tempdir().unwrap();
@@ -78,6 +86,11 @@ fn failed_batch_rolls_back_records_and_log() {
     assert_eq!(s.favorite(&a).unwrap().summary.collection, None);
 }
 
+// Case: tag, pin, move favorites into a sub-collection, rename/color the parent, try a cycle,
+// filter by kind, then delete the parent without contents.
+// Expected: tags dedupe/trim to ["q3", "sales"] then ["q3"]; pinned item lists first; sub holds 2
+// with parent Work; parent is "Office" color 3; cycle gives Invalid; Text filter gives [b], Links
+// gives 1; after delete no collections, 2 Unsorted favorites, library count all = 2.
 #[test]
 fn tags_pin_move_and_collections() {
     let dir = tempfile::tempdir().unwrap();
@@ -166,6 +179,8 @@ fn tags_pin_move_and_collections() {
     assert_eq!(s.library_counts().unwrap().all, 2);
 }
 
+// Case: delete a collection with contents, then restore its favorite.
+// Expected: trash holds exactly that favorite; after restore its collection is None (Unsorted).
 #[test]
 fn delete_collection_with_contents_moves_to_trash() {
     let dir = tempfile::tempdir().unwrap();
@@ -183,6 +198,12 @@ fn delete_collection_with_contents_moves_to_trash() {
     assert_eq!(s.favorite(&a).unwrap().summary.collection, None);
 }
 
+// Case: delete two of three favorites, restore one, purge a live one and a trashed one, let one
+// expire past TRASH_RETENTION_MS, then drop tombstones.
+// Expected: list 1, trash 2 with 30 days left (20 after 10 days); restore brings back the body;
+// purging a live item does nothing; the purged record is an empty tombstone (vv >= 3), not in trash
+// or search, and cannot be restored; expiry purges 0 a day early and 1 a day late; counts go
+// (1, 0, 2) then drop_tombstones returns 2 and counts are (1, 0, 0).
 #[test]
 fn trash_restore_purge_and_expiry() {
     // TC37/TC38 (local side)
@@ -243,6 +264,9 @@ fn trash_restore_purge_and_expiry() {
     assert!(s.favorite_record(&b).unwrap().is_none());
 }
 
+// Case: push the store's clock an hour ahead, edit, then reopen with a different name.
+// Expected: the device id and the original name "MacBook" are kept; a new favorite's created hlc is
+// later than the last hlc before the restart.
 #[test]
 fn hlc_and_device_survive_restart() {
     let dir = tempfile::tempdir().unwrap();

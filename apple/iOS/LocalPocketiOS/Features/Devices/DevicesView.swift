@@ -134,10 +134,7 @@ struct DevicesView: View {
             .confirmationDialog(Text("Remove \(removing?.name ?? "")?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                                 titleVisibility: .visible, presenting: removing) { d in
                 Button("Remove", role: .destructive) {
-                    Task {
-                        do { try await model.core.removeMember(deviceId: d.id) } catch { model.showError(error) }
-                        model.show(String(localized: "\(d.name) removed from your sync group"), icon: "person.crop.circle.badge.minus", tint: LP.coral)
-                    }
+                    Task { await model.removeDevice(d) }
                 }
             } message: { _ in
                 Text("Sync stops right away. Favorites already on that device stay there and cannot be erased from here. Change the group password next so it cannot rejoin.")

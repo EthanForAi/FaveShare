@@ -19,7 +19,7 @@ struct DevicesScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     banners
-                    if !dev.group.hasGroup || dev.group.removedFromGroup || dev.startingNewGroup {
+                    if dev.showsStartScreen {
                         // After a removal: the same start as a new Mac, with a short note.
                         if dev.group.removedFromGroup && !dev.startingNewGroup {
                             NoteBanner(symbol: "person.crop.circle.badge.xmark", tint: LP.tang,
@@ -152,7 +152,7 @@ private struct DeviceSectionHeader: View {
 }
 
 /// "You" or a teammate's name above their devices (teams).
-private struct PersonHeader: View {
+struct PersonHeader: View {
     @Environment(AppEnvironment.self) private var env
     let person: PersonGroup
 
@@ -164,7 +164,7 @@ private struct PersonHeader: View {
             Text(title).font(.system(size: 13, weight: .semibold))
             Text(String(localized: "· \(person.devices.count) devices")).font(.system(size: 12)).foregroundStyle(LP.muted)
             Spacer()
-            if !person.isMe && person.devices.contains(where: { !$0.isThisDevice }) {
+            if Self.canRemove(person) {
                 Button("Remove person…") { env.devices.personToRemove = person }
                     .buttonStyle(.textPill)
                     .accessibilityLabel(Text("Remove \(title)"))
@@ -176,12 +176,19 @@ private struct PersonHeader: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    private var title: String {
+    private var title: String { Self.title(person) }
+
+    static func title(_ person: PersonGroup) -> String {
         if person.isMe {
             if let n = person.name { return String(localized: "You (\(n))") }
             return String(localized: "You")
         }
         return person.name ?? String(localized: "Teammate")
+    }
+
+    /// "Remove person…" shows for a teammate with at least one device other than this Mac.
+    static func canRemove(_ person: PersonGroup) -> Bool {
+        !person.isMe && person.devices.contains(where: { !$0.isThisDevice })
     }
 }
 
@@ -438,7 +445,7 @@ private struct InviteRow: View {
             }
             if let inv = dev.invite {
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                    if inv.expiresAt > ctx.date {
+                    if let validFor = DevicesModel.validFor(inv.expiresAt, now: ctx.date) {
                         HStack(alignment: .top, spacing: 14) {
                             if let url = dev.inviteURL, let img = QRCode.image(for: url.absoluteString, size: 132) {
                                 Image(nsImage: img).interpolation(.none).resizable().frame(width: 132, height: 132)
@@ -453,8 +460,7 @@ private struct InviteRow: View {
                                     .textSelection(.enabled)
                                     .accessibilityLabel(Text("Device code \(inv.code)"))
                                     .accessibilityIdentifier("devices.inviteCode")
-                                let left = Int(inv.expiresAt.timeIntervalSince(ctx.date))
-                                Text("Valid for \(left / 60):\(String(format: "%02d", left % 60))")
+                                Text(validFor)
                                     .font(.system(size: 12).monospacedDigit()).foregroundStyle(LP.muted)
                                 Text(inv.myDevice
                                      ? "Scan it with the new iPhone, or on the new device pick this Mac and type the code. It gets all your favorites, including Only me ones. Never give it to someone else."

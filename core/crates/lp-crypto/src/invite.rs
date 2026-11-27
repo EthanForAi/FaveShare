@@ -247,6 +247,11 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
 
     /// Hand the configuration and the log (with the joiner's entry) to the joiner.
     pub async fn welcome(&mut self, config: &GroupConfig, log: Vec<MemberEntry>) -> Result<()> {
+        // Only the entries that count, as in a password join's welcome: a stored entry can
+        // stop counting after it was accepted (protocol.md §8 O1/O2), and the joiner rejects
+        // a log with invalid entries.
+        let valid = membership::derive(&log).valid;
+        let log: Vec<MemberEntry> = log.into_iter().filter(|e| valid.contains(&e.id)).collect();
         let bytes = to_cbor(&InviterMsg::Welcome {
             config: config.clone(),
             log,
@@ -279,9 +284,11 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
             } if v == INVITE_VERSION => Ok(InviteOffer {
                 name: sanitize_name(&name),
                 kind,
+                // No name (absent, empty or only spaces / control characters) is no name;
+                // `sanitize_name` would turn it into "Device".
                 person_name: person_name
-                    .map(|n| sanitize_name(&n))
-                    .filter(|n| !n.is_empty()),
+                    .filter(|n| n.chars().any(|c| !c.is_control() && !c.is_whitespace()))
+                    .map(|n| sanitize_name(&n)),
                 people: people
                     .into_iter()
                     .take(MAX_PEOPLE)

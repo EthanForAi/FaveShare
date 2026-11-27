@@ -753,6 +753,9 @@ fn run_many(start: u64, count: u64) {
     assert!(failures.is_empty(), "failing seeds: {failures:?}");
 }
 
+// Case: run the random multi-replica simulation for seeds 0..200 (or LP_SIM_SEEDS).
+// Expected: no seed fails: after healing, all replicas hold identical records and conflicts, every
+// file, an acyclic collection tree and no live purged favorite (stops after 3 failing seeds).
 #[test]
 fn sim_many_seeds() {
     let n = std::env::var("LP_SIM_SEEDS")
@@ -762,6 +765,8 @@ fn sim_many_seeds() {
     run_many(0, n);
 }
 
+// Case: LP_SIM_SEED is set: replay that one seed twice. Without LP_SIM_SEED the test does nothing.
+// Expected: both runs of the seed succeed (no panic, all convergence checks pass).
 #[test]
 fn sim_replay() {
     let Some(seed) = std::env::var("LP_SIM_SEED")
@@ -777,8 +782,20 @@ fn sim_replay() {
     assert!(run_seed(seed).is_ok());
 }
 
+// Case: simulate seeds 3, 17 and 42 twice each on fresh paused-time runtimes.
+// Expected: for each seed the two full results are identical: Ok or Err alike, and the step trace,
+// the stats, the state (records and conflicts) of every replica and, for a failing run, the error
+// text; and each seed's run is Ok.
 #[test]
 fn sim_is_deterministic() {
+    type Snapshot = (
+        Vec<String>,
+        Stats,
+        Vec<(
+            BTreeMap<RecordId, SyncRecord>,
+            BTreeMap<RecordId, Vec<lp_model::ConflictCopy>>,
+        )>,
+    );
     let rt = || {
         tokio::runtime::Builder::new_current_thread()
             .enable_time()
@@ -786,19 +803,31 @@ fn sim_is_deterministic() {
             .build()
             .unwrap()
     };
+    let snapshot = |w: &World| -> Snapshot {
+        (
+            w.trace.clone(),
+            w.stats.clone(),
+            w.reps.iter().map(World::state).collect(),
+        )
+    };
+    let run = |seed: u64| -> Result<Snapshot, Box<(Snapshot, String)>> {
+        match rt().block_on(simulate(seed)) {
+            Ok(w) => Ok(snapshot(&w)),
+            Err(b) => Err(Box::new((snapshot(&b.0), b.1.clone()))),
+        }
+    };
     for seed in [3u64, 17, 42] {
-        let a = rt()
-            .block_on(simulate(seed))
-            .ok()
-            .map(|w| (w.trace.clone(), World::state(&w.reps[0])));
-        let b = rt()
-            .block_on(simulate(seed))
-            .ok()
-            .map(|w| (w.trace.clone(), World::state(&w.reps[0])));
+        let a = run(seed);
+        let b = run(seed);
         assert_eq!(a, b, "seed {seed} replays identically");
+        if let Err(b) = &a {
+            panic!("seed {seed} failed: {}", b.1);
+        }
     }
 }
 
+// Case: (ignored by default) run 10,000 seeds (or LP_SIM_SEEDS) starting at seed 1,000,000.
+// Expected: no seed fails the convergence checks.
 #[test]
 #[ignore]
 fn sim_long_run() {

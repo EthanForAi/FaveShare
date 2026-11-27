@@ -8,6 +8,16 @@ import LocalPocketCoreFFI
 
 /// One `RustCore` on its own: library, collections, history, counts, settings, errors, files.
 final class LocalTests: RustCoreTestCase {
+    // Case: a real core "Studio Mac": create collection Work, a note in it and an unsorted link;
+    // query, edit, tag, pin, count; rename and delete the collection; delete, restore, delete and
+    // purge the note.
+    // Expected: deviceName "Studio Mac", 32-char id; both favorites listed; note subtitle "Orders
+    // ship in 2 days", onlyHere, no local state, in Work; unsorted/links filters give the link,
+    // "ship" gives the note; edits read back (title "Shipping", notes, tags, origin, one savedHere
+    // delivery, no conflict).
+    // Expected: counts all 2 / unsorted 1 / Work 1; rename gives ["Office"]; deleting the
+    // collection leaves unsorted 2; trash holds the note with 30 days left; after purge all 1,
+    // trash 0.
     func testLibraryCollectionsAndCounts() async throws {
         let core = try makeCore("Studio Mac")
         let rec = EventRecorder(core)
@@ -72,6 +82,11 @@ final class LocalTests: RustCoreTestCase {
         XCTAssertEqual(counts.trash, 0)
     }
 
+    // Case: invalid calls on a core with no group: unknown and malformed ids, blank note, short
+    // password, missing import file, removing a member.
+    // Expected: .notFound twice, .invalid("Write something first."), .invalid("Use at least 10
+    // characters."), .sourceMissing, .noGroup; sync phase .noGroup; groupState has no group and
+    // only this device.
     func testErrorsMapToCoreError() async throws {
         let core = try makeCore("Mac")
         do { _ = try await core.favorite(id: String(repeating: "0", count: 32)); XCTFail() } catch let e as CoreError { XCTAssertEqual(e, .notFound) }
@@ -95,6 +110,13 @@ final class LocalTests: RustCoreTestCase {
         XCTAssertEqual(g.members.map(\.isThisDevice), [true])
     }
 
+    // Case: import a 300,000-byte "Price list.pdf" twice, then a long note, keep-offline and
+    // maintenance.
+    // Expected: first import alreadyIn nil, second "Unsorted"; one duplicate suggestion with both
+    // ids; file URL named "Price list.pdf" with the same bytes, local, 300,000 bytes, subtitle "PDF
+    // · <size>"; ensureLocal .local for the file and .none for text.
+    // Expected: the note's title is "Studio is open Saturday from 10am to 4pm…"; keepOffline true;
+    // storage report ≥ 300,000 favorite bytes; file bytes unchanged after maintenance.
     func testFilesAreNamedAndDeduplicated() async throws {
         let core = try makeCore("Mac")
         let src = tempDir("src").appendingPathComponent("Price list.pdf")
@@ -133,6 +155,15 @@ final class LocalTests: RustCoreTestCase {
         XCTAssertEqual(v7, bytes)
     }
 
+    // Case: record a text clip (and its repeat), a bookmarked file, a name-only file and an image;
+    // read contents, star them, and handle a file whose source is gone; then pin, remove and clear.
+    // Expected: repeat returns nil; 4 clips; file clip "Report.pdf", "Reference only · 0 bytes
+    // copied", kind file; name-only flagged; image text "Image"; "report" finds the file clip;
+    // contents are the text, the file path, .unavailable and the cached PNG bytes.
+    // Expected: starring gives the text body, the file (still "Report.pdf" with its bytes after a
+    // rename) and an image; the clip shows favorited; gone/name-only give .sourceMissing with
+    // counts unchanged; pinned clip first; 4 clips after removing one; clear keeps only the pinned
+    // clip.
     func testHistoryClipsContentAndStarring() async throws {
         let core = try makeCore("Mac")
         let rec = EventRecorder(core)
@@ -218,6 +249,11 @@ final class LocalTests: RustCoreTestCase {
         XCTAssertEqual(v19, [textId!])
     }
 
+    // Case: change every setting, record clips from an excluded app and with history off, then
+    // pause and resume sync in a group.
+    // Expected: defaults equal Settings(); changed settings read back equal; both clips return nil;
+    // cache limit is 1024 MiB in bytes; paused → phase .paused and no discovery info; resumed →
+    // discovery info has a "g" TXT key.
     func testSettingsRoundTrip() async throws {
         let core = try makeCore("Mac")
         var s = await core.settings()
@@ -255,6 +291,9 @@ final class LocalTests: RustCoreTestCase {
         XCTAssertNotNil(info?.txt["g"])
     }
 
+    // Case: import a 1600×800 PNG with thumbnails on, then ask for a thumbnail of a text note.
+    // Expected: a JPEG thumbnail whose longer side is between 1 and 512 px; generate for the note
+    // returns false.
     func testThumbnailForImportedImage() async throws {
         let core = try makeCore("Mac", thumbnails: true)
         let url = tempDir("img").appendingPathComponent("Banner.png")
@@ -276,6 +315,10 @@ final class LocalTests: RustCoreTestCase {
     }
 
     /// Opt-in (`LP_KEYCHAIN_TESTS=1`): the Keychain can prompt or fail for unsigned test runners.
+    // Case: only with LP_KEYCHAIN_TESTS=1: get, set, overwrite and delete a key in the real
+    // Keychain.
+    // Expected: nil, then [1,2,3], then [4], then nil after delete; a second delete does not throw.
+    // Skipped otherwise.
     func testKeychainStoreRoundTrip() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["LP_KEYCHAIN_TESTS"] == "1", "set LP_KEYCHAIN_TESTS=1")
         let store = KeychainSecretStore(service: "com.localpocket.core.tests")

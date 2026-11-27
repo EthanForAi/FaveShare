@@ -17,6 +17,8 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     func testFileURLsWinOverImageAndString() throws {   // TC01: a copied file is a reference
+        // Case: a pasteboard item with a file URL, a PNG and a string.
+        // Expected: read as files with that one URL.
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lp-test-\(UUID().uuidString).mov")
         try Data("x".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -31,6 +33,8 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     func testImageWithoutFile() {   // TC03: pathless screenshot
+        // Case: a PNG without a file.
+        // Expected: read as an image/png.
         pb.clearContents()
         pb.setData(tinyPNG(), forType: .png)
         guard case .image(let data, let mime) = ClipboardReader.read(pb) else { return XCTFail("expected image") }
@@ -39,6 +43,8 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     func testTiffIsConvertedToPNG() {
+        // Case: TIFF data only.
+        // Expected: read as image/png.
         pb.clearContents()
         let tiff = NSImage(data: tinyPNG())!.tiffRepresentation!
         pb.setData(tiff, forType: .tiff)
@@ -47,6 +53,8 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     func testRichTextWithPictureRenderingIsText() {
+        // Case: rich text with a picture rendering and plain text.
+        // Expected: read as text, not image.
         pb.clearContents()
         pb.setString("Quarterly numbers", forType: .string)
         pb.setData(Data("{\\rtf1 Quarterly numbers}".utf8), forType: .rtf)
@@ -55,6 +63,8 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     func testLinkCodeAndText() {
+        // Case: a URL, a shell command, prose, and whitespace only.
+        // Expected: link, code, text, and nil for the whitespace.
         pb.clearContents(); pb.setString("https://northwind.example/pricing", forType: .string)
         XCTAssertEqual(ClipboardReader.read(pb), .link("https://northwind.example/pricing"))
         pb.clearContents(); pb.setString("git pull && npm ci && npm run build", forType: .string)
@@ -66,6 +76,8 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     func testURLTypeWithoutString() {
+        // Case: a URL type without a plain string.
+        // Expected: read as a link.
         pb.clearContents()
         pb.writeObjects([URL(string: "https://maps.example/showroom")! as NSURL])
         // NSURL writes both public.url and a string; either way it is a link.
@@ -73,6 +85,8 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     func testCodeHeuristic() {
+        // Case: code-like and prose strings.
+        // Expected: code detected only for the code-like ones.
         XCTAssertTrue(ClipboardReader.looksLikeCode("npm run build"))
         XCTAssertTrue(ClipboardReader.looksLikeCode("ssh deploy@staging.northwind.example"))
         XCTAssertTrue(ClipboardReader.looksLikeCode("func greet() {\n    print(\"hi\");\n}"))
@@ -83,6 +97,8 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     func testSkipMarkers() {   // PRD §11.2: password managers, own writes
+        // Case: own-write, concealed (skip on/off), transient, empty and plain types.
+        // Expected: ownWrite, concealed, nil, transient, empty, nil.
         XCTAssertEqual(ClipboardReader.skipReason(types: [.string, ClipboardReader.ownWriteType], skipConcealed: true), .ownWrite)
         XCTAssertEqual(ClipboardReader.skipReason(types: [.string, ClipboardReader.concealedType], skipConcealed: true), .concealed)
         XCTAssertNil(ClipboardReader.skipReason(types: [.string, ClipboardReader.concealedType], skipConcealed: false))
@@ -93,15 +109,19 @@ final class ClipboardReaderTests: XCTestCase {
 
     @MainActor
     func testOwnWritesAreMarked() {   // no History loop when copying a favorite
+        // Case: FaveShare writes "hello" to a private pasteboard.
+        // Expected: it carries the own-write marker, is our last write, is skipped as ownWrite and reads back "hello".
         PasteboardWriter.write([.text("hello")], to: pb)
         XCTAssertTrue(pb.types?.contains(ClipboardReader.ownWriteType) ?? false)
-        XCTAssertEqual(PasteboardWriter.lastOwnChangeCount, pb.changeCount)
+        XCTAssertTrue(PasteboardWriter.holdsOwnWrite(pb))
         XCTAssertEqual(ClipboardReader.skipReason(types: pb.types ?? [], skipConcealed: true), .ownWrite)
         XCTAssertEqual(pb.string(forType: .string), "hello")
     }
 
     @MainActor
     func testCopyFileWritesURLAndImageData() throws {
+        // Case: copy an image file favorite.
+        // Expected: the file URL and PNG data are on the pasteboard.
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lp-\(UUID().uuidString).png")
         try tinyPNG().write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
@@ -112,6 +132,8 @@ final class ClipboardReaderTests: XCTestCase {
     }
 
     func testClipsPerBuildFlavor() throws {   // TC44: App Store build keeps only the name
+        // Case: a copied PDF in the App Store and Direct builds.
+        // Expected: App Store: name only, no bookmark; Direct: bookmark, not name only, source app kept.
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lp-\(UUID().uuidString).pdf")
         try Data("pdf".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }

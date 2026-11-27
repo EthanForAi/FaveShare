@@ -413,6 +413,8 @@ mod tests {
         assert_eq!(decode(&f).unwrap(), Decoded::Msg { version: 1, msg: m });
     }
 
+    // Case: every Message variant (Hello, Members, GroupConfig with/without blob, Records with an unknown extra field, ..., Bye) is encoded at version 1 and decoded.
+    // Expected: each decodes to Decoded::Msg { version: 1, msg } equal to the original, including the favorite's unknown "from_the_future" field.
     #[test]
     fn every_message_round_trips() {
         let d = DeviceId([1; 16]);
@@ -487,6 +489,8 @@ mod tests {
     }
 
     // TC41: unknown message types are skipped, not errors.
+    // Case: an envelope with version 2 and unknown type "hologram" is decoded.
+    // Expected: Decoded::Unknown { version: 2, type_name: "hologram" }, not an error.
     #[test]
     fn unknown_type_is_ignored() {
         let env = Envelope {
@@ -504,6 +508,8 @@ mod tests {
         );
     }
 
+    // Case: an "ack" envelope whose payload has seq 4 plus an unknown field "shiny".
+    // Expected: decodes to Decoded::Msg { version: 1, msg: Message::Ack { seq: 4 } }.
     #[test]
     fn unknown_payload_fields_are_tolerated() {
         #[derive(Serialize)]
@@ -530,12 +536,29 @@ mod tests {
         );
     }
 
+    // Case: decode bytes [ff 00 13] (not CBOR), a frame of exactly MAX_FRAME_BYTES zero bytes
+    // (CBOR, but not an envelope) and one of MAX_FRAME_BYTES + 1 zero bytes.
+    // Expected: the garbage and the at-limit frame give CoreError::Protocol with a decoder message
+    // (not the size message); the oversize frame gives exactly
+    // Protocol("frame too large: <MAX_FRAME_BYTES + 1> bytes").
     #[test]
     fn garbage_and_oversize_are_errors() {
-        assert!(decode(&[0xff, 0x00, 0x13]).is_err());
-        assert!(decode(&vec![0u8; MAX_FRAME_BYTES + 1]).is_err());
+        for frame in [vec![0xff, 0x00, 0x13], vec![0u8; MAX_FRAME_BYTES]] {
+            match decode(&frame) {
+                Err(CoreError::Protocol(m)) => {
+                    assert!(!m.is_empty() && !m.starts_with("frame too large"), "{m}")
+                }
+                other => panic!("expected Protocol, got {other:?}"),
+            }
+        }
+        assert_eq!(
+            decode(&vec![0u8; MAX_FRAME_BYTES + 1]).unwrap_err(),
+            CoreError::Protocol(format!("frame too large: {} bytes", MAX_FRAME_BYTES + 1))
+        );
     }
 
+    // Case: negotiate with ranges 1-1/1-1, 1-3/2-5, 2-5/1-3, 1-1/2-2, 3-4/1-2.
+    // Expected: Some(1), Some(3), Some(3), None, None (highest common version, or None when ranges do not overlap).
     #[test]
     fn negotiation() {
         assert_eq!(negotiate(1, 1, 1, 1), Some(1));

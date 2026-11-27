@@ -129,7 +129,7 @@ final class ClipboardMonitor {
     private func capture(force: Bool) {
         let s = settings()
         guard s.historyEnabled else { return }
-        if pasteboard.changeCount == PasteboardWriter.lastOwnChangeCount { return }
+        if PasteboardWriter.holdsOwnWrite(pasteboard) { return }
         let types = pasteboard.types ?? []
         if ClipboardReader.skipReason(types: types, skipConcealed: s.skipConcealed) != nil { return }
         let front = NSWorkspace.shared.frontmostApplication

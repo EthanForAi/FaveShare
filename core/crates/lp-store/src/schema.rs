@@ -193,3 +193,333 @@ pub(crate) fn open_conn(path: &std::path::Path) -> Result<Connection> {
     .db()?;
     Ok(conn)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn versions(conn: &Connection) -> Vec<i64> {
+        let mut st = conn
+            .prepare("SELECT version FROM schema_version ORDER BY version")
+            .unwrap();
+        let v = st
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<i64>>>()
+            .unwrap();
+        v
+    }
+
+    fn tables(conn: &Connection) -> Vec<String> {
+        let mut st = conn
+            .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'favorite_fts_%' ORDER BY name")
+            .unwrap();
+        let v = st
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<String>>>()
+            .unwrap();
+        v
+    }
+
+    fn columns(conn: &Connection, table: &str) -> Vec<String> {
+        let mut st = conn
+            .prepare(&format!("SELECT name FROM pragma_table_info('{table}')"))
+            .unwrap();
+        let v = st
+            .query_map([], |r| r.get(0))
+            .unwrap()
+            .collect::<rusqlite::Result<Vec<String>>>()
+            .unwrap();
+        v
+    }
+
+    #[test]
+    fn library_migrations_from_empty_create_every_table_at_version_3() {
+        // Case: migrate an empty database with the library migrations.
+        // Expected: schema_version holds 1, 2, 3 and exactly the 15 tables below exist.
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn, LIBRARY_MIGRATIONS).unwrap();
+        assert_eq!(LIBRARY_MIGRATIONS.len(), 3);
+        assert_eq!(versions(&conn), vec![1, 2, 3]);
+        assert_eq!(
+            tables(&conn),
+            vec![
+                "asset_local",
+                "change_log",
+                "collected",
+                "collection",
+                "conflict",
+                "conflict_ref",
+                "fav_short",
+                "favorite",
+                "favorite_fts",
+                "favorite_local",
+                "member_log",
+                "meta",
+                "peer_cursor",
+                "schema_version",
+                "setting",
+            ]
+        );
+        // Columns added by migrations 2 and 3 are present.
+        let fav = columns(&conn, "favorite");
+        for c in ["thumb_size", "hidden", "team"] {
+            assert!(fav.contains(&c.to_string()), "favorite.{c}");
+        }
+        let col = columns(&conn, "collection");
+        for c in ["hidden", "team"] {
+            assert!(col.contains(&c.to_string()), "collection.{c}");
+        }
+    }
+
+    #[test]
+    fn migrating_twice_changes_nothing() {
+        // Case: run the library migrations on a database that is already current.
+        // Expected: Ok, and schema_version still holds exactly 1, 2, 3.
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn, LIBRARY_MIGRATIONS).unwrap();
+        migrate(&mut conn, LIBRARY_MIGRATIONS).unwrap();
+        assert_eq!(versions(&conn), vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn a_version_1_database_is_upgraded_and_keeps_its_rows() {
+        // Case: a database written by the first build (migration 1 only) holding one favorite
+        // and one collection, opened by the current build.
+        // Expected: version 3; both rows intact; new columns take their defaults
+        // (thumb_size NULL, hidden 0, team 0).
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn, &LIBRARY_MIGRATIONS[..1]).unwrap();
+        assert_eq!(versions(&conn), vec![1]);
+        conn.execute(
+            "INSERT INTO favorite(id, kind, title, created_hlc, updated_hlc, origin_device, last_change_seq, vv, rec)
+             VALUES (x'01', 'text', 'old row', 5, 6, x'02', 7, x'a0', x'a0')",
+            [],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO collection(id, name, color, sort_key, deleted, last_change_seq, vv, rec)
+             VALUES (x'03', 'Work', 2, '', 0, 8, x'a0', x'a0')",
+            [],
+        )
+        .unwrap();
+        migrate(&mut conn, LIBRARY_MIGRATIONS).unwrap();
+        assert_eq!(versions(&conn), vec![1, 2, 3]);
+        let row: (String, Option<i64>, i64, i64) = conn
+            .query_row(
+                "SELECT title, thumb_size, hidden, team FROM favorite WHERE id = x'01'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)),
+            )
+            .unwrap();
+        assert_eq!(row, ("old row".to_string(), None, 0, 0));
+        let row: (String, i64, i64) = conn
+            .query_row(
+                "SELECT name, hidden, team FROM collection WHERE id = x'03'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(row, ("Work".to_string(), 0, 0));
+        // The table added by migration 2 exists and is empty.
+        let n: i64 = conn
+            .query_row("SELECT COUNT(*) FROM collected", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn a_database_from_a_newer_build_is_refused() {
+        // Case: schema_version says 4 (one more than this build knows) and, separately, 99.
+        // Expected: Err(Invalid("database schema N is newer than this build (3)")); nothing is
+        // changed (the version table still holds only that row).
+        for newer in [4i64, 99] {
+            let mut conn = Connection::open_in_memory().unwrap();
+            conn.execute_batch("CREATE TABLE schema_version(version INTEGER NOT NULL)")
+                .unwrap();
+            conn.execute("INSERT INTO schema_version(version) VALUES (?1)", [newer])
+                .unwrap();
+            assert_eq!(
+                migrate(&mut conn, LIBRARY_MIGRATIONS),
+                Err(CoreError::Invalid(format!(
+                    "database schema {newer} is newer than this build (3)"
+                )))
+            );
+            assert_eq!(versions(&conn), vec![newer]);
+            assert_eq!(tables(&conn), vec!["schema_version".to_string()]);
+        }
+    }
+
+    #[test]
+    fn a_failing_migration_rolls_back_and_can_be_retried() {
+        // Case: migration 2 of 2 fails halfway (valid statement, then invalid SQL).
+        // Expected: Err(Db); version stays 1; the table created by the failed migration's
+        // first statement does not exist. Running a corrected list then reaches version 2.
+        let mut conn = Connection::open_in_memory().unwrap();
+        let bad: &[&str] = &["CREATE TABLE a(x);", "CREATE TABLE b(x); THIS IS NOT SQL;"];
+        assert!(matches!(migrate(&mut conn, bad), Err(CoreError::Db(_))));
+        assert_eq!(versions(&conn), vec![1]);
+        assert_eq!(
+            tables(&conn),
+            vec!["a".to_string(), "schema_version".to_string()]
+        );
+        let good: &[&str] = &["CREATE TABLE a(x);", "CREATE TABLE b(x);"];
+        migrate(&mut conn, good).unwrap();
+        assert_eq!(versions(&conn), vec![1, 2]);
+        assert_eq!(
+            tables(&conn),
+            vec![
+                "a".to_string(),
+                "b".to_string(),
+                "schema_version".to_string()
+            ]
+        );
+    }
+
+    #[test]
+    fn no_migrations_only_creates_the_version_table() {
+        // Case: migrate with an empty migration list.
+        // Expected: Ok; schema_version exists and is empty.
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn, &[]).unwrap();
+        assert_eq!(versions(&conn), Vec::<i64>::new());
+        assert_eq!(tables(&conn), vec!["schema_version".to_string()]);
+    }
+
+    #[test]
+    fn history_migrations_create_the_clip_table_at_version_3() {
+        // Case: migrate an empty database with the history migrations.
+        // Expected: (release-1.0 added migrations 2 and 3 for clipboard sharing) versions
+        // 1, 2, 3; tables clip and schema_version; clip has the 23 columns below; indexes
+        // clip_time and clip_hash.
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn, HISTORY_MIGRATIONS).unwrap();
+        assert_eq!(HISTORY_MIGRATIONS.len(), 3);
+        assert_eq!(versions(&conn), vec![1, 2, 3]);
+        assert_eq!(
+            tables(&conn),
+            vec!["clip".to_string(), "schema_version".to_string()]
+        );
+        assert_eq!(
+            columns(&conn, "clip"),
+            vec![
+                "id",
+                "kind",
+                "text",
+                "file_path",
+                "file_bookmark",
+                "name_only",
+                "file_name",
+                "byte_size",
+                "mime",
+                "cache_name",
+                "cache_bytes",
+                "cached_at",
+                "source_app",
+                "copied_at",
+                "pinned",
+                "source_missing",
+                "favorited_as",
+                "content_key",
+                "origin_device",
+                "asset_hash",
+                "want",
+                "downloaded_at",
+                "thumb"
+            ]
+        );
+        let idx: Vec<String> = {
+            let mut st = conn
+                .prepare("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'clip' AND sql IS NOT NULL ORDER BY name")
+                .unwrap();
+            let v = st
+                .query_map([], |r| r.get(0))
+                .unwrap()
+                .collect::<rusqlite::Result<Vec<String>>>()
+                .unwrap();
+            v
+        };
+        assert_eq!(idx, vec!["clip_hash".to_string(), "clip_time".to_string()]);
+        // Case: migrate again.
+        // Expected: still exactly 1, 2, 3.
+        migrate(&mut conn, HISTORY_MIGRATIONS).unwrap();
+        assert_eq!(versions(&conn), vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn a_version_1_history_database_is_upgraded_and_keeps_its_clips() {
+        // Case: a history database from before clipboard sharing (migration 1 only) holding
+        // one clip, opened by the current build.
+        // Expected: versions 1, 2, 3; the clip is intact; the new columns take their defaults
+        // (origin_device NULL = copied here, asset_hash NULL, want 0, downloaded_at NULL,
+        // thumb NULL).
+        let mut conn = Connection::open_in_memory().unwrap();
+        migrate(&mut conn, &HISTORY_MIGRATIONS[..1]).unwrap();
+        conn.execute(
+            "INSERT INTO clip(id, kind, text, cache_bytes, copied_at, pinned, source_missing, content_key)
+             VALUES (x'01', 'text', 'old clip', 0, 5, 1, 0, x'02')",
+            [],
+        )
+        .unwrap();
+        migrate(&mut conn, HISTORY_MIGRATIONS).unwrap();
+        assert_eq!(versions(&conn), vec![1, 2, 3]);
+        type Row = (
+            String,
+            i64,
+            Option<Vec<u8>>,
+            Option<Vec<u8>>,
+            i64,
+            Option<i64>,
+            Option<Vec<u8>>,
+        );
+        let row: Row = conn
+            .query_row(
+                "SELECT text, pinned, origin_device, asset_hash, want, downloaded_at, thumb FROM clip WHERE id = x'01'",
+                [],
+                |r| {
+                    Ok((
+                        r.get(0)?,
+                        r.get(1)?,
+                        r.get(2)?,
+                        r.get(3)?,
+                        r.get(4)?,
+                        r.get(5)?,
+                        r.get(6)?,
+                    ))
+                },
+            )
+            .unwrap();
+        assert_eq!(row, ("old clip".to_string(), 1, None, None, 0, None, None));
+    }
+
+    #[test]
+    fn open_conn_sets_wal_and_pragmas() {
+        // Case: open a new database file with open_conn.
+        // Expected: journal_mode = wal, synchronous = 1 (NORMAL), foreign_keys = 0,
+        // temp_store = 2 (MEMORY), busy timeout = 10000 ms.
+        let d = tempfile::tempdir().unwrap();
+        let conn = open_conn(&d.path().join("x.sqlite")).unwrap();
+        let s = |sql: &str| -> String { conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+        let i = |sql: &str| -> i64 { conn.query_row(sql, [], |r| r.get(0)).unwrap() };
+        assert_eq!(s("PRAGMA journal_mode"), "wal");
+        assert_eq!(i("PRAGMA synchronous"), 1);
+        assert_eq!(i("PRAGMA foreign_keys"), 0);
+        assert_eq!(i("PRAGMA temp_store"), 2);
+        assert_eq!(i("PRAGMA busy_timeout"), 10_000);
+    }
+
+    #[test]
+    fn open_conn_fails_cleanly_on_bad_paths_and_garbage_files() {
+        // Case: a path inside a missing directory; a file that is not an SQLite database.
+        // Expected: Err(CoreError::Db(_)) in both cases (no panic).
+        let d = tempfile::tempdir().unwrap();
+        assert!(matches!(
+            open_conn(&d.path().join("missing-dir").join("x.sqlite")),
+            Err(CoreError::Db(_))
+        ));
+        let junk = d.path().join("junk.sqlite");
+        std::fs::write(&junk, vec![0x5au8; 4096]).unwrap();
+        assert!(matches!(open_conn(&junk), Err(CoreError::Db(_))));
+    }
+}

@@ -81,6 +81,9 @@ impl Drop for Claim {
 mod tests {
     use super::*;
 
+    // Case: claim an asset hash, try to claim it again through a clone, then drop the guard and claim again.
+    // Expected: the second claim is None and is_claimed is true; after the drop is_claimed is false,
+    // generation went up by 1, and a new claim succeeds.
     #[test]
     fn exclusive_until_dropped() {
         let c = DownloadClaims::new();

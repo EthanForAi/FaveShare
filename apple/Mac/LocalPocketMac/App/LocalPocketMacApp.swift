@@ -39,6 +39,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             AppEnvironment.shared.start()
             #if DEBUG
+            if let kind = LaunchOptions.mockIncomingInvite, let mock = AppEnvironment.shared.core as? MockCore {
+                // UI tests: a nearby device invites this Mac once the window is up.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1))
+                    mock.simulateIncomingInvite(from: "Wen's iPhone", person: "Wen", mine: kind == "mine")
+                }
+            }
             if let dir = AppRuntime.snapshotDirectory {
                 SnapshotRunner.run(into: dir, env: AppEnvironment.shared)
             } else if let dir = AppRuntime.selfTestDirectory {

@@ -402,6 +402,8 @@ mod tests {
 
     fn assert_send_sync<T: Send + Sync + 'static>() {}
 
+    // Case: Store is used as a type argument requiring Send + Sync + 'static.
+    // Expected: it compiles (a compile-time check only; there are no runtime assertions).
     #[test]
     fn store_is_send_sync() {
         assert_send_sync::<Store>();

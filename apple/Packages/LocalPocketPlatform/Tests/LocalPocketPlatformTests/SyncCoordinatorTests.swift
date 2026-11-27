@@ -24,6 +24,9 @@ final class SyncCoordinatorTests: XCTestCase {
     /// Lets the coordinator's internal tasks run.
     private func settle() async { for _ in 0..<20 { await Task.yield() } ; try? await Task.sleep(for: .milliseconds(20)) }
 
+    // Case: Wi-Fi is on and the app enters the foreground.
+    // Expected: networkAllowed is true; the core last hears networkAllowed true and foreground true;
+    // the advertiser publishes "LocalPocket-me"; the browser runs; syncNow was called at least once.
     func testForegroundOnWiFiAdvertisesAndBrowses() async {
         monitor.emit(true)
         await sut.enterForeground()
@@ -37,6 +40,9 @@ final class SyncCoordinatorTests: XCTestCase {
     }
 
     // TC40: leaving Wi-Fi stops advertising/browsing and tells the core; coming back resumes.
+    // Case: in the foreground on Wi-Fi, Wi-Fi goes away and then comes back.
+    // Expected: off Wi-Fi networkAllowed is false, the core hears false, the last advertisement is nil
+    // and the browser stops; back on Wi-Fi an advertisement is published and the browser runs again.
     func testLeavingWiFiStopsDiscoveryAndResumes() async {
         monitor.emit(true)
         await sut.enterForeground()
@@ -54,6 +60,9 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertTrue(browser.running)
     }
 
+    // Case: in the foreground on Wi-Fi, the app enters the background.
+    // Expected: the core last hears foreground false; the last advertisement is nil; the browser stops;
+    // sut.advertised is nil.
     func testBackgroundStopsDiscoveryAndTellsCore() async {
         monitor.emit(true)
         await sut.enterForeground()
@@ -65,6 +74,9 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertNil(sut.advertised)
     }
 
+    // Case: Wi-Fi comes on while the app never entered the foreground.
+    // Expected: every advertiser update is nil and the browser is not running, but the core still
+    // hears networkAllowed true.
     func testNoDiscoveryInBackgroundEvenOnWiFi() async {
         monitor.emit(true)
         await settle()
@@ -73,6 +85,8 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertEqual(core.networkAllowed.last, true, "the core still hears the network rule")
     }
 
+    // Case: the browser reports two services: our own "LocalPocket-me" and "LocalPocket-mac".
+    // Expected: discovered and the peers handed to the core are exactly [mac].
     func testOwnAdvertisementIsFilteredFromResults() async {
         monitor.emit(true)
         await sut.enterForeground()
@@ -85,6 +99,8 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertEqual(core.peers.last, [mac])
     }
 
+    // Case: the core's discovery info changes to TXT g="newtag" and it sends membersChanged.
+    // Expected: the latest advertisement carries txt["g"] == "newtag".
     func testDiscoveryInfoChangeReadvertises() async {
         monitor.emit(true)
         await sut.enterForeground()
@@ -95,6 +111,8 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertEqual(advertiser.updates.last??.txt["g"], "newtag")
     }
 
+    // Case: the core's discovery info becomes nil and it sends syncStatusChanged.
+    // Expected: the latest advertiser update is nil (advertising stopped).
     func testCoreReturningNilStopsAdvertising() async {
         monitor.emit(true)
         await sut.enterForeground()
@@ -105,6 +123,9 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertNil(advertiser.updates.last!)
     }
 
+    // Case: on Wi-Fi in the foreground, networkOverride is set to false, then back to nil.
+    // Expected: with the override networkAllowed is false while monitorAllowed stays true and the core
+    // hears false; clearing it makes networkAllowed true again.
     func testNetworkOverrideForDemo() async {
         monitor.emit(true)
         await sut.enterForeground()
@@ -120,6 +141,9 @@ final class SyncCoordinatorTests: XCTestCase {
     }
 
     /// Without an active subscription sync stops as if off the network, and resumes when it's back.
+    // Case: on Wi-Fi in the foreground, syncEntitled is set to false, then true.
+    // Expected: not entitled: networkAllowed false, core hears false, advertised nil; entitled again:
+    // networkAllowed true and core hears true.
     func testSubscriptionGateStopsAndResumesSync() async {
         monitor.emit(true)
         await sut.enterForeground()
@@ -135,11 +159,16 @@ final class SyncCoordinatorTests: XCTestCase {
         XCTAssertEqual(core.networkAllowed.last, true)
     }
 
+    // Case: the browser reports state .permissionDenied.
+    // Expected: sut.browserState == .permissionDenied.
     func testBrowserPermissionStateIsExposed() async {
         browser.onStateChange?(.permissionDenied)
         XCTAssertEqual(sut.browserState, .permissionDenied)
     }
 
+    // Case: a coordinator wraps a real MockCore (via CoreAdapter); Wi-Fi on + foreground, then Wi-Fi off.
+    // Expected: it advertises serviceType "_localpocket._tcp"; after Wi-Fi off the mock's sync phase
+    // is .waitingForWiFi.
     func testWorksWithMockCore() async {
         let mock = MockCore(deviceName: "iPhone", kind: .iphone)
         let adv = FakeAdvertiser()

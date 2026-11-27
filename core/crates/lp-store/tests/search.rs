@@ -11,6 +11,12 @@ fn titles(v: &[lp_store::FavoriteSummary]) -> Vec<String> {
     t
 }
 
+// Case: five English and Chinese favorites (one with tag 客户 and notes "remember the invoice"),
+// searched by English words, Chinese of 1, 2 and 3+ characters, mixed terms, wildcards, filters,
+// after a delete, and paged.
+// Expected: each query returns exactly the one matching title (case-insensitive, notes, tags and
+// body prefix included); "销售 revenue", "%" and "\"" return nothing; collection/kind filters give
+// 1, 0, 1; a deleted item no longer matches; two pages of 2 have no shared ids.
 #[test]
 fn english_and_chinese_queries() {
     let dir = tempfile::tempdir().unwrap();
@@ -184,6 +190,8 @@ fn run_bench(n: usize) -> u128 {
     worst
 }
 
+// Case: 5,000 generated favorites, 11 queries each run 3 times (debug build).
+// Expected: the slowest query takes under 500 ms.
 #[test]
 fn search_bench_small() {
     // Always-on smaller benchmark; generous bound for debug builds on CI.
@@ -193,6 +201,8 @@ fn search_bench_small() {
 
 /// TC35: 100,000 favorites, every query ≤ 500 ms. Run with
 /// `cargo test -p lp-store --release --test search -- --ignored --nocapture`.
+// Case: 100,000 generated favorites, same 11 queries (ignored by default; run in release).
+// Expected: the slowest query takes at most 500 ms.
 #[test]
 #[ignore]
 fn search_bench_100k() {

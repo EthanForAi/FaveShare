@@ -175,14 +175,68 @@ impl People {
 mod tests {
     use super::*;
 
+    // Case: People::single() (also People::default() and its seen_from(d) view), several viewers
+    // and Team / Private items of several devices.
+    // Expected: is_single is true; allows is true for every viewer and every visibility (Team,
+    // private to the viewer, private to another device); count is 1; person_of is
+    // DeviceId::default() for every device; persons() is empty; name_of is None; a favorite and a
+    // collection without explicit visibility are Private(DeviceId::default()) and may_see is true
+    // for every viewer.
     #[test]
     fn single_allows_everything() {
-        let p = People::single();
-        let d = DeviceId([1; 16]);
-        assert!(p.allows(&Visibility::Private(DeviceId([9; 16])), &d));
-        assert_eq!(p.count(), 1);
+        let ids = [
+            DeviceId([1; 16]),
+            DeviceId([2; 16]),
+            DeviceId([9; 16]),
+            DeviceId::default(),
+        ];
+        for p in [
+            People::single(),
+            People::default(),
+            People::single().seen_from(ids[0]),
+        ] {
+            assert!(p.is_single());
+            assert_eq!(p.count(), 1);
+            assert!(p.persons().is_empty());
+            for viewer in &ids {
+                assert_eq!(p.person_of(viewer), DeviceId::default());
+                assert_eq!(p.name_of(viewer), None);
+                assert!(p.allows(&Visibility::Team, viewer));
+                assert!(p.allows(&Visibility::Private(*viewer), viewer));
+                for owner in &ids {
+                    assert!(p.allows(&Visibility::Private(*owner), viewer));
+                }
+            }
+            let fav = SyncRecord::Favorite(FavoriteRecord::new(
+                crate::ids::RecordId::new(),
+                crate::records::FavoriteKind::Text,
+                ids[2],
+                crate::clock::Hlc::new(1, 0),
+                "t".into(),
+                None,
+                None,
+                None,
+            ));
+            let col = SyncRecord::Collection(CollectionRecord::new(
+                crate::ids::RecordId::new(),
+                ids[1],
+                crate::clock::Hlc::new(1, 0),
+                "c".into(),
+                None,
+                0,
+            ));
+            for r in [&fav, &col] {
+                assert_eq!(p.visibility(r), Visibility::Private(DeviceId::default()));
+                for viewer in &ids {
+                    assert!(p.may_see(r, viewer));
+                }
+            }
+        }
     }
 
+    // Case: persons a (devices a, a2) and b, founder a; an unknown creator x.
+    // Expected: count 2; a's private item is visible to a2, not to b; Team items visible to b; x
+    // belongs to a, but seen_from(b) puts x in b's person and seen_from(a2) in a's.
     #[test]
     fn private_is_per_person_and_unknown_devices_are_the_founders() {
         let (a, a2, b, x) = (
