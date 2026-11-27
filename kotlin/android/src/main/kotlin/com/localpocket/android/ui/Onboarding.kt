@@ -247,7 +247,7 @@ private fun PasswordStep(model: AppModel, endpoint: PeerEndpoint, push: (Step) -
         error?.let { ErrorLine(it, "onboarding.error") }
         if (lockedUntil > now) {
             val left = ((lockedUntil - now) / 1000).toInt()
-            Txt(tf("Try again in %@", "${left / 60}:${"%02d".format(left % 60)}"), Ty.foot, c.muted)
+            Txt(tf("Try again in %lld:%@", left / 60, "%02d".format(left % 60)), Ty.foot, c.muted)
         }
     }) { BigButton(if (joining) t("Joining…") else t("Join"), ::join, enabled = ready, busy = joining, tag = "onboarding.join") }
 }

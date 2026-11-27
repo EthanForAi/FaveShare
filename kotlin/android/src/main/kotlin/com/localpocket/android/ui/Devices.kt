@@ -313,7 +313,7 @@ private fun DeviceCode(model: AppModel) {
                 Image(qr, t("QR code"), Modifier.size(196.dp).background(Color.White, RoundedCornerShape(14.dp)).padding(8.dp).testTag("devices.qr"), filterQuality = FilterQuality.None)
             }
             SelectionContainer { Text(inv.code, Modifier.testTag("devices.deviceCode"), style = Ty.title2.copy(fontFamily = FontFamily.Monospace, letterSpacing = 3.sp), color = c.ink) }
-            Txt(tf("Valid for %@", "${left / 60}:${"%02d".format(left % 60)}"), Ty.foot, c.muted)
+            Txt(tf("Valid for %lld:%@", left / 60, "%02d".format(left % 60)), Ty.foot, c.muted)
             Txt(if (inv.myDevice) t("Scan it with your new device, or pick this iPhone there and type the code. It gets all your favorites, including Only me ones.")
                 else t("Scan it with their iPhone, or they pick this iPhone and type the code. They join as a new person and see only Team collections."), Ty.foot, c.muted)
             Txt(t("Keep FaveShare open here until they have joined."), Ty.footSemi, c.tang)
