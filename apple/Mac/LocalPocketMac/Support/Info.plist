@@ -58,6 +58,10 @@
 	</array>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>FaveShare reads your notes from Apple Notes only when you choose Import from Apple Notes. Your notes stay on your devices.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>FaveShare reads your reminders only when you choose Import from Reminders. Your reminders stay on your devices.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>FaveShare reads your reminders only when you choose Import from Reminders. Your reminders stay on your devices.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>FaveShare finds your other devices on this network and syncs your favorites with them directly. Nothing goes to the internet.</string>
 	<key>NSHumanReadableCopyright</key>

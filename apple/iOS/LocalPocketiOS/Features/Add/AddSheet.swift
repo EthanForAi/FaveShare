@@ -52,6 +52,12 @@ struct AddSheet: View {
                         .buttonStyle(PressScaleStyle())
                         .accessibilityIdentifier("add.link")
 
+                    Button { openReminders() } label: {
+                        OptionRow(kind: .text, title: "Reminders", subtitle: "import lists") { EmptyView() }
+                    }
+                    .buttonStyle(PressScaleStyle())
+                    .accessibilityIdentifier("add.reminders")
+
                     Text("In WeChat, Photos or Files you can also tap Share, then FaveShare.")
                         .font(.footnote).foregroundStyle(LP.muted).padding(.top, 4)
                 }
@@ -60,7 +66,11 @@ struct AddSheet: View {
             .background(LP.surface)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ComposeKind.self) { kind in
-                ComposerView(kind: kind, initialCollection: defaultCollection) { dismiss() }
+                if kind == .reminders {
+                    RemindersImportView { dismiss() }
+                } else {
+                    ComposerView(kind: kind, initialCollection: defaultCollection) { dismiss() }
+                }
             }
         }
         .presentationDetents([.medium, .large], selection: $detent)
@@ -79,6 +89,11 @@ struct AddSheet: View {
         }
     }
 
+    private func openReminders() {
+        guard model.remindersImport.begin() else { dismiss(); return }
+        open(.reminders)
+    }
+
     private func open(_ kind: ComposeKind) {
         withAnimation(LP.spring) { detent = .large }
         path.append(kind)
@@ -94,7 +109,7 @@ struct AddSheet: View {
     }
 }
 
-enum ComposeKind: Hashable { case note, link }
+enum ComposeKind: Hashable { case note, link, reminders }
 
 /// One option in the add sheet.
 struct OptionRow<Trailing: View>: View {

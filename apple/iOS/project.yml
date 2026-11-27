@@ -89,6 +89,8 @@ targets:
             CFBundleURLSchemes: [faveshare]
         NSPhotoLibraryUsageDescription: "Choose photos and videos to save to FaveShare in original quality."
         NSPhotoLibraryAddUsageDescription: "Save images from your favorites to Photos."
+        NSRemindersFullAccessUsageDescription: "FaveShare reads your reminders only when you choose Import from Reminders. Your reminders stay on your devices."
+        NSRemindersUsageDescription: "FaveShare reads your reminders only when you choose Import from Reminders. Your reminders stay on your devices."
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [com.localpocket.ios.refresh]
         LSSupportsOpeningDocumentsInPlace: false

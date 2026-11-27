@@ -23,6 +23,8 @@ final class AppEnvironment {
     let clipboard: ClipboardMonitor
     /// File › Import from Apple Notes…
     let notesImport: NotesImportModel
+    /// File › Import from Reminders…
+    let remindersImport: RemindersImportModel
     /// $0.99/month with a free first month (Mac App Store build); gates adding favorites and sync.
     /// The direct-download build and mock/test runs are always unlocked.
     let subscription: Subscription
@@ -54,6 +56,8 @@ final class AppEnvironment {
         self.simulator = DebugSimulator(macCore: core)
         self.notesImport = NotesImportModel(core: core, source: core is MockCore ? DemoNotesSource() : AppleNotesSource(),
                                             ledgerURL: LaunchOptions.dataDirectory.appendingPathComponent("notes-import.json"))
+        self.remindersImport = RemindersImportModel(core: core, source: core is MockCore ? DemoRemindersSource() : EventKitRemindersSource(),
+                                                    ledgerURL: LaunchOptions.dataDirectory.appendingPathComponent("reminders-import.json"))
         let forced = Subscription.forcedState(LaunchOptions.subscription)
         let askStore = LaunchOptions.subscription == "store"   // StoreKit even on demo data
         self.subscription = Subscription(alwaysUnlocked: (BuildFlavor.fullFileAccess || core is MockCore) && forced == nil && !askStore, forced: forced)
@@ -68,6 +72,11 @@ final class AppEnvironment {
         devices.requirePaid = requirePaid
         notesImport.requirePaid = requirePaid
         notesImport.onFinished = { [unowned self] in
+            await self.library.refreshCounts()
+            await self.library.reload()
+        }
+        remindersImport.requirePaid = requirePaid
+        remindersImport.onFinished = { [unowned self] in
             await self.library.refreshCounts()
             await self.library.reload()
         }

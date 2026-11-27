@@ -34,6 +34,8 @@ final class AppModel {
     let launch: LaunchOptions
     /// $0.99/month with a free first month; gates adding favorites and sync.
     let subscription: Subscription
+    /// Add › Reminders.
+    let remindersImport: RemindersImportModel
     @ObservationIgnored private let ingestor: InboxIngestor
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
     @ObservationIgnored private var inboxObserver: InboxSignal.Observer?
@@ -113,6 +115,15 @@ final class AppModel {
         let personalInstall = false
         #endif
         self.subscription = Subscription(alwaysUnlocked: (personalInstall || launch.useMock) && forced == nil && !askStore, forced: forced)
+        let mock = core is MockCore
+        let ledger = (mock ? FileManager.default.temporaryDirectory.appendingPathComponent("FaveShare-demo-\(UUID().uuidString)", isDirectory: true)
+                           : URL.applicationSupportDirectory).appendingPathComponent("reminders-import.json")
+        self.remindersImport = RemindersImportModel(core: core, source: mock ? DemoRemindersSource() : EventKitRemindersSource(), ledgerURL: ledger)
+        remindersImport.requirePaid = { [unowned self] in self.requirePaid() }
+        remindersImport.onFinished = { [unowned self] in
+            await self.reloadAll()
+            self.libraryVersion += 1
+        }
     }
 
     /// True when paid features may be used; otherwise opens the subscription screen.

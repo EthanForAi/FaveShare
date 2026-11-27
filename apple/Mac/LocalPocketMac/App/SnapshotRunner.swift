@@ -82,6 +82,21 @@ enum SnapshotRunner {
                     }
                     env.notesImport.close()
                     try? await Task.sleep(for: .milliseconds(600))
+                    // Import from Reminders (demo lists).
+                    let reminderSteps: [(String, () async -> Void)] = [
+                        ("reminders-intro", { env.remindersImport.begin() }),
+                        ("reminders-choose", { await env.remindersImport.connect() }),
+                        ("reminders-done", { await env.remindersImport.startImport() }),
+                    ]
+                    for (name, step) in reminderSteps {
+                        await step()
+                        try? await Task.sleep(for: .seconds(1.2))
+                        if let sheet = window.attachedSheet, let v = sheet.contentView {
+                            captureSheet(v, to: out.appendingPathComponent("\(name)-\(suffix).png"))
+                        }
+                    }
+                    env.remindersImport.close()
+                    try? await Task.sleep(for: .milliseconds(600))
                 }
                 env.library.sidebar = .all
                 if mock {

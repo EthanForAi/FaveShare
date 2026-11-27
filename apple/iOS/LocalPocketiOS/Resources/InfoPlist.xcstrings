@@ -659,6 +659,270 @@
           }
         }
       }
+    },
+    "NSRemindersFullAccessUsageDescription": {
+      "comment": "Privacy - Reminders Full Access Usage Description",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يقرأ FaveShare تذكيراتك إلا عندما تختار استيراد من التذكيرات. تبقى تذكيراتك على أجهزتك."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare liest deine Erinnerungen nur, wenn du „Aus Erinnerungen importieren“ wählst. Deine Erinnerungen bleiben auf deinen Geräten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "FaveShare reads your reminders only when you choose Import from Reminders. Your reminders stay on your devices."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare solo lee tus recordatorios cuando eliges Importar desde Recordatorios. Tus recordatorios se quedan en tus dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare lit vos rappels uniquement lorsque vous choisissez Importer depuis Rappels. Vos rappels restent sur vos appareils."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare आपके रिमाइंडर सिर्फ़ तब पढ़ता है जब आप रिमाइंडर से इम्पोर्ट करें चुनते हैं। आपके रिमाइंडर आपके डिवाइस पर ही रहते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare hanya membaca pengingat Anda saat Anda memilih Impor dari Pengingat. Pengingat Anda tetap di perangkat Anda."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare legge i tuoi promemoria solo quando scegli Importa da Promemoria. I promemoria restano sui tuoi dispositivi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare がリマインダーを読むのは、「リマインダーから読み込む」を選んだときだけです。リマインダーはあなたのデバイスに残ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare는 미리 알림에서 가져오기를 선택할 때만 미리 알림을 읽습니다. 미리 알림은 사용자의 기기에 그대로 남습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare hanya membaca peringatan anda apabila anda memilih Import daripada Peringatan. Peringatan anda kekal pada peranti anda."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare leest je herinneringen alleen als je Importeer uit Herinneringen kiest. Je herinneringen blijven op je apparaten."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare odczytuje Twoje przypomnienia tylko wtedy, gdy wybierzesz Importuj z Przypomnień. Przypomnienia zostają na Twoich urządzeniach."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FaveShare só lê seus lembretes quando você escolhe Importar do Lembretes. Seus lembretes ficam nos seus dispositivos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare читает ваши напоминания, только когда вы выбираете «Импорт из Напоминаний». Напоминания остаются на ваших устройствах."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare จะอ่านเตือนความจำของคุณเฉพาะเมื่อคุณเลือกนำเข้าจากเตือนความจำเท่านั้น เตือนความจำของคุณจะอยู่บนอุปกรณ์ของคุณ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare, anımsatıcılarınızı yalnızca Anımsatıcılar'dan İçe Aktar'ı seçtiğinizde okur. Anımsatıcılarınız aygıtlarınızda kalır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare читає ваші нагадування, лише коли ви вибираєте «Імпорт із Нагадувань». Нагадування лишаються на ваших пристроях."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare chỉ đọc lời nhắc khi bạn chọn Nhập từ Lời nhắc. Lời nhắc của bạn vẫn ở trên thiết bị của bạn."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有当你选择“从提醒事项导入”时，FaveShare 才会读取你的提醒事项。你的提醒事项会留在你的设备上。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有當你選擇「從提醒事項匯入」時，FaveShare 才會讀取你的提醒事項。你的提醒事項會留在你的裝置上。"
+          }
+        }
+      }
+    },
+    "NSRemindersUsageDescription": {
+      "comment": "Privacy - Reminders Usage Description",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يقرأ FaveShare تذكيراتك إلا عندما تختار استيراد من التذكيرات. تبقى تذكيراتك على أجهزتك."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare liest deine Erinnerungen nur, wenn du „Aus Erinnerungen importieren“ wählst. Deine Erinnerungen bleiben auf deinen Geräten."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "FaveShare reads your reminders only when you choose Import from Reminders. Your reminders stay on your devices."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare solo lee tus recordatorios cuando eliges Importar desde Recordatorios. Tus recordatorios se quedan en tus dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare lit vos rappels uniquement lorsque vous choisissez Importer depuis Rappels. Vos rappels restent sur vos appareils."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare आपके रिमाइंडर सिर्फ़ तब पढ़ता है जब आप रिमाइंडर से इम्पोर्ट करें चुनते हैं। आपके रिमाइंडर आपके डिवाइस पर ही रहते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare hanya membaca pengingat Anda saat Anda memilih Impor dari Pengingat. Pengingat Anda tetap di perangkat Anda."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare legge i tuoi promemoria solo quando scegli Importa da Promemoria. I promemoria restano sui tuoi dispositivi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare がリマインダーを読むのは、「リマインダーから読み込む」を選んだときだけです。リマインダーはあなたのデバイスに残ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare는 미리 알림에서 가져오기를 선택할 때만 미리 알림을 읽습니다. 미리 알림은 사용자의 기기에 그대로 남습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare hanya membaca peringatan anda apabila anda memilih Import daripada Peringatan. Peringatan anda kekal pada peranti anda."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare leest je herinneringen alleen als je Importeer uit Herinneringen kiest. Je herinneringen blijven op je apparaten."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare odczytuje Twoje przypomnienia tylko wtedy, gdy wybierzesz Importuj z Przypomnień. Przypomnienia zostają na Twoich urządzeniach."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FaveShare só lê seus lembretes quando você escolhe Importar do Lembretes. Seus lembretes ficam nos seus dispositivos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare читает ваши напоминания, только когда вы выбираете «Импорт из Напоминаний». Напоминания остаются на ваших устройствах."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare จะอ่านเตือนความจำของคุณเฉพาะเมื่อคุณเลือกนำเข้าจากเตือนความจำเท่านั้น เตือนความจำของคุณจะอยู่บนอุปกรณ์ของคุณ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare, anımsatıcılarınızı yalnızca Anımsatıcılar'dan İçe Aktar'ı seçtiğinizde okur. Anımsatıcılarınız aygıtlarınızda kalır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare читає ваші нагадування, лише коли ви вибираєте «Імпорт із Нагадувань». Нагадування лишаються на ваших пристроях."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare chỉ đọc lời nhắc khi bạn chọn Nhập từ Lời nhắc. Lời nhắc của bạn vẫn ở trên thiết bị của bạn."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有当你选择“从提醒事项导入”时，FaveShare 才会读取你的提醒事项。你的提醒事项会留在你的设备上。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有當你選擇「從提醒事項匯入」時，FaveShare 才會讀取你的提醒事項。你的提醒事項會留在你的裝置上。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -87,7 +87,7 @@ enum LaunchOptions {
 
     static let dataDirectory: URL = {
         if let d = explicitDataDirectory { return d }
-        if AppRuntime.isTesting || AppRuntime.snapshotDirectory != nil || AppRuntime.selfTestDirectory != nil || AppRuntime.notesProbePath != nil {
+        if AppRuntime.isTesting || AppRuntime.snapshotDirectory != nil || AppRuntime.selfTestDirectory != nil || AppRuntime.notesProbePath != nil || AppRuntime.remindersProbePath != nil {
             // Unit-test hosts and debug runs never touch the real library or the Keychain:
             // a test host on the real library once replaced the user's device key.
             return FileManager.default.temporaryDirectory.appendingPathComponent("LocalPocket-run-\(UUID().uuidString)", isDirectory: true)
@@ -110,6 +110,9 @@ enum AppRuntime {
 
     /// Debug: `-LPNotesProbe <file.json>` runs `NotesProbeRunner` on a temporary library and quits.
     static let notesProbePath: String? = UserDefaults.standard.string(forKey: "LPNotesProbe")
+
+    /// Debug: `-LPRemindersProbe <file.json>` runs `RemindersProbeRunner` on a temporary library and quits.
+    static let remindersProbePath: String? = UserDefaults.standard.string(forKey: "LPRemindersProbe")
 }
 
 /// The core's secrets in files (one per key, mode 0600) — only for isolated test data folders,

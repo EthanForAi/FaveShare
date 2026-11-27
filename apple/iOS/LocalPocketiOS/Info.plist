@@ -75,6 +75,10 @@
 	<string>Save images from your favorites to Photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Choose photos and videos to save to FaveShare in original quality.</string>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>FaveShare reads your reminders only when you choose Import from Reminders. Your reminders stay on your devices.</string>
+	<key>NSRemindersUsageDescription</key>
+	<string>FaveShare reads your reminders only when you choose Import from Reminders. Your reminders stay on your devices.</string>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UIBackgroundModes</key>

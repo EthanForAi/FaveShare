@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import LocalPocketKit
 import LocalPocketUI
+import LocalPocketPlatform
 
 /// The main window: sidebar · list · detail (prototype Mac window).
 struct MainWindow: View {
@@ -13,6 +14,7 @@ struct MainWindow: View {
         @Bindable var lib = env.library
         @Bindable var dev = env.devices
         @Bindable var notes = env.notesImport
+        @Bindable var reminders = env.remindersImport
         NavigationSplitView {
             SidebarView()
                 .navigationSplitViewColumnWidth(min: 200, ideal: 216, max: 280)
@@ -56,6 +58,7 @@ struct MainWindow: View {
         .sheet(isPresented: $lib.showNewFavorite) { NewFavoriteSheet() }
         .sheet(item: $lib.collectionEditor) { _ in CollectionEditorSheet() }
         .sheet(isPresented: $notes.isPresented) { NotesImportSheet() }
+        .sheet(isPresented: $reminders.isPresented) { RemindersImportSheet() }
         // Invitations from nearby devices show on any screen.
         .sheet(item: $dev.incomingInvite) { inv in InvitePromptSheet(invite: inv) }
         .sheet(item: $dev.outgoing) { o in InvitingSheet(state: o) }

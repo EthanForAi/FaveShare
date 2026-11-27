@@ -54,6 +54,51 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
     }
 
+    /// Add › Reminders (demo lists): intro, choose lists, import; the reminders show up in
+    /// Favorites. Expected: 9 open reminders imported, "Oat milk" listed in Favorites.
+    /// Screenshots go to $LP_SHOTS when set (TEST_RUNNER_LP_SHOTS).
+    func testImportFromReminders() throws {
+        let app = launch(["-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
+        let shots = ProcessInfo.processInfo.environment["LP_SHOTS"]
+        func shot(_ name: String) {
+            guard let dir = shots else { return }
+            try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+        }
+        let fab = app.buttons["fab.add"]
+        XCTAssertTrue(fab.waitForExistence(timeout: 10))
+        fab.tap()
+        let row = app.buttons["add.reminders"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        if !row.isHittable { app.swipeUp() }
+        shot("ios-reminders-0-add")
+        row.tap()
+        let cont = app.buttons["reminders.continue"]
+        XCTAssertTrue(cont.waitForExistence(timeout: 5))
+        shot("ios-reminders-1-intro")
+        cont.tap()
+        let importButton = app.buttons["reminders.import"]
+        XCTAssertTrue(importButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Groceries"].exists)
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Import 9 reminders")).firstMatch.exists
+                      || importButton.label.contains("9"), importButton.label)
+        shot("ios-reminders-2-choose")
+        importButton.tap()
+        let done = app.buttons["reminders.done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Imported 9 reminders"].exists)
+        shot("ios-reminders-3-done")
+        done.tap()
+        // The list is long (sample favorites + 9): open the new Groceries collection.
+        let chip = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Groceries")).firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        shot("ios-reminders-4-favorites")
+        chip.tap()
+        let milk = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Oat milk")).firstMatch
+        XCTAssertTrue(milk.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Coffee beans")).firstMatch.exists)
+        shot("ios-reminders-5-groceries")
+    }
+
     /// TC45: the History tab has the system Paste button.
     func testHistoryHasPasteButton() {
         let app = launch()
