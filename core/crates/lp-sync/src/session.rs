@@ -773,7 +773,9 @@ impl Engine {
             self.st(|s| s.membership_log()).await?
         };
         if !self.ctx.authority.is_member(&log, &self.local) {
-            self.emit(CoreEvent::RemovedFromGroup);
+            if !left_on_purpose(&log, &self.local) {
+                self.emit(CoreEvent::RemovedFromGroup);
+            }
             let _ = self.send(&Message::Bye);
             return Ok(Some(EndReason::RemovedFromGroup));
         }
@@ -832,8 +834,11 @@ impl Engine {
             self.send(&Message::SharedState { blob: Some(blob) })?;
         }
         if !self.ctx.authority.is_member(&log, &self.local) {
-            // Should not happen (only other members remove us), but never keep syncing then.
-            self.emit(CoreEvent::RemovedFromGroup);
+            // Our own leave (we signed our Remove) or a removal that reached us through another
+            // session: never keep syncing then. Only a removal by others is reported.
+            if !left_on_purpose(&log, &self.local) {
+                self.emit(CoreEvent::RemovedFromGroup);
+            }
             let _ = self.send(&Message::Bye);
             return Ok(Some(EndReason::RemovedFromGroup));
         }
@@ -1692,7 +1697,9 @@ impl Engine {
     }
 
     /// Whether the peer may download this file: some favorite it may see uses it, or it is a
-    /// clipboard file and the peer is one of our own devices.
+    /// clipboard file and the peer is one of our own devices. Otherwise a file that no favorite
+    /// uses (any more) is not served: it may be what is left of a record that became private or
+    /// was purged.
     async fn may_serve(&self, hash: AssetHash) -> Result<bool> {
         let is_clip = match &self.ctx.clips {
             Some(c) => {
@@ -1712,9 +1719,6 @@ impl Engine {
         let Some(favs) = self.st(move |s| s.favorites_with_asset(&hash)).await? else {
             return Ok(!is_clip);
         };
-        if favs.is_empty() {
-            return Ok(!is_clip);
-        }
         let peer = self.ctx.peer;
         Ok(favs.iter().any(|f| {
             !f.hidden
@@ -1743,9 +1747,19 @@ impl Engine {
         if !self.peer_is_me() {
             return Ok(());
         }
-        let offers = tokio::task::spawn_blocking(move || c.clip_offers())
+        // Clipboard sharing is best-effort: a failing clipboard store must not stop favorites
+        // from syncing. Skip this round; the next History change offers again.
+        let offers = match tokio::task::spawn_blocking(move || c.clip_offers())
             .await
-            .map_err(|e| CoreError::Io(format!("blocking task failed: {e}")))??;
+            .map_err(|e| CoreError::Io(format!("blocking task failed: {e}")))
+            .and_then(|r| r)
+        {
+            Ok(o) => o,
+            Err(e) => {
+                tracing::warn!(error = %e, "clipboard offers failed");
+                return Ok(());
+            }
+        };
         let fresh: Vec<ClipOffer> = offers
             .into_iter()
             .filter(|o| o.origin != self.ctx.peer)
@@ -1798,9 +1812,14 @@ impl Engine {
             self.clips_sent.insert(o.id, o.thumb.is_some());
         }
         let peer = self.ctx.peer;
-        tokio::task::spawn_blocking(move || c.receive_clips(&peer, &clips))
+        // Best-effort, as in `pump_clips`: this batch is dropped, the session goes on.
+        if let Err(e) = tokio::task::spawn_blocking(move || c.receive_clips(&peer, &clips))
             .await
-            .map_err(|e| CoreError::Io(format!("blocking task failed: {e}")))??;
+            .map_err(|e| CoreError::Io(format!("blocking task failed: {e}")))
+            .and_then(|r| r)
+        {
+            tracing::warn!(error = %e, "storing received clips failed");
+        }
         Ok(())
     }
 
@@ -1853,5 +1872,101 @@ impl Engine {
             return Ok(Some(EndReason::Idle));
         }
         Ok(None)
+    }
+}
+
+/// Whether this device's latest removal in `log` is one it signed itself (`leave_group`):
+/// leaving on purpose is not "removed from the group" and is not reported as such.
+fn left_on_purpose(log: &[MemberEntry], me: &DeviceId) -> bool {
+    log.iter()
+        .filter(|e| matches!(&e.op, lp_model::MemberOp::Remove { device } if device == me))
+        .max_by_key(|e| (e.hlc, e.id))
+        .is_some_and(|e| e.author == *me)
+}
+
+#[cfg(test)]
+mod private_tests {
+    use super::*;
+    use lp_model::{FavoriteKind, FavoriteRecord, Hlc};
+
+    fn remove(id: u8, author: u8, device: u8, at: u64) -> MemberEntry {
+        MemberEntry {
+            id: RecordId([id; 16]),
+            op: lp_model::MemberOp::Remove { device: DeviceId([device; 16]) },
+            author: DeviceId([author; 16]),
+            hlc: Hlc::new(at, 0),
+            sig: Vec::new(),
+        }
+    }
+
+    // Case: `left_on_purpose(log, me = 1)` for logs with no removal of 1, a self-signed removal,
+    // a removal by device 2, both orders of a self-leave and a later removal by others (left,
+    // rejoined, removed), and two removals at the same time.
+    // Expected: true only when the latest removal of device 1 (by HLC, then id) is signed by
+    // device 1 itself; a removal of another device never counts.
+    #[test]
+    fn left_on_purpose_table() {
+        let me = DeviceId([1; 16]);
+        let rows: Vec<(&str, Vec<MemberEntry>, bool)> = vec![
+            ("empty log", vec![], false),
+            ("only another device removed", vec![remove(1, 1, 3, 5)], false),
+            ("I removed myself", vec![remove(1, 1, 1, 5)], true),
+            ("device 2 removed me", vec![remove(1, 2, 1, 5)], false),
+            ("left, then removed by 2 later", vec![remove(1, 1, 1, 5), remove(2, 2, 1, 9)], false),
+            ("removed by 2, then left later", vec![remove(1, 2, 1, 5), remove(2, 1, 1, 9)], true),
+            ("same time, higher id is mine", vec![remove(1, 2, 1, 5), remove(2, 1, 1, 5)], true),
+            ("same time, higher id is 2's", vec![remove(2, 2, 1, 5), remove(1, 1, 1, 5)], false),
+        ];
+        for (label, log, want) in rows {
+            assert_eq!(left_on_purpose(&log, &me), want, "{label}");
+        }
+    }
+
+    fn fav(title: &str) -> SyncRecord {
+        SyncRecord::Favorite(FavoriteRecord::new(
+            RecordId([9; 16]),
+            FavoriteKind::Text,
+            DeviceId([1; 16]),
+            Hlc::new(10, 0),
+            title.into(),
+            Some("body".into()),
+            None,
+            None,
+        ))
+    }
+
+    #[test]
+    fn fingerprint_identifies_a_record_version() {
+        // Case: the same record twice, and a record that differs in one character.
+        // Expected: equal fingerprints for equal records, different ones otherwise.
+        assert_eq!(fingerprint(&fav("a")), fingerprint(&fav("a")));
+        assert_ne!(fingerprint(&fav("a")), fingerprint(&fav("b")));
+        assert!(fingerprint(&fav("a")).is_some());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn sleep_until_opt_none_never_completes_and_some_completes_on_time() {
+        // Case: no deadline.
+        // Expected: still pending after a day of virtual time.
+        let never = tokio::time::timeout(Duration::from_secs(86_400), sleep_until_opt(None)).await;
+        assert!(never.is_err());
+        // Case: a deadline 5 s ahead.
+        // Expected: completes exactly then.
+        let start = Instant::now();
+        sleep_until_opt(Some(start + Duration::from_secs(5))).await;
+        assert_eq!(start.elapsed(), Duration::from_secs(5));
+    }
+
+    #[test]
+    fn limits_match_the_protocol_document() {
+        // Case: the constants of docs/protocol-sync.md §5.
+        // Expected: 50,000 records per frame, 10,000,000 index entries per session, 8,192
+        //           index entries per frame, 4,096 ids per request sent (16,384 accepted).
+        assert_eq!(MAX_RECORDS_PER_FRAME, 50_000);
+        assert_eq!(MAX_INDEX_ENTRIES, 10_000_000);
+        assert_eq!(INDEX_ENTRIES_PER_FRAME, 8_192);
+        assert_eq!(IDS_PER_REQUEST, 4_096);
+        assert_eq!(IDS_PER_REQUEST * 4, 16_384);
+        assert_eq!(MAX_FRAME_BYTES, 2 * 1024 * 1024);
     }
 }

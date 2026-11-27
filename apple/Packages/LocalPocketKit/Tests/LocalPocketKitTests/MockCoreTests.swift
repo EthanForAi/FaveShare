@@ -2,6 +2,8 @@ import XCTest
 @testable import LocalPocketKit
 
 final class MockCoreTests: XCTestCase {
+    // Case: a seeded Mac MockCore; list all favorites and search "课程".
+    // Expected: 8 favorites, the first one pinned; the search returns 1 hit.
     func testSeededLibraryAndSearch() async throws {
         let mac = MockCore(deviceName: "MacBook", kind: .mac)
         let all = try await mac.favorites(FavoriteQuery())
@@ -11,6 +13,8 @@ final class MockCoreTests: XCTestCase {
         XCTAssertEqual(hits.count, 1)
     }
 
+    // Case: linked Mac and phone; phone offline creates "Trial", waits 200 ms, then goes online and waits 300 ms.
+    // Expected: the Mac has no match while the phone is offline, then the Mac's first match has the phone's id.
     func testLinkedSyncAndOffline() async throws {
         let mac = MockCore(deviceName: "MacBook", kind: .mac)
         let phone = MockCore(deviceName: "iPhone", kind: .iphone)
@@ -28,6 +32,10 @@ final class MockCoreTests: XCTestCase {
     }
 
     /// APP-03: the simulated nearby invite (demo mode, screenshots).
+    // Case: Mac with no group invites a simulated nearby device, then an unknown id; a phone gets a simulated
+    // invite and answers with a wrong id, then the right one with name "Anna".
+    // Expected: 2 nearby devices; invite numberText "47"; inviteAnswered .joined and Mac hasGroup; unknown
+    // id throws; wrong id throws; phone hasGroup with myPersonName "Anna" and no pending invite left.
     func testSimulatedInvites() async throws {
         let mac = MockCore(deviceName: "Wen's Mac", kind: .mac, seed: false, hasGroup: false)
         mac.demoInviteDelay = .milliseconds(50)
@@ -58,6 +66,9 @@ final class MockCoreTests: XCTestCase {
         XCTAssertNil(none)
     }
 
+    // Case: defaultTitle on spaced, long and very long text; createText with a nil title and a multi-line body.
+    // Expected: "Studio is open Saturday", "Studio is open Saturday from 10am to 4pm…", "The quarterly report
+    // for the northern…"; created title "First line of a long note that keeps…"; ensureLocal gives .none.
     func testDefaultTitleMatchesTheCore() async throws {
         XCTAssertEqual(MockCore.defaultTitle("Studio is open   Saturday"), "Studio is open Saturday")
         XCTAssertEqual(MockCore.defaultTitle("Studio is open Saturday from 10am to 4pm, closed on Sunday and holidays."),

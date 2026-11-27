@@ -527,6 +527,11 @@ fn run(cli: Cli) -> lp_model::Result<()> {
         Command::Show { id } => {
             let s = open(&cli, None)?;
             let d = s.favorite(&parse_id(id)?)?;
+            // A permanently deleted favorite leaves a content-free tombstone behind until every
+            // member has acknowledged it; it is not something to show.
+            if d.purged {
+                return Err(CoreError::NotFound(format!("favorite {}", d.summary.id)));
+            }
             let mut v = summary_json(&d.summary);
             v["body"] = json!(d.body);
             v["notes"] = json!(d.notes);
@@ -953,4 +958,340 @@ fn run(cli: Cli) -> lp_model::Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lp_model::{AssetHash, DeviceId, Hlc};
+
+    fn parse(args: &[&str]) -> Result<Cli, clap::Error> {
+        Cli::try_parse_from(std::iter::once("lp").chain(args.iter().copied()))
+    }
+
+    // Case: ids as typed on the command line: exact, with spaces, upper case, too short,
+    // not hex, empty.
+    // Expected: the first three parse; the others are Invalid("not an id: <input>").
+    #[test]
+    fn parse_id_table() {
+        let id = RecordId([0x1f; 16]);
+        let hex = "1f".repeat(16);
+        assert_eq!(parse_id(&hex), Ok(id));
+        assert_eq!(parse_id(&format!(" {hex}\n")), Ok(id));
+        assert_eq!(parse_id(&hex.to_uppercase()), Ok(id));
+        for bad in ["", "1f", "work", &"zz".repeat(16), &format!("{hex}00")] {
+            assert_eq!(
+                parse_id(bad),
+                Err(CoreError::Invalid(format!("not an id: {bad}"))),
+                "{bad:?}"
+            );
+        }
+    }
+
+    // Case: lists of ids: empty, valid, and one bad entry among good ones.
+    // Expected: empty → empty; valid → in order; a bad entry fails the whole list.
+    #[test]
+    fn parse_ids_table() {
+        let (a, b) = ("0a".repeat(16), "0b".repeat(16));
+        assert_eq!(parse_ids(&[]), Ok(vec![]));
+        assert_eq!(
+            parse_ids(&[b.clone(), a.clone()]),
+            Ok(vec![RecordId([0x0b; 16]), RecordId([0x0a; 16])])
+        );
+        assert_eq!(
+            parse_ids(&[a, "x".into(), b]),
+            Err(CoreError::Invalid("not an id: x".into()))
+        );
+    }
+
+    // Case: every local file state as printed in JSON.
+    // Expected: "none", "local", "remote", and {"downloading": <bytes>}.
+    #[test]
+    fn local_state_json_table() {
+        assert_eq!(local_state(LocalState::None), json!("none"));
+        assert_eq!(local_state(LocalState::Local), json!("local"));
+        assert_eq!(local_state(LocalState::Remote), json!("remote"));
+        assert_eq!(
+            local_state(LocalState::Downloading { have: 0 }),
+            json!({"downloading": 0})
+        );
+        assert_eq!(
+            local_state(LocalState::Downloading { have: 123_456 }),
+            json!({"downloading": 123_456})
+        );
+    }
+
+    // Case: a list row with every optional field set, and one with none.
+    // Expected: the JSON object has exactly the 14 documented keys with ids in hex, the kind
+    // as a lower-case word and the creation time in ms; missing optionals are null.
+    #[test]
+    fn summary_json_fields() {
+        let full = FavoriteSummary {
+            id: RecordId([0xa1; 16]),
+            kind: FavoriteKind::Video,
+            title: "演示 demo".into(),
+            excerpt: Some("ex".into()),
+            filename: Some("demo.mov".into()),
+            mime: Some("video/quicktime".into()),
+            info: Some("2:14".into()),
+            collection: Some(RecordId([0xb2; 16])),
+            pinned: true,
+            byte_size: Some(77),
+            asset: Some(AssetHash([0x5a; 32])),
+            thumb: None,
+            thumb_path: None,
+            local_state: LocalState::Remote,
+            has_conflict: true,
+            last_change_seq: 9,
+            origin_device: DeviceId([1; 16]),
+            created: Hlc::new(1234, 5),
+            updated: Hlc::new(5678, 0),
+        };
+        assert_eq!(
+            summary_json(&full),
+            json!({
+                "id": "a1".repeat(16), "kind": "video", "title": "演示 demo", "excerpt": "ex",
+                "filename": "demo.mov", "mime": "video/quicktime", "collection": "b2".repeat(16),
+                "pinned": true, "byte_size": 77, "asset": "5a".repeat(32), "local_state": "remote",
+                "has_conflict": true, "last_change_seq": 9, "created_ms": 1234,
+            })
+        );
+        let bare = FavoriteSummary {
+            kind: FavoriteKind::Text,
+            excerpt: None,
+            filename: None,
+            mime: None,
+            collection: None,
+            pinned: false,
+            byte_size: None,
+            asset: None,
+            local_state: LocalState::None,
+            has_conflict: false,
+            ..full
+        };
+        let v = summary_json(&bare);
+        assert_eq!(v.as_object().unwrap().len(), 14);
+        for key in [
+            "excerpt",
+            "filename",
+            "mime",
+            "collection",
+            "byte_size",
+            "asset",
+        ] {
+            assert!(v[key].is_null(), "{key}");
+        }
+        assert_eq!(v["kind"], "text");
+        assert_eq!(v["local_state"], "none");
+    }
+
+    // Case: the global options and each command's defaults, parsed without running anything.
+    // Expected: data directory "lp-data", no --phone, no --json; list: kind all, limit 50,
+    // offset 0; search limit 50; add-text kind text; gen-library: no files, seed 42; changes
+    // since 0 limit 100; serve: port 0, no bind, no peers; history list: empty query, limit
+    // 50.
+    #[test]
+    fn defaults_of_every_command() {
+        let c = parse(&["info"]).unwrap();
+        // `LP_DIR` may be set in the environment of the test run; only check the default
+        // when it is not.
+        if std::env::var_os("LP_DIR").is_none() {
+            assert_eq!(c.dir, PathBuf::from("lp-data"));
+        }
+        assert!(!c.phone && !c.json);
+
+        match parse(&["list"]).unwrap().command {
+            Command::List(a) => {
+                assert!(matches!(a.kind, KindArg::All));
+                assert_eq!((a.limit, a.offset), (50, 0));
+                assert_eq!((a.q, a.collection), (None, None));
+            }
+            _ => panic!("not list"),
+        }
+        match parse(&["search", "x"]).unwrap().command {
+            Command::Search { text, limit } => assert_eq!((text.as_str(), limit), ("x", 50)),
+            _ => panic!("not search"),
+        }
+        match parse(&["add-text", "body"]).unwrap().command {
+            Command::AddText {
+                body,
+                title,
+                kind,
+                collection,
+                tags,
+            } => {
+                assert_eq!(body, "body");
+                assert!(matches!(kind, TextKind::Text));
+                assert_eq!((title, collection, tags.len()), (None, None, 0));
+            }
+            _ => panic!("not add-text"),
+        }
+        match parse(&["gen-library", "--count", "5"]).unwrap().command {
+            Command::GenLibrary { count, files, seed } => {
+                assert_eq!((count, files, seed), (5, 0, 42))
+            }
+            _ => panic!("not gen-library"),
+        }
+        match parse(&["changes"]).unwrap().command {
+            Command::Changes { since, limit } => assert_eq!((since, limit), (0, 100)),
+            _ => panic!("not changes"),
+        }
+        match parse(&["serve"]).unwrap().command {
+            Command::Serve {
+                port,
+                bind,
+                peers,
+                until_stdin_closes,
+                issue_device_code,
+            } => {
+                assert_eq!((port, bind, peers.len()), (0, None, 0));
+                assert!(!until_stdin_closes && !issue_device_code);
+            }
+            _ => panic!("not serve"),
+        }
+        match parse(&["history", "list"]).unwrap().command {
+            Command::History(HistoryCmd::List { q, limit }) => {
+                assert_eq!((q.as_str(), limit), ("", 50))
+            }
+            _ => panic!("not history list"),
+        }
+    }
+
+    // Case: global flags before and after the subcommand; repeated options.
+    // Expected: `--dir`, `--json` and `--phone` are accepted in either place; `--tag` and
+    // `--peer` collect every occurrence in order; several ids are collected in order.
+    #[test]
+    fn global_flags_and_repeated_options() {
+        let c = parse(&["--dir", "/x", "--json", "--phone", "info"]).unwrap();
+        assert_eq!(c.dir, PathBuf::from("/x"));
+        assert!(c.json && c.phone);
+        let c = parse(&["info", "--dir", "/y", "--json", "--phone"]).unwrap();
+        assert_eq!(c.dir, PathBuf::from("/y"));
+        assert!(c.json && c.phone);
+
+        match parse(&["add-text", "b", "--tag", "x", "--tag", "y"])
+            .unwrap()
+            .command
+        {
+            Command::AddText { tags, .. } => assert_eq!(tags, ["x", "y"]),
+            _ => panic!(),
+        }
+        match parse(&["serve", "--peer", "a:1", "--peer", "b:2", "--port", "65535"])
+            .unwrap()
+            .command
+        {
+            Command::Serve { peers, port, .. } => {
+                assert_eq!(peers, ["a:1", "b:2"]);
+                assert_eq!(port, 65535);
+            }
+            _ => panic!(),
+        }
+        match parse(&["delete", "a", "b", "c"]).unwrap().command {
+            Command::Delete { ids } => assert_eq!(ids, ["a", "b", "c"]),
+            _ => panic!(),
+        }
+    }
+
+    // Case: command lines clap must refuse.
+    // Expected: each fails to parse with the clap error kind in the row.
+    #[test]
+    fn rejected_command_lines() {
+        use clap::error::ErrorKind as K;
+        let rows: Vec<(&[&str], K)> = vec![
+            (&[], K::DisplayHelpOnMissingArgumentOrSubcommand),
+            (&["frobnicate"], K::InvalidSubcommand),
+            (&["info", "--nope"], K::UnknownArgument),
+            (&["init"], K::MissingRequiredArgument),
+            (&["show"], K::MissingRequiredArgument),
+            (&["join", "h:1"], K::MissingRequiredArgument),
+            (&["passwd"], K::MissingRequiredArgument),
+            (&["group", "create"], K::MissingRequiredArgument),
+            (&["gen-library"], K::MissingRequiredArgument),
+            (&["add-text", "b", "--kind", "image"], K::InvalidValue),
+            (&["list", "--kind", "videos"], K::InvalidValue),
+            (&["list", "--limit", "many"], K::ValueValidation),
+            (&["list", "--limit", "-1"], K::UnknownArgument),
+            (&["serve", "--port", "65536"], K::ValueValidation),
+            (&["serve", "--bind", "not-an-ip"], K::ValueValidation),
+            (&["changes", "--since", "x"], K::ValueValidation),
+            (&["collection"], K::DisplayHelpOnMissingArgumentOrSubcommand),
+            (&["history", "star"], K::MissingRequiredArgument),
+            (&["--help"], K::DisplayHelp),
+            (&["--version"], K::DisplayVersion),
+            (&["serve", "--help"], K::DisplayHelp),
+        ];
+        for (args, kind) in rows {
+            match parse(args) {
+                Ok(_) => panic!("{args:?} should not parse"),
+                Err(e) => assert_eq!(e.kind(), kind, "{args:?}"),
+            }
+        }
+    }
+
+    // Case: the text of `lp --help` and `lp serve --help` / `lp group create --help`.
+    // Expected: the top-level help names every command; flags meant only for scripts and
+    // tests (`--until-stdin-closes`, `--insecure-test-kdf`) are hidden.
+    #[test]
+    fn help_lists_commands_and_hides_test_flags() {
+        use clap::CommandFactory;
+        let top = Cli::command().render_long_help().to_string();
+        for cmd in [
+            "init",
+            "info",
+            "add-text",
+            "import",
+            "list",
+            "search",
+            "show",
+            "edit",
+            "tag",
+            "pin",
+            "move",
+            "delete",
+            "restore",
+            "purge",
+            "trash",
+            "collection",
+            "history",
+            "gen-library",
+            "bench",
+            "report",
+            "duplicates",
+            "maintenance",
+            "serve",
+            "group",
+            "join",
+            "members",
+            "remove",
+            "status",
+            "passwd",
+            "changes",
+        ] {
+            assert!(
+                top.lines().any(|l| l.trim_start().starts_with(cmd)),
+                "`{cmd}` missing from --help"
+            );
+        }
+        for flag in ["--dir", "--phone", "--json"] {
+            assert!(top.contains(flag), "{flag}");
+        }
+        let mut cmd = Cli::command();
+        let serve = cmd
+            .find_subcommand_mut("serve")
+            .unwrap()
+            .render_long_help()
+            .to_string();
+        assert!(serve.contains("--port") && serve.contains("--peer") && serve.contains("--bind"));
+        assert!(serve.contains("--issue-device-code"));
+        assert!(!serve.contains("--until-stdin-closes"));
+        let create = cmd
+            .find_subcommand_mut("group")
+            .unwrap()
+            .find_subcommand_mut("create")
+            .unwrap()
+            .render_long_help()
+            .to_string();
+        assert!(create.contains("--password"));
+        assert!(!create.contains("--insecure-test-kdf"));
+    }
 }

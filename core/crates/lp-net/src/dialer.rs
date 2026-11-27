@@ -140,7 +140,8 @@ async fn run_dialer(
             status.send_replace(DialerStatus::Idle);
             tokio::select! {
                 r = gate_rx.changed() => if r.is_err() { return },
-                r = ep_rx.changed() => if r.is_err() { return },
+                // New endpoints reset the back-off in every state, also while idle.
+                r = ep_rx.changed() => { if r.is_err() { return; } backoff.reset(); }
                 _ = conn_tx.closed() => return,
             }
         };

@@ -131,6 +131,10 @@ mod tests {
     use super::*;
     use crate::secret_store::MemorySecretStore;
 
+    // Case: load_or_create twice for device 1 from the same secret store, sign "hello", then load for device 2.
+    // Expected: both loads give the same signing and DH public keys; the signature verifies for
+    // "hello" but not "hellO"; Debug output does not contain the DH secret in hex; device 2 gets a
+    // different signing key.
     #[test]
     fn identity_persists_and_signs() {
         let store = MemorySecretStore::new();

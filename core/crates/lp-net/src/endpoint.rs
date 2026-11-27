@@ -132,6 +132,9 @@ impl From<SocketAddr> for Endpoint {
 mod tests {
     use super::*;
 
+    // Case: parse "192.168.1.20:52011", "Wens-Mac.local:7000", " [::1]:80 ", "[fe80::1%en0]:5000".
+    // Expected: IPv4 gives host/port and a socket_addr; the .local name has socket_addr None; IPv6 hosts
+    // are "::1" and "fe80::1%en0" and display back in brackets.
     #[test]
     fn parses_common_forms() {
         let e: Endpoint = "192.168.1.20:52011".parse().unwrap();
@@ -157,6 +160,9 @@ mod tests {
         assert_eq!(e.to_string(), "[fe80::1%en0]:5000");
     }
 
+    // Case: 14 malformed strings (empty, no/zero/out-of-range/non-numeric port, bare IPv6, bad chars, user@)
+    // and a 254-character host.
+    // Expected: every parse and Endpoint::new returns Err.
     #[test]
     fn rejects_bad_input() {
         for bad in [
@@ -183,6 +189,8 @@ mod tests {
         assert!(Endpoint::new("x".repeat(254), 1).is_err());
     }
 
+    // Case: parse then display "10.0.0.1:1", "mac.local:65535", "[2001:db8::1]:443"; Endpoint from SocketAddr [::1]:9.
+    // Expected: each string displays unchanged; the SocketAddr displays "[::1]:9".
     #[test]
     fn display_round_trips() {
         for s in ["10.0.0.1:1", "mac.local:65535", "[2001:db8::1]:443"] {
@@ -192,15 +200,24 @@ mod tests {
         assert_eq!(Endpoint::from(a).to_string(), "[::1]:9");
     }
 
+    // Case: resolve "127.0.0.1:9", "[::1]:9" and "localhost:9".
+    // Expected: the literals give exactly [127.0.0.1:9] and [[::1]:9]; localhost gives at least
+    // one address, every one loopback with port 9, and among them 127.0.0.1:9 or [::1]:9.
     #[tokio::test]
     async fn resolves_literals_and_localhost() {
+        let v4: SocketAddr = "127.0.0.1:9".parse().unwrap();
+        let v6: SocketAddr = "[::1]:9".parse().unwrap();
         let e: Endpoint = "127.0.0.1:9".parse().unwrap();
-        assert_eq!(
-            e.resolve().await.unwrap(),
-            vec!["127.0.0.1:9".parse::<SocketAddr>().unwrap()]
-        );
+        assert_eq!(e.resolve().await.unwrap(), vec![v4]);
+        let e: Endpoint = "[::1]:9".parse().unwrap();
+        assert_eq!(e.resolve().await.unwrap(), vec![v6]);
         let e: Endpoint = "localhost:9".parse().unwrap();
         let addrs = e.resolve().await.unwrap();
-        assert!(addrs.iter().all(|a| a.ip().is_loopback() && a.port() == 9));
+        assert!(!addrs.is_empty(), "localhost resolved to nothing");
+        assert!(
+            addrs.iter().all(|a| a.ip().is_loopback() && a.port() == 9),
+            "{addrs:?}"
+        );
+        assert!(addrs.contains(&v4) || addrs.contains(&v6), "{addrs:?}");
     }
 }

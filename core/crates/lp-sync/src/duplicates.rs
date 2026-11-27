@@ -108,6 +108,10 @@ mod tests {
         )
     }
 
+    // Case: texts differing only in case/whitespace, links differing by a trailing slash, a File and an
+    // Image with the same hash, and a Code item with the same text as the notes.
+    // Expected: exactly these 3 groups, in this order: SameText [1, 2], SameText [3, 4],
+    // SameFile(hash) [5, 6]; the Code item 7 is in no group.
     #[test]
     fn finds_same_text_and_same_file() {
         let h = AssetHash([7; 32]);
@@ -121,9 +125,24 @@ mod tests {
             fav(7, FavoriteKind::Code, Some("meeting notes"), None), // different kind
         ];
         let g = find_duplicates(&favs);
-        assert_eq!(g.len(), 3);
-        assert_eq!(g[0].ids, vec![RecordId([1; 16]), RecordId([2; 16])]);
-        assert_eq!(g[1].ids, vec![RecordId([3; 16]), RecordId([4; 16])]);
-        assert_eq!(g[2].reason, DuplicateReason::SameFile(h));
+        let r = |n: u8| RecordId([n; 16]);
+        assert_eq!(
+            g,
+            vec![
+                DuplicateGroup {
+                    reason: DuplicateReason::SameText,
+                    ids: vec![r(1), r(2)],
+                },
+                DuplicateGroup {
+                    reason: DuplicateReason::SameText,
+                    ids: vec![r(3), r(4)],
+                },
+                DuplicateGroup {
+                    reason: DuplicateReason::SameFile(h),
+                    ids: vec![r(5), r(6)],
+                },
+            ]
+        );
+        assert!(g.iter().all(|grp| !grp.ids.contains(&r(7))));
     }
 }

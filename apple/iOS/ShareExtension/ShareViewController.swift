@@ -105,7 +105,8 @@ final class ShareModel {
             return SharedItem(type: .link, provider: p, typeIdentifier: t, title: url?.host() ?? String(localized: "Link"), detail: url?.absoluteString ?? "")
         }
         if let t = registered(conformingTo: .plainText) { return await textItem(p, t) }
-        if let t = registered(conformingTo: .content) ?? registered(conformingTo: .data) {
+        // A file URL conforms to public.data too; an item that offers only the URL is handled below.
+        if let t = registered(conformingTo: .content) ?? (fileURLType == nil ? registered(conformingTo: .data) : nil) {
             return SharedItem(type: .file, provider: p, typeIdentifier: t, title: name ?? String(localized: "File"),
                               detail: UTType(t)?.localizedDescription ?? String(localized: "File"))
         }

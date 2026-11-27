@@ -273,7 +273,7 @@ impl Store {
     pub fn import_file_with(&self, path: &Path, opts: ImportOptions) -> Result<SaveResult> {
         if let Some(cid) = opts.collection {
             match self.collection_record(&cid)? {
-                Some(c) if c.deleted.value.is_none() => {}
+                Some(c) if c.deleted.value.is_none() && !c.hidden => {}
                 _ => return Err(CoreError::NotFound(format!("collection {cid}"))),
             }
         }
@@ -316,7 +316,7 @@ impl Store {
         let r = self.write(|ctx| {
             if let Some(cid) = opts.collection {
                 let c = ctx.collection(&cid)?;
-                if c.deleted.value.is_some() {
+                if c.deleted.value.is_some() || c.hidden {
                     return Err(CoreError::NotFound(format!("collection {cid}")));
                 }
             }
@@ -361,11 +361,9 @@ impl Store {
                 opts.collection,
             );
             let dot = rec.title.dot;
-            for t in &opts.tags {
-                let t = t.trim();
-                if !t.is_empty() {
-                    rec.tags.add(t, dot);
-                }
+            // Same cleaning as `set_tags` / `create_texts` (trim, leading '#', blanks, duplicates).
+            for t in crate::library::clean_tags(&opts.tags) {
+                rec.tags.add(&t, dot);
             }
             if let Some(cid) = opts.collection {
                 if crate::rows::is_team(&ctx.collection(&cid)?.visibility) {
@@ -458,8 +456,10 @@ impl Store {
     }
 
     fn set_local_flag(&self, id: &RecordId, column: &str, value: i64) -> Result<()> {
+        // A purged favorite is only a tombstone: gone for every caller, like `update`.
         let rec = self
             .favorite_record(id)?
+            .filter(|r| !r.purged)
             .ok_or_else(|| CoreError::NotFound(format!("favorite {id}")))?;
         {
             let conn = lock(&self.db);
@@ -1016,5 +1016,54 @@ impl AssetStore for Store {
 
     fn free_space(&self) -> Result<u64> {
         self.free_bytes()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hash_from_name_accepts_only_64_hex_digits() {
+        // Case: file names found while walking assets/ and partial/.
+        // Expected: Some(hash) only for exactly 64 hexadecimal digits.
+        let hex = "ab".repeat(32);
+        assert_eq!(hash_from_name(&hex), Some(AssetHash([0xab; 32])));
+        assert_eq!(
+            hash_from_name(&hex.to_uppercase()),
+            Some(AssetHash([0xab; 32]))
+        );
+        assert_eq!(hash_from_name(&hex[..63]), None);
+        assert_eq!(hash_from_name(&format!("{hex}0")), None);
+        assert_eq!(hash_from_name(&format!("{}zz", &hex[..62])), None);
+        assert_eq!(hash_from_name(""), None);
+        assert_eq!(hash_from_name(".DS_Store"), None);
+        assert_eq!(hash_from_name(&format!("{hex}.part")), None);
+    }
+
+    #[test]
+    fn walk_files_lists_every_regular_file_below_a_directory() {
+        // Case: files at depth 0, 2 and 3, an empty sub-directory, and a missing directory.
+        // Expected: exactly the three files (directories are not listed); nothing for the missing one.
+        let d = tempfile::tempdir().unwrap();
+        fs::create_dir_all(d.path().join("ab/cd")).unwrap();
+        fs::create_dir_all(d.path().join("ab/ef/gh")).unwrap();
+        fs::create_dir_all(d.path().join("empty")).unwrap();
+        fs::write(d.path().join("top"), b"1").unwrap();
+        fs::write(d.path().join("ab/cd/x"), b"2").unwrap();
+        fs::write(d.path().join("ab/ef/gh/y"), b"3").unwrap();
+        let mut out = Vec::new();
+        walk_files(d.path(), &mut out);
+        out.sort();
+        let mut want = vec![
+            d.path().join("ab/cd/x"),
+            d.path().join("ab/ef/gh/y"),
+            d.path().join("top"),
+        ];
+        want.sort();
+        assert_eq!(out, want);
+        let mut none = Vec::new();
+        walk_files(&d.path().join("missing"), &mut none);
+        assert_eq!(none, Vec::<PathBuf>::new());
     }
 }

@@ -11,11 +11,16 @@ use std::time::{SystemTime, UNIX_EPOCH};
 #[serde(transparent)]
 pub struct Hlc(pub u64);
 
+/// Largest wall-clock value that fits the 48-bit millisecond field.
+const MAX_MILLIS: u64 = (1 << 48) - 1;
+
 impl Hlc {
     pub const ZERO: Hlc = Hlc(0);
 
     pub fn new(millis: u64, counter: u16) -> Self {
-        Hlc((millis << 16) | counter as u64)
+        // A time that does not fit the 48-bit field saturates; shifting it as is would drop the
+        // high bits and turn a far-future time into a small one.
+        Hlc((millis.min(MAX_MILLIS) << 16) | counter as u64)
     }
     pub fn millis(self) -> u64 {
         self.0 >> 16
@@ -57,12 +62,16 @@ impl HlcClock {
     /// Next timestamp, given the current wall clock.
     pub fn tick(&mut self, wall_ms: u64) -> Hlc {
         let l = self.last;
+        let wall_ms = wall_ms.min(MAX_MILLIS);
         let next = if wall_ms > l.millis() {
             Hlc::new(wall_ms, 0)
         } else if l.counter() < u16::MAX {
             Hlc::new(l.millis(), l.counter() + 1)
-        } else {
+        } else if l.millis() < MAX_MILLIS {
             Hlc::new(l.millis() + 1, 0)
+        } else {
+            // Already the largest value there is: stay there rather than wrap around to zero.
+            l
         };
         self.last = next;
         next
@@ -83,6 +92,8 @@ impl HlcClock {
 mod tests {
     use super::*;
 
+    // Case: tick at wall time 1000, then twice at 900 (clock went back).
+    // Expected: each stamp is strictly greater than the previous, and the second keeps millis 1000.
     #[test]
     fn monotonic_when_wall_clock_goes_back() {
         let mut c = HlcClock::new();
@@ -93,11 +104,19 @@ mod tests {
         assert_eq!(b.millis(), 1000);
     }
 
+    // Case: observe a remote stamp (5000, 3), tick at wall time 1000, then observe an older
+    // remote (4000, 9) and tick at 1000 again, then tick at wall time 6000.
+    // Expected: last() is (5000, 3) after the first observe; the ticks give exactly (5000, 4),
+    // then (5000, 5) (the older remote does not move the clock back), then (6000, 0).
     #[test]
     fn observe_remote_ahead() {
         let mut c = HlcClock::new();
         c.observe(Hlc::new(5000, 3));
-        let t = c.tick(1000);
-        assert!(t > Hlc::new(5000, 3));
+        assert_eq!(c.last(), Hlc::new(5000, 3));
+        assert_eq!(c.tick(1000), Hlc::new(5000, 4));
+        c.observe(Hlc::new(4000, 9));
+        assert_eq!(c.last(), Hlc::new(5000, 4));
+        assert_eq!(c.tick(1000), Hlc::new(5000, 5));
+        assert_eq!(c.tick(6000), Hlc::new(6000, 0));
     }
 }

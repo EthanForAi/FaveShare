@@ -29,6 +29,8 @@ final class RealCoreWiringTests: XCTestCase {
     }
 
     func testFreshLibraryHasNoGroup() async throws {
+        // Case: a new real-core library.
+        // Expected: no group, only this device; Devices offers to create one.
         let g = try await core.groupState()
         XCTAssertFalse(g.hasGroup)
         XCTAssertEqual(g.members.map(\.isThisDevice), [true])
@@ -38,6 +40,8 @@ final class RealCoreWiringTests: XCTestCase {
     }
 
     func testCountsAndUnsortedComeFromTheCore() async throws {
+        // Case: one loose note and one in a collection on the real core.
+        // Expected: all 2, unsorted 1, the collection 1; Unsorted lists the loose note and asks the core with unsortedOnly.
         let lib = library()
         let a = await lib.createText(title: "Loose", body: "Not in a collection", collectionId: nil)
         let cid = try await core.createCollection(name: "Kit", parentId: nil)
@@ -54,6 +58,8 @@ final class RealCoreWiringTests: XCTestCase {
     }
 
     func testSearchChineseTwoCharacters() async throws {
+        // Case: search "会议" on the real core.
+        // Expected: only the Chinese meeting note.
         let lib = library()
         let id = await lib.createText(title: "会议纪要", body: "周三下午两点开会", collectionId: nil)
         _ = await lib.createText(title: "Groceries", body: "Milk, eggs", collectionId: nil)
@@ -63,6 +69,8 @@ final class RealCoreWiringTests: XCTestCase {
     }
 
     func testHistoryCopyAgainUsesClipContent() async throws {
+        // Case: a Finder file clip on the real core; its file deleted; Copy.
+        // Expected: subtitle "Just now · Finder · Reference only · 0 bytes copied"; clipContent is the file; after deleting it Copy warns.
         let toasts = ToastCenter()
         let h = HistoryModel(core: core, toasts: toasts, status: SyncStatusModel(core: core))
         let file = dir.appendingPathComponent("Report.txt")
@@ -80,6 +88,8 @@ final class RealCoreWiringTests: XCTestCase {
     }
 
     func testTransferPausedClearsProgress() {
+        // Case: progress 5/10, paused (disconnected), progress again.
+        // Expected: 0.5, then no progress and paused, then not paused.
         let lib = library()
         lib.transferProgress(favoriteId: "f1", done: 5, total: 10)
         XCTAssertEqual(lib.transfers["f1"], 0.5)
@@ -93,6 +103,8 @@ final class RealCoreWiringTests: XCTestCase {
 
 final class WiringUtilityTests: XCTestCase {
     func testParseAddress() {
+        // Case: typed addresses with and without port, IPv6 with and without brackets, empty.
+        // Expected: host/port for valid ones, nil for the rest.
         XCTAssertEqual(LocalAddress.parse("192.168.1.20:52011")?.host, "192.168.1.20")
         XCTAssertEqual(LocalAddress.parse(" Studio-Mac.local:4000 ")?.port, 4000)
         XCTAssertEqual(LocalAddress.parse("[fe80::1]:8080")?.host, "fe80::1")
@@ -104,6 +116,8 @@ final class WiringUtilityTests: XCTestCase {
     }
 
     func testDeliveryLinesUseCodes() {
+        // Case: delivery codes upToDate, waitingForWiFi, downloading 42%, paused, other.
+        // Expected: the localized lines; other uses the core text.
         func line(_ code: DeliveryCode, _ status: String = "x") -> String {
             Fmt.deliveryLine(DeviceDelivery(deviceId: "d", deviceName: "iPhone", deviceKind: .iphone, isThisDevice: false, status: status, ok: true, code: code))
         }
@@ -116,6 +130,8 @@ final class WiringUtilityTests: XCTestCase {
 
     @MainActor
     func testNameOnlyClipNeedsAFilePick() {   // TC44
+        // Case: a name-only image clip in the Direct build.
+        // Expected: needs a file pick; subtitle ends with the name-only text.
         let core = MockCore(deviceName: "Mac", kind: .mac)
         let h = HistoryModel(core: core, toasts: ToastCenter(), status: SyncStatusModel(core: core))
         let clip = HistoryClip(id: "c", kind: .image, text: "a.png", sourceApp: "Finder", copiedAt: Date(), byteSize: nil,
@@ -126,6 +142,8 @@ final class WiringUtilityTests: XCTestCase {
     }
 
     func testFileSecretStoreRoundTrip() throws {
+        // Case: set, get and delete a secret in the file store.
+        // Expected: nil before, the bytes after (file mode 0600), nil after delete.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lp-secrets-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let s = FileSecretStore(directory: dir)

@@ -344,3 +344,162 @@ impl WriteCtx<'_> {
             .ok_or_else(|| lp_model::CoreError::NotFound(format!("collection {id}")))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use lp_model::{AssetRef, ConflictSide, DeviceId, Dot, FavoriteKind, Field, Visibility};
+
+    fn dot(counter: u64) -> Dot {
+        Dot {
+            device: DeviceId([1; 16]),
+            counter,
+        }
+    }
+
+    fn fav() -> FavoriteRecord {
+        FavoriteRecord::new(
+            RecordId([2; 16]),
+            FavoriteKind::Text,
+            DeviceId([1; 16]),
+            Hlc::new(100, 0),
+            "t".into(),
+            Some("b".into()),
+            None,
+            None,
+        )
+    }
+
+    fn asset(hash: u8, thumb: Option<u8>) -> AssetRef {
+        AssetRef {
+            hash: AssetHash([hash; 32]),
+            size: 1,
+            mime: "x/y".into(),
+            filename: "f".into(),
+            thumb: thumb.map(|t| AssetHash([t; 32])),
+            info: None,
+            thumb_size: None,
+        }
+    }
+
+    #[test]
+    fn favorite_updated_is_the_newest_field_timestamp() {
+        // Case: a favorite created at 100 whose fields are then stamped one at a time with a
+        // later time (title 200, body 300, asset 400, collection 500, pinned 600, notes 700,
+        // deleted 800).
+        // Expected: `updated` equals the creation time first, then each newer stamp in turn.
+        let mut r = fav();
+        assert_eq!(favorite_updated(&r), Hlc::new(100, 0));
+        r.title.hlc = Hlc::new(200, 0);
+        assert_eq!(favorite_updated(&r), Hlc::new(200, 0));
+        r.body.hlc = Hlc::new(300, 0);
+        assert_eq!(favorite_updated(&r), Hlc::new(300, 0));
+        r.asset.hlc = Hlc::new(400, 0);
+        assert_eq!(favorite_updated(&r), Hlc::new(400, 0));
+        r.collection.hlc = Hlc::new(500, 0);
+        assert_eq!(favorite_updated(&r), Hlc::new(500, 0));
+        r.pinned.hlc = Hlc::new(600, 0);
+        assert_eq!(favorite_updated(&r), Hlc::new(600, 0));
+        r.notes.hlc = Hlc::new(700, 0);
+        assert_eq!(favorite_updated(&r), Hlc::new(700, 0));
+        r.deleted.hlc = Hlc::new(800, 0);
+        assert_eq!(favorite_updated(&r), Hlc::new(800, 0));
+        // The counter part orders timestamps within one millisecond.
+        r.title.hlc = Hlc::new(800, 1);
+        assert_eq!(favorite_updated(&r), Hlc::new(800, 1));
+    }
+
+    #[test]
+    fn collection_updated_is_the_newest_field_timestamp() {
+        // Case: a collection created at 100; then name 200, parent 300, sort key 400,
+        // colour 500, deleted 600.
+        // Expected: the newest of those after each step.
+        let mut c = CollectionRecord::new(
+            RecordId([3; 16]),
+            DeviceId([1; 16]),
+            Hlc::new(100, 0),
+            "n".into(),
+            None,
+            0,
+        );
+        assert_eq!(collection_updated(&c), Hlc::new(100, 0));
+        c.name.hlc = Hlc::new(200, 0);
+        assert_eq!(collection_updated(&c), Hlc::new(200, 0));
+        c.parent.hlc = Hlc::new(300, 0);
+        assert_eq!(collection_updated(&c), Hlc::new(300, 0));
+        c.sort_key.hlc = Hlc::new(400, 0);
+        assert_eq!(collection_updated(&c), Hlc::new(400, 0));
+        c.color.hlc = Hlc::new(500, 0);
+        assert_eq!(collection_updated(&c), Hlc::new(500, 0));
+        c.deleted.hlc = Hlc::new(600, 0);
+        assert_eq!(collection_updated(&c), Hlc::new(600, 0));
+    }
+
+    #[test]
+    fn conflict_hashes_lists_files_and_thumbnails_of_both_sides() {
+        // Case: conflicts whose sides are text, an asset without thumbnail, an asset with
+        // thumbnail, and a removed asset (None).
+        // Expected: text → no hashes; assets → file hash then thumbnail hash, side a before b.
+        let side = |value| ConflictSide {
+            value,
+            dot: dot(1),
+            hlc: Hlc::new(1, 0),
+        };
+        let copy = |field, a, b| ConflictCopy {
+            favorite_id: RecordId([2; 16]),
+            field,
+            a: side(a),
+            b: side(b),
+        };
+        let text = copy(
+            ConflictField::Body,
+            ConflictValue::Text(Some("x".into())),
+            ConflictValue::Text(None),
+        );
+        assert_eq!(conflict_hashes(&text), Vec::<AssetHash>::new());
+        let assets = copy(
+            ConflictField::Asset,
+            ConflictValue::Asset(Some(asset(10, None))),
+            ConflictValue::Asset(Some(asset(20, Some(21)))),
+        );
+        assert_eq!(
+            conflict_hashes(&assets),
+            vec![
+                AssetHash([10; 32]),
+                AssetHash([20; 32]),
+                AssetHash([21; 32])
+            ]
+        );
+        let removed = copy(
+            ConflictField::Asset,
+            ConflictValue::Asset(None),
+            ConflictValue::Asset(Some(asset(30, None))),
+        );
+        assert_eq!(conflict_hashes(&removed), vec![AssetHash([30; 32])]);
+    }
+
+    #[test]
+    fn field_names_and_team_flag() {
+        // Case: each conflict field; each visibility value.
+        // Expected: "title" / "body" / "asset"; only Some(Team) counts as shared with the team.
+        assert_eq!(field_name(ConflictField::Title), "title");
+        assert_eq!(field_name(ConflictField::Body), "body");
+        assert_eq!(field_name(ConflictField::Asset), "asset");
+        let f = |v| Some(Field::new(v, dot(1), Hlc::new(1, 0)));
+        assert!(is_team(&f(Visibility::Team)));
+        assert!(!is_team(&f(Visibility::Private(DeviceId([1; 16])))));
+        assert!(!is_team(&None));
+    }
+
+    #[test]
+    fn decode_vv_round_trips_and_rejects_garbage() {
+        // Case: a version vector {dev1: 3} encoded with to_cbor; then bytes that are not CBOR.
+        // Expected: the same vector back; an error for the garbage.
+        let mut vv = VersionVector::new();
+        for _ in 0..3 {
+            vv.next_dot(DeviceId([1; 16]));
+        }
+        assert_eq!(decode_vv(&to_cbor(&vv).unwrap()).unwrap(), vv);
+        assert!(decode_vv(&[0xff, 0x00, 0x13]).is_err());
+    }
+}

@@ -381,6 +381,10 @@ mod tests {
         Hlc::new(ms, 0)
     }
 
+    // Case: founder A adds B, then removes B, then removes B again.
+    // Expected: B is a member, found by DH key, authenticates as B; log verifies against the genesis id
+    // but not a zero id. After removal B is not a member, members() has 2 entries with B removed,
+    // authenticate_member gives Err(NotMember); the repeat removal is still accepted.
     #[test]
     fn founder_add_remove() {
         let a = dev(1);
@@ -414,6 +418,8 @@ mod tests {
         );
     }
 
+    // Case: a founder entry signed by another device; a founder entry that is PasswordChanged; a valid genesis into an empty log.
+    // Expected: members() is empty for both bad logs; accept_members(&[], [genesis]) returns [genesis].
     #[test]
     fn first_entry_must_be_self_signed_add() {
         let a = dev(1);
@@ -430,6 +436,9 @@ mod tests {
     }
 
     // TC18 / TC26: a removed device's later entries are rejected everywhere.
+    // Case: B, after A removed it at h10, adds C at h11 and a back-dated add at h5; a peer that has not
+    // seen the removal receives [late add, removal] together.
+    // Expected: both of B's adds are rejected (empty) and C is not a member; the other peer accepts only the removal.
     #[test]
     fn removed_device_entries_rejected() {
         let a = dev(1);
@@ -457,6 +466,8 @@ mod tests {
     }
 
     // TC18: forged signatures are rejected.
+    // Case: entries with a forged author, a body changed after signing, a non-member author, and a back-dated fake genesis.
+    // Expected: accept_members returns empty for each.
     #[test]
     fn forged_signature_rejected() {
         let a = dev(1);
@@ -492,6 +503,9 @@ mod tests {
         assert!(accept_members(&local, &[fake_genesis]).is_empty());
     }
 
+    // Case: A adds C while B concurrently adds D, then D renames itself "Dee"; incoming batch is out of order and repeats add_c.
+    // Expected: accepted entries are exactly [add_d, ren_d]; C and D are members, D is named "Dee";
+    // members() is the same for the reversed log.
     #[test]
     fn concurrent_entries_kept_and_chained() {
         let a = dev(1);
@@ -524,6 +538,8 @@ mod tests {
         assert_eq!(members(&rev), members(&full));
     }
 
+    // Case: A adds B using A's own DH public key.
+    // Expected: accept_members returns empty.
     #[test]
     fn duplicate_dh_key_rejected() {
         let a = dev(1);
@@ -537,6 +553,10 @@ mod tests {
         assert!(accept_members(&[g], &[e]).is_empty());
     }
 
+    // Case: legacy add without person, A admits B as a new person, B adds its own device; A tries to add
+    // a device as B's person; B2 and A each set B's person name.
+    // Expected: A2 belongs to A, B and B2 to B; 2 people; unknown device maps to A's person; A's add-as-B
+    // is rejected; only B2's name entry is accepted and B's name is "Ben".
     #[test]
     fn people_rules() {
         let a = dev(1);
@@ -587,12 +607,74 @@ mod tests {
         assert_eq!(derive(&full).people().name_of(&b.device()), Some("Ben"));
     }
 
+    // Case: a founder entry and an Add of B signed the way a device from before teams signed them
+    // (their op encoded with a pre-teams Add type that has no `person` field), sent in the
+    // pre-teams entry encoding, then decoded with today's types; also today's encoding of a
+    // legacy Add op as a generic map, and the decoded Add of B changed to name a person.
+    // Expected: today's encoding of the op has no "person" key; the old entries decode with
+    // person None; today's signing_bytes are byte-for-byte the old signed bytes;
+    // signature_valid is true for both entries; verify_log of [founder, add B] succeeds with A and
+    // B members of one person (A's); naming a person in the old Add makes its signature invalid.
     #[test]
     fn legacy_entries_keep_their_signatures() {
-        // An entry written before `person` existed encodes without the field.
+        use lp_model::ids::Key32;
+        use serde::Serialize;
+
+        // MemberOp::Add and MemberEntry as they were before `person` existed.
+        #[derive(Serialize)]
+        #[serde(tag = "op", rename_all = "snake_case")]
+        enum LegacyOp {
+            Add {
+                device: DeviceId,
+                name: String,
+                kind: DeviceKind,
+                sign_pub: Key32,
+                dh_pub: Key32,
+            },
+        }
+        #[derive(Serialize)]
+        struct LegacyEntry {
+            id: RecordId,
+            op: LegacyOp,
+            author: DeviceId,
+            hlc: Hlc,
+            #[serde(with = "lp_model::bytes::vec_bytes")]
+            sig: Vec<u8>,
+        }
+        fn legacy_signed(
+            author: &DeviceIdentity,
+            added: &DeviceIdentity,
+            name: &str,
+            hlc: Hlc,
+        ) -> (MemberEntry, Vec<u8>) {
+            let id = RecordId::new();
+            let op = LegacyOp::Add {
+                device: added.device(),
+                name: name.into(),
+                kind: DeviceKind::Mac,
+                sign_pub: added.sign_pub(),
+                dh_pub: added.dh_pub(),
+            };
+            let mut signed = b"localpocket-member-v1".to_vec();
+            signed.extend_from_slice(
+                &lp_model::bytes::to_cbor(&(&id, &op, &author.device(), hlc)).unwrap(),
+            );
+            let sig = author.sign(&signed).to_vec();
+            let wire = lp_model::bytes::to_cbor(&LegacyEntry {
+                id,
+                op,
+                author: author.device(),
+                hlc,
+                sig,
+            })
+            .unwrap();
+            (lp_model::bytes::from_cbor(&wire).unwrap(), signed)
+        }
+
+        // Today's encoding of a legacy op has no `person` key.
         let a = dev(1);
-        let g = sign_entry(&a, add_op(&a, "A"), h(1));
-        let bytes = lp_model::bytes::to_cbor(&g.op).unwrap();
+        let b = dev(2);
+        let bytes = lp_model::bytes::to_cbor(&add_op(&a, "A")).unwrap();
         let v: ciborium::Value = lp_model::bytes::from_cbor(&bytes).unwrap();
         let has_person = v
             .as_map()
@@ -600,8 +682,33 @@ mod tests {
             .iter()
             .any(|(k, _)| k.as_text() == Some("person"));
         assert!(!has_person);
+
+        let (genesis, genesis_signed) = legacy_signed(&a, &a, "A", h(1));
+        let (add_b, add_b_signed) = legacy_signed(&a, &b, "B", h(2));
+        assert_eq!(genesis.op, add_op(&a, "A"));
+        assert_eq!(add_b.op, add_op(&b, "B"));
+        for (e, signed) in [(&genesis, &genesis_signed), (&add_b, &add_b_signed)] {
+            assert_eq!(
+                &MemberEntry::signing_bytes(&e.id, &e.op, &e.author, e.hlc),
+                signed
+            );
+            assert!(signature_valid(e, &a.sign_pub()));
+        }
+        let log = vec![genesis.clone(), add_b.clone()];
+        let st = verify_log(&genesis.id.0, &log).unwrap();
+        assert!(st.is_member(&a.device()) && st.is_member(&b.device()));
+        assert_eq!(st.person_of(&b.device()), Some(a.device()));
+        assert_eq!(st.person_of(&a.device()), Some(a.device()));
+
+        let mut tampered = add_b;
+        if let MemberOp::Add { person, .. } = &mut tampered.op {
+            *person = Some(b.device());
+        }
+        assert!(!signature_valid(&tampered, &a.sign_pub()));
     }
 
+    // Case: log with only genesis; log with genesis plus PasswordChanged epoch 3 and epoch 2 (out of order).
+    // Expected: epoch is 1 for genesis alone and 3 for the full log.
     #[test]
     fn password_epoch_tracked() {
         let a = dev(1);

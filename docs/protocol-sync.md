@@ -232,7 +232,11 @@ favorites; turning it off makes them private to the person who turned it off.
 | `ping` | `{}` | |
 | `bye` | `{}` | |
 
-`ClipOffer = { id, kind, text?, file_name?, mime?, size, hash?, copied_at_ms, origin }`.
+`ClipOffer = { id, kind, text?, file_name?, mime?, size?, hash?, copied_at_ms, origin, thumb? }`.
+`text`, `file_name`, `mime`, `size` and `hash` are sent as null when absent; `thumb` (a JPEG
+preview of an image, video or document, 1 to 24 KiB) is left out when absent. Text over
+256 KiB is not offered. A receiver reads a missing optional field as absent, so older senders
+that never send `thumb` (or `size`) still work.
 A device offers text it copied in the last 24 h and image/file clips within the file window
 (default 30 min, setting `clips.file_minutes`), to peers of its own person only, and never
 offers a clip back to the device it came from. Received text lands in History. A file is

@@ -425,8 +425,8 @@ fn value_bytes(v: &ciborium::Value) -> Vec<u8> {
     out
 }
 
-/// Union of unknown fields; see the module docs for the tie rules. `skip` keys are handled
-/// elsewhere.
+/// Union of unknown fields; see the module docs for the tie rules. The `skip` key (if any) is
+/// handled elsewhere.
 fn merge_extra(
     l: &Extra,
     lvv: &VersionVector,
@@ -434,12 +434,12 @@ fn merge_extra(
     r: &Extra,
     rvv: &VersionVector,
     rstamp: (Hlc, DeviceId),
-    skip: &str,
+    skip: Option<&str>,
 ) -> Extra {
     let mut out = Extra::new();
     let order = lvv.compare(rvv);
     for (k, lv) in l {
-        if k == skip {
+        if skip == Some(k.as_str()) {
             continue;
         }
         let v = match r.get(k) {
@@ -465,7 +465,7 @@ fn merge_extra(
         out.insert(k.clone(), v);
     }
     for (k, rv) in r {
-        if k == skip || out.contains_key(k) {
+        if skip == Some(k.as_str()) || out.contains_key(k) {
             continue;
         }
         out.insert(k.clone(), rv.clone());
@@ -570,7 +570,7 @@ pub fn merge_favorite(
         &remote.extra,
         &remote.vv,
         favorite_stamp(remote),
-        CONFLICTS_KEY,
+        Some(CONFLICTS_KEY),
     );
     write_siblings(&mut out, &losers);
     if out.purged {
@@ -612,8 +612,21 @@ pub fn merge_collection(
             &remote.extra,
             rv,
             collection_stamp(remote),
-            "",
+            None,
         ),
+    }
+}
+
+/// A withdrawn copy is replaced by the full record: keep this device's own write counter.
+///
+/// The withdrawn copy may know of local writes that the full record never saw (their content
+/// was dropped when the copy was withdrawn). If the counter went back to the full record's,
+/// the next local edit would reuse the dot of such a write, and replicas that still hold the
+/// old write would take the two for the same one and never converge.
+fn keep_own_counter(vv: &mut VersionVector, withdrawn: &VersionVector, me: &DeviceId) {
+    let mine = withdrawn.get(me);
+    if mine > vv.get(me) {
+        vv.0.insert(*me, mine);
     }
 }
 
@@ -689,6 +702,7 @@ pub fn merge_favorite_for(
                             purge_favorite(&mut res.record);
                             res.conflicts.clear();
                         }
+                        keep_own_counter(&mut res.record.vv, &l.vv, me);
                         res.changed = res.record != *l;
                         res
                     } else {
@@ -743,6 +757,7 @@ pub fn merge_collection_for(
                 (true, false) if allowed(&v, remote) => {
                     let mut out = remote.clone();
                     out.hidden = false;
+                    keep_own_counter(&mut out.vv, &l.vv, me);
                     out
                 }
                 _ => withdrawn_merge(l, v),
@@ -824,6 +839,10 @@ mod tests {
         merge_favorite(Some(a), b, &conflicts_of(a)).record
     }
 
+    // Case: local copy (hlc 10) merges a remote copy whose title device 2 set to "new" at hlc 20;
+    // then the reverse (local newer, remote old).
+    // Expected: title "new", no conflicts, changed = true; the reverse gives changed = false and
+    // the local record unchanged.
     #[test]
     fn remote_newer_edit_is_taken() {
         let a = new_fav(dev(1), Hlc::new(10, 0));
@@ -840,6 +859,10 @@ mod tests {
     }
 
     // TC15: concurrent edits of the same text keep both versions.
+    // Case: concurrent title edits "from mac" (dev 1, hlc 20) and "from phone" (dev 2, hlc 30).
+    // Expected: both merge orders give the same record, live title "from phone" and one Title
+    // conflict (a = "from phone", b = "from mac"); a third replica and a fresh one see the same
+    // conflict; a newer write of "from mac" clears the conflict and the title is "from mac".
     #[test]
     fn concurrent_title_edits_make_conflict_with_lww_live_value() {
         let base = new_fav(dev(1), Hlc::new(10, 0));
@@ -873,6 +896,8 @@ mod tests {
         assert_eq!(back.record.title.value, "from mac");
     }
 
+    // Case: concurrent notes edits "x" (hlc 20) and "y" (hlc 15), plus pinned = true on the "y" side.
+    // Expected: notes "x", pinned true, no conflicts.
     #[test]
     fn concurrent_lww_fields_have_no_conflict() {
         let base = new_fav(dev(1), Hlc::new(10, 0));
@@ -887,6 +912,8 @@ mod tests {
         assert!(m.conflicts.is_empty());
     }
 
+    // Case: one replica sets the title "t2", the other concurrently sets the body "b2".
+    // Expected: title "t2", body Some("b2"), no conflicts.
     #[test]
     fn different_fields_merge_without_conflict() {
         let base = new_fav(dev(1), Hlc::new(10, 0));
@@ -901,6 +928,8 @@ mod tests {
     }
 
     // PRD §6.6 / TC37: delete wins the live state; the concurrent edit is kept in the trash copy.
+    // Case: one replica deletes (hlc 20), another sets the title "edited" (hlc 30).
+    // Expected: both merge orders give the same record; it is in the trash with title "edited".
     #[test]
     fn delete_vs_concurrent_edit_is_not_resurrected() {
         let base = new_fav(dev(1), Hlc::new(10, 0));
@@ -915,6 +944,8 @@ mod tests {
         assert_eq!(a.title.value, "edited");
     }
 
+    // Case: one replica deletes and purges; another restores and sets the title "secret" later.
+    // Expected: both merge orders equal; purged = true, not live, title "".
     #[test]
     fn purge_dominates() {
         let base = new_fav(dev(1), Hlc::new(10, 0));
@@ -931,6 +962,8 @@ mod tests {
         assert_eq!(a.title.value, "");
     }
 
+    // Case: x adds tag "work", y (copied from x) removes it, then x adds it again; merge y with x.
+    // Expected: the merged tags contain "work".
     #[test]
     fn tags_add_wins_across_merge() {
         let base = new_fav(dev(1), Hlc::new(10, 0));
@@ -943,6 +976,9 @@ mod tests {
         assert!(m.tags.contains("work"));
     }
 
+    // Case: x carries unknown field future_a = 1, y carries future_b = "x" and a notes edit.
+    // Expected: both join orders equal, both unknown keys kept, and a CBOR round trip of the
+    // merged record gives back an equal record.
     #[test]
     fn unknown_fields_preserved_and_unioned() {
         let base = new_fav(dev(1), Hlc::new(10, 0));
@@ -963,6 +999,9 @@ mod tests {
         assert_eq!(back, lp_model::SyncRecord::Favorite(a));
     }
 
+    // Case: concurrent titles "x"/"y" make a conflict; the merged record's extra (where conflicts
+    // are stored) is cleared and merged with y again, passing the earlier conflicts as local.
+    // Expected: the same conflicts as the first merge.
     #[test]
     fn local_conflicts_fallback_when_extra_lost() {
         let base = new_fav(dev(1), Hlc::new(10, 0));
@@ -977,6 +1016,8 @@ mod tests {
         assert_eq!(again.conflicts, m.conflicts);
     }
 
+    // Case: collection "A" renamed concurrently to "A1" (dev 1, hlc 5) and "A2" (dev 2, hlc 6).
+    // Expected: both merge orders equal, name "A2".
     #[test]
     fn collection_merge_lww() {
         let d1 = dev(1);
@@ -1135,6 +1176,9 @@ mod tests {
 
         // TC15, TC28: random edits on 3 replicas, merged in random orders, converge to
         // identical records and identical conflict sets.
+        // Case: up to 60 random ops on 3 replicas with skewed clocks, then two full sync rounds in a
+        // shuffled order.
+        // Expected: all 3 records are equal and have identical conflict sets.
         #[test]
         fn replicas_converge(ops in proptest::collection::vec(op_strategy(3), 0..60),
                              order in Just(vec![0usize, 1, 2]).prop_shuffle()) {
@@ -1145,16 +1189,26 @@ mod tests {
             }
         }
 
+        // Case: up to 80 random ops on 4 replicas, then two full sync rounds in a shuffled order.
+        // Expected: all 4 records are equal, and conflicts_of gives an identical conflict list on
+        // every replica (compared on its own, field by field and side by side, not only through
+        // the records), each conflict naming this favorite.
         #[test]
         fn four_replicas_converge(ops in proptest::collection::vec(op_strategy(4), 0..80),
                                   order in Just(vec![0usize, 1, 2, 3]).prop_shuffle()) {
             let recs = run_model(4, &ops, &order);
+            let first = conflicts_of(&recs[0]);
+            prop_assert!(first.iter().all(|c| c.favorite_id == recs[0].id));
             for r in &recs[1..] {
                 prop_assert_eq!(r, &recs[0]);
+                prop_assert_eq!(conflicts_of(r), first.clone());
             }
         }
 
         // Algebraic laws on states reached by random histories.
+        // Case: 3 replicas from one base after up to 50 random ops.
+        // Expected: join(a, a) = normalized a; join is commutative and associative; join(ab, b) and
+        // join(ab, a) both equal ab.
         #[test]
         fn merge_is_a_join(ops in proptest::collection::vec(op_strategy(3), 0..50)) {
             let mut wall = 1_000u64;
@@ -1177,5 +1231,255 @@ mod tests {
             prop_assert_eq!(join(&ab, &b), ab.clone());
             prop_assert_eq!(join(&ab, &a), ab);
         }
+    }
+}
+
+/// Tests of the private helpers that the public merge functions cannot reach with honest
+/// inputs (named case matrix: `tests/merge_matrix.rs`).
+#[cfg(test)]
+mod private_tests {
+    use super::*;
+    use lp_model::{AssetHash, FavoriteKind};
+
+    fn dev(n: u8) -> DeviceId {
+        DeviceId([n; 16])
+    }
+    fn dot(d: u8, counter: u64) -> Dot {
+        Dot {
+            device: dev(d),
+            counter,
+        }
+    }
+    fn vv(entries: &[(u8, u64)]) -> VersionVector {
+        VersionVector(entries.iter().map(|(d, c)| (dev(*d), *c)).collect())
+    }
+    fn text(s: &str, d: Dot, ms: u64) -> ConflictSide {
+        ConflictSide {
+            value: ConflictValue::Text(Some(s.into())),
+            dot: d,
+            hlc: Hlc::new(ms, 0),
+        }
+    }
+    fn fav() -> FavoriteRecord {
+        FavoriteRecord::new(
+            RecordId([9; 16]),
+            FavoriteKind::Text,
+            dev(1),
+            Hlc::new(10, 0),
+            "title".into(),
+            Some("body".into()),
+            None,
+            None,
+        )
+    }
+    fn file() -> AssetRef {
+        AssetRef {
+            hash: AssetHash([1; 32]),
+            size: 1,
+            mime: "x".into(),
+            filename: "f".into(),
+            thumb: None,
+            info: None,
+            thumb_size: None,
+        }
+    }
+
+    #[test]
+    fn field_index_order_is_title_body_asset() {
+        // Case: the three conflict-able fields.
+        // Expected: indexes 0, 1, 2 for Title, Body, Asset.
+        assert_eq!(field_index(ConflictField::Title), 0);
+        assert_eq!(field_index(ConflictField::Body), 1);
+        assert_eq!(field_index(ConflictField::Asset), 2);
+    }
+
+    #[test]
+    fn apply_side_with_a_value_of_the_wrong_kind_writes_the_empty_value() {
+        let d = dot(2, 1);
+        let asset_side = ConflictSide {
+            value: ConflictValue::Asset(Some(file())),
+            dot: d,
+            hlc: Hlc::new(20, 0),
+        };
+        let text_side = text("x", d, 20);
+        // Case: a file value applied to the title.
+        // Expected: title "" with the side's dot.
+        let mut r = fav();
+        apply_side(&mut r, ConflictField::Title, &asset_side);
+        assert_eq!(r.title, Field::new(String::new(), d, Hlc::new(20, 0)));
+        // Case: a file value applied to the body.
+        // Expected: body None with the side's dot.
+        let mut r = fav();
+        apply_side(&mut r, ConflictField::Body, &asset_side);
+        assert_eq!(r.body, Field::new(None, d, Hlc::new(20, 0)));
+        // Case: a text value applied to the asset.
+        // Expected: asset None with the side's dot.
+        let mut r = fav();
+        apply_side(&mut r, ConflictField::Asset, &text_side);
+        assert_eq!(r.asset, Field::new(None, d, Hlc::new(20, 0)));
+        // Case: a title side without text (Text(None)).
+        // Expected: title "".
+        let none_side = ConflictSide {
+            value: ConflictValue::Text(None),
+            dot: d,
+            hlc: Hlc::new(20, 0),
+        };
+        let mut r = fav();
+        apply_side(&mut r, ConflictField::Title, &none_side);
+        assert_eq!(r.title.value, "");
+    }
+
+    #[test]
+    fn merge_mv_cases() {
+        let a = text("a", dot(1, 2), 20);
+        let b = text("b", dot(2, 1), 30);
+        // Case: both sides empty. Expected: empty.
+        assert_eq!(merge_mv(vec![], &vv(&[]), vec![], &vv(&[])), vec![]);
+        // Case: only the remote has a sibling the local side has not seen. Expected: it.
+        assert_eq!(
+            merge_mv(vec![], &vv(&[]), vec![b.clone()], &vv(&[(2, 1)])),
+            vec![b.clone()]
+        );
+        // Case: the local sibling was seen by the remote, which holds none (inconsistent).
+        // Expected: the fallback keeps the only candidate.
+        assert_eq!(
+            merge_mv(vec![a.clone()], &vv(&[(1, 2)]), vec![], &vv(&[(1, 2)])),
+            vec![a.clone()]
+        );
+        // Case: the same, mirrored. Expected: the remote one.
+        assert_eq!(
+            merge_mv(vec![], &vv(&[(2, 1)]), vec![b.clone()], &vv(&[(2, 1)])),
+            vec![b.clone()]
+        );
+        // Case: concurrent siblings. Expected: both, newest first.
+        assert_eq!(
+            merge_mv(
+                vec![a.clone()],
+                &vv(&[(1, 2)]),
+                vec![b.clone()],
+                &vv(&[(2, 1)])
+            ),
+            vec![b.clone(), a.clone()]
+        );
+        // Case: both sides hold the same two siblings. Expected: both, once each.
+        assert_eq!(
+            merge_mv(
+                vec![a.clone(), b.clone()],
+                &vv(&[(1, 2), (2, 1)]),
+                vec![b.clone(), a.clone()],
+                &vv(&[(1, 2), (2, 1)])
+            ),
+            vec![b.clone(), a.clone()]
+        );
+        // Case: both vectors cover both dots but each side holds only its own (inconsistent).
+        // Expected: the fallback picks the later write only.
+        assert_eq!(
+            merge_mv(
+                vec![a.clone()],
+                &vv(&[(1, 2), (2, 1)]),
+                vec![b.clone()],
+                &vv(&[(1, 2), (2, 1)])
+            ),
+            vec![b]
+        );
+    }
+
+    #[test]
+    fn stored_siblings_are_read_deduplicated_newest_first_and_only_for_the_live_winner() {
+        // Case: the stored title set (winner = the live title dot) lists: a loser at t=20, the
+        //       same loser again, a loser at t=30, and an entry with the live dot itself. A
+        //       body set names a winner that is not the live body dot.
+        // Expected: title losers = [t=30, t=20]; body losers = []; asset losers = [].
+        let mut r = fav();
+        let live = r.title.dot;
+        let l20 = text("x", dot(2, 1), 20);
+        let l30 = text("y", dot(3, 1), 30);
+        let stored = StoredSiblings {
+            sets: vec![
+                StoredSet {
+                    field: ConflictField::Title,
+                    winner: live,
+                    losers: vec![l20.clone(), l20.clone(), l30.clone(), text("title", live, 10)],
+                },
+                StoredSet {
+                    field: ConflictField::Body,
+                    winner: dot(7, 7),
+                    losers: vec![text("stale", dot(2, 1), 20)],
+                },
+            ],
+        };
+        r.extra.insert(
+            CONFLICTS_KEY.into(),
+            ciborium::Value::Bytes(to_cbor(&stored).unwrap()),
+        );
+        let got = read_siblings(&r, &[]);
+        assert_eq!(got[0], vec![l30, l20]);
+        assert!(got[1].is_empty() && got[2].is_empty());
+        assert_eq!(conflicts_of(&r).len(), 2);
+    }
+
+    #[test]
+    fn write_siblings_stores_only_fields_with_losers_and_removes_the_key_when_none() {
+        // Case: one loser for the body only.
+        // Expected: the key holds exactly one set (body, winner = the live body dot).
+        let mut r = fav();
+        let loser = text("old", dot(2, 1), 5);
+        let mut losers: [Vec<ConflictSide>; 3] = Default::default();
+        losers[1] = vec![loser.clone()];
+        write_siblings(&mut r, &losers);
+        let Some(ciborium::Value::Bytes(b)) = r.extra.get(CONFLICTS_KEY) else {
+            panic!("siblings key missing");
+        };
+        let stored: StoredSiblings = from_cbor(b).unwrap();
+        assert_eq!(
+            stored,
+            StoredSiblings {
+                sets: vec![StoredSet {
+                    field: ConflictField::Body,
+                    winner: r.body.dot,
+                    losers: vec![loser],
+                }]
+            }
+        );
+        // Case: no losers at all. Expected: the key is removed.
+        write_siblings(&mut r, &Default::default());
+        assert!(!r.extra.contains_key(CONFLICTS_KEY));
+    }
+
+    #[test]
+    fn merge_extra_skips_only_the_named_key() {
+        let int = |n: i64| ciborium::Value::Integer(n.into());
+        let l: Extra = [("skip".to_string(), int(1)), ("".to_string(), int(2))].into();
+        let r: Extra = [("skip".to_string(), int(3)), ("other".to_string(), int(4))].into();
+        let stamp = (Hlc::new(1, 0), dev(1));
+        // Case: skip = Some("skip").
+        // Expected: "skip" is left out; "" and "other" are kept.
+        let out = merge_extra(&l, &vv(&[]), stamp, &r, &vv(&[]), stamp, Some("skip"));
+        assert_eq!(out.keys().cloned().collect::<Vec<_>>(), vec!["", "other"]);
+        // Case: skip = None.
+        // Expected: all three keys; on equal vectors and stamps the larger
+        //       encoding (3) wins for "skip".
+        let out = merge_extra(&l, &vv(&[]), stamp, &r, &vv(&[]), stamp, None);
+        assert_eq!(out.len(), 3);
+        assert_eq!(out.get("skip"), Some(&int(3)));
+    }
+
+    #[test]
+    fn keep_own_counter_only_raises_this_devices_entry() {
+        // Case: the withdrawn copy knows {1:3, 3:2, 4:5}; the full record has {1:4, 3:1}.
+        // Expected: for device 3, {1:4, 3:2} (own counter raised, device 4's not copied).
+        let mut v = vv(&[(1, 4), (3, 1)]);
+        keep_own_counter(&mut v, &vv(&[(1, 3), (3, 2), (4, 5)]), &dev(3));
+        assert_eq!(v, vv(&[(1, 4), (3, 2)]));
+        // Case: the full record already has a higher own counter.
+        // Expected: unchanged.
+        let mut v = vv(&[(1, 4), (3, 7)]);
+        keep_own_counter(&mut v, &vv(&[(3, 2)]), &dev(3));
+        assert_eq!(v, vv(&[(1, 4), (3, 7)]));
+        // Case: the device never wrote the record.
+        // Expected: no entry is added.
+        let mut v = vv(&[(1, 4)]);
+        keep_own_counter(&mut v, &vv(&[(1, 3)]), &dev(3));
+        assert_eq!(v, vv(&[(1, 4)]));
     }
 }

@@ -16,6 +16,10 @@ use lp_sync::{
 };
 use std::time::Duration;
 
+// Case: A has 3 texts, B has 1 text and a "Work" collection; they sync, then sync again.
+// Expected: A ends Idle (B Idle or PeerBye); both hold the same 5 live records incl. the
+// collection; B emits 3 ItemArrived, A gets ItemArrived for "b0" from B; every A record is
+// delivered/Synced per B's ack cursor, A emits DeliveryChanged; second sync changes 0 records.
 #[tokio::test(start_paused = true)]
 async fn two_way_sync_and_delivery() {
     let a = Node::new(1);
@@ -64,6 +68,8 @@ async fn two_way_sync_and_delivery() {
 }
 
 // TC13: changes made offline are caught up on reconnect; TC14: no primary device.
+// Case: A edits a note offline, syncs with B; C only syncs with B, edits the title, syncs back via B to A.
+// Expected: C sees body "v2 offline"; A ends with title "from c"; A and C live records are equal.
 #[tokio::test(start_paused = true)]
 async fn offline_catch_up_through_a_relay() {
     let a = Node::new(1);
@@ -87,6 +93,9 @@ async fn offline_catch_up_through_a_relay() {
 }
 
 // TC15: concurrent edits show both versions on both devices; resolving clears them everywhere.
+// Case: A and B edit the same body concurrently, sync; B resolves the conflict keeping the loser, sync.
+// Expected: after first sync both have exactly 1 identical conflict and equal favorites; after
+// resolving, A has no conflicts (store and record) and both favorites are equal.
 #[tokio::test(start_paused = true)]
 async fn concurrent_edits_make_identical_conflicts() {
     let a = Node::new(1);
@@ -110,6 +119,8 @@ async fn concurrent_edits_make_identical_conflicts() {
 }
 
 // TC37: delete moves to Recently Deleted everywhere; restore on the other device restores everywhere.
+// Case: A deletes a synced favorite and syncs; B restores it and syncs back.
+// Expected: B sees it in trash; after restore A sees it live again.
 #[tokio::test(start_paused = true)]
 async fn delete_and_restore_sync() {
     let a = Node::new(1);
@@ -125,6 +136,9 @@ async fn delete_and_restore_sync() {
 }
 
 // SYNC-05: a persistent session delivers a new favorite shortly after the local change.
+// Case: persistent session A<->B; A creates a favorite after 2 s; wait 60 s quiet; cancel A.
+// Expected: B gets it within 5 s but not before 300 ms (batch delay); both sessions still
+// running after 60 s; A ends Cancelled, B ends PeerBye.
 #[tokio::test(start_paused = true)]
 async fn persistent_session_sends_local_changes_after_batch_delay() {
     let a = Node::new(1);
@@ -160,6 +174,9 @@ async fn persistent_session_sends_local_changes_after_batch_delay() {
 }
 
 // TC41: incompatible versions stop with a clear error and event on both sides.
+// Case: A supports protocol 2..3, B supports only 1.
+// Expected: A gets Err(VersionMismatch{peer_max: 1}), B gets Err(VersionMismatch{peer_max: 3});
+// each emits a VersionMismatch event naming the other device and its max.
 #[tokio::test(start_paused = true)]
 async fn version_mismatch() {
     let a = Node::new(1);
@@ -193,6 +210,8 @@ async fn version_mismatch() {
     }));
 }
 
+// Case: A supports protocol 1..3, B supports 1..2.
+// Expected: both sessions succeed with negotiated version 2.
 #[tokio::test(start_paused = true)]
 async fn overlapping_versions_pick_highest_common() {
     let a = Node::new(1);
@@ -227,6 +246,10 @@ impl<T: FrameSender> FrameSender for Noisy<T> {
 }
 
 // TC41: unknown message types are ignored; unknown record fields survive a round trip.
+// Case: A's sender injects an unknown message type before every frame; A's favorite carries an
+// unknown "future_field"; B edits the title and syncs back.
+// Expected: both sessions succeed; B keeps future_field = "keep me"; back on A the title is
+// "edited on b" and future_field is still "keep me".
 #[tokio::test(start_paused = true)]
 async fn unknown_messages_and_fields_survive() {
     let a = Node::new(1);
@@ -287,6 +310,9 @@ fn add(n: u8, d: DeviceId) -> MemberEntry {
 }
 
 // TC18, TC26: a removal propagates; the removed device learns it and stops.
+// Case: B removes C from a 3-member group and syncs with A (which then has a new favorite); C connects to A.
+// Expected: A's membership log has 4 entries and emits MembersChanged; C's session ends
+// RemovedFromGroup with a RemovedFromGroup event; A's side errors NotMember; C never gets the new favorite.
 #[tokio::test(start_paused = true)]
 async fn removed_device_is_told_and_rejected() {
     let a = Node::new(1);
@@ -319,6 +345,8 @@ async fn removed_device_is_told_and_rejected() {
     assert!(c.store.favorite(&secret).is_none(), "no data after removal");
 }
 
+// Case: A holds group config epoch 2 ("new"), B holds epoch 1 ("old"); they sync.
+// Expected: B's config equals A's; B emits MembersChanged, A does not.
 #[tokio::test(start_paused = true)]
 async fn group_config_newest_epoch_wins() {
     let mut a = Node::new(1);
@@ -336,6 +364,9 @@ async fn group_config_newest_epoch_wins() {
 }
 
 // TC25: a session cut at any point resumes from the stored cursor.
+// Case: A has 60 favorites; first sync uses batch 5 and a link cut after 20 frames; then a clean sync.
+// Expected: link is cut, both end ChannelClosed; B has between 1 and 59 records and A's acked seq > 0;
+// the second sync sends at most (60 - received + 5) records and both libraries end equal.
 #[tokio::test(start_paused = true)]
 async fn cut_session_resumes_from_cursor() {
     let a = Node::new(1);
@@ -372,6 +403,11 @@ async fn cut_session_resumes_from_cursor() {
 
 // TC16, TC43: a device away for 90+ days does a full reconciliation and does not bring back
 // a favorite whose tombstone the others already collected.
+// Case: C is away past STALE_MEMBER_MS; A deletes+purges a favorite and collects tombstones; C (created
+// a new favorite offline) then syncs with A, and again.
+// Expected: A collects 1 tombstone and forgets the favorite while C still has it live; the sync is a
+// full reconcile on both sides with 1 purged on C; the favorite is not live on A or C; "stays" is live;
+// C's offline favorite reaches A; needs_full_reconcile cleared both ways; next sync is not full; libraries equal.
 #[tokio::test(start_paused = true)]
 async fn stale_member_full_reconciliation_does_not_resurrect() {
     let a = Node::new(1);
@@ -426,6 +462,8 @@ async fn stale_member_full_reconciliation_does_not_resurrect() {
 }
 
 // A lost cursor (needs_full_reconcile) makes both sides exchange indexes and fill gaps.
+// Case: after a first sync A adds 5 favorites, then sets B's cursor to its current seq with needs_full_reconcile.
+// Expected: the sync is a full reconcile; B receives all 5 late favorites; libraries equal.
 #[tokio::test(start_paused = true)]
 async fn lost_cursor_full_reconciliation_fills_gaps() {
     let a = Node::new(1);
@@ -458,6 +496,8 @@ async fn lost_cursor_full_reconciliation_fills_gaps() {
 }
 
 // Runs on a multi-threaded runtime with spawn_blocking and lp-model's in-memory pair.
+// Case: multi-threaded runtime, lp-model memory pair; A and B each create 20 favorites and sync.
+// Expected: both sessions return Ok; A has 40 live records equal to B's.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn works_with_blocking_pool_and_model_pair() {
     let a = Node::new(1);
@@ -522,6 +562,8 @@ async fn raw_handshake(
     }
 }
 
+// Case: a raw peer sends a favorite whose version vector does not cover its dots.
+// Expected: A's session ends Err(Protocol(_)) and the favorite is not stored.
 #[tokio::test(start_paused = true)]
 async fn invalid_record_is_a_protocol_error() {
     let a = Node::new(1);
@@ -556,6 +598,8 @@ async fn invalid_record_is_a_protocol_error() {
     assert!(a.store.favorite(&id).is_none());
 }
 
+// Case: a raw peer sends one favorite with last_seq 7, then Bye.
+// Expected: A replies Ack{seq: 7}; A's session ends PeerBye and the favorite is stored.
 #[tokio::test(start_paused = true)]
 async fn raw_peer_records_are_acked_then_bye_ends() {
     let a = Node::new(1);
@@ -596,6 +640,8 @@ async fn raw_peer_records_are_acked_then_bye_ends() {
     assert!(a.store.favorite(&id).is_some());
 }
 
+// Case: persistent session against a peer that never sends anything.
+// Expected: run_session returns Err(Timeout).
 #[tokio::test(start_paused = true)]
 async fn silent_peer_times_out() {
     let a = Node::new(1);
@@ -615,6 +661,8 @@ async fn silent_peer_times_out() {
 }
 
 // TC42: two libraries that hold the same items merge without loss and list duplicates.
+// Case: A and B hold the same file (different names/titles) and near-identical texts, A one extra text; first sync.
+// Expected: 5 live records on both (nothing merged), libraries equal; find_duplicates gives the same 2 groups on both.
 #[tokio::test(start_paused = true)]
 async fn first_merge_keeps_everything_and_lists_duplicates() {
     let a = Node::new(1);
@@ -638,6 +686,9 @@ async fn first_merge_keeps_everything_and_lists_duplicates() {
 
 // TC16, TC43 (integration): a stale member that *edited* a favorite whose tombstone the others
 // already collected does not bring it back: the collector keeps a purged tombstone instead.
+// Case: C goes stale; A deletes+purges and collects the tombstone; C edits that favorite's title, syncs twice.
+// Expected: A collects 1 tombstone and was_collected is true; afterwards the favorite is not live on A
+// nor on C; libraries equal.
 #[tokio::test(start_paused = true)]
 async fn stale_member_edit_of_collected_favorite_is_not_resurrected() {
     let a = Node::new(1);
@@ -672,6 +723,8 @@ async fn stale_member_edit_of_collected_favorite_is_not_resurrected() {
 }
 
 // A local membership change is pushed into a running session; a removed peer is told at once.
+// Case: running persistent session; A adds a Remove(B) entry and notifies membership_changed.
+// Expected: A's session ends Err(NotMember); B's ends RemovedFromGroup and emits RemovedFromGroup.
 #[tokio::test(start_paused = true)]
 async fn membership_push_tells_removed_peer() {
     let a = Node::new(1);
@@ -698,6 +751,8 @@ async fn membership_push_tells_removed_peer() {
 }
 
 // Wind-down: a persistent session finishes what is in flight and ends once both are idle.
+// Case: persistent session; A creates a favorite then signals wind_down.
+// Expected: A ends Idle, B ends PeerBye, and B has the pending favorite.
 #[tokio::test(start_paused = true)]
 async fn wind_down_ends_persistent_session_when_idle() {
     let a = Node::new(1);

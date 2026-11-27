@@ -172,14 +172,7 @@ struct InvitePromptSheet: View {
     }
 
     /// One group at a time: say what accepting leaves behind.
-    private var leaveWarning: String? {
-        let g = env.devices.group
-        guard g.hasGroup, !g.removedFromGroup else { return nil }
-        let others = g.members.filter { !$0.isThisDevice }
-        guard !others.isEmpty else { return nil }
-        let names = ListFormatter.localizedString(byJoining: others.prefix(3).map(\.name))
-        return String(localized: "This Mac leaves its current group first and stops syncing with \(names). To link your own devices again, use Add my device.")
-    }
+    private var leaveWarning: String? { DevicesModel.leaveWarning(env.devices.group) }
 
     private func answer(_ accept: Bool) {
         working = true

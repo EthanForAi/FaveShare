@@ -33,6 +33,8 @@ final class LibraryModel {
     @ObservationIgnored let status: SyncStatusModel
 
     static let pageSize = 200
+    /// Where "Copy" puts favorites and "Save clipboard" reads from (unit tests use a private pasteboard).
+    @ObservationIgnored var pasteboard: NSPasteboard = .general
 
     // MARK: Navigation and list state
 
@@ -269,7 +271,7 @@ final class LibraryModel {
             guard let d = try? await core.favorite(id: id) else { continue }
             if let c = PasteboardWriter.content(for: d) { contents.append(c); title = d.summary.title }
         }
-        guard PasteboardWriter.write(contents) else {
+        guard PasteboardWriter.write(contents, to: pasteboard) else {
             toasts.show(String(localized: "This file isn't on this Mac yet."), style: .warning)
             return false
         }
@@ -468,7 +470,7 @@ final class LibraryModel {
     /// Saves whatever is on the clipboard now as a favorite (a user action, so no privacy prompt).
     func saveClipboard() async {
         guard requirePaid() else { return }
-        guard let captured = ClipboardReader.read(.general) else {
+        guard let captured = ClipboardReader.read(pasteboard) else {
             toasts.show(String(localized: "The clipboard is empty."), style: .warning); return
         }
         switch captured {

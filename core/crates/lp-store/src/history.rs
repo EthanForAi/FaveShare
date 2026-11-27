@@ -273,22 +273,57 @@ impl HistoryStore {
         }
         let key = sha256(&key_material).0.to_vec();
         let conn = lock(&self.conn);
-        let latest: Option<(Vec<u8>, Vec<u8>)> = conn
+        let latest: Option<(Vec<u8>, Vec<u8>, Option<String>)> = conn
             .query_row(
-                "SELECT id, content_key FROM clip ORDER BY copied_at DESC, rowid DESC LIMIT 1",
+                "SELECT id, content_key, cache_name FROM clip ORDER BY copied_at DESC, rowid DESC LIMIT 1",
                 [],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()
             .db()?;
-        if let Some((id, k)) = latest {
+        if let Some((id, k, cache_name)) = latest {
             if k == key {
                 conn.execute(
                     "UPDATE clip SET copied_at = MAX(copied_at, ?2), source_app = COALESCE(?3, source_app) WHERE id = ?1",
                     params![id, now as i64, clip.source_app],
                 )
                 .db()?;
+                // The content was just copied again, so it is available again: an earlier
+                // "source missing" mark or an expired cached copy must not outlive this copy
+                // (the apps refuse to star or copy a clip that is marked missing).
+                let mut recached = false;
+                match &clip.content {
+                    ClipContent::File { .. } => {
+                        conn.execute("UPDATE clip SET source_missing = 0 WHERE id = ?1", [&id])
+                            .db()?;
+                    }
+                    ClipContent::Image { bytes, mime }
+                        if (bytes.len() as u64) <= policy.cache_cap_bytes
+                            && !cache_name.is_some_and(|n| self.cache_dir.join(n).is_file()) =>
+                    {
+                        let name = format!("{}.{}", rid(id.clone()).to_hex(), ext_for_mime(mime));
+                        let path = self.cache_dir.join(&name);
+                        match fs::File::create(&path).and_then(|mut f| f.write_all(bytes)) {
+                            Ok(()) => {
+                                conn.execute(
+                                    "UPDATE clip SET cache_name = ?2, cache_bytes = ?3, cached_at = ?4, source_missing = 0 WHERE id = ?1",
+                                    params![id, name, bytes.len() as i64, now as i64],
+                                )
+                                .db()?;
+                                recached = true;
+                            }
+                            Err(_) => {
+                                let _ = fs::remove_file(&path);
+                            }
+                        }
+                    }
+                    _ => {}
+                }
                 drop(conn);
+                if recached {
+                    // The new cached copy counts against the cache cap like any other.
+                    self.cleanup(policy, now)?;
+                }
                 self.changed();
                 return Ok(None);
             }
@@ -608,17 +643,24 @@ impl HistoryStore {
     /// History, pinned first then newest. `search` filters by text / file name (substring).
     pub fn list(&self, search: &str, offset: usize, limit: usize) -> Result<Vec<HistoryClip>> {
         let conn = lock(&self.conn);
-        let pattern = format!("%{}%", like_escape(search.trim()));
+        // NUL characters would cut the LIKE pattern short; ignore them (as favorites search does).
+        let pattern = format!("%{}%", like_escape(search.replace('\0', "").trim()));
         let sql = format!(
             "SELECT {CLIP_COLS} FROM clip
              WHERE (?1 = '%%' OR text LIKE ?1 ESCAPE '\\' OR file_name LIKE ?1 ESCAPE '\\')
-             ORDER BY pinned DESC, copied_at DESC LIMIT ?2 OFFSET ?3"
+             ORDER BY pinned DESC, copied_at DESC, rowid DESC LIMIT ?2 OFFSET ?3"
         );
         let mut st = conn.prepare_cached(&sql).db()?;
         let rows = st
-            .query_map(params![pattern, limit as i64, offset as i64], |r| {
-                self.clip_from_row(r)
-            })
+            .query_map(
+                // Clamped so a huge value never wraps to a negative (= unlimited / no) one.
+                params![
+                    pattern,
+                    limit.min(i64::MAX as usize) as i64,
+                    offset.min(i64::MAX as usize) as i64
+                ],
+                |r| self.clip_from_row(r),
+            )
             .db()?;
         rows.collect::<rusqlite::Result<Vec<_>>>().db()
     }
@@ -868,7 +910,7 @@ impl Store {
             .get_setting("history.cache_max_age_days")?
             .and_then(|v| v.as_u64())
         {
-            p.cache_max_age_ms = d * DAY_MS;
+            p.cache_max_age_ms = d.saturating_mul(DAY_MS);
         }
         Ok(p)
     }
@@ -969,6 +1011,10 @@ impl Store {
             }
         };
         self.history.mark_favorited(clip_id, &result.favorite_id)?;
+        if clip.source_missing {
+            // The source was read just now, so an earlier "source missing" mark is stale.
+            self.history.mark_source_missing(clip_id, false)?;
+        }
         Ok(result)
     }
 }
@@ -976,4 +1022,47 @@ impl Store {
 /// A preview small enough to keep and send.
 fn thumb_ok(t: Option<&[u8]>) -> Option<&[u8]> {
     t.filter(|t| !t.is_empty() && t.len() <= lp_model::clips::CLIP_THUMB_MAX_BYTES)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rid_reads_16_bytes_and_falls_back_to_zero() {
+        // Case: a 16-byte id blob; blobs of the wrong length.
+        // Expected: the id; the all-zero id for a malformed blob (never a panic).
+        assert_eq!(rid(vec![4; 16]), RecordId([4; 16]));
+        assert_eq!(rid(vec![4; 15]), RecordId([0; 16]));
+        assert_eq!(rid(Vec::new()), RecordId([0; 16]));
+    }
+
+    #[test]
+    fn default_policy_values() {
+        // Case: HistoryPolicy::default().
+        // Expected: 30 days, 10,000 entries, 500 MiB cache, cached copies kept 7 days.
+        assert_eq!(
+            HistoryPolicy::default(),
+            HistoryPolicy {
+                retention_days: 30,
+                max_entries: 10_000,
+                cache_cap_bytes: 500 * 1024 * 1024,
+                cache_max_age_ms: 7 * 24 * 60 * 60 * 1000,
+            }
+        );
+    }
+
+    #[test]
+    fn new_clip_text_shorthand() {
+        // Case: NewClip::text("hi").
+        // Expected: a Text clip with no source app and no explicit time.
+        assert_eq!(
+            NewClip::text("hi"),
+            NewClip {
+                content: ClipContent::Text("hi".into()),
+                source_app: None,
+                copied_at_ms: None,
+            }
+        );
+    }
 }

@@ -244,7 +244,7 @@ struct HistoryRow: View {
         }
     }
 
-    private var meta: String {
+    var meta: String {
         if clip.sourceMissing { return String(localized: "Original file is missing") }
         var parts: [String] = [Fmt.relative(clip.copiedAt)]
         if let from = clip.fromDevice { parts.append(String(localized: "From \(from)")) }

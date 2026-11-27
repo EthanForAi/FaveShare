@@ -221,7 +221,8 @@ final class AppModel {
 
     // MARK: Events
 
-    private func handle(_ e: CoreEvent) {
+    /// Internal (not private) so unit tests can feed events the mock core never sends.
+    func handle(_ e: CoreEvent) {
         switch e {
         case .libraryChanged:
             libraryVersion += 1
@@ -280,8 +281,12 @@ final class AppModel {
         case let .versionMismatch(name):
             show(String(localized: "Update FaveShare on \(name) to keep syncing."), icon: "arrow.triangle.2.circlepath", tint: LP.tang)
         case .removedFromGroup:
-            onboarding = .removed
-            Task { await reloadGroup() }
+            Task {
+                await reloadGroup()
+                // A device that leaves on its own hears this too while its last session ends
+                // (the core removes itself first); show "removed" only if the core still says so.
+                if groupState?.removedFromGroup == true { onboarding = .removed }
+            }
         case .nearbyChanged:
             Task { await reloadNearby() }
         case let .inviteReceived(inv):
@@ -319,9 +324,10 @@ final class AppModel {
         }
     }
 
-    func cancelOutgoing() async {
-        if let o = outgoing, o.outcome == nil { await core.cancelInvite(id: o.invite.id) }
-        outgoing = nil
+    /// `invitation`: the one the sheet showed (closing the sheet may already have cleared `outgoing`).
+    func cancelOutgoing(_ invitation: Outgoing? = nil) async {
+        if let o = invitation ?? outgoing, o.outcome == nil { await core.cancelInvite(id: o.invite.id) }
+        if invitation == nil || outgoing?.id == invitation?.id { outgoing = nil }
     }
 
     /// Answer the invitation on screen. Returns true when it was handled.
@@ -377,6 +383,8 @@ final class AppModel {
         if wasInGroup, let g = groupState, !g.hasGroup, !g.removedFromGroup, onboarding == nil {
             onboarding = .welcome
         }
+        // The removed screen while the core says neither removed nor in a group (it left on its own).
+        if let g = groupState, !g.hasGroup, !g.removedFromGroup, onboarding == .removed { onboarding = .welcome }
         await nameThisDeviceIfGeneric()
     }
 
@@ -390,6 +398,14 @@ final class AppModel {
             || (me.name == bareModel && !(person?.trimmingCharacters(in: .whitespaces).isEmpty ?? true))
         guard replaceable, let name = DeviceModel.defaultName(person: person), name != me.name else { return }
         try? await core.renameThisDevice(name)
+    }
+
+    /// Devices › a member's menu › Remove from group.
+    func removeDevice(_ d: DeviceInfo) async {
+        do {
+            try await core.removeMember(deviceId: d.id)
+            show(String(localized: "\(d.name) removed from your sync group"), icon: "person.crop.circle.badge.minus", tint: LP.coral)
+        } catch { showError(error) }
     }
 
     /// Share a collection with the team, or make it "Only me" (withdraws it from teammates).
@@ -528,6 +544,8 @@ final class AppModel {
 
     /// Asks the core for a favorite's file (iPhone on-demand). Progress and the result arrive as events.
     func download(_ id: String) async {
+        // Without the subscription sync is off (not Wi-Fi): offer the subscription instead of "wait for Wi-Fi".
+        guard requirePaid() else { return }
         guard coordinator.networkAllowed else {
             show(String(localized: "Downloads wait for Wi-Fi."), icon: "wifi.exclamationmark", tint: LP.tang)
             return

@@ -7,7 +7,10 @@ import Foundation
 /// network is not allowed on either side, in which case they queue and flush on reconnect.
 public final class MockCore: LocalPocketCore, @unchecked Sendable {
     public let deviceId: String
-    public private(set) var deviceName: String
+    /// This device's name; `renameThisDevice` changes it (read-only from outside, as before).
+    public var deviceName: String { nameLock.withLock { _deviceName } }
+    private var _deviceName: String
+    private let nameLock = NSLock()
     public let deviceKind: DeviceKind
     public var syncDelay: Duration = .milliseconds(900)
 
@@ -16,6 +19,10 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     private var colls: [String: CollectionInfo] = [:]
     private var clips: [HistoryClip] = []
     private var trashed: [String: Date] = [:]
+    /// Purged favorites and deleted collections: the core keeps their tombstones, so calls that
+    /// name them again are no-ops there, not `notFound`.
+    private var purgedIds: Set<String> = []
+    private var deletedCollections: Set<String> = []
     private var _settings = Settings()
     private var networkAllowed = true
     private var foreground = true
@@ -26,6 +33,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     private var conflicts: [String: ConflictInfo] = [:]
     private weak var peer: MockCore?
     private var pending: [(MockCore) -> Void] = []
+    private var lastDelivery: Task<Void, Never>?
     private var continuations: [UUID: AsyncStream<CoreEvent>.Continuation] = [:]
     private let filesDir: URL
 
@@ -45,7 +53,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     public init(deviceName: String, kind: DeviceKind, seed: Bool = true, hasGroup: Bool = true) {
         self.hasGroup = hasGroup
         self.deviceId = UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "")
-        self.deviceName = deviceName
+        self._deviceName = deviceName
         self.deviceKind = kind
         self.filesDir = FileManager.default.temporaryDirectory.appendingPathComponent("MockCore-\(deviceName)-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: filesDir, withIntermediateDirectories: true)
@@ -75,7 +83,8 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
 
     // MARK: Sync simulation
 
-    private var linked: Bool { hasGroup && !removed && peer != nil }
+    /// In a group with a peer that is still a member (a removed peer gets nothing more).
+    private var linked: Bool { hasGroup && !removed && peer.map { $0.hasGroup && !$0.removed } == true }
     private var canSend: Bool { linked && networkAllowed && !_settings.syncPaused && (peer?.networkAllowed ?? false) }
 
     /// Run `change` on the peer later (or queue it when offline).
@@ -94,18 +103,24 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         let work: [(MockCore) -> Void] = lock.withLock { let w = pending; pending = []; return w }
         guard !work.isEmpty else { return }
         emit(.syncStatusChanged)
-        Task { [weak self] in
-            guard let self else { return }
-            try? await Task.sleep(for: self.syncDelay)
-            for w in work { w(peer) }
-            self.lock.withLock {
-                for k in self.favs.keys where self.favs[k]?.s.delivery == .sending || self.favs[k]?.s.delivery == .waiting {
-                    self.favs[k]?.s.delivery = self.conflicts[k] == nil ? .synced : .conflict
+        lock.withLock {
+            // Each batch waits for the one before it, so changes reach the peer in the order they
+            // were made (a rename must not overtake the creation it belongs to).
+            let previous = lastDelivery
+            lastDelivery = Task { [weak self] in
+                guard let self else { return }
+                try? await Task.sleep(for: self.syncDelay)
+                await previous?.value
+                for w in work { w(peer) }
+                self.lock.withLock {
+                    for k in self.favs.keys where self.favs[k]?.s.delivery == .sending || self.favs[k]?.s.delivery == .waiting {
+                        self.favs[k]?.s.delivery = self.conflicts[k] == nil ? .synced : .conflict
+                    }
                 }
+                peer.emit(.libraryChanged)
+                self.emit(.libraryChanged)
+                self.emit(.syncStatusChanged)
             }
-            peer.emit(.libraryChanged)
-            self.emit(.libraryChanged)
-            self.emit(.syncStatusChanged)
         }
     }
 
@@ -122,18 +137,22 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     // MARK: Favorites
 
     public func favorites(_ q: FavoriteQuery) async throws -> [FavoriteSummary] {
-        let needle = q.text.trimmingCharacters(in: .whitespaces).lowercased()
+        // Like the core: every whitespace-separated term has to match somewhere in the favorite.
+        let terms = q.text.lowercased().split(whereSeparator: \.isWhitespace)
+        // Like the core: a blank collection id is no collection filter.
+        let collectionId = q.collectionId.flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
         let all: [FavoriteSummary] = lock.withLock {
             favs.values.filter { f in
-                trashed[f.s.id] == nil
-                    && (q.collectionId == nil ? (!q.unsortedOnly || f.s.collectionId == nil) : f.s.collectionId == q.collectionId)
-                    && q.kind.matches(f.s.kind)
-                    && (needle.isEmpty || [f.s.title, f.body ?? "", f.notes, f.tags.joined(separator: " "), f.filename ?? ""]
-                        .joined(separator: " ").lowercased().contains(needle))
+                guard trashed[f.s.id] == nil,
+                      collectionId == nil ? (!q.unsortedOnly || f.s.collectionId == nil) : f.s.collectionId == collectionId,
+                      q.kind.matches(f.s.kind) else { return false }
+                if terms.isEmpty { return true }
+                let hay = [f.s.title, f.body ?? "", f.notes, f.tags.joined(separator: " "), f.filename ?? ""].joined(separator: " ").lowercased()
+                return terms.allSatisfy { hay.contains($0) }
             }.map(\.s)
         }
         let sorted = all.sorted { ($0.pinned ? 1 : 0, $0.updatedAt) > ($1.pinned ? 1 : 0, $1.updatedAt) }
-        return Array(sorted.dropFirst(q.offset).prefix(q.limit))
+        return Array(sorted.dropFirst(max(0, q.offset)).prefix(max(0, q.limit)))
     }
 
     public func favorite(id: String) async throws -> FavoriteDetail {
@@ -155,9 +174,12 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
                                              isThisDevice: false, status: CoreText.delivery(code), ok: f.s.delivery == .synced, code: code))
         }
         let url = f.s.localState == .local && !f.s.kind.isTextual ? fileFor(f) : nil
-        return FavoriteDetail(summary: f.s, body: f.body, notes: f.notes, tags: f.tags, filename: f.filename, mime: f.mime, info: f.info,
-                              fileURL: url, keepOffline: f.keepOffline, createdAt: f.created, originDeviceName: f.origin,
-                              deliveries: deliveries, conflict: lock.withLock { conflicts[id] })
+        var detail = FavoriteDetail(summary: f.s, body: f.body, notes: f.notes, tags: f.tags, filename: f.filename, mime: f.mime, info: f.info,
+                                    fileURL: url, keepOffline: f.keepOffline, createdAt: f.created, originDeviceName: f.origin,
+                                    deliveries: deliveries, conflict: lock.withLock { conflicts[id] })
+        // A favorite is shared with the team exactly while it is in a Team collection.
+        detail.team = lock.withLock { f.s.collectionId.flatMap { colls[$0]?.team } ?? false }
+        return detail
     }
 
     private func fileFor(_ f: Fav) -> URL {
@@ -182,8 +204,45 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     public func createText(title: String?, body: String, kind: FavoriteKind, collectionId: String?) async throws -> String {
         let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw CoreError.invalid(kind == .link ? CoreText.l("Add a link first.") : CoreText.l("Write something first.")) }
-        let t = (title?.isEmpty == false ? title! : Self.defaultTitle(trimmed))
+        let collectionId = try existingCollection(collectionId)
+        let given = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let t = given.isEmpty ? Self.defaultTitle(trimmed) : given
         return add(Fav(s: summary(kind: kind, title: t, subtitle: oneLine(trimmed), coll: collectionId), body: trimmed, origin: deviceName))
+    }
+
+    /// Like the core: an empty id means Unsorted, an id that is not a collection is `notFound`.
+    private func existingCollection(_ id: String?) throws -> String? {
+        guard let id, !id.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        guard lock.withLock({ colls[id] != nil }) else { throw CoreError.notFound }
+        return id
+    }
+
+    /// Like the core: one unknown id fails the whole call. A purged id is known (its tombstone
+    /// remains) unless `purgedIsNotFound`.
+    private func requireFavorites(_ ids: [String], purgedIsNotFound: Bool = false) throws {
+        guard lock.withLock({ ids.allSatisfy { favs[$0] != nil || (!purgedIsNotFound && purgedIds.contains($0)) } }) else { throw CoreError.notFound }
+    }
+
+    /// Same cleaning as the core: trimmed, leading "#" removed, empty and duplicate tags dropped, order kept.
+    static func cleanTags(_ tags: [String]) -> [String] {
+        var out: [String] = []
+        for t in tags {
+            let c = String(t.trimmingCharacters(in: .whitespacesAndNewlines).drop(while: { $0 == "#" }))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !c.isEmpty && !out.contains(c) { out.append(c) }
+        }
+        return out
+    }
+
+    /// `id` and every collection below it. Call with the lock held.
+    private func subtree(of id: String) -> [String] {
+        var all = [id], i = 0
+        while i < all.count {
+            let parent = all[i]
+            all += colls.values.filter { $0.parentId == parent && !all.contains($0.id) }.map(\.id)
+            i += 1
+        }
+        return all
     }
 
     /// Same rule as the core: first non-empty line, at most 40 characters, cut at a word boundary + "…".
@@ -206,8 +265,11 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
         let name = url.lastPathComponent
         let kind = Self.kind(forExtension: url.pathExtension)
-        let dup = lock.withLock { favs.values.first { $0.filename == name && $0.s.byteSize == size } }
-        var s = summary(kind: kind, title: title ?? name, subtitle: "\(CoreText.kindWord(kind)) · \(Self.bytes(size))", coll: collectionId)
+        let collectionId = try existingCollection(collectionId)
+        // The hint points at a copy that is still in the library, not one in Recently Deleted.
+        let dup = lock.withLock { favs.values.first { $0.filename == name && $0.s.byteSize == size && trashed[$0.s.id] == nil } }
+        let given = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        var s = summary(kind: kind, title: given.isEmpty ? name : given, subtitle: "\(CoreText.kindWord(kind)) · \(Self.bytes(size))", coll: collectionId)
         s.byteSize = size
         s.localState = .local
         let id = add(Fav(s: s, filename: name, mime: nil, origin: deviceName))
@@ -229,33 +291,64 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     }
 
     public func update(id: String, title: String?, body: String?, notes: String?) async throws {
+        try requireFavorites([id], purgedIsNotFound: true)
+        if let body, body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            let kind = lock.withLock { favs[id]?.s.kind }
+            throw CoreError.invalid(kind == .link ? CoreText.l("Add a link first.") : CoreText.l("Write something first."))
+        }
         mutate([id]) { f in
             if let title { f.s.title = title }
             if let body { f.body = body; f.s.subtitle = MockCore.oneLineStatic(body) }
             if let notes { f.notes = notes }
         }
     }
-    public func setTags(id: String, tags: [String]) async throws { mutate([id]) { $0.tags = tags } }
-    public func move(ids: [String], toCollection c: String?) async throws { mutate(ids) { $0.s.collectionId = c } }
-    public func setPinned(id: String, pinned: Bool) async throws { mutate([id]) { $0.s.pinned = pinned } }
+    public func setTags(id: String, tags: [String]) async throws {
+        try requireFavorites([id])
+        let tags = Self.cleanTags(tags)
+        mutate([id]) { $0.tags = tags }
+    }
+    public func move(ids: [String], toCollection c: String?) async throws {
+        try requireFavorites(ids)
+        let c = try existingCollection(c)
+        mutate(ids) { $0.s.collectionId = c }
+    }
+    public func setPinned(id: String, pinned: Bool) async throws {
+        try requireFavorites([id])
+        mutate([id]) { $0.s.pinned = pinned }
+    }
 
     public func delete(ids: [String]) async throws {
+        try requireFavorites(ids)
         let now = Date()
+        // Items already in Recently Deleted keep their deletion time.
+        let ids = lock.withLock { ids.filter { favs[$0] != nil && trashed[$0] == nil } }
         lock.withLock { ids.forEach { trashed[$0] = now } }
         emit(.libraryChanged)
         replicate(ids) { p in p.lock.withLock { ids.forEach { p.trashed[$0] = now } } }
     }
 
     public func restore(ids: [String]) async throws {
-        lock.withLock { ids.forEach { trashed.removeValue(forKey: $0) } }
+        try requireFavorites(ids)
+        // An item whose collection was deleted meanwhile comes back in Unsorted.
+        let apply: (MockCore) -> Void = { m in
+            m.lock.withLock {
+                for id in ids where m.trashed.removeValue(forKey: id) != nil {
+                    if let c = m.favs[id]?.s.collectionId, m.colls[c] == nil { m.favs[id]?.s.collectionId = nil }
+                }
+            }
+        }
+        apply(self)
         emit(.libraryChanged)
-        replicate(ids) { p in p.lock.withLock { ids.forEach { p.trashed.removeValue(forKey: $0) } } }
+        replicate(ids, apply)
     }
 
     public func purge(ids: [String]) async throws {
-        lock.withLock { ids.forEach { trashed.removeValue(forKey: $0); favs.removeValue(forKey: $0) } }
+        try requireFavorites(ids)
+        // Only what is in Recently Deleted can be purged; live items are left alone.
+        let ids = lock.withLock { ids.filter { trashed[$0] != nil } }
+        lock.withLock { ids.forEach { trashed.removeValue(forKey: $0); favs.removeValue(forKey: $0); purgedIds.insert($0) } }
         emit(.libraryChanged)
-        replicate([]) { p in p.lock.withLock { ids.forEach { p.trashed.removeValue(forKey: $0); p.favs.removeValue(forKey: $0) } } }
+        replicate([]) { p in p.lock.withLock { ids.forEach { p.trashed.removeValue(forKey: $0); p.favs.removeValue(forKey: $0); p.purgedIds.insert($0) } } }
     }
 
     public func trash() async throws -> [TrashItem] {
@@ -299,13 +392,25 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
                 var c = c
                 c.count = favs.values.filter { $0.s.collectionId == c.id && trashed[$0.s.id] == nil }.count
                 return c
-            }.sorted { $0.name < $1.name }
+            }.sorted { ($0.name.lowercased(), $0.name, $0.id) < ($1.name.lowercased(), $1.name, $1.id) }
         }
     }
 
+    private func collectionName(_ raw: String) throws -> String {
+        let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { throw CoreError.invalid(CoreText.l("Give the collection a name.")) }
+        return name
+    }
+
     public func createCollection(name: String, parentId: String?) async throws -> String {
+        let name = try collectionName(name)
+        let parentId = try existingCollection(parentId)
         let id = Self.newId()
-        let c = CollectionInfo(id: id, name: name, parentId: parentId, colorIndex: lock.withLock { colls.count } % 6, count: 0)
+        // A collection made inside a Team collection is shared too.
+        let c = lock.withLock {
+            CollectionInfo(id: id, name: name, parentId: parentId, colorIndex: colls.count % 6, count: 0,
+                           team: parentId.flatMap { colls[$0]?.team } ?? false)
+        }
         lock.withLock { colls[id] = c }
         emit(.libraryChanged)
         replicate([]) { p in p.lock.withLock { p.colls[id] = c } }
@@ -313,31 +418,45 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     }
 
     public func renameCollection(id: String, name: String) async throws {
+        let name = try collectionName(name)
+        guard try existingCollection(id) != nil else { throw CoreError.notFound }
         lock.withLock { colls[id]?.name = name }
         emit(.libraryChanged)
         replicate([]) { p in p.lock.withLock { p.colls[id]?.name = name } }
     }
 
     public func setCollectionTeam(id: String, team: Bool) async throws {
-        lock.withLock { colls[id]?.team = team }
+        guard try existingCollection(id) != nil else { throw CoreError.notFound }
+        // Sharing covers the sub-collections as well.
+        let all = lock.withLock { subtree(of: id) }
+        lock.withLock { all.forEach { colls[$0]?.team = team } }
         emit(.libraryChanged)
-        replicate([]) { p in p.lock.withLock { p.colls[id]?.team = team } }
+        replicate([]) { p in p.lock.withLock { all.forEach { p.colls[$0]?.team = team } } }
     }
 
     public func deleteCollection(id: String, deleteContents: Bool) async throws {
-        let members = lock.withLock { favs.values.filter { $0.s.collectionId == id }.map(\.s.id) }
+        // Like the core: deleting a collection that is already deleted changes nothing.
+        if lock.withLock({ deletedCollections.contains(id) }) { return }
+        guard try existingCollection(id) != nil else { throw CoreError.notFound }
+        // The sub-collections go with it; favorites already in Recently Deleted are left alone.
+        let all = lock.withLock { subtree(of: id) }
+        let members = lock.withLock {
+            favs.values.filter { f in f.s.collectionId.map(all.contains) == true && trashed[f.s.id] == nil }.map(\.s.id)
+        }
         if deleteContents { try await delete(ids: members) } else { try await move(ids: members, toCollection: nil) }
-        lock.withLock { _ = colls.removeValue(forKey: id) }
+        lock.withLock { all.forEach { colls.removeValue(forKey: $0); deletedCollections.insert($0) } }
         emit(.libraryChanged)
-        replicate([]) { p in _ = p.lock.withLock { p.colls.removeValue(forKey: id) } }
+        replicate([]) { p in p.lock.withLock { all.forEach { p.colls.removeValue(forKey: $0); p.deletedCollections.insert($0) } } }
     }
 
     // MARK: Files
 
     @discardableResult
     public func ensureLocal(favoriteId: String) async throws -> AssetLocalState {
-        guard networkAllowed else { throw CoreError.networkNotAllowed }
         guard let f = lock.withLock({ favs[favoriteId] }) else { throw CoreError.notFound }
+        // Text and files that are already here need no network; only a pending download waits for Wi-Fi.
+        guard f.s.localState == .remote || f.s.localState == .downloading else { return f.s.localState }
+        guard networkAllowed else { throw CoreError.networkNotAllowed }
         guard f.s.localState == .remote else { return f.s.localState }
         lock.withLock { favs[favoriteId]?.s.localState = .downloading }
         emit(.libraryChanged)
@@ -355,6 +474,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     }
 
     public func setKeepOffline(favoriteId: String, keep: Bool) async throws {
+        try requireFavorites([favoriteId], purgedIsNotFound: true)
         lock.withLock { favs[favoriteId]?.keepOffline = keep }
         if keep { try await ensureLocal(favoriteId: favoriteId) }
         emit(.libraryChanged)
@@ -368,8 +488,10 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     // MARK: History
 
     public func history(search: String) async throws -> [HistoryClip] {
-        let n = search.lowercased()
-        return lock.withLock { clips.filter { n.isEmpty || $0.text.lowercased().contains(n) } }
+        let n = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        // Like the core: pinned clips first, then newest first (`clips` is kept newest first).
+        let found = lock.withLock { clips.filter { n.isEmpty || $0.text.lowercased().contains(n) } }
+        return found.filter(\.pinned) + found.filter { !$0.pinned }
     }
 
     public func recordClip(_ clip: NewClip) async throws -> String? {
@@ -387,7 +509,9 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             (kind, text, size, stored) = (Self.kind(forExtension: url.pathExtension), url.lastPathComponent, s,
                                           nameOnly ? CoreText.storedNameOnly : CoreText.storedReference)
         }
-        if let first = lock.withLock({ clips.first }), first.text == text {
+        // A repeat is the same content as the latest clip: same kind, text and size (two screenshots
+        // both read "Image" but differ in size; the same words as text and as a link are two clips).
+        if let first = lock.withLock({ clips.first }), first.kind == kind, first.text == text, first.byteSize == size {
             lock.withLock { clips[0].copiedAt = Date() }
             emit(.historyChanged)
             return nil
@@ -401,7 +525,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
 
     public func favoriteFromHistory(clipId: String) async throws -> SaveResult {
         guard let c = lock.withLock({ clips.first { $0.id == clipId } }) else { throw CoreError.notFound }
-        if c.sourceMissing { throw CoreError.sourceMissing }
+        if c.sourceMissing || c.nameOnly { throw CoreError.sourceMissing }
         let id: String
         if c.kind.isTextual {
             id = try await createText(title: nil, body: c.text, kind: c.kind, collectionId: nil)
@@ -418,6 +542,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     }
 
     public func setClipPinned(id: String, pinned: Bool) async throws {
+        guard lock.withLock({ clips.contains { $0.id == id } }) else { throw CoreError.notFound }
         lock.withLock { if let i = clips.firstIndex(where: { $0.id == id }) { clips[i].pinned = pinned } }
         emit(.historyChanged)
     }
@@ -442,13 +567,14 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
                                       statusCode: online ? .upToDate : .waitingForNetwork))
         }
         return GroupState(hasGroup: (hasGroup && !removed) || demoShared, members: members, passwordChangeRecommended: pwNudge, removedFromGroup: removed,
-                          myPersonName: personName, isTeam: demoShared, inShared: demoShared)
+                          myPersonName: personName, isTeam: demoShared, autoPassword: autoPassword, inShared: demoShared)
     }
 
     public func createGroup(password: String, personName: String?) async throws {
         guard password.count >= 10 else { throw CoreError.invalid(CoreText.l("Use at least 10 characters.")) }
         self.password = password
         self.personName = personName
+        autoPassword = false
         hasGroup = true
         emit(.membersChanged)
     }
@@ -456,13 +582,24 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     /// Mock: the code a linked peer would show (fixed, so UI tests can type it).
     public static let demoDeviceCode = "K7Q2-M9XD"
     private var personName: String?
+    /// The group was made by a nearby invite (no password to show).
+    private var autoPassword = false
 
     public func newDeviceCode() async throws -> String { Self.demoDeviceCode }
 
     public func leaveGroup() async throws {
+        // Like the core: only a device with a group can leave; afterwards it has none (not
+        // "removed") and its teammate no longer lists it. The library stays.
+        guard hasGroup else { throw CoreError.noGroup }
+        let wasLinked = linked
         hasGroup = false
         demoShared = false
+        removed = false
+        personName = nil
+        password = nil
+        autoPassword = false
         emit(.membersChanged)
+        if wasLinked { peer?.emit(.membersChanged) }
     }
 
     /// Demo: in a shared group (other people).
@@ -473,34 +610,62 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         emit(.membersChanged)
     }
 
-    public func removePerson(personId: String) async throws { emit(.membersChanged) }
+    public func removePerson(personId: String) async throws {
+        // Every mock member is this person's device (no teammates), so like the core: this
+        // person is refused, anyone else is not found.
+        if personId.isEmpty || personId == deviceId { throw CoreError.invalid("that is you: remove your devices one by one or leave") }
+        throw CoreError.notFound
+    }
+
+    /// The invite this device showed last (the joiner reads whether it is "Add my device").
+    private var lastInvite: Invite?
 
     public func newInvite(myDevice: Bool) async throws -> Invite {
-        Invite(code: Self.demoDeviceCode, myDevice: myDevice, expiresAt: Date().addingTimeInterval(600), port: 47_600)
+        guard hasGroup else { throw CoreError.noGroup }
+        let invite = Invite(code: Self.demoDeviceCode, myDevice: myDevice, expiresAt: Date().addingTimeInterval(600), port: 47_600)
+        lastInvite = invite
+        return invite
     }
 
     public func joinWithInvite(endpoint: PeerEndpoint, code: String, name: String?) async throws {
+        // Like `join`, the mock skips the core's "already in a group" and network checks: UI tests
+        // run onboarding (`-LPOnboarding`) on a mock that already has a group.
         try await Task.sleep(for: .milliseconds(400))
         guard code.uppercased().filter({ $0.isLetter || $0.isNumber }) == Self.demoDeviceCode.filter({ $0 != "-" }) else {
             throw CoreError.wrongDeviceCode
         }
         hasGroup = true
         removed = false
-        if let p = peer {
-            let theirs = p.lock.withLock { p.favs }
-            lock.withLock { for (k, v) in theirs where favs[k] == nil { var c = v; c.s.delivery = .synced; favs[k] = c } }
-        }
+        password = nil          // an invite never tells the joiner the password
+        // Only a new person names itself; "Add my device" makes this one of the inviter's devices.
+        if peer?.lastInvite?.myDevice != true, let name, Self.hasVisible(name) { personName = Self.sanitizedName(name) }
+        adoptPeerLibrary()
         emit(.membersChanged)
         emit(.libraryChanged)
     }
 
-    public func downloadClip(id: String) async throws { emit(.historyChanged) }
+    public func downloadClip(id: String) async throws {
+        guard lock.withLock({ clips.contains { $0.id == id } }) else { throw CoreError.notFound }
+        emit(.historyChanged)
+    }
     private var clipThumbs: [String: Data] = [:]
-    public func setClipThumbnail(id: String, jpeg: Data) async throws { clipThumbs[id] = jpeg }
-    public func clipThumbnail(id: String) async -> Data? { clipThumbs[id] }
+    /// Same limit as the core: 1 byte to 24 KB; a clip that is not (or no longer) here is ignored.
+    public func setClipThumbnail(id: String, jpeg: Data) async throws {
+        guard !jpeg.isEmpty, jpeg.count <= 24 * 1024 else { throw CoreError.invalid("preview too large") }
+        lock.withLock { if clips.contains(where: { $0.id == id }) { clipThumbs[id] = jpeg } }
+        emit(.historyChanged)
+    }
+    public func clipThumbnail(id: String) async -> Data? {
+        lock.withLock { clips.contains { $0.id == id } ? clipThumbs[id] : nil }
+    }
 
     public func setPersonName(_ name: String) async throws {
-        personName = name
+        // Like the core: a name with nothing visible is refused first; only a member names its
+        // person; the name is cleaned like a device name.
+        guard Self.hasVisible(name) else { throw CoreError.invalid("name not accepted") }
+        guard hasGroup else { throw CoreError.noGroup }
+        guard !removed else { throw CoreError.notMember }
+        personName = Self.sanitizedName(name)
         emit(.membersChanged)
     }
 
@@ -518,21 +683,36 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             let normalized = code.uppercased().filter { $0.isLetter || $0.isNumber }
             guard normalized == Self.demoDeviceCode.filter({ $0 != "-" }) else { throw CoreError.wrongDeviceCode }
         case .newPerson(let name):
-            personName = name
+            // Like the core: a new person is named only by a non-blank name.
+            if let name, Self.hasVisible(name) { personName = Self.sanitizedName(name) }
         }
         hasGroup = true
         removed = false
         self.password = password
-        if let p = peer {
-            let theirs = p.lock.withLock { p.favs }
-            lock.withLock { for (k, v) in theirs where favs[k] == nil { var c = v; c.s.delivery = .synced; favs[k] = c } }
-        }
+        adoptPeerLibrary()
         emit(.membersChanged)
         emit(.libraryChanged)
     }
 
+    /// After joining: the peer's favorites and collections arrive (Recently Deleted stays deleted).
+    private func adoptPeerLibrary() {
+        guard let p = peer else { return }
+        let (theirs, theirColls, theirTrash) = p.lock.withLock { (p.favs, p.colls, p.trashed) }
+        lock.withLock {
+            for (k, v) in theirs where favs[k] == nil {
+                var c = v; c.s.delivery = .synced; favs[k] = c
+                if let at = theirTrash[k] { trashed[k] = at }   // deleted there stays deleted here
+            }
+            for (k, v) in theirColls where colls[k] == nil { colls[k] = v }
+        }
+    }
+
     public func removeMember(deviceId: String) async throws {
-        guard let p = peer, p.deviceId == deviceId else { return }
+        if deviceId == self.deviceId { return }
+        // Same order of checks as the core: no group, then removed, then not a member.
+        guard hasGroup else { throw CoreError.noGroup }
+        guard !removed else { throw CoreError.notMember }
+        guard let p = peer, p.deviceId == deviceId, linked else { throw CoreError.notFound }
         pwNudge = true
         p.removed = true
         p.emit(.removedFromGroup)
@@ -548,8 +728,32 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         emit(.membersChanged)
     }
 
-    public func revealPassword() async throws -> String? { password }
-    public func renameThisDevice(_ name: String) async throws { deviceName = name; emit(.membersChanged) }
+    public func revealPassword() async throws -> String? { hasGroup ? password : nil }
+    public func renameThisDevice(_ name: String) async throws {
+        // Like the core: a name with nothing visible in its first 64 characters is refused.
+        let visible = String(String.UnicodeScalarView(name.unicodeScalars.filter { !Self.isControl($0) }.prefix(64)))
+        guard !visible.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw CoreError.invalid(CoreText.l("Give this device a name.")) }
+        let clean = Self.sanitizedName(name)
+        nameLock.withLock { _deviceName = clean }
+        emit(.membersChanged)
+    }
+
+    /// The core's `sanitize_name`: control characters (Unicode Cc only, so emoji joiners stay)
+    /// dropped, at most 64 characters and 128 UTF-8 bytes (cut at a character), trimmed;
+    /// "Device" when nothing is left.
+    static func sanitizedName(_ name: String) -> String {
+        var scalars = Array(name.unicodeScalars.filter { !isControl($0) }.prefix(64))
+        while scalars.reduce(0, { $0 + String($1).utf8.count }) > 128 { scalars.removeLast() }
+        let s = String(String.UnicodeScalarView(scalars)).trimmingCharacters(in: .whitespacesAndNewlines)
+        return s.isEmpty ? "Device" : s
+    }
+
+    private static func isControl(_ u: Unicode.Scalar) -> Bool { u.properties.generalCategory == .control }
+
+    /// Has a character that is neither a control character nor white space (the core's check).
+    static func hasVisible(_ name: String) -> Bool {
+        name.unicodeScalars.contains { !isControl($0) && !$0.properties.isWhitespace }
+    }
 
     public func syncStatus() async -> SyncStatus {
         let pendingCount = lock.withLock { pending.count }
@@ -571,8 +775,11 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     }
 
     public func discoveryInfo() async -> DiscoveryInfo? {
-        networkAllowed ? DiscoveryInfo(serviceType: "_localpocket._tcp", instanceName: "LocalPocket-\(deviceId.prefix(6))", port: 47_600, txt: ["v": "1"]) : nil
+        gateOpen ? DiscoveryInfo(serviceType: "_localpocket._tcp", instanceName: "LocalPocket-\(deviceId.prefix(6))", port: 47_600, txt: ["v": "1"]) : nil
     }
+    /// The core's network gate: allowed network, not paused, not removed, and a phone only in
+    /// the foreground. Advertising and sending invitations need it.
+    private var gateOpen: Bool { networkAllowed && !_settings.syncPaused && !removed && (deviceKind == .mac || foreground) }
     public func peersChanged(_ endpoints: [PeerEndpoint]) async {}
     public func setForeground(_ fg: Bool) async { foreground = fg }
 
@@ -593,15 +800,26 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         networkAllowed ? lock.withLock { demoNearby } : []
     }
 
+    /// Invitations sent and not answered or withdrawn yet.
+    private var outgoingInvites: Set<UInt64> = []
+
     public func invite(nearbyId: String, mine: Bool) async throws -> OutgoingInvite {
-        guard networkAllowed else { throw CoreError.networkNotAllowed }
+        guard gateOpen else { throw CoreError.networkNotAllowed }
         guard let d = lock.withLock({ demoNearby.first { $0.id == nearbyId } }) else { throw CoreError.notFound }
         let out = OutgoingInvite(id: UInt64.random(in: 1...1_000_000), number: 47)
         let outcome = demoInviteOutcome, delay = demoInviteDelay
+        lock.withLock { _ = outgoingInvites.insert(out.id) }
         Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard let self else { return }
+            // Like the core: a withdrawn invitation ends without an answer.
+            guard self.lock.withLock({ self.outgoingInvites.remove(out.id) }) != nil else { return }
             if outcome == .joined {
+                if !self.hasGroup {
+                    // A group made by an invite has a random password nobody needs.
+                    self.autoPassword = true
+                    self.password = nil
+                }
                 self.hasGroup = true
                 if !mine { self.demoShared = true }
                 self.lock.withLock { self.demoNearby.removeAll { $0.id == nearbyId } }
@@ -614,7 +832,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         return out
     }
 
-    public func cancelInvite(id: UInt64) async {}
+    public func cancelInvite(id: UInt64) async { _ = lock.withLock { outgoingInvites.remove(id) } }
 
     public func pendingInvite() async -> IncomingInvite? { demoIncoming }
 
@@ -623,6 +841,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     public func answerInvite(id: UInt64, accept: Bool, name: String?) async throws {
         guard demoIncoming?.id == id else { throw CoreError.notFound }
         demoIncomingWasMine = demoIncoming?.mine ?? false
+        let invitingPerson = demoIncoming?.personName
         demoIncoming = nil
         emit(.inviteClosed(id: id))
         guard accept else { return }
@@ -630,7 +849,16 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         hasGroup = true
         removed = false
         if !demoIncomingWasMine { demoShared = true }
-        if let name, !name.isEmpty, demoIncomingWasMine == false { personName = name }
+        password = nil          // joined through an invite: the password is never shown here
+        // Like the core: "Add my device" takes the inviter's person; a new person names itself
+        // if a name is given.
+        if demoIncomingWasMine {
+            personName = invitingPerson
+        } else {
+            personName = name.flatMap { Self.hasVisible($0) ? Self.sanitizedName($0) : nil }
+        }
+        pwNudge = false
+        autoPassword = false
         emit(.membersChanged)
         emit(.syncStatusChanged)
     }
@@ -647,6 +875,8 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
 
     public func settings() async -> Settings { _settings }
     public func updateSettings(_ s: Settings) async throws {
+        var s = s
+        s.clipFileMinutes = min(max(s.clipFileMinutes, 1), 24 * 60)   // the core keeps 1 minute … 1 day
         _settings = s
         emit(.syncStatusChanged)
         if !s.syncPaused { flush() }

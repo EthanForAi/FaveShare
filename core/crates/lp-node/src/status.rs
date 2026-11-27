@@ -330,3 +330,223 @@ fn summarize(conflict: bool, peers: &[DeviceLine]) -> DeliveryState {
         DeliveryState::Waiting
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::conn::SessionSlot;
+    use crate::hub::{Hub, SessionSink};
+    use lp_model::DeviceKind;
+    use lp_sync::CancelToken;
+    use std::collections::HashMap;
+    use std::sync::Arc;
+
+    const PEER: DeviceId = DeviceId([9; 16]);
+
+    fn slot() -> SessionSlot {
+        SessionSlot {
+            conn_id: 1,
+            key: (true, 1),
+            cancel: CancelToken::new(),
+            sink: SessionSink::new(Hub::new(Arc::new(lp_model::NullSink))),
+        }
+    }
+
+    /// A state with the given flags; `PEER` has a session and/or a version mismatch if asked.
+    fn state(paused: bool, mismatch: bool, session: bool) -> State {
+        let mut st = State {
+            network_allowed: true,
+            foreground: true,
+            background_closed: false,
+            background_epoch: 0,
+            paused,
+            removed: false,
+            leaving: false,
+            shut: false,
+            sessions: HashMap::new(),
+            dialers: HashMap::new(),
+            version_mismatch: HashMap::new(),
+        };
+        if mismatch {
+            st.version_mismatch.insert(PEER, 99);
+        }
+        if session {
+            st.sessions.insert(PEER, slot());
+        }
+        st
+    }
+
+    // Case: every combination of (delivered, paused, network ok, version mismatch, session
+    // running) for one peer.
+    // Expected: the status in the row. Priority: delivered → UpToDate; then paused → Paused;
+    // then no network → WaitingForNetwork; then mismatch → UpdateRequired; then a running
+    // session → Sending; otherwise Offline.
+    #[test]
+    fn peer_status_table() {
+        use DeviceStatus::*;
+        // (paused, network_ok, mismatch, session) → status when NOT delivered
+        let undelivered = [
+            ((false, true, false, false), Offline),
+            ((false, true, false, true), Sending),
+            ((false, true, true, false), UpdateRequired),
+            ((false, true, true, true), UpdateRequired),
+            ((false, false, false, false), WaitingForNetwork),
+            ((false, false, false, true), WaitingForNetwork),
+            ((false, false, true, false), WaitingForNetwork),
+            ((false, false, true, true), WaitingForNetwork),
+            ((true, true, false, false), Paused),
+            ((true, true, false, true), Paused),
+            ((true, true, true, false), Paused),
+            ((true, true, true, true), Paused),
+            ((true, false, false, false), Paused),
+            ((true, false, false, true), Paused),
+            ((true, false, true, false), Paused),
+            ((true, false, true, true), Paused),
+        ];
+        for ((paused, net, mismatch, session), want) in undelivered {
+            let st = state(paused, mismatch, session);
+            assert_eq!(
+                peer_status(&st, &PEER, false, net),
+                want,
+                "undelivered: paused={paused} net={net} mismatch={mismatch} session={session}"
+            );
+            assert_eq!(
+                peer_status(&st, &PEER, true, net),
+                UpToDate,
+                "delivered: paused={paused} net={net} mismatch={mismatch} session={session}"
+            );
+        }
+    }
+
+    // Case: another peer has the session and the version mismatch, not the one asked about.
+    // Expected: Offline (sessions and mismatches are looked up per peer).
+    #[test]
+    fn peer_status_looks_only_at_that_peer() {
+        let st = state(false, true, true);
+        let other = DeviceId([1; 16]);
+        assert_eq!(peer_status(&st, &other, false, true), DeviceStatus::Offline);
+    }
+
+    // Case: every combination of (network allowed, foreground, background grace ran out).
+    // Expected: the network counts as usable when it is allowed and the app is in the
+    // foreground or still inside the background grace period.
+    #[test]
+    fn network_ok_table() {
+        let rows = [
+            ((true, true, false), true),
+            ((true, true, true), true),
+            ((true, false, false), true),
+            ((true, false, true), false),
+            ((false, true, false), false),
+            ((false, true, true), false),
+            ((false, false, false), false),
+            ((false, false, true), false),
+        ];
+        for ((allowed, fg, closed), want) in rows {
+            let mut st = state(false, false, false);
+            st.network_allowed = allowed;
+            st.foreground = fg;
+            st.background_closed = closed;
+            assert_eq!(
+                Node::network_ok(&st),
+                want,
+                "allowed={allowed} foreground={fg} background_closed={closed}"
+            );
+        }
+    }
+
+    fn lines(statuses: &[DeviceStatus]) -> Vec<DeviceLine> {
+        statuses
+            .iter()
+            .enumerate()
+            .map(|(i, s)| DeviceLine {
+                device: DeviceId([i as u8 + 1; 16]),
+                name: String::new(),
+                kind: DeviceKind::Mac,
+                is_self: false,
+                status: *s,
+            })
+            .collect()
+    }
+
+    // Case: the badge for a favorite, from the conflict flag and the other devices' lines.
+    // Expected: per row. Conflict wins; no other device → OnlyHere; all UpToDate → Synced;
+    // otherwise any Sending → Sending; otherwise Waiting.
+    #[test]
+    fn summarize_table() {
+        use DeliveryState as S;
+        use DeviceStatus as D;
+        let rows: Vec<(&str, bool, Vec<D>, S)> = vec![
+            ("no peers", false, vec![], S::OnlyHere),
+            ("no peers, conflict", true, vec![], S::Conflict),
+            ("one up to date", false, vec![D::UpToDate], S::Synced),
+            ("all up to date", false, vec![D::UpToDate; 3], S::Synced),
+            (
+                "conflict beats synced",
+                true,
+                vec![D::UpToDate],
+                S::Conflict,
+            ),
+            (
+                "conflict beats sending",
+                true,
+                vec![D::Sending],
+                S::Conflict,
+            ),
+            (
+                "conflict beats waiting",
+                true,
+                vec![D::Offline],
+                S::Conflict,
+            ),
+            ("one sending", false, vec![D::Sending], S::Sending),
+            (
+                "sending and up to date",
+                false,
+                vec![D::UpToDate, D::Sending],
+                S::Sending,
+            ),
+            (
+                "sending beats offline",
+                false,
+                vec![D::Offline, D::Sending],
+                S::Sending,
+            ),
+            (
+                "sending beats update required",
+                false,
+                vec![D::UpdateRequired, D::Sending, D::UpToDate],
+                S::Sending,
+            ),
+            ("one offline", false, vec![D::Offline], S::Waiting),
+            (
+                "offline and up to date",
+                false,
+                vec![D::UpToDate, D::Offline],
+                S::Waiting,
+            ),
+            ("paused", false, vec![D::Paused, D::Paused], S::Waiting),
+            (
+                "waiting for network",
+                false,
+                vec![D::WaitingForNetwork],
+                S::Waiting,
+            ),
+            (
+                "update required",
+                false,
+                vec![D::UpdateRequired],
+                S::Waiting,
+            ),
+            (
+                "update required and up to date",
+                false,
+                vec![D::UpToDate, D::UpdateRequired],
+                S::Waiting,
+            ),
+        ];
+        for (label, conflict, statuses, want) in rows {
+            assert_eq!(summarize(conflict, &lines(&statuses)), want, "{label}");
+        }
+    }
+}

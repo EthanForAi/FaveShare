@@ -59,6 +59,8 @@ pub fn safe_tombstone_seq(member_cursors: &[PeerCursor], now: Hlc, local_seq: u6
 mod tests {
     use super::*;
 
+    // Case: is_delivered(5,5), (6,5); delivery_state (3,5,false), (6,5,true), (6,5,false).
+    // Expected: true, false; Synced, Sending, Waiting.
     #[test]
     fn delivery() {
         assert!(is_delivered(5, 5));
@@ -68,6 +70,8 @@ mod tests {
         assert_eq!(delivery_state(6, 5, false), DeliveryState::Waiting);
     }
 
+    // Case: safe_tombstone_seq with fresh acks 40 and 25 plus a stale ack 2; only stale; no members; fresh plus never-seen; local seq 50.
+    // Expected: 25, 50, 50 and 0; the stale cursor is_stale is true.
     #[test]
     fn tombstone_seq_ignores_stale_members() {
         let now = Hlc::new(STALE_MEMBER_MS * 3, 0);

@@ -23,7 +23,8 @@ final class HistorySelectionUITests: XCTestCase {
     }
 
     private func row(_ label: String) -> XCUIElement {
-        app.staticTexts.matching(NSPredicate(format: "label == %@", label)).firstMatch
+        // Since the UI overhaul a row shows its text as the value, not the label.
+        app.staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", label, label)).firstMatch
     }
 
     private func waitFor(_ label: String, count expected: Int, file: StaticString = #filePath, line: UInt = #line) {
@@ -32,6 +33,10 @@ final class HistorySelectionUITests: XCTestCase {
         XCTAssertEqual(count(label), expected, "“\(label)” shown \(count(label))×, expected \(expected)×", file: file, line: line)
     }
 
+    // Case: open History (Cmd-2) in the mock app and click the "Thanks…", "npm run build" and docs link rows in turn,
+    // then back to "Thanks…" and two quick clicks to code and link.
+    // Expected: each history row appears; with nothing selected "Thanks…" shows once; after each click the
+    // clicked text shows twice (row + side panel) and the previously selected one once; finally link 2×, the others 1×.
     func testSelectingHistoryRowsOneAfterAnother() {
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 15))
         app.typeKey("2", modifierFlags: .command)   // View › History

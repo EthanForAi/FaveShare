@@ -5,8 +5,11 @@ import LocalPocketKit
 /// Writes favorites to the pasteboard and marks every write so History ignores it (no copy loops).
 @MainActor
 enum PasteboardWriter {
-    /// `changeCount` right after our last write.
-    static var lastOwnChangeCount = -1
+    /// `changeCount` right after our last write, per pasteboard name.
+    private static var lastOwnChange: [NSPasteboard.Name: Int] = [:]
+
+    /// True when the pasteboard still holds what FaveShare wrote last.
+    static func holdsOwnWrite(_ pb: NSPasteboard) -> Bool { lastOwnChange[pb.name] == pb.changeCount }
 
     /// What to put on the pasteboard.
     enum Content: Equatable {
@@ -54,7 +57,7 @@ enum PasteboardWriter {
             items.append(item)
         }
         let ok = pb.writeObjects(items)
-        lastOwnChangeCount = pb.changeCount
+        lastOwnChange[pb.name] = pb.changeCount
         return ok
     }
 }

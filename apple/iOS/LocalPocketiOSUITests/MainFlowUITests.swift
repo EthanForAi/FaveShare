@@ -12,6 +12,11 @@ final class MainFlowUITests: XCTestCase {
     }
 
     /// TC21/TC29/TC30: open a favorite, tap Share, the system share sheet appears.
+    // Case: mock core with a simulated Mac; tap the "Company intro" row, then detail.share.
+    // Expected: the row appears within 10 s and the share button within 5 s; the system share sheet
+    // (ActivityListView) appears within 8 s; its header shows exactly the favorite's text (the
+    // Northwind Studio intro), and the sheet itself (not the detail screen's own Copy button) offers
+    // the system Copy action.
     func testOpenFavoriteAndShare() {
         let app = launch()
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Company intro")).firstMatch
@@ -21,11 +26,19 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(share.waitForExistence(timeout: 5))
         share.tap()
         let sheet = app.otherElements["ActivityListView"]
-        let copyAction = app.buttons["Copy"]
-        XCTAssertTrue(sheet.waitForExistence(timeout: 8) || copyAction.waitForExistence(timeout: 2), "system share sheet is shown")
+        XCTAssertTrue(sheet.waitForExistence(timeout: 8), "system share sheet is shown")
+        let intro = "Northwind Studio designs and builds custom furniture for offices and homes. "
+            + "We handle measuring, production and installation, usually within 3–4 weeks."
+        let shared = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", intro)).firstMatch
+        XCTAssertTrue(shared.waitForExistence(timeout: 5), "the sheet shares the favorite's text")
+        let copyAction = sheet.cells.matching(NSPredicate(format: "label == %@", "Copy")).firstMatch
+        XCTAssertTrue(copyAction.waitForExistence(timeout: 5), "the share sheet offers Copy")
     }
 
     /// A remote 486 MB video can't be shared before it is downloaded; the sheet explains why.
+    // Case: open the remote "Product demo" video and tap detail.share.
+    // Expected: "Not on this iPhone yet" is shown, and the blocked-share sheet shows its
+    // share.blocked.download button.
     func testRemoteVideoShareIsBlockedUntilDownloaded() {
         let app = launch()
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Product demo")).firstMatch
@@ -37,6 +50,8 @@ final class MainFlowUITests: XCTestCase {
     }
 
     /// Add a note through the composer; it shows up in Favorites.
+    // Case: tap fab.add → add.note, type "Our studio is open Saturday 10–16." and tap compose.save.
+    // Expected: a Favorites row whose label contains "Our studio is open" appears within 5 s.
     func testAddNoteViaComposer() {
         let app = launch()
         let fab = app.buttons["fab.add"]
@@ -100,16 +115,31 @@ final class MainFlowUITests: XCTestCase {
     }
 
     /// TC45: the History tab has the system Paste button.
+    // Case: open the History tab.
+    // Expected: the History tab becomes selected; within 5 s the system Paste button with the
+    // identifier history.paste appears, labelled "Paste", enabled and hittable; within 5 s the
+    // banner text "Only on this iPhone. Star to keep and sync." is shown.
     func testHistoryHasPasteButton() {
         let app = launch()
-        app.tabBars.buttons["History"].tap()
-        let paste = app.buttons["history.paste"].exists ? app.buttons["history.paste"] : app.buttons["Paste"]
+        let tab = app.tabBars.buttons["History"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 10))
+        tab.tap()
+        XCTAssertTrue(tab.isSelected)
+        let paste = app.buttons["history.paste"]
         XCTAssertTrue(paste.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Only on this iPhone")).firstMatch.exists)
+        XCTAssertEqual(paste.label, "Paste")
+        XCTAssertTrue(paste.isEnabled)
+        XCTAssertTrue(paste.isHittable)
+        let banner = app.staticTexts.matching(NSPredicate(format: "label == %@", "Only on this iPhone. Star to keep and sync.")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout: 5))
     }
 
     /// Onboarding: find the (simulated) Mac; a wrong group password shows the tries left; the
     /// code the Mac shows (no password) joins.
+    // Case: onboarding in English: find the simulated Mac, try a wrong group password, then join
+    // with the code "K7Q2-M9XD".
+    // Expected: the found Mac appears; the wrong password shows a "tries left" text; the code join
+    // shows onboarding.open, and opening shows the main screen's fab.add.
     func testOnboardingJoin() {
         // The assertions read English text ("tries left"), so run in English whatever the device uses.
         let app = launch(["-LPOnboarding", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"])

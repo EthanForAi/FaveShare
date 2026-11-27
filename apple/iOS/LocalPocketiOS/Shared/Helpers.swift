@@ -190,6 +190,7 @@ enum PasteboardFile {
             pb.setItems([item], options: [:])
             return true
         }
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
         let named = (try? ShareService.namedCopy(of: url, filename: filename)) ?? url
         guard let provider = NSItemProvider(contentsOf: named) else { return false }
         pb.setItemProviders([provider], localOnly: false, expirationDate: nil)

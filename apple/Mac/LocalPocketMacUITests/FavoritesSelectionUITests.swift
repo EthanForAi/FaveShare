@@ -36,6 +36,10 @@ final class FavoritesSelectionUITests: XCTestCase {
         return nil
     }
 
+    // Case: on MockCore, click 8 Favorites rows one by one (two rounds), then all quickly in reverse,
+    // then press Down arrow twice.
+    // Expected: the detail panel's Title field shows each clicked title within 4 s; after the fast
+    // clicks it shows the first title; the arrows move it to the second, then the third.
     func testClickingFavoritesOneAfterAnother() {
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 15))
         app.typeKey("1", modifierFlags: .command)   // View › Favorites
@@ -106,6 +110,9 @@ final class FavoritesSelectionRealCoreUITests: XCTestCase {
         return nil
     }
 
+    // Case: on the real core with a seeded library (LP_UITEST_LIBRARY, skipped if unset), click 5 rows
+    // in turn for 3 rounds.
+    // Expected: the detail Title shows each clicked title within 6 s (times are only printed).
     func testClickingRealFavoritesOneAfterAnother() throws {
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
         app.typeKey("1", modifierFlags: .command)
@@ -155,6 +162,9 @@ final class FavoritesLastRowUITests: XCTestCase {
             .matching(NSPredicate(format: "value CONTAINS %@", s)).count > 0
     }
 
+    // Case: Chinese UI with a seeded "个人" collection (LP_UITEST_LIBRARY2, skipped if unset); for two
+    // text rows, click the icon, title, subtitle, middle and right part after reselecting 正面.jpg.
+    // Expected: each click selects the clicked row within 1.5 s.
     func testClickingTheLastRow() throws {
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 20))
         let sidebar = app.outlines["边栏"].staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "个人")).firstMatch

@@ -60,6 +60,9 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
+    // Case: a closed gate; a task waits for opened(); the gate is then allowed.
+    // Expected: is_allowed false and closed() returns at once; the waiter is not finished after 10
+    // ms; after set_allowed(true) it finishes within 1 s and is_allowed is true.
     #[tokio::test]
     async fn waits_for_transitions() {
         let gate = NetworkGate::new(false);

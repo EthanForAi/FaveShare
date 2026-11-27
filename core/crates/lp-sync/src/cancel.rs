@@ -38,15 +38,35 @@ impl CancelToken {
 mod tests {
     use super::*;
 
+    // Case: two tasks wait on cancelled() of clones; the token is cancelled.
+    // Expected: neither waiter finishes before cancel(); both finish within 2 s after it,
+    // is_cancelled() is true on every clone, and cancelled() on the cancelled token returns within
+    // 2 s (each wait has a deadline, so a waiter that is never woken fails instead of hanging).
     #[tokio::test]
     async fn cancel_wakes_waiters() {
+        use std::time::Duration;
+        const DEADLINE: Duration = Duration::from_secs(2);
         let t = CancelToken::new();
-        let t2 = t.clone();
-        let h = tokio::spawn(async move { t2.cancelled().await });
-        tokio::task::yield_now().await;
+        let (t2, t3) = (t.clone(), t.clone());
+        let h2 = tokio::spawn(async move { t2.cancelled().await });
+        let h3 = tokio::spawn(async move { t3.cancelled().await });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(!h2.is_finished(), "waiter finished before cancel");
+        assert!(!h3.is_finished(), "waiter finished before cancel");
+        assert!(!t.is_cancelled());
         t.cancel();
-        h.await.unwrap();
+        tokio::time::timeout(DEADLINE, h2)
+            .await
+            .expect("first waiter was not woken")
+            .unwrap();
+        tokio::time::timeout(DEADLINE, h3)
+            .await
+            .expect("second waiter was not woken")
+            .unwrap();
         assert!(t.is_cancelled());
-        t.cancelled().await; // already cancelled: returns immediately
+        assert!(t.clone().is_cancelled());
+        tokio::time::timeout(DEADLINE, t.cancelled())
+            .await
+            .expect("cancelled() on a cancelled token did not return at once");
     }
 }

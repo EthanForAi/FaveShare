@@ -129,7 +129,9 @@ impl ClipSource for Store {
                     match known {
                         Some(h) if c.byte_size == Some(len) => (h, len),
                         _ => {
-                            let (h, n) = hash_file(&path)?;
+                            // Unreadable (permissions, removed meanwhile): not offered. An
+                            // error here would withhold every other clip as well.
+                            let Ok((h, n)) = hash_file(&path) else { continue };
                             self.history().set_hash(&c.id, &h, n)?;
                             (h, n)
                         }

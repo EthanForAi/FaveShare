@@ -72,15 +72,29 @@ public struct InboxWriter: Sendable {
         return dir
     }
 
-    /// A safe single path component: no separators, no leading dot, at most 200 characters.
+    /// A safe single path component: no separators, no leading dot, at most 200 characters (and
+    /// at most 255 UTF-16 units, the file system's limit for one name). Sanitizing a result again
+    /// returns it unchanged: the ingestor sanitizes the manifest's `payloadFile` once more and has to
+    /// arrive at the name the payload was written under.
     public static func sanitizedFilename(_ raw: String) -> String {
         var s = raw.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")
-        s = s.trimmingCharacters(in: .whitespacesAndNewlines.union(.controlCharacters))
-        while s.hasPrefix(".") { s.removeFirst() }
-        if s == InboxManifest.fileName { s = "shared-" + s }
-        if s.count > 200 {
-            let ext = (s as NSString).pathExtension
-            let stem = String((s as NSString).deletingPathExtension.prefix(190))
+        let edges = CharacterSet.whitespacesAndNewlines.union(.controlCharacters)
+        // Trim and drop leading dots until neither applies (". notes.txt" must not keep a leading space).
+        while true {
+            let cleaned = String(s.trimmingCharacters(in: edges).drop(while: { $0 == "." }))
+            if cleaned == s { break }
+            s = cleaned
+        }
+        // Compared without case: on a case-insensitive volume "MANIFEST.JSON" is the manifest's own name.
+        if s.lowercased() == InboxManifest.fileName { s = "shared-" + s }
+        if s.count > 200 || s.utf16.count > 255 {
+            var ext = (s as NSString).pathExtension
+            if ext.count > 20 || ext.utf16.count > 60 { ext = "" }   // not a real extension: cut the whole name
+            var stem = String((ext.isEmpty ? s : (s as NSString).deletingPathExtension).prefix(190))
+            // Emoji sequences and decomposed Hangul take several UTF-16 units per character.
+            let extUnits = ext.isEmpty ? 0 : ext.utf16.count + 1
+            while stem.utf16.count + extUnits > 255, !stem.isEmpty { stem.removeLast() }
+            if ext.isEmpty { stem = stem.trimmingCharacters(in: edges) }   // the cut may land on a space
             s = ext.isEmpty ? stem : stem + "." + ext
         }
         // Fallback name, translated by the host app's (Share Extension's) String Catalog.

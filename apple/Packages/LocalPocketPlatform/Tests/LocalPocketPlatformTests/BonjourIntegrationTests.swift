@@ -7,6 +7,10 @@ import LocalPocketKit
 /// macOS Local Network prompt.
 @MainActor
 final class BonjourIntegrationTests: XCTestCase {
+    // Case: (opt-in, LP_BONJOUR_IT=1; skipped otherwise) advertise a random "LocalPocket-it-NNNN" on
+    // port 47999 with TXT k=mac, c=IT42 over real DNS-SD, browse and resolve it; then change c to IT43.
+    // Expected: resolved within 15 s with port 47999, kind .mac, shortCode "IT42" and a non-empty host;
+    // the TXT update sets no lastError (the browser is not checked for IT43); after update(nil) current is nil.
     func testAdvertiseThenBrowseAndResolve() async throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["LP_BONJOUR_IT"] == "1", "set LP_BONJOUR_IT=1 to run")
         let instance = "LocalPocket-it-\(Int.random(in: 1000...9999))"

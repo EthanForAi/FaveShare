@@ -19,7 +19,7 @@ struct DevicesScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     banners
-                    if !dev.group.hasGroup || dev.group.removedFromGroup || dev.startingNewGroup {
+                    if dev.showsStartScreen {
                         // New, left or removed: the same start page and choices as the iPhone.
                         MacWelcome()
                     } else {
@@ -146,7 +146,7 @@ private struct DeviceSectionHeader: View {
 }
 
 /// "You" or a teammate's name above their devices (teams).
-private struct PersonHeader: View {
+struct PersonHeader: View {
     @Environment(AppEnvironment.self) private var env
     let person: PersonGroup
 
@@ -158,7 +158,7 @@ private struct PersonHeader: View {
             Text(title).font(.system(size: 13, weight: .semibold))
             Text(String(localized: "· \(person.devices.count) devices")).font(.system(size: 12)).foregroundStyle(LP.muted)
             Spacer()
-            if !person.isMe && person.devices.contains(where: { !$0.isThisDevice }) {
+            if Self.canRemove(person) {
                 Button("Remove person…") { env.devices.personToRemove = person }
                     .buttonStyle(.textPill)
                     .accessibilityLabel(Text("Remove \(title)"))
@@ -170,12 +170,19 @@ private struct PersonHeader: View {
         .accessibilityAddTraits(.isHeader)
     }
 
-    private var title: String {
+    private var title: String { Self.title(person) }
+
+    static func title(_ person: PersonGroup) -> String {
         if person.isMe {
             if let n = person.name { return String(localized: "You (\(n))") }
             return String(localized: "You")
         }
         return person.name ?? String(localized: "Teammate")
+    }
+
+    /// "Remove person…" shows for a teammate with at least one device other than this Mac.
+    static func canRemove(_ person: PersonGroup) -> Bool {
+        !person.isMe && person.devices.contains(where: { !$0.isThisDevice })
     }
 }
 

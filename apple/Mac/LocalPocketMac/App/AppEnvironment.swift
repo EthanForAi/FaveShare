@@ -42,7 +42,9 @@ final class AppEnvironment {
     @ObservationIgnored var openWindowAction: OpenWindowAction?
     private(set) var started = false
 
-    init(core: any LocalPocketCore) {
+    /// `subscription` and `pasteboard` are for unit tests (a forced subscription state, a private
+    /// pasteboard); the app passes neither.
+    init(core: any LocalPocketCore, subscription: Subscription? = nil, pasteboard: NSPasteboard = .general) {
         self.core = core
         let toasts = ToastCenter()
         let status = SyncStatusModel(core: core)
@@ -63,11 +65,16 @@ final class AppEnvironment {
                                                     ledgerURL: LaunchOptions.dataDirectory.appendingPathComponent("reminders-import.json"))
         let forced = Subscription.forcedState(LaunchOptions.subscription)
         let askStore = LaunchOptions.subscription == "store"   // StoreKit even on demo data
-        self.subscription = Subscription(alwaysUnlocked: (BuildFlavor.fullFileAccess || core is MockCore) && forced == nil && !askStore, forced: forced)
+        self.subscription = subscription ?? Subscription(
+            alwaysUnlocked: Self.alwaysUnlocked(fullFileAccess: BuildFlavor.fullFileAccess, mock: core is MockCore, forced: forced, askStore: askStore),
+            forced: forced)
         var settingsBox: (() -> CoreSettings)?
         let history = self.history
-        self.clipboard = ClipboardMonitor(settings: { settingsBox?() ?? CoreSettings() }, record: { clip in await history.record(clip) })
+        self.clipboard = ClipboardMonitor(pasteboard: pasteboard, settings: { settingsBox?() ?? CoreSettings() },
+                                          record: { clip in await history.record(clip) })
         settingsBox = { [unowned self] in self.cachedSettings }
+        library.pasteboard = pasteboard
+        history.pasteboard = pasteboard
         history.importFiles = { [unowned self] urls in await self.library.importFiles(urls) }
         let requirePaid: () -> Bool = { [unowned self] in self.requirePaid() }
         library.requirePaid = requirePaid
@@ -90,6 +97,12 @@ final class AppEnvironment {
         }
         settings.applyHotKey = { [unowned self] s in self.registerHotKey(s) }
         simulator.onChange = { [unowned self] in Task { await self.refreshAll() } }
+    }
+
+    /// Builds that never charge: the direct download and demo data, unless a launch argument fixes
+    /// the state (`-LPSubscription active|trial|inactive`) or asks StoreKit (`store`).
+    static func alwaysUnlocked(fullFileAccess: Bool, mock: Bool, forced: Subscription.State?, askStore: Bool) -> Bool {
+        (fullFileAccess || mock) && forced == nil && !askStore
     }
 
     /// True when paid features may be used; otherwise opens the subscription screen.
@@ -185,7 +198,7 @@ final class AppEnvironment {
         }
     }
 
-    private func handle(_ event: CoreEvent) {
+    func handle(_ event: CoreEvent) {
         switch event {
         case .libraryChanged:
             library.libraryChanged()
@@ -233,7 +246,7 @@ final class AppEnvironment {
             devices.incomingInvite = inv
             // An invitation lasts two minutes: bring the window forward so it is seen.
             openMainWindow()
-            NSApp.requestUserAttention(.informationalRequest)
+            if !AppRuntime.isTesting { NSApp.requestUserAttention(.informationalRequest) }
         case .inviteClosed(let id):
             if devices.incomingInvite?.id == id { devices.incomingInvite = nil }
         case .inviteAnswered(let id, let outcome, let name):
@@ -245,6 +258,8 @@ final class AppEnvironment {
     // MARK: Window and panel
 
     func openMainWindow() {
+        // A unit-test host never brings itself forward (the person at the Mac keeps their focus).
+        guard !AppRuntime.isTesting else { return }
         NSApp.activate(ignoringOtherApps: true)
         if let w = NSApp.windows.first(where: { $0.identifier?.rawValue == WindowID.main && $0.canBecomeMain }) {
             w.makeKeyAndOrderFront(nil)

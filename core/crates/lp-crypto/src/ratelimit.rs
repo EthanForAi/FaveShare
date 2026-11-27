@@ -214,6 +214,9 @@ mod tests {
     }
 
     // TC31: five failures lock the address for 5 minutes, then the wait doubles.
+    // Case: 5 failed attempts from one address, then waiting, 5 more, then a success followed by 5 fresh failures.
+    // Expected: TooManyAttempts{300} after 5 (other addresses unaffected); {1} at 299 s; after 5 more {600}; clear after 600 s;
+    // after a success 4 failures still pass and the 5th gives {300} again (not doubled).
     #[test]
     fn per_address_lockout_doubles_and_expires() {
         let clock = Arc::new(ManualClock::new());
@@ -264,6 +267,8 @@ mod tests {
         );
     }
 
+    // Case: 20 failures from 20 different addresses, one per minute, then a 21st address tries.
+    // Expected: Err(TooManyAttempts{2400}); any address is still refused 1 s before that; allowed again at 2400 s.
     #[test]
     fn global_cap() {
         let clock = Arc::new(ManualClock::new());
@@ -286,6 +291,13 @@ mod tests {
         rl.begin(ip(200)).unwrap();
     }
 
+    // Case: 100 begin/succeeded pairs from one address; then 19 failures from 19 other addresses,
+    // another begin/succeeded pair from the first address, and one more failure.
+    // Expected: every begin is Ok; after the 100 pairs no failure is recorded at all (global list
+    // and address table empty) and check(ip 9) is Ok; after the 19 failures and the pair, exactly
+    // the 19 other addresses' failures remain (the pair withdrew only its own) and check(ip 9) is
+    // Ok; the 20th failure then reaches the global cap: check(ip 9) is
+    // TooManyAttempts{retry_after_secs: 3600}.
     #[test]
     fn success_withdraws_provisional_failure() {
         let clock = Arc::new(ManualClock::new());
@@ -294,6 +306,31 @@ mod tests {
             rl.begin(ip(1)).unwrap();
             rl.succeeded(ip(1)).unwrap();
         }
+        {
+            let inner = rl.inner.lock().unwrap();
+            assert!(inner.global.is_empty());
+            assert!(inner.addrs.is_empty());
+        }
         rl.check(ip(9)).unwrap();
+
+        for i in 10..29u8 {
+            rl.begin(ip(i)).unwrap();
+        }
+        rl.begin(ip(1)).unwrap();
+        rl.succeeded(ip(1)).unwrap();
+        {
+            let inner = rl.inner.lock().unwrap();
+            let left: Vec<IpAddr> = inner.global.iter().map(|&(_, a)| a).collect();
+            assert_eq!(left, (10..29u8).map(ip).collect::<Vec<_>>());
+            assert!(!inner.addrs.contains_key(&ip(1)));
+        }
+        rl.check(ip(9)).unwrap();
+        rl.begin(ip(29)).unwrap();
+        assert_eq!(
+            rl.check(ip(9)),
+            Err(CoreError::TooManyAttempts {
+                retry_after_secs: 3600
+            })
+        );
     }
 }

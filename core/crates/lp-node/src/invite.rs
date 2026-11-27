@@ -585,7 +585,7 @@ impl Inner {
                 self.leave_shared_person().await?;
             }
             self.joined_shared(&cfg, &log)?;
-            if let Some(n) = name.filter(|n| !n.trim().is_empty()) {
+            if let Some(n) = name.filter(|n| crate::node::has_visible_char(n)) {
                 node.set_person_name(&n)?;
             }
             if let Ok(ep) = Endpoint::new(&host, offer.port) {
@@ -639,7 +639,13 @@ impl Inner {
                 self.store.now_hlc(),
             );
             let ok = membership::accept_members(&log, std::slice::from_ref(&e));
-            self.store.append_members(&ok)?;
+            // Set before the Remove is stored: from then on a session may end with "removed".
+            // `forget_group` clears it; a failed store clears it here.
+            lock(&self.state).leaving = true;
+            if let Err(err) = self.store.append_members(&ok) {
+                lock(&self.state).leaving = false;
+                return Err(err);
+            }
             if !lock(&self.state).sessions.is_empty() {
                 tokio::time::sleep(LEAVE_PUSH_GRACE).await;
             }
@@ -720,5 +726,245 @@ impl Node {
     /// Make a group with a random password for this device (no group, or removed from one).
     pub(crate) async fn create_auto_group(&self) -> Result<()> {
         self.create_inner(&random_password(), None, true).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::config::NodeConfig;
+    use lp_crypto::{DeviceIdentity, MemorySecretStore};
+    use lp_model::{DeviceId, MemberEntry, RecordId};
+    use std::collections::HashSet;
+    use std::net::Ipv4Addr;
+    use std::sync::Mutex;
+
+    #[derive(Default)]
+    struct Rec(Mutex<Vec<CoreEvent>>);
+    impl EventSink for Rec {
+        fn emit(&self, e: CoreEvent) {
+            self.0.lock().unwrap().push(e);
+        }
+    }
+    impl Rec {
+        fn count(&self, f: impl Fn(&CoreEvent) -> bool) -> usize {
+            self.0.lock().unwrap().iter().filter(|e| f(e)).count()
+        }
+    }
+
+    async fn start(dir: &std::path::Path, name: &str) -> (Node, Arc<Rec>) {
+        let rec = Arc::new(Rec::default());
+        let mut cfg = NodeConfig::new(dir, name, Arc::new(MemorySecretStore::new()), rec.clone());
+        cfg.listen_addr = Some(IpAddr::V4(Ipv4Addr::LOCALHOST));
+        cfg.tuning.kdf = lp_crypto::KdfParams::INSECURE_TEST;
+        cfg.tuning.maintenance_interval = None;
+        cfg.tuning.invite_answer_timeout = Duration::from_secs(5);
+        let n = Node::start(cfg).await.unwrap();
+        n.wait_listening(Duration::from_secs(5)).await.unwrap();
+        (n, rec)
+    }
+
+    fn peer_of(n: &Node) -> DiscoveredPeer {
+        let info = n.discovery_info().unwrap();
+        let txt = |k: &str| info.txt.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone());
+        DiscoveredPeer {
+            host: "127.0.0.1".into(),
+            port: info.port,
+            short_code: txt("c"),
+            group_tag: txt("g"),
+            instance_name: Some(info.instance_name.clone()),
+            kind: txt("k"),
+            model: txt("n"),
+            invites: txt("i").as_deref() == Some("1"),
+        }
+    }
+
+    async fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !f() {
+            assert!(Instant::now() < deadline, "timed out waiting for {what}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }
+
+    // Case: every TXT `k` code, an unknown one, an upper-case one, an empty one and none.
+    // Expected: the matching kind; anything else is Other.
+    #[test]
+    fn kind_from_code_table() {
+        let rows = [
+            (Some("mac"), DeviceKind::Mac),
+            (Some("iphone"), DeviceKind::Iphone),
+            (Some("ipad"), DeviceKind::Ipad),
+            (Some("windows"), DeviceKind::Windows),
+            (Some("android"), DeviceKind::Android),
+            (Some("other"), DeviceKind::Other),
+            (Some("toaster"), DeviceKind::Other),
+            (Some("Mac"), DeviceKind::Other),
+            (Some(""), DeviceKind::Other),
+            (None, DeviceKind::Other),
+        ];
+        for (code, want) in rows {
+            assert_eq!(kind_from_code(code), want, "{code:?}");
+        }
+    }
+
+    // Case: 200 random passwords; the documented limits.
+    // Expected: each is 24 characters from the alphabet without 0/O/1/I/l/L-like look-alikes
+    // (no '0', 'O', '1', 'I', 'l', 'L', 'o'); 200 are all different; limits are 10 per
+    // 10 minutes and a 10-minute mute.
+    #[test]
+    fn random_passwords_and_limits() {
+        let mut seen = HashSet::new();
+        for _ in 0..200 {
+            let p = random_password();
+            assert_eq!(p.len(), 24, "{p}");
+            assert!(p.bytes().all(|b| AUTO_PASSWORD_ALPHABET.contains(&b)), "{p}");
+            assert!(!p.chars().any(|c| "0O1IlLo".contains(c)), "{p}");
+            assert!(seen.insert(p));
+        }
+        assert_eq!(MAX_INVITES_PER_WINDOW, 10);
+        assert_eq!(INVITE_WINDOW, Duration::from_secs(600));
+        assert_eq!(DECLINE_MUTE, Duration::from_secs(600));
+        assert_eq!(ROTATE_SETTLE_MS, 3_000);
+    }
+
+    // Case: membership logs with removals and password changes at given times, checked at a
+    // given "now" (removal at 100 000 ms unless the row says otherwise).
+    // Expected: a rotation is needed only when a valid removal is newer than the last valid
+    // password change and at least 3 000 ms old.
+    #[test]
+    fn needs_rotation_table() {
+        let id = DeviceIdentity::generate(DeviceId::random());
+        let other = DeviceId::random();
+        let e = |op: MemberOp, ms: u64| -> MemberEntry { sign_entry(&id, op, Hlc::new(ms, 0)) };
+        let remove = |ms| e(MemberOp::Remove { device: other }, ms);
+        let change = |ms| e(MemberOp::PasswordChanged { epoch: 2 }, ms);
+        let rename = |ms| {
+            e(
+                MemberOp::Rename {
+                    device: other,
+                    name: "x".into(),
+                },
+                ms,
+            )
+        };
+        let all = |log: &[MemberEntry]| log.iter().map(|e| e.id).collect::<HashSet<RecordId>>();
+        struct Row {
+            label: &'static str,
+            log: Vec<MemberEntry>,
+            invalid: Vec<usize>,
+            now: u64,
+            want: bool,
+        }
+        let rows = vec![
+            Row { label: "empty log", log: vec![], invalid: vec![], now: 1_000_000, want: false },
+            Row { label: "rename only", log: vec![rename(100_000)], invalid: vec![], now: 1_000_000, want: false },
+            Row { label: "removal, settled", log: vec![remove(100_000)], invalid: vec![], now: 103_000, want: true },
+            Row { label: "removal, 1 ms short", log: vec![remove(100_000)], invalid: vec![], now: 102_999, want: false },
+            Row { label: "change after removal", log: vec![remove(100_000), change(100_500)], invalid: vec![], now: 200_000, want: false },
+            Row { label: "change before removal", log: vec![change(90_000), remove(100_000)], invalid: vec![], now: 200_000, want: true },
+            Row { label: "same time", log: vec![remove(100_000), change(100_000)], invalid: vec![], now: 200_000, want: false },
+            Row { label: "removal not valid", log: vec![remove(100_000)], invalid: vec![0], now: 200_000, want: false },
+            Row { label: "later change not valid", log: vec![remove(100_000), change(150_000)], invalid: vec![1], now: 200_000, want: true },
+            Row { label: "newest removal counts", log: vec![remove(50_000), change(60_000), remove(100_000)], invalid: vec![], now: 103_000, want: true },
+        ];
+        for r in rows {
+            let mut valid = all(&r.log);
+            for i in &r.invalid {
+                valid.remove(&r.log[*i].id);
+            }
+            assert_eq!(needs_rotation(&r.log, &valid, r.now), r.want, "{}", r.label);
+        }
+    }
+
+    // Case: B declines A's invitation; A invites again; then B's mute for A runs out (its
+    // deadline is moved to now) and A invites a third time.
+    // Expected: the second invitation is declined without a prompt (one InviteReceived); after
+    // the mute ends the third is shown again (two InviteReceived) and the mute entry is gone.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn a_mute_ends_after_its_time() {
+        let root = tempfile::tempdir().unwrap();
+        let (a, ra) = start(&root.path().join("a"), "A").await;
+        let (b, rb) = start(&root.path().join("b"), "B").await;
+        a.peers_changed(vec![peer_of(&b)]);
+        let id = a.nearby_devices()[0].id.clone();
+        let first = a.invite(&id).await.unwrap();
+        wait_for("shown", || b.pending_invite().is_some()).await;
+        let p = b.pending_invite().unwrap();
+        assert_eq!(b.answer_invite(p.id, false, None).await.unwrap(), None);
+        let answered = |rec: &Rec, id: u64, want: InviteOutcome| {
+            rec.count(|e| matches!(e, CoreEvent::InviteAnswered { id: i, outcome, .. } if *i == id && *outcome == want))
+        };
+        wait_for("declined", || answered(&ra, first.id, InviteOutcome::Declined) == 1).await;
+        let second = a.invite(&id).await.unwrap();
+        wait_for("muted decline", || answered(&ra, second.id, InviteOutcome::Declined) == 1).await;
+        assert_eq!(rb.count(|e| matches!(e, CoreEvent::InviteReceived { .. })), 1);
+        assert_eq!(lock(&b.inner.invites).muted.len(), 1);
+
+        for until in lock(&b.inner.invites).muted.values_mut() {
+            *until = Instant::now();
+        }
+        let _third = a.invite(&id).await.unwrap();
+        wait_for("shown again", || b.pending_invite().is_some()).await;
+        assert_eq!(rb.count(|e| matches!(e, CoreEvent::InviteReceived { .. })), 2);
+        assert!(lock(&b.inner.invites).muted.is_empty());
+        a.shutdown().await;
+        b.shutdown().await;
+    }
+
+    // Case: B's rate window already holds 10 arrivals: first all from now, then all from
+    // exactly 10 minutes ago.
+    // Expected: with 10 recent arrivals A's invitation is closed before the handshake (invite
+    // fails, no prompt, still 10 arrivals); with 10 old ones they are dropped and A's
+    // invitation is shown (1 arrival left: A's).
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn the_rate_window_slides() {
+        let Some(old) = Instant::now().checked_sub(INVITE_WINDOW) else {
+            return; // machine up for less than 10 minutes: cannot build an old Instant
+        };
+        let root = tempfile::tempdir().unwrap();
+        let (a, _ra) = start(&root.path().join("a"), "A").await;
+        let (b, rb) = start(&root.path().join("b"), "B").await;
+        a.peers_changed(vec![peer_of(&b)]);
+        let id = a.nearby_devices()[0].id.clone();
+
+        lock(&b.inner.invites).arrivals = std::iter::repeat_n(Instant::now(), 10).collect();
+        assert!(a.invite(&id).await.is_err(), "closed before the handshake");
+        assert!(b.pending_invite().is_none());
+        assert_eq!(lock(&b.inner.invites).arrivals.len(), 10);
+        assert_eq!(rb.count(|e| matches!(e, CoreEvent::InviteReceived { .. })), 0);
+
+        lock(&b.inner.invites).arrivals = std::iter::repeat_n(old, 10).collect();
+        a.invite(&id).await.unwrap();
+        wait_for("shown", || b.pending_invite().is_some()).await;
+        assert_eq!(lock(&b.inner.invites).arrivals.len(), 1);
+        a.shutdown().await;
+        b.shutdown().await;
+    }
+
+    // Case: a node in a group whose state says "removed" builds the offer it would send; and
+    // the same with the listener closed (network not allowed).
+    // Expected: in the group the offer names the person and people, has a tag and mine =
+    // false; removed → the offer names the device but carries no person, no people and no
+    // group tag; without a listener → NetworkNotAllowed.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn the_offer_of_a_removed_device_and_without_a_listener() {
+        let root = tempfile::tempdir().unwrap();
+        let (a, _ra) = start(&root.path().join("a"), "A's Mac").await;
+        a.create_team("correct horse battery", Some("Wen")).await.unwrap();
+        let o = a.inner.build_offer().unwrap();
+        assert_eq!(o.person_name.as_deref(), Some("Wen"));
+        assert!(!o.mine, "an offer is a new-person invitation until invite_as sets mine");
+        assert_eq!(o.people, vec!["Wen".to_string()]);
+        assert!(o.tag.is_some());
+        lock(&a.inner.state).removed = true;
+        let o = a.inner.build_offer().unwrap();
+        assert_eq!(o.name, "A's Mac");
+        assert_eq!((o.person_name, o.people, o.tag), (None, vec![], None));
+        lock(&a.inner.state).removed = false;
+        a.set_network_allowed(false);
+        wait_for("listener closed", || a.listen_port().is_none()).await;
+        assert!(matches!(a.inner.build_offer(), Err(CoreError::NetworkNotAllowed)));
+        a.shutdown().await;
     }
 }

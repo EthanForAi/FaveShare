@@ -152,6 +152,9 @@ targets:
     platform: iOS
     sources:
       - path: LocalPocketiOSTests
+      # The Share Extension's item classification is tested here (an app extension can't be a test host).
+      - path: ShareExtension/ShareViewController.swift
+      - path: ShareExtension/ShareComposeView.swift
     dependencies:
       - target: LocalPocketiOS
       - package: LocalPocketKit

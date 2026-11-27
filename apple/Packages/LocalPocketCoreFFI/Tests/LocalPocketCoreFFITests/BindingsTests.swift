@@ -35,11 +35,33 @@ final class BindingsTests: XCTestCase {
                              listenPort: nil, networkAllowed: false, testMode: true)
     }
 
-    func testVersions() {
-        XCTAssertFalse(coreVersion().isEmpty)
-        XCTAssertGreaterThan(protocolVersion(), 0)
+    /// One line of a core source file, found by its prefix, with the prefix and `suffix` removed.
+    private func coreSource(_ path: String, line prefix: String, suffix: String) throws -> String {
+        // #filePath: <repo>/apple/Packages/LocalPocketCoreFFI/Tests/LocalPocketCoreFFITests/BindingsTests.swift
+        var repo = URL(fileURLWithPath: #filePath)
+        for _ in 0..<6 { repo.deleteLastPathComponent() }
+        let text = try String(contentsOf: repo.appendingPathComponent("core").appendingPathComponent(path), encoding: .utf8)
+        let line = try XCTUnwrap(text.split(separator: "\n").first { $0.hasPrefix(prefix) }, "\(prefix) in core/\(path)")
+        return String(line.dropFirst(prefix.count).dropLast(suffix.count))
     }
 
+    // Case: read coreVersion() and protocolVersion() through the bindings, and the constants they
+    // come from in the core's sources (`[workspace.package] version` in core/Cargo.toml,
+    // `PROTOCOL_VERSION` in lp-model).
+    // Expected: coreVersion() equals the workspace version string exactly ("0.1.0" today) and
+    // protocolVersion() equals PROTOCOL_VERSION exactly (2 today); a core binary built from other
+    // sources fails.
+    func testVersions() throws {
+        let version = try coreSource("Cargo.toml", line: "version = \"", suffix: "\"")
+        XCTAssertFalse(version.isEmpty)
+        XCTAssertEqual(coreVersion(), version)
+        let proto = try coreSource("crates/lp-model/src/lib.rs", line: "pub const PROTOCOL_VERSION: u32 = ", suffix: ";")
+        XCTAssertEqual(protocolVersion(), try XCTUnwrap(UInt32(proto)))
+    }
+
+    // Case: start a node named "Test Mac" with an in-memory secret store, create text "Hello", list favorites, read the event stream.
+    // Expected: deviceName "Test Mac", a 32-char device id, the store received a "set" call; the list is exactly [id]
+    // with delivery .onlyHere; the first event is .libraryChanged.
     func testStartCreateListAndEvents() async throws {
         let (stream, listener) = CoreEventStream.make()
         let secrets = MemSecrets()
@@ -59,6 +81,8 @@ final class BindingsTests: XCTestCase {
         await node.shutdown()
     }
 
+    // Case: fetch a favorite with an unknown id, create a whitespace-only text, then call counts() after shutdown.
+    // Expected: FfiError.NotFound, FfiError.Invalid, and FfiError.Closed respectively.
     func testErrorsAreTyped() async throws {
         let node = try LocalPocketNode.start(config: config(), secrets: MemSecrets(), listener: CoreEventStream.make().1)
         do {
@@ -79,12 +103,16 @@ final class BindingsTests: XCTestCase {
         }
     }
 
+    // Case: start a node with a secret store whose get/set/delete all throw.
+    // Expected: start throws FfiError.Io.
     func testThrowingSecretStoreFailsStart() {
         XCTAssertThrowsError(try LocalPocketNode.start(config: config(), secrets: FailingSecrets(), listener: CoreEventStream.make().1)) { e in
             guard case FfiError.Io = e else { return XCTFail("\(e)") }
         }
     }
 
+    // Case: 40 createText calls run concurrently on one node.
+    // Expected: all 40 return, and counts().all is 40.
     func testConcurrentCalls() async throws {
         let node = try LocalPocketNode.start(config: config(), secrets: MemSecrets(), listener: CoreEventStream.make().1)
         try await withThrowingTaskGroup(of: String.self) { g in

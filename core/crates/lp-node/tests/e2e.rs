@@ -19,6 +19,12 @@ fn tmp() -> tempfile::TempDir {
 // TC31 (wrong password, attempts counted), join, TC42 (first merge of two filled libraries:
 // nothing lost, duplicates suggested), TC07/TC13 (a note reaches the other device in ≤ 5 s,
 // both directions), delivery status.
+// Case: Mac and iPhone each hold 12 favorites (incl. a near-identical note and the same file); the
+// phone joins first with a wrong password, then with the right one; then each side adds a note.
+// Expected: wrong password gives CoreError::WrongPassword, join_failures == 1, JoinAttemptFailed
+// {attempts: 1}, phone not in group; right password: admitter "MacBook", 2 members; both reach
+// 24 favorites with "asset:" and "text:" duplicate suggestions of 2; all files Local; each note
+// arrives within 5 s with ItemArrived; delivery Synced (SavedHere / UpToDate); phase UpToDate.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn join_then_first_merge_then_live_sync() {
     let root = tmp();
@@ -126,6 +132,12 @@ async fn join_then_first_merge_then_live_sync() {
 
 // TC12 (large file transfers and verifies), TC11/TC25 (shut down mid-transfer, restart,
 // resume from the partial file), TransferPaused instead of a failure.
+// Case: a 32 MiB file transfers over a throttled link; B shuts down after >= 4 MiB arrived, then
+// restarts at full speed.
+// Expected: after shutdown B holds a Partial file (0 < have < size), a TransferPaused (Disconnected
+// or NetworkNotAllowed) and no TransferFinished{ok:false}; after restart the file becomes Full
+// within 60 s, the first progress is >= the partial size, TransferFinished{ok:true} is sent and
+// the bytes match the source.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn large_file_resumes_after_restart() {
     let root = tmp();
@@ -218,6 +230,11 @@ async fn large_file_resumes_after_restart() {
 
 // TC13, TC40: no network → nothing is sent, changes queue, status says so; network back →
 // both sides catch up.
+// Case: a two-device group turns network off on A; both add notes (5 on A, 3 on B); then network
+// is turned back on.
+// Expected: offline: no sessions, phase WaitingForNetwork, no discovery_info, no listen port,
+// nothing crosses in 1.5 s, delivery Waiting / WaitingForNetwork, pending_changes == 5; online: all
+// notes cross within 10 s and TXT is "_localpocket._tcp" with keys v,k,n,c,i,g in that order.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn network_gate_queues_and_catches_up() {
     let root = tmp();
@@ -260,6 +277,11 @@ async fn network_gate_queues_and_catches_up() {
 
 // TC37 (delete → both in Recently Deleted; restore on the other → restored everywhere) and
 // TC15 (concurrent edits → the same conflict on both; resolving clears it on both).
+// Case: A deletes a synced note, B restores it; then both edit its title while apart and A
+// resolves the conflict with choice B.
+// Expected: both trashes hold 1 item after delete; A's trash is empty after B restores; after
+// reconnecting both show the same non-empty conflict and the same title, delivery Conflict;
+// after resolving, conflicts are empty on both and titles match.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn delete_restore_and_conflicts() {
     let root = tmp();
@@ -330,6 +352,9 @@ async fn delete_restore_and_conflicts() {
 
 // TC36: two devices move collections into each other while apart; both show the same tree,
 // without a cycle.
+// Case: while apart, A moves Work under Home and B moves Home under Work.
+// Expected: within 10 s both devices show the same (id, parent) tree with exactly one collection
+// having a parent (no cycle).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn collection_move_cycle_is_repaired_identically() {
     let root = tmp();
@@ -370,6 +395,12 @@ async fn collection_move_cycle_is_repaired_identically() {
 // TC18/TC26 (removal reaches the removed device and the others; it stops syncing and keeps
 // its data), TC33 (after a password change the removed device cannot rejoin with the old
 // password), plus rejoin with the new password.
+// Case: A removes B from a 3-device group, then changes the password; B tries the old one, then
+// joins with the new one.
+// Expected: B gets RemovedFromGroup, removed = true, phase RemovedFromGroup, TXT without "g", keeps
+// its data; C sees B removed; A recommends a password change; new notes reach C but not B; after
+// the change C has epoch 2, A no longer recommends a change, C reveals no password; old password
+// gives WrongPassword; new password rejoins (removed = false) and B catches up.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn remove_member_then_change_password() {
     let root = tmp();
@@ -444,6 +475,10 @@ async fn remove_member_then_change_password() {
 
 // TC17: a device that is not a member is refused right after the handshake; a device of
 // another group cannot even complete it.
+// Case: a stranger who knows the group id completes a Noise handshake; a device of another group
+// adds A as a static peer.
+// Expected: the stranger gets no frame (Ok(None) or Err) within 5 s; the other group's device
+// never connects (A online 0), does not get A's note, and A still has 1 member.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn non_members_are_refused() {
     use lp_model::{FrameReceiver, FrameSender};
@@ -502,6 +537,11 @@ async fn non_members_are_refused() {
 
 // TC27: with clipboard sharing off, history never crosses the wire, while favorites do (every
 // plaintext frame both nodes send and receive, joins included).
+// Case: clipboard sharing off on both; both record clips (one with a secret marker); A makes a
+// favorite and stars one clip; B joins.
+// Expected: the favorite and the starred clip text appear in tapped plaintext frames and sync; the
+// secret history text never appears in either tap; B's history count is 1, A's is 2; A's tap
+// logged more than 10 frames.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn history_never_crosses_the_wire() {
     let root = tmp();
@@ -576,6 +616,9 @@ async fn history_never_crosses_the_wire() {
 }
 
 // Phone lifecycle: background winds the session down and closes it; foreground reconnects.
+// Case: the phone writes a note, goes to background, the Mac adds a note, the phone returns.
+// Expected: the phone's note reaches the Mac before the session closes; both go offline; the Mac's
+// note does not reach the phone in 800 ms; after foreground it arrives within 10 s.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn phone_background_and_foreground() {
     let root = tmp();
@@ -602,6 +645,9 @@ async fn phone_background_and_foreground() {
 
 // TC16/TC38 node side: maintenance collects tombstones every current member acknowledged and
 // remembers them, and a removed member does not hold collection back.
+// Case: A deletes and purges a synced note; B acknowledges; both run maintenance.
+// Expected: B shows the record purged; A's maintenance collects 1 tombstone and was_collected is
+// true; B's maintenance also collects 1; A's favorite_record is then None.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn maintenance_collects_acknowledged_tombstones() {
     let root = tmp();
@@ -643,6 +689,9 @@ async fn maintenance_collects_acknowledged_tombstones() {
 
 // Both devices dial each other (as with Bonjour): exactly one session per pair survives,
 // deterministically, without reconnect churn, and sync works over it.
+// Case: both devices of a group dial each other.
+// Expected: after 2 s each has 1 session online; no further offline PeerStatus events in the next
+// 2 s, at most 1 per side overall; a note syncs over the surviving session.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn mutual_dialing_keeps_one_session() {
     let root = tmp();
@@ -668,6 +717,11 @@ async fn mutual_dialing_keeps_one_session() {
 
 // Bonjour path: a result is dialed only when its TXT group tag (`g`) matches ours; our own
 // advertisement is skipped. Host names (not only IPs) are accepted.
+// Case: B (no static peers) gets Bonjour results with a wrong tag, no tag and its own
+// advertisement, then one with A's correct "g" tag; A's TXT is read under several model names.
+// Expected: TXT k="mac", n="Mac", c = short code; n becomes "Mac mini"/"iMac" but stays "Mac"
+// for "Wen's Mac", "iPhone 17" or None; wrong/missing tag is not dialed (A online 0); the correct
+// tag connects both within 5 s.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn bonjour_results_are_dialed_by_group_tag() {
     use lp_node::DiscoveredPeer;
@@ -746,6 +800,10 @@ async fn bonjour_results_are_dialed_by_group_tag() {
 
 // Reinstall on iOS: the Keychain keeps the old group configuration while the library starts empty.
 // The fresh install must show "no group" and be able to join (or create a group) again.
+// Case: a joined phone reinstalls with the old Keychain kept; a Mac that created a group reinstalls.
+// Expected: the phone is not in a group and not removed, phase NoGroup; it rejoins (admitter
+// "MacBook", in_group) and receives a new note within 10 s; the Mac can create a group again
+// (in_group true).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn reinstall_with_stale_keychain_can_join_again() {
     let root = tmp();
@@ -785,6 +843,12 @@ async fn reinstall_with_stale_keychain_can_join_again() {
 // Teams: Anna's Mac founds the group, Anna's phone joins as her device (with the code her Mac
 // shows), Ben joins as a new person. Ben gets only what is in Team collections; Anna's phone
 // gets everything of Anna's. A wrong code adds nobody.
+// Case: Anna's Mac creates a team; Eve tries MyDevice with a made-up code; Anna's phone joins as
+// her device, Ben as a new person; Anna shares "Menus" as Team, Ben adds to it; Anna turns Team off.
+// Expected: Eve gets WrongDeviceCode and is not in a group; the phone gets the private and shared
+// notes; Ben gets only the shared one; Ben sees is_team, his name "Ben", Anna's Mac with person
+// "Anna"; the phone has Anna's person id; Ben's favorite reaches the Mac; after Team off Ben's copy
+// of the shared note is withdrawn while Ben's favorite stays on the Mac.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn team_members_see_shared_collections_only() {
     let root = tmp();

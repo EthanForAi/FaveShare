@@ -105,9 +105,9 @@ public final class SyncCoordinator {
 
     /// Re-query `discoveryInfo()` and update the advertisement.
     public func refreshAdvertisement() async {
-        let info = (isForeground && networkAllowed) ? await core.discoveryInfo() : nil
+        let info = discoveryWanted ? await core.discoveryInfo() : nil
         // State may have changed during the await.
-        let wanted = (isForeground && networkAllowed) ? info : nil
+        let wanted = discoveryWanted ? info : nil
         if wanted != advertised {
             advertiser.update(wanted)
             advertised = wanted
@@ -115,6 +115,11 @@ public final class SyncCoordinator {
     }
 
     // MARK: Internals
+
+    /// Advertise and browse only between `start()` and `shutdown()`, in the foreground, while sync
+    /// is allowed. Without the first condition a late network callback or a subscription change
+    /// after `shutdown()` would start discovery again.
+    private var discoveryWanted: Bool { isStarted && isForeground && networkAllowed }
 
     private func applyNetwork() async {
         let allowed = (networkOverride ?? monitorAllowed) && syncEntitled
@@ -125,7 +130,7 @@ public final class SyncCoordinator {
     }
 
     private func updateBrowser() {
-        let want = isForeground && networkAllowed
+        let want = discoveryWanted
         if want && !browsing {
             browsing = true
             browser.start(serviceType: advertised?.serviceType ?? DiscoveryTXT.serviceType)

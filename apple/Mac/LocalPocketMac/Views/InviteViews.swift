@@ -115,7 +115,7 @@ struct InviteSheet: View {
                 Text(inv.myDevice ? "Add one of your devices" : "Invite a family member")
                     .font(LP.display(17, .semibold))
                 TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                    if inv.expiresAt > ctx.date {
+                    if let validFor = DevicesModel.validFor(inv.expiresAt, now: ctx.date) {
                         HStack(alignment: .top, spacing: 18) {
                             if let url = dev.inviteURL, let img = QRCode.image(for: url.absoluteString, size: 156) {
                                 Image(nsImage: img).interpolation(.none).resizable().frame(width: 156, height: 156)
@@ -130,8 +130,7 @@ struct InviteSheet: View {
                                     .textSelection(.enabled)
                                     .accessibilityLabel(Text("Device code \(inv.code)"))
                                     .accessibilityIdentifier("devices.inviteCode")
-                                let left = Int(inv.expiresAt.timeIntervalSince(ctx.date))
-                                Text("Valid for \(left / 60):\(String(format: "%02d", left % 60))")
+                                Text(validFor)
                                     .font(.system(size: 12).monospacedDigit()).foregroundStyle(LP.muted)
                                 Text(inv.myDevice
                                      ? "Scan it with the new iPhone, or on the new device pick this Mac and type the code. It gets all your favorites, including Only me ones. Never give it to someone else."

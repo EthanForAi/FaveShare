@@ -48,7 +48,30 @@ struct NamedFiles {
         n = n.trimmingCharacters(in: .whitespacesAndNewlines)
         while n.hasPrefix(".") { n.removeFirst() }
         if n.isEmpty { n = fallback }
-        return String(n.prefix(200))
+        return shortened(n)
+    }
+
+    /// At most 200 characters and 255 UTF-8 bytes (the APFS name limit), keeping a short
+    /// extension so the shortened name still opens as the same type.
+    static func shortened(_ n: String) -> String {
+        let maxCharacters = 200, maxBytes = 255
+        if n.count <= maxCharacters && n.utf8.count <= maxBytes { return n }
+        let ext = (n as NSString).pathExtension
+        let suffix = !ext.isEmpty && ext.count <= 16 && ext.utf8.count <= 64 ? "." + ext : ""
+        let whole = suffix.isEmpty ? Substring(n) : n.dropLast(suffix.count)
+        var base = whole.prefix(maxCharacters - suffix.count)
+        while !base.isEmpty && base.utf8.count + suffix.utf8.count > maxBytes { base.removeLast() }
+        if base.isEmpty {
+            // One huge character (a long combining sequence): cut it by scalars instead.
+            var scalars = String.UnicodeScalarView(), bytes = suffix.utf8.count
+            for s in whole.unicodeScalars {
+                bytes += String(s).utf8.count
+                if bytes > maxBytes { break }
+                scalars.append(s)
+            }
+            base = Substring(String(scalars))
+        }
+        return String(base) + suffix
     }
 
     /// A path named `filename` that refers to the same bytes as `assetPath`.

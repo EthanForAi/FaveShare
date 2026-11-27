@@ -2,6 +2,9 @@ import XCTest
 @testable import LocalPocketKit
 
 final class LocalizationTests: XCTestCase {
+    // Case: in a fresh defaults suite, apply Simplified Chinese, then Traditional Chinese, then System.
+    // Expected: starts .system; zh-Hans writes AppleLanguages ["zh-Hans"] and reads back .simplifiedChinese;
+    // then .traditionalChinese; System removes AppleLanguages and reads back .system.
     func testLanguageChoiceRoundTrip() throws {
         let suite = "lp-lang-test-\(UUID().uuidString)"
         let d = try XCTUnwrap(UserDefaults(suiteName: suite))
@@ -17,6 +20,9 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(AppLanguage.current(d, domain: suite), .system)
     }
 
+    // Case: AppLanguage.match on locale ids (zh-Hans-CN, zh-Hant-TW, zh-TW, en-GB, fr, fr-CA, ja-JP, es-419, pt-PT, pt_BR, ar-SA, sv).
+    // Expected: the matching language for each (pt-PT and pt_BR -> portugueseBrazil, sv -> .system); 22 cases with 22 distinct
+    // native names; English is "English" and Simplified Chinese "简体中文".
     func testLanguageIdentifiers() {
         XCTAssertEqual(AppLanguage.match("zh-Hans-CN"), .simplifiedChinese)
         XCTAssertEqual(AppLanguage.match("zh-Hant-TW"), .traditionalChinese)
@@ -37,6 +43,9 @@ final class LocalizationTests: XCTestCase {
     }
 
     /// Without an app catalog the core wording stays the exact English text.
+    // Case: format delivery, member, stored-size and error texts with no app catalog.
+    // Expected: the exact English strings, e.g. "Downloading… 42%", "Nearby · sending 3 changes", "Text · 12 characters",
+    // "Too many tries. Wait 5 minutes, then try again."
     func testCoreTextEnglishIsUnchanged() {
         XCTAssertEqual(CoreText.delivery(.downloading, percent: 42), "Downloading… 42%")
         XCTAssertEqual(CoreText.delivery(.waitingForWiFi), "Waiting for Wi-Fi")
@@ -49,6 +58,8 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(CoreError.tooManyAttempts(retryAfterSeconds: 300).errorDescription, "Too many tries. Wait 5 minutes, then try again.")
     }
 
+    // Case: a seeded MockCore Mac reads its group state and the first favorite's details.
+    // Expected: the first member has status "This device" and code .thisDevice; the first delivery has code .savedHere and status "Saved here".
     func testMockCoreWordingUsesCodes() async throws {
         let mac = MockCore(deviceName: "MacBook", kind: .mac)
         let g = try await mac.groupState()

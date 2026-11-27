@@ -84,6 +84,8 @@ where
     }
 }
 
+// Case: start a node with data_dir " " (blank).
+// Expected: Err(FfiError::Invalid).
 #[test]
 fn rejects_an_empty_data_dir() {
     let cfg = FfiNodeConfig {
@@ -103,6 +105,14 @@ fn rejects_an_empty_data_dir() {
     assert!(matches!(r, Err(FfiError::Invalid { .. })));
 }
 
+// Case: one node runs the whole library API: create, query filters, edit, tags, pin, counts, move,
+// delete/restore/purge, collections, file import and thumbnails, settings, then shutdown.
+// Expected: name "Studio", 32-char id; blank text Invalid, unknown ids NotFound; 2 favorites
+// OnlyHere; filters return the link (unsorted), the note (collection, "ship"), 1 link, none at
+// limit 0; tags normalized to ["faq", "support"], pinned first; counts (2, 1, 0); trash shows 30
+// days left; purge leaves 1; second import gives a dedupe hint, missing file SourceMissing, 2
+// thumbnail jobs then 1; settings read back equal, phase NoGroup; LibraryChanged emitted; calls
+// after shutdown fail with FfiError::Closed.
 #[test]
 fn library_round_trip() {
     let dir = tempfile::tempdir().unwrap();
@@ -334,6 +344,13 @@ fn library_round_trip() {
     assert!(matches!(block(n.counts()), Err(FfiError::Closed)));
 }
 
+// Case: record text, repeat text, link, file, name-only file and image clips; read, star, pin,
+// remove, clear; then record from an excluded app.
+// Expected: the repeat returns None; 5 clips stored as Text{5}, Reference ("Report.pdf"),
+// NameOnly, CachedCopy{4}; search "report" finds 1; contents Text, Reference with bookmark,
+// Unavailable, File; starring gives a Link and a "Report.pdf" favorite, name-only gives
+// SourceMissing; after marking missing the file is Unavailable; pinned clip first, remove 1,
+// history 4, clear removes 3 leaving the pinned one; excluded app returns None; HistoryChanged emitted.
 #[test]
 fn history_round_trip() {
     let dir = tempfile::tempdir().unwrap();
@@ -501,6 +518,14 @@ fn history_round_trip() {
     assert!(events.any(|e| *e == FfiEvent::HistoryChanged));
 }
 
+// Case: A creates a group and advertises; B tries wrong passwords, a wrong device code, then joins
+// as A's device; A writes a note; A removes B and changes the password.
+// Expected: short password Invalid; TXT has v, k, n, c, g with k "mac"; wrong passwords give
+// attempts_left 4 then 3 and A gets JoinAttemptFailed; bad code WrongDeviceCode; 9-char code
+// joins B as person "Wen", not a team, admitter "Studio Mac", static peer 127.0.0.1:port; the note
+// arrives with ItemArrived from "Studio Mac" and A shows Synced, B UpToDate as "Laptop"; 2 members,
+// 1 online peer; B gets RemovedFromGroup and removed = true; a password change is recommended
+// until it is changed.
 #[test]
 fn two_nodes_join_sync_and_remove() {
     let (da, db) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());

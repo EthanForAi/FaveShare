@@ -250,11 +250,16 @@ pub struct AdmitOutcome {
 
 /// Clean a display name received from another device.
 pub fn sanitize_name(name: &str) -> String {
-    let s: String = name
+    let mut s: String = name
         .chars()
         .filter(|c| !c.is_control())
         .take(MAX_DEVICE_NAME_CHARS)
         .collect();
+    // 64 characters can be up to 256 bytes (CJK, emoji), but a membership entry with a name
+    // over `MAX_NAME_BYTES` is invalid: cut at a character boundary.
+    while s.len() > membership::MAX_NAME_BYTES {
+        s.pop();
+    }
     let s = s.trim();
     if s.is_empty() {
         "Device".to_string()
@@ -787,7 +792,15 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
             None => (cfg, ctx.log),
             Some((c, l)) => (c, l),
         };
-        let mut log = base.to_vec();
+        // Only the entries that count: a stored entry can stop counting after it was
+        // accepted (its author's earlier-dated removal arrived later, protocol.md §8 O1/O2),
+        // and the joiner rejects a log with invalid entries.
+        let valid = membership::derive(base).valid;
+        let mut log: Vec<MemberEntry> = base
+            .iter()
+            .filter(|e| valid.contains(&e.id))
+            .cloned()
+            .collect();
         if !log.iter().any(|e| e.id == entry.id) {
             log.push(entry.clone());
         }

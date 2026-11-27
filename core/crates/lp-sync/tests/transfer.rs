@@ -22,6 +22,11 @@ fn finished(n: &Node, ok: bool, incoming: bool) -> usize {
         .count()
 }
 
+// Case: A holds a 2 MB + 123 B file favorite and syncs with B; then each side adds a file and
+// they sync again (both directions at once).
+// Expected: B has the favorite and the full file with matching hash; assets_received/sent list
+// the hash; one ok TransferFinished on each side and at least one incoming TransferProgress on B;
+// after the second sync each side has the other's file in full.
 #[tokio::test(start_paused = true)]
 async fn file_transfers_and_verifies() {
     let a = Node::new(1);
@@ -64,6 +69,10 @@ async fn file_transfers_and_verifies() {
 }
 
 // TC11, TC25: interrupt a large transfer; the next session resumes from the partial offset.
+// Case: a 20 MB transfer is cut after 200 frames, then the devices sync again.
+// Expected: first run ends ChannelClosed on both sides with B holding a partial file (0 < have <
+// size); the second run sends and reads exactly size - have bytes, and B ends with the full file
+// whose hash matches.
 #[tokio::test(start_paused = true)]
 async fn interrupted_transfer_resumes_from_offset() {
     let a = Node::new(1);
@@ -103,6 +112,9 @@ async fn interrupted_transfer_resumes_from_offset() {
 }
 
 // TC12: a corrupted chunk fails verification, the file is retried once and then verifies.
+// Case: B's first write of a 3 MB file is corrupted.
+// Expected: exactly 1 verify failure, the file is still received with a matching hash, and no
+// failed TransferFinished on B.
 #[tokio::test(start_paused = true)]
 async fn corrupt_chunk_is_retried() {
     let a = Node::new(1);
@@ -118,6 +130,9 @@ async fn corrupt_chunk_is_retried() {
 }
 
 // TC12: when the retry fails too, the failure is reported and nothing is shown as available.
+// Case: every write of a 1 MB file on B is corrupted; later the fault is removed and they sync again.
+// Expected: 2 verify failures, assets_failed lists the hash, presence Missing, one failed
+// TransferFinished; after the fault is gone the next sync leaves the file Full.
 #[tokio::test(start_paused = true)]
 async fn repeated_corruption_reports_failure() {
     let a = Node::new(1);
@@ -140,6 +155,9 @@ async fn repeated_corruption_reports_failure() {
 }
 
 // TC24: not enough space (size + 10 %) pauses the download: no partial, no complete file.
+// Case: B's free space is the file size + 5 %, below the size + 10 % needed; later 100 MB is free.
+// Expected: the record arrives but the file stays Missing; one paused asset needing >= size +
+// 10 %; no failed TransferFinished and one TransferPaused(NoSpace); after space frees, the file is Full.
 #[tokio::test(start_paused = true)]
 async fn low_free_space_pauses_download() {
     let a = Node::new(1);
@@ -178,6 +196,9 @@ async fn low_free_space_pauses_download() {
 }
 
 // TC24: the disk fills up mid-transfer: paused with the partial file kept, then resumed.
+// Case: B runs out of space after 1 MB of a 4 MB file; then the limit is lifted and they sync again.
+// Expected: one paused asset and Partial { have: 1 MB }; the next sync sends size - 1 MB bytes
+// and the file is Full.
 #[tokio::test(start_paused = true)]
 async fn disk_full_mid_transfer_keeps_partial_and_resumes() {
     let a = Node::new(1);
@@ -200,6 +221,8 @@ async fn disk_full_mid_transfer_keeps_partial_and_resumes() {
     ));
 }
 
+// Case: A has a file favorite but has lost the file bytes.
+// Expected: B's outcome lists the hash in assets_unavailable and B's presence is Missing.
 #[tokio::test(start_paused = true)]
 async fn missing_on_peer_is_unavailable() {
     let a = Node::new(1);
@@ -213,6 +236,9 @@ async fn missing_on_peer_is_unavailable() {
 }
 
 // On-demand (iPhone): an explicitly requested file downloads in a running session.
+// Case: persistent session where B does not want the file until it calls want() and notifies
+// asset_req after 1 s.
+// Expected: Missing before the request; Full 1 s after it; both sessions end Ok when cancelled.
 #[tokio::test(start_paused = true)]
 async fn explicit_request_wakes_running_session() {
     let a = Node::new(1);
@@ -249,6 +275,9 @@ async fn explicit_request_wakes_running_session() {
 }
 
 // XFER-01: a text note is delivered while a large file is still streaming.
+// Case: a 20 MB file streams over a ~10 MB/s link; once B has > 2 MB, A creates a text note.
+// Expected: the note reaches B in under 600 ms of virtual time while the file is still Partial;
+// the file later completes with a matching hash and both sessions end Ok.
 #[tokio::test(start_paused = true)]
 async fn text_note_overtakes_large_file() {
     let a = Node::new(1);
@@ -305,6 +334,8 @@ async fn text_note_overtakes_large_file() {
 }
 
 // The sliding window bounds chunks in flight regardless of file size.
+// Case: 5 MB file with chunk_window 4 over a 5 ms latency link.
+// Expected: bytes read on A minus bytes written on B never exceed 4 chunks; the file ends Full.
 #[tokio::test(start_paused = true)]
 async fn window_bounds_chunks_in_flight() {
     let a = Node::new(1);

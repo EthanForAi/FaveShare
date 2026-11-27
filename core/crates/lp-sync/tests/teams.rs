@@ -38,6 +38,9 @@ fn shown(n: &Node, id: &RecordId) -> Option<String> {
         .and_then(|f| f.body.value)
 }
 
+// Case: Anna (a1) has a private and a Team favorite; she syncs with Ben and her a2, Ben syncs with Cara; Ben edits the Team one.
+// Expected: a2 shows the private body "anna only"; Ben and Cara show "for everyone" and hold no record at all of the
+// private one; Ben's edit "edited by ben" reaches a2, whose private favorite is unchanged.
 #[tokio::test(start_paused = true)]
 async fn private_favorites_stay_with_their_person() {
     let (a1, a2, b, c) = team();
@@ -63,6 +66,9 @@ async fn private_favorites_stay_with_their_person() {
     assert_eq!(shown(&a2, &private).as_deref(), Some("anna only"));
 }
 
+// Case: a Team favorite "v1" reaches Ben and Cara; Anna makes it Private and syncs with Ben; Cara (stale) syncs with Ben; Anna edits to "v2" and shares again.
+// Expected: Ben keeps a hidden copy with empty title and body None; after Cara meets Ben both copies are hidden and
+// Anna still shows "v1"; after re-sharing Ben and Cara both show "v2".
 #[tokio::test(start_paused = true)]
 async fn making_private_withdraws_copies_and_sharing_again_restores_them() {
     let (a1, _a2, b, c) = team();
@@ -97,6 +103,8 @@ async fn making_private_withdraws_copies_and_sharing_again_restores_them() {
     assert_eq!(shown(&c, &id).as_deref(), Some("v2"));
 }
 
+// Case: Anna has a private collection and a Team one ("Price lists"); syncs with Ben and a2; then makes "Price lists" Private.
+// Expected: Ben has no private collection but has "Price lists"; a2 has "Anna's"; after the change Ben's copy is hidden with an empty name.
 #[tokio::test(start_paused = true)]
 async fn private_collections_stay_with_their_person() {
     let (a1, a2, b, _c) = team();
@@ -119,6 +127,8 @@ async fn private_collections_stay_with_their_person() {
     assert!(c.hidden && c.name.value.is_empty());
 }
 
+// Case: Anna has a private file and a Team file; Ben asks for both by hash during sync.
+// Expected: Ben receives the Team file bytes, not the private file's; the private hash is in assets_unavailable.
 #[tokio::test(start_paused = true)]
 async fn files_are_served_only_to_people_who_may_see_them() {
     let (a1, _a2, b, _c) = team();
@@ -136,6 +146,9 @@ async fn files_are_served_only_to_people_who_may_see_them() {
     assert!(ob.assets_unavailable.contains(&private_file.hash));
 }
 
+// Case: Anna and Ben (synced once) both mark their cursors needs_full_reconcile and sync again.
+// Expected: the session reports full_reconcile with purged_by_reconcile 0; Anna still shows her private favorite,
+// Ben still has no copy of it, and Ben shows the shared one ("shared").
 #[tokio::test(start_paused = true)]
 async fn full_reconciliation_never_purges_private_records() {
     let (a1, _a2, b, _c) = team();
@@ -166,6 +179,8 @@ async fn full_reconciliation_never_purges_private_records() {
     assert_eq!(shown(&b, &shared).as_deref(), Some("shared"));
 }
 
+// Case: Anna's membership log has a PersonName entry; Ben only speaks protocol 1 (proto_min = proto_max = 1).
+// Expected: Anna's session result is Err(CoreError::VersionMismatch) and Ben receives no favorites.
 #[tokio::test(start_paused = true)]
 async fn devices_without_team_support_are_refused_once_the_log_uses_teams() {
     let (a1, _a2, b, _c) = team();
@@ -215,6 +230,8 @@ impl lp_model::ClipSource for OneClipFile {
     }
 }
 
+// Case: a file is marked as a clipboard file on a1; Ben and then a2 (Anna's other device) ask for it by hash.
+// Expected: Ben gets no bytes and the hash is in assets_unavailable; a2 receives the bytes.
 #[tokio::test(start_paused = true)]
 async fn clipboard_files_are_served_to_my_own_devices_only() {
     let (mut a1, a2, b, _c) = team();

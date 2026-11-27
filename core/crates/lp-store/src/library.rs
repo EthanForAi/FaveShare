@@ -112,7 +112,7 @@ fn blob32(b: Option<Vec<u8>>) -> Option<[u8; 32]> {
 }
 
 /// Clean a user-supplied tag list: trimmed, non-empty, unique, in order.
-fn clean_tags(tags: &[String]) -> Vec<String> {
+pub(crate) fn clean_tags(tags: &[String]) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for t in tags {
         let t = t.trim().trim_start_matches('#').trim();
@@ -931,7 +931,7 @@ impl Store {
                     ));
                 }
                 let pc = ctx.collection(&p)?;
-                if pc.deleted.value.is_some() {
+                if pc.deleted.value.is_some() || pc.hidden {
                     return Err(CoreError::NotFound(format!("collection {p}")));
                 }
                 cur = pc.parent.value;
@@ -946,6 +946,10 @@ impl Store {
     /// Recently Deleted; otherwise they move to Unsorted.
     pub fn delete_collection(&self, id: &RecordId, delete_contents: bool) -> Result<()> {
         self.write(|ctx| {
+            if ctx.collection(id)?.hidden {
+                // A withdrawn copy of another person's collection: not ours to delete.
+                return Err(CoreError::NotFound(format!("collection {id}")));
+            }
             let subtree = Self::subtree(ctx, id)?;
             for cid in &subtree {
                 let mut rec = ctx.collection(cid)?;
@@ -1068,5 +1072,73 @@ impl Store {
             )
             .db()
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn v(items: &[&str]) -> Vec<String> {
+        items.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn clean_tags_table() {
+        // Case: user-typed tag lists (see each label).
+        // Expected: trimmed, leading '#' removed, empties dropped, duplicates dropped, input order.
+        let rows: Vec<(&str, Vec<String>, Vec<String>)> = vec![
+            ("empty list", v(&[]), v(&[])),
+            ("plain", v(&["work", "home"]), v(&["work", "home"])),
+            (
+                "order is kept, not sorted",
+                v(&["zeta", "alpha"]),
+                v(&["zeta", "alpha"]),
+            ),
+            (
+                "surrounding spaces",
+                v(&["  work  ", "\thome\n"]),
+                v(&["work", "home"]),
+            ),
+            ("leading hash", v(&["#work"]), v(&["work"])),
+            ("several hashes and spaces", v(&[" ## work "]), v(&["work"])),
+            ("hash inside is kept", v(&["c#", "a#b"]), v(&["c#", "a#b"])),
+            ("only a hash", v(&["#", " # ", ""]), v(&[])),
+            ("whitespace only", v(&["   ", "\t"]), v(&[])),
+            ("exact duplicates", v(&["a", "a", "b", "a"]), v(&["a", "b"])),
+            (
+                "duplicate after cleaning",
+                v(&["a", "#a", " a "]),
+                v(&["a"]),
+            ),
+            (
+                "case is significant",
+                v(&["Work", "work"]),
+                v(&["Work", "work"]),
+            ),
+            ("inner space is kept", v(&["to do"]), v(&["to do"])),
+            (
+                "Chinese and emoji",
+                v(&["#客户", "🔥", "客户"]),
+                v(&["客户", "🔥"]),
+            ),
+        ];
+        for (label, input, want) in rows {
+            assert_eq!(clean_tags(&input), want, "{label}");
+        }
+    }
+
+    #[test]
+    fn blob_helpers_reject_wrong_lengths() {
+        // Case: byte vectors of the right and wrong length, and NULL.
+        // Expected: Some(array) only for exactly 16 (blob16) or 32 (blob32) bytes.
+        assert_eq!(blob16(Some(vec![7; 16])), Some([7u8; 16]));
+        assert_eq!(blob16(Some(vec![7; 15])), None);
+        assert_eq!(blob16(Some(vec![7; 17])), None);
+        assert_eq!(blob16(Some(Vec::new())), None);
+        assert_eq!(blob16(None), None);
+        assert_eq!(blob32(Some(vec![9; 32])), Some([9u8; 32]));
+        assert_eq!(blob32(Some(vec![9; 16])), None);
+        assert_eq!(blob32(None), None);
     }
 }
