@@ -78,6 +78,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        @Bindable var model = model
         ZStack(alignment: .top) {
             if let entry = model.onboarding {
                 OnboardingFlow(entry: entry)
@@ -90,6 +91,9 @@ struct RootView: View {
         }
         .animation(LP.spring, value: model.onboarding)
         .background(LP.bg.ignoresSafeArea())
+        // Invitations from nearby devices show wherever the user is, onboarding included.
+        .sheet(item: $model.incomingInvite) { inv in InvitePromptSheet(invite: inv) }
+        .sheet(item: $model.outgoing) { o in InvitingSheet(state: o) }
     }
 }
 

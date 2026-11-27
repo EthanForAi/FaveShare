@@ -567,6 +567,67 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     public func peersChanged(_ endpoints: [PeerEndpoint]) async {}
     public func setForeground(_ fg: Bool) async { foreground = fg }
 
+    // MARK: Nearby invites (simulated)
+
+    /// Devices the Nearby list shows (demo mode, previews, screenshots).
+    public var demoNearby: [NearbyDevice] = [
+        NearbyDevice(id: "demo-iphone", model: "iPhone 17", kind: .iphone, shortCode: "4821", inOtherGroup: false),
+        NearbyDevice(id: "demo-mac", model: "MacBook Air", kind: .mac, shortCode: "0937", inOtherGroup: true),
+    ]
+    /// How a simulated invitation ends, and after how long.
+    public var demoInviteOutcome: InviteOutcome = .joined
+    public var demoInviteDelay: Duration = .seconds(2)
+    /// An invitation to show on this device (demo mode, screenshots of the prompt).
+    public var demoIncoming: IncomingInvite?
+
+    public func nearbyDevices() async -> [NearbyDevice] {
+        networkAllowed ? lock.withLock { demoNearby } : []
+    }
+
+    public func invite(nearbyId: String) async throws -> OutgoingInvite {
+        guard networkAllowed else { throw CoreError.networkNotAllowed }
+        guard let d = lock.withLock({ demoNearby.first { $0.id == nearbyId } }) else { throw CoreError.notFound }
+        let out = OutgoingInvite(id: UInt64.random(in: 1...1_000_000), number: 47)
+        let outcome = demoInviteOutcome, delay = demoInviteDelay
+        Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self else { return }
+            if outcome == .joined {
+                self.hasGroup = true
+                self.lock.withLock { self.demoNearby.removeAll { $0.id == nearbyId } }
+                self.emit(.membersChanged)
+                self.emit(.nearbyChanged)
+            }
+            self.emit(.inviteAnswered(id: out.id, outcome: outcome, name: outcome == .joined ? "Anna's \(d.model)" : d.model))
+        }
+        return out
+    }
+
+    public func cancelInvite(id: UInt64) async {}
+
+    public func pendingInvite() async -> IncomingInvite? { demoIncoming }
+
+    public func answerInvite(id: UInt64, accept: Bool, name: String?) async throws {
+        guard demoIncoming?.id == id else { throw CoreError.notFound }
+        demoIncoming = nil
+        emit(.inviteClosed(id: id))
+        guard accept else { return }
+        try await Task.sleep(for: .milliseconds(500))
+        hasGroup = true
+        removed = false
+        if let name, !name.isEmpty { personName = name }
+        emit(.membersChanged)
+        emit(.syncStatusChanged)
+    }
+
+    /// Show an invitation here as if a nearby device sent one (demo mode).
+    public func simulateIncomingInvite(from name: String = "Wen's Mac", person: String? = "Wen") {
+        let inv = IncomingInvite(id: UInt64.random(in: 1...1_000_000), fromName: name, fromKind: .mac, personName: person,
+                                 people: [person, "Anna"].compactMap { $0 }, number: 47)
+        demoIncoming = inv
+        emit(.inviteReceived(inv))
+    }
+
     // MARK: Settings
 
     public func settings() async -> Settings { _settings }

@@ -43,6 +43,15 @@ pub struct GroupConfig {
     /// Random; derives the discovery tag. Rotated with every password change.
     #[serde(serialize_with = "ser_array", deserialize_with = "de_array")]
     pub group_secret: [u8; 32],
+    /// The password is random and nobody knows it (a group made by a nearby invite). Members
+    /// then change it by themselves after a device leaves or is removed. Omitted when false,
+    /// so configurations of older devices stay byte-identical.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub auto: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 impl fmt::Debug for GroupConfig {
@@ -104,6 +113,7 @@ impl GroupConfig {
             kdf,
             password_verifier: *verifier,
             group_secret,
+            auto: false,
         };
         group_secret.zeroize();
         Ok(cfg)
@@ -202,6 +212,20 @@ impl GroupManager {
         hlc: Hlc,
         kdf: KdfParams,
     ) -> Result<(GroupConfig, MemberEntry)> {
+        self.create_group_full(password, name, kind, hlc, kdf, false)
+    }
+
+    /// [`create_group_with_params`](Self::create_group_with_params); `auto`: the password is
+    /// random and never shown (see [`GroupConfig::auto`]).
+    pub fn create_group_full(
+        &self,
+        password: &str,
+        name: &str,
+        kind: DeviceKind,
+        hlc: Hlc,
+        kdf: KdfParams,
+        auto: bool,
+    ) -> Result<(GroupConfig, MemberEntry)> {
         check_password_rules(password)?;
         check_kdf_for_new_config(kdf)?;
         let _g = self.guard()?;
@@ -220,7 +244,8 @@ impl GroupManager {
             person: None,
         };
         let entry = sign_entry_with_id(&self.identity, id, op, hlc);
-        let cfg = GroupConfig::new(id.0, 1, password, kdf)?;
+        let mut cfg = GroupConfig::new(id.0, 1, password, kdf)?;
+        cfg.auto = auto;
         self.save_config(&cfg)?;
         self.store.set(GROUP_PASSWORD_SECRET, password.as_bytes())?;
         Ok((cfg, entry))
@@ -234,6 +259,17 @@ impl GroupManager {
         new_password: &str,
         hlc: Hlc,
     ) -> Result<(GroupConfig, MemberEntry)> {
+        self.change_password_full(new_password, hlc, false)
+    }
+
+    /// [`change_password`](Self::change_password); `auto`: a random password nobody sees
+    /// (automatic change after a removal in a group made by a nearby invite).
+    pub fn change_password_full(
+        &self,
+        new_password: &str,
+        hlc: Hlc,
+        auto: bool,
+    ) -> Result<(GroupConfig, MemberEntry)> {
         check_password_rules(new_password)?;
         let _g = self.guard()?;
         let old = self.config()?.ok_or(CoreError::NoGroup)?;
@@ -246,7 +282,8 @@ impl GroupManager {
         } else {
             KdfParams::DEFAULT
         };
-        let cfg = GroupConfig::new(old.group_id, epoch, new_password, kdf)?;
+        let mut cfg = GroupConfig::new(old.group_id, epoch, new_password, kdf)?;
+        cfg.auto = auto;
         let entry = sign_entry(&self.identity, MemberOp::PasswordChanged { epoch }, hlc);
         self.save_config(&cfg)?;
         self.store
@@ -341,7 +378,14 @@ impl GroupAuthority for GroupManager {
         if local.group_id != incoming.group_id {
             return Err(CoreError::Invalid("configuration of another group".into()));
         }
-        if incoming.epoch <= local.epoch {
+        // Newest epoch wins. Two members may change the password at the same time (the
+        // automatic change after a removal): for the same epoch the configuration with the
+        // larger SHA-256(group_secret) wins everywhere, so the group ends up on one secret.
+        let newer = incoming.epoch > local.epoch
+            || (incoming.epoch == local.epoch
+                && incoming.group_secret != local.group_secret
+                && tie_rank(&incoming) > tie_rank(&local));
+        if !newer {
             return Ok(false);
         }
         self.save_config(&incoming)?;
@@ -349,6 +393,12 @@ impl GroupAuthority for GroupManager {
         self.store.delete(GROUP_PASSWORD_SECRET)?;
         Ok(true)
     }
+}
+
+/// Orders two configurations of the same epoch (see `apply_group_config`).
+fn tie_rank(c: &GroupConfig) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(c.group_secret).into()
 }
 
 #[cfg(test)]

@@ -855,6 +855,70 @@ impl LocalPocketNode {
         }
     }
 
+    // ------------------------------------------------------------------ nearby invites
+
+    /// Devices on this network that can be invited (FaveShare open there, not in this
+    /// device's group). Refresh on `FfiEvent::NearbyChanged`.
+    pub fn nearby_devices(&self) -> Vec<FfiNearbyDevice> {
+        if self.check_open().is_err() {
+            return Vec::new();
+        }
+        self.node.nearby_devices().into_iter().map(Into::into).collect()
+    }
+
+    /// Invites a nearby device (it must be online now). Returns once it shows the invitation
+    /// with the same number; the answer arrives as `FfiEvent::InviteAnswered`. Without a
+    /// group, one is made when it accepts (random password nobody needs).
+    pub async fn invite(&self, nearby_id: String) -> Result<FfiOutgoingInvite, FfiError> {
+        self.check_open()?;
+        let node = self.node.clone();
+        let o = self
+            .rt
+            .run(async move { Ok(node.invite(&nearby_id).await?) })
+            .await?;
+        Ok(FfiOutgoingInvite {
+            id: o.id,
+            number: o.number,
+        })
+    }
+
+    /// Withdraws an invitation this device sent.
+    pub fn cancel_invite(&self, id: u64) {
+        if self.check_open().is_err() {
+            return;
+        }
+        self.node.cancel_invite(id);
+    }
+
+    /// The invitation waiting for an answer here, if any (e.g. after the screen reopened).
+    pub fn pending_invite(&self) -> Option<FfiIncomingInvite> {
+        if self.check_open().is_err() {
+            return None;
+        }
+        self.node.pending_invite().map(Into::into)
+    }
+
+    /// Answers the invitation `id`. Accept: leaves the current group (if any) and joins the
+    /// inviter's as a new person (`name`: what teammates see). Returns the join result, or
+    /// `None` after a decline. `NotFound` if it was withdrawn or timed out.
+    pub async fn answer_invite(
+        &self,
+        id: u64,
+        accept: bool,
+        name: Option<String>,
+    ) -> Result<Option<FfiJoinResult>, FfiError> {
+        self.check_open()?;
+        let node = self.node.clone();
+        let r = self
+            .rt
+            .run(async move { Ok(node.answer_invite(id, accept, name).await?) })
+            .await?;
+        Ok(r.map(|j| FfiJoinResult {
+            admitter_name: j.admitter_name,
+            members: j.members.into_iter().map(Into::into).collect(),
+        }))
+    }
+
     /// Removes another member; it is told at once if connected and keeps its data.
     pub async fn remove_member(&self, device_id: String) -> Result<(), FfiError> {
         self.blocking(move |n| Ok(n.remove_member(&did(&device_id)?)?))

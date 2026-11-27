@@ -79,6 +79,18 @@ pub enum FfiEvent {
     RemovedFromGroup,
     /// A wrong password was tried against this device while admitting a new device.
     JoinAttemptFailed { attempts: u32 },
+    /// The devices that can be invited changed (call `nearby_devices`).
+    NearbyChanged,
+    /// Another device invites this one; show it and answer with `answer_invite`.
+    InviteReceived { invite: crate::types::FfiIncomingInvite },
+    /// The invitation `id` on this device is gone (answered, withdrawn or timed out).
+    InviteClosed { id: u64 },
+    /// An invitation this device sent was answered (`name`: the device's name if it joined).
+    InviteAnswered {
+        id: u64,
+        outcome: crate::types::FfiInviteOutcome,
+        name: String,
+    },
 }
 
 /// Implemented by the app. Called on the core's `lp-events` thread, one event at a time; the
@@ -180,6 +192,30 @@ pub(crate) fn convert(e: CoreEvent, r: Option<&dyn Resolve>) -> FfiEvent {
         },
         CoreEvent::RemovedFromGroup => FfiEvent::RemovedFromGroup,
         CoreEvent::JoinAttemptFailed { attempts } => FfiEvent::JoinAttemptFailed { attempts },
+        CoreEvent::NearbyChanged => FfiEvent::NearbyChanged,
+        CoreEvent::InviteReceived {
+            id,
+            from_name,
+            from_kind,
+            person_name,
+            people,
+            number,
+        } => FfiEvent::InviteReceived {
+            invite: crate::types::FfiIncomingInvite {
+                id,
+                from_name,
+                from_kind: from_kind.into(),
+                person_name,
+                people,
+                number,
+            },
+        },
+        CoreEvent::InviteClosed { id } => FfiEvent::InviteClosed { id },
+        CoreEvent::InviteAnswered { id, outcome, name } => FfiEvent::InviteAnswered {
+            id,
+            outcome: outcome.into(),
+            name,
+        },
     }
 }
 
@@ -192,6 +228,7 @@ fn coalescable(e: &CoreEvent) -> bool {
             | CoreEvent::MembersChanged
             | CoreEvent::DeliveryChanged { .. }
             | CoreEvent::PeerStatus { .. }
+            | CoreEvent::NearbyChanged
     )
 }
 

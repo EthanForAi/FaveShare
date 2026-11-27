@@ -1,6 +1,7 @@
 //! Events the core emits to the apps.
 
 use crate::ids::{AssetHash, DeviceId, RecordId};
+use crate::DeviceKind;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum CoreEvent {
@@ -45,6 +46,44 @@ pub enum CoreEvent {
     RemovedFromGroup,
     /// A wrong password was tried against this device while admitting a new device.
     JoinAttemptFailed { attempts: u32 },
+    /// The devices on this network that can be invited changed.
+    NearbyChanged,
+    /// Another device invites this one into its group; answer with `answer_invite(id, …)`.
+    /// `number` must match the number the inviting device shows.
+    InviteReceived {
+        id: u64,
+        from_name: String,
+        from_kind: DeviceKind,
+        person_name: Option<String>,
+        people: Vec<String>,
+        number: u8,
+    },
+    /// The invitation `id` on this device is gone (answered, withdrawn, or timed out).
+    InviteClosed { id: u64 },
+    /// An invitation this device sent was answered. `name` is the invited device's name when
+    /// it joined, else what the nearby list called it.
+    InviteAnswered {
+        id: u64,
+        outcome: InviteOutcome,
+        name: String,
+    },
+}
+
+/// How an invitation this device sent ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InviteOutcome {
+    /// It accepted and is now in the group.
+    Joined,
+    /// Its user said no.
+    Declined,
+    /// It is showing another invitation (or got too many lately).
+    Busy,
+    /// It is already in this group.
+    AlreadyMember,
+    /// Nobody answered in time, or it went away.
+    NoAnswer,
+    /// It accepted but could not be added.
+    Failed,
 }
 
 /// Why a transfer paused.

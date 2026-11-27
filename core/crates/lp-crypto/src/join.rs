@@ -152,18 +152,18 @@ pub enum JoinAs {
 
 /// Sealed by the joiner after key confirmation.
 #[derive(Serialize, Deserialize)]
-struct JoinerInfo {
-    device: DeviceId,
-    name: String,
-    kind: DeviceKind,
-    sign_pub: Key32,
-    dh_pub: Key32,
+pub(crate) struct JoinerInfo {
+    pub(crate) device: DeviceId,
+    pub(crate) name: String,
+    pub(crate) kind: DeviceKind,
+    pub(crate) sign_pub: Key32,
+    pub(crate) dh_pub: Key32,
     /// Ed25519 signature over `"lp-join-v1 pop" || th` (proof of possession of `sign_pub`).
     #[serde(with = "vec_bytes")]
-    pop: Vec<u8>,
+    pub(crate) pop: Vec<u8>,
     /// Absent from joiners built before teams: treated as a new person.
     #[serde(default)]
-    join_as: Option<JoinAs>,
+    pub(crate) join_as: Option<JoinAs>,
 }
 
 /// Sealed by the admitter at the end.
@@ -348,7 +348,7 @@ fn open(key: &[u8; 32], aad: &[u8], sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>>
         .map_err(|_| CoreError::Crypto("join message failed authentication".into()))
 }
 
-fn pop_message(th: &[u8; 32]) -> Vec<u8> {
+pub(crate) fn pop_message(th: &[u8; 32]) -> Vec<u8> {
     let mut m = b"lp-join-v1 pop".to_vec();
     m.extend_from_slice(th);
     m
@@ -753,16 +753,28 @@ fn admit_checked(
     if !verify_signature(&info.sign_pub, &pop_message(th), &info.pop) {
         return Err(CoreError::Invalid("joiner key proof failed".into()));
     }
-    let st = membership::derive(ctx.log);
-    if !st.is_member(&ctx.identity.device()) {
+    checked_add(ctx.log, ctx.identity, ctx.now, ctx.device_code, info, invite)
+}
+
+/// The `Add` entry for a joiner whose key proof was checked: refuses when this device is not
+/// a member or the joiner's id or keys are taken; a retried join gets its existing entry.
+pub(crate) fn checked_add(
+    log: &[MemberEntry],
+    identity: &DeviceIdentity,
+    now: Hlc,
+    device_code: Option<DeviceCodeFn<'_>>,
+    info: &JoinerInfo,
+    invite: Option<&InviteSecret>,
+) -> Result<(MemberEntry, Member)> {
+    let st = membership::derive(log);
+    if !st.is_member(&identity.device()) {
         return Err(CoreError::NotMember);
     }
     if let Some(m) = st.member(&info.device) {
         if !m.removed {
             if m.sign_pub == info.sign_pub && m.dh_pub == info.dh_pub {
                 // A retried join: hand back the existing entry.
-                let existing = ctx
-                    .log
+                let existing = log
                     .iter()
                     .filter(|e| st.valid.contains(&e.id))
                     .filter(
@@ -781,15 +793,15 @@ fn admit_checked(
     let person = match (invite, &info.join_as) {
         // An invite decides by itself what the joiner becomes.
         (Some(i), _) if i.my_device => st
-            .person_of(&ctx.identity.device())
+            .person_of(&identity.device())
             .ok_or(CoreError::NotMember)?,
         (Some(_), _) => info.device,
         (None, Some(JoinAs::MyDevice { code })) => {
-            let ok = ctx.device_code.is_some_and(|check| check(code.trim()));
+            let ok = device_code.is_some_and(|check| check(code.trim()));
             if !ok {
                 return Err(CoreError::WrongDeviceCode);
             }
-            st.person_of(&ctx.identity.device())
+            st.person_of(&identity.device())
                 .ok_or(CoreError::NotMember)?
         }
         (None, Some(JoinAs::NewPerson) | None) => info.device,
@@ -802,11 +814,11 @@ fn admit_checked(
         dh_pub: info.dh_pub,
         person: Some(person),
     };
-    let entry = sign_entry(ctx.identity, op, ctx.now);
-    if membership::accept_members(ctx.log, std::slice::from_ref(&entry)) != [entry.clone()] {
+    let entry = sign_entry(identity, op, now);
+    if membership::accept_members(log, std::slice::from_ref(&entry)) != [entry.clone()] {
         return Err(CoreError::Invalid("joiner cannot be added".into()));
     }
-    let mut log = ctx.log.to_vec();
+    let mut log = log.to_vec();
     log.push(entry.clone());
     let member = membership::derive(&log)
         .member(&info.device)

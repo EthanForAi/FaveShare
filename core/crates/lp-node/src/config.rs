@@ -84,6 +84,11 @@ pub struct Tuning {
     pub maintenance_interval: Option<Duration>,
     /// Delay before the first periodic maintenance run.
     pub maintenance_first_delay: Duration,
+    /// How often a member checks whether a group made by an invite needs its automatic
+    /// password change (after a removal).
+    pub rotation_check_interval: Duration,
+    /// How long an invited device's user has to answer (two minutes).
+    pub invite_answer_timeout: Duration,
     /// Phone going to the background: sessions finish their work for at most this long, then
     /// close.
     pub background_grace: Duration,
@@ -105,6 +110,8 @@ impl Default for Tuning {
             join_timeout: Duration::from_secs(60),
             maintenance_interval: Some(Duration::from_secs(6 * 3600)),
             maintenance_first_delay: Duration::from_secs(60),
+            rotation_check_interval: Duration::from_secs(20),
+            invite_answer_timeout: lp_crypto::INVITE_ANSWER_TIMEOUT,
             background_grace: Duration::from_secs(25),
             phone_min_free_bytes: 1024 * 1024 * 1024,
             frame_tap: None,

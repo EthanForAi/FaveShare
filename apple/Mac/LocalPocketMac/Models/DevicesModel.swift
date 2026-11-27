@@ -165,6 +165,82 @@ final class DevicesModel {
         (sync?.discovered ?? []).sorted { ($0.name, $0.host) < ($1.name, $1.host) }
     }
 
+    // MARK: Nearby invites
+
+    /// Devices on this network that can be invited (not in this group).
+    private(set) var invitable: [NearbyDevice] = []
+    /// An invitation another device sent here (sheet on the main window).
+    var incomingInvite: IncomingInvite?
+    /// The invitation this Mac sent, while it waits and once it was answered.
+    var outgoing: Outgoing?
+
+    struct Outgoing: Identifiable, Hashable {
+        var invite: OutgoingInvite
+        var model: String
+        var outcome: InviteOutcome?
+        var answeredName: String?
+        var id: UInt64 { invite.id }
+    }
+
+    func reloadNearby() async {
+        let list = await core.nearbyDevices()
+        if list != invitable { invitable = list }
+    }
+
+    func invite(_ d: NearbyDevice) async {
+        guard requirePaid() else { return }
+        do {
+            let inv = try await core.invite(nearbyId: d.id)
+            outgoing = Outgoing(invite: inv, model: d.model)
+        } catch {
+            toasts.show(error: error)
+            await reloadNearby()
+        }
+    }
+
+    func cancelOutgoing() async {
+        if let o = outgoing, o.outcome == nil { await core.cancelInvite(id: o.invite.id) }
+        outgoing = nil
+    }
+
+    func inviteAnswered(id: UInt64, outcome: InviteOutcome, name: String) {
+        guard outgoing?.invite.id == id else { return }
+        outgoing?.outcome = outcome
+        outgoing?.answeredName = name
+        if outcome == .joined { Task { await refresh(); await reloadNearby() } }
+    }
+
+    /// Accept or decline the invitation on screen. Returns an error message, or nil when done.
+    func answerInvite(_ inv: IncomingInvite, accept: Bool, name: String) async -> String? {
+        if accept && !requirePaid() { return String(localized: "Syncing needs a FaveShare subscription.") }
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try await core.answerInvite(id: inv.id, accept: accept, name: n.isEmpty ? nil : n)
+            if incomingInvite?.id == inv.id { incomingInvite = nil }
+            if accept {
+                startingNewGroup = false
+                toasts.show(String(localized: "You joined \(inv.personName ?? inv.fromName)'s team"), style: .success)
+                await refresh()
+            }
+            return nil
+        } catch {
+            if incomingInvite?.id == inv.id { incomingInvite = nil }
+            toasts.show(error: error)
+            return nil
+        }
+    }
+
+    func outcomeText(_ o: InviteOutcome, name: String) -> String {
+        switch o {
+        case .joined: return String(localized: "\(name) joined your team")
+        case .declined: return String(localized: "\(name) said no this time")
+        case .busy: return String(localized: "\(name) is answering another invitation. Try again in a moment.")
+        case .alreadyMember: return String(localized: "\(name) is already in your group")
+        case .noAnswer: return String(localized: "No answer from \(name). Make sure FaveShare is open on it, then try again.")
+        case .failed: return String(localized: "\(name) couldn't be added. Try again.")
+        }
+    }
+
     // MARK: Invites, leaving, removing people
 
     /// The invite this Mac shows (QR code and text).

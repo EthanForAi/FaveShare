@@ -6,6 +6,7 @@
 //!   [`GroupAuthority`](lp_model::GroupAuthority) implementation ([`GroupManager`]).
 //! - [`membership`]: signing, verifying and deriving the membership log.
 //! - [`join`]: SPAKE2-based join protocol ([`join()`](join::join) / [`admit`]) with attempt limits ([`ratelimit`]).
+//! - [`invite`]: nearby invites (a device invites another on the same network; its user accepts).
 //! - [`channel`]: Noise XX sessions between members ([`secure_initiate`] / [`secure_respond`]).
 //!
 //! The wire formats are specified in `docs/protocol.md`.
@@ -13,6 +14,7 @@
 pub mod channel;
 pub mod group;
 pub mod identity;
+pub mod invite;
 pub mod join;
 pub mod kdf;
 pub mod membership;
@@ -24,6 +26,10 @@ pub use channel::{
 };
 pub use group::{day_number, discovery_tag, tag_matches, GroupConfig, GroupManager};
 pub use identity::DeviceIdentity;
+pub use invite::{
+    invite_entry, invite_number, InviteAnswer, InviteChannel, InviteJoiner, InviteOffer,
+    INVITE_ANSWER_TIMEOUT,
+};
 pub use join::{
     admit, invite_verifier, join, normalize_code, AdmitContext, AdmitOutcome, InviteSecret, JoinAs,
     JoinOutcome, JoinSecret,

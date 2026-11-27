@@ -852,6 +852,9 @@ pub struct FfiGroupState {
     pub my_person_name: Option<String>,
     /// More than one person: favorites are "Only me" unless in a Team collection.
     pub is_team: bool,
+    /// Made by a nearby invite: the password is random, nobody knows it, and it changes by
+    /// itself after a removal (no password to show, type or change).
+    pub auto_password: bool,
 }
 
 impl From<node::GroupState> for FfiGroupState {
@@ -870,6 +873,7 @@ impl From<node::GroupState> for FfiGroupState {
             my_person_id: g.my_person.to_hex(),
             my_person_name: g.my_person_name,
             is_team: g.is_team,
+            auto_password: g.auto_password,
         }
     }
 }
@@ -934,6 +938,12 @@ pub struct FfiPeer {
     /// TXT `g`.
     pub group_tag: Option<String>,
     pub instance_name: Option<String>,
+    /// TXT `k`.
+    pub kind: Option<String>,
+    /// TXT `n` (the model, never the user's device name).
+    pub model: Option<String>,
+    /// TXT `i == "1"`: accepts nearby invites.
+    pub invites: bool,
 }
 
 impl From<FfiPeer> for node::DiscoveredPeer {
@@ -944,6 +954,98 @@ impl From<FfiPeer> for node::DiscoveredPeer {
             short_code: p.short_code,
             group_tag: p.group_tag,
             instance_name: p.instance_name,
+            kind: p.kind,
+            model: p.model,
+            invites: p.invites,
+        }
+    }
+}
+
+// ------------------------------------------------------------------ nearby invites
+
+/// A device on this network that can be invited (not in this device's group).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiNearbyDevice {
+    /// Pass to `invite`.
+    pub id: String,
+    /// What it advertises ("iPhone 17"); never the user's device name.
+    pub model: String,
+    pub kind: FfiDeviceKind,
+    /// Four digits that device shows on its Devices screen.
+    pub short_code: Option<String>,
+    /// It is in another group (it leaves that one if it accepts).
+    pub in_other_group: bool,
+}
+
+impl From<node::NearbyDevice> for FfiNearbyDevice {
+    fn from(d: node::NearbyDevice) -> Self {
+        FfiNearbyDevice {
+            id: d.id,
+            model: d.model,
+            kind: d.kind.into(),
+            short_code: d.short_code,
+            in_other_group: d.in_other_group,
+        }
+    }
+}
+
+/// An invitation this device sent; the answer arrives as `FfiEvent::InviteAnswered`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiOutgoingInvite {
+    pub id: u64,
+    /// Two digits (0–99) the other device shows too. Show with two digits ("07").
+    pub number: u8,
+}
+
+/// The invitation waiting for an answer on this device.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiIncomingInvite {
+    pub id: u64,
+    /// The inviting device's name.
+    pub from_name: String,
+    pub from_kind: FfiDeviceKind,
+    /// The inviting person's name, if set.
+    pub person_name: Option<String>,
+    /// Named people in that group (the inviter's person first).
+    pub people: Vec<String>,
+    /// Must match the number on the inviting device.
+    pub number: u8,
+}
+
+impl From<node::IncomingInvite> for FfiIncomingInvite {
+    fn from(i: node::IncomingInvite) -> Self {
+        FfiIncomingInvite {
+            id: i.id,
+            from_name: i.from_name,
+            from_kind: i.from_kind.into(),
+            person_name: i.person_name,
+            people: i.people,
+            number: i.number,
+        }
+    }
+}
+
+/// How an invitation this device sent ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiInviteOutcome {
+    Joined,
+    Declined,
+    Busy,
+    AlreadyMember,
+    NoAnswer,
+    Failed,
+}
+
+impl From<lp_model::InviteOutcome> for FfiInviteOutcome {
+    fn from(o: lp_model::InviteOutcome) -> Self {
+        use lp_model::InviteOutcome as O;
+        match o {
+            O::Joined => Self::Joined,
+            O::Declined => Self::Declined,
+            O::Busy => Self::Busy,
+            O::AlreadyMember => Self::AlreadyMember,
+            O::NoAnswer => Self::NoAnswer,
+            O::Failed => Self::Failed,
         }
     }
 }

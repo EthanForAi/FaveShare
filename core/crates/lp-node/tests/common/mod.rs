@@ -160,6 +160,9 @@ impl Dev {
             short_code: txt("c"),
             group_tag: txt("g"),
             instance_name: Some(info.instance_name.clone()),
+            kind: txt("k"),
+            model: txt("n"),
+            invites: txt("i").as_deref() == Some("1"),
         }
     }
 

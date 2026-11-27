@@ -1,6 +1,7 @@
 #if DEBUG
 import AppKit
 import SwiftUI
+import LocalPocketKit
 
 /// Debug-only visual check without Screen Recording permission: renders the app's own windows to PNGs.
 ///
@@ -38,6 +39,28 @@ enum SnapshotRunner {
                     }
                     try? await Task.sleep(for: .seconds(1.2))
                     await capture(window, env: env, to: out.appendingPathComponent("\(name)-\(suffix).png"))
+                }
+                if mock {
+                    // Nearby invites: the number while waiting, the answer, and an invitation here.
+                    env.library.sidebar = .devices
+                    let sheets: [(String, () -> Void)] = [
+                        ("invite-waiting", { env.devices.outgoing = .init(invite: OutgoingInvite(id: 1, number: 47), model: "iPhone 17") }),
+                        ("invite-joined", { env.devices.outgoing?.outcome = .joined; env.devices.outgoing?.answeredName = "Anna's iPhone" }),
+                        ("invite-prompt", {
+                            env.devices.outgoing = nil
+                            env.devices.incomingInvite = IncomingInvite(id: 2, fromName: "Wen's iPhone", fromKind: .iphone, personName: "Wen",
+                                                                        people: ["Wen", "Anna"], number: 47)
+                        }),
+                    ]
+                    for (name, setUp) in sheets {
+                        setUp()
+                        try? await Task.sleep(for: .seconds(1.2))
+                        if let sheet = window.attachedSheet, let v = sheet.contentView {
+                            captureSheet(v, to: out.appendingPathComponent("\(name)-\(suffix).png"))
+                        }
+                    }
+                    env.devices.incomingInvite = nil
+                    try? await Task.sleep(for: .milliseconds(600))
                 }
                 env.library.sidebar = .all
                 if mock {
@@ -119,6 +142,20 @@ enum SnapshotRunner {
 
     static func captureQuickPanel(to url: URL) {
         if let panel = NSApp.windows.first(where: { $0 is QuickPanel }), let v = panel.contentView { captureView(v, to: url) }
+    }
+
+    /// A sheet's content (SwiftUI host, flipped, no background of its own) on the window colour.
+    static func captureSheet(_ view: NSView, to url: URL) {
+        guard let img = render(view, flip: true),
+              let ctx = CGContext(data: nil, width: img.width, height: img.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return }
+        var bg = NSColor.windowBackgroundColor.cgColor
+        view.effectiveAppearance.performAsCurrentDrawingAppearance { bg = NSColor.windowBackgroundColor.cgColor }
+        ctx.setFillColor(bg)
+        ctx.fill(CGRect(x: 0, y: 0, width: img.width, height: img.height))
+        ctx.draw(img, in: CGRect(x: 0, y: 0, width: img.width, height: img.height))
+        guard let out = ctx.makeImage() else { return }
+        try? NSBitmapImageRep(cgImage: out).representation(using: .png, properties: [:])?.write(to: url)
     }
 
     static func captureView(_ view: NSView, to url: URL) {

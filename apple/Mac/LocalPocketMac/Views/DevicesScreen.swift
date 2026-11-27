@@ -22,6 +22,7 @@ struct DevicesScreen: View {
                     if dev.group.removedFromGroup && !dev.startingNewGroup {
                         RemovedCard()
                     } else if !dev.group.hasGroup || dev.startingNewGroup {
+                        NearbyCard(intro: true)
                         CreateGroupCard()
                         JoinGroupCard()
                     } else {
@@ -33,7 +34,7 @@ struct DevicesScreen: View {
                         DeviceSectionHeader(symbol: "person.2.fill", tint: LP.mint, title: "Team",
                                             subtitle: "Other people. They see only Team collections, never your Only me favorites.")
                         if others.isEmpty {
-                            Text("No one else yet. Use Invite family below to add someone.")
+                            Text("No one else yet. Invite someone nearby below.")
                                 .font(.system(size: 13)).foregroundStyle(LP.muted)
                                 .padding(.horizontal, 4)
                         }
@@ -41,8 +42,9 @@ struct DevicesScreen: View {
                             PersonHeader(person: person)
                             ForEach(person.devices) { m in MemberCard(member: m, shared: true) }
                         }
+                        NearbyCard(intro: false)
                         YourNameCard()
-                        PasswordCard()
+                        if !dev.group.autoPassword { PasswordCard() }
                         AddDeviceCard()
                         LeaveGroupCard()
                     }
@@ -247,7 +249,7 @@ private struct LeaveGroupCard: View {
         .confirmationDialog(Text("Stop syncing this Mac?"), isPresented: $confirm, titleVisibility: .visible) {
             Button("Stop syncing", role: .destructive) { Task { await env.devices.leaveGroup() } }
         } message: {
-            Text("This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices.")
+            Text("This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices or accept an invitation.")
         }
     }
 }

@@ -19,7 +19,7 @@ pub struct DiscoveryInfo {
 }
 
 /// One resolved Bonjour result (mirrors the apps' `PeerEndpoint`), or a manual entry.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct DiscoveredPeer {
     /// Host name (`Studio-Mac.local`) or IP literal.
     pub host: String,
@@ -31,6 +31,45 @@ pub struct DiscoveredPeer {
     /// Bonjour instance name, if found by browsing (used to skip ourselves and to group
     /// several addresses of one device).
     pub instance_name: Option<String>,
+    /// TXT `k` (device kind code, `mac`, `iphone`, …).
+    pub kind: Option<String>,
+    /// TXT `n` (the model, "iPhone 17"; never the user's device name).
+    pub model: Option<String>,
+    /// TXT `i=1`: accepts nearby invites.
+    pub invites: bool,
+}
+
+/// A device on this network that can be invited (not in this device's group).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NearbyDevice {
+    /// Stable while the device stays on the network (its Bonjour instance).
+    pub id: String,
+    /// What it advertises ("iPhone 17"); the user's device name never goes on the network.
+    pub model: String,
+    pub kind: DeviceKind,
+    /// TXT `c`: four digits the device shows under its own name.
+    pub short_code: Option<String>,
+    /// It is in some other group (it would leave it to join).
+    pub in_other_group: bool,
+}
+
+/// An invitation this device just sent (see `Node::invite`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutgoingInvite {
+    pub id: u64,
+    /// The two digits both screens show.
+    pub number: u8,
+}
+
+/// The invitation waiting for an answer on this device.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IncomingInvite {
+    pub id: u64,
+    pub from_name: String,
+    pub from_kind: DeviceKind,
+    pub person_name: Option<String>,
+    pub people: Vec<String>,
+    pub number: u8,
 }
 
 /// Delivery of one favorite, summarised for list badges.
@@ -150,6 +189,9 @@ pub struct GroupState {
     pub password_change_recommended: bool,
     /// "Show password" is possible on this device.
     pub password_known: bool,
+    /// The group's password is random and nobody knows it (made by a nearby invite): it
+    /// changes by itself after a removal; there is no password to show or type.
+    pub auto_password: bool,
     /// Wrong passwords tried against this device since start (JoinAttemptFailed).
     pub join_failures: u32,
     /// Short code this device shows during setup (TXT `c`).

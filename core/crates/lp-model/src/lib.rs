@@ -22,7 +22,7 @@ pub mod vv;
 pub use clips::{ClipOffer, ClipSource};
 pub use clock::{wall_ms, Hlc, HlcClock};
 pub use error::{CoreError, Result};
-pub use events::{CoreEvent, EventSink, NullSink, PauseReason};
+pub use events::{CoreEvent, EventSink, InviteOutcome, NullSink, PauseReason};
 pub use ids::{AssetHash, DeviceId, RecordId};
 pub use people::{log_uses_teams, People, Visibility};
 pub use records::*;

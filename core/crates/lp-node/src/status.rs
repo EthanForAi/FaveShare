@@ -98,6 +98,7 @@ impl Node {
             });
         }
         members.sort_by_key(|m| (!m.is_self, m.removed, m.name.clone()));
+        let auto = cfg.as_ref().is_some_and(|c| c.auto);
         let recommended = i
             .store
             .get_setting(SETTING_PW_RECOMMENDED)?
@@ -111,8 +112,9 @@ impl Node {
             this_name: i.store.device_name(),
             epoch: cfg.as_ref().map(|c| c.epoch),
             members,
-            password_change_recommended: recommended,
-            password_known: i.group.stored_password()?.is_some(),
+            password_change_recommended: recommended && !auto,
+            password_known: !auto && i.group.stored_password()?.is_some(),
+            auto_password: auto,
             join_failures: i.join_failures.load(std::sync::atomic::Ordering::SeqCst),
             short_code: i.short_code.clone(),
             my_person: people.person_of(&i.device),

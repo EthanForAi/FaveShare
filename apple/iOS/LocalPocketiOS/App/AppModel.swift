@@ -72,6 +72,22 @@ final class AppModel {
     var pendingInvite: ScannedInvite?
     /// Demo: a simulated Mac linked to this iPhone's MockCore.
     var demoMac: DemoMac?
+    /// Devices on this Wi-Fi that can be invited.
+    var nearby: [NearbyDevice] = []
+    /// An invitation another device sent here (shown as a sheet over everything).
+    var incomingInvite: IncomingInvite?
+    /// The invitation this iPhone sent, while it waits and once it was answered.
+    var outgoing: Outgoing?
+
+    struct Outgoing: Identifiable, Hashable {
+        var invite: OutgoingInvite
+        /// What the Nearby list called the device ("iPhone 17").
+        var model: String
+        var outcome: InviteOutcome?
+        /// The device's own name, once it joined.
+        var answeredName: String?
+        var id: UInt64 { invite.id }
+    }
 
     /// Running on the in-memory `MockCore` (UI tests, screenshots, demo tools).
     var isMock: Bool { core is MockCore }
@@ -146,6 +162,8 @@ final class AppModel {
     func didBecomeActive() async {
         await start()
         await coordinator.enterForeground()
+        if incomingInvite == nil { incomingInvite = await core.pendingInvite() }
+        await reloadNearby()
         await ingestInbox()
         if onboarding == nil { await checkClipboardOnOpen() }
     }
@@ -251,6 +269,76 @@ final class AppModel {
         case .removedFromGroup:
             onboarding = .removed
             Task { await reloadGroup() }
+        case .nearbyChanged:
+            Task { await reloadNearby() }
+        case let .inviteReceived(inv):
+            incomingInvite = inv
+        case let .inviteClosed(id):
+            if incomingInvite?.id == id { incomingInvite = nil }
+        case let .inviteAnswered(id, outcome, name):
+            guard outgoing?.invite.id == id else { break }
+            outgoing?.outcome = outcome
+            outgoing?.answeredName = name
+            if outcome == .joined {
+                Task { await reloadGroup(); await reloadNearby() }
+                // Invited from the welcome screen: the group exists now.
+                if onboarding != nil { onboarding = nil }
+            }
+        }
+    }
+
+    // MARK: Nearby invites
+
+    func reloadNearby() async {
+        let list = await core.nearbyDevices()
+        if list != nearby { nearby = list }
+    }
+
+    /// Invite a nearby device; the sheet shows the number until it answers.
+    func invite(_ d: NearbyDevice) async {
+        guard requirePaid() else { return }
+        do {
+            let inv = try await core.invite(nearbyId: d.id)
+            outgoing = Outgoing(invite: inv, model: d.model)
+        } catch {
+            showError(error)
+            await reloadNearby()
+        }
+    }
+
+    func cancelOutgoing() async {
+        if let o = outgoing, o.outcome == nil { await core.cancelInvite(id: o.invite.id) }
+        outgoing = nil
+    }
+
+    /// Answer the invitation on screen. Returns true when it was handled.
+    func answerInvite(_ inv: IncomingInvite, accept: Bool, name: String) async -> Bool {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            try await core.answerInvite(id: inv.id, accept: accept, name: n.isEmpty ? nil : n)
+            if incomingInvite?.id == inv.id { incomingInvite = nil }
+            guard accept else { return true }
+            await reloadAll()
+            onboarding = nil
+            tab = .devices
+            show(String(localized: "You joined \(inv.personName ?? inv.fromName)'s team"), icon: "person.2.fill", tint: LP.mint)
+            return true
+        } catch {
+            if incomingInvite?.id == inv.id { incomingInvite = nil }
+            showError(error)
+            return false
+        }
+    }
+
+    /// What the inviting screen says when the answer came.
+    func outcomeText(_ o: InviteOutcome, name: String) -> String {
+        switch o {
+        case .joined: return String(localized: "\(name) joined your team")
+        case .declined: return String(localized: "\(name) said no this time")
+        case .busy: return String(localized: "\(name) is answering another invitation. Try again in a moment.")
+        case .alreadyMember: return String(localized: "\(name) is already in your group")
+        case .noAnswer: return String(localized: "No answer from \(name). Make sure FaveShare is open on it, then try again.")
+        case .failed: return String(localized: "\(name) couldn't be added. Try again.")
         }
     }
 
@@ -507,6 +595,15 @@ final class AppModel {
         case "paywall": showPaywall = true
         case "onboarding": onboarding = .welcome
         case "removed": onboarding = .removed
+        // Nearby invites (screenshots, MockCore): an invitation here, or the number while waiting.
+        case "invite":
+            tab = .devices
+            (core as? MockCore)?.simulateIncomingInvite()
+        case "inviting":
+            tab = .devices
+            outgoing = Outgoing(invite: OutgoingInvite(id: 1, number: 47), model: "iPhone 17")
+        case "nearby":
+            onboarding = .welcome
         default:
             if s.hasPrefix("detail:") { favoritesPath = [String(s.dropFirst("detail:".count))] }
         }

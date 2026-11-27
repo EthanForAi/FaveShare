@@ -30,7 +30,7 @@ pub(crate) const SETTING_STATIC_PEERS: &str = "node.static_peers";
 /// Hex id of the group this device was last in (to detect a move to a different group).
 pub(crate) const SETTING_LAST_GROUP: &str = "group.last_id";
 /// Give running sessions this long to push a self-removal before the group is forgotten.
-const LEAVE_PUSH_GRACE: Duration = Duration::from_millis(800);
+pub(crate) const LEAVE_PUSH_GRACE: Duration = Duration::from_millis(800);
 
 /// Constant-time byte comparison.
 fn subtle_eq(a: &[u8], b: &[u8]) -> bool {
@@ -99,6 +99,9 @@ pub(crate) struct Inner {
     pub join_failures: AtomicU32,
     /// The "Add my device" code this device shows, if any (one at a time).
     pub device_code: Mutex<Option<DeviceCode>>,
+    /// Nearby invites: Bonjour results, the invitation on screen, invitations sent.
+    pub invites: Mutex<crate::invite::InviteState>,
+    pub next_invite: AtomicU64,
 }
 
 /// A one-time code this device shows to let another device join: as one of this person's
@@ -194,7 +197,7 @@ fn advertised_name(k: DeviceKind, model: Option<&str>) -> String {
     }
 }
 
-fn generic_name(k: DeviceKind) -> &'static str {
+pub(crate) fn generic_name(k: DeviceKind) -> &'static str {
     match k {
         DeviceKind::Mac => "Mac",
         DeviceKind::Iphone => "iPhone",
@@ -213,7 +216,7 @@ fn default_listen_addr() -> IpAddr {
     }
 }
 
-async fn blocking_on<T: Send + 'static>(
+pub(crate) async fn blocking_on<T: Send + 'static>(
     f: impl FnOnce() -> Result<T> + Send + 'static,
 ) -> Result<T> {
     tokio::task::spawn_blocking(f)
@@ -317,6 +320,8 @@ impl Node {
             next_conn: AtomicU64::new(1),
             join_failures: AtomicU32::new(0),
             device_code: Mutex::new(None),
+            invites: Mutex::new(Default::default()),
+            next_invite: AtomicU64::new(1),
         });
         // Remember which group we are in (devices from before group switches were tracked).
         if let Some(cfg) = inner.group.config()? {
@@ -376,8 +381,25 @@ impl Node {
             lock(&inner.background).push(task);
         }
 
+        // Groups made by an invite change their password by themselves after a removal.
+        {
+            let weak = Arc::downgrade(&inner);
+            let every = inner.tuning.rotation_check_interval;
+            let task = tokio::spawn(async move {
+                loop {
+                    tokio::time::sleep(every).await;
+                    let Some(inner) = weak.upgrade() else { return };
+                    if let Err(e) = inner.maybe_rotate().await {
+                        tracing::warn!(error = %e, "automatic password change failed");
+                    }
+                }
+            });
+            lock(&inner.background).push(task);
+        }
+
         inner.recompute_gate();
-        for s in inner.static_peers()? {
+        let removed_now = lock(&inner.state).removed;
+        for s in inner.static_peers()?.into_iter().filter(|_| !removed_now) {
             if let Ok(ep) = s.parse::<Endpoint>() {
                 inner.set_dialer(format!("static:{ep}"), vec![ep]);
             }
@@ -469,6 +491,8 @@ impl Node {
             ("k".to_string(), kind_code(i.device_kind).to_string()),
             ("n".to_string(), advertised_name(i.device_kind, lock(&i.model_name).as_deref())),
             ("c".to_string(), i.short_code.clone()),
+            // Accepts nearby invites (`Preamble::Invite`).
+            ("i".to_string(), "1".to_string()),
         ];
         if !lock(&i.state).removed {
             if let Ok(Some(tag)) = i.group.discovery_tag(day_number(wall_ms())) {
@@ -562,6 +586,7 @@ impl Node {
     /// ours (today ± 1 day) are dialed; others are ignored. Our own advertisement is skipped.
     pub fn peers_changed(&self, peers: Vec<DiscoveredPeer>) {
         let i = &self.inner;
+        i.update_nearby(&peers);
         let removed = lock(&i.state).removed;
         let in_group = matches!(i.group.config(), Ok(Some(_)));
         let mut wanted: HashMap<String, Vec<Endpoint>> = HashMap::new();
@@ -688,6 +713,15 @@ impl Node {
 
     /// [`Node::create_group`] with the name teammates will see for this person ("Anna").
     pub async fn create_team(&self, password: &str, person_name: Option<&str>) -> Result<()> {
+        self.create_inner(password, person_name, false).await
+    }
+
+    pub(crate) async fn create_inner(
+        &self,
+        password: &str,
+        person_name: Option<&str>,
+        auto: bool,
+    ) -> Result<()> {
         let i = self.inner.clone();
         let pw = password.to_string();
         let removed = lock(&i.state).removed;
@@ -710,12 +744,13 @@ impl Node {
             if !store.membership_log()?.is_empty() {
                 store.clear_membership_log()?;
             }
-            let (cfg, entry) = group.create_group_with_params(
+            let (cfg, entry) = group.create_group_full(
                 &pw,
                 &store.device_name(),
                 kind,
                 store.now_hlc(),
                 kdf,
+                auto,
             )?;
             store.append_members(&[entry])?;
             store.set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(false))?;
@@ -889,10 +924,25 @@ impl Node {
         if ok.is_empty() {
             return Err(CoreError::Invalid("removal not accepted".into()));
         }
-        i.store
-            .set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(true))?;
+        let auto = i.group.config()?.is_some_and(|c| c.auto);
+        if !auto {
+            i.store
+                .set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(true))?;
+        }
         // Emits MembersChanged: every running session pushes the new log.
         i.store.append_members(&ok)?;
+        if auto {
+            // A random password nobody knows: change it now, so the removed device cannot
+            // join again with the configuration it kept.
+            let me = i.clone();
+            if let Ok(h) = tokio::runtime::Handle::try_current() {
+                h.spawn(async move {
+                    if let Err(e) = me.rotate_now().await {
+                        tracing::warn!(error = %e, "automatic password change failed");
+                    }
+                });
+            }
+        }
         Ok(())
     }
 
@@ -938,20 +988,8 @@ impl Node {
         if i.group.config()?.is_none() {
             return Err(CoreError::NoGroup);
         }
-        let log = i.store.membership_log()?;
-        if membership::is_member(&log, &i.device) && !lock(&i.state).removed {
-            let e = sign_entry(
-                &i.identity,
-                MemberOp::Remove { device: i.device },
-                i.store.now_hlc(),
-            );
-            let ok = membership::accept_members(&log, std::slice::from_ref(&e));
-            // Emits MembersChanged: every running session pushes the removal.
-            i.store.append_members(&ok)?;
-            if !lock(&i.state).sessions.is_empty() {
-                tokio::time::sleep(LEAVE_PUSH_GRACE).await;
-            }
-        }
+        // Emits MembersChanged: every running session pushes the removal.
+        i.sign_out().await?;
         i.forget_group()?;
         Ok(())
     }
@@ -1173,7 +1211,9 @@ impl Inner {
     pub(crate) fn recompute_gate(&self) {
         let (allowed, sessions) = {
             let st = lock(&self.state);
-            let base = st.network_allowed && !st.paused && !st.removed && !st.shut;
+            // A removed device keeps listening and advertising (without a group tag) so it
+            // can be invited again; it neither dials nor accepts sync connections.
+            let base = st.network_allowed && !st.paused && !st.shut;
             let desktop = self.profile == Profile::Desktop;
             (
                 base && (desktop || st.foreground),
@@ -1227,6 +1267,9 @@ impl Inner {
         if let Err(e) = self.set_removed(true) {
             tracing::warn!(error = %e, "cannot persist the removed state");
         }
+        // Nothing to dial any more (the device stays reachable for invites).
+        let dialers = std::mem::take(&mut lock(&self.state).dialers);
+        drop(dialers);
     }
 
     pub(crate) fn spawn_conn<F>(&self, fut: F)

@@ -77,6 +77,7 @@ impl Inner {
         let ip = addr.ip().to_canonical();
         match pre {
             Preamble::Join => self.admit_conn(tx, rx, ip).await,
+            Preamble::Invite => self.inbound_invite(tx, rx, ip).await,
             Preamble::Sync { nonce } => {
                 let Ok(Some(cfg)) = self.group.config() else {
                     return;

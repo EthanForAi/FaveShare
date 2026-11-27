@@ -803,3 +803,216 @@ impl Founder {
         self.mgr.accept_members(local, incoming)
     }
 }
+
+// ------------------------------------------------------------------ nearby invites
+
+mod invites {
+    use super::*;
+    use crate::invite::{invite_entry, InviteAnswer, InviteChannel, InviteOffer};
+
+    fn offer() -> InviteOffer {
+        InviteOffer {
+            name: "Wen's Mac".into(),
+            kind: DeviceKind::Mac,
+            person_name: Some("Wen".into()),
+            people: vec!["Wen".into(), "Anna".into()],
+            tag: None,
+            port: 4242,
+        }
+    }
+
+    /// A invites B; B accepts; A adds B as a new person; B checks the welcome.
+    #[tokio::test]
+    async fn accepted_invite_makes_a_new_person() {
+        let f = founder();
+        let joiner = new_manager(2);
+        let ((atx, arx), (btx, brx)) = pair();
+        let a_id = f.mgr.identity().clone();
+        let b_id = joiner.identity().clone();
+        let (config, log) = (f.config.clone(), f.log.clone());
+        let inviter = tokio::spawn(async move {
+            let mut ch = InviteChannel::initiate(atx, arx, &a_id).await.unwrap();
+            ch.offer(&offer()).await.unwrap();
+            let InviteAnswer::Accepted(j) = ch.answer(Duration::from_secs(5)).await.unwrap() else {
+                panic!("not accepted")
+            };
+            let entry = invite_entry(&log, &a_id, &j, Hlc::new(2_000, 0)).unwrap();
+            let mut full = log.clone();
+            full.push(entry);
+            ch.welcome(&config, full.clone()).await.unwrap();
+            (ch.number, full)
+        });
+        let mut ch = InviteChannel::respond(btx, brx, &b_id).await.unwrap();
+        let got = ch.read_offer().await.unwrap();
+        assert_eq!(got, offer());
+        let (cfg, log) = ch.accept(&b_id, "Anna's iPhone", DeviceKind::Iphone).await.unwrap();
+        let (a_number, full) = inviter.await.unwrap();
+        assert_eq!(a_number, ch.number, "both screens show the same number");
+        assert!(ch.number < 100);
+        assert_eq!(cfg.group_id, f.config.group_id);
+        assert_eq!(log, full);
+        let st = membership::derive(&log);
+        assert!(st.is_member(&b_id.device()));
+        assert_eq!(st.person_of(&b_id.device()), Some(b_id.device()), "a new person");
+    }
+
+    #[tokio::test]
+    async fn declined_and_busy_reach_the_inviter() {
+        for busy in [false, true] {
+            let a = new_manager(1);
+            let b = new_manager(2);
+            let ((atx, arx), (btx, brx)) = pair();
+            let a_id = a.identity().clone();
+            let inviter = tokio::spawn(async move {
+                let mut ch = InviteChannel::initiate(atx, arx, &a_id).await.unwrap();
+                ch.offer(&offer()).await.unwrap();
+                ch.answer(Duration::from_secs(5)).await.unwrap()
+            });
+            let mut ch = InviteChannel::respond(btx, brx, b.identity()).await.unwrap();
+            ch.read_offer().await.unwrap();
+            ch.decline(busy).await;
+            match (busy, inviter.await.unwrap()) {
+                (false, InviteAnswer::Declined) | (true, InviteAnswer::Busy) => {}
+                _ => panic!("wrong answer"),
+            }
+        }
+    }
+
+    /// Nobody answers: the inviter gives up with a timeout.
+    #[tokio::test(start_paused = true)]
+    async fn no_answer_times_out() {
+        let a = new_manager(1);
+        let b = new_manager(2);
+        let ((atx, arx), (btx, brx)) = pair();
+        let a_id = a.identity().clone();
+        let inviter = tokio::spawn(async move {
+            let mut ch = InviteChannel::initiate(atx, arx, &a_id).await.unwrap();
+            ch.offer(&offer()).await.unwrap();
+            ch.answer(Duration::from_secs(120)).await.err()
+        });
+        let mut ch = InviteChannel::respond(btx, brx, b.identity()).await.unwrap();
+        ch.read_offer().await.unwrap();
+        assert!(matches!(inviter.await.unwrap(), Some(CoreError::Timeout)));
+        drop(ch);
+    }
+
+    /// A device in the middle runs one handshake with each side: the numbers differ (and the
+    /// welcome, if any, could not name the real inviter's key).
+    #[tokio::test]
+    async fn device_in_the_middle_sees_different_numbers() {
+        let a = new_manager(1);
+        let b = new_manager(2);
+        let m = new_manager(3);
+        let ((atx, arx), (m1tx, m1rx)) = pair();
+        let ((m2tx, m2rx), (btx, brx)) = pair();
+        let (a_id, m_id) = (a.identity().clone(), m.identity().clone());
+        let m_id2 = m_id.clone();
+        let with_a = tokio::spawn(async move {
+            InviteChannel::respond(m1tx, m1rx, &m_id).await.unwrap().hash
+        });
+        let a_side = tokio::spawn(async move {
+            InviteChannel::initiate(atx, arx, &a_id).await.unwrap().hash
+        });
+        let with_b = tokio::spawn(async move {
+            InviteChannel::initiate(m2tx, m2rx, &m_id2).await.unwrap().hash
+        });
+        let b_side = InviteChannel::respond(btx, brx, b.identity()).await.unwrap().hash;
+        let (h_am, h_a, h_mb) = (with_a.await.unwrap(), a_side.await.unwrap(), with_b.await.unwrap());
+        assert_eq!(h_am, h_a, "each leg agrees with itself");
+        assert_eq!(h_mb, b_side);
+        assert_ne!(h_a, b_side, "A and B are not in one handshake");
+        // The numbers come from those hashes: they match only by a 1-in-100 accident.
+        assert_eq!(crate::invite::invite_number(&h_a), crate::invite::invite_number(&h_am));
+    }
+
+    /// The invited device must use the key it used in the handshake.
+    #[tokio::test]
+    async fn accept_with_another_key_is_refused() {
+        let a = new_manager(1);
+        let b = new_manager(2);
+        let other = new_manager(4);
+        let ((atx, arx), (btx, brx)) = pair();
+        let a_id = a.identity().clone();
+        let inviter = tokio::spawn(async move {
+            let mut ch = InviteChannel::initiate(atx, arx, &a_id).await.unwrap();
+            ch.offer(&offer()).await.unwrap();
+            ch.answer(Duration::from_secs(5)).await.err()
+        });
+        let mut ch = InviteChannel::respond(btx, brx, b.identity()).await.unwrap();
+        ch.read_offer().await.unwrap();
+        // Accept with someone else's keys (and so a proof over the right transcript, wrong key).
+        let _ = tokio::time::timeout(
+            Duration::from_millis(300),
+            ch.accept(other.identity(), "x", DeviceKind::Iphone),
+        )
+        .await;
+        assert!(matches!(inviter.await.unwrap(), Some(CoreError::Invalid(_))));
+    }
+
+    /// A welcome whose log does not name the device at the other end as a member is refused.
+    #[tokio::test]
+    async fn welcome_from_a_non_member_is_refused() {
+        let f = founder(); // device 1's group
+        let stranger = new_manager(5);
+        let b = new_manager(2);
+        let ((atx, arx), (btx, brx)) = pair();
+        let s_id = stranger.identity().clone();
+        let f_id = f.mgr.identity().clone();
+        let (config, log) = (f.config.clone(), f.log.clone());
+        tokio::spawn(async move {
+            // The stranger relays a log of a group it is not in (signed by the founder).
+            let mut ch = InviteChannel::initiate(atx, arx, &s_id).await.unwrap();
+            ch.offer(&offer()).await.unwrap();
+            let InviteAnswer::Accepted(j) = ch.answer(Duration::from_secs(5)).await.unwrap() else {
+                panic!()
+            };
+            let e = invite_entry(&log, &f_id, &j, Hlc::new(2_000, 0)).unwrap();
+            let mut full = log.clone();
+            full.push(e);
+            ch.welcome(&config, full).await.unwrap();
+        });
+        let mut ch = InviteChannel::respond(btx, brx, b.identity()).await.unwrap();
+        ch.read_offer().await.unwrap();
+        let r = ch.accept(b.identity(), "B", DeviceKind::Iphone).await;
+        assert!(matches!(r, Err(CoreError::Protocol(_))));
+    }
+
+    /// Same epoch, different secrets (two automatic changes at once): every device settles
+    /// on the same configuration.
+    #[test]
+    fn concurrent_password_changes_converge() {
+        use lp_model::GroupAuthority;
+        let f = founder();
+        let x = new_manager(1);
+        let y = new_manager(1);
+        for m in [&x, &y] {
+            m.store_config_only(&f.config).unwrap();
+        }
+        let (cx, _) = x.change_password_full("random-one-aaaa", Hlc::new(5, 0), true).unwrap();
+        let (cy, _) = y.change_password_full("random-two-bbbb", Hlc::new(5, 0), true).unwrap();
+        assert_eq!(cx.epoch, cy.epoch);
+        let bx = cx.to_bytes().unwrap();
+        let by = cy.to_bytes().unwrap();
+        let ax = x.apply_group_config(&by).unwrap();
+        let ay = y.apply_group_config(&bx).unwrap();
+        assert!(ax != ay, "exactly one side switches");
+        assert_eq!(
+            x.config().unwrap().unwrap().group_secret,
+            y.config().unwrap().unwrap().group_secret
+        );
+        assert!(x.config().unwrap().unwrap().auto);
+    }
+
+    /// `auto` is omitted from the CBOR when false (older configurations stay identical).
+    #[test]
+    fn auto_flag_is_optional_in_cbor() {
+        let f = founder();
+        let plain = f.config.to_bytes().unwrap();
+        assert!(!plain.windows(4).any(|w| w == b"auto"));
+        let mut c = f.config.clone();
+        c.auto = true;
+        let b = c.to_bytes().unwrap();
+        assert!(GroupConfig::from_bytes(&b).unwrap().auto);
+        assert!(!GroupConfig::from_bytes(&plain).unwrap().auto);
+    }
+}

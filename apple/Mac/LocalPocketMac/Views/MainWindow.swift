@@ -11,6 +11,7 @@ struct MainWindow: View {
 
     var body: some View {
         @Bindable var lib = env.library
+        @Bindable var dev = env.devices
         NavigationSplitView {
             SidebarView()
                 .navigationSplitViewColumnWidth(min: 200, ideal: 216, max: 280)
@@ -53,6 +54,9 @@ struct MainWindow: View {
         }
         .sheet(isPresented: $lib.showNewFavorite) { NewFavoriteSheet() }
         .sheet(item: $lib.collectionEditor) { _ in CollectionEditorSheet() }
+        // Invitations from nearby devices show on any screen.
+        .sheet(item: $dev.incomingInvite) { inv in InvitePromptSheet(invite: inv) }
+        .sheet(item: $dev.outgoing) { o in InvitingSheet(state: o) }
         .confirmationDialog(Text(lib.pendingDeleteTitle), isPresented: Binding(get: { lib.pendingDelete != nil }, set: { if !$0 { lib.pendingDelete = nil } }), titleVisibility: .visible) {
             Button(env.status.deleteButtonTitle, role: .destructive) { Task { await lib.confirmDelete() } }
             Button("Cancel", role: .cancel) { lib.pendingDelete = nil }

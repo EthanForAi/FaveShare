@@ -396,11 +396,14 @@ public struct GroupState: Hashable, Sendable {
     public var myPersonName: String?
     /// More than one person in the group: favorites stay "Only me" unless in a Team collection.
     public var isTeam: Bool
+    /// Made by a nearby invite: the password is random and nobody needs it (nothing to show or
+    /// change); it changes by itself after someone leaves or is removed.
+    public var autoPassword: Bool
     public init(hasGroup: Bool, members: [DeviceInfo], passwordChangeRecommended: Bool, removedFromGroup: Bool, shortCode: String? = nil,
-                myPersonId: String? = nil, myPersonName: String? = nil, isTeam: Bool = false) {
+                myPersonId: String? = nil, myPersonName: String? = nil, isTeam: Bool = false, autoPassword: Bool = false) {
         self.hasGroup = hasGroup; self.members = members
         self.passwordChangeRecommended = passwordChangeRecommended; self.removedFromGroup = removedFromGroup; self.shortCode = shortCode
-        self.myPersonId = myPersonId; self.myPersonName = myPersonName; self.isTeam = isTeam
+        self.myPersonId = myPersonId; self.myPersonName = myPersonName; self.isTeam = isTeam; self.autoPassword = autoPassword
     }
 
     /// Members grouped by person, this person first (teams). Devices without a person id form
@@ -456,10 +459,61 @@ public struct PeerEndpoint: Identifiable, Hashable, Sendable {
     public var groupTag: String?
     /// Bonjour service instance name, if found by browsing.
     public var instanceName: String?
-    public init(host: String, port: UInt16, name: String, kind: DeviceKind, shortCode: String?, groupTag: String?, instanceName: String? = nil) {
+    /// TXT `i=1`: this device accepts nearby invites (FaveShare 1.1 and later).
+    public var acceptsInvites: Bool
+    public init(host: String, port: UInt16, name: String, kind: DeviceKind, shortCode: String?, groupTag: String?, instanceName: String? = nil,
+                acceptsInvites: Bool = false) {
         self.host = host; self.port = port; self.name = name; self.kind = kind; self.shortCode = shortCode; self.groupTag = groupTag
-        self.instanceName = instanceName
+        self.instanceName = instanceName; self.acceptsInvites = acceptsInvites
     }
+}
+
+/// A device on this network that can be invited into this device's group.
+public struct NearbyDevice: Identifiable, Hashable, Sendable {
+    /// Pass to `invite(nearbyId:)`.
+    public var id: String
+    /// What it advertises ("iPhone 17"). The user's own device name never goes on the network.
+    public var model: String
+    public var kind: DeviceKind
+    /// Four digits that device shows on its Devices screen, to tell two alike devices apart.
+    public var shortCode: String?
+    /// It is in another group (it would leave that one to join).
+    public var inOtherGroup: Bool
+    public init(id: String, model: String, kind: DeviceKind, shortCode: String?, inOtherGroup: Bool) {
+        self.id = id; self.model = model; self.kind = kind; self.shortCode = shortCode; self.inOtherGroup = inOtherGroup
+    }
+}
+
+/// An invitation this device sent; the answer arrives as `CoreEvent.inviteAnswered`.
+public struct OutgoingInvite: Hashable, Sendable {
+    public var id: UInt64
+    /// 0–99; both screens show it as two digits.
+    public var number: Int
+    public init(id: UInt64, number: Int) { self.id = id; self.number = number }
+    public var numberText: String { String(format: "%02d", number) }
+}
+
+/// An invitation waiting for an answer on this device.
+public struct IncomingInvite: Identifiable, Hashable, Sendable {
+    public var id: UInt64
+    /// The inviting device's name ("Wen's Mac").
+    public var fromName: String
+    public var fromKind: DeviceKind
+    /// The inviting person's name, if set.
+    public var personName: String?
+    /// Named people in that group, the inviter first.
+    public var people: [String]
+    /// Must match the number on the inviting device.
+    public var number: Int
+    public init(id: UInt64, fromName: String, fromKind: DeviceKind, personName: String?, people: [String], number: Int) {
+        self.id = id; self.fromName = fromName; self.fromKind = fromKind; self.personName = personName; self.people = people; self.number = number
+    }
+    public var numberText: String { String(format: "%02d", number) }
+}
+
+/// How an invitation this device sent ended.
+public enum InviteOutcome: String, Sendable, Equatable {
+    case joined, declined, busy, alreadyMember, noAnswer, failed
 }
 
 /// What the platform must advertise over Bonjour for this device.
@@ -546,6 +600,14 @@ public enum CoreEvent: Sendable, Equatable {
     case transferPaused(favoriteId: String?, reason: TransferPauseReason)
     case versionMismatch(deviceName: String)
     case removedFromGroup
+    /// The devices that can be invited changed.
+    case nearbyChanged
+    /// Another device invites this one: show it and answer with `answerInvite`.
+    case inviteReceived(IncomingInvite)
+    /// The invitation on this device is gone (answered, withdrawn or timed out).
+    case inviteClosed(id: UInt64)
+    /// An invitation this device sent was answered. `name`: the device's name if it joined.
+    case inviteAnswered(id: UInt64, outcome: InviteOutcome, name: String)
 }
 
 public enum TransferPauseReason: Sendable, Equatable {

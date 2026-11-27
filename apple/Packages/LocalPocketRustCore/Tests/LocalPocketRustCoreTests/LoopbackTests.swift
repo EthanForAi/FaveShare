@@ -18,7 +18,8 @@ final class LoopbackTests: RustCoreTestCase {
         await a.setNetworkAllowed(true)
         let info = try unwrap(await a.discoveryInfo(), "A advertises once in a group")
         XCTAssertEqual(info.serviceType, "_localpocket._tcp")
-        XCTAssertEqual(Set(info.txt.keys), ["v", "k", "n", "c", "g"])
+        XCTAssertEqual(Set(info.txt.keys), ["v", "k", "n", "c", "i", "g"])
+        XCTAssertEqual(info.txt["i"], "1", "accepts nearby invites")
         XCTAssertEqual(info.txt["k"], "mac")
         XCTAssertEqual(info.txt["n"], "Mac", "generic name, never the device name")
         let ep = PeerEndpoint(host: "127.0.0.1", port: info.port, name: "Mac", kind: .mac, shortCode: info.txt["c"],
@@ -52,6 +53,59 @@ final class LoopbackTests: RustCoreTestCase {
             return other?.statusCode == .upToDate || other?.statusCode == .connected
         }
         return (a, b, ea, eb)
+    }
+
+    /// APP-02: a nearby invite through `RustCore`: A (no group) invites B (no group), B gets the
+    /// invitation with the same number and accepts; both end in one group, B a new person.
+    func testNearbyInviteJoins() async throws {
+        let a = try makeCore("Wen's Mac")
+        let b = try makeCore("Anna's iPhone")
+        let ea = EventRecorder(a), eb = EventRecorder(b)
+        await a.setNetworkAllowed(true)
+        await b.setNetworkAllowed(true)
+        let ib = try unwrap(await b.discoveryInfo(), "B advertises without a group")
+        XCTAssertEqual(ib.txt["i"], "1")
+        XCTAssertNil(ib.txt["g"])
+        let epB = PeerEndpoint(host: "127.0.0.1", port: ib.port, name: ib.txt["n"] ?? "Mac", kind: .mac, shortCode: ib.txt["c"],
+                               groupTag: nil, instanceName: ib.instanceName, acceptsInvites: true)
+        await a.peersChanged([epB])
+        let near = await a.nearbyDevices()
+        XCTAssertEqual(near.map(\.id), [ib.instanceName])
+        XCTAssertEqual(near.first?.shortCode, ib.txt["c"])
+        XCTAssertFalse(near.first?.inOtherGroup ?? true)
+
+        let out = try await a.invite(nearbyId: ib.instanceName)
+        XCTAssert((0...99).contains(out.number))
+        await eb.wait("invitation shown on B") {
+            if case .inviteReceived(let inv) = $0 { return inv.number == out.number && inv.fromName == "Wen's Mac" }
+            return false
+        }
+        let pending = try unwrap(await b.pendingInvite(), "pending on B")
+        XCTAssertEqual(pending.numberText, out.numberText)
+        try await b.answerInvite(id: pending.id, accept: true, name: "Anna")
+        await ea.wait("A hears B joined") {
+            if case .inviteAnswered(let id, let outcome, let name) = $0 { return id == out.id && outcome == .joined && name == "Anna's iPhone" }
+            return false
+        }
+        await eb.wait("B's prompt closed") {
+            if case .inviteClosed(let id) = $0 { return id == pending.id }
+            return false
+        }
+        let ga = try await a.groupState(), gb = try await b.groupState()
+        XCTAssertTrue(ga.hasGroup && gb.hasGroup)
+        XCTAssertTrue(ga.autoPassword && gb.autoPassword)
+        XCTAssertTrue(gb.isTeam, "B is a new person")
+        XCTAssertEqual(gb.myPersonName, "Anna")
+        XCTAssertEqual(Set(gb.members.map(\.name)), ["Wen's Mac", "Anna's iPhone"])
+        let pw = try await a.revealPassword()
+        _ = pw   // a random password exists on A, but the apps never show it (autoPassword)
+        await eventually("connected") { try await b.groupState().members.contains { !$0.isThisDevice && $0.online } }
+
+        // Answering again (it is gone) is refused with a message.
+        do {
+            try await b.answerInvite(id: pending.id, accept: true, name: nil)
+            XCTFail("answered a closed invitation")
+        } catch {}
     }
 
     func testJoinSyncFilesTrashHistoryAndRemoval() async throws {

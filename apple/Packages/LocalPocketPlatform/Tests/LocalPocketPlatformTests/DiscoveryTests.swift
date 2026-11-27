@@ -47,6 +47,16 @@ final class DiscoveryTXTTests: XCTestCase {
         XCTAssertNil(e.instanceName)
     }
 
+    /// APP-01: TXT `i=1` marks devices that accept nearby invites (1.1); older ones lack it.
+    func testInviteSupportFlag() {
+        let new = DiscoveryTXT.endpoint(host: "phone.local.", port: 1, txt: ["k": "iphone", "n": "iPhone 17", "i": "1"])
+        XCTAssertTrue(new.acceptsInvites)
+        let old = DiscoveryTXT.endpoint(host: "mac.local", port: 1, txt: ["k": "mac", "n": "Mac"])
+        XCTAssertFalse(old.acceptsInvites)
+        let odd = DiscoveryTXT.endpoint(host: "mac.local", port: 1, txt: ["I": "0"])
+        XCTAssertFalse(odd.acceptsInvites)
+    }
+
     func testEndpointCarriesInstanceName() {
         let e = DiscoveryTXT.endpoint(host: "m.local", port: 1, txt: ["k": "mac"], instanceName: "lp-7f3a9c")
         XCTAssertEqual(e.instanceName, "lp-7f3a9c")

@@ -73,6 +73,21 @@ fn finish<S: FrameSender, R: FrameReceiver>(
     tx: S,
     rx: R,
 ) -> Result<(SecureSender<S>, SecureReceiver<R>, Key32)> {
+    finish_hashed(hs, tx, rx).map(|(s, r, k, _)| (s, r, k))
+}
+
+/// The handshake halves, the peer's static key and the Noise handshake hash.
+pub type HashedChannel<S, R> = (SecureSender<S>, SecureReceiver<R>, Key32, [u8; 32]);
+
+fn finish_hashed<S: FrameSender, R: FrameReceiver>(
+    hs: HandshakeState,
+    tx: S,
+    rx: R,
+) -> Result<HashedChannel<S, R>> {
+    let hash: [u8; 32] = hs
+        .get_handshake_hash()
+        .try_into()
+        .map_err(|_| CoreError::Crypto("bad handshake hash".into()))?;
     let remote = hs
         .get_remote_static()
         .ok_or_else(|| CoreError::Crypto("no remote static key".into()))?;
@@ -94,6 +109,7 @@ fn finish<S: FrameSender, R: FrameReceiver>(
             broken: false,
         },
         Key32(peer),
+        hash,
     ))
 }
 
@@ -131,6 +147,42 @@ pub async fn secure_respond<S: FrameSender, R: FrameReceiver>(
     let m3 = hs_recv(&mut rx).await?;
     hs_read(&mut hs, &m3)?;
     finish(hs, tx, rx)
+}
+
+/// [`secure_initiate`] that also returns the handshake hash (both ends compute the same
+/// hash only if nobody sat in the middle; nearby invites show a number derived from it).
+pub async fn secure_initiate_hashed<S: FrameSender, R: FrameReceiver>(
+    mut tx: S,
+    mut rx: R,
+    identity: &DeviceIdentity,
+    prologue: &[u8],
+) -> Result<HashedChannel<S, R>> {
+    let mut hs = builder(identity, prologue)?
+        .build_initiator()
+        .map_err(noise_err)?;
+    hs_write(&mut hs, &mut tx).await?;
+    let m2 = hs_recv(&mut rx).await?;
+    hs_read(&mut hs, &m2)?;
+    hs_write(&mut hs, &mut tx).await?;
+    finish_hashed(hs, tx, rx)
+}
+
+/// [`secure_respond`] that also returns the handshake hash.
+pub async fn secure_respond_hashed<S: FrameSender, R: FrameReceiver>(
+    mut tx: S,
+    mut rx: R,
+    identity: &DeviceIdentity,
+    prologue: &[u8],
+) -> Result<HashedChannel<S, R>> {
+    let mut hs = builder(identity, prologue)?
+        .build_responder()
+        .map_err(noise_err)?;
+    let m1 = hs_recv(&mut rx).await?;
+    hs_read(&mut hs, &m1)?;
+    hs_write(&mut hs, &mut tx).await?;
+    let m3 = hs_recv(&mut rx).await?;
+    hs_read(&mut hs, &m3)?;
+    finish_hashed(hs, tx, rx)
 }
 
 /// Encrypting half. Independent of [`SecureReceiver`], so both can run in separate tasks.

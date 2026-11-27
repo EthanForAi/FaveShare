@@ -54,7 +54,7 @@ struct DevicesView: View {
                         sectionHeader("person.2.fill", tint: LP.mint, "Team",
                                       "Other people. They see only Team collections, never your Only me favorites.")
                         if others.isEmpty {
-                            Text("No one else yet. Tap Add a device › Invite family to add someone.")
+                            Text("No one else yet. Invite someone nearby below.")
                                 .font(.subheadline).foregroundStyle(LP.muted)
                         }
                         ForEach(others) { person in
@@ -62,6 +62,7 @@ struct DevicesView: View {
                             ForEach(person.devices) { m in memberCard(m, shared: true) }
                         }
                     }
+                    if model.subscription.allowsPaidFeatures { NearbySection() }
                     if model.groupState?.hasGroup == true { YourNameRow() }
 
                     #if LP_DEMO
@@ -154,7 +155,7 @@ struct DevicesView: View {
                     }
                 }
             } message: {
-                Text("This iPhone stops syncing with your other devices, like your Mac, and with your team. Favorites already on it stay. To sync again, scan or type a code from your Mac.")
+                Text("This iPhone stops syncing with your other devices, like your Mac, and with your team. Favorites already on it stay. To sync again, scan a code from your Mac or accept an invitation.")
             }
         }
     }
@@ -392,6 +393,12 @@ struct AddDeviceSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Add a device").font(.lpDisplay(.title3, weight: .semibold))
+            if model.groupState?.autoPassword == true {
+                step(1, "Install FaveShare on your other device and open it on the same Wi-Fi.")
+                step(2, "Show a code here and scan it there. It becomes one of your devices.")
+                deviceCode
+                NoteBanner(icon: "person.badge.plus", text: Text("To add someone else, close this and tap Invite next to their device under Nearby."), tint: LP.sky)
+            } else {
             step(1, "Install FaveShare on the other device.")
             step(2, "Open it on the same Wi-Fi and choose to join.")
             step(3, "Enter your group password there:")
@@ -418,6 +425,7 @@ struct AddDeviceSheet: View {
             Text("The password is used only to join. It never leaves your devices.").font(.footnote).foregroundStyle(LP.muted)
             step(4, "Or skip the password: show a code here and scan it on the new device.")
             deviceCode
+            }
             Spacer(minLength: 0)
             Button("Done") { dismiss() }.buttonStyle(BigButtonStyle())
         }

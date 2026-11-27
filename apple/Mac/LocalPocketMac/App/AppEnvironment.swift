@@ -202,6 +202,18 @@ final class AppEnvironment {
                 await devices.refresh()
                 await status.refresh()
             }
+        case .nearbyChanged:
+            Task { await devices.reloadNearby() }
+        case .inviteReceived(let inv):
+            devices.incomingInvite = inv
+            // An invitation lasts two minutes: bring the window forward so it is seen.
+            openMainWindow()
+            NSApp.requestUserAttention(.informationalRequest)
+        case .inviteClosed(let id):
+            if devices.incomingInvite?.id == id { devices.incomingInvite = nil }
+        case .inviteAnswered(let id, let outcome, let name):
+            devices.inviteAnswered(id: id, outcome: outcome, name: name)
+            if outcome == .joined { Task { await status.refresh() } }
         }
     }
 

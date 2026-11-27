@@ -27,6 +27,37 @@ final class MockCoreTests: XCTestCase {
         XCTAssertEqual(onMac.first?.id, id)
     }
 
+    /// APP-03: the simulated nearby invite (demo mode, screenshots).
+    func testSimulatedInvites() async throws {
+        let mac = MockCore(deviceName: "Wen's Mac", kind: .mac, seed: false, hasGroup: false)
+        mac.demoInviteDelay = .milliseconds(50)
+        let near = await mac.nearbyDevices()
+        XCTAssertEqual(near.count, 2)
+        let out = try await mac.invite(nearbyId: near[0].id)
+        XCTAssertEqual(out.numberText, "47")
+        let stream = mac.events()
+        var answered: InviteOutcome?
+        for await e in stream {
+            if case .inviteAnswered(let id, let o, _) = e, id == out.id { answered = o; break }
+        }
+        XCTAssertEqual(answered, .joined)
+        let g = try await mac.groupState()
+        XCTAssertTrue(g.hasGroup)
+        do { _ = try await mac.invite(nearbyId: "nobody"); XCTFail("unknown device invited") } catch {}
+
+        let phone = MockCore(deviceName: "Anna's iPhone", kind: .iphone, seed: false, hasGroup: false)
+        phone.simulateIncomingInvite()
+        let maybe = await phone.pendingInvite()
+        let inv = try XCTUnwrap(maybe)
+        do { try await phone.answerInvite(id: inv.id + 1, accept: true, name: nil); XCTFail("wrong id accepted") } catch {}
+        try await phone.answerInvite(id: inv.id, accept: true, name: "Anna")
+        let pg = try await phone.groupState()
+        XCTAssertTrue(pg.hasGroup)
+        XCTAssertEqual(pg.myPersonName, "Anna")
+        let none = await phone.pendingInvite()
+        XCTAssertNil(none)
+    }
+
     func testDefaultTitleMatchesTheCore() async throws {
         XCTAssertEqual(MockCore.defaultTitle("Studio is open   Saturday"), "Studio is open Saturday")
         XCTAssertEqual(MockCore.defaultTitle("Studio is open Saturday from 10am to 4pm, closed on Sunday and holidays."),

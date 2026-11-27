@@ -121,10 +121,30 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     func clipContent(id: String) async throws -> ClipContent
     /// Connect to a device by address (manual entry when Bonjour is blocked). Kept across restarts.
     func addPeer(host: String, port: UInt16) async throws
+
+    // MARK: Nearby invites (1.1)
+    /// Devices on this Wi-Fi that can be invited (FaveShare open there, not in this group).
+    /// Re-query on `.nearbyChanged`.
+    func nearbyDevices() async -> [NearbyDevice]
+    /// Invite a nearby device; it must be online now. Returns once it shows the invitation; the
+    /// answer arrives as `.inviteAnswered`. Without a group, one is made when it accepts.
+    func invite(nearbyId: String) async throws -> OutgoingInvite
+    /// Withdraw an invitation this device sent.
+    func cancelInvite(id: UInt64) async
+    /// The invitation waiting here, if any.
+    func pendingInvite() async -> IncomingInvite?
+    /// Accept (leave the current group, join the inviter's as a new person named `name`) or
+    /// decline. Throws `.notFound` if it was withdrawn or timed out.
+    func answerInvite(id: UInt64, accept: Bool, name: String?) async throws
 }
 
 public extension LocalPocketCore {
     func addPeer(host: String, port: UInt16) async throws {}
+    func nearbyDevices() async -> [NearbyDevice] { [] }
+    func invite(nearbyId: String) async throws -> OutgoingInvite { throw CoreError.notFound }
+    func cancelInvite(id: UInt64) async {}
+    func pendingInvite() async -> IncomingInvite? { nil }
+    func answerInvite(id: UInt64, accept: Bool, name: String?) async throws { throw CoreError.notFound }
 
     func createGroup(password: String) async throws {
         try await createGroup(password: password, personName: nil)

@@ -11,7 +11,7 @@ struct OnboardingFlow: View {
     @State private var path: [Step] = []
 
     enum Step: Hashable {
-        case localNetwork, find, password(PeerEndpoint), create, joined(created: Bool), scan, inviteName(ScannedInvite)
+        case localNetwork, find, password(PeerEndpoint), create, joined(created: Bool), scan, inviteName(ScannedInvite), nearby
     }
 
     var body: some View {
@@ -33,6 +33,7 @@ struct OnboardingFlow: View {
                     case .joined(let created): JoinedStep(created: created)
                     case .scan: ScanStep(path: $path)
                     case .inviteName(let inv): InviteNameStep(invite: inv, path: $path)
+                    case .nearby: NearbyStep()
                     }
                 }
                 .navigationBarBackButtonHidden(step.isJoined)
@@ -129,6 +130,9 @@ struct WelcomeStep: View {
             Button("Find my devices") { if model.requirePaid() { path.append(.localNetwork) } }
                 .buttonStyle(BigButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("onboarding.findMac")
+            Button("Invite someone nearby") { if model.requirePaid() { path.append(.nearby) } }
+                .buttonStyle(BigButtonStyle(kind: .ghost))
+                .accessibilityIdentifier("onboarding.nearby")
             Button("This is my first device") { path.append(.create) }
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 44)
@@ -158,7 +162,7 @@ struct RemovedStep: View {
             LogoMark(size: 64).saturation(0.2).padding(.top, 30)
             Headline(text: "This iPhone was removed")
             Lead(text: "Your other devices stopped syncing with it. Favorites already saved here stay on this phone.")
-            NoteBanner(icon: "qrcode", text: Text("To join again, show a code on one of your devices (Devices › Add my device) and scan it here."), tint: LP.primary)
+            NoteBanner(icon: "qrcode", text: Text("To join again, show a code on one of your devices (Devices › Add my device) and scan it here, or accept an invitation from a device nearby."), tint: LP.primary)
         } actions: {
             Button { if model.requirePaid() { path.append(.scan) } } label: { Label("Scan a code", systemImage: "qrcode.viewfinder") }
                 .buttonStyle(BigButtonStyle())
@@ -168,6 +172,20 @@ struct RemovedStep: View {
                 .accessibilityIdentifier("removed.find")
             Button("Keep using offline") { model.onboarding = nil }
                 .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+        }
+    }
+}
+
+/// Invite a device on this Wi-Fi without making a group first: one is made when it accepts.
+struct NearbyStep: View {
+    var body: some View {
+        StepPage {
+            Headline(text: "Invite someone nearby")
+            Lead(text: "Open FaveShare on their iPhone or Mac, on the same Wi-Fi. Tap Invite, check that both screens show the same number, and they tap Accept.")
+            NearbySection(showsHeader: false)
+            TrustFootnote().padding(.top, 6)
+        } actions: {
+            EmptyView()
         }
     }
 }

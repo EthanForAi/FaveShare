@@ -318,7 +318,7 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         }
         return GroupState(hasGroup: g.inGroup && !g.removed, members: members,
                           passwordChangeRecommended: g.passwordChangeRecommended, removedFromGroup: g.removed, shortCode: g.shortCode,
-                          myPersonId: g.myPersonId, myPersonName: g.myPersonName, isTeam: g.isTeam)
+                          myPersonId: g.myPersonId, myPersonName: g.myPersonName, isTeam: g.isTeam, autoPassword: g.autoPassword)
     }
 
     public func createGroup(password: String, personName: String?) async throws {
@@ -338,6 +338,48 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
     public func removePerson(personId: String) async throws {
         _ = try await ffi { try await node.removePerson(personId: personId) }
         emit(.membersChanged, .syncStatusChanged)
+    }
+
+    // MARK: Nearby invites
+
+    public func nearbyDevices() async -> [NearbyDevice] {
+        node.nearbyDevices().map(Map.nearby)
+    }
+
+    public func invite(nearbyId: String) async throws -> OutgoingInvite {
+        do {
+            let o = try await node.invite(nearbyId: nearbyId)
+            return OutgoingInvite(id: o.id, number: Int(o.number))
+        } catch let e as FfiError {
+            switch e {
+            case .Io, .Closed, .Timeout, .NotFound:
+                throw CoreError.other(CoreText.l("Couldn't reach that device. Make sure FaveShare is open on it and it is on the same Wi-Fi."))
+            default: throw CoreError(e)
+            }
+        }
+    }
+
+    public func cancelInvite(id: UInt64) async {
+        node.cancelInvite(id: id)
+    }
+
+    public func pendingInvite() async -> IncomingInvite? {
+        node.pendingInvite().map(Map.incoming)
+    }
+
+    public func answerInvite(id: UInt64, accept: Bool, name: String?) async throws {
+        do {
+            _ = try await node.answerInvite(id: id, accept: accept, name: name)
+        } catch let e as FfiError {
+            switch e {
+            case .NotFound:
+                throw CoreError.other(CoreText.l("The invitation is no longer open. Ask them to invite you again."))
+            case .Io, .Closed, .Timeout, .Protocol:
+                throw CoreError.other(CoreText.l("Couldn't join. Make sure both devices are on the same Wi-Fi and try again."))
+            default: throw CoreError(e)
+            }
+        }
+        if accept { emit(.membersChanged, .syncStatusChanged, .libraryChanged, .nearbyChanged) }
     }
 
     public func newInvite(myDevice: Bool) async throws -> Invite {

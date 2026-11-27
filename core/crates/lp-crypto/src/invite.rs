@@ -1,0 +1,382 @@
+//! Nearby invites (`docs/protocol.md` §3.5): a device invites another device on the same
+//! network into its group, and that device's user accepts or declines.
+//!
+//! Both ends run a Noise `XX` handshake with their own static keys and the prologue
+//! [`INVITE_PROLOGUE`], outside any group. Everything after it is encrypted. Both screens
+//! show [`InviteChannel::number`], two digits derived from the handshake hash: a device in
+//! the middle ends up with a different hash on each side, so the numbers differ (99 times in
+//! 100) and the user does not accept.
+//!
+//! ```text
+//! A -> B  Invite { v, name, kind, person_name, people, tag, port }
+//! B -> A  Busy | AlreadyMember | Declined | Accepted { info }      (after the user answered)
+//! A -> B  Welcome { config, log } | Refused
+//! ```
+//!
+//! `info` is the joiner's keys with a proof of possession over the handshake hash; its X25519
+//! key must be the static key B used in the handshake. A adds B as a new person.
+
+use crate::channel::{secure_initiate_hashed, secure_respond_hashed, SecureReceiver, SecureSender};
+use crate::group::GroupConfig;
+use crate::identity::DeviceIdentity;
+use crate::join::{checked_add, pop_message, sanitize_name, InviteSecret, JoinAs, JoinerInfo};
+use crate::identity::verify_signature;
+use crate::membership;
+use lp_model::bytes::{from_cbor, to_cbor};
+use lp_model::ids::Key32;
+use lp_model::{
+    CoreError, DeviceId, DeviceKind, FrameReceiver, FrameSender, Hlc, MemberEntry, Result,
+    MAX_FRAME_BYTES,
+};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::time::Duration;
+
+/// Noise prologue for invite connections (no group yet, so no group id).
+pub const INVITE_PROLOGUE: &[u8] = b"faveshare-invite-v1";
+/// Invite protocol version.
+pub const INVITE_VERSION: u32 = 1;
+/// How long the invited device's user has to answer.
+pub const INVITE_ANSWER_TIMEOUT: Duration = Duration::from_secs(120);
+/// Step timeout for every other message.
+const STEP_TIMEOUT: Duration = Duration::from_secs(30);
+/// Largest message accepted before the user answered.
+const MAX_OFFER_FRAME: usize = 16 * 1024;
+/// Most people names an invite lists.
+const MAX_PEOPLE: usize = 32;
+
+/// Inviter → invited device.
+#[derive(Serialize, Deserialize, Debug)]
+enum InviterMsg {
+    Invite {
+        v: u32,
+        name: String,
+        kind: DeviceKind,
+        #[serde(default)]
+        person_name: Option<String>,
+        #[serde(default)]
+        people: Vec<String>,
+        #[serde(default)]
+        tag: Option<String>,
+        port: u16,
+    },
+    Welcome {
+        config: GroupConfig,
+        log: Vec<MemberEntry>,
+    },
+    Refused,
+}
+
+/// Invited device → inviter.
+#[derive(Serialize, Deserialize)]
+enum InviteeMsg {
+    /// Another invite is on screen, or too many arrived lately.
+    Busy,
+    /// Already a member of the inviter's group.
+    AlreadyMember,
+    Declined,
+    Accepted { info: JoinerInfo },
+}
+
+/// What the invited device shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InviteOffer {
+    /// The inviting device's name ("Wen's Mac").
+    pub name: String,
+    pub kind: DeviceKind,
+    /// The inviting person's name, if set.
+    pub person_name: Option<String>,
+    /// Names of the people in the group (the inviter's person first), if named.
+    pub people: Vec<String>,
+    /// Today's discovery tag of the inviter's group, if it has one (so a member can say
+    /// "already in this group").
+    pub tag: Option<String>,
+    /// The inviter's listening port (to reconnect after joining).
+    pub port: u16,
+}
+
+/// The invited device's answer, as the inviter sees it.
+pub enum InviteAnswer {
+    Busy,
+    AlreadyMember,
+    Declined,
+    /// Accepted; add it with [`invite_entry`] and send [`InviteChannel::welcome`].
+    Accepted(InviteJoiner),
+}
+
+/// A device that accepted, with its keys checked against the handshake.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InviteJoiner {
+    pub device: DeviceId,
+    pub name: String,
+    pub kind: DeviceKind,
+    pub sign_pub: Key32,
+    pub dh_pub: Key32,
+}
+
+/// The encrypted invite connection after the handshake.
+pub struct InviteChannel<S, R> {
+    tx: SecureSender<S>,
+    rx: SecureReceiver<R>,
+    /// Handshake hash, the transcript for proofs of possession.
+    th: [u8; 32],
+    /// The other device's static X25519 key.
+    pub peer: Key32,
+    /// Two digits both devices show (0–99).
+    pub number: u8,
+    /// The Noise handshake hash (tests).
+    #[allow(dead_code)]
+    pub(crate) hash: [u8; 32],
+}
+
+/// The number shown on both screens for a handshake hash.
+pub fn invite_number(handshake_hash: &[u8; 32]) -> u8 {
+    let mut h = Sha256::new();
+    h.update(b"lp-invite-v1 number");
+    h.update(handshake_hash);
+    let d = h.finalize();
+    (u16::from_be_bytes([d[0], d[1]]) % 100) as u8
+}
+
+fn transcript(handshake_hash: &[u8; 32]) -> [u8; 32] {
+    let mut h = Sha256::new();
+    h.update(b"lp-invite-v1 transcript");
+    h.update(handshake_hash);
+    h.finalize().into()
+}
+
+impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
+    fn from_parts(
+        (tx, rx, peer, hash): crate::channel::HashedChannel<S, R>,
+    ) -> Self {
+        InviteChannel {
+            tx,
+            rx,
+            th: transcript(&hash),
+            peer,
+            number: invite_number(&hash),
+            hash,
+        }
+    }
+
+    /// Inviter: run the handshake over a fresh connection.
+    pub async fn initiate(tx: S, rx: R, identity: &DeviceIdentity) -> Result<Self> {
+        Ok(Self::from_parts(
+            secure_initiate_hashed(tx, rx, identity, INVITE_PROLOGUE).await?,
+        ))
+    }
+
+    /// Invited device: answer the handshake.
+    pub async fn respond(tx: S, rx: R, identity: &DeviceIdentity) -> Result<Self> {
+        Ok(Self::from_parts(
+            secure_respond_hashed(tx, rx, identity, INVITE_PROLOGUE).await?,
+        ))
+    }
+
+    async fn send<T: Serialize>(&mut self, m: &T) -> Result<()> {
+        self.tx.send(to_cbor(m)?).await
+    }
+
+    async fn recv<T: DeserializeOwned>(&mut self, limit: usize, wait: Duration) -> Result<T> {
+        let f = tokio::time::timeout(wait, self.rx.recv())
+            .await
+            .map_err(|_| CoreError::Timeout)??
+            .ok_or(CoreError::Closed)?;
+        if f.len() > limit {
+            return Err(CoreError::Protocol("invite message too large".into()));
+        }
+        from_cbor(&f).map_err(|_| CoreError::Protocol("malformed invite message".into()))
+    }
+
+    // ------------------------------------------------------------ inviter
+
+    /// Send the invitation.
+    pub async fn offer(&mut self, offer: &InviteOffer) -> Result<()> {
+        let m = InviterMsg::Invite {
+            v: INVITE_VERSION,
+            name: sanitize_name(&offer.name),
+            kind: offer.kind,
+            person_name: offer.person_name.as_deref().map(sanitize_name),
+            people: offer
+                .people
+                .iter()
+                .take(MAX_PEOPLE)
+                .map(|p| sanitize_name(p))
+                .collect(),
+            tag: offer.tag.clone(),
+            port: offer.port,
+        };
+        self.send(&m).await
+    }
+
+    /// Wait for the user on the other device (up to `wait`). A closed connection or a timeout
+    /// is an error (`Closed` / `Timeout`): nobody answered.
+    pub async fn answer(&mut self, wait: Duration) -> Result<InviteAnswer> {
+        let m: InviteeMsg = self.recv(MAX_OFFER_FRAME, wait).await?;
+        Ok(match m {
+            InviteeMsg::Busy => InviteAnswer::Busy,
+            InviteeMsg::AlreadyMember => InviteAnswer::AlreadyMember,
+            InviteeMsg::Declined => InviteAnswer::Declined,
+            InviteeMsg::Accepted { info } => {
+                if info.dh_pub != self.peer {
+                    return Err(CoreError::Invalid(
+                        "invited device used another key".into(),
+                    ));
+                }
+                if !verify_signature(&info.sign_pub, &pop_message(&self.th), &info.pop) {
+                    return Err(CoreError::Invalid("invited device key proof failed".into()));
+                }
+                InviteAnswer::Accepted(InviteJoiner {
+                    device: info.device,
+                    name: sanitize_name(&info.name),
+                    kind: info.kind,
+                    sign_pub: info.sign_pub,
+                    dh_pub: info.dh_pub,
+                })
+            }
+        })
+    }
+
+    /// Hand the configuration and the log (with the joiner's entry) to the joiner.
+    pub async fn welcome(&mut self, config: &GroupConfig, log: Vec<MemberEntry>) -> Result<()> {
+        let bytes = to_cbor(&InviterMsg::Welcome {
+            config: config.clone(),
+            log,
+        })?;
+        if bytes.len() > MAX_FRAME_BYTES - 1024 {
+            return Err(CoreError::Invalid("membership log too large".into()));
+        }
+        self.tx.send(bytes).await
+    }
+
+    /// Tell the joiner it could not be added.
+    pub async fn refuse(&mut self) {
+        let _ = self.send(&InviterMsg::Refused).await;
+    }
+
+    // ------------------------------------------------------------ invited device
+
+    /// Read the invitation.
+    pub async fn read_offer(&mut self) -> Result<InviteOffer> {
+        match self.recv(MAX_OFFER_FRAME, STEP_TIMEOUT).await? {
+            InviterMsg::Invite {
+                v,
+                name,
+                kind,
+                person_name,
+                people,
+                tag,
+                port,
+            } if v == INVITE_VERSION => Ok(InviteOffer {
+                name: sanitize_name(&name),
+                kind,
+                person_name: person_name
+                    .map(|n| sanitize_name(&n))
+                    .filter(|n| !n.is_empty()),
+                people: people
+                    .into_iter()
+                    .take(MAX_PEOPLE)
+                    .map(|p| sanitize_name(&p))
+                    .collect(),
+                tag: tag.filter(|t| t.len() <= 64),
+                port,
+            }),
+            InviterMsg::Invite { .. } => Err(CoreError::Protocol(
+                "invite protocol version not supported".into(),
+            )),
+            _ => Err(CoreError::Protocol("unexpected invite message".into())),
+        }
+    }
+
+    /// Wait until the inviter closes the connection (it gave up). Returns at once with an
+    /// error if anything else arrives.
+    pub async fn closed(&mut self) -> Result<()> {
+        match self.rx.recv().await {
+            Ok(None) | Err(_) => Ok(()),
+            Ok(Some(_)) => Err(CoreError::Protocol("unexpected invite message".into())),
+        }
+    }
+
+    /// Say no (`Declined`), or that another invite is showing (`Busy`).
+    pub async fn decline(&mut self, busy: bool) {
+        let m = if busy {
+            InviteeMsg::Busy
+        } else {
+            InviteeMsg::Declined
+        };
+        let _ = self.send(&m).await;
+    }
+
+    /// Already a member of the inviter's group.
+    pub async fn already_member(&mut self) {
+        let _ = self.send(&InviteeMsg::AlreadyMember).await;
+    }
+
+    /// Accept: send this device's keys, then wait for the welcome. The log is checked: it is
+    /// a valid log of the configuration's group, lists this device with its keys as a current
+    /// member and the inviter (the device at the other end) as a current member too.
+    pub async fn accept(
+        &mut self,
+        identity: &DeviceIdentity,
+        name: &str,
+        kind: DeviceKind,
+    ) -> Result<(GroupConfig, Vec<MemberEntry>)> {
+        let info = JoinerInfo {
+            device: identity.device(),
+            name: sanitize_name(name),
+            kind,
+            sign_pub: identity.sign_pub(),
+            dh_pub: identity.dh_pub(),
+            pop: identity.sign(&pop_message(&self.th)).to_vec(),
+            join_as: Some(JoinAs::NewPerson),
+        };
+        self.send(&InviteeMsg::Accepted { info }).await?;
+        let (config, log) = match self.recv(MAX_FRAME_BYTES, STEP_TIMEOUT).await? {
+            InviterMsg::Welcome { config, log } => (config, log),
+            InviterMsg::Refused => return Err(CoreError::Protocol("invite refused".into())),
+            _ => return Err(CoreError::Protocol("unexpected invite message".into())),
+        };
+        if !config.kdf.within_max() {
+            return Err(CoreError::Protocol("KDF parameters out of range".into()));
+        }
+        let st = membership::verify_log(&config.group_id, &log)?;
+        let me_ok = st.member(&identity.device()).is_some_and(|m| {
+            !m.removed && m.sign_pub == identity.sign_pub() && m.dh_pub == identity.dh_pub()
+        });
+        let inviter_ok = st
+            .members
+            .iter()
+            .any(|m| !m.removed && m.dh_pub == self.peer);
+        if !me_ok || !inviter_ok {
+            return Err(CoreError::Protocol(
+                "welcome log does not admit this device".into(),
+            ));
+        }
+        Ok((config, log))
+    }
+}
+
+/// The `Add` entry that makes an accepted device a new person in the group (or its existing
+/// entry if it is already a member with the same keys).
+pub fn invite_entry(
+    log: &[MemberEntry],
+    identity: &DeviceIdentity,
+    joiner: &InviteJoiner,
+    now: Hlc,
+) -> Result<MemberEntry> {
+    let info = JoinerInfo {
+        device: joiner.device,
+        name: joiner.name.clone(),
+        kind: joiner.kind,
+        sign_pub: joiner.sign_pub,
+        dh_pub: joiner.dh_pub,
+        pop: Vec::new(),
+        join_as: Some(JoinAs::NewPerson),
+    };
+    let new_person = InviteSecret {
+        code: String::new(),
+        my_device: false,
+    };
+    checked_add(log, identity, now, None, &info, Some(&new_person)).map(|(e, _)| e)
+}

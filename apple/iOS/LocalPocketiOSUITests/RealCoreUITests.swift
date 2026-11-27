@@ -8,7 +8,7 @@ final class RealCoreUITests: XCTestCase {
 
     func testFreshInstallCreatesGroupAndSavesANote() {
         let app = XCUIApplication()
-        app.launchArguments = ["-LPFreshData", "YES", "-LPNoClipboardCheck", "YES"]
+        app.launchArguments = ["-LPFreshData", "YES", "-LPNoClipboardCheck", "YES", "-LPSubscription", "active"]
         app.launch()
 
         // No group yet → onboarding, without any launch flag forcing it.

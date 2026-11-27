@@ -251,7 +251,7 @@ async fn network_gate_queues_and_catches_up() {
     let info = a.node.discovery_info().unwrap();
     assert_eq!(info.service_type, "_localpocket._tcp");
     let keys: Vec<&str> = info.txt.iter().map(|(k, _)| k.as_str()).collect();
-    assert_eq!(keys, ["v", "k", "n", "c", "g"]);
+    assert_eq!(keys, ["v", "k", "n", "c", "i", "g"]);
     eprintln!("timings: catch-up after the network returned {t:?}");
     for d in &devs {
         d.node.shutdown().await;
@@ -391,7 +391,9 @@ async fn remove_member_then_change_password() {
         b.node.sync_status().unwrap().phase,
         SyncPhase::RemovedFromGroup
     );
-    assert!(b.node.discovery_info().is_none());
+    // Still advertised so it can be invited again, but without a group tag (nobody dials it).
+    let txt = b.node.discovery_info().expect("still reachable for invites").txt;
+    assert!(txt.iter().all(|(k, _)| k != "g"));
     assert!(b.has(&before), "the removed device keeps its data");
     wait_until(5, "C learns the removal", || {
         c.node
@@ -710,6 +712,7 @@ async fn bonjour_results_are_dialed_by_group_tag() {
         short_code: txt("c"),
         group_tag: tag,
         instance_name: Some(info.instance_name.clone()),
+        ..Default::default()
     };
     let own = b.node.discovery_info().unwrap();
     let me = DiscoveredPeer {
@@ -722,6 +725,7 @@ async fn bonjour_results_are_dialed_by_group_tag() {
             .find(|(k, _)| k == "g")
             .map(|(_, v)| v.clone()),
         instance_name: Some(own.instance_name.clone()),
+        ..Default::default()
     };
     b.node.peers_changed(vec![
         peer(Some("0000000000000000".into())),

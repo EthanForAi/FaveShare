@@ -155,6 +155,57 @@ another member. If J's device id is already a member with the same keys (a retri
 returns the existing `Add` entry instead of making a second one. Before sending `Welcome`, A
 calls the optional `persist` hook so the new entry is stored before J learns it was admitted.
 
+### 3.5 Nearby invites (1.1)
+
+A member (or a device in no group) invites a device on the same network; that device's user
+accepts. Only devices that advertise TXT `i=1` are invited. Both devices are online; nothing is
+stored for later. Implemented in `lp-crypto::invite` and `lp-node::invite`.
+
+```
+A -> B  preamble 'I'
+A <-> B Noise_XX_25519_ChaChaPoly_BLAKE2s, prologue "faveshare-invite-v1", each side's own static key
+A -> B  Invite { v: 1, name, kind, person_name?, people[], tag?, port }
+B       shows the invitation and number N; waits ≤ 120 s for the user
+B -> A  Busy | AlreadyMember | Declined | Accepted { info: JoinerInfo }
+A -> B  Welcome { config, log } | Refused
+```
+
+- **Number.** `N = u16_be(SHA-256("lp-invite-v1 number" ‖ h)[0..2]) mod 100`, `h` the Noise
+  handshake hash, shown as two digits on both screens. A device in the middle runs two
+  handshakes with different hashes, so the numbers differ unless by a 1-in-100 accident; the
+  user accepts only if they match. Attempts are bounded (below).
+- **Proof of possession.** `th = SHA-256("lp-invite-v1 transcript" ‖ h)`; `info.pop` signs
+  `"lp-join-v1 pop" ‖ th` with B's Ed25519 key; `info.dh_pub` must equal B's Noise static key.
+- **Admission.** A (making a group first if it has none, with a random 24-character password
+  and `GroupConfig.auto = true`) adds B as a **new person** (`Add{…, person: B}`) with the same
+  checks as §3.3 (`checked_add`), stores it, then sends the configuration and the full log.
+  B verifies the log (§5) with founder id = `group_id`, that it lists B with B's keys and the
+  device at the other end of the channel as current members.
+- **One group at a time.** Before storing the new group B signs its own `Remove` in its current
+  group (pushed to connected members, as "leave") and forgets it; its Team collections become
+  Only me (`reset_sharing`).
+- **Limits on the invited device.** One invitation on screen at a time (others: `Busy`); at most
+  10 accepted connections per 10 minutes (more are closed before the handshake); a device whose
+  invitation was declined (by static key) gets `Declined` without a prompt for 10 minutes. The
+  `Invite` message is ≤ 16 KiB, every step but the user's answer times out after 30 s.
+- **Disclosure.** Before the user answers, B learns A's device name, A's person name and the
+  people's names, and A's group's current discovery tag (to answer `AlreadyMember`). A learns
+  nothing about B until B accepts (then B's device name and keys).
+- A removed device keeps listening and advertising (without `g`) so it can be invited again; it
+  neither dials nor accepts sync or join connections.
+
+#### Automatic password change (groups with `auto = true`)
+
+Nobody knows the random password, so it is never typed or shown and the "change the password"
+prompt is not used. Instead, after a valid `Remove` that is newer than the last
+`PasswordChanged`, the password and group secret change by themselves (`change_password` with a
+new random password, `auto` kept): at once on the device that removed someone, and otherwise
+(a device left on its own) on the current member with the smallest device id, 3 s after the
+removal. Two changes of the same epoch converge: `apply_group_config` also accepts a
+configuration of the **same** epoch whose `SHA-256(group_secret)` is larger. `GroupConfig.auto`
+is omitted from the CBOR when false, so configurations written before 1.1 are unchanged; 1.0
+devices ignore the field and never change the password by themselves.
+
 ### 3.4 Attempt limits
 
 Kept by A, keyed by J's IP address (not port):
@@ -238,6 +289,10 @@ CBOR `GroupConfig` is sent only inside an authenticated Noise session; the recei
 only for the same `group_id` and only if its epoch is strictly newer (newest epoch wins).
 
 ## 6. Discovery tag
+
+TXT keys: `v` protocol version, `k` kind, `n` model ("iPhone 17", never the device name), `c`
+short code, `i=1` accepts nearby invites (1.1), `g` the tag below (members only).
+
 
 `tag(day) = hex(HMAC-SHA-256(group_secret, "tag" || u64_be(day))[0..8])` (16 hex chars),
 `day = floor(unix_ms / 86 400 000)` (UTC). A browser accepts `day − 1`, `day`, `day + 1`

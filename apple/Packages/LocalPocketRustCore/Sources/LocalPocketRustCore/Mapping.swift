@@ -263,7 +263,30 @@ enum Map {
     }
 
     static func peer(_ p: PeerEndpoint) -> FfiPeer {
-        FfiPeer(host: p.host, port: p.port, shortCode: p.shortCode, groupTag: p.groupTag, instanceName: p.instanceName)
+        FfiPeer(host: p.host, port: p.port, shortCode: p.shortCode, groupTag: p.groupTag, instanceName: p.instanceName,
+                kind: p.kind.rawValue, model: p.name, invites: p.acceptsInvites)
+    }
+
+    // MARK: Nearby invites
+
+    static func nearby(_ d: FfiNearbyDevice) -> NearbyDevice {
+        NearbyDevice(id: d.id, model: d.model, kind: deviceKind(d.kind), shortCode: d.shortCode, inOtherGroup: d.inOtherGroup)
+    }
+
+    static func incoming(_ i: FfiIncomingInvite) -> IncomingInvite {
+        IncomingInvite(id: i.id, fromName: i.fromName, fromKind: deviceKind(i.fromKind), personName: i.personName,
+                       people: i.people, number: Int(i.number))
+    }
+
+    static func outcome(_ o: FfiInviteOutcome) -> InviteOutcome {
+        switch o {
+        case .joined: return .joined
+        case .declined: return .declined
+        case .busy: return .busy
+        case .alreadyMember: return .alreadyMember
+        case .noAnswer: return .noAnswer
+        case .failed: return .failed
+        }
     }
 
     // MARK: Settings and storage
@@ -316,6 +339,13 @@ enum Map {
         case .versionMismatch(_, let name, _): return [.versionMismatch(deviceName: name), .syncStatusChanged]
         case .removedFromGroup: return [.removedFromGroup, .membersChanged, .syncStatusChanged]
         case .joinAttemptFailed: return [.membersChanged]
+        case .nearbyChanged: return [.nearbyChanged]
+        case .inviteReceived(let i): return [.inviteReceived(incoming(i))]
+        case .inviteClosed(let id): return [.inviteClosed(id: id)]
+        case .inviteAnswered(let id, let o, let name):
+            let out = outcome(o)
+            return out == .joined ? [.inviteAnswered(id: id, outcome: out, name: name), .membersChanged, .syncStatusChanged, .nearbyChanged]
+                                  : [.inviteAnswered(id: id, outcome: out, name: name)]
         }
     }
 }
