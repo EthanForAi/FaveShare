@@ -1051,3 +1051,76 @@ mod invites {
         assert!(!GroupConfig::from_bytes(&plain).unwrap().auto);
     }
 }
+
+// ------------------------------------------------------------------ shared groups (1.1)
+
+mod shared_groups {
+    use super::*;
+
+    fn add(by: &DeviceIdentity, d: &DeviceIdentity, person: Option<DeviceId>, t: u64) -> MemberEntry {
+        sign_entry(
+            by,
+            MemberOp::Add {
+                device: d.device(),
+                name: "d".into(),
+                kind: DeviceKind::Mac,
+                sign_pub: d.sign_pub(),
+                dh_pub: d.dh_pub(),
+                person,
+            },
+            Hlc::new(t, 0),
+        )
+    }
+
+    /// P and S live side by side in one secret store under different names.
+    #[test]
+    fn personal_and_shared_configs_coexist() {
+        let store: Arc<dyn SecretStore> = Arc::new(MemorySecretStore::new());
+        let id = Arc::new(DeviceIdentity::load_or_create(store.as_ref(), DeviceId([1; 16])).unwrap());
+        let p = GroupManager::new(store.clone(), id.clone());
+        let s = GroupManager::shared(store, id);
+        let (pc, _) = p.create_group_with_params(PW, "Mac", DeviceKind::Mac, Hlc::new(1, 0), KdfParams::INSECURE_TEST).unwrap();
+        assert!(s.config().unwrap().is_none(), "no shared group yet");
+        let (sc, _) = s.create_group_as(PW, "Mac", DeviceKind::Mac, Hlc::new(2, 0), KdfParams::INSECURE_TEST, true, None).unwrap();
+        assert_ne!(pc.group_id, sc.group_id);
+        assert_eq!(p.config().unwrap().unwrap().group_id, pc.group_id);
+        assert_eq!(s.config().unwrap().unwrap().group_id, sc.group_id);
+        s.clear_group().unwrap();
+        assert!(p.config().unwrap().is_some(), "leaving S keeps P");
+    }
+
+    /// The founder of a shared group names its My devices person; a new person joins with its
+    /// own person id; nobody can join an existing person they don't belong to.
+    #[test]
+    fn people_in_a_shared_group() {
+        let a = new_manager(1); // founder of S, My devices person = X (device 9)
+        let b = new_manager(2); // A's own other device
+        let c = new_manager(3); // another person, My devices id = Y (device 8)
+        let m = new_manager(4); // a stranger's device
+        let x = DeviceId([9; 16]);
+        let y = DeviceId([8; 16]);
+        let (_, founder) = a.create_group_as(PW, "A", DeviceKind::Mac, Hlc::new(1, 0), KdfParams::INSECURE_TEST, true, Some(x)).unwrap();
+        let (ai, bi, ci, mi) = (a.identity(), b.identity(), c.identity(), m.identity());
+        let log = vec![
+            founder,
+            add(ai, bi, Some(x), 2),   // my own device: author's person
+            add(ai, ci, Some(y), 3),   // a new person Y
+            add(ci, mi, Some(x), 4),   // C tries to add a device to X: refused
+        ];
+        let st = membership::derive(&log);
+        assert_eq!(st.person_of(&ai.device()), Some(x), "founder named its person");
+        assert_eq!(st.person_of(&bi.device()), Some(x));
+        assert_eq!(st.person_of(&ci.device()), Some(y));
+        assert!(!st.is_member(&mi.device()), "nobody joins someone else's person");
+        // X's devices all leave; X is unused again, so A can be admitted back as X.
+        let mut log2 = log.clone();
+        log2.push(sign_entry(ci, MemberOp::Remove { device: ai.device() }, Hlc::new(5, 0)));
+        log2.push(sign_entry(ci, MemberOp::Remove { device: bi.device() }, Hlc::new(6, 0)));
+        log2.push(add(ci, ai, Some(x), 7));
+        let st2 = membership::derive(&log2);
+        assert!(st2.is_member(&ai.device()));
+        assert_eq!(st2.person_of(&ai.device()), Some(x));
+        let people = st2.people();
+        assert_eq!(people.person_of(&ci.device()), y);
+    }
+}

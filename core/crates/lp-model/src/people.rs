@@ -81,6 +81,19 @@ impl People {
         }
     }
 
+    /// Treat `device` as a person of its own (a device that claims a person it may not
+    /// belong to: it then never counts as that person).
+    pub fn detach(&mut self, device: DeviceId) {
+        if self.founder.is_some() {
+            self.persons.insert(device, device);
+        }
+    }
+
+    /// The device → person pairs (removed devices included).
+    pub fn pairs(&self) -> impl Iterator<Item = (&DeviceId, &DeviceId)> {
+        self.persons.iter()
+    }
+
     /// This view as seen from `device`: creators unknown to the log count as its person.
     pub fn seen_from(mut self, device: DeviceId) -> Self {
         self.local = Some(device);

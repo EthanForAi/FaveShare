@@ -139,7 +139,15 @@ pub struct GroupManager {
     store: Arc<dyn SecretStore>,
     identity: Arc<DeviceIdentity>,
     lock: Mutex<()>,
+    /// Secret-store names of the configuration and the typed password.
+    config_name: &'static str,
+    password_name: &'static str,
 }
+
+/// Secret-store name of a shared group's configuration (design-shared-groups.md).
+pub const SHARED_CONFIG_SECRET: &str = "lp.shared.config";
+/// Secret-store name of a shared group's password (random; kept for completeness).
+pub const SHARED_PASSWORD_SECRET: &str = "lp.shared.password";
 
 impl GroupManager {
     pub fn new(store: Arc<dyn SecretStore>, identity: Arc<DeviceIdentity>) -> Self {
@@ -147,7 +155,25 @@ impl GroupManager {
             store,
             identity,
             lock: Mutex::new(()),
+            config_name: GROUP_CONFIG_SECRET,
+            password_name: GROUP_PASSWORD_SECRET,
         }
+    }
+
+    /// The manager of this device's shared group (its own secret names).
+    pub fn shared(store: Arc<dyn SecretStore>, identity: Arc<DeviceIdentity>) -> Self {
+        GroupManager {
+            store,
+            identity,
+            lock: Mutex::new(()),
+            config_name: SHARED_CONFIG_SECRET,
+            password_name: SHARED_PASSWORD_SECRET,
+        }
+    }
+
+    /// The secret store this manager writes to.
+    pub fn secret_store(&self) -> &Arc<dyn SecretStore> {
+        &self.store
     }
 
     pub fn identity(&self) -> &Arc<DeviceIdentity> {
@@ -162,7 +188,7 @@ impl GroupManager {
 
     /// The stored configuration, if this device is in a group.
     pub fn config(&self) -> Result<Option<GroupConfig>> {
-        match self.store.get(GROUP_CONFIG_SECRET)? {
+        match self.store.get(self.config_name)? {
             Some(b) => {
                 let b = Zeroizing::new(b);
                 Ok(Some(GroupConfig::from_bytes(&b)?))
@@ -172,12 +198,12 @@ impl GroupManager {
     }
 
     fn save_config(&self, cfg: &GroupConfig) -> Result<()> {
-        self.store.set(GROUP_CONFIG_SECRET, &cfg.to_bytes()?)
+        self.store.set(self.config_name, &cfg.to_bytes()?)
     }
 
     /// The password as typed on this device ("Show password"), if known for the current epoch.
     pub fn stored_password(&self) -> Result<Option<Zeroizing<String>>> {
-        match self.store.get(GROUP_PASSWORD_SECRET)? {
+        match self.store.get(self.password_name)? {
             Some(b) => {
                 let b = Zeroizing::new(b);
                 let s = std::str::from_utf8(&b)
@@ -226,10 +252,26 @@ impl GroupManager {
         kdf: KdfParams,
         auto: bool,
     ) -> Result<(GroupConfig, MemberEntry)> {
+        self.create_group_as(password, name, kind, hlc, kdf, auto, None)
+    }
+
+    /// [`create_group_full`](Self::create_group_full) with the founder's person (a shared group
+    /// names its founder by the founder's My devices person).
+    #[allow(clippy::too_many_arguments)]
+    pub fn create_group_as(
+        &self,
+        password: &str,
+        name: &str,
+        kind: DeviceKind,
+        hlc: Hlc,
+        kdf: KdfParams,
+        auto: bool,
+        person: Option<DeviceId>,
+    ) -> Result<(GroupConfig, MemberEntry)> {
         check_password_rules(password)?;
         check_kdf_for_new_config(kdf)?;
         let _g = self.guard()?;
-        if self.store.get(GROUP_CONFIG_SECRET)?.is_some() {
+        if self.store.get(self.config_name)?.is_some() {
             return Err(CoreError::Invalid(
                 "this device is already in a group".into(),
             ));
@@ -241,13 +283,13 @@ impl GroupManager {
             kind,
             sign_pub: self.identity.sign_pub(),
             dh_pub: self.identity.dh_pub(),
-            person: None,
+            person: person.filter(|p| *p != self.identity.device()),
         };
         let entry = sign_entry_with_id(&self.identity, id, op, hlc);
         let mut cfg = GroupConfig::new(id.0, 1, password, kdf)?;
         cfg.auto = auto;
         self.save_config(&cfg)?;
-        self.store.set(GROUP_PASSWORD_SECRET, password.as_bytes())?;
+        self.store.set(self.password_name, password.as_bytes())?;
         Ok((cfg, entry))
     }
 
@@ -287,7 +329,7 @@ impl GroupManager {
         let entry = sign_entry(&self.identity, MemberOp::PasswordChanged { epoch }, hlc);
         self.save_config(&cfg)?;
         self.store
-            .set(GROUP_PASSWORD_SECRET, new_password.as_bytes())?;
+            .set(self.password_name, new_password.as_bytes())?;
         Ok((cfg, entry))
     }
 
@@ -296,7 +338,7 @@ impl GroupManager {
     pub fn store_joined(&self, config: &GroupConfig, password: &str) -> Result<()> {
         let _g = self.guard()?;
         self.save_config(config)?;
-        self.store.set(GROUP_PASSWORD_SECRET, password.as_bytes())
+        self.store.set(self.password_name, password.as_bytes())
     }
 
     /// Store the configuration of a group joined with an invite (no password is known here,
@@ -304,14 +346,14 @@ impl GroupManager {
     pub fn store_config_only(&self, config: &GroupConfig) -> Result<()> {
         let _g = self.guard()?;
         self.save_config(config)?;
-        self.store.delete(GROUP_PASSWORD_SECRET)
+        self.store.delete(self.password_name)
     }
 
     /// Forget the group (leave, or after being removed).
     pub fn clear_group(&self) -> Result<()> {
         let _g = self.guard()?;
-        self.store.delete(GROUP_CONFIG_SECRET)?;
-        self.store.delete(GROUP_PASSWORD_SECRET)
+        self.store.delete(self.config_name)?;
+        self.store.delete(self.password_name)
     }
 
     /// Today's discovery tag, or `None` without a group.
@@ -390,7 +432,7 @@ impl GroupAuthority for GroupManager {
         }
         self.save_config(&incoming)?;
         // The password typed here belongs to an older epoch now.
-        self.store.delete(GROUP_PASSWORD_SECRET)?;
+        self.store.delete(self.password_name)?;
         Ok(true)
     }
 }

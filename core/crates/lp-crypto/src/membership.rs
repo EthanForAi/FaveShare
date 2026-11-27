@@ -103,7 +103,8 @@ impl MembershipState {
             return People::single();
         };
         let persons = self.members.iter().map(|m| (m.device, m.person)).collect();
-        People::new(persons, self.person_names.clone(), founder)
+        let founder_person = self.person_of(&founder).unwrap_or(founder);
+        People::new(persons, self.person_names.clone(), founder_person)
     }
 
     fn apply(&mut self, e: &MemberEntry) -> bool {
@@ -121,7 +122,8 @@ impl MembershipState {
                 }
                 // Whose device: the author's person unless it starts a new person. Nobody can
                 // add a device to another person (that would hand it their private records).
-                let author_person = if e.author == *device {
+                let founding = e.author == *device;
+                let author_person = if founding {
                     // Only the founder entry is self-authored.
                     *device
                 } else {
@@ -130,9 +132,13 @@ impl MembershipState {
                         None => return false,
                     }
                 };
+                // A person id that no current member uses yet starts a new person (a shared group
+                // names people by their My devices id, not by the joining device's id). The
+                // founder may name any person: nobody else is in the log yet.
+                let unused = |p: &DeviceId| !self.members.iter().any(|m| !m.removed && m.person == *p);
                 let person = match person {
                     None => author_person,
-                    Some(p) if p == device || *p == author_person => *p,
+                    Some(p) if founding || p == device || *p == author_person || unused(p) => *p,
                     Some(_) => return false,
                 };
                 // A Noise key must identify exactly one current member.
