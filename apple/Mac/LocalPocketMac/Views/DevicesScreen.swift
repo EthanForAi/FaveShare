@@ -20,15 +20,8 @@ struct DevicesScreen: View {
                 VStack(alignment: .leading, spacing: 10) {
                     banners
                     if !dev.group.hasGroup || dev.group.removedFromGroup || dev.startingNewGroup {
-                        // After a removal: the same start as a new Mac, with a short note.
-                        if dev.group.removedFromGroup && !dev.startingNewGroup {
-                            NoteBanner(symbol: "person.crop.circle.badge.xmark", tint: LP.tang,
-                                       text: Text("**This Mac was removed from its group.** Favorites saved here stay on this Mac."))
-                        }
-                        NearbyCard(intro: true, mine: true)
-                        NearbyCard(intro: true)
-                        CreateGroupCard()
-                        JoinGroupCard()
+                        // New, left or removed: the same start page and choices as the iPhone.
+                        MacWelcome()
                     } else {
                         let people = dev.group.people
                         let others = people.filter { !$0.isMe }

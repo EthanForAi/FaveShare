@@ -91,6 +91,10 @@ final class AppEnvironment {
             cachedSettings = await core.settings()
             await refreshAll()
             await library.reload()
+            // Not in a group yet (or removed): open on the start page, like the iPhone's welcome.
+            if !devices.group.hasGroup || devices.group.removedFromGroup, AppRuntime.snapshotDirectory == nil, !AppRuntime.isTesting {
+                library.sidebar = .devices
+            }
         }
         guard !AppRuntime.isTesting else { return }
         DragOut.cleanup()
