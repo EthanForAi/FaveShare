@@ -274,6 +274,61 @@ enum NoteText {
         return (title, text.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
+    /// Tables in the HTML body as text: one line per row, cells separated by " | ", tables
+    /// separated by a blank line. Notes leaves tables out of a note's plain text.
+    static func tableText(html: String) -> String {
+        guard html.range(of: "<table", options: .caseInsensitive) != nil else { return "" }
+        func matches(_ pattern: String, in text: String) -> [String] {
+            guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) else { return [] }
+            let ns = text as NSString
+            return re.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range(at: 1)) }
+        }
+        var tables: [String] = []
+        for table in matches("<table[^>]*>(.*?)</table>", in: html) {
+            var rows: [String] = []
+            for row in matches("<tr[^>]*>(.*?)</tr>", in: table) {
+                let cells = matches("<t[dh][^>]*>(.*?)</t[dh]>", in: row).map(cellText)
+                if cells.contains(where: { !$0.isEmpty }) { rows.append(cells.joined(separator: " | ")) }
+            }
+            if !rows.isEmpty { tables.append(rows.joined(separator: "\n")) }
+        }
+        return tables.joined(separator: "\n\n")
+    }
+
+    /// A table cell's HTML as one line of text.
+    static func cellText(_ html: String) -> String {
+        var t = html.replacingOccurrences(of: "<br[^>]*>|</div>|</p>", with: " ", options: [.regularExpression, .caseInsensitive])
+        t = t.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+        for (entity, char) in [("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&apos;", "'"), ("&amp;", "&")] {
+            t = t.replacingOccurrences(of: entity, with: char)
+        }
+        if let re = try? NSRegularExpression(pattern: "&#(x?)([0-9A-Fa-f]+);") {
+            let ns = t as NSString
+            var out = ""
+            var last = 0
+            for m in re.matches(in: t, range: NSRange(location: 0, length: ns.length)) {
+                out += ns.substring(with: NSRange(location: last, length: m.range.location - last))
+                let hex = ns.substring(with: m.range(at: 1)) == "x"
+                let code = UInt32(ns.substring(with: m.range(at: 2)), radix: hex ? 16 : 10)
+                out += code.flatMap(Unicode.Scalar.init).map { String(Character($0)) } ?? ns.substring(with: m.range)
+                last = m.range.location + m.range.length
+            }
+            out += ns.substring(from: last)
+            t = out
+        }
+        return t.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+    }
+
+    /// The note's text with its tables, which Notes' plain text leaves out (unless the cells are
+    /// already in the text).
+    static func withTables(body: String, html: String) -> String {
+        let tables = tableText(html: html)
+        guard !tables.isEmpty else { return body }
+        let cells = tables.components(separatedBy: CharacterSet(charactersIn: "|\n")).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if !cells.isEmpty, cells.allSatisfy({ body.contains($0) }) { return body }
+        return body.isEmpty ? tables : body + "\n\n" + tables
+    }
+
     /// Link when the whole text is one URL, else text (notes are prose; no code guessing).
     static func kind(_ body: String) -> FavoriteKind {
         ClipboardReader.isLink(body.trimmingCharacters(in: .whitespacesAndNewlines)) ? .link : .text

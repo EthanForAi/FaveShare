@@ -1,5 +1,7 @@
 import Foundation
 import SQLite3
+import PDFKit
+import AppKit
 
 // Apple Notes' own storage, for attachments Notes won't export through Apple Events (PDFs,
 // photos, scans, drawings). Direct-download build only: reading another app's container needs
@@ -12,8 +14,11 @@ import SQLite3
 //     NoteStore.sqlite                     Core Data store; one table ZICCLOUDSYNCINGOBJECT holds
 //                                          accounts, folders, notes, attachments and media rows
 //     Accounts/<account>/Media/<media id>/[<generation>/]<file name>
-//     Accounts/<account>/FallbackPDFs/<attachment id>/[<generation>/]FallbackPDF.pdf  (scans)
-//     Accounts/<account>/FallbackImages/<attachment id>[/<generation>]/….png|jpg     (drawings)
+//     Accounts/<account>/FallbackPDFs/<attachment id>/[<generation>/]….pdf   (scans, drawings)
+//     Accounts/<account>/FallbackImages/<attachment id>[/<generation>]/….png  (drawings)
+// Scanned documents are `com.apple.paper.doc.scan` (a ready PDF in FallbackPDFs) or, from older
+// Notes, `com.apple.notes.gallery` whose pages are child image attachments (combined here into
+// one PDF). Apple Events list only top-level attachments, never a gallery's pages.
 // Apple Events name an attachment `x-coredata://<store>/ICAttachment/p<Z_PK>`, so the row is
 // found by primary key. The database is copied first and only ever opened read-only.
 
@@ -21,6 +26,8 @@ struct NotesAttachmentFile: Equatable, Sendable {
     var url: URL
     /// File name to save it under (with extension).
     var name: String
+    /// A made-up name ("Scan.pdf", "Drawing.png"): the import names it after the note instead.
+    var generic = false
 }
 
 enum NotesAttachmentLookup: Equatable, Sendable {
@@ -35,6 +42,12 @@ enum NotesAttachmentLookup: Equatable, Sendable {
 protocol NotesAttachmentFiles: AnyObject {
     func lookup(attachmentId: String) -> NotesAttachmentLookup
     func close()
+    /// Debug: the attachment's type and what lookup finds (no content).
+    func describe(attachmentId: String) -> String
+}
+
+extension NotesAttachmentFiles {
+    func describe(attachmentId: String) -> String { "\(lookup(attachmentId: attachmentId))" }
 }
 
 /// Notes' storage on this Mac.
@@ -82,7 +95,7 @@ final class NotesStoreSnapshot: NotesAttachmentFiles {
     private let columns: Set<String>
     private let attachmentEntity: Int
     private let mediaEntity: Int
-    private let parentColumn: String?
+    private let parentColumns: [String]
     private let mediaColumn: String?
     private let fileNameColumn: String?
     private let titleColumn: String?
@@ -123,7 +136,7 @@ final class NotesStoreSnapshot: NotesAttachmentFiles {
         columns = cols
         // Core Data adds a number when a relationship name repeats across entities (ZMEDIA, ZNOTE1…).
         func pick(_ base: String) -> String? { cols.contains(base) ? base : cols.filter { $0.hasPrefix(base) && $0.dropFirst(base.count).allSatisfy(\.isNumber) }.sorted().first }
-        parentColumn = pick("ZPARENTATTACHMENT")
+        parentColumns = cols.filter { $0.hasPrefix("ZPARENTATTACHMENT") && $0.dropFirst(17).allSatisfy(\.isNumber) }.sorted()
         mediaColumn = pick("ZMEDIA")
         fileNameColumn = pick("ZFILENAME")
         titleColumn = pick("ZTITLE")
@@ -154,6 +167,23 @@ final class NotesStoreSnapshot: NotesAttachmentFiles {
         return lookup(pk: pk, depth: 0)
     }
 
+    func describe(attachmentId: String) -> String {
+        guard let pk = Self.primaryKey(attachmentId) else { return "bad id" }
+        guard let a = attachment(pk) else { return "no row p\(pk)" }
+        var d = "\(a.type) media=\(a.media.map(String.init) ?? "nil")"
+        if a.type == Self.galleryType, !parentColumns.isEmpty {
+            let match = parentColumns.map { "\($0) = ?" }.joined(separator: " OR ")
+            let kids = Self.query(db, "SELECT ZTYPEUTI, ZMEDIA FROM ZICCLOUDSYNCINGOBJECT WHERE (\(match))", parentColumns.map { _ in String(pk) })
+            d += " children=\(kids.count) [\(kids.map { "\($0[0] ?? "?"):\($0[1] ?? "nil")" }.joined(separator: ","))]"
+        }
+        switch lookup(pk: pk, depth: 0) {
+        case .files(let f): d += " -> files(\(f.count))"
+        case .notDownloaded: d += " -> notDownloaded"
+        case .notAFile: d += " -> notAFile"
+        }
+        return d
+    }
+
     private struct Row { var identifier: String; var type: String; var media: Int?; var title: String? }
 
     private func attachment(_ pk: Int) -> Row? {
@@ -168,27 +198,33 @@ final class NotesStoreSnapshot: NotesAttachmentFiles {
     private func lookup(pk: Int, depth: Int) -> NotesAttachmentLookup {
         guard depth < 3, let a = attachment(pk) else { return .notAFile }
         if Self.notFileTypes.contains(a.type) || a.type.hasPrefix("com.apple.notes.inlinetextattachment") { return .notAFile }
-        let base = Self.cleanTitle(a.title)
-        // Scans: the PDF Notes keeps of the whole document, else the pages.
+        let isDrawing = a.type == "com.apple.paper" || a.type.contains("drawing")
+        // Older scans: the PDF Notes keeps of the whole document, else its pages combined into one.
         if a.type == Self.galleryType {
             if let pdf = files(in: "FallbackPDFs", prefix: a.identifier).first(where: { $0.pathExtension.lowercased() == "pdf" }) {
-                return .files([NotesAttachmentFile(url: pdf, name: (base ?? String(localized: "Scan")) + ".pdf")])
+                return .files([NotesAttachmentFile(url: pdf, name: String(localized: "Scan") + ".pdf", generic: true)])
             }
-            guard let parent = parentColumn else { return .notDownloaded }
-            let children = Self.query(db, "SELECT Z_PK FROM ZICCLOUDSYNCINGOBJECT WHERE \(parent) = ? AND Z_ENT = ? ORDER BY Z_PK", [String(pk), String(attachmentEntity)])
+            guard !parentColumns.isEmpty else { return .notDownloaded }
+            let match = parentColumns.map { "\($0) = ?" }.joined(separator: " OR ")
+            let children = Self.query(db, "SELECT Z_PK FROM ZICCLOUDSYNCINGOBJECT WHERE (\(match)) AND Z_ENT = ? ORDER BY Z_PK",
+                                      parentColumns.map { _ in String(pk) } + [String(attachmentEntity)])
                 .compactMap { $0.first.flatMap { Int($0 ?? "") } }
-            var out: [NotesAttachmentFile] = []
-            var missing = children.isEmpty
+            guard !children.isEmpty else { return .notDownloaded }
+            var pages: [URL] = []
             for c in children {
                 switch lookup(pk: c, depth: depth + 1) {
-                case .files(let f): out += f
-                case .notDownloaded: missing = true
+                case .files(let f): pages += f.map(\.url)
+                case .notDownloaded: return .notDownloaded   // wait until every page is here
                 case .notAFile: break
                 }
             }
-            return out.isEmpty ? (missing ? .notDownloaded : .notAFile) : .files(out)
+            guard !pages.isEmpty else { return .notAFile }
+            if let pdf = combine(pages, name: a.identifier) {
+                return .files([NotesAttachmentFile(url: pdf, name: String(localized: "Scan") + ".pdf", generic: true)])
+            }
+            return .files(pages.map { NotesAttachmentFile(url: $0, name: $0.lastPathComponent) })
         }
-        // Files (PDFs, photos, documents): the media row's folder.
+        // Files (documents, photos, recordings): the media row's folder.
         if let m = a.media {
             let mr = Self.query(db, "SELECT ZIDENTIFIER, \(fileNameColumn ?? "NULL") FROM ZICCLOUDSYNCINGOBJECT WHERE Z_PK = ?", [String(m)]).first
             if let mediaId = mr?[0] {
@@ -201,14 +237,27 @@ final class NotesStoreSnapshot: NotesAttachmentFiles {
                 return .notDownloaded
             }
         }
-        // Drawings and other attachments Notes renders to an image or PDF.
-        let fallback = files(in: "FallbackPDFs", prefix: a.identifier) + files(in: "FallbackImages", prefix: a.identifier)
-        if let f = fallback.first {
-            let ext = f.pathExtension.isEmpty ? "png" : f.pathExtension.lowercased()
-            return .files([NotesAttachmentFile(url: f, name: (base ?? String(localized: "Drawing")) + "." + ext)])
+        // Scans (a ready PDF) and drawings (an image; the PDF if there is no image). One file each.
+        let pdfs = files(in: "FallbackPDFs", prefix: a.identifier).filter { $0.pathExtension.lowercased() == "pdf" }
+        let images = files(in: "FallbackImages", prefix: a.identifier).filter { ["png", "jpg", "jpeg", "heic"].contains($0.pathExtension.lowercased()) }
+        if let f = (isDrawing ? images.first ?? pdfs.first : pdfs.first ?? images.first) {
+            let ext = f.pathExtension.lowercased()
+            let base = isDrawing ? String(localized: "Drawing") : String(localized: "Scan")
+            return .files([NotesAttachmentFile(url: f, name: base + "." + ext, generic: true)])
         }
-        return a.media != nil || a.type.hasPrefix("public.") || a.type.hasPrefix("com.adobe") || a.type.contains("paper") || a.type.contains("drawing")
-            ? .notDownloaded : .notAFile
+        // A file Notes has (a scan, a recording…) that isn't on this Mac.
+        return .notDownloaded
+    }
+
+    /// Page images → one PDF in the snapshot's own temporary folder.
+    private func combine(_ pages: [URL], name: String) -> URL? {
+        let doc = PDFDocument()
+        for (i, u) in pages.enumerated() {
+            guard let image = NSImage(contentsOf: u), let page = PDFPage(image: image) else { return nil }
+            doc.insert(page, at: i)
+        }
+        let out = copy.appendingPathComponent("pages-\(name).pdf")
+        return doc.write(to: out) ? out : nil
     }
 
     /// Regular files under Accounts/*/<kind>/<prefix>… (the item itself or anything below it).
@@ -231,11 +280,6 @@ final class NotesStoreSnapshot: NotesAttachmentFiles {
     }
 
     private static func size(_ u: URL) -> Int { (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0 }
-
-    private static func cleanTitle(_ t: String?) -> String? {
-        guard let t = t?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return nil }
-        return NoteText.fileName(t, fallback: "Attachment")
-    }
 
     static func query(_ db: OpaquePointer?, _ sql: String, _ args: [String]) -> [[String?]] {
         var st: OpaquePointer?

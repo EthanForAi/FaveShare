@@ -1,5 +1,7 @@
 import XCTest
 import SQLite3
+import PDFKit
+import AppKit
 import LocalPocketKit
 import LocalPocketRustCore
 @testable import LocalPocketMac
@@ -19,7 +21,7 @@ final class FakeNotesStore {
         exec("CREATE TABLE Z_PRIMARYKEY (Z_ENT INTEGER PRIMARY KEY, Z_NAME VARCHAR)")
         exec("INSERT INTO Z_PRIMARYKEY VALUES (5, 'ICAttachment'), (11, 'ICMedia'), (12, 'ICNote')")
         // Numbered relationship columns, as Core Data writes them.
-        exec("CREATE TABLE ZICCLOUDSYNCINGOBJECT (Z_PK INTEGER PRIMARY KEY, Z_ENT INTEGER, ZIDENTIFIER VARCHAR, ZTYPEUTI VARCHAR, ZMEDIA INTEGER, ZPARENTATTACHMENT1 INTEGER, ZFILENAME VARCHAR, ZTITLE VARCHAR, ZNOTE INTEGER)")
+        exec("CREATE TABLE ZICCLOUDSYNCINGOBJECT (Z_PK INTEGER PRIMARY KEY, Z_ENT INTEGER, ZIDENTIFIER VARCHAR, ZTYPEUTI VARCHAR, ZMEDIA INTEGER, ZPARENTATTACHMENT INTEGER, ZPARENTATTACHMENT1 INTEGER, ZFILENAME VARCHAR, ZTITLE VARCHAR, ZNOTE INTEGER)")
     }
 
     deinit {
@@ -33,13 +35,23 @@ final class FakeNotesStore {
 
     /// An attachment row; returns its Apple Events id (x-coredata://…/ICAttachment/p<pk>).
     @discardableResult
-    func attachment(pk: Int, identifier: String, type: String, media: Int? = nil, parent: Int? = nil, title: String? = nil) -> String {
-        exec("INSERT INTO ZICCLOUDSYNCINGOBJECT (Z_PK, Z_ENT, ZIDENTIFIER, ZTYPEUTI, ZMEDIA, ZPARENTATTACHMENT1, ZTITLE) VALUES (\(pk), 5, \(q(identifier)), \(q(type)), \(media.map(String.init) ?? "NULL"), \(parent.map(String.init) ?? "NULL"), \(q(title)))")
+    func attachment(pk: Int, identifier: String, type: String, media: Int? = nil, parent: Int? = nil, parentColumn: String = "ZPARENTATTACHMENT1", title: String? = nil) -> String {
+        exec("INSERT INTO ZICCLOUDSYNCINGOBJECT (Z_PK, Z_ENT, ZIDENTIFIER, ZTYPEUTI, ZMEDIA, \(parentColumn), ZTITLE) VALUES (\(pk), 5, \(q(identifier)), \(q(type)), \(media.map(String.init) ?? "NULL"), \(parent.map(String.init) ?? "NULL"), \(q(title)))")
         return "x-coredata://STORE-UUID/ICAttachment/p\(pk)"
     }
 
     func media(pk: Int, identifier: String, fileName: String?) {
         exec("INSERT INTO ZICCLOUDSYNCINGOBJECT (Z_PK, Z_ENT, ZIDENTIFIER, ZFILENAME) VALUES (\(pk), 11, \(q(identifier)), \(q(fileName)))")
+    }
+
+    /// A small real PNG (scan pages must be images for the combined PDF).
+    func pngFile(_ rel: String) throws -> URL {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 20, pixelsHigh: 30, bitsPerSample: 8, samplesPerPixel: 4,
+                                   hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        let u = account.appendingPathComponent(rel)
+        try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try rep.representation(using: .png, properties: [:])!.write(to: u)
+        return u
     }
 
     /// Writes a file at Accounts/ACCT-1/<rel>.
@@ -101,33 +113,71 @@ final class NotesStorageReaderTests: XCTestCase {
         XCTAssertEqual(norm(snap.lookup(attachmentId: id)), norm(.files([NotesAttachmentFile(url: big, name: "IMG_1.jpeg")])))
     }
 
-    func testScanUsesTheFallbackPDFElseItsPages() throws {
-        // Case A: a scanned document (gallery) with a FallbackPDF. Expected: that PDF, named after the attachment title.
+    func testScanIsItsReadyPDF() throws {
+        // Case: a scanned document (com.apple.paper.doc.scan), as current Notes writes them.
+        // Expected: its FallbackPDF, one file, with a made-up name the import replaces.
+        let store = try FakeNotesStore()
+        let id = store.attachment(pk: 10, identifier: "SCAN-10", type: "com.apple.paper.doc.scan")
+        let pdf = try store.file("FallbackPDFs/SCAN-10/1_GEN/Scan-10.pdf", "%PDF scan")
+        try store.file("Previews/SCAN-10-1-192x256-0.png", "thumbnail")   // previews are never used
+        let snap = try NotesStoreSnapshot(root: store.root)
+        defer { snap.close() }
+        XCTAssertEqual(norm(snap.lookup(attachmentId: id)), norm(.files([NotesAttachmentFile(url: pdf, name: "Scan.pdf", generic: true)])))
+    }
+
+    func testOlderScanWithAFallbackPDF() throws {
         let store = try FakeNotesStore()
         let a = store.attachment(pk: 20, identifier: "GAL-20", type: "com.apple.notes.gallery", title: "Passport")
         let pdf = try store.file("FallbackPDFs/GAL-20/1_GEN/FallbackPDF.pdf", "%PDF scan")
-        // Case B: a gallery without a PDF; its two page images are children with media.
-        let b = store.attachment(pk: 30, identifier: "GAL-30", type: "com.apple.notes.gallery")
-        store.attachment(pk: 31, identifier: "PG-31", type: "public.jpeg", media: 41, parent: 30)
-        store.attachment(pk: 32, identifier: "PG-32", type: "public.jpeg", media: 42, parent: 30)
-        store.media(pk: 41, identifier: "M-41", fileName: "page1.jpeg")
-        store.media(pk: 42, identifier: "M-42", fileName: "page2.jpeg")
-        let p1 = try store.file("Media/M-41/page1.jpeg", "page one")
-        let p2 = try store.file("Media/M-42/page2.jpeg", "page two")
         let snap = try NotesStoreSnapshot(root: store.root)
         defer { snap.close() }
-        XCTAssertEqual(norm(snap.lookup(attachmentId: a)), norm(.files([NotesAttachmentFile(url: pdf, name: "Passport.pdf")])))
-        XCTAssertEqual(norm(snap.lookup(attachmentId: b)), norm(.files([NotesAttachmentFile(url: p1, name: "page1.jpeg"),
-                                                            NotesAttachmentFile(url: p2, name: "page2.jpeg")])))
+        XCTAssertEqual(norm(snap.lookup(attachmentId: a)), norm(.files([NotesAttachmentFile(url: pdf, name: "Scan.pdf", generic: true)])))
     }
 
-    func testDrawingUsesItsFallbackImage() throws {
+    func testOlderScanPagesBecomeOnePDF() throws {
+        // Case: an older scan (gallery) without a PDF; its 2 pages are child image attachments
+        // linked through either parent column. Expected: one 2-page PDF.
         let store = try FakeNotesStore()
-        let id = store.attachment(pk: 50, identifier: "DRW-50", type: "com.apple.paper")
-        let png = try store.file("FallbackImages/DRW-50.png", "png bytes")
+        let a = store.attachment(pk: 30, identifier: "GAL-30", type: "com.apple.notes.gallery")
+        store.attachment(pk: 31, identifier: "PG-31", type: "public.jpeg", media: 41, parent: 30, parentColumn: "ZPARENTATTACHMENT")
+        store.attachment(pk: 32, identifier: "PG-32", type: "public.jpeg", media: 42, parent: 30, parentColumn: "ZPARENTATTACHMENT1")
+        store.media(pk: 41, identifier: "M-41", fileName: "page1.png")
+        store.media(pk: 42, identifier: "M-42", fileName: "page2.png")
+        try store.pngFile("Media/M-41/1_G/page1.png")
+        try store.pngFile("Media/M-42/1_G/page2.png")
+        let snap = try NotesStoreSnapshot(root: store.root)
+        guard case .files(let files) = snap.lookup(attachmentId: a) else { return XCTFail("no files") }
+        XCTAssertEqual(files.count, 1)
+        XCTAssertEqual(files[0].name, "Scan.pdf")
+        XCTAssertTrue(files[0].generic)
+        XCTAssertEqual(PDFDocument(url: files[0].url)?.pageCount, 2)
+        snap.close()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: files[0].url.path), "the combined PDF lives in the snapshot's temporary folder")
+    }
+
+    func testOlderScanWaitsForAllItsPages() throws {
+        // Expected: one page not downloaded → the whole scan waits (no half documents).
+        let store = try FakeNotesStore()
+        let a = store.attachment(pk: 30, identifier: "GAL-30", type: "com.apple.notes.gallery")
+        store.attachment(pk: 31, identifier: "PG-31", type: "public.jpeg", media: 41, parent: 30)
+        store.attachment(pk: 32, identifier: "PG-32", type: "public.jpeg", media: 42, parent: 30)
+        store.media(pk: 41, identifier: "M-41", fileName: "page1.png")
+        store.media(pk: 42, identifier: "M-42", fileName: "page2.png")
+        try store.pngFile("Media/M-41/page1.png")
         let snap = try NotesStoreSnapshot(root: store.root)
         defer { snap.close() }
-        XCTAssertEqual(norm(snap.lookup(attachmentId: id)), norm(.files([NotesAttachmentFile(url: png, name: "Drawing.png")])))
+        XCTAssertEqual(snap.lookup(attachmentId: a), .notDownloaded)
+    }
+
+    func testDrawingIsOneImage() throws {
+        // Case: a drawing with both an image and a PDF. Expected: only the image.
+        let store = try FakeNotesStore()
+        let id = store.attachment(pk: 50, identifier: "DRW-50", type: "com.apple.paper")
+        let png = try store.file("FallbackImages/DRW-50/1_G/FallbackImage.png", "png bytes")
+        try store.file("FallbackPDFs/DRW-50/1_G/FallbackPDF.pdf", "%PDF drawing")
+        let snap = try NotesStoreSnapshot(root: store.root)
+        defer { snap.close() }
+        XCTAssertEqual(norm(snap.lookup(attachmentId: id)), norm(.files([NotesAttachmentFile(url: png, name: "Drawing.png", generic: true)])))
     }
 
     func testMissingFilesTablesAndUnknownIds() throws {
@@ -140,6 +190,8 @@ final class NotesStorageReaderTests: XCTestCase {
         let link = store.attachment(pk: 63, identifier: "L-63", type: "public.url")
         let tag = store.attachment(pk: 64, identifier: "H-64", type: "com.apple.notes.inlinetextattachment.hashtag")
         let scan = store.attachment(pk: 65, identifier: "GAL-65", type: "com.apple.notes.gallery")
+        let audio = store.attachment(pk: 66, identifier: "AUD-66", type: "com.apple.m4a-audio")
+        let newScan = store.attachment(pk: 67, identifier: "SCAN-67", type: "com.apple.paper.doc.scan")
         let snap = try NotesStoreSnapshot(root: store.root)
         defer { snap.close() }
         XCTAssertEqual(snap.lookup(attachmentId: pdf), .notDownloaded)
@@ -147,6 +199,8 @@ final class NotesStorageReaderTests: XCTestCase {
         XCTAssertEqual(snap.lookup(attachmentId: link), .notAFile)
         XCTAssertEqual(snap.lookup(attachmentId: tag), .notAFile)
         XCTAssertEqual(snap.lookup(attachmentId: scan), .notDownloaded, "a scan with no PDF and no pages yet")
+        XCTAssertEqual(snap.lookup(attachmentId: audio), .notDownloaded, "a recording that isn't on disk is reported, not ignored")
+        XCTAssertEqual(snap.lookup(attachmentId: newScan), .notDownloaded)
         XCTAssertEqual(snap.lookup(attachmentId: "x-coredata://S/ICAttachment/p999"), .notAFile)
         XCTAssertEqual(snap.lookup(attachmentId: "garbage"), .notAFile)
         XCTAssertEqual(NotesStoreSnapshot.primaryKey("x-coredata://23418442/ICAttachment/p81"), 81)
@@ -346,8 +400,9 @@ final class NotesStorageImportTests: XCTestCase {
 
     func testScansDrawingsAndTablesInOneNote() async throws {
         // Case: text + a scan (FallbackPDF) + a drawing + a table.
-        // Expected: text, the scan PDF and the drawing image come in; the table isn't a file and
-        // isn't counted as left behind; the embedded copy of an image in the body isn't doubled.
+        // Expected: text, the scan PDF and the drawing image come in, named after the note
+        // ("Trip.pdf", "Trip 2.png"); the table isn't a file and isn't counted as left behind; the
+        // embedded copy of an image in the body isn't doubled.
         let scan = store.attachment(pk: 20, identifier: "GAL-20", type: "com.apple.notes.gallery", title: "Receipt")
         try store.file("FallbackPDFs/GAL-20/FallbackPDF.pdf", "%PDF receipt")
         let drawing = store.attachment(pk: 50, identifier: "DRW-50", type: "com.apple.paper")
@@ -365,7 +420,47 @@ final class NotesStorageImportTests: XCTestCase {
         XCTAssertEqual(m.summary.images, 0, "the body copy isn't imported when the attachments are")
         XCTAssertEqual(m.summary.attachmentsLeft, 0)
         let titles = try await all().map(\.title).sorted()
-        XCTAssertEqual(titles, ["Drawing.png", "Receipt.pdf", "Trip"])
+        XCTAssertEqual(titles, ["Trip", "Trip 2.png", "Trip.pdf"])
+    }
+
+    func testNoteWithOnlyAnEmptyTableIsEmpty() async throws {
+        // Case: a note with only an empty table (as several on this Mac), and one with only a
+        // recording that isn't on disk. Expected: the first counts as empty; the second as a
+        // note whose attachment isn't on this Mac.
+        let table = store.attachment(pk: 70, identifier: "T-70", type: "com.apple.notes.table")
+        let audio = store.attachment(pk: 71, identifier: "A-71", type: "com.apple.m4a-audio")
+        notes.add("f", "Plan", "Plan\n\u{FFFC}", html: "<table><tr><td><br></td><td><br></td></tr></table>", attachments: [(table, "")])
+        notes.add("f", "Voice", "Voice\n\u{FFFC}", attachments: [(audio, "")])
+        _ = notes.folder("f", "Misc")
+        let m = model(storage: storage)
+        await ready(m)
+        await m.startImport()
+        XCTAssertEqual(m.summary.empty, 1)
+        XCTAssertEqual(m.summary.photosOnly, 1)
+        XCTAssertEqual(m.summary.created, 0)
+        let colls = try await names()
+        XCTAssertEqual(colls, [], "nothing landed: no collection")
+    }
+
+    func testScanOnlyNotesComeInNamedAfterTheNote() async throws {
+        // The 强积金 case: notes that are one scan each (com.apple.paper.doc.scan, ready PDF).
+        // Expected: one PDF per note, named after the note, in collection 强积金; no text favorites.
+        for i in 1...3 {
+            let a = store.attachment(pk: 100 + i, identifier: "SCAN-\(i)", type: "com.apple.paper.doc.scan")
+            try store.file("FallbackPDFs/SCAN-\(i)/1_G/Scan.pdf", "%PDF statement \(i)")
+            notes.add("mpf", "强积金 \(i)", "强积金 \(i)\n\u{FFFC}", attachments: [(a, "")])
+        }
+        _ = notes.folder("mpf", "强积金")
+        let m = model(storage: storage)
+        await ready(m)
+        await m.startImport()
+        XCTAssertEqual(m.summary.files, 3)
+        XCTAssertEqual(m.summary.created, 0)
+        XCTAssertEqual(m.summary.photosOnly, 0)
+        let favs = try await all()
+        XCTAssertEqual(favs.map(\.title).sorted(), ["强积金 1.pdf", "强积金 2.pdf", "强积金 3.pdf"])
+        let mpf = try await core.collections().first { $0.name == "强积金" }
+        XCTAssertTrue(favs.allSatisfy { $0.collectionId == mpf?.id && $0.kind == .file })
     }
 
     func testUntickingStorageBehavesLikeNoAccess() async throws {

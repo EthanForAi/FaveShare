@@ -111,6 +111,8 @@ final class NotesImportModel {
     @ObservationIgnored var requirePaid: () -> Bool = { true }
     /// Refreshes the library when an import ends.
     @ObservationIgnored var onFinished: () async -> Void = {}
+    /// Debug: called for each note that brought in nothing (probe runs only).
+    @ObservationIgnored var onNothingCameIn: ((NotesNote, String) -> Void)?
     @ObservationIgnored private var cancelRequested = false
     @ObservationIgnored private var scratch: URL?
     @ObservationIgnored private var reader: NotesAttachmentFiles?
@@ -324,7 +326,8 @@ final class NotesImportModel {
 
     private func importNote(_ note: NotesNote, folder: NotesFolder, trashed: Set<String>) async {
         if note.locked { summary.locked += 1; return }
-        let (title, body) = NoteText.clean(name: note.name, plaintext: note.plaintext)
+        let (title, plainBody) = NoteText.clean(name: note.name, plaintext: note.plaintext)
+        let body = NoteText.withTables(body: plainBody, html: note.html)
         let modified = note.modified ?? note.created ?? Date()
 
         // Imported before: skip, or update the favorite if the note changed in Notes since; and
@@ -337,7 +340,21 @@ final class NotesImportModel {
                 favoriteGone = trashed.contains(fid) || !exists
             }
             var newEntry = entry
-            if !changed {
+            if entry.favoriteId == nil, !body.isEmpty {
+                // Nothing came in as text before (only attachments, or a table this version now
+                // reads): the note's text comes in now.
+                do {
+                    let into = try await target(for: folder)
+                    newEntry.favoriteId = try await core.createText(title: title.isEmpty ? nil : title, body: body, kind: NoteText.kind(body), collectionId: into)
+                    usedCollections.insert(into)
+                    summary.created += 1
+                    newEntry.modified = modified
+                } catch {
+                    summary.failed += 1
+                    lastError = error.localizedDescription
+                    return
+                }
+            } else if !changed {
                 summary.unchanged += 1
             } else if let fid = entry.favoriteId {
                 if favoriteGone {
@@ -416,9 +433,13 @@ final class NotesImportModel {
             }
         }
         let r = await importAttachments(note.attachmentIds, of: note, folder: folder)
-        if text.isEmpty && !hasMedia { summary.empty += 1 }
-        if text.isEmpty && hasMedia && r.imported == 0 && imagesIn == 0 {
+        // With Notes' storage we know when the attachments weren't files at all (an empty table):
+        // such a note is simply empty.
+        let nothingButNonFiles = reader != nil && hasMedia && r.imported == 0 && imagesIn == 0 && r.pending.isEmpty
+        if text.isEmpty && (!hasMedia || nothingButNonFiles) { summary.empty += 1 }
+        if text.isEmpty && hasMedia && r.imported == 0 && imagesIn == 0 && !nothingButNonFiles {
             summary.photosOnly += 1   // reported as a note, not again as its attachments
+            onNothingCameIn?(note, note.attachmentIds.map { reader?.describe(attachmentId: $0) ?? "no storage" }.joined(separator: "; "))
         } else {
             summary.attachmentsLeft += max(0, r.pending.count - (reader == nil ? images.count : 0))
         }
@@ -432,6 +453,9 @@ final class NotesImportModel {
     private func importAttachments(_ ids: [String], of note: NotesNote, folder: NotesFolder) async -> (imported: Int, pending: [String]) {
         var imported = 0
         var pending: [String] = []
+        // Scans and drawings have no name of their own: name them after the note ("强积金 1.pdf").
+        let noteTitle = NoteText.clean(name: note.name, plaintext: "").title
+        var genericCount = 0
         for attachmentId in ids {
             guard let dir = scratch else { pending.append(attachmentId); continue }
             let index = note.attachmentIds.firstIndex(of: attachmentId) ?? -1
@@ -452,7 +476,13 @@ final class NotesImportModel {
             case .files(let files):
                 var any = false
                 for f in files {
-                    let copy = slot.appendingPathComponent(UUID().uuidString, isDirectory: true).appendingPathComponent(NoteText.fileName(f.name, fallback: "Attachment"))
+                    var fileName = f.name
+                    if f.generic, !noteTitle.isEmpty {
+                        genericCount += 1
+                        let ext = (f.name as NSString).pathExtension
+                        fileName = noteTitle + (genericCount > 1 ? " \(genericCount)" : "") + (ext.isEmpty ? "" : "." + ext)
+                    }
+                    let copy = slot.appendingPathComponent(UUID().uuidString, isDirectory: true).appendingPathComponent(NoteText.fileName(fileName, fallback: "Attachment"))
                     do {
                         try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
                         try FileManager.default.copyItem(at: f.url, to: copy)

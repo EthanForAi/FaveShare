@@ -95,6 +95,27 @@ final class NoteTextTests: XCTestCase {
         XCTAssertEqual(NoteText.clean(name: "  Spaced  ", plaintext: "Spaced\nx").title, "Spaced")
     }
 
+    func testTablesBecomeTextRows() {
+        // Case: Notes' HTML for a 2×3 table with markup, entities and an empty cell.
+        // Expected: one line per row, cells joined by " | ", entities decoded, empty cells kept.
+        let html = """
+        <div>Fees</div><div><object><table cellspacing="0"><tbody>
+        <tr><td valign="top"><div><b>Item</b></div></td><td><div>Cost&nbsp;(HK$)</div></td><td><div>Note</div></td></tr>
+        <tr><td><div>MPF &amp; tax</div></td><td><div>1,500</div></td><td></td></tr>
+        </tbody></table></object></div><table><tr><td>&#20013;&#x6587;</td></tr></table>
+        """
+        XCTAssertEqual(NoteText.tableText(html: html), "Item | Cost (HK$) | Note\nMPF & tax | 1,500 | \n\n中文")
+        XCTAssertEqual(NoteText.tableText(html: "<div>no table</div>"), "")
+    }
+
+    func testTablesAreAddedToTheTextOnlyWhenMissing() {
+        let html = "<table><tr><td>A</td><td>B</td></tr></table>"
+        XCTAssertEqual(NoteText.withTables(body: "", html: html), "A | B", "a note that is only a table")
+        XCTAssertEqual(NoteText.withTables(body: "Intro", html: html), "Intro\n\nA | B")
+        XCTAssertEqual(NoteText.withTables(body: "A and B already here", html: html), "A and B already here", "not doubled")
+        XCTAssertEqual(NoteText.withTables(body: "Intro", html: "<div>x</div>"), "Intro")
+    }
+
     func testKindIsLinkOnlyForASingleURL() {
         XCTAssertEqual(NoteText.kind("https://example.com/a?b=1"), .link)
         XCTAssertEqual(NoteText.kind("  https://example.com \n"), .link)
@@ -385,6 +406,46 @@ final class NotesImportTests: XCTestCase {
         XCTAssertEqual(v14, 0)
         let v15 = try await core.trash().map(\.id)
         XCTAssertEqual(v15, [id], "still in Recently Deleted")
+    }
+
+    func testTableOnlyNoteComesInAsText() async throws {
+        // Case: a note whose only content is a table (Notes' plain text has just the title).
+        // Expected: a text favorite with the table rows; not counted as "only photos or scans".
+        notes.add("f", "Fees", "Fees\n\u{FFFC}", html: "<div>Fees</div><table><tr><td>Rent</td><td>9,800</td></tr></table>",
+                  attachments: [("table-1", "")])
+        _ = notes.folder("f", "Home")
+        let m = model()
+        await ready(m)
+        await m.startImport()
+        XCTAssertEqual(m.summary.created, 1)
+        XCTAssertEqual(m.summary.photosOnly, 0)
+        XCTAssertEqual(m.summary.attachmentsLeft, 1, "without Notes' storage the table attachment can't be told apart from a photo")
+        let first = try await all().first
+        let fav = try XCTUnwrap(first)
+        let body = try await core.favorite(id: fav.id).body
+        XCTAssertEqual(body, "Rent | 9,800")
+    }
+
+    func testNoteThatBroughtNothingBeforeGetsItsTextNow() async throws {
+        // Case: a ledger entry from build 9 for a table-only note (nothing came in then).
+        // Expected: the next import creates its text favorite, once; the run after adds nothing.
+        let nid = notes.add("f", "Fees", "Fees\n\u{FFFC}", html: "<table><tr><td>Rent</td><td>9,800</td></tr></table>",
+                            attachments: [("table-1", "")])
+        _ = notes.folder("f", "Home")
+        let ledger = NotesImportLedger(url: dir.appendingPathComponent("notes-import.json"))
+        ledger[nid] = .init(favoriteId: nil, modified: Date(timeIntervalSince1970: 1_700_000_000))
+        ledger.save()
+        let m = model()
+        await ready(m)
+        await m.startImport()
+        XCTAssertEqual(m.summary.created, 1)
+        let m2 = model()
+        await ready(m2)
+        await m2.startImport()
+        XCTAssertEqual(m2.summary.created, 0)
+        XCTAssertEqual(m2.summary.unchanged, 1)
+        let count = try await all().count
+        XCTAssertEqual(count, 1)
     }
 
     func testLargeFolderIsReadPageByPage() async throws {
