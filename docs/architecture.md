@@ -4,6 +4,8 @@ Version 0.1 · 25 November 2026 · Based on PRD v1.2 and the web prototype in `p
 
 This document covers the first release: **macOS and iPhone only**. Windows and Android stay in the PRD but are out of scope here; the design keeps the door open for them (see §2, decision D1).
 
+**Update 28 Nov 2026:** Android and Windows are designed in [architecture-android-windows.md](architecture-android-windows.md) (decisions D8–D12: one Kotlin / Compose Multiplatform code base for both, the same Rust core through UniFFI Kotlin bindings, no protocol change).
+
 Companion document: [development-plan.md](development-plan.md) breaks this architecture into tasks.
 
 ---
@@ -36,7 +38,7 @@ These are the choices that shape everything else. Each one states what was chose
 
 - **Chosen:** one Rust library holds storage, search, the sync engine, the protocol and cryptography. The Mac and iPhone apps are native Swift/SwiftUI and call the core through generated Swift bindings (UniFFI).
 - **Why:** the sync engine is the hardest part of the product to get right, and the PRD plans Windows and Android later. A second hand-written sync engine in another language is the most likely source of data-loss bugs. Rust runs on all four platforms, so the engine is written and tested once.
-- **Why not Tauri/React for the Mac UI (the PRD's v1.1 proposal):** the Mac app is mostly system integration: pasteboard, menu bar, floating quick panel, drag-out, sandbox bookmarks, share menu. Those are simpler and more reliable in AppKit/SwiftUI, and SwiftUI code and design tokens are shared with the iPhone app. Tauri can be reconsidered for Windows.
+- **Why not Tauri/React for the Mac UI (the PRD's v1.1 proposal):** the Mac app is mostly system integration: pasteboard, menu bar, floating quick panel, drag-out, sandbox bookmarks, share menu. Those are simpler and more reliable in AppKit/SwiftUI, and SwiftUI code and design tokens are shared with the iPhone app. Tauri can be reconsidered for Windows. (28 Nov 2026: Windows and Android use Kotlin and Compose Multiplatform instead; see architecture-android-windows.md D8.)
 - **Alternative considered — all Swift, no Rust:** about 2–3 weeks faster for this release (no bindings, one toolchain), but the core would have to be rewritten for Windows/Android. Rejected; the product owner confirmed the Rust core on 25 Nov 2026.
 
 ### D2. Two separate databases: `library.sqlite` and `history.sqlite`
