@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Share out and "open in": named copies in cache/share and History previews in cache. -->
+<paths>
+    <cache-path name="share" path="share/" />
+    <cache-path name="clips" path="clip-preview/" />
+</paths>
