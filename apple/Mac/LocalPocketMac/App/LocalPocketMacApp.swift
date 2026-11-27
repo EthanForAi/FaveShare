@@ -47,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 NotesProbeRunner.run(into: file, env: AppEnvironment.shared)
             } else if let file = AppRuntime.remindersProbePath {
                 RemindersProbeRunner.run(into: file, env: AppEnvironment.shared)
+            } else if let file = AppRuntime.notesStorageProbePath {
+                NotesStorageProbe.run(into: file)
             }
             #endif
         }
@@ -91,7 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var args: [String] = []
         var it = CommandLine.arguments.dropFirst().makeIterator()
         while let a = it.next() {
-            if ["-AppleLanguages", "-AppleLocale", "-LPSnapshotDir", "-LPSelfTest", "-LPNotesProbe", "-LPRemindersProbe"].contains(a) { _ = it.next(); continue }
+            if ["-AppleLanguages", "-AppleLocale", "-LPSnapshotDir", "-LPSelfTest", "-LPNotesProbe", "-LPRemindersProbe", "-LPNotesStorageProbe"].contains(a) { _ = it.next(); continue }
             args.append(a)
         }
         config.arguments = args

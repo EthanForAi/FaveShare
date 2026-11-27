@@ -10,6 +10,9 @@ final class NotesImportLedger {
         var favoriteId: String?
         /// The note's modification date when it was imported or last updated.
         var modified: Date
+        /// Attachments not brought in yet (Notes wouldn't export them, or not on this Mac yet);
+        /// tried again on the next import. nil in ledgers written before this existed.
+        var pending: [String]? = nil
     }
 
     let url: URL
@@ -68,6 +71,10 @@ final class NotesImportModel {
         var photosOnly = 0
         var failed = 0
         var collectionsCreated = 0
+        /// Attachment files already in FaveShare with the same bytes (not saved twice).
+        var alreadyHere = 0
+        /// Attachments were read from Notes' storage (Full Disk Access); what's left isn't on this Mac yet.
+        var usedStorage = false
 
         var notesImported: Int { created + updated }
         var favoritesAdded: Int { created + images + files }
@@ -89,20 +96,34 @@ final class NotesImportModel {
     /// The collection to show after importing (when everything went into one).
     private(set) var resultCollectionId: String?
     private(set) var lastError: String?
+    /// Full Disk Access is on, so attachments can be read from Notes' storage. Checked only
+    /// inside this import (after Continue, and when FaveShare comes back to the front).
+    private(set) var storageAccess = false
+    /// Bring in PDFs, photos and scans from Notes' storage when access is on.
+    var useStorage = true
+    /// The direct-download build can read Notes' storage; the Mac App Store build can't.
+    var storageAvailable: Bool { storage != nil }
 
     @ObservationIgnored let core: any LocalPocketCore
     @ObservationIgnored let source: any NotesSource
+    @ObservationIgnored let storage: (any NotesStorage)?
     @ObservationIgnored let ledger: NotesImportLedger
     @ObservationIgnored var requirePaid: () -> Bool = { true }
     /// Refreshes the library when an import ends.
     @ObservationIgnored var onFinished: () async -> Void = {}
     @ObservationIgnored private var cancelRequested = false
     @ObservationIgnored private var scratch: URL?
+    @ObservationIgnored private var reader: NotesAttachmentFiles?
+    /// Folder id → collection, filled as notes actually land (no empty collections).
+    @ObservationIgnored private var folderCollection: [String: String?] = [:]
+    @ObservationIgnored private var chosenIds = Set<String>()
+    @ObservationIgnored private var usedCollections = Set<String?>()
 
-    init(core: any LocalPocketCore, source: any NotesSource, ledgerURL: URL) {
+    init(core: any LocalPocketCore, source: any NotesSource, ledgerURL: URL, storage: (any NotesStorage)? = nil) {
         self.core = core
         self.source = source
         self.ledger = NotesImportLedger(url: ledgerURL)
+        self.storage = storage
     }
 
     // MARK: Flow
@@ -140,6 +161,7 @@ final class NotesImportModel {
             rows = Self.tree(folders)
             collections = (try? await core.collections()) ?? []
             if !targetCollectionId.isEmpty, !collections.contains(where: { $0.id == targetCollectionId }) { targetCollectionId = "" }
+            refreshStorageAccess()
             phase = .choose
         } catch NotesError.notPermitted {
             phase = .denied
@@ -150,6 +172,18 @@ final class NotesImportModel {
 
     func openAutomationSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// Whether Full Disk Access is on. Only called from this import (never at launch).
+    func refreshStorageAccess() {
+        storageAccess = storage?.hasAccess() ?? false
+    }
+
+    /// Opens System Settings › Privacy & Security › Full Disk Access (only when the person clicks).
+    func openFullDiskAccessSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
             NSWorkspace.shared.open(url)
         }
     }
@@ -201,32 +235,30 @@ final class NotesImportModel {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("FaveShare-NotesImport-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         scratch = dir
+        refreshStorageAccess()
+        if storageAccess && useStorage, let storage {
+            do {
+                reader = try storage.open()
+                summary.usedStorage = true
+            } catch {
+                lastError = error.localizedDescription
+            }
+        }
         defer {
+            reader?.close()
+            reader = nil
             try? FileManager.default.removeItem(at: dir)
             scratch = nil
             ledger.save()
         }
         collections = (try? await core.collections()) ?? collections
         let trashed = Set(((try? await core.trash()) ?? []).map(\.id))
-        var folderCollection: [String: String?] = [:]
-        var used = Set<String?>()
+        folderCollection = [:]
+        chosenIds = Set(chosen.map(\.id))
+        usedCollections = []
 
         folders: for row in chosen {
             let folder = row.folder
-            let target: String?
-            if foldersAsCollections {
-                do {
-                    target = try await collection(for: folder, chosen: Set(chosen.map(\.id)), map: &folderCollection)
-                } catch {
-                    lastError = error.localizedDescription
-                    summary.failed += folder.noteCount
-                    done += folder.noteCount
-                    continue
-                }
-            } else {
-                target = targetCollectionId.isEmpty ? nil : targetCollectionId
-            }
-            used.insert(target)
             var start = 1
             while !cancelRequested {
                 let page: [NotesNote]
@@ -239,7 +271,7 @@ final class NotesImportModel {
                 }
                 for note in page {
                     if cancelRequested { break folders }
-                    await importNote(note, into: target, trashed: trashed)
+                    await importNote(note, folder: folder, trashed: trashed)
                     done += 1
                 }
                 if page.count < Self.pageSize { break }
@@ -248,29 +280,35 @@ final class NotesImportModel {
             }
             if cancelRequested { break }
         }
-        resultCollectionId = used.count == 1 ? used.first ?? nil : nil
+        resultCollectionId = usedCollections.count == 1 ? usedCollections.first ?? nil : nil
         phase = .done
         await onFinished()
+    }
+
+    /// Where a folder's notes go, decided when the first of them actually lands.
+    private func target(for folder: NotesFolder) async throws -> String? {
+        guard foldersAsCollections else { return targetCollectionId.isEmpty ? nil : targetCollectionId }
+        return try await collection(for: folder)
     }
 
     /// The collection for a folder: an existing one with the same name at the same level, or a
     /// new one ("Only me", like every new collection). A folder nested in a chosen folder goes
     /// inside that folder's collection.
-    private func collection(for folder: NotesFolder, chosen: Set<String>, map: inout [String: String?]) async throws -> String? {
-        if let known = map[folder.id] { return known }
+    private func collection(for folder: NotesFolder) async throws -> String? {
+        if let known = folderCollection[folder.id] { return known }
         var parent: String?
-        if let p = folder.parentId, chosen.contains(p), let pf = rows.first(where: { $0.id == p })?.folder, p != folder.id {
-            parent = try await collection(for: pf, chosen: chosen, map: &map)
+        if let p = folder.parentId, chosenIds.contains(p), let pf = rows.first(where: { $0.id == p })?.folder, p != folder.id {
+            parent = try await collection(for: pf)
         }
         let name = Self.collectionName(folder.name)
         if let existing = collections.first(where: { $0.parentId == parent && Self.sameName($0.name, name) }) {
-            map[folder.id] = existing.id
+            folderCollection[folder.id] = existing.id
             return existing.id
         }
         let id = try await core.createCollection(name: name, parentId: parent)
         collections.append(CollectionInfo(id: id, name: name, parentId: parent, colorIndex: 0, count: 0))
         summary.collectionsCreated += 1
-        map[folder.id] = id
+        folderCollection[folder.id] = id
         return id
     }
 
@@ -284,40 +322,82 @@ final class NotesImportModel {
                                                                 options: [.caseInsensitive, .widthInsensitive]) == .orderedSame
     }
 
-    private func importNote(_ note: NotesNote, into collectionId: String?, trashed: Set<String>) async {
+    private func importNote(_ note: NotesNote, folder: NotesFolder, trashed: Set<String>) async {
         if note.locked { summary.locked += 1; return }
         let (title, body) = NoteText.clean(name: note.name, plaintext: note.plaintext)
         let modified = note.modified ?? note.created ?? Date()
 
-        // Imported before: skip, or update the favorite if the note changed in Notes since.
+        // Imported before: skip, or update the favorite if the note changed in Notes since; and
+        // bring in attachments that couldn't come before, now that Notes' storage can be read.
         if let entry = ledger[note.id] {
-            guard modified.timeIntervalSince(entry.modified) > 1 else { summary.unchanged += 1; return }
-            guard let fid = entry.favoriteId, !trashed.contains(fid), let current = try? await core.favorite(id: fid) else {
-                summary.deletedHere += 1
-                ledger[note.id] = NotesImportLedger.Entry(favoriteId: entry.favoriteId, modified: modified)
-                return
+            let changed = modified.timeIntervalSince(entry.modified) > 1
+            var favoriteGone = false
+            if let fid = entry.favoriteId, changed || (reader != nil && (entry.pending ?? note.attachmentIds).isEmpty == false) {
+                let exists = (try? await core.favorite(id: fid)) != nil
+                favoriteGone = trashed.contains(fid) || !exists
             }
-            let text = body.isEmpty ? title : body
-            do {
-                if !text.isEmpty, current.body != text || current.summary.title != title {
-                    try await core.update(id: fid, title: title.isEmpty ? nil : title, body: text, notes: nil)
+            var newEntry = entry
+            if !changed {
+                summary.unchanged += 1
+            } else if let fid = entry.favoriteId {
+                if favoriteGone {
+                    summary.deletedHere += 1
+                } else {
+                    let text = body.isEmpty ? title : body
+                    do {
+                        let current = try await core.favorite(id: fid)
+                        if !text.isEmpty, current.body != text || current.summary.title != title {
+                            try await core.update(id: fid, title: title.isEmpty ? nil : title, body: text, notes: nil)
+                        }
+                        summary.updated += 1
+                    } catch {
+                        summary.failed += 1
+                        lastError = error.localizedDescription
+                        return
+                    }
                 }
-                summary.updated += 1
-                ledger[note.id] = NotesImportLedger.Entry(favoriteId: fid, modified: modified)
-            } catch {
-                summary.failed += 1
-                lastError = error.localizedDescription
+                newEntry.modified = modified
+            } else {
+                // Nothing came in as text before (only attachments); the note may have text now.
+                if !body.isEmpty {
+                    do {
+                        let into = try await target(for: folder)
+                        newEntry.favoriteId = try await core.createText(title: title.isEmpty ? nil : title, body: body, kind: NoteText.kind(body), collectionId: into)
+                        usedCollections.insert(into)
+                        summary.created += 1
+                    } catch {
+                        summary.failed += 1
+                        lastError = error.localizedDescription
+                        return
+                    }
+                } else {
+                    summary.unchanged += 1
+                }
+                newEntry.modified = modified
             }
+            if reader != nil, !favoriteGone {
+                let toTry = (entry.pending ?? note.attachmentIds).filter { note.attachmentIds.contains($0) }
+                if !toTry.isEmpty {
+                    let r = await importAttachments(toTry, of: note, folder: folder)
+                    newEntry.pending = r.pending
+                    summary.attachmentsLeft += r.pending.count
+                }
+            }
+            ledger[note.id] = newEntry
             return
         }
 
-        let images = NoteText.inlineImages(html: note.html)
+        // With Notes' storage, attachments bring the images themselves; the copies embedded in
+        // the body would double them.
+        let images = reader != nil && !note.attachmentIds.isEmpty ? [] : NoteText.inlineImages(html: note.html)
         let hasMedia = !images.isEmpty || !note.attachmentIds.isEmpty
         let text = body.isEmpty && !hasMedia ? title : body
         var favoriteId: String?
         do {
             if !text.isEmpty {
-                favoriteId = try await core.createText(title: title.isEmpty ? nil : title, body: text, kind: NoteText.kind(text), collectionId: collectionId)
+                let into = try await target(for: folder)
+                favoriteId = try await core.createText(title: title.isEmpty ? nil : title, body: text, kind: NoteText.kind(text), collectionId: into)
+                usedCollections.insert(into)
                 summary.created += 1
             }
         } catch {
@@ -325,52 +405,110 @@ final class NotesImportModel {
             lastError = error.localizedDescription
             return   // not in the ledger: the next import tries again
         }
-        let imagesBefore = summary.images
+        var imagesIn = 0
         let base = NoteText.fileName(title, fallback: String(localized: "Note"))
         for (i, image) in images.enumerated() {
             let name = images.count == 1 ? base : "\(base) \(i + 1)"
-            if await importFile(named: "\(name).\(image.ext)", data: image.data, title: name, into: collectionId) { summary.images += 1 }
-        }
-        var exported = 0
-        for (i, attachmentId) in note.attachmentIds.enumerated() {
-            guard let dir = scratch else { break }
-            let raw = note.attachmentNames[safe: i] ?? ""
-            let name = NoteText.fileName(raw, fallback: String(localized: "Attachment"))
-            let folder = dir.appendingPathComponent(UUID().uuidString, isDirectory: true)
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let url = folder.appendingPathComponent(name)
-            guard source.saveAttachment(id: attachmentId, to: url) else { continue }
-            do {
-                _ = try await core.importFile(at: url, title: nil, collectionId: collectionId)
-                summary.files += 1
-                exported += 1
-            } catch {
-                summary.failed += 1
-                lastError = error.localizedDescription
+            switch await importData(image.data, named: "\(name).\(image.ext)", title: name, folder: folder) {
+            case .added: imagesIn += 1; summary.images += 1
+            case .alreadyHere: imagesIn += 1
+            case .failed: break
             }
         }
+        let r = await importAttachments(note.attachmentIds, of: note, folder: folder)
         if text.isEmpty && !hasMedia { summary.empty += 1 }
-        if text.isEmpty && hasMedia && exported == 0 && summary.images == imagesBefore {
+        if text.isEmpty && hasMedia && r.imported == 0 && imagesIn == 0 {
             summary.photosOnly += 1   // reported as a note, not again as its attachments
         } else {
-            summary.attachmentsLeft += max(0, note.attachmentIds.count - exported - images.count)
+            summary.attachmentsLeft += max(0, r.pending.count - (reader == nil ? images.count : 0))
         }
-        ledger[note.id] = NotesImportLedger.Entry(favoriteId: favoriteId, modified: modified)
+        ledger[note.id] = NotesImportLedger.Entry(favoriteId: favoriteId, modified: modified, pending: r.pending)
     }
 
-    private func importFile(named name: String, data: Data, title: String, into collectionId: String?) async -> Bool {
-        guard let dir = scratch else { return false }
-        let folder = dir.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let url = folder.appendingPathComponent(NoteText.fileName(name, fallback: "Image"))
+    /// Brings in a note's attachments: first what Notes exports itself (ordinary files), then,
+    /// with Full Disk Access, the files from Notes' storage. Returns how many came in and the
+    /// ids still to bring (not exported, or not on this Mac yet). Tables, link cards and other
+    /// things that aren't files are dropped from the list.
+    private func importAttachments(_ ids: [String], of note: NotesNote, folder: NotesFolder) async -> (imported: Int, pending: [String]) {
+        var imported = 0
+        var pending: [String] = []
+        for attachmentId in ids {
+            guard let dir = scratch else { pending.append(attachmentId); continue }
+            let index = note.attachmentIds.firstIndex(of: attachmentId) ?? -1
+            let name = NoteText.fileName(note.attachmentNames[safe: index] ?? "", fallback: String(localized: "Attachment"))
+            let slot = dir.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try? FileManager.default.createDirectory(at: slot, withIntermediateDirectories: true)
+            let exported = slot.appendingPathComponent(name)
+            if source.saveAttachment(id: attachmentId, to: exported) {
+                if await importFile(exported, folder: folder) { imported += 1 } else { pending.append(attachmentId) }
+                continue
+            }
+            guard let reader else { pending.append(attachmentId); continue }
+            switch reader.lookup(attachmentId: attachmentId) {
+            case .notAFile:
+                continue
+            case .notDownloaded:
+                pending.append(attachmentId)
+            case .files(let files):
+                var any = false
+                for f in files {
+                    let copy = slot.appendingPathComponent(UUID().uuidString, isDirectory: true).appendingPathComponent(NoteText.fileName(f.name, fallback: "Attachment"))
+                    do {
+                        try FileManager.default.createDirectory(at: copy.deletingLastPathComponent(), withIntermediateDirectories: true)
+                        try FileManager.default.copyItem(at: f.url, to: copy)
+                    } catch {
+                        summary.failed += 1
+                        lastError = error.localizedDescription
+                        continue
+                    }
+                    if await importFile(copy, folder: folder) { any = true }
+                }
+                if any { imported += 1 } else { pending.append(attachmentId) }
+            }
+        }
+        return (imported, pending)
+    }
+
+    /// Saves one file into the folder's collection. A file whose exact bytes are already in
+    /// FaveShare isn't saved twice (importing again stays safe).
+    private func importFile(_ url: URL, title: String? = nil, folder: NotesFolder) async -> Bool {
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            try data.write(to: url)
-            _ = try await core.importFile(at: url, title: title, collectionId: collectionId)
+            let into = try await target(for: folder)
+            let r = try await core.importFile(at: url, title: title, collectionId: into)
+            if r.alreadyIn != nil {
+                try? await core.delete(ids: [r.favoriteId])
+                try? await core.purge(ids: [r.favoriteId])
+                summary.alreadyHere += 1
+            } else {
+                summary.files += 1
+                usedCollections.insert(into)
+            }
             return true
         } catch {
             summary.failed += 1
             lastError = error.localizedDescription
             return false
         }
+    }
+
+    private enum Saved { case added, alreadyHere, failed }
+
+    private func importData(_ data: Data, named name: String, title: String, folder: NotesFolder) async -> Saved {
+        guard let dir = scratch else { return .failed }
+        let slot = dir.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let url = slot.appendingPathComponent(NoteText.fileName(name, fallback: "Image"))
+        do {
+            try FileManager.default.createDirectory(at: slot, withIntermediateDirectories: true)
+            try data.write(to: url)
+        } catch {
+            summary.failed += 1
+            lastError = error.localizedDescription
+            return .failed
+        }
+        let before = summary.files
+        guard await importFile(url, title: title, folder: folder) else { return .failed }
+        guard summary.files > before else { return .alreadyHere }
+        summary.files -= 1   // counted as an image, not a file
+        return .added
     }
 }

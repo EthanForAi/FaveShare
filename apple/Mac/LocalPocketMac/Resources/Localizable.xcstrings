@@ -87488,6 +87488,1866 @@
           }
         }
       }
+    },
+    "PDFs, photos and scans need Full Disk Access. You can turn it on in the next step, or leave them in Notes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF、照片和扫描件需要完全磁盘访问权限。你可以在下一步开启，或把它们留在备忘录中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF、照片和掃描檔需要「完全取用磁碟」。你可以在下一步開啟，或把它們留在備忘錄中。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF、写真、スキャンにはフルディスクアクセスが必要です。次のステップでオンにするか、メモに残しておけます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, 사진 및 스캔에는 전체 디스크 접근 권한이 필요합니다. 다음 단계에서 켜거나 메모에 그대로 둘 수 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDFs, Fotos und Scans brauchen Festplattenvollzugriff. Du kannst ihn im nächsten Schritt aktivieren oder sie in Notizen lassen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los PDF, fotos y escaneos necesitan acceso total al disco. Puedes activarlo en el siguiente paso o dejarlos en Notas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les PDF, photos et scans nécessitent l’accès complet au disque. Vous pouvez l’activer à l’étape suivante ou les laisser dans Notes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, foto e scansioni richiedono l’accesso completo al disco. Puoi attivarlo nel passaggio successivo o lasciarli in Note."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pdf's, foto's en scans hebben volledige schijftoegang nodig. Je kunt dit in de volgende stap aanzetten of ze in Notities laten."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pliki PDF, zdjęcia i skany wymagają pełnego dostępu do dysku. Możesz go włączyć w następnym kroku lub zostawić je w Notatkach."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDFs, fotos e digitalizações precisam do Acesso Total ao Disco. Você pode ativá-lo no próximo passo ou deixá-los no Notas."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для PDF, фото и сканов нужен «Доступ к диску». Включите его на следующем шаге или оставьте их в Заметках."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Для PDF, фото і сканів потрібен повний доступ до диска. Увімкніть його на наступному кроці або залиште їх у Нотатках."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF'ler, fotoğraflar ve taramalar için Tam Disk Erişimi gerekir. Sonraki adımda açabilir ya da Notlar'da bırakabilirsiniz."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحتاج ملفات PDF والصور والمستندات الممسوحة إلى الوصول الكامل إلى القرص. يمكنك تشغيله في الخطوة التالية أو تركها في الملاحظات."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, फ़ोटो और स्कैन के लिए पूर्ण डिस्क ऐक्सेस चाहिए। आप इसे अगले चरण में चालू कर सकते हैं या इन्हें नोट्स में रहने दें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, foto, dan pindaian memerlukan Akses Disk Penuh. Anda bisa menyalakannya di langkah berikutnya, atau membiarkannya di Catatan."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, foto dan imbasan memerlukan Akses Cakera Penuh. Anda boleh menghidupkannya dalam langkah seterusnya, atau biarkan dalam Nota."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF รูปภาพ และงานสแกนต้องใช้ “การเข้าถึงดิสก์ทั้งหมด” คุณเปิดได้ในขั้นตอนถัดไป หรือเก็บไว้ในโน้ตก็ได้"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, ảnh và bản quét cần “Quyền truy cập đầy đủ vào ổ đĩa”. Bạn có thể bật ở bước tiếp theo, hoặc để chúng trong Ghi chú."
+          }
+        }
+      }
+    },
+    "Also bring in PDFs, photos and scans": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时导入 PDF、照片和扫描件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同時匯入 PDF、照片和掃描檔"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF、写真、スキャンも読み込む"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, 사진 및 스캔도 가져오기"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch PDFs, Fotos und Scans übernehmen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Traer también PDF, fotos y escaneos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importer aussi les PDF, photos et scans"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Importa anche PDF, foto e scansioni"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ook pdf's, foto's en scans meenemen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przenieś też pliki PDF, zdjęcia i skany"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trazer também PDFs, fotos e digitalizações"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Также перенести PDF, фото и сканы"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Також перенести PDF, фото і скани"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF'leri, fotoğrafları ve taramaları da getir"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إحضار ملفات PDF والصور والمستندات الممسوحة أيضًا"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, फ़ोटो और स्कैन भी लाएँ"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bawa juga PDF, foto, dan pindaian"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bawa masuk juga PDF, foto dan imbasan"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "นำ PDF รูปภาพ และงานสแกนเข้ามาด้วย"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đưa cả PDF, ảnh và bản quét vào"
+          }
+        }
+      }
+    },
+    "Full Disk Access is on. FaveShare only reads Notes' files, never changes them.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完全磁盘访问权限已开启。FaveShare 只读取备忘录的文件，绝不更改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「完全取用磁碟」已開啟。FaveShare 只讀取備忘錄的檔案，絕不更改。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フルディスクアクセスはオンです。FaveShareはメモのファイルを読むだけで、変更することはありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "전체 디스크 접근 권한이 켜져 있습니다. FaveShare는 메모의 파일을 읽기만 하고 절대 변경하지 않습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Festplattenvollzugriff ist aktiv. FaveShare liest die Dateien von Notizen nur und ändert sie nie."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El acceso total al disco está activado. FaveShare solo lee los archivos de Notas, nunca los cambia."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’accès complet au disque est activé. FaveShare lit seulement les fichiers de Notes, sans jamais les modifier."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’accesso completo al disco è attivo. FaveShare legge solo i file di Note, senza mai modificarli."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volledige schijftoegang staat aan. FaveShare leest alleen de bestanden van Notities en wijzigt ze nooit."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pełny dostęp do dysku jest włączony. FaveShare tylko odczytuje pliki Notatek, nigdy ich nie zmienia."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Acesso Total ao Disco está ativado. O FaveShare só lê os arquivos do Notas, nunca os altera."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«Доступ к диску» включен. FaveShare только читает файлы Заметок и никогда их не меняет."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Повний доступ до диска ввімкнено. FaveShare лише читає файли Нотаток і ніколи їх не змінює."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tam Disk Erişimi açık. FaveShare, Notlar'ın dosyalarını yalnızca okur, asla değiştirmez."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الوصول الكامل إلى القرص مُشغّل. يقرأ FaveShare ملفات الملاحظات فقط ولا يغيّرها أبدًا."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पूर्ण डिस्क ऐक्सेस चालू है। FaveShare नोट्स की फ़ाइलें सिर्फ़ पढ़ता है, कभी बदलता नहीं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akses Disk Penuh sudah nyala. FaveShare hanya membaca file Catatan, tidak pernah mengubahnya."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akses Cakera Penuh dihidupkan. FaveShare hanya membaca fail Nota, tidak pernah mengubahnya."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“การเข้าถึงดิสก์ทั้งหมด”เปิดอยู่ FaveShare แค่อ่านไฟล์ของโน้ต ไม่เปลี่ยนแปลงเลย"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Quyền truy cập đầy đủ vào ổ đĩa” đã bật. FaveShare chỉ đọc tệp của Ghi chú, không bao giờ thay đổi chúng."
+          }
+        }
+      }
+    },
+    "PDFs, photos and scans stay in Notes unless FaveShare has Full Disk Access. Turn on FaveShare in System Settings › Privacy & Security › Full Disk Access, then come back here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "除非 FaveShare 有完全磁盘访问权限，否则 PDF、照片和扫描件会留在备忘录中。请在系统设置 › 隐私与安全性 › 完全磁盘访问权限中开启 FaveShare，然后回到这里。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "除非 FaveShare 有「完全取用磁碟」，否則 PDF、照片和掃描檔會留在備忘錄中。請在系統設定 › 隱私權與安全性 › 「完全取用磁碟」中開啟 FaveShare，然後回到這裡。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShareにフルディスクアクセスがない場合、PDF、写真、スキャンはメモに残ります。システム設定 › プライバシーとセキュリティ › フルディスクアクセスでFaveShareをオンにしてから、ここに戻ってください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare에 전체 디스크 접근 권한이 없으면 PDF, 사진 및 스캔은 메모에 남습니다. 시스템 설정 › 개인정보 보호 및 보안 › 전체 디스크 접근 권한에서 FaveShare를 켠 다음 여기로 돌아오세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ohne Festplattenvollzugriff für FaveShare bleiben PDFs, Fotos und Scans in Notizen. Aktiviere FaveShare unter Systemeinstellungen › Datenschutz & Sicherheit › Festplattenvollzugriff und komm dann hierher zurück."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los PDF, fotos y escaneos se quedan en Notas si FaveShare no tiene acceso total al disco. Activa FaveShare en Ajustes del Sistema › Privacidad y seguridad › Acceso total al disco y vuelve aquí."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les PDF, photos et scans restent dans Notes tant que FaveShare n’a pas l’accès complet au disque. Activez FaveShare dans Réglages Système › Confidentialité et sécurité › Accès complet au disque, puis revenez ici."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, foto e scansioni restano in Note se FaveShare non ha l’accesso completo al disco. Attiva FaveShare in Impostazioni di Sistema › Privacy e sicurezza › Accesso completo al disco, poi torna qui."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pdf's, foto's en scans blijven in Notities zolang FaveShare geen volledige schijftoegang heeft. Zet FaveShare aan in Systeeminstellingen › Privacy en beveiliging › Volledige schijftoegang en kom dan hier terug."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pliki PDF, zdjęcia i skany zostają w Notatkach, dopóki FaveShare nie ma pełnego dostępu do dysku. Włącz FaveShare w Ustawieniach systemowych › Prywatność i ochrona › Pełny dostęp do dysku, a potem wróć tutaj."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDFs, fotos e digitalizações ficam no Notas, a menos que o FaveShare tenha Acesso Total ao Disco. Ative o FaveShare em Ajustes do Sistema › Privacidade e Segurança › Acesso Total ao Disco e volte aqui."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, фото и сканы остаются в Заметках, пока у FaveShare нет «Доступ к диску». Включите FaveShare в разделе «Системные настройки › Конфиденциальность и безопасность › «Доступ к диску»», затем вернитесь сюда."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, фото і скани лишаються в Нотатках, доки FaveShare не має повного доступу до диска. Увімкніть FaveShare у «Системні параметри › Приватність і безпека › Повний доступ до диска», а потім поверніться сюди."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare'in Tam Disk Erişimi yoksa PDF'ler, fotoğraflar ve taramalar Notlar'da kalır. Sistem Ayarları › Gizlilik ve Güvenlik › Tam Disk Erişimi'nde FaveShare'i açın, ardından buraya dönün."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تبقى ملفات PDF والصور والمستندات الممسوحة في الملاحظات ما لم يكن لدى FaveShare الوصول الكامل إلى القرص. شغّل FaveShare في إعدادات النظام › الخصوصية والأمن › الوصول الكامل إلى القرص، ثم عُد إلى هنا."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जब तक FaveShare को पूर्ण डिस्क ऐक्सेस न मिले, PDF, फ़ोटो और स्कैन नोट्स में ही रहते हैं। सिस्टम सेटिंग्ज़ › गोपनीयता और सुरक्षा › पूर्ण डिस्क ऐक्सेस में FaveShare चालू करें, फिर यहाँ लौटें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, foto, dan pindaian tetap di Catatan kecuali FaveShare punya Akses Disk Penuh. Nyalakan FaveShare di Pengaturan Sistem › Privasi & Keamanan › Akses Disk Penuh, lalu kembali ke sini."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, foto dan imbasan kekal dalam Nota melainkan FaveShare mempunyai Akses Cakera Penuh. Hidupkan FaveShare dalam Seting Sistem › Privasi & Keselamatan › Akses Cakera Penuh, kemudian kembali ke sini."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF รูปภาพ และงานสแกนจะอยู่ในโน้ต เว้นแต่ FaveShare จะมี“การเข้าถึงดิสก์ทั้งหมด” เปิด FaveShare ในการตั้งค่าระบบ › ความเป็นส่วนตัวและความปลอดภัย › “การเข้าถึงดิสก์ทั้งหมด” แล้วกลับมาที่นี่"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDF, ảnh và bản quét sẽ ở lại trong Ghi chú trừ khi FaveShare có “Quyền truy cập đầy đủ vào ổ đĩa”. Bật FaveShare trong Cài đặt hệ thống › Quyền riêng tư & Bảo mật › “Quyền truy cập đầy đủ vào ổ đĩa”, rồi quay lại đây."
+          }
+        }
+      }
+    },
+    "Open System Settings…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开系统设置…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打開系統設定…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "システム設定を開く…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정 열기…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Systemeinstellungen öffnen …"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Ajustes del Sistema…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ouvrir Réglages Système…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri Impostazioni di Sistema…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Systeeminstellingen…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz Ustawienia systemowe…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir Ajustes do Sistema…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть Системные настройки…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрити Системні параметри…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sistem Ayarları'nı Aç…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح إعدادات النظام…"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सिस्टम सेटिंग्ज़ खोलें…"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka Pengaturan Sistem…"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buka Seting Sistem…"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เปิดการตั้งค่าระบบ…"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mở Cài đặt hệ thống…"
+          }
+        }
+      }
+    },
+    "Check Again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新检查"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新檢查"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度確認"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 확인"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut prüfen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprobar de nuevo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifier à nouveau"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla di nuovo"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opnieuw controleren"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź ponownie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificar novamente"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверить снова"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевірити ще раз"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekrar Denetle"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التحقق مرة أخرى"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फिर से जाँचें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periksa Lagi"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semak Semula"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตรวจสอบอีกครั้ง"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiểm tra lại"
+          }
+        }
+      }
+    },
+    "Already in FaveShare, not saved twice: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在 FaveShare 中，未重复保存：%lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在 FaveShare 中，未重複儲存：%lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すでにFaveShareにあり、二重に保存しなかったもの：%lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 FaveShare에 있어 중복 저장하지 않음: %lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schon in FaveShare, nicht doppelt gespeichert: %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya en FaveShare, no se guardaron dos veces: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Déjà dans FaveShare, pas enregistrés deux fois : %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Già in FaveShare, non salvati due volte: %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Al in FaveShare, niet dubbel bewaard: %lld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Już w FaveShare, nie zapisano drugi raz: %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Já no FaveShare, não salvos duas vezes: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уже в FaveShare, не сохранено повторно: %lld"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Уже у FaveShare, не збережено вдруге: %lld"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaten FaveShare'de, iki kez kaydedilmedi: %lld"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "موجودة في FaveShare بالفعل، لم تُحفظ مرتين: %lld"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "पहले से FaveShare में, दोबारा सहेजे नहीं गए: %lld"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sudah ada di FaveShare, tidak disimpan dua kali: %lld"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sudah ada dalam FaveShare, tidak disimpan dua kali: %lld"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "มีอยู่ใน FaveShare แล้ว ไม่บันทึกซ้ำ: %lld"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã có trong FaveShare, không lưu hai lần: %lld"
+          }
+        }
+      }
+    },
+    "Notes whose attachments aren't on this Mac yet: %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附件尚未下载到这台 Mac 的备忘录：%lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附件尚未下載到這部 Mac 的備忘錄：%lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添付ファイルがまだこのMacにないメモ：%lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "첨부 파일이 아직 이 Mac에 없는 메모: %lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notizen, deren Anhänge noch nicht auf diesem Mac sind: %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas cuyos adjuntos aún no están en este Mac: %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notes dont les pièces jointes ne sont pas encore sur ce Mac : %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note i cui allegati non sono ancora su questo Mac: %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notities waarvan de bijlagen nog niet op deze Mac staan: %lld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notatki, których załączników nie ma jeszcze na tym Macu: %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas cujos anexos ainda não estão neste Mac: %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заметки, вложений которых пока нет на этом Mac: %lld"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нотатки, вкладень яких ще немає на цьому Mac: %lld"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekleri henüz bu Mac'te olmayan notlar: %lld"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملاحظات لم تصل مرفقاتها إلى هذا الـ Mac بعد: %lld"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नोट्स जिनके अटैचमेंट अभी इस Mac पर नहीं हैं: %lld"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Catatan yang lampirannya belum ada di Mac ini: %lld"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota yang lampirannya belum ada pada Mac ini: %lld"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "โน้ตที่ไฟล์แนบยังไม่อยู่บน Mac เครื่องนี้: %lld"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ghi chú có tệp đính kèm chưa có trên máy Mac này: %lld"
+          }
+        }
+      }
+    },
+    "Attachments not on this Mac yet (open the note in Notes, then import again): %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未下载到这台 Mac 的附件（在备忘录中打开该备忘录，然后再导入一次）：%lld"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未下載到這部 Mac 的附件（在備忘錄中打開該備忘錄，然後再匯入一次）：%lld"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだこのMacにない添付ファイル（メモでそのメモを開いてから、もう一度読み込んでください）：%lld"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 이 Mac에 없는 첨부 파일(메모에서 해당 메모를 연 다음 다시 가져오세요): %lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anhänge, die noch nicht auf diesem Mac sind (Notiz in Notizen öffnen, dann erneut importieren): %lld"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjuntos que aún no están en este Mac (abre la nota en Notas y vuelve a importar): %lld"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pièces jointes pas encore sur ce Mac (ouvrez la note dans Notes, puis importez à nouveau) : %lld"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allegati non ancora su questo Mac (apri la nota in Note, poi importa di nuovo): %lld"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bijlagen die nog niet op deze Mac staan (open de notitie in Notities en importeer opnieuw): %lld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Załączniki, których nie ma jeszcze na tym Macu (otwórz notatkę w Notatkach i zaimportuj ponownie): %lld"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anexos que ainda não estão neste Mac (abra a nota no Notas e importe de novo): %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вложения, которых пока нет на этом Mac (откройте заметку в Заметках и импортируйте снова): %lld"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вкладення, яких ще немає на цьому Mac (відкрийте нотатку в Нотатках і імпортуйте знову): %lld"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Henüz bu Mac'te olmayan ekler (notu Notlar'da açın, sonra yeniden aktarın): %lld"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مرفقات لم تصل إلى هذا الـ Mac بعد (افتح الملاحظة في الملاحظات، ثم استورد مرة أخرى): %lld"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अटैचमेंट जो अभी इस Mac पर नहीं हैं (नोट्स में नोट खोलें, फिर दोबारा इम्पोर्ट करें): %lld"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lampiran yang belum ada di Mac ini (buka catatannya di Catatan, lalu impor lagi): %lld"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lampiran yang belum ada pada Mac ini (buka nota dalam Nota, kemudian import semula): %lld"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไฟล์แนบที่ยังไม่อยู่บน Mac เครื่องนี้ (เปิดโน้ตในแอปโน้ต แล้วนำเข้าอีกครั้ง): %lld"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tệp đính kèm chưa có trên máy Mac này (mở ghi chú trong Ghi chú, rồi nhập lại): %lld"
+          }
+        }
+      }
+    },
+    "Turn on Full Disk Access for FaveShare to bring these in too.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为 FaveShare 开启完全磁盘访问权限，也能把这些带进来。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "為 FaveShare 開啟「完全取用磁碟」，也能把這些帶進來。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShareのフルディスクアクセスをオンにすると、これらも読み込めます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare의 전체 디스크 접근 권한을 켜면 이것들도 가져올 수 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktiviere Festplattenvollzugriff für FaveShare, um diese auch zu übernehmen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activa el acceso total al disco para FaveShare y tráelos también."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activez l’accès complet au disque pour FaveShare pour les importer aussi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attiva l’accesso completo al disco per FaveShare per importare anche questi."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zet volledige schijftoegang aan voor FaveShare om deze ook mee te nemen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Włącz pełny dostęp do dysku dla FaveShare, aby przenieść także te."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ative o Acesso Total ao Disco para o FaveShare e traga estes também."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включите «Доступ к диску» для FaveShare, чтобы перенести и их."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкніть повний доступ до диска для FaveShare, щоб перенести і їх."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bunları da getirmek için FaveShare'e Tam Disk Erişimi verin."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شغّل الوصول الكامل إلى القرص لـ FaveShare لإحضار هذه أيضًا."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इन्हें भी लाने के लिए FaveShare के लिए पूर्ण डिस्क ऐक्सेस चालू करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nyalakan Akses Disk Penuh untuk FaveShare agar ini ikut dibawa."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidupkan Akses Cakera Penuh untuk FaveShare supaya ini turut dibawa masuk."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เปิด“การเข้าถึงดิสก์ทั้งหมด”ให้ FaveShare เพื่อนำรายการเหล่านี้เข้ามาด้วย"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bật “Quyền truy cập đầy đủ vào ổ đĩa” cho FaveShare để đưa cả những mục này vào."
+          }
+        }
+      }
+    },
+    "FaveShare needs Full Disk Access to read attachments from Notes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare 需要完全磁盘访问权限才能读取备忘录中的附件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare 需要「完全取用磁碟」才能讀取備忘錄中的附件。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモの添付ファイルを読むには、FaveShareにフルディスクアクセスが必要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메모의 첨부 파일을 읽으려면 FaveShare에 전체 디스크 접근 권한이 필요합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare braucht Festplattenvollzugriff, um Anhänge aus Notizen zu lesen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare necesita acceso total al disco para leer los adjuntos de Notas."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare a besoin de l’accès complet au disque pour lire les pièces jointes de Notes."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare ha bisogno dell’accesso completo al disco per leggere gli allegati di Note."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare heeft volledige schijftoegang nodig om bijlagen uit Notities te lezen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare potrzebuje pełnego dostępu do dysku, aby odczytać załączniki z Notatek."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FaveShare precisa do Acesso Total ao Disco para ler anexos do Notas."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare нужен «Доступ к диску», чтобы читать вложения из Заметок."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare потрібен повний доступ до диска, щоб читати вкладення з Нотаток."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare'in Notlar'daki ekleri okuyabilmesi için Tam Disk Erişimi gerekir."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحتاج FaveShare إلى الوصول الكامل إلى القرص لقراءة المرفقات من الملاحظات."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नोट्स से अटैचमेंट पढ़ने के लिए FaveShare को पूर्ण डिस्क ऐक्सेस चाहिए।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare memerlukan Akses Disk Penuh untuk membaca lampiran dari Catatan."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare memerlukan Akses Cakera Penuh untuk membaca lampiran daripada Nota."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare ต้องใช้ “การเข้าถึงดิสก์ทั้งหมด”เพื่ออ่านไฟล์แนบจากโน้ต"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare cần “Quyền truy cập đầy đủ vào ổ đĩa” để đọc tệp đính kèm từ Ghi chú."
+          }
+        }
+      }
+    },
+    "Notes' storage wasn't found on this Mac.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这台 Mac 上找不到备忘录的存储。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在這部 Mac 上找不到備忘錄的儲存空間。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このMacでメモのストレージが見つかりませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac에서 메모 저장소를 찾을 수 없습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Speicher von Notizen wurde auf diesem Mac nicht gefunden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se encontró el almacenamiento de Notas en este Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le stockage de Notes est introuvable sur ce Mac."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo spazio di Note non è stato trovato su questo Mac."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De opslag van Notities is niet gevonden op deze Mac."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie znaleziono danych Notatek na tym Macu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O armazenamento do Notas não foi encontrado neste Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Хранилище Заметок не найдено на этом Mac."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сховище Нотаток не знайдено на цьому Mac."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notlar'ın depolama alanı bu Mac'te bulunamadı."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُعثر على مساحة تخزين الملاحظات على هذا الـ Mac."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस Mac पर नोट्स का स्टोरेज नहीं मिला।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Penyimpanan Catatan tidak ditemukan di Mac ini."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storan Nota tidak ditemui pada Mac ini."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ไม่พบที่เก็บข้อมูลของโน้ตบน Mac เครื่องนี้"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không tìm thấy bộ nhớ của Ghi chú trên máy Mac này."
+          }
+        }
+      }
+    },
+    "Couldn't read Notes' storage: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取备忘录的存储：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "無法讀取備忘錄的儲存空間：%@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモのストレージを読み込めませんでした：%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메모 저장소를 읽을 수 없음: %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speicher von Notizen konnte nicht gelesen werden: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No se pudo leer el almacenamiento de Notas: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossible de lire le stockage de Notes : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impossibile leggere lo spazio di Note: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kan de opslag van Notities niet lezen: %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie można odczytać danych Notatek: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não foi possível ler o armazenamento do Notas: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не удалось прочитать хранилище Заметок: %@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не вдалося прочитати сховище Нотаток: %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notlar'ın depolama alanı okunamadı: %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذّرت قراءة مساحة تخزين الملاحظات: %@"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "नोट्स का स्टोरेज पढ़ा नहीं जा सका: %@"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak dapat membaca penyimpanan Catatan: %@"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tidak dapat membaca storan Nota: %@"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อ่านที่เก็บข้อมูลของโน้ตไม่ได้: %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể đọc bộ nhớ của Ghi chú: %@"
+          }
+        }
+      }
+    },
+    "Scan": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫描件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "掃描檔"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스캔"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escaneo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scansione"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skan"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digitalização"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скан"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скан"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tarama"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مستند ممسوح"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "स्कैन"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pindaian"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Imbasan"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "งานสแกน"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bản quét"
+          }
+        }
+      }
+    },
+    "Drawing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "绘图"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "繪圖"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "描画"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그림"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeichnung"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dibujo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dessin"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disegno"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekening"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rysunek"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desenho"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рисунок"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Малюнок"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çizim"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رسم"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ड्रॉइंग"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gambar"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lukisan"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ภาพวาด"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bản vẽ"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

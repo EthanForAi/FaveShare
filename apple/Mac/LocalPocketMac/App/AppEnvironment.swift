@@ -54,8 +54,11 @@ final class AppEnvironment {
         self.settings = SettingsModel(core: core, toasts: toasts)
         self.quick = QuickPanelModel(core: core)
         self.simulator = DebugSimulator(macCore: core)
+        // Notes' own storage (PDFs, photos, scans) needs Full Disk Access: direct-download build only.
+        let notesStorage: (any NotesStorage)? = BuildFlavor.fullFileAccess ? (core is MockCore ? DemoNotesStorage() as any NotesStorage : AppleNotesStorage()) : nil
         self.notesImport = NotesImportModel(core: core, source: core is MockCore ? DemoNotesSource() : AppleNotesSource(),
-                                            ledgerURL: LaunchOptions.dataDirectory.appendingPathComponent("notes-import.json"))
+                                            ledgerURL: LaunchOptions.dataDirectory.appendingPathComponent("notes-import.json"),
+                                            storage: notesStorage)
         self.remindersImport = RemindersImportModel(core: core, source: core is MockCore ? DemoRemindersSource() : EventKitRemindersSource(),
                                                     ledgerURL: LaunchOptions.dataDirectory.appendingPathComponent("reminders-import.json"))
         let forced = Subscription.forcedState(LaunchOptions.subscription)

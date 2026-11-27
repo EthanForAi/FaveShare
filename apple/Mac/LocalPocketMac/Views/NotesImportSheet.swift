@@ -22,6 +22,10 @@ struct NotesImportSheet: View {
         .frame(width: 480)
         .background(LP.surface)
         .interactiveDismissDisabled(model.phase == .importing)
+        // Back from System Settings: see whether Full Disk Access was turned on (this import only).
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if model.phase == .choose { model.refreshStorageAccess() }
+        }
     }
 
     @ViewBuilder
@@ -51,7 +55,11 @@ private struct IntroStep: View {
             point("folder", String(localized: "Each Notes folder becomes a collection."))
             point("lock", String(localized: "Imported notes are Only me. Share a collection with your Team when you want to."))
             point("arrow.clockwise", String(localized: "Import again any time: only new and changed notes come in."))
-            point("photo", String(localized: "Apple Notes doesn't share photos, scans or drawings with other apps, so those stay in Notes."))
+            if model.storageAvailable {
+                point("photo", String(localized: "PDFs, photos and scans need Full Disk Access. You can turn it on in the next step, or leave them in Notes."))
+            } else {
+                point("photo", String(localized: "Apple Notes doesn't share photos, scans or drawings with other apps, so those stay in Notes."))
+            }
             Text("macOS will ask you to let FaveShare read Notes.")
                 .font(.system(size: 12)).foregroundStyle(LP.muted)
                 .padding(.top, 4)
@@ -161,6 +169,7 @@ private struct ChooseStep: View {
 
             Toggle("Keep Notes folders as collections", isOn: $model.foldersAsCollections)
                 .toggleStyle(.checkbox)
+            if model.storageAvailable { StorageRow(model: model) }
             if !model.foldersAsCollections {
                 HStack {
                     Text("Put all notes in")
@@ -254,8 +263,18 @@ private struct DoneStep: View {
                 line(s.deletedHere, String(localized: "Deleted in FaveShare, not brought back: \(s.deletedHere)"))
                 line(s.locked, String(localized: "Locked notes skipped: \(s.locked)"))
                 line(s.empty, String(localized: "Empty notes skipped: \(s.empty)"))
-                line(s.photosOnly, String(localized: "Notes with only photos or scans, left in Notes: \(s.photosOnly)"))
-                line(s.attachmentsLeft, String(localized: "Attachments that stayed in Notes (photos, scans, drawings): \(s.attachmentsLeft)"))
+                line(s.alreadyHere, String(localized: "Already in FaveShare, not saved twice: \(s.alreadyHere)"))
+                if s.usedStorage {
+                    line(s.photosOnly, String(localized: "Notes whose attachments aren't on this Mac yet: \(s.photosOnly)"))
+                    line(s.attachmentsLeft, String(localized: "Attachments not on this Mac yet (open the note in Notes, then import again): \(s.attachmentsLeft)"))
+                } else {
+                    line(s.photosOnly, String(localized: "Notes with only photos or scans, left in Notes: \(s.photosOnly)"))
+                    line(s.attachmentsLeft, String(localized: "Attachments that stayed in Notes (photos, scans, drawings): \(s.attachmentsLeft)"))
+                    if model.storageAvailable && s.photosOnly + s.attachmentsLeft > 0 {
+                        Text("Turn on Full Disk Access for FaveShare to bring these in too.")
+                            .font(.system(size: 12)).foregroundStyle(LP.muted)
+                    }
+                }
                 line(s.failed, String(localized: "Couldn't import: \(s.failed)"), warn: true)
                 if s.failed > 0, let e = model.lastError {
                     Text(e).font(.system(size: 12)).foregroundStyle(LP.muted).fixedSize(horizontal: false, vertical: true)
@@ -285,5 +304,38 @@ private struct DoneStep: View {
     @ViewBuilder
     private func line(_ n: Int, _ text: String, warn: Bool = false) -> some View {
         if n > 0 { Text(text).foregroundStyle(warn ? LP.danger : LP.ink) }
+    }
+}
+
+/// Direct-download build: PDFs, photos and scans come from Notes' storage, which needs Full
+/// Disk Access. Shown only in this import; System Settings opens only on a click.
+private struct StorageRow: View {
+    @Bindable var model: NotesImportModel
+
+    var body: some View {
+        if model.storageAccess {
+            VStack(alignment: .leading, spacing: 2) {
+                Toggle("Also bring in PDFs, photos and scans", isOn: $model.useStorage).toggleStyle(.checkbox)
+                Text("Full Disk Access is on. FaveShare only reads Notes' files, never changes them.")
+                    .font(.system(size: 12)).foregroundStyle(LP.muted).padding(.leading, 20)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                Label {
+                    Text("PDFs, photos and scans stay in Notes unless FaveShare has Full Disk Access. Turn on FaveShare in System Settings › Privacy & Security › Full Disk Access, then come back here.")
+                        .fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "lock.doc").foregroundStyle(LP.muted)
+                }
+                HStack(spacing: 8) {
+                    Button("Open System Settings…") { model.openFullDiskAccessSettings() }.buttonStyle(.ghostPill)
+                    Button("Check Again") { model.refreshStorageAccess() }.buttonStyle(.textPill)
+                }
+                .padding(.leading, 24)
+            }
+            .padding(10)
+            .background(LP.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        }
     }
 }
