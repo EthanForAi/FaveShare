@@ -16,6 +16,7 @@ struct DevicesView: View {
     @State private var showAddress = false
     @State private var removingPerson: PersonGroup?
     @State private var leaving = false
+    @State private var showAddMine = false
 
     var body: some View {
         NavigationStack {
@@ -51,10 +52,13 @@ struct DevicesView: View {
                         sectionHeader("person.crop.circle.fill", tint: LP.primary, "My devices",
                                       "Yours. They get all your favorites, including Only me.")
                         ForEach(g.people.first(where: \.isMe)?.devices ?? []) { m in memberCard(m) }
+                        Button { if model.requirePaid() { showAddMine = true } } label: { Label("Add my device", systemImage: "iphone.and.arrow.forward") }
+                            .buttonStyle(PillButtonStyle())
+                            .accessibilityIdentifier("devices.addMine")
                         sectionHeader("person.2.fill", tint: LP.mint, "Team",
                                       "Other people. They see only Team collections, never your Only me favorites.")
                         if others.isEmpty {
-                            Text("No one else yet. Invite someone nearby below.")
+                            Text("No one else yet. Invite someone below under Invite to shared group.")
                                 .font(.subheadline).foregroundStyle(LP.muted)
                         }
                         ForEach(others) { person in
@@ -62,7 +66,11 @@ struct DevicesView: View {
                             ForEach(person.devices) { m in memberCard(m, shared: true) }
                         }
                     }
-                    if model.subscription.allowsPaidFeatures { NearbySection() }
+                    if model.subscription.allowsPaidFeatures {
+                        // Not in a group yet: both ways to start, like the home screen.
+                        if model.groupState?.hasGroup != true { NearbySection(mine: true) }
+                        NearbySection()
+                    }
                     if model.groupState?.hasGroup == true { YourNameRow() }
 
                     #if LP_DEMO
@@ -107,6 +115,7 @@ struct DevicesView: View {
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.syncNow() }
             .sheet(isPresented: $showAdd) { AddDeviceSheet() }
+            .sheet(isPresented: $showAddMine) { AddMineSheet(showCode: { showAddMine = false; showAdd = true }) }
             .alert("Name this iPhone", isPresented: $naming) {
                 TextField("Name", text: $deviceName)
                     .accessibilityIdentifier("devices.deviceName")
@@ -397,7 +406,7 @@ struct AddDeviceSheet: View {
                 step(1, "Install FaveShare on your other device and open it on the same Wi-Fi.")
                 step(2, "Show a code here and scan it there. It becomes one of your devices.")
                 deviceCode
-                NoteBanner(icon: "person.badge.plus", text: Text("To add someone else, close this and tap Invite next to their device under Nearby."), tint: LP.sky)
+                NoteBanner(icon: "person.badge.plus", text: Text("To add someone else, close this and tap Invite next to their device under Invite to shared group."), tint: LP.sky)
             } else {
             step(1, "Install FaveShare on the other device.")
             step(2, "Open it on the same Wi-Fi and choose to join.")

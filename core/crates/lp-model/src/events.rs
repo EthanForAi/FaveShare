@@ -57,6 +57,8 @@ pub enum CoreEvent {
         person_name: Option<String>,
         people: Vec<String>,
         number: u8,
+        /// "Add my device" (this device would become the inviter's own device).
+        mine: bool,
     },
     /// The invitation `id` on this device is gone (answered, withdrawn, or timed out).
     InviteClosed { id: u64 },

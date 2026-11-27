@@ -200,6 +200,7 @@ pub(crate) fn convert(e: CoreEvent, r: Option<&dyn Resolve>) -> FfiEvent {
             person_name,
             people,
             number,
+            mine,
         } => FfiEvent::InviteReceived {
             invite: crate::types::FfiIncomingInvite {
                 id,
@@ -208,6 +209,7 @@ pub(crate) fn convert(e: CoreEvent, r: Option<&dyn Resolve>) -> FfiEvent {
                 person_name,
                 people,
                 number,
+                mine,
             },
         },
         CoreEvent::InviteClosed { id } => FfiEvent::InviteClosed { id },

@@ -83,6 +83,8 @@ final class AppModel {
         var invite: OutgoingInvite
         /// What the Nearby list called the device ("iPhone 17").
         var model: String
+        /// "Add my device" (else invited to the shared group).
+        var mine = false
         var outcome: InviteOutcome?
         /// The device's own name, once it joined.
         var answeredName: String?
@@ -295,11 +297,11 @@ final class AppModel {
     }
 
     /// Invite a nearby device; the sheet shows the number until it answers.
-    func invite(_ d: NearbyDevice) async {
+    func invite(_ d: NearbyDevice, mine: Bool = false) async {
         guard requirePaid() else { return }
         do {
-            let inv = try await core.invite(nearbyId: d.id)
-            outgoing = Outgoing(invite: inv, model: d.model)
+            let inv = try await core.invite(nearbyId: d.id, mine: mine)
+            outgoing = Outgoing(invite: inv, model: d.model, mine: mine)
         } catch {
             showError(error)
             await reloadNearby()
@@ -321,7 +323,8 @@ final class AppModel {
             await reloadAll()
             onboarding = nil
             tab = .devices
-            show(String(localized: "You joined \(inv.personName ?? inv.fromName)'s team"), icon: "person.2.fill", tint: LP.mint)
+            show(inv.mine ? String(localized: "This iPhone is now linked with \(inv.fromName)")
+                          : String(localized: "You joined \(inv.personName ?? inv.fromName)'s shared group"), icon: inv.mine ? "iphone.and.arrow.forward" : "person.2.fill", tint: LP.mint)
             return true
         } catch {
             if incomingInvite?.id == inv.id { incomingInvite = nil }
@@ -331,9 +334,9 @@ final class AppModel {
     }
 
     /// What the inviting screen says when the answer came.
-    func outcomeText(_ o: InviteOutcome, name: String) -> String {
+    func outcomeText(_ o: InviteOutcome, name: String, mine: Bool = false) -> String {
         switch o {
-        case .joined: return String(localized: "\(name) joined your team")
+        case .joined: return mine ? String(localized: "\(name) is now one of your devices") : String(localized: "\(name) joined your shared group")
         case .declined: return String(localized: "\(name) said no this time")
         case .busy: return String(localized: "\(name) is answering another invitation. Try again in a moment.")
         case .alreadyMember: return String(localized: "\(name) is already in your group")
@@ -602,6 +605,9 @@ final class AppModel {
         case "inviting":
             tab = .devices
             outgoing = Outgoing(invite: OutgoingInvite(id: 1, number: 47), model: "iPhone 17")
+        case "invite-mine":
+            tab = .devices
+            (core as? MockCore)?.simulateIncomingInvite(mine: true)
         case "nearby":
             onboarding = .welcome
         default:

@@ -74964,6 +74964,1618 @@
           }
         }
       }
+    },
+    "%@ invites you to join their shared group": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يدعوك %@ للانضمام إلى مجموعته المشتركة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ lädt dich in seine gemeinsame Gruppe ein"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ te invita a unirte a su grupo compartido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vous invite à rejoindre son groupe partagé"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ने आपको अपने साझा समूह में आमंत्रित किया है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ mengundang Anda bergabung ke grup bersamanya"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ti invita a unirti al suo gruppo condiviso"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@から共有グループへの招待が届いています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@이(가) 공유 그룹에 초대했습니다"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ menjemput anda menyertai kumpulan dikongsinya"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ nodigt je uit voor de gedeelde groep"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ zaprasza Cię do swojej wspólnej grupy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ convida você para entrar no grupo compartilhado"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ приглашает вас в свою общую группу"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ เชิญคุณเข้าร่วมกลุ่มที่แชร์"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ sizi paylaşılan grubuna davet ediyor"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ запрошує вас до своєї спільної групи"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ mời bạn tham gia nhóm chia sẻ của họ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 邀请你加入共享群组"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 邀請你加入共享群組"
+          }
+        }
+      }
+    },
+    "%@ is now one of your devices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصبح %@ أحد أجهزتك"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist jetzt eines deiner Geräte"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ya es uno de tus dispositivos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ fait désormais partie de vos appareils"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ अब आपके डिवाइस में से एक है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kini menjadi salah satu perangkat Anda"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ora è uno dei tuoi dispositivi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@が自分のデバイスになりました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@이(가) 이제 내 기기입니다"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kini salah satu peranti anda"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is nu een van je apparaten"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ jest teraz jednym z Twoich urządzeń"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ agora é um dos seus dispositivos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ теперь одно из ваших устройств"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ เป็นหนึ่งในอุปกรณ์ของคุณแล้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ artık cihazlarınızdan biri"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ тепер одне з ваших пристроїв"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ giờ là một thiết bị của bạn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 现在是你的设备之一"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 現在是你的裝置之一"
+          }
+        }
+      }
+    },
+    "%@ joined your shared group": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انضم %@ إلى مجموعتك المشتركة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ist deiner gemeinsamen Gruppe beigetreten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ se unió a tu grupo compartido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a rejoint votre groupe partagé"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ अब आपके साझा समूह में है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bergabung ke grup bersama Anda"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ora fa parte del tuo gruppo condiviso"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@が共有グループに参加しました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@이(가) 공유 그룹에 참여했습니다"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ menyertai kumpulan dikongsi anda"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is lid geworden van je gedeelde groep"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ jest teraz w Twojej wspólnej grupie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ entrou no seu grupo compartilhado"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ теперь в вашей общей группе"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ เข้าร่วมกลุ่มที่แชร์ของคุณแล้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ paylaşılan grubunuza katıldı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ тепер у вашій спільній групі"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ đã tham gia nhóm chia sẻ của bạn"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已加入你的共享群组"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已加入你的共享群組"
+          }
+        }
+      }
+    },
+    "Add": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إضافة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinzufügen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Añadir"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajouter"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जोड़ें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tambah"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiungi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追加"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tambah"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voeg toe"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodaj"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Добавить"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เพิ่ม"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekle"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Додати"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thêm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加入"
+          }
+        }
+      }
+    },
+    "Both devices then share all favorites, including Only me.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيتشارك الجهازان بعد ذلك كل المفضلة، بما فيها «أنا فقط»."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beide Geräte teilen dann alle Favoriten, auch „Nur ich“."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ambos dispositivos compartirán todos los favoritos, incluidos los de Solo yo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les deux appareils partagent alors tous les favoris, y compris « Moi uniquement »."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इसके बाद दोनों डिवाइस सभी पसंदीदा साझा करते हैं, सिर्फ़ मैं वाले भी।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kedua perangkat lalu berbagi semua favorit, termasuk Hanya saya."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entrambi i dispositivi condivideranno tutti i preferiti, anche Solo io."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "両方のデバイスで、「自分のみ」を含むすべてのお気に入りを共有します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "두 기기가 나만 보기를 포함한 모든 즐겨찾기를 공유합니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kedua-dua peranti kemudian berkongsi semua kegemaran, termasuk Saya sahaja."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beide apparaten delen dan alle favorieten, ook Alleen ik."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oba urządzenia będą wtedy dzielić wszystkie ulubione, także „Tylko ja”."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os dois dispositivos passam a compartilhar todos os favoritos, inclusive Só eu."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тогда оба устройства будут делиться всем избранным, включая «Только я»."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "จากนั้นอุปกรณ์ทั้งสองจะแชร์รายการโปรดทั้งหมด รวมถึงเฉพาะฉัน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ardından iki cihaz, Yalnızca ben dahil tüm favorileri paylaşır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тоді обидва пристрої ділитимуться всім вибраним, зокрема «Лише я»."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khi đó cả hai thiết bị chia sẻ mọi mục yêu thích, kể cả Chỉ mình tôi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后两台设备会共享所有收藏，包括“仅自己”。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之後兩台裝置會共享所有收藏，包括「僅自己」。"
+          }
+        }
+      }
+    },
+    "Check that %@ shows the same number. Accept only if it is your own device and the number matches.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحقق من أن %@ يعرض الرقم نفسه. اقبل فقط إذا كان جهازك أنت وكان الرقم مطابقًا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe, ob %@ dieselbe Zahl zeigt. Nimm nur an, wenn es dein eigenes Gerät ist und die Zahl übereinstimmt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comprueba que %@ muestra el mismo número. Acepta solo si es tu propio dispositivo y el número coincide."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vérifiez que %@ affiche le même numéro. N’acceptez que s’il s’agit de votre propre appareil et que le numéro correspond."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जाँचें कि %@ पर वही नंबर दिख रहा है। तभी स्वीकार करें जब वह आपका अपना डिवाइस हो और नंबर मेल खाता हो।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pastikan %@ menampilkan angka yang sama. Terima hanya jika ini perangkat Anda sendiri dan angkanya sama."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifica che %@ mostri lo stesso numero. Accetta solo se è un tuo dispositivo e il numero corrisponde."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に同じ番号が表示されているか確認してください。自分のデバイスで、番号が同じ場合だけ承諾してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에 같은 번호가 표시되는지 확인하세요. 내 기기이고 번호가 같을 때만 수락하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pastikan %@ memaparkan nombor yang sama. Terima hanya jika ini peranti anda sendiri dan nombornya sepadan."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controleer of %@ hetzelfde nummer toont. Accepteer alleen als het je eigen apparaat is en het nummer klopt."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź, czy %@ pokazuje ten sam numer. Akceptuj tylko wtedy, gdy to Twoje urządzenie i numer się zgadza."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifique se %@ mostra o mesmo número. Aceite só se for seu dispositivo e o número for igual."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Убедитесь, что %@ показывает то же число. Принимайте, только если это ваше устройство и число совпадает."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตรวจสอบว่า %@ แสดงหมายเลขเดียวกัน ยอมรับเฉพาะเมื่อเป็นอุปกรณ์ของคุณเองและหมายเลขตรงกันเท่านั้น"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ekranında aynı numaranın göründüğünü kontrol edin. Yalnızca kendi cihazınızsa ve numara eşleşiyorsa kabul edin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Переконайтеся, що %@ показує те саме число. Приймайте, лише якщо це ваш пристрій і число збігається."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy kiểm tra %@ có hiển thị cùng một số không. Chỉ chấp nhận nếu đó là thiết bị của bạn và số trùng khớp."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请确认 %@ 显示的是同一个数字。仅当这是你自己的设备且数字一致时才接受。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "請確認 %@ 顯示的是同一個數字。僅在這是你自己的裝置且數字一致時才接受。"
+          }
+        }
+      }
+    },
+    "Invite to shared group": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دعوة إلى المجموعة المشتركة"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In gemeinsame Gruppe einladen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitar al grupo compartido"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inviter dans le groupe partagé"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "साझा समूह में आमंत्रित करें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undang ke grup bersama"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invita nel gruppo condiviso"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有グループに招待"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유 그룹에 초대"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jemput ke kumpulan dikongsi"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nodig uit voor gedeelde groep"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaproś do wspólnej grupy"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Convidar para grupo compartilhado"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пригласить в общую группу"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เชิญเข้ากลุ่มที่แชร์"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paylaşılan gruba davet et"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запросити до спільної групи"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mời vào nhóm chia sẻ"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请加入共享群组"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀請加入共享群組"
+          }
+        }
+      }
+    },
+    "No one else yet. Invite someone below under Invite to shared group.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد أحد آخر بعد. ادعُ شخصًا من «دعوة إلى المجموعة المشتركة» أدناه."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch niemand sonst. Lade unten unter „In gemeinsame Gruppe einladen“ jemanden ein."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Todavía no hay nadie más. Invita a alguien abajo, en Invitar al grupo compartido."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personne d’autre pour l’instant. Invitez quelqu’un ci-dessous, dans Inviter dans le groupe partagé."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अभी और कोई नहीं है। नीचे साझा समूह में आमंत्रित करें में किसी को आमंत्रित करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum ada orang lain. Undang seseorang di bawah, di Undang ke grup bersama."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ancora nessun altro. Invita qualcuno qui sotto, in Invita nel gruppo condiviso."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだほかに誰もいません。下の「共有グループに招待」から招待しましょう。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 다른 사람이 없습니다. 아래 공유 그룹에 초대에서 초대하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belum ada orang lain. Jemput seseorang di bawah, dalam Jemput ke kumpulan dikongsi."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog niemand anders. Nodig hieronder iemand uit bij Nodig uit voor gedeelde groep."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nikogo więcej. Zaproś kogoś poniżej w sekcji Zaproś do wspólnej grupy."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ninguém mais ainda. Convide alguém abaixo, em Convidar para grupo compartilhado."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пока никого больше. Пригласите кого-нибудь ниже в разделе «Пригласить в общую группу»."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ยังไม่มีคนอื่น เชิญใครสักคนได้ที่ เชิญเข้ากลุ่มที่แชร์ ด้านล่าง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Henüz başka kimse yok. Aşağıdaki Paylaşılan gruba davet et bölümünden birini davet edin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поки нікого більше. Запросіть когось нижче в розділі «Запросити до спільної групи»."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa có ai khác. Hãy mời ai đó ở mục Mời vào nhóm chia sẻ bên dưới."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有其他人。在下方“邀请加入共享群组”中邀请他人。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "還沒有其他人。在下方「邀請加入共享群組」中邀請他人。"
+          }
+        }
+      }
+    },
+    "You joined %@'s shared group": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انضممت إلى المجموعة المشتركة لـ %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist der gemeinsamen Gruppe von %@ beigetreten"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te uniste al grupo compartido de %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez rejoint le groupe partagé de %@"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप %@ के साझा समूह में जुड़ गए"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda bergabung ke grup bersama %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ti sei unito al gruppo condiviso di %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の共有グループに参加しました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 공유 그룹에 참여했습니다"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda menyertai kumpulan dikongsi %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je bent lid geworden van de gedeelde groep van %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jesteś teraz we wspólnej grupie: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você entrou no grupo compartilhado de %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы присоединились к общей группе: %@"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คุณเข้าร่วมกลุ่มที่แชร์ของ %@ แล้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ adlı cihazın paylaşılan grubuna katıldınız"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви приєдналися до спільної групи: %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn đã tham gia nhóm chia sẻ của %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已加入 %@ 的共享群组"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已加入 %@ 的共享群組"
+          }
+        }
+      }
+    },
+    "%@ wants to add this Mac as one of its own devices": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يريد %@ إضافة هذا الـ Mac كأحد أجهزته"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ möchte diesen Mac als eigenes Gerät hinzufügen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ quiere añadir este Mac como uno de sus propios dispositivos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ veut ajouter ce Mac à ses propres appareils"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ इस Mac को अपने डिवाइस के रूप में जोड़ना चाहता है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ingin menambahkan Mac ini sebagai salah satu perangkatnya"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ vuole aggiungere questo Mac come uno dei suoi dispositivi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@がこのMacを自分のデバイスとして追加しようとしています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@이(가) 이 Mac을 자신의 기기로 추가하려고 합니다"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ mahu menambah Mac ini sebagai salah satu perantinya sendiri"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wil deze Mac toevoegen als een van de eigen apparaten"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ chce dodać ten Mac jako jedno ze swoich urządzeń"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ quer adicionar este Mac como um dos próprios dispositivos"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ хочет добавить этот Mac как одно из своих устройств"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ต้องการเพิ่ม Mac เครื่องนี้เป็นอุปกรณ์ของตัวเอง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bu Mac'i kendi cihazlarından biri olarak eklemek istiyor"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ хоче додати цей Mac як один зі своїх пристроїв"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ muốn thêm máy Mac này làm thiết bị của chính mình"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 想将这台 Mac 添加为其自己的设备"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 想將這部 Mac 加入為其自己的裝置"
+          }
+        }
+      }
+    },
+    "**This Mac was removed from its group.** Favorites saved here stay on this Mac.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**تمت إزالة هذا الـ Mac من مجموعته.** تبقى المفضلة المحفوظة هنا على هذا الـ Mac."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Dieser Mac wurde aus seiner Gruppe entfernt.** Hier gesicherte Favoriten bleiben auf diesem Mac."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Este Mac se quitó de su grupo.** Los favoritos guardados aquí se quedan en este Mac."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Ce Mac a été retiré de son groupe.** Les favoris enregistrés ici restent sur ce Mac."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**यह Mac अपने समूह से हटा दिया गया।** यहाँ सहेजे गए पसंदीदा इसी Mac पर रहते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Mac ini dikeluarkan dari grupnya.** Favorit yang disimpan di sini tetap ada di Mac ini."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Questo Mac è stato rimosso dal suo gruppo.** I preferiti salvati qui restano su questo Mac."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**このMacはグループから削除されました**。ここに保存したお気に入りはこのMacに残ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**이 Mac이 그룹에서 제거되었습니다**. 여기에 저장된 즐겨찾기는 이 Mac에 남습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Mac ini telah dikeluarkan daripada kumpulannya.** Kegemaran yang disimpan di sini kekal pada Mac ini."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Deze Mac is uit de groep verwijderd.** Favorieten die hier zijn bewaard, blijven op deze Mac."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Ten Mac został usunięty z grupy.** Ulubione zapisane tutaj zostają na tym Macu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Este Mac foi removido do grupo.** Os favoritos salvos aqui ficam neste Mac."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Этот Mac удалён из группы.** Избранное, сохранённое здесь, останется на этом Mac."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Mac เครื่องนี้ถูกนำออกจากกลุ่มแล้ว** รายการโปรดที่บันทึกไว้ที่นี่ยังอยู่บน Mac เครื่องนี้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Bu Mac grubundan çıkarıldı.** Burada kaydedilen favoriler bu Mac'te kalır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Цей Mac вилучено з групи.** Вибране, збережене тут, залишиться на цьому Mac."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Mac này đã bị gỡ khỏi nhóm.** Các mục yêu thích lưu ở đây vẫn ở trên Mac này."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**这台 Mac 已被移出群组**。存储在这里的收藏会保留在这台 Mac 上。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**這部 Mac 已被移出群組**。儲存在這裡的收藏會保留在這部 Mac 上。"
+          }
+        }
+      }
+    },
+    "Link another of your own devices on this network. Click Add, then tap Accept on that device. Everything syncs, including Only me. No password needed.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اربط جهازًا آخر من أجهزتك على هذه الشبكة. انقر على «إضافة»، ثم اضغط على «قبول» على ذلك الجهاز. تتم مزامنة كل شيء، بما فيه «أنا فقط». لا حاجة إلى كلمة سر."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verknüpfe ein weiteres deiner Geräte in diesem Netzwerk. Klicke auf „Hinzufügen“ und tippe dann auf dem anderen Gerät auf „Annehmen“. Alles wird synchronisiert, auch „Nur ich“. Kein Passwort nötig."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vincula otro de tus propios dispositivos de esta red. Haz clic en Añadir y luego toca Aceptar en ese dispositivo. Todo se sincroniza, incluido Solo yo. No hace falta contraseña."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liez un autre de vos propres appareils sur ce réseau. Cliquez sur Ajouter, puis touchez Accepter sur cet appareil. Tout se synchronise, y compris « Moi uniquement ». Aucun mot de passe requis."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस नेटवर्क पर अपना कोई दूसरा डिवाइस लिंक करें। जोड़ें पर क्लिक करें, फिर उस डिवाइस पर स्वीकार करें पर टैप करें। सब कुछ सिंक होता है, सिर्फ़ मैं वाले भी। पासवर्ड की ज़रूरत नहीं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hubungkan perangkat Anda yang lain di jaringan ini. Klik Tambah, lalu ketuk Terima di perangkat tersebut. Semuanya sinkron, termasuk Hanya saya. Tanpa kata sandi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collega un altro tuo dispositivo su questa rete. Fai clic su Aggiungi, poi tocca Accetta su quel dispositivo. Tutto si sincronizza, anche Solo io. Nessuna password necessaria."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このネットワーク上にある自分の別のデバイスをリンクします。「追加」をクリックし、そのデバイスで「承諾」をタップします。「自分のみ」を含め、すべてが同期されます。パスワードは不要です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 네트워크에 있는 내 다른 기기를 연결하세요. 추가를 클릭한 다음 그 기기에서 수락을 탭하세요. 나만 보기를 포함해 모든 항목이 동기화됩니다. 암호는 필요 없습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pautkan satu lagi peranti anda sendiri pada rangkaian ini. Klik Tambah, kemudian ketik Terima pada peranti itu. Semuanya disegerakkan, termasuk Saya sahaja. Tiada kata laluan diperlukan."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Koppel nog een van je eigen apparaten op dit netwerk. Klik op Voeg toe en tik daarna op dat apparaat op Accepteer. Alles wordt gesynchroniseerd, ook Alleen ik. Geen wachtwoord nodig."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Połącz inne swoje urządzenie w tej sieci. Kliknij Dodaj, a potem stuknij Akceptuj na tamtym urządzeniu. Wszystko się synchronizuje, także „Tylko ja”. Hasło nie jest potrzebne."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vincule outro dispositivo seu nesta rede. Clique em Adicionar e depois toque em Aceitar no outro dispositivo. Tudo é sincronizado, inclusive Só eu. Não precisa de senha."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Подключите другое своё устройство в этой сети. Нажмите «Добавить», затем нажмите «Принять» на том устройстве. Синхронизируется всё, включая «Только я». Пароль не нужен."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เชื่อมโยงอุปกรณ์อื่นของคุณเองบนเครือข่ายนี้ คลิก เพิ่ม แล้วแตะ ยอมรับ บนอุปกรณ์นั้น ทุกอย่างจะซิงค์ รวมถึงเฉพาะฉัน ไม่ต้องใช้รหัสผ่าน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu ağdaki başka bir cihazınızı bağlayın. Ekle'ye tıklayın, ardından o cihazda Kabul Et'e dokunun. Yalnızca ben dahil her şey eşzamanlanır. Parola gerekmez."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Під’єднайте інший свій пристрій у цій мережі. Натисніть «Додати», а потім торкніться «Прийняти» на тому пристрої. Синхронізується все, зокрема «Лише я». Пароль не потрібен."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liên kết một thiết bị khác của bạn trên mạng này. Bấm Thêm, rồi chạm Chấp nhận trên thiết bị đó. Mọi thứ đều được đồng bộ, kể cả Chỉ mình tôi. Không cần mật khẩu."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关联你在此网络上的另一台设备。点按“添加”，然后在那台设备上轻点“接受”。所有内容都会同步，包括“仅自己”。无需密码。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "連結你在此網路上的另一台裝置。按一下「加入」，然後在那台裝置上點一下「接受」。所有內容都會同步，包括「僅自己」。不需要密碼。"
+          }
+        }
+      }
+    },
+    "This Mac is now linked with %@": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذا الـ Mac مرتبط الآن بـ %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Mac ist jetzt mit %@ verknüpft"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Mac ya está vinculado con %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce Mac est désormais lié à %@"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह Mac अब %@ से लिंक है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini kini terhubung dengan %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo Mac ora è collegato a %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このMacは%@とリンクされました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac이 %@와(과) 연결되었습니다"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini kini dipautkan dengan %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze Mac is nu gekoppeld aan %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten Mac jest teraz połączony z: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Mac agora está vinculado a %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот Mac теперь связан с устройством %@"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac เครื่องนี้เชื่อมโยงกับ %@ แล้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu Mac artık %@ ile bağlı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей Mac тепер пов’язано з пристроєм %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac này giờ đã liên kết với %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 Mac 已与 %@ 关联"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這部 Mac 已與 %@ 連結"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

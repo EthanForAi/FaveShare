@@ -8,7 +8,11 @@ Requirements (agreed with the product owner, 27 November 2026):
 4. B joins only after its user accepts.
 5. A device belongs to one group at a time.
 6. Any device can leave its group at any time.
-7. Linking your own devices (My devices) still uses the QR code / "Add my device" code, unchanged.
+7. Linking your own devices: changed on 27 November 2026 — "Add my device" now works by invitation
+   too (one device invites, the other taps Accept, they become My devices and sync everything,
+   Only me included). The QR code stays as a fallback.
+8. After a device is removed it shows the same start screen as a new device (with a short note),
+   including "Add my device" and "Invite to shared group" (the section formerly "Nearby").
 
 Safety measures from the design review: both screens show the same two-digit number; the
 group secret changes by itself after a device leaves or is removed (groups made by an invite);
@@ -31,6 +35,7 @@ app build / screenshots, `device` = on the owner's Mac and iPhones). **Result** 
 | CRY-06 | The inviter is not a member of the log it sends | B refuses the welcome (`Protocol`), joins nothing | crypto | `invites::welcome_from_a_non_member_is_refused` |
 | CRY-07 | Two members change the secret at the same moment (same epoch) | Both end on the same configuration (larger hash wins), `auto` kept | crypto | `invites::concurrent_password_changes_converge` |
 | CRY-08 | Older configurations | `auto` is absent from the CBOR when false; old configs decode as not auto | crypto | `invites::auto_flag_is_optional_in_cbor` |
+| CRY-10 | "Add my device" invitation | B joins A's person; B refuses a welcome that makes it something else than what it accepted (my device vs new person) | crypto | `invites::my_device_invite_joins_the_inviters_person` |
 | CRY-09 | Existing join, Noise, membership tests | All still pass | crypto | `cargo test -p lp-crypto` |
 
 ## B. Invite flow end to end (node)
@@ -57,6 +62,7 @@ app build / screenshots, `device` = on the owner's Mac and iPhones). **Result** 
 | INV-18 | No Wi-Fi on A / on B | A: `NetworkNotAllowed`; B is not advertised and cannot be reached | node | `no_network_no_invites` |
 | INV-19 | 11 invitations in 10 minutes | The first 10 are shown, the 11th is not answered | node | `too_many_invitations_are_refused` |
 | INV-20 | A second device of a person invites into a password group | Works (any member can invite); the inviter's person and people are named; the typed password stays; a later removal does **not** change it by itself and shows the banner instead | node | `invite_into_a_password_group` |
+| INV-22 | A (no group) invites B as "my device" | B shows it as "my device"; after Accept both are one person; Only me favorites sync both ways; B's name does not rename the person | node | `my_device_invitation_links_and_syncs_everything` |
 | INV-21 | Existing behaviour | All earlier end-to-end tests pass (joining with password or code, leaving, removal, sync, files, history) — two assertions updated: a removed device is still advertised without `g`, TXT has `i` | node | `cargo test --workspace` |
 
 ## C. Apps (Swift packages, builds, screens)
@@ -70,6 +76,8 @@ app build / screenshots, `device` = on the owner's Mac and iPhones). **Result** 
 | APP-05 | All existing Swift package, Mac unit and iPhone unit tests | Pass | swift / app |
 | APP-06 | Translations | Every new string exists in all 21 languages in the iPhone and Mac catalogs with the same placeholders | app (script) |
 | APP-07 | Screens: Nearby section, Inviting (number), Invitation prompt, with and without the "leaves its current group" warning | Rendered in light and dark; no clipped text | app (screenshots) |
+| APP-09 | Removed device | Shows the start screen (Scan a code, Find my devices, Add my device, Invite to shared group, first device) with "was removed" note; Mac shows the no-group cards | app (screenshots) |
+| APP-10 | "Add my device" by invitation | Home screen and Devices › My devices offer it; prompt says it becomes one of the inviter's own devices and shares Only me; no name field | app (screenshots) |
 | APP-08 | Group made by an invite | No password card / password step; "Add my device" QR still shown | app (screenshots) |
 
 ## D. On the owner's devices (Mac + two iPhones on the same Wi-Fi)

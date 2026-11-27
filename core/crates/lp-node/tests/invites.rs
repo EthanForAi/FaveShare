@@ -484,3 +484,29 @@ async fn invite_into_a_password_group() {
     assert!(ga.password_change_recommended, "the banner asks the user instead");
     let _ = a.node.store().membership_log().unwrap();
 }
+
+/// INV-22: "Add my device" by invitation: B accepts and becomes another device of A's person;
+/// everything syncs, Only me favorites included; B's name stays A's person name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn my_device_invitation_links_and_syncs_everything() {
+    let root = tmp();
+    let a = dev("A", root.path()).await;
+    let b = dev("B", root.path()).await;
+    a.node.rename_this_device("Wen's Mac").unwrap();
+    browse(&[&a, &b]);
+    let private = a.note("only mine, before linking");
+    let out = a.node.invite_as(&nearby_id(&a, &b), true).await.unwrap();
+    let (id, number) = received(&b).await;
+    assert_eq!(number, out.number);
+    assert!(b.node.pending_invite().unwrap().mine, "B is told it becomes A's device");
+    b.node.answer_invite(id, true, Some("ignored".into())).await.unwrap();
+    assert_eq!(answered(&a, out.id).await, InviteOutcome::Joined);
+    let ga = a.node.group_state().unwrap();
+    let gb = b.node.group_state().unwrap();
+    assert_eq!(ga.my_person, gb.my_person, "same person");
+    assert!(!gb.is_team, "one person with two devices");
+    assert_eq!(gb.my_person_name, None, "a my-device join does not rename the person");
+    wait_until(20, "Only me favorite reaches my other device", || b.has(&private)).await;
+    let later = b.note("only mine, from B");
+    wait_until(20, "and back", || a.has(&later)).await;
+}

@@ -33,7 +33,7 @@ final class MockCoreTests: XCTestCase {
         mac.demoInviteDelay = .milliseconds(50)
         let near = await mac.nearbyDevices()
         XCTAssertEqual(near.count, 2)
-        let out = try await mac.invite(nearbyId: near[0].id)
+        let out = try await mac.invite(nearbyId: near[0].id, mine: false)
         XCTAssertEqual(out.numberText, "47")
         let stream = mac.events()
         var answered: InviteOutcome?
@@ -43,7 +43,7 @@ final class MockCoreTests: XCTestCase {
         XCTAssertEqual(answered, .joined)
         let g = try await mac.groupState()
         XCTAssertTrue(g.hasGroup)
-        do { _ = try await mac.invite(nearbyId: "nobody"); XCTFail("unknown device invited") } catch {}
+        do { _ = try await mac.invite(nearbyId: "nobody", mine: true); XCTFail("unknown device invited") } catch {}
 
         let phone = MockCore(deviceName: "Anna's iPhone", kind: .iphone, seed: false, hasGroup: false)
         phone.simulateIncomingInvite()

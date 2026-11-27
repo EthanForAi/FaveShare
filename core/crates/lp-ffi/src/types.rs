@@ -1010,6 +1010,9 @@ pub struct FfiIncomingInvite {
     pub people: Vec<String>,
     /// Must match the number on the inviting device.
     pub number: u8,
+    /// "Add my device": accepting makes this another device of the inviter's person (it then
+    /// gets all favorites, Only me included).
+    pub mine: bool,
 }
 
 impl From<node::IncomingInvite> for FfiIncomingInvite {
@@ -1021,6 +1024,7 @@ impl From<node::IncomingInvite> for FfiIncomingInvite {
             person_name: i.person_name,
             people: i.people,
             number: i.number,
+            mine: i.mine,
         }
     }
 }

@@ -2,9 +2,12 @@ import SwiftUI
 import LocalPocketKit
 import LocalPocketUI
 
-/// "Nearby on this Wi-Fi": devices that can be invited, each with an Invite button.
+/// Devices on this Wi-Fi with an Invite button: "Invite to shared group" (a new person who sees
+/// only Team collections) or "Add my device" (another of my devices, everything shared).
 struct NearbySection: View {
     @Environment(AppModel.self) private var model
+    /// "Add my device" instead of "Invite to shared group".
+    var mine = false
     /// Onboarding shows it without the section header.
     var showsHeader = true
 
@@ -12,14 +15,15 @@ struct NearbySection: View {
         VStack(alignment: .leading, spacing: 10) {
             if showsHeader {
                 HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "dot.radiowaves.left.and.right")
-                        .font(.subheadline.weight(.medium)).foregroundStyle(LP.sky)
+                    Image(systemName: mine ? "iphone.and.arrow.forward" : "person.badge.plus")
+                        .font(.subheadline.weight(.medium)).foregroundStyle(mine ? LP.primary : LP.sky)
                         .frame(width: 28, height: 28)
-                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(LP.sky.opacity(0.10)))
+                        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill((mine ? LP.primary : LP.sky).opacity(0.10)))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("Nearby on this Wi-Fi").font(.headline)
-                        Text("Invite someone to share Team collections with you. They tap Accept on their device.")
+                        Text(mine ? "Add my device" : "Invite to shared group").font(.headline)
+                        Text(mine ? "Link another of your own devices on this Wi-Fi. Tap Add, then Accept on that device. Everything syncs, including Only me."
+                                  : "Invite someone on this Wi-Fi to share Team collections. They tap Accept on their device.")
                             .font(.footnote).foregroundStyle(LP.muted)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -54,10 +58,10 @@ struct NearbySection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button("Invite") { Task { await model.invite(d) } }
+            Button(mine ? "Add" : "Invite") { Task { await model.invite(d, mine: mine) } }
                 .buttonStyle(PillButtonStyle(prominent: true))
                 .disabled(model.outgoing != nil)
-                .accessibilityIdentifier("nearby.invite.\(d.id)")
+                .accessibilityIdentifier(mine ? "nearby.add.\(d.id)" : "nearby.invite.\(d.id)")
         }
         .padding(.vertical, 12).padding(.horizontal, 12)
         .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(LP.surface))
@@ -110,7 +114,7 @@ struct InvitingSheet: View {
         Image(systemName: ok ? "checkmark.circle.fill" : "info.circle.fill")
             .font(.system(size: 48)).foregroundStyle(ok ? LP.mint : LP.tang)
             .accessibilityHidden(true)
-        Text(model.outcomeText(o, name: state.answeredName ?? state.model))
+        Text(model.outcomeText(o, name: state.answeredName ?? state.model, mine: state.mine))
             .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
             .accessibilityIdentifier("inviting.result")
         Button("Done") { model.outgoing = nil; dismiss() }
@@ -132,22 +136,29 @@ struct InvitePromptSheet: View {
             VStack(spacing: 16) {
                 Capsule().fill(LP.line).frame(width: 36, height: 5).padding(.top, 8).accessibilityHidden(true)
                 DeviceTile(kind: invite.fromKind, tint: LP.primary).scaleEffect(1.3).padding(.top, 6)
-                Text("\(invite.fromName) invites you to join their team")
+                Text(invite.mine ? "\(invite.fromName) wants to add this iPhone as one of its own devices"
+                                 : "\(invite.fromName) invites you to join their shared group")
                     .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
                     .accessibilityIdentifier("invite.title")
-                if !invite.people.isEmpty {
+                if !invite.people.isEmpty && !invite.mine {
                     Text("Team: \(ListFormatter.localizedString(byJoining: invite.people))")
                         .font(.subheadline).foregroundStyle(LP.muted).multilineTextAlignment(.center)
                 }
                 NumberBadge(text: invite.numberText)
-                Text("Check that \(invite.fromName) shows the same number. Accept only if it does.")
+                Text(invite.mine ? "Check that \(invite.fromName) shows the same number. Accept only if it is your own device and the number matches."
+                                 : "Check that \(invite.fromName) shows the same number. Accept only if it does.")
                     .font(.subheadline).foregroundStyle(LP.muted).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                NoteBanner(icon: "lock.fill", text: Text("You'll share only Team collections. Your Only me favorites stay on your devices."), tint: LP.mint)
+                if invite.mine {
+                    NoteBanner(icon: "arrow.triangle.2.circlepath", text: Text("Both devices then share all favorites, including Only me."), tint: LP.primary)
+                } else {
+                    NoteBanner(icon: "lock.fill", text: Text("You'll share only Team collections. Your Only me favorites stay on your devices."), tint: LP.mint)
+                }
                 if let warning = leaveWarning {
                     NoteBanner(icon: "arrow.triangle.branch", text: Text(warning), tint: LP.tang)
                         .accessibilityIdentifier("invite.leaveWarning")
                 }
+                if !invite.mine {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Your name in the team").font(.subheadline.weight(.semibold))
                     TextField("Your name", text: $name)
@@ -156,6 +167,7 @@ struct InvitePromptSheet: View {
                         .overlay(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
                         .submitLabel(.done)
                         .accessibilityIdentifier("invite.name")
+                }
                 }
                 Button { answer(true) } label: {
                     if working { ProgressView() } else { Text("Accept") }
@@ -209,5 +221,30 @@ struct NumberBadge: View {
             .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(LP.primarySoft))
             .accessibilityLabel(Text("Number \(text)"))
             .accessibilityIdentifier("invite.number")
+    }
+}
+
+/// "Add my device": the nearby list in "my device" mode, with the QR code as a fallback.
+struct AddMineSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    /// Opens the QR code sheet instead.
+    var showCode: () -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                NearbySection(mine: true)
+                Button("Not listed? Show a QR code instead") { showCode() }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityIdentifier("addMine.qr")
+                Button("Done") { dismiss() }.buttonStyle(BigButtonStyle())
+            }
+            .padding(22)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationCornerRadius(28)
+        .presentationBackground(LP.surface)
     }
 }

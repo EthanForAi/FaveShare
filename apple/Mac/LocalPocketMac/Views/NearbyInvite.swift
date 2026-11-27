@@ -2,16 +2,21 @@ import SwiftUI
 import LocalPocketKit
 import LocalPocketUI
 
-/// "Nearby on this network": devices that can be invited, each with an Invite button.
+/// Devices on this network with an Invite button: "Invite to shared group" (a new person who
+/// sees only Team collections) or "Add my device" (another of my devices, everything shared).
 struct NearbyCard: View {
     @Environment(AppEnvironment.self) private var env
     /// No group yet: say that inviting makes one.
     var intro: Bool
+    /// "Add my device" instead of "Invite to shared group".
+    var mine = false
 
     var body: some View {
         let dev = env.devices
-        Card(title: "Invite someone nearby", padding: 14) {
-            Text(intro
+        Card(title: mine ? "Add my device" : "Invite to shared group", padding: 14) {
+            Text(mine
+                 ? "Link another of your own devices on this network. Click Add, then tap Accept on that device. Everything syncs, including Only me. No password needed."
+                 : intro
                  ? "Open FaveShare on their iPhone or Mac, on the same network, and click Invite. They tap Accept there. No password needed."
                  : "Share Team collections with someone on this network. Click Invite; they tap Accept on their device.")
                 .font(.system(size: 13)).foregroundStyle(LP.muted)
@@ -45,10 +50,10 @@ struct NearbyCard: View {
                 Text(detail(d)).font(.system(size: 12)).foregroundStyle(LP.muted)
             }
             Spacer()
-            Button("Invite") { Task { await env.devices.invite(d) } }
+            Button(mine ? "Add" : "Invite") { Task { await env.devices.invite(d, mine: mine) } }
                 .buttonStyle(.primaryPill)
                 .disabled(env.devices.outgoing != nil)
-                .accessibilityIdentifier("nearby.invite.\(d.id)")
+                .accessibilityIdentifier(mine ? "nearby.add.\(d.id)" : "nearby.invite.\(d.id)")
         }
         .padding(10)
         .background(LP.surface2.opacity(0.5), in: RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous))
@@ -74,7 +79,7 @@ struct InvitingSheet: View {
                 Image(systemName: ok ? "checkmark.circle.fill" : "info.circle.fill")
                     .font(.system(size: 40)).foregroundStyle(ok ? LP.mint : LP.tang)
                     .accessibilityHidden(true)
-                Text(env.devices.outcomeText(outcome, name: state.answeredName ?? state.model))
+                Text(env.devices.outcomeText(outcome, name: state.answeredName ?? state.model, mine: state.mine))
                     .font(.system(size: 15, weight: .semibold)).multilineTextAlignment(.center)
                     .accessibilityIdentifier("inviting.result")
                 Button("Done") { env.devices.outgoing = nil; dismiss() }
@@ -114,27 +119,36 @@ struct InvitePromptSheet: View {
         VStack(alignment: .center, spacing: 12) {
             Image(systemName: invite.fromKind.symbol).font(.system(size: 30)).foregroundStyle(LP.primary)
                 .accessibilityHidden(true)
-            Text("\(invite.fromName) invites you to join their team")
+            Text(invite.mine ? "\(invite.fromName) wants to add this Mac as one of its own devices"
+                             : "\(invite.fromName) invites you to join their shared group")
                 .font(.system(size: 16, weight: .semibold)).multilineTextAlignment(.center)
                 .accessibilityIdentifier("invite.title")
-            if !invite.people.isEmpty {
+            if !invite.people.isEmpty && !invite.mine {
                 Text("Team: \(ListFormatter.localizedString(byJoining: invite.people))")
                     .font(.system(size: 13)).foregroundStyle(LP.muted)
             }
             NumberBadge(text: invite.numberText)
-            Text("Check that \(invite.fromName) shows the same number. Accept only if it does.")
+            Text(invite.mine ? "Check that \(invite.fromName) shows the same number. Accept only if it is your own device and the number matches."
+                             : "Check that \(invite.fromName) shows the same number. Accept only if it does.")
                 .font(.system(size: 13)).foregroundStyle(LP.muted).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            NoteBanner(symbol: "lock.fill", tint: LP.mint,
-                       text: Text("You'll share only Team collections. Your Only me favorites stay on your devices."))
+            if invite.mine {
+                NoteBanner(symbol: "arrow.triangle.2.circlepath", tint: LP.primary,
+                           text: Text("Both devices then share all favorites, including Only me."))
+            } else {
+                NoteBanner(symbol: "lock.fill", tint: LP.mint,
+                           text: Text("You'll share only Team collections. Your Only me favorites stay on your devices."))
+            }
             if let warning = leaveWarning {
                 NoteBanner(symbol: "arrow.triangle.branch", tint: LP.tang, text: Text(warning))
                     .accessibilityIdentifier("invite.leaveWarning")
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Your name in the team").font(.system(size: 12, weight: .semibold))
-                TextField("Your name", text: $name).textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("invite.name")
+            if !invite.mine {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Your name in the team").font(.system(size: 12, weight: .semibold))
+                    TextField("Your name", text: $name).textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("invite.name")
+                }
             }
             HStack {
                 Button("Decline") { answer(false) }

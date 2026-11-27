@@ -60,6 +60,10 @@ enum InviterMsg {
         #[serde(default)]
         tag: Option<String>,
         port: u16,
+        /// "Add my device": the invited device becomes another device of the inviter's person
+        /// (it then gets that person's Only me favorites); else a new person in the group.
+        #[serde(default)]
+        mine: bool,
     },
     Welcome {
         config: GroupConfig,
@@ -94,6 +98,8 @@ pub struct InviteOffer {
     pub tag: Option<String>,
     /// The inviter's listening port (to reconnect after joining).
     pub port: u16,
+    /// "Add my device": joining makes this another device of the inviter's person.
+    pub mine: bool,
 }
 
 /// The invited device's answer, as the inviter sees it.
@@ -206,6 +212,7 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
                 .collect(),
             tag: offer.tag.clone(),
             port: offer.port,
+            mine: offer.mine,
         };
         self.send(&m).await
     }
@@ -268,6 +275,7 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
                 people,
                 tag,
                 port,
+                mine,
             } if v == INVITE_VERSION => Ok(InviteOffer {
                 name: sanitize_name(&name),
                 kind,
@@ -281,6 +289,7 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
                     .collect(),
                 tag: tag.filter(|t| t.len() <= 64),
                 port,
+                mine,
             }),
             InviterMsg::Invite { .. } => Err(CoreError::Protocol(
                 "invite protocol version not supported".into(),
@@ -315,12 +324,15 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
 
     /// Accept: send this device's keys, then wait for the welcome. The log is checked: it is
     /// a valid log of the configuration's group, lists this device with its keys as a current
-    /// member and the inviter (the device at the other end) as a current member too.
+    /// member and the inviter (the device at the other end) as a current member too, and this
+    /// device's person is the inviter's (`mine`, "Add my device") or this device itself (a new
+    /// person) — exactly what the user accepted.
     pub async fn accept(
         &mut self,
         identity: &DeviceIdentity,
         name: &str,
         kind: DeviceKind,
+        mine: bool,
     ) -> Result<(GroupConfig, Vec<MemberEntry>)> {
         let info = JoinerInfo {
             device: identity.device(),
@@ -344,11 +356,15 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
         let me_ok = st.member(&identity.device()).is_some_and(|m| {
             !m.removed && m.sign_pub == identity.sign_pub() && m.dh_pub == identity.dh_pub()
         });
-        let inviter_ok = st
+        let inviter = st
             .members
             .iter()
-            .any(|m| !m.removed && m.dh_pub == self.peer);
-        if !me_ok || !inviter_ok {
+            .find(|m| !m.removed && m.dh_pub == self.peer);
+        let person_ok = match (inviter, st.person_of(&identity.device())) {
+            (Some(i), Some(p)) => if mine { p == i.person } else { p == identity.device() },
+            _ => false,
+        };
+        if !me_ok || inviter.is_none() || !person_ok {
             return Err(CoreError::Protocol(
                 "welcome log does not admit this device".into(),
             ));
@@ -357,13 +373,15 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
     }
 }
 
-/// The `Add` entry that makes an accepted device a new person in the group (or its existing
-/// entry if it is already a member with the same keys).
+/// The `Add` entry for an accepted device: another device of this device's person (`mine`,
+/// "Add my device") or a new person in the group (or its existing entry if it is already a
+/// member with the same keys).
 pub fn invite_entry(
     log: &[MemberEntry],
     identity: &DeviceIdentity,
     joiner: &InviteJoiner,
     now: Hlc,
+    mine: bool,
 ) -> Result<MemberEntry> {
     let info = JoinerInfo {
         device: joiner.device,
@@ -374,9 +392,9 @@ pub fn invite_entry(
         pop: Vec::new(),
         join_as: Some(JoinAs::NewPerson),
     };
-    let new_person = InviteSecret {
+    let choice = InviteSecret {
         code: String::new(),
-        my_device: false,
+        my_device: mine,
     };
-    checked_add(log, identity, now, None, &info, Some(&new_person)).map(|(e, _)| e)
+    checked_add(log, identity, now, None, &info, Some(&choice)).map(|(e, _)| e)
 }

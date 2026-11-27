@@ -275,7 +275,7 @@ enum Map {
 
     static func incoming(_ i: FfiIncomingInvite) -> IncomingInvite {
         IncomingInvite(id: i.id, fromName: i.fromName, fromKind: deviceKind(i.fromKind), personName: i.personName,
-                       people: i.people, number: Int(i.number))
+                       people: i.people, number: Int(i.number), mine: i.mine)
     }
 
     static func outcome(_ o: FfiInviteOutcome) -> InviteOutcome {

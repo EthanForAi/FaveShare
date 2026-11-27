@@ -869,12 +869,14 @@ impl LocalPocketNode {
     /// Invites a nearby device (it must be online now). Returns once it shows the invitation
     /// with the same number; the answer arrives as `FfiEvent::InviteAnswered`. Without a
     /// group, one is made when it accepts (random password nobody needs).
-    pub async fn invite(&self, nearby_id: String) -> Result<FfiOutgoingInvite, FfiError> {
+    /// `mine`: "Add my device" — it becomes another device of this person and gets all
+    /// favorites, Only me included (else a new person who sees only Team collections).
+    pub async fn invite(&self, nearby_id: String, mine: bool) -> Result<FfiOutgoingInvite, FfiError> {
         self.check_open()?;
         let node = self.node.clone();
         let o = self
             .rt
-            .run(async move { Ok(node.invite(&nearby_id).await?) })
+            .run(async move { Ok(node.invite_as(&nearby_id, mine).await?) })
             .await?;
         Ok(FfiOutgoingInvite {
             id: o.id,

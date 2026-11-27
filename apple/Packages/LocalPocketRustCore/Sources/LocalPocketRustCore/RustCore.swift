@@ -346,9 +346,9 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         node.nearbyDevices().map(Map.nearby)
     }
 
-    public func invite(nearbyId: String) async throws -> OutgoingInvite {
+    public func invite(nearbyId: String, mine: Bool) async throws -> OutgoingInvite {
         do {
-            let o = try await node.invite(nearbyId: nearbyId)
+            let o = try await node.invite(nearbyId: nearbyId, mine: mine)
             return OutgoingInvite(id: o.id, number: Int(o.number))
         } catch let e as FfiError {
             switch e {

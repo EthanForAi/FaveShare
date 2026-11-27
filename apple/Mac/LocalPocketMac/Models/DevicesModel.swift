@@ -177,6 +177,8 @@ final class DevicesModel {
     struct Outgoing: Identifiable, Hashable {
         var invite: OutgoingInvite
         var model: String
+        /// "Add my device" (else invited to the shared group).
+        var mine = false
         var outcome: InviteOutcome?
         var answeredName: String?
         var id: UInt64 { invite.id }
@@ -187,11 +189,11 @@ final class DevicesModel {
         if list != invitable { invitable = list }
     }
 
-    func invite(_ d: NearbyDevice) async {
+    func invite(_ d: NearbyDevice, mine: Bool = false) async {
         guard requirePaid() else { return }
         do {
-            let inv = try await core.invite(nearbyId: d.id)
-            outgoing = Outgoing(invite: inv, model: d.model)
+            let inv = try await core.invite(nearbyId: d.id, mine: mine)
+            outgoing = Outgoing(invite: inv, model: d.model, mine: mine)
         } catch {
             toasts.show(error: error)
             await reloadNearby()
@@ -219,7 +221,8 @@ final class DevicesModel {
             if incomingInvite?.id == inv.id { incomingInvite = nil }
             if accept {
                 startingNewGroup = false
-                toasts.show(String(localized: "You joined \(inv.personName ?? inv.fromName)'s team"), style: .success)
+                toasts.show(inv.mine ? String(localized: "This Mac is now linked with \(inv.fromName)")
+                                     : String(localized: "You joined \(inv.personName ?? inv.fromName)'s shared group"), style: .success)
                 await refresh()
             }
             return nil
@@ -230,9 +233,9 @@ final class DevicesModel {
         }
     }
 
-    func outcomeText(_ o: InviteOutcome, name: String) -> String {
+    func outcomeText(_ o: InviteOutcome, name: String, mine: Bool = false) -> String {
         switch o {
-        case .joined: return String(localized: "\(name) joined your team")
+        case .joined: return mine ? String(localized: "\(name) is now one of your devices") : String(localized: "\(name) joined your shared group")
         case .declined: return String(localized: "\(name) said no this time")
         case .busy: return String(localized: "\(name) is answering another invitation. Try again in a moment.")
         case .alreadyMember: return String(localized: "\(name) is already in your group")

@@ -584,7 +584,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         networkAllowed ? lock.withLock { demoNearby } : []
     }
 
-    public func invite(nearbyId: String) async throws -> OutgoingInvite {
+    public func invite(nearbyId: String, mine: Bool) async throws -> OutgoingInvite {
         guard networkAllowed else { throw CoreError.networkNotAllowed }
         guard let d = lock.withLock({ demoNearby.first { $0.id == nearbyId } }) else { throw CoreError.notFound }
         let out = OutgoingInvite(id: UInt64.random(in: 1...1_000_000), number: 47)
@@ -598,7 +598,8 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
                 self.emit(.membersChanged)
                 self.emit(.nearbyChanged)
             }
-            self.emit(.inviteAnswered(id: out.id, outcome: outcome, name: outcome == .joined ? "Anna's \(d.model)" : d.model))
+            let joinedName = mine ? "My \(d.model)" : "Anna's \(d.model)"
+            self.emit(.inviteAnswered(id: out.id, outcome: outcome, name: outcome == .joined ? joinedName : d.model))
         }
         return out
     }
@@ -607,23 +608,26 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
 
     public func pendingInvite() async -> IncomingInvite? { demoIncoming }
 
+    private var demoIncomingWasMine = false
+
     public func answerInvite(id: UInt64, accept: Bool, name: String?) async throws {
         guard demoIncoming?.id == id else { throw CoreError.notFound }
+        demoIncomingWasMine = demoIncoming?.mine ?? false
         demoIncoming = nil
         emit(.inviteClosed(id: id))
         guard accept else { return }
         try await Task.sleep(for: .milliseconds(500))
         hasGroup = true
         removed = false
-        if let name, !name.isEmpty { personName = name }
+        if let name, !name.isEmpty, demoIncomingWasMine == false { personName = name }
         emit(.membersChanged)
         emit(.syncStatusChanged)
     }
 
     /// Show an invitation here as if a nearby device sent one (demo mode).
-    public func simulateIncomingInvite(from name: String = "Wen's Mac", person: String? = "Wen") {
+    public func simulateIncomingInvite(from name: String = "Wen's Mac", person: String? = "Wen", mine: Bool = false) {
         let inv = IncomingInvite(id: UInt64.random(in: 1...1_000_000), fromName: name, fromKind: .mac, personName: person,
-                                 people: [person, "Anna"].compactMap { $0 }, number: 47)
+                                 people: mine ? [person].compactMap { $0 } : [person, "Anna"].compactMap { $0 }, number: 47, mine: mine)
         demoIncoming = inv
         emit(.inviteReceived(inv))
     }

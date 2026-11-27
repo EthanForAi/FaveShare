@@ -107,6 +107,12 @@ impl Node {
     /// `CoreEvent::InviteAnswered { id, .. }`. Fails with `NotFound` if the device is gone,
     /// `Timeout`/`Io` if it cannot be reached (it must be online now).
     pub async fn invite(&self, nearby_id: &str) -> Result<OutgoingInvite> {
+        self.invite_as(nearby_id, false).await
+    }
+
+    /// [`Node::invite`]; `mine`: "Add my device" — the invited device becomes another device of
+    /// this person and gets its Only me favorites too (else a new person in the group).
+    pub async fn invite_as(&self, nearby_id: &str, mine: bool) -> Result<OutgoingInvite> {
         let i = self.inner.clone();
         if !i.gate.is_allowed() {
             return Err(CoreError::NetworkNotAllowed);
@@ -114,7 +120,8 @@ impl Node {
         let (endpoints, model) = i
             .nearby_endpoints(nearby_id)
             .ok_or_else(|| CoreError::NotFound(format!("nearby device {nearby_id}")))?;
-        let offer = i.build_offer()?;
+        let mut offer = i.build_offer()?;
+        offer.mine = mine;
         let mut last = CoreError::NotFound(format!("nearby device {nearby_id}"));
         let mut conn = None;
         for ep in &endpoints {
@@ -153,7 +160,7 @@ impl Node {
                     Ok(InviteAnswer::AlreadyMember) => (Some(InviteOutcome::AlreadyMember), model.clone()),
                     Ok(InviteAnswer::Accepted(j)) => {
                         let name = j.name.clone();
-                        match me.admit_invited(&j, &mut ch).await {
+                        match me.admit_invited(&j, &mut ch, mine).await {
                             Ok(()) => (Some(InviteOutcome::Joined), name),
                             Err(e) => {
                                 tracing::warn!(error = %e, "invited device could not be added");
@@ -334,6 +341,7 @@ impl Inner {
             people: Vec::new(),
             tag: None,
             port,
+            mine: false,
         };
         let removed = lock(&self.state).removed;
         if let (Some(cfg), false) = (self.group.config()?, removed) {
@@ -365,6 +373,7 @@ impl Inner {
         self: &Arc<Self>,
         joiner: &InviteJoiner,
         ch: &mut InviteChannel<S, R>,
+        mine: bool,
     ) -> Result<()> {
         let removed = lock(&self.state).removed;
         let in_group = self.group.config()?.is_some()
@@ -385,7 +394,7 @@ impl Inner {
         );
         let (cfg, log) = blocking_on(move || {
             let log = store.membership_log()?;
-            let entry = invite_entry(&log, &identity, &joiner2, store.now_hlc())?;
+            let entry = invite_entry(&log, &identity, &joiner2, store.now_hlc(), mine)?;
             let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
             if !ok.is_empty() {
                 store.append_members(&ok)?;
@@ -461,6 +470,7 @@ impl Inner {
             person_name: offer.person_name.clone(),
             people: offer.people.clone(),
             number: ch.number,
+            mine: offer.mine,
         };
         let busy = {
             let mut st = lock(&self.invites);
@@ -485,6 +495,7 @@ impl Inner {
             person_name: info.person_name.clone(),
             people: info.people.clone(),
             number: info.number,
+            mine: info.mine,
         });
         let decision = tokio::select! {
             d = tokio::time::timeout(self.tuning.invite_answer_timeout, drx) => d.ok().and_then(|r| r.ok()),
@@ -527,7 +538,7 @@ impl Inner {
             return Err(CoreError::NetworkNotAllowed);
         }
         let (cfg, log) = ch
-            .accept(&self.identity, &self.store.device_name(), self.device_kind)
+            .accept(&self.identity, &self.store.device_name(), self.device_kind, offer.mine)
             .await?;
         // One group at a time: leave the current one (teammates see this device leave).
         if self.group.config()?.is_some() {
@@ -553,7 +564,8 @@ impl Inner {
         let node = Node {
             inner: self.clone(),
         };
-        if let Some(n) = name.filter(|n| !n.trim().is_empty()) {
+        // Only a new person names itself ("Add my device" keeps the inviter's person name).
+        if let Some(n) = name.filter(|n| !n.trim().is_empty() && !offer.mine) {
             node.set_person_name(&n)?;
         }
         let host = match ip {

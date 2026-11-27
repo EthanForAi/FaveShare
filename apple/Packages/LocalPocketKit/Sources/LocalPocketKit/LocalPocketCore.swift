@@ -128,7 +128,9 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     func nearbyDevices() async -> [NearbyDevice]
     /// Invite a nearby device; it must be online now. Returns once it shows the invitation; the
     /// answer arrives as `.inviteAnswered`. Without a group, one is made when it accepts.
-    func invite(nearbyId: String) async throws -> OutgoingInvite
+    /// `mine`: "Add my device" (it becomes another of my devices and gets everything, Only me
+    /// included); else it joins the shared group as a new person.
+    func invite(nearbyId: String, mine: Bool) async throws -> OutgoingInvite
     /// Withdraw an invitation this device sent.
     func cancelInvite(id: UInt64) async
     /// The invitation waiting here, if any.
@@ -141,7 +143,7 @@ public protocol LocalPocketCore: AnyObject, Sendable {
 public extension LocalPocketCore {
     func addPeer(host: String, port: UInt16) async throws {}
     func nearbyDevices() async -> [NearbyDevice] { [] }
-    func invite(nearbyId: String) async throws -> OutgoingInvite { throw CoreError.notFound }
+    func invite(nearbyId: String, mine: Bool) async throws -> OutgoingInvite { throw CoreError.notFound }
     func cancelInvite(id: UInt64) async {}
     func pendingInvite() async -> IncomingInvite? { nil }
     func answerInvite(id: UInt64, accept: Bool, name: String?) async throws { throw CoreError.notFound }

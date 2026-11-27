@@ -46,7 +46,13 @@ enum SnapshotRunner {
                     let sheets: [(String, () -> Void)] = [
                         ("invite-waiting", { env.devices.outgoing = .init(invite: OutgoingInvite(id: 1, number: 47), model: "iPhone 17") }),
                         ("invite-joined", { env.devices.outgoing?.outcome = .joined; env.devices.outgoing?.answeredName = "Anna's iPhone" }),
+                        ("invite-prompt-mine", {
+                            env.devices.outgoing = nil
+                            env.devices.incomingInvite = IncomingInvite(id: 3, fromName: "Wen's iPhone", fromKind: .iphone, personName: "Wen",
+                                                                        people: ["Wen"], number: 47, mine: true)
+                        }),
                         ("invite-prompt", {
+                            env.devices.incomingInvite = nil
                             env.devices.outgoing = nil
                             env.devices.incomingInvite = IncomingInvite(id: 2, fromName: "Wen's iPhone", fromKind: .iphone, personName: "Wen",
                                                                         people: ["Wen", "Anna"], number: 47)

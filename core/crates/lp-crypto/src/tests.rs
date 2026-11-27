@@ -818,6 +818,7 @@ mod invites {
             people: vec!["Wen".into(), "Anna".into()],
             tag: None,
             port: 4242,
+            mine: false,
         }
     }
 
@@ -836,7 +837,7 @@ mod invites {
             let InviteAnswer::Accepted(j) = ch.answer(Duration::from_secs(5)).await.unwrap() else {
                 panic!("not accepted")
             };
-            let entry = invite_entry(&log, &a_id, &j, Hlc::new(2_000, 0)).unwrap();
+            let entry = invite_entry(&log, &a_id, &j, Hlc::new(2_000, 0), false).unwrap();
             let mut full = log.clone();
             full.push(entry);
             ch.welcome(&config, full.clone()).await.unwrap();
@@ -845,7 +846,7 @@ mod invites {
         let mut ch = InviteChannel::respond(btx, brx, &b_id).await.unwrap();
         let got = ch.read_offer().await.unwrap();
         assert_eq!(got, offer());
-        let (cfg, log) = ch.accept(&b_id, "Anna's iPhone", DeviceKind::Iphone).await.unwrap();
+        let (cfg, log) = ch.accept(&b_id, "Anna's iPhone", DeviceKind::Iphone, false).await.unwrap();
         let (a_number, full) = inviter.await.unwrap();
         assert_eq!(a_number, ch.number, "both screens show the same number");
         assert!(ch.number < 100);
@@ -854,6 +855,40 @@ mod invites {
         let st = membership::derive(&log);
         assert!(st.is_member(&b_id.device()));
         assert_eq!(st.person_of(&b_id.device()), Some(b_id.device()), "a new person");
+    }
+
+    /// "Add my device": B becomes another device of A's person, and B refuses a welcome that
+    /// makes it something else than what it accepted.
+    #[tokio::test]
+    async fn my_device_invite_joins_the_inviters_person() {
+        for (sent_mine, accepted_mine) in [(true, true), (false, true), (true, false)] {
+            let f = founder();
+            let b = new_manager(2);
+            let ((atx, arx), (btx, brx)) = pair();
+            let a_id = f.mgr.identity().clone();
+            let b_id = b.identity().clone();
+            let (config, log) = (f.config.clone(), f.log.clone());
+            tokio::spawn(async move {
+                let mut ch = InviteChannel::initiate(atx, arx, &a_id).await.unwrap();
+                ch.offer(&InviteOffer { mine: accepted_mine, ..offer() }).await.unwrap();
+                let InviteAnswer::Accepted(j) = ch.answer(Duration::from_secs(5)).await.unwrap() else { panic!() };
+                let e = invite_entry(&log, &a_id, &j, Hlc::new(2_000, 0), sent_mine).unwrap();
+                let mut full = log.clone();
+                full.push(e);
+                ch.welcome(&config, full).await.unwrap();
+            });
+            let mut ch = InviteChannel::respond(btx, brx, &b_id).await.unwrap();
+            let got = ch.read_offer().await.unwrap();
+            assert_eq!(got.mine, accepted_mine);
+            let r = ch.accept(&b_id, "My iPhone", DeviceKind::Iphone, got.mine).await;
+            if sent_mine == accepted_mine {
+                let (_, log) = r.unwrap();
+                let st = membership::derive(&log);
+                assert_eq!(st.person_of(&b_id.device()), st.person_of(&f.mgr.identity().device()));
+            } else {
+                assert!(matches!(r, Err(CoreError::Protocol(_))), "{sent_mine} {accepted_mine}");
+            }
+        }
     }
 
     #[tokio::test]
@@ -943,7 +978,7 @@ mod invites {
         // Accept with someone else's keys (and so a proof over the right transcript, wrong key).
         let _ = tokio::time::timeout(
             Duration::from_millis(300),
-            ch.accept(other.identity(), "x", DeviceKind::Iphone),
+            ch.accept(other.identity(), "x", DeviceKind::Iphone, false),
         )
         .await;
         assert!(matches!(inviter.await.unwrap(), Some(CoreError::Invalid(_))));
@@ -966,14 +1001,14 @@ mod invites {
             let InviteAnswer::Accepted(j) = ch.answer(Duration::from_secs(5)).await.unwrap() else {
                 panic!()
             };
-            let e = invite_entry(&log, &f_id, &j, Hlc::new(2_000, 0)).unwrap();
+            let e = invite_entry(&log, &f_id, &j, Hlc::new(2_000, 0), false).unwrap();
             let mut full = log.clone();
             full.push(e);
             ch.welcome(&config, full).await.unwrap();
         });
         let mut ch = InviteChannel::respond(btx, brx, b.identity()).await.unwrap();
         ch.read_offer().await.unwrap();
-        let r = ch.accept(b.identity(), "B", DeviceKind::Iphone).await;
+        let r = ch.accept(b.identity(), "B", DeviceKind::Iphone, false).await;
         assert!(matches!(r, Err(CoreError::Protocol(_))));
     }
 

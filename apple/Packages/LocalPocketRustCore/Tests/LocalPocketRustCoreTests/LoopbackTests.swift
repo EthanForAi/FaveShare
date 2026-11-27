@@ -74,7 +74,7 @@ final class LoopbackTests: RustCoreTestCase {
         XCTAssertEqual(near.first?.shortCode, ib.txt["c"])
         XCTAssertFalse(near.first?.inOtherGroup ?? true)
 
-        let out = try await a.invite(nearbyId: ib.instanceName)
+        let out = try await a.invite(nearbyId: ib.instanceName, mine: false)
         XCTAssert((0...99).contains(out.number))
         await eb.wait("invitation shown on B") {
             if case .inviteReceived(let inv) = $0 { return inv.number == out.number && inv.fromName == "Wen's Mac" }

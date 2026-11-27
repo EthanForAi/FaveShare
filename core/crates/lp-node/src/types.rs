@@ -70,6 +70,9 @@ pub struct IncomingInvite {
     pub person_name: Option<String>,
     pub people: Vec<String>,
     pub number: u8,
+    /// "Add my device": accepting makes this another device of the inviter's person (it then
+    /// shares everything, Only me included); else a new person in the group.
+    pub mine: bool,
 }
 
 /// Delivery of one favorite, summarised for list badges.

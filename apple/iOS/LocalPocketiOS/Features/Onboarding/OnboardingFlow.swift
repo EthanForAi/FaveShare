@@ -11,7 +11,7 @@ struct OnboardingFlow: View {
     @State private var path: [Step] = []
 
     enum Step: Hashable {
-        case localNetwork, find, password(PeerEndpoint), create, joined(created: Bool), scan, inviteName(ScannedInvite), nearby
+        case localNetwork, find, password(PeerEndpoint), create, joined(created: Bool), scan, inviteName(ScannedInvite), nearby(mine: Bool)
     }
 
     var body: some View {
@@ -19,7 +19,7 @@ struct OnboardingFlow: View {
             Group {
                 switch entry {
                 case .welcome: WelcomeStep(path: $path)
-                case .removed: RemovedStep(path: $path)
+                case .removed: WelcomeStep(path: $path, removedNotice: true)
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -33,7 +33,7 @@ struct OnboardingFlow: View {
                     case .joined(let created): JoinedStep(created: created)
                     case .scan: ScanStep(path: $path)
                     case .inviteName(let inv): InviteNameStep(invite: inv, path: $path)
-                    case .nearby: NearbyStep()
+                    case .nearby(let mine): NearbyStep(mine: mine)
                     }
                 }
                 .navigationBarBackButtonHidden(step.isJoined)
@@ -105,15 +105,23 @@ struct Lead: View {
 
 struct WelcomeStep: View {
     @Binding var path: [OnboardingFlow.Step]
+    /// After this iPhone was removed from its group: the same start screen, with a short note.
+    var removedNotice = false
     @Environment(AppModel.self) private var model
     @State private var appeared = false
 
     var body: some View {
         StepPage {
+            if removedNotice {
+                NoteBanner(icon: "person.crop.circle.badge.xmark",
+                           text: Text("This iPhone was removed from its group. Favorites saved here stay on this iPhone."), tint: LP.tang)
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("onboarding.removedNotice")
+            }
             LogoMark(size: 64)
                 .opacity(appeared ? 1 : 0)
                 .offset(y: appeared ? 0 : 8)
-                .padding(.top, 30)
+                .padding(.top, removedNotice ? 4 : 30)
             Headline(text: "Your favorites on your Mac and iPhone")
             Lead(text: "Save the text, photos and files you reuse. They sync over your own Wi-Fi. No account, no cloud.")
             VStack(alignment: .leading, spacing: 12) {
@@ -130,7 +138,10 @@ struct WelcomeStep: View {
             Button("Find my devices") { if model.requirePaid() { path.append(.localNetwork) } }
                 .buttonStyle(BigButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("onboarding.findMac")
-            Button("Invite someone nearby") { if model.requirePaid() { path.append(.nearby) } }
+            Button { if model.requirePaid() { path.append(.nearby(mine: true)) } } label: { Label("Add my device", systemImage: "iphone.and.arrow.forward") }
+                .buttonStyle(BigButtonStyle(kind: .ghost))
+                .accessibilityIdentifier("onboarding.addMine")
+            Button { if model.requirePaid() { path.append(.nearby(mine: false)) } } label: { Label("Invite to shared group", systemImage: "person.badge.plus") }
                 .buttonStyle(BigButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("onboarding.nearby")
             Button("This is my first device") { path.append(.create) }
@@ -153,36 +164,16 @@ struct WelcomeStep: View {
     }
 }
 
-struct RemovedStep: View {
-    @Binding var path: [OnboardingFlow.Step]
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        StepPage {
-            LogoMark(size: 64).saturation(0.2).padding(.top, 30)
-            Headline(text: "This iPhone was removed")
-            Lead(text: "Your other devices stopped syncing with it. Favorites already saved here stay on this phone.")
-            NoteBanner(icon: "qrcode", text: Text("To join again, show a code on one of your devices (Devices › Add my device) and scan it here, or accept an invitation from a device nearby."), tint: LP.primary)
-        } actions: {
-            Button { if model.requirePaid() { path.append(.scan) } } label: { Label("Scan a code", systemImage: "qrcode.viewfinder") }
-                .buttonStyle(BigButtonStyle())
-                .accessibilityIdentifier("removed.scan")
-            Button("Find my devices") { if model.requirePaid() { path.append(.localNetwork) } }
-                .buttonStyle(BigButtonStyle(kind: .ghost))
-                .accessibilityIdentifier("removed.find")
-            Button("Keep using offline") { model.onboarding = nil }
-                .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
-        }
-    }
-}
-
 /// Invite a device on this Wi-Fi without making a group first: one is made when it accepts.
 struct NearbyStep: View {
+    /// "Add my device" (else "Invite to shared group").
+    var mine = false
     var body: some View {
         StepPage {
-            Headline(text: "Invite someone nearby")
-            Lead(text: "Open FaveShare on their iPhone or Mac, on the same Wi-Fi. Tap Invite, check that both screens show the same number, and they tap Accept.")
-            NearbySection(showsHeader: false)
+            Headline(text: mine ? "Add my device" : "Invite to shared group")
+            Lead(text: mine ? "Open FaveShare on your other iPhone or Mac, on the same Wi-Fi. Tap Add, check that both screens show the same number, and tap Accept there. Everything syncs, including Only me."
+                            : "Open FaveShare on their iPhone or Mac, on the same Wi-Fi. Tap Invite, check that both screens show the same number, and they tap Accept.")
+            NearbySection(mine: mine, showsHeader: false)
             TrustFootnote().padding(.top, 6)
         } actions: {
             EmptyView()

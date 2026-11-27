@@ -505,8 +505,12 @@ public struct IncomingInvite: Identifiable, Hashable, Sendable {
     public var people: [String]
     /// Must match the number on the inviting device.
     public var number: Int
-    public init(id: UInt64, fromName: String, fromKind: DeviceKind, personName: String?, people: [String], number: Int) {
+    /// "Add my device": accepting makes this another of the inviter's own devices (all favorites
+    /// shared both ways, Only me included); else a new person in the shared group.
+    public var mine: Bool
+    public init(id: UInt64, fromName: String, fromKind: DeviceKind, personName: String?, people: [String], number: Int, mine: Bool = false) {
         self.id = id; self.fromName = fromName; self.fromKind = fromKind; self.personName = personName; self.people = people; self.number = number
+        self.mine = mine
     }
     public var numberText: String { String(format: "%02d", number) }
 }

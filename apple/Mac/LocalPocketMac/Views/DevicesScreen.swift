@@ -19,9 +19,13 @@ struct DevicesScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     banners
-                    if dev.group.removedFromGroup && !dev.startingNewGroup {
-                        RemovedCard()
-                    } else if !dev.group.hasGroup || dev.startingNewGroup {
+                    if !dev.group.hasGroup || dev.group.removedFromGroup || dev.startingNewGroup {
+                        // After a removal: the same start as a new Mac, with a short note.
+                        if dev.group.removedFromGroup && !dev.startingNewGroup {
+                            NoteBanner(symbol: "person.crop.circle.badge.xmark", tint: LP.tang,
+                                       text: Text("**This Mac was removed from its group.** Favorites saved here stay on this Mac."))
+                        }
+                        NearbyCard(intro: true, mine: true)
                         NearbyCard(intro: true)
                         CreateGroupCard()
                         JoinGroupCard()
@@ -31,10 +35,11 @@ struct DevicesScreen: View {
                         DeviceSectionHeader(symbol: "person.crop.circle.fill", tint: LP.primary, title: "My devices",
                                             subtitle: "Yours. They get all your favorites, including Only me.")
                         ForEach(people.first(where: \.isMe)?.devices ?? []) { m in MemberCard(member: m) }
+                        NearbyCard(intro: false, mine: true)
                         DeviceSectionHeader(symbol: "person.2.fill", tint: LP.mint, title: "Team",
                                             subtitle: "Other people. They see only Team collections, never your Only me favorites.")
                         if others.isEmpty {
-                            Text("No one else yet. Invite someone nearby below.")
+                            Text("No one else yet. Invite someone below under Invite to shared group.")
                                 .font(.system(size: 13)).foregroundStyle(LP.muted)
                                 .padding(.horizontal, 4)
                         }
@@ -588,22 +593,6 @@ struct JoinGroupCard: View {
             }
             busy = false
             if error == nil { password = ""; code = "" }
-        }
-    }
-}
-
-private struct RemovedCard: View {
-    @Environment(AppEnvironment.self) private var env
-
-    var body: some View {
-        Card(padding: 16) {
-            HStack(spacing: 10) {
-                Image(systemName: "person.crop.circle.badge.xmark").font(.system(size: 26)).foregroundStyle(LP.tang)
-                Text("This Mac was removed").font(LP.display(17, .semibold))
-            }
-            Text("Another device stopped syncing with this Mac. Favorites already saved here stay on this Mac.")
-                .font(.system(size: 13)).foregroundStyle(LP.muted)
-            Button("Start a new group") { env.devices.startingNewGroup = true }.buttonStyle(.primaryPill)
         }
     }
 }
