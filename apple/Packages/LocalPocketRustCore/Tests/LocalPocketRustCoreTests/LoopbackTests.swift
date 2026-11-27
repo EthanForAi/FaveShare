@@ -93,7 +93,7 @@ final class LoopbackTests: RustCoreTestCase {
         }
         let ga = try await a.groupState(), gb = try await b.groupState()
         XCTAssertTrue(ga.hasGroup && gb.hasGroup)
-        XCTAssertTrue(ga.autoPassword && gb.autoPassword)
+        XCTAssertTrue(ga.inShared && gb.inShared, "1.1: the invite made a shared group")
         XCTAssertTrue(gb.isTeam, "B is a new person")
         XCTAssertEqual(gb.myPersonName, "Anna")
         XCTAssertEqual(Set(gb.members.map(\.name)), ["Wen's Mac", "Anna's iPhone"])

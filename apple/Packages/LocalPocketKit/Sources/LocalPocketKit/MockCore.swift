@@ -441,8 +441,8 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
                                       status: CoreText.member(online ? .upToDate : .waitingForNetwork, online: online), favoriteCount: nil,
                                       statusCode: online ? .upToDate : .waitingForNetwork))
         }
-        return GroupState(hasGroup: hasGroup && !removed, members: members, passwordChangeRecommended: pwNudge, removedFromGroup: removed,
-                          myPersonName: personName)
+        return GroupState(hasGroup: (hasGroup && !removed) || demoShared, members: members, passwordChangeRecommended: pwNudge, removedFromGroup: removed,
+                          myPersonName: personName, isTeam: demoShared, inShared: demoShared)
     }
 
     public func createGroup(password: String, personName: String?) async throws {
@@ -461,6 +461,15 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
 
     public func leaveGroup() async throws {
         hasGroup = false
+        demoShared = false
+        emit(.membersChanged)
+    }
+
+    /// Demo: in a shared group (other people).
+    public var demoShared = false
+
+    public func leaveSharedGroup() async throws {
+        demoShared = false
         emit(.membersChanged)
     }
 
@@ -594,6 +603,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             guard let self else { return }
             if outcome == .joined {
                 self.hasGroup = true
+                if !mine { self.demoShared = true }
                 self.lock.withLock { self.demoNearby.removeAll { $0.id == nearbyId } }
                 self.emit(.membersChanged)
                 self.emit(.nearbyChanged)
@@ -619,6 +629,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         try await Task.sleep(for: .milliseconds(500))
         hasGroup = true
         removed = false
+        if !demoIncomingWasMine { demoShared = true }
         if let name, !name.isEmpty, demoIncomingWasMine == false { personName = name }
         emit(.membersChanged)
         emit(.syncStatusChanged)

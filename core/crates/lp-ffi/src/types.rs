@@ -832,7 +832,10 @@ impl From<node::MemberInfo> for FfiMember {
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct FfiGroupState {
+    /// Linked to other devices of mine, or in a shared group.
     pub in_group: bool,
+    /// In a shared group (other people; Team collections). My devices stay linked either way.
+    pub in_shared: bool,
     /// Another member removed this device; sync stopped, data kept.
     pub removed: bool,
     pub this_device_id: String,
@@ -861,6 +864,7 @@ impl From<node::GroupState> for FfiGroupState {
     fn from(g: node::GroupState) -> Self {
         FfiGroupState {
             in_group: g.in_group,
+            in_shared: g.in_shared,
             removed: g.removed,
             this_device_id: g.this_device.to_hex(),
             this_name: g.this_name,

@@ -263,7 +263,7 @@ enum Map {
     }
 
     static func peer(_ p: PeerEndpoint) -> FfiPeer {
-        FfiPeer(host: p.host, port: p.port, shortCode: p.shortCode, groupTag: p.groupTag, instanceName: p.instanceName,
+        FfiPeer(host: p.host, port: p.port, shortCode: p.shortCode, groupTag: p.groupTag, sharedTag: p.sharedTag, instanceName: p.instanceName,
                 kind: p.kind.rawValue, model: p.name, invites: p.acceptsInvites)
     }
 

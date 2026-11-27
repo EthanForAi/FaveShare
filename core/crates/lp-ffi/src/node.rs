@@ -747,6 +747,16 @@ impl LocalPocketNode {
             .await
     }
 
+    /// Leaves the shared group with all of my devices (any of them can); they stay linked as
+    /// My devices and keep syncing everything with each other.
+    pub async fn leave_shared(&self) -> Result<(), FfiError> {
+        self.check_open()?;
+        let node = self.node.clone();
+        self.rt
+            .run(async move { Ok(node.leave_shared().await?) })
+            .await
+    }
+
     /// Removes every device of a teammate (`person_id` from a member). Returns how many.
     pub async fn remove_person(&self, person_id: String) -> Result<u32, FfiError> {
         self.blocking(move |n| Ok(n.remove_person(&did(&person_id)?)? as u32))

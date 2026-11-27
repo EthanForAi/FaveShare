@@ -89,3 +89,20 @@ app build / screenshots, `device` = on the owner's Mac and iPhones). **Result** 
 | DEV-03 | Decline | Inviter shows "said no"; nothing changes | device |
 | DEV-04 | Leave on the iPhone | It leaves; the others see it leave; it can be invited again | device |
 | DEV-05 | My devices still pair with "Add my device" (QR) | Unchanged | device |
+
+## E. My devices and Shared group as two memberships (1.1, `docs/design-shared-groups.md`)
+
+| ID | Case | Expected result | Level | Test |
+|---|---|---|---|---|
+| SG-01 | A and B are My devices; A invites C | B joins the shared group by itself; C's Team favorites reach B; Only me never reaches C | node | `shared_groups::my_other_device_joins_with_me` |
+| SG-02 | C invites A (A linked with B) | A and B both join C's group and stay linked | node | `shared_groups::whole_person_joins_even_a_device_that_was_offline`, `invites::accepting_moves_my_whole_person_to_the_new_group` |
+| SG-03 | B is offline when A accepts | B joins as soon as it syncs with A again | node | same |
+| SG-04 | B leaves the shared group | A leaves too; A and B stay linked and keep syncing; C sees both go | node | `shared_groups::leaving_takes_all_my_devices_and_keeps_them_linked` |
+| SG-05 | A unlinks B | B leaves My devices and the shared group; A stays in it | node | `shared_groups::unlinking_a_device_takes_it_out_of_the_shared_group` |
+| SG-06 | Transitive linking; device linked later | A-B, then B adds D: D is the same person and joins the shared group by itself | node | `shared_groups::devices_linked_later_are_the_same_person_and_join_too` |
+| SG-07 | Equal devices | B (not the device that joined) can invite someone | node | `shared_groups::any_of_my_devices_can_invite` |
+| SG-08 | Teammate removes my person | All my devices leave the shared group; My devices stay linked | node | `leaving::remove_person_removes_all_their_devices` |
+| SG-09 | A device in the shared group claims my person but is not in My devices | Not treated as mine (never gets Only me) | crypto | `people_both_view::shared_group_cannot_make_a_device_mine` |
+| SG-10 | Person rules in a shared group | Founder names its person; a new person joins with its own id; nobody joins another existing person | crypto | `shared_groups::people_in_a_shared_group` |
+| SG-11 | Old paths ("Invite family" code, group password as a new person) | The joiner goes into the shared group (made on demand), never into My devices | node | `e2e::team_members_see_shared_collections_only`, `clipboard`, `leaving` |
+| SG-12 | Apps | "Shared group" section; "Leave shared group" with confirmation; translations in 20 languages | app | builds, unit and UI tests |

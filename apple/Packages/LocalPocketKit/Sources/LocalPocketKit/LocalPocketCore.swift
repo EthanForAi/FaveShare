@@ -138,6 +138,8 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     /// Accept (leave the current group, join the inviter's as a new person named `name`) or
     /// decline. Throws `.notFound` if it was withdrawn or timed out.
     func answerInvite(id: UInt64, accept: Bool, name: String?) async throws
+    /// Leave the shared group with all of my devices; they stay linked (My devices).
+    func leaveSharedGroup() async throws
 }
 
 public extension LocalPocketCore {
@@ -147,6 +149,7 @@ public extension LocalPocketCore {
     func cancelInvite(id: UInt64) async {}
     func pendingInvite() async -> IncomingInvite? { nil }
     func answerInvite(id: UInt64, accept: Bool, name: String?) async throws { throw CoreError.notFound }
+    func leaveSharedGroup() async throws {}
 
     func createGroup(password: String) async throws {
         try await createGroup(password: password, personName: nil)

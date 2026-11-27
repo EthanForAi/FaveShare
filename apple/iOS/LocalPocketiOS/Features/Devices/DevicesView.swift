@@ -17,6 +17,7 @@ struct DevicesView: View {
     @State private var removingPerson: PersonGroup?
     @State private var leaving = false
     @State private var showAddMine = false
+    @State private var leavingShared = false
 
     var body: some View {
         NavigationStack {
@@ -55,7 +56,7 @@ struct DevicesView: View {
                         Button { if model.requirePaid() { showAddMine = true } } label: { Label("Add my device", systemImage: "iphone.and.arrow.forward") }
                             .buttonStyle(PillButtonStyle())
                             .accessibilityIdentifier("devices.addMine")
-                        sectionHeader("person.2.fill", tint: LP.mint, "Team",
+                        sectionHeader("person.2.fill", tint: LP.mint, "Shared group",
                                       "Other people. They see only Team collections, never your Only me favorites.")
                         if others.isEmpty {
                             Text("No one else yet. Invite someone below under Invite to shared group.")
@@ -64,6 +65,13 @@ struct DevicesView: View {
                         ForEach(others) { person in
                             personHeader(person)
                             ForEach(person.devices) { m in memberCard(m, shared: true) }
+                        }
+                        if g.inShared {
+                            Button(role: .destructive) { leavingShared = true } label: {
+                                Label("Leave shared group", systemImage: "rectangle.portrait.and.arrow.right")
+                            }
+                            .buttonStyle(PillButtonStyle())
+                            .accessibilityIdentifier("devices.leaveShared")
                         }
                     }
                     if model.subscription.allowsPaidFeatures {
@@ -152,6 +160,19 @@ struct DevicesView: View {
                 }
             } message: { _ in
                 Text("All of their devices stop syncing with the group. What they already have stays on their devices. Change the group password next so they cannot rejoin with it.")
+            }
+            .confirmationDialog(Text("Leave the shared group?"), isPresented: $leavingShared, titleVisibility: .visible) {
+                Button("Leave shared group", role: .destructive) {
+                    Task {
+                        do {
+                            try await model.core.leaveSharedGroup()
+                            await model.reloadGroup()
+                            model.show(String(localized: "You left the shared group. Your devices are still linked."), icon: "rectangle.portrait.and.arrow.right")
+                        } catch { model.showError(error) }
+                    }
+                }
+            } message: {
+                Text("All your devices leave together and stay linked to each other. The others keep what they already have.")
             }
             .confirmationDialog(Text("Stop syncing this iPhone?"), isPresented: $leaving, titleVisibility: .visible) {
                 Button("Stop syncing", role: .destructive) {

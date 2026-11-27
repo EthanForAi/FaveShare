@@ -318,7 +318,8 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         }
         return GroupState(hasGroup: g.inGroup && !g.removed, members: members,
                           passwordChangeRecommended: g.passwordChangeRecommended, removedFromGroup: g.removed, shortCode: g.shortCode,
-                          myPersonId: g.myPersonId, myPersonName: g.myPersonName, isTeam: g.isTeam, autoPassword: g.autoPassword)
+                          myPersonId: g.myPersonId, myPersonName: g.myPersonName, isTeam: g.isTeam, autoPassword: g.autoPassword,
+                          inShared: g.inShared)
     }
 
     public func createGroup(password: String, personName: String?) async throws {
@@ -380,6 +381,11 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
             }
         }
         if accept { emit(.membersChanged, .syncStatusChanged, .libraryChanged, .nearbyChanged) }
+    }
+
+    public func leaveSharedGroup() async throws {
+        try await ffi { try await node.leaveShared() }
+        emit(.membersChanged, .syncStatusChanged, .nearbyChanged)
     }
 
     public func newInvite(myDevice: Bool) async throws -> Invite {

@@ -29,7 +29,7 @@ struct DevicesScreen: View {
                                             subtitle: "Yours. They get all your favorites, including Only me.")
                         ForEach(people.first(where: \.isMe)?.devices ?? []) { m in MemberCard(member: m) }
                         NearbyCard(intro: false, mine: true)
-                        DeviceSectionHeader(symbol: "person.2.fill", tint: LP.mint, title: "Team",
+                        DeviceSectionHeader(symbol: "person.2.fill", tint: LP.mint, title: "Shared group",
                                             subtitle: "Other people. They see only Team collections, never your Only me favorites.")
                         if others.isEmpty {
                             Text("No one else yet. Invite someone below under Invite to shared group.")
@@ -40,6 +40,7 @@ struct DevicesScreen: View {
                             PersonHeader(person: person)
                             ForEach(person.devices) { m in MemberCard(member: m, shared: true) }
                         }
+                        if dev.group.inShared { LeaveSharedRow() }
                         NearbyCard(intro: false)
                         YourNameCard()
                         if !dev.group.autoPassword { PasswordCard() }
@@ -744,5 +745,33 @@ struct ChangePasswordSheet: View {
     private func save() {
         let pw = password
         Task { error = await env.devices.changePassword(pw) }
+    }
+}
+
+/// Leave the shared group with all of my devices (they stay linked).
+private struct LeaveSharedRow: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var confirm = false
+
+    var body: some View {
+        HStack {
+            Spacer()
+            Button("Leave shared group…", role: .destructive) { confirm = true }
+                .buttonStyle(.ghostPill)
+                .accessibilityIdentifier("devices.leaveShared")
+        }
+        .confirmationDialog(Text("Leave the shared group?"), isPresented: $confirm, titleVisibility: .visible) {
+            Button("Leave shared group", role: .destructive) {
+                Task {
+                    do {
+                        try await env.core.leaveSharedGroup()
+                        await env.devices.refresh()
+                        env.toasts.show(String(localized: "You left the shared group. Your devices are still linked."))
+                    } catch { env.toasts.show(error: error) }
+                }
+            }
+        } message: {
+            Text("All your devices leave together and stay linked to each other. The others keep what they already have.")
+        }
     }
 }

@@ -399,11 +399,15 @@ public struct GroupState: Hashable, Sendable {
     /// Made by a nearby invite: the password is random and nobody needs it (nothing to show or
     /// change); it changes by itself after someone leaves or is removed.
     public var autoPassword: Bool
+    /// In a shared group (other people, Team collections). My devices stay linked either way.
+    public var inShared: Bool
     public init(hasGroup: Bool, members: [DeviceInfo], passwordChangeRecommended: Bool, removedFromGroup: Bool, shortCode: String? = nil,
-                myPersonId: String? = nil, myPersonName: String? = nil, isTeam: Bool = false, autoPassword: Bool = false) {
+                myPersonId: String? = nil, myPersonName: String? = nil, isTeam: Bool = false, autoPassword: Bool = false,
+                inShared: Bool = false) {
         self.hasGroup = hasGroup; self.members = members
         self.passwordChangeRecommended = passwordChangeRecommended; self.removedFromGroup = removedFromGroup; self.shortCode = shortCode
         self.myPersonId = myPersonId; self.myPersonName = myPersonName; self.isTeam = isTeam; self.autoPassword = autoPassword
+        self.inShared = inShared
     }
 
     /// Members grouped by person, this person first (teams). Devices without a person id form
@@ -459,12 +463,14 @@ public struct PeerEndpoint: Identifiable, Hashable, Sendable {
     public var groupTag: String?
     /// Bonjour service instance name, if found by browsing.
     public var instanceName: String?
+    /// Rotating shared-group tag (TXT `s`), if the device is in a shared group.
+    public var sharedTag: String?
     /// TXT `i=1`: this device accepts nearby invites (FaveShare 1.1 and later).
     public var acceptsInvites: Bool
     public init(host: String, port: UInt16, name: String, kind: DeviceKind, shortCode: String?, groupTag: String?, instanceName: String? = nil,
-                acceptsInvites: Bool = false) {
+                acceptsInvites: Bool = false, sharedTag: String? = nil) {
         self.host = host; self.port = port; self.name = name; self.kind = kind; self.shortCode = shortCode; self.groupTag = groupTag
-        self.instanceName = instanceName; self.acceptsInvites = acceptsInvites
+        self.instanceName = instanceName; self.acceptsInvites = acceptsInvites; self.sharedTag = sharedTag
     }
 }
 
