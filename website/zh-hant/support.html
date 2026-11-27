@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>支援與常見問題 — FaveShare</title>
-<meta name="description" content="關於 FaveShare 的解答：入門、加入裝置和邀請家人、歷史記錄與剪貼簿、收藏、同步、iPhone App、價格、隱私，以及裝置互相找不到時的排查方法。">
+<meta name="description" content="關於 FaveShare 的解答：入門、加入裝置和邀請家人、歷史記錄與剪貼簿、收藏、從備忘錄和提醒事項匯入、同步、iPhone App、價格、隱私，以及裝置互相找不到時的排查方法。">
 <meta property="og:title" content="支援與常見問題 — FaveShare">
-<meta property="og:description" content="Mac 與 iPhone 版 FaveShare 的入門、加入裝置、剪貼簿、價格、同步與故障排查。">
+<meta property="og:description" content="Mac 與 iPhone 版 FaveShare 的入門、加入裝置和家人、剪貼簿、匯入、價格、同步與故障排查。">
 <meta property="og:image" content="../assets/img/app-icon.png">
 <meta name="theme-color" content="#5B43E8">
 <link rel="icon" type="image/png" href="../assets/img/favicon.png">
@@ -74,7 +74,7 @@
     <label class="search-box sp-top" for="faq-search">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <span class="visually-hidden">搜尋常見問題</span>
-      <input id="faq-search" type="search" placeholder="搜尋，例如「Wi-Fi」「程式碼」「價格」" autocomplete="off">
+      <input id="faq-search" type="search" placeholder="搜尋，例如「Wi-Fi」「邀請」「備忘錄」" autocomplete="off">
     </label>
   </div>
 </section>
@@ -86,7 +86,9 @@
       <a href="#start"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg>入門</a>
       <a href="#history"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>歷史記錄與剪貼簿</a>
       <a href="#favorites"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>收藏</a>
+      <a href="#import"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>匯入</a>
       <a href="#sync"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg>同步與裝置</a>
+      <a href="#family"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg>家人</a>
       <a href="#iphone"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>iPhone</a>
       <a href="#pricing"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>價格</a>
       <a href="#privacy"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>隱私</a>
@@ -114,30 +116,44 @@
         <details id="account">
           <summary>需要註冊帳號嗎？</summary>
           <div class="ans">
-            <p>不需要。沒有註冊，也沒有 FaveShare 伺服器。你的裝置組成一個私人的<b>同步群組</b>，每加入一台裝置，只要輸入已有裝置上顯示的一次性程式碼。訂閱和其他 App Store 購買一樣，透過你的 Apple 帳戶進行。</p>
+            <p>不需要。沒有註冊，也沒有 FaveShare 伺服器。你的裝置直接互相關聯：在同一個 Wi-Fi 下，一台裝置邀請另一台，你輕點<b>接受</b>就行，不用密碼。訂閱和其他 App Store 購買一樣，透過你的 Apple 帳戶進行。</p>
           </div>
         </details>
         <details id="first-group">
           <summary>怎樣在 Mac 和 iPhone 之間設定同步？</summary>
           <div class="ans">
             <ol>
-              <li>在 Mac 上打開<b>裝置</b>，選擇<b>建立你的同步群組</b>。</li>
-              <li>還是在 Mac 上，打開<b>裝置 › 加入裝置 › 加入我的裝置</b>。它會顯示一個 8 位程式碼和一個QR 碼。</li>
-              <li>在 iPhone 上打開 FaveShare，點<b>尋找我的裝置</b>。掃描QR 碼，或選中你的 Mac 後輸入程式碼。如果詢問，選<b>我的另一台裝置</b>。看到<b>已加入</b>後，你的收藏就開始同步了。</li>
+              <li>在 Mac 和 iPhone 上都打開 FaveShare，連接同一個 Wi-Fi。</li>
+              <li>在 Mac 上選擇<b>這是我的第一台裝置</b>。</li>
+              <li>在 Mac 上打開<b>裝置</b>，在<b>在附近</b>下點按你的 iPhone 旁邊的<b>加入</b>。</li>
+              <li>在 iPhone 上確認兩個螢幕顯示同一個數字，然後輕點<b>接受</b>。你的收藏就開始同步了。</li>
             </ol>
-            <p>要加入更多裝置，每台都照做一遍即可，在組里任意一台已有裝置上顯示程式碼都行。</p>
+            <p>更多裝置也照這樣加入，在你已經在用的任意一台裝置上操作都行。iPhone 沒有出現在「在附近」裡？<a href="#add-device">改用代碼</a>。</p>
+          </div>
+        </details>
+        <details id="start-screen">
+          <summary>開始頁面上的幾個選項是什麼意思？</summary>
+          <div class="ans">
+            <p>裝置還沒有和任何裝置關聯時，FaveShare 會提供這些選項：</p>
+            <ul>
+              <li><b>這是我的第一台裝置</b>——從這裡開始，之後再從這台裝置加入你的其他裝置。</li>
+              <li><b>加入我的裝置</b>——把這台裝置和你附近的另一台裝置關聯起來。全部內容都會同步，包括「僅自己」。</li>
+              <li><b>邀請加入共享群組</b>——邀請附近的家人。TA 只會看到團隊收藏夾。</li>
+              <li><b>輸入代碼</b>（Mac）或<b>掃描代碼</b>（iPhone）——用另一台裝置上的一次性代碼加入。</li>
+            </ul>
           </div>
         </details>
         <details id="languages">
           <summary>FaveShare 支援哪些語言？</summary>
           <div class="ans">
-            <p>英文、簡體中文和繁體中文。FaveShare 預設跟隨系統語言，你也可以在設定里自行選擇。搜尋同時支援英文和中文內容。</p>
+            <p>App 支援 21 種語言：English、簡體中文、繁體中文、日本語、한국어、Deutsch、Español、Français、Italiano、Nederlands、Polski、Português (Brasil)、Русский、Українська、Türkçe、العربية、हिन्दी、Bahasa Indonesia、Bahasa Melayu、ไทย 和 Tiếng Việt。</p>
+            <p>FaveShare 跟隨裝置的語言。要更改，打開<b>設定 › 語言</b>。本網站提供英文、簡體中文和繁體中文。</p>
           </div>
         </details>
         <details id="which-build">
           <summary>Mac 版從哪裡下載？</summary>
           <div class="ans">
-            <p>從 Mac App Store 下載。這是唯一的 Mac 版本，執行在 Apple 的 App 沙盒里。所以在「訪達」中複製的檔案，歷史記錄里只顯示檔案名：把檔案拖到視窗上，或使用<b>加入檔案</b>，即可完整儲存。其他功能都照常使用。<a href="download.html#which-mac">瞭解 Mac 版</a>。</p>
+            <p>有兩種方式。在<a href="download.html">下載頁面</a>免費下載：無需訂閱，在「訪達」中複製的檔案會完整儲存在歷史記錄裡。或者從 Mac App Store 獲取（即將推出）：它使用訂閱，執行在 Apple 的 App 沙盒裡，所以在「訪達」中複製的檔案在歷史記錄裡只顯示檔案名；把檔案拖到視窗上，或使用<b>加入檔案</b>，即可完整儲存。<a href="download.html#which-mac">比較兩個 Mac 版本</a>。</p>
           </div>
         </details>
       </div>
@@ -147,23 +163,23 @@
         <details id="clipboard-sync">
           <summary>能在 Mac 上複製、在 iPhone 上貼上嗎？</summary>
           <div class="ans">
-            <p>可以，在你自己的裝置之間。這個功能預設開啓，開關在設定里的<b>剪貼簿 › 與我的裝置共享</b>。之後你在一台裝置上複製的文字，會出現在其他裝置的歷史記錄里，隨時可以貼上。</p>
-            <p>複製的圖片和檔案會顯示名稱、大小和一張小預覽。只有你點開時才會下載，下載的副本會在 30 分鐘後從那台裝置上刪除（可以在設定里修改）。原檔案始終不會被改動。</p>
-            <p>在 iPhone 上，FaveShare 會在你打開 App 時讀取一次最近複製的內容，iPhone 可能會詢問是否允許貼上。歷史記錄里的<b>貼上</b>按鈕不會彈出詢問。</p>
-            <p>剪貼簿內容只發往你自己的裝置，絕不會發給家人或團隊成員，並且經過加密、透過你的 Wi-Fi 直接傳輸。</p>
+            <p>可以，在你自己的裝置之間。這個功能預設開啓，開關在設定裡的<b>剪貼簿 › 與我的裝置共享</b>。之後你在一台裝置上複製的文字，會出現在其他裝置的歷史記錄裡，隨時可以貼上。</p>
+            <p>複製的圖片和檔案會顯示名稱、大小和一張小預覽。只有你點開時才會下載，下載的副本會在 30 分鐘後從那台裝置上刪除（可以在設定裡修改）。原檔案始終不會被改動。</p>
+            <p>在 iPhone 上，FaveShare 會在你打開 App 時讀取一次最近複製的內容，iPhone 可能會詢問是否允許貼上。歷史記錄裡的<b>貼上</b>按鈕不會彈出詢問。</p>
+            <p>剪貼簿內容只發往你自己的裝置，絕不會發給共享群組裡的人，並且經過加密、透過你的 Wi-Fi 直接傳輸。</p>
           </div>
         </details>
         <details id="history-sync">
           <summary>歷史記錄會同步到我的其他裝置嗎？</summary>
           <div class="ans">
-            <p>每台裝置都有自己的歷史記錄。打開<b>與我的裝置共享</b>後，你複製的內容也會出現在你其他裝置的歷史記錄里——但絕不會出現在家人的裝置上。點了星標或儲存為收藏的內容，會和你的其他收藏一樣同步。<a href="#clipboard-sync">剪貼簿共享怎麼用</a>。</p>
+            <p>每台裝置都有自己的歷史記錄。打開<b>與我的裝置共享</b>後，你複製的內容也會出現在你其他裝置的歷史記錄裡——但絕不會出現在家人的裝置上。點了星標或儲存為收藏的內容，會和你的其他收藏一樣同步。<a href="#clipboard-sync">剪貼簿共享怎麼用</a>。</p>
           </div>
         </details>
         <details id="history-files">
           <summary>複製一個大影片會佔滿磁碟嗎？</summary>
           <div class="ans">
             <p>不會。複製檔案時，歷史記錄只儲存對它的引用（檔案名、類型和大小），而不是一份副本。一個 500 MB 的影片不會額外佔用空間。如果你給它點了星標，FaveShare 會把完整副本儲存為收藏，即使你刪除了原檔案，它也還在。</p>
-            <p>沒有自己檔案的圖片——比如截圖，或在聊天 App 里複製的圖片——會放在一個小的臨時快取里（最多 500 MB，保留 7 天），方便你查看和點星標。</p>
+            <p>沒有自己檔案的圖片——比如截圖，或在聊天 App 裡複製的圖片——會放在一個小的臨時快取裡（最多 500 MB，保留 7 天），方便你查看和點星標。</p>
           </div>
         </details>
         <details id="history-permission">
@@ -175,19 +191,19 @@
         <details id="history-passwords">
           <summary>歷史記錄會記下密碼嗎？</summary>
           <div class="ans">
-            <p>FaveShare 會跳過密碼管理器和其他 App 標記為隱藏或臨時的內容，你也可以在設定里排除整個 App。任何檢測都不可能萬無一失，所以你還可以隨時暫停歷史記錄，或刪掉某一條。</p>
+            <p>FaveShare 會跳過密碼管理器和其他 App 標記為隱藏或臨時的內容，你也可以在設定裡排除整個 App。任何檢測都不可能萬無一失，所以你還可以隨時暫停歷史記錄，或刪掉某一條。</p>
           </div>
         </details>
         <details id="history-retention">
           <summary>歷史記錄會保留多久？</summary>
           <div class="ans">
-            <p>預設保留 30 天或 10,000 條，以先到者為準——兩者都可以在設定里修改。置頂的歷史記錄會一直保留，直到你取消置頂。清空歷史記錄絕不會影響你的收藏。</p>
+            <p>預設保留 30 天或 10,000 條，以先到者為準——兩者都可以在設定裡修改。置頂的歷史記錄會一直保留，直到你取消置頂。清空歷史記錄絕不會影響你的收藏。</p>
           </div>
         </details>
         <details id="missing-original">
           <summary>某條歷史記錄顯示原檔案已丟失。</summary>
           <div class="ans">
-            <p>你複製之後，這個檔案被移動、改名或刪除了，所以歷史記錄里的引用已經找不到它。FaveShare 絕不會因此生成一條空的收藏。如果你還有這個檔案，把它拖到 FaveShare 上即可儲存。</p>
+            <p>你複製之後，這個檔案被移動、改名或刪除了，所以歷史記錄裡的引用已經找不到它。FaveShare 絕不會因此生成一條空的收藏。如果你還有這個檔案，把它拖到 FaveShare 上即可儲存。</p>
           </div>
         </details>
       </div>
@@ -198,8 +214,8 @@
           <summary>怎樣把內容儲存為收藏？</summary>
           <div class="ans">
             <ul>
-              <li><b>Mac：</b>在歷史記錄里點星標、把檔案拖到視窗上、使用<b>加入檔案</b>或<b>新增</b>，或者按 <kbd>⇧⌘S</kbd> 儲存當前剪貼簿內容。</li>
-              <li><b>iPhone：</b>點黃色的 <b>+</b> 貼上內容、選取照片或檔案、寫一條備忘或連結——也可以在任何 App 的分享選單里選擇 FaveShare。</li>
+              <li><b>Mac：</b>在歷史記錄裡點星標、把檔案拖到視窗上、使用<b>加入檔案</b>或<b>新增</b>，或者按 <kbd>⇧⌘S</kbd> 儲存當前剪貼簿內容。</li>
+              <li><b>iPhone：</b>點黃色的 <b>+</b> 貼上內容、選取照片或檔案、寫一條備忘或連結——也可以在任何 App 的分享選單裡選擇 FaveShare。</li>
             </ul>
           </div>
         </details>
@@ -235,6 +251,42 @@
         </details>
       </div>
 
+      <div class="faq-group" id="import">
+        <h3><span class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></span>匯入</h3>
+        <details id="import-notes">
+          <summary>能把備忘錄裡的內容搬進來嗎？</summary>
+          <div class="ans">
+            <p>可以，在 Mac 上。選擇<b>檔案 › 從備忘錄匯入…</b>，勾選你要的資料夾，每個資料夾都會顯示裡面有幾條備忘錄。「最近刪除」預設不勾選。</p>
+            <ul>
+              <li>每個備忘錄資料夾都會成為一個同名收藏夾，子資料夾也一樣嵌套。也可以全部放進「未分類」，或放進同一個收藏夾。</li>
+              <li>每條備忘錄會帶上標題和正文。只有一個連結的備忘錄會變成一條連結。正文裡的圖片，以及備忘錄能導出的附件，也會一起匯入。</li>
+              <li>備忘錄不肯交給其他 App 的照片、掃描件和繪圖，會留在備忘錄裡。上鎖的備忘錄會被跳過。</li>
+            </ul>
+            <p>用的是本網站提供的免費直接下載版？為 FaveShare 打開「完全磁碟訪問權限」後，還能匯入 PDF、照片和掃描件。這是可選的，FaveShare 只會在匯入時詢問。</p>
+            <p>隨時可以再匯入一次：只會加入新的備忘錄，更新改過的。你在 FaveShare 裡刪掉的收藏不會被找回來。你的備忘錄原封不動，仍留在備忘錄 App 裡。</p>
+            <p>第一次匯入時，macOS 會詢問是否允許 FaveShare 控制「備忘錄」。選擇允許，或之後在「系統設定 › 隱私與安全性 › 自動化」中打開。匯入的內容預設是僅自己。</p>
+          </div>
+        </details>
+        <details id="import-reminders">
+          <summary>能把提醒事項搬進來嗎？</summary>
+          <div class="ans">
+            <p>可以。在 iPhone 上輕點<b>加入 › 提醒事項</b>；在 Mac 上選擇<b>檔案 › 從提醒事項匯入…</b></p>
+            <ul>
+              <li>每個列表都會成為一個同名收藏夾。也可以全部放進「未分類」，或放進同一個收藏夾。</li>
+              <li>每個提醒事項會帶上標題、備注、連結和截止日期。已完成的提醒事項，只有你選擇時才會匯入。</li>
+            </ul>
+            <p>隨時可以再匯入一次：會加入新的提醒事項，更新改過的。你在 FaveShare 裡刪掉的收藏不會被找回來。你的提醒事項原封不動，仍留在提醒事項 App 裡。</p>
+            <p>iPhone 或 Mac 會請你允許 FaveShare 完全訪問提醒事項。FaveShare 只在你選擇匯入時才讀取它們。匯入的內容預設是僅自己。</p>
+          </div>
+        </details>
+        <details id="import-subscription">
+          <summary>匯入需要訂閱嗎？</summary>
+          <div class="ans">
+            <p>需要。和加入收藏一樣，匯入需要免費月或訂閱。<a href="#pricing">瞭解價格</a>。</p>
+          </div>
+        </details>
+      </div>
+
       <div class="faq-group" id="sync">
         <h3><span class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span>同步與裝置</h3>
         <details id="internet">
@@ -256,7 +308,7 @@
           </div>
         </details>
         <details id="first-merge">
-          <summary>兩台裝置上原來都有收藏，加入同步群組會覆蓋它們嗎？</summary>
+          <summary>兩台裝置上原來都有收藏，加入後會覆蓋它們嗎？</summary>
           <div class="ans">
             <p>不會。裝置加入時，兩邊的資料庫會合併，什麼都不會被覆蓋。如果 FaveShare 發現疑似重復的內容（同一個檔案，或標題和正文相同），會提示你自己決定——絕不會自動合併。</p>
           </div>
@@ -265,54 +317,105 @@
           <summary>怎樣再加入一台自己的裝置？</summary>
           <div class="ans">
             <ol>
-              <li>在組里已有的一台裝置上，打開<b>裝置 › 加入裝置 › 加入我的裝置</b>。它會顯示一個 8 位程式碼和一個QR 碼。</li>
-              <li>在連著同一個 Wi-Fi 的新裝置上，掃描QR 碼（iPhone 用相機掃），或選中那台裝置後輸入程式碼。</li>
-              <li>如果詢問，選<b>我的另一台裝置</b>。</li>
+              <li>在新裝置上打開 FaveShare，連接同一個 Wi-Fi。</li>
+              <li>在你已經在用的裝置上打開<b>裝置</b>，在<b>在附近</b>下輕點新裝置旁邊的<b>加入</b>。（也可以從新裝置開始：在開始頁面選擇<b>加入我的裝置</b>。）</li>
+              <li>在另一台裝置上確認兩個螢幕顯示同一個數字，然後輕點<b>接受</b>。</li>
             </ol>
-            <p>這台裝置會收到你的全部收藏，包括「僅自己」的。每個程式碼只能用一次，10 分鐘內有效；過期了就點<b>顯示新程式碼</b>。</p>
+            <p>這台裝置會收到全部內容，包括「僅自己」的收藏夾。不用密碼。</p>
+            <p><b>沒有出現在「在附近」裡？</b>在你已經在用的裝置上打開<b>裝置 › 加入裝置 › 加入我的裝置</b>，它會顯示一個 8 位代碼和一個QR 碼。在新裝置上掃描，或選擇<b>輸入代碼</b>。每個代碼只能用一次，10 分鐘內有效；過期了就點<b>顯示新代碼</b>。</p>
           </div>
         </details>
-        <details id="invite-family">
-          <summary>怎樣邀請家人？</summary>
+        <details id="my-devices">
+          <summary>哪些裝置算「我的裝置」？</summary>
           <div class="ans">
-            <ol>
-              <li>在你的一台裝置上，打開<b>裝置 › 加入裝置 › 邀請家人</b>。它會顯示一個程式碼和一個QR 碼。</li>
-              <li>在 TA 的 iPhone 上安裝 FaveShare，點<b>尋找我的裝置</b>，選擇<b>我是新加入的成員</b>。</li>
-              <li>掃描QR 碼，或輸入程式碼。</li>
-            </ol>
-            <p>TA 會作為新成員加入你的團隊，只能看到<b>團隊</b>收藏夾。你「僅自己」的收藏仍然只屬於你。</p>
+            <p>你用<b>加入我的裝置</b>關聯起來的每一台裝置。它們都代表你：同步全部內容，包括「僅自己」的收藏夾，而且任何一台都能再加入裝置或邀請別人。只關聯你自己的裝置。</p>
           </div>
         </details>
-        <details id="team">
-          <summary>和家人共享是怎麼回事？</summary>
+        <details id="same-number">
+          <summary>為什麼兩個螢幕上都會顯示一個數字？</summary>
           <div class="ans">
-            <p>每個收藏夾要麼是<b>僅自己</b>，要麼是<b>團隊</b>。新增的收藏夾預設是僅自己。要共享時，在 iPhone 上長按它（在 Mac 上選擇<b>與團隊共享</b>），裡面的收藏就會同步給團隊裡的每個人。你自己的裝置始終收到全部內容。</p>
-            <p>團隊裡每個人同樣被信任，沒有角色之分。把收藏夾改回僅自己，它會從家人的裝置上移除，但他們已儲存到別處的副本無法收回。</p>
-          </div>
-        </details>
-        <details id="join-with-password">
-          <summary>可以不用程式碼，用群組密碼加入嗎？</summary>
-          <div class="ans">
-            <p>可以，作為備用方式。用群組密碼加入的裝置會成為團隊裡的新成員，只能看到團隊收藏夾。想讓自己的裝置獲得全部收藏，請使用<b>加入我的裝置</b>中的程式碼。</p>
+            <p>它用來確認這兩台裝置真的在直接對話，中間沒有別人。輕點<b>接受</b>之前，請核對兩個螢幕上的兩位數字是否相同。如果不同，請輕點<b>拒絕</b>。</p>
+            <p>如果是<b>加入我的裝置</b>，只有數字一致、而且確實是你自己的裝置時才接受。</p>
           </div>
         </details>
         <details id="iphone-name">
           <summary>為什麼我的 iPhone 叫「小美的 iPhone 15」這樣的名字？</summary>
           <div class="ans">
-            <p>iOS 不會把你給 iPhone 起的名字告訴 App，所以 FaveShare 用你的名字加機型來命名。你自己的裝置和家人都能看到這個名字。你隨時可以在 FaveShare 里重命名。</p>
+            <p>iOS 不會把你給 iPhone 起的名字告訴 App，所以 FaveShare 用你的名字加機型來命名。你自己的裝置和共享群組裡的人都能看到這個名字。你隨時可以在 FaveShare 裡重命名。</p>
           </div>
         </details>
         <details id="remove-device">
           <summary>怎樣讓一台裝置停止同步，或移除某個人？</summary>
           <div class="ans">
-            <p><b>一台裝置：</b>在那台裝置上打開<b>裝置</b>，選擇<b>停止同步此 iPhone</b>（或<b>停止同步此 Mac</b>）。它會保留已有的收藏，但不再同步。</p>
-            <p><b>一個人：</b>在「裝置」中選擇<b>移除成員</b>，然後修改群組密碼。TA 的裝置將不再收到更新，但會保留已有的內容——無法遠程抹除。</p>
+            <p><b>一台裝置：</b>在那台裝置上打開<b>裝置</b>，選擇<b>停止同步此 iPhone</b>（或<b>停止同步此 Mac</b>）。它會保留已有的收藏，但不再與你的裝置和共享群組同步。</p>
+            <p><b>一個人：</b>在「裝置」中選擇<b>移除成員</b>。TA 的所有裝置都會退出你的共享群組，不再收到更新，但會保留已有的內容——無法遠程抹除。透過邀請建立的群組，密碼會自動更換；如果密碼是你自己設的，接下來請修改它。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="family">
+        <h3><span class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg></span>家人與共享群組</h3>
+        <details id="invite-family">
+          <summary>怎樣把家人加進來？</summary>
+          <div class="ans">
+            <ol>
+              <li>TA 安裝並打開 FaveShare，和你連同一個 Wi-Fi。</li>
+              <li>在你的一台裝置上打開<b>裝置</b>，在<b>在附近</b>下輕點 TA 的裝置旁邊的<b>邀請</b>。（剛開始用？在開始頁面選擇<b>邀請加入共享群組</b>。）</li>
+              <li>TA 確認兩個螢幕顯示同一個數字，然後輕點<b>接受</b>。</li>
+            </ol>
+            <p>TA 會作為新成員加入你的共享群組，只能看到你的<b>團隊</b>收藏夾。你「僅自己」的收藏仍只留在你的裝置上。</p>
+            <p><b>沒有出現在「在附近」裡？</b>打開<b>裝置 › 加入裝置 › 邀請家人</b>，會顯示一個一次性代碼和QR 碼，10 分鐘內有效。TA 掃描或輸入即可。</p>
+          </div>
+        </details>
+        <details id="two-memberships">
+          <summary>「我的裝置」和「共享群組」有什麼區別？</summary>
+          <div class="ans">
+            <p><b>我的裝置</b>就是你自己的所有裝置，它們同步全部內容，包括「僅自己」的收藏夾。</p>
+            <p><b>共享群組</b>是你和你邀請的人，只同步團隊收藏夾。群組屬於你這個人，而不是某一台裝置：你的一台裝置加入，所有裝置都會加入；之後新關聯的裝置也會自動加入。</p>
+          </div>
+        </details>
+        <details id="team">
+          <summary>和家人共享是怎麼回事？</summary>
+          <div class="ans">
+            <p>每個收藏夾要麼是<b>僅自己</b>，要麼是<b>團隊</b>。新增的和匯入的收藏夾預設都是僅自己。要共享時，在 iPhone 上長按它（在 Mac 上選擇<b>與團隊共享</b>），裡面的收藏就會同步給共享群組裡的每個人。你自己的裝置始終收到全部內容。</p>
+            <p>共享群組裡每個人同樣被信任，沒有角色之分。把收藏夾改回僅自己，它會從家人的裝置上移除，但他們已儲存到別處的副本無法收回。</p>
+          </div>
+        </details>
+        <details id="nearby-invite">
+          <summary>我邀請別人時，對方會看到什麼？</summary>
+          <div class="ans">
+            <p>在 TA 做決定之前，螢幕上會顯示你的裝置名稱、你在群組裡的名字、群組裡已有的人的名字，以及要核對的數字。TA 可以輕點<b>接受</b>或<b>拒絕</b>。在 TA 接受之前，你不會得知 TA 裝置的任何資訊。</p>
+            <p>邀請最多等待 2 分鐘。<a href="#invite-limits">邀請沒有出現怎麼辦</a>。</p>
+          </div>
+        </details>
+        <details id="one-group">
+          <summary>可以同時加入兩個共享群組嗎？</summary>
+          <div class="ans">
+            <p>不可以，一次只能加入一個。如果你接受了另一個群組的邀請，就會退出當前的群組，你的團隊收藏夾會變回僅自己。你自己的裝置仍互相關聯。</p>
+          </div>
+        </details>
+        <details id="leave-shared-group">
+          <summary>怎樣退出共享群組？</summary>
+          <div class="ans">
+            <p>打開<b>裝置</b>，選擇<b>退出共享群組</b>。你的所有裝置會一起退出，並繼續互相關聯。其他人會保留他們已有的內容。</p>
+          </div>
+        </details>
+        <details id="password-needed">
+          <summary>需要群組密碼嗎？</summary>
+          <div class="ans">
+            <p>不需要。加入自己的裝置、邀請家人，都可以在同一個 Wi-Fi 下透過邀請完成，或者使用一次性代碼。透過邀請建立的群組會有一個隨機密碼，誰都不用知道；有人退出或被移除後，它會自動更換。</p>
+          </div>
+        </details>
+        <details id="join-with-password">
+          <summary>還能用群組密碼加入嗎？</summary>
+          <div class="ans">
+            <p>可以，作為最後的備用方式，適用於有人設過密碼的群組。用密碼加入會成為新成員，只能看到團隊收藏夾。想讓自己的裝置獲得全部收藏，請使用<b>加入我的裝置</b>。</p>
           </div>
         </details>
         <details id="forgot-password">
           <summary>我忘了群組密碼。</summary>
           <div class="ans">
-            <p>在組里任意一台裝置上（在<b>裝置</b>中）設定一個新密碼即可。已在組里的裝置不受影響。其實你很少用得到它：加入裝置和邀請家人都用一次性程式碼。</p>
+            <p>你很少用得到它：加入裝置和邀請家人都可以透過邀請或一次性代碼完成。如果密碼是你自己設的，可以在群組裡任意一台裝置上（在<b>裝置</b>中）設定一個新密碼。已在群組裡的裝置不受影響。</p>
           </div>
         </details>
       </div>
@@ -322,19 +425,19 @@
         <details id="iphone-history">
           <summary>為什麼 iPhone 不會記下我複製的所有內容？</summary>
           <div class="ans">
-            <p>iOS 不允許 App 在後台監視剪貼簿。FaveShare 會在你每次打開 App 時讀取一次最近複製的內容（iOS 可能會詢問「允許貼上」），你也可以隨時點歷史記錄里的<b>貼上</b>按鈕——這個按鈕不會彈出詢問。App 關閉期間複製的內容不會被記錄。你可以在設定里關掉打開時的檢查。</p>
+            <p>iOS 不允許 App 在後台監視剪貼簿。FaveShare 會在你每次打開 App 時讀取一次最近複製的內容（iOS 可能會詢問「允許貼上」），你也可以隨時點歷史記錄裡的<b>貼上</b>按鈕——這個按鈕不會彈出詢問。App 關閉期間複製的內容不會被記錄。你可以在設定裡關掉打開時的檢查。</p>
           </div>
         </details>
         <details id="not-on-iphone">
           <summary>某條收藏顯示「尚未下載到這台 iPhone」。</summary>
           <div class="ans">
-            <p>為了節省手機空間，大於 20 MB 的檔案會在你打開時才下載。當你的 iPhone 和擁有這個檔案的裝置在同一 Wi-Fi 下時，點<b>下載</b>即可。打開<b>離線保留</b>，即使空間不足它也會留在 iPhone 上。你可以在設定里修改 20 MB 這個閾值（5 MB、20 MB、100 MB 或「總是」）。</p>
+            <p>為了節省手機空間，大於 20 MB 的檔案會在你打開時才下載。當你的 iPhone 和擁有這個檔案的裝置在同一 Wi-Fi 下時，點<b>下載</b>即可。打開<b>離線保留</b>，即使空間不足它也會留在 iPhone 上。你可以在設定裡修改 20 MB 這個閾值（5 MB、20 MB、100 MB 或「總是」）。</p>
           </div>
         </details>
         <details id="waiting-wifi">
           <summary>iPhone 顯示「等待 Wi-Fi」。</summary>
           <div class="ans">
-            <p>iPhone 只透過 Wi-Fi 同步——個人熱點也算——絕不使用行動數據。你的改動已經儲存在手機上，一回到與組里其他裝置相同的 Wi-Fi 就會同步。</p>
+            <p>iPhone 只透過 Wi-Fi 同步——個人熱點也算——絕不使用行動數據。你的改動已經儲存在手機上，一回到與組裡其他裝置相同的 Wi-Fi 就會同步。</p>
           </div>
         </details>
         <details id="background">
@@ -346,14 +449,14 @@
         <details id="share-sheet">
           <summary>怎樣從其他 App 儲存內容，或把收藏發到微信、WhatsApp 或「郵件」？</summary>
           <div class="ans">
-            <p><b>儲存：</b>在 Safari、照片、檔案、微信或任何 App 里點「分享」，選擇 FaveShare。選一個收藏夾，點「儲存」；大影片也沒問題。</p>
+            <p><b>儲存：</b>在 Safari、照片、檔案、微信或任何 App 裡點「分享」，選擇 FaveShare。選一個收藏夾，點「儲存」；大影片也沒問題。</p>
             <p><b>發送：</b>打開一條收藏，點<b>分享</b>，再選擇 App。文字、連結、圖片和檔案都會完整發出；對方 App 決定接受哪些內容，你在那裡確認發送。</p>
           </div>
         </details>
         <details id="ipad">
           <summary>有 iPad 版嗎？</summary>
           <div class="ans">
-            <p>暫時沒有。FaveShare 1.0 支援 iPhone（iOS 17 或更高版本）和 Mac（macOS 14 或更高版本，Apple 晶片）。</p>
+            <p>暫時沒有。FaveShare 支援 iPhone（iOS 17 或更高版本）和 Mac（macOS 14 或更高版本，Apple 晶片）。</p>
           </div>
         </details>
       </div>
@@ -363,7 +466,7 @@
         <details id="price">
           <summary>FaveShare 多少錢？</summary>
           <div class="ans">
-            <p>第一個月免費，之後<b>每月 0.99 美元</b>。這是美國的價格，其他國家和地區以 App Store 顯示的當地價格為準。在 App 里點<b>開始免費月</b>即可開始。</p>
+            <p>第一個月免費，之後<b>每月 0.99 美元</b>。這是美國的價格，其他國家和地區以 App Store 顯示的當地價格為準。在 App 裡點<b>開始免費月</b>即可開始。</p>
           </div>
         </details>
         <details id="one-subscription">
@@ -375,13 +478,19 @@
         <details id="without-subscription">
           <summary>不訂閱或停止訂閱會怎樣？</summary>
           <div class="ans">
-            <p>什麼都不會丟。你的收藏仍留在裝置上，可以照常查看和分享。只是儲存新收藏和同步會暫停，重新訂閱後即可恢復。</p>
+            <p>什麼都不會丟。你的收藏仍留在裝置上，可以照常查看和分享。只是儲存新收藏、匯入和同步會暫停，重新訂閱後即可恢復。</p>
+          </div>
+        </details>
+        <details id="family-subscription">
+          <summary>家人需要自己訂閱嗎？</summary>
+          <div class="ans">
+            <p>需要。你的訂閱覆蓋你自己的 iPhone 和 Mac。你邀請進共享群組的人，要用自己的 Apple 帳戶訂閱，才能加入收藏和同步。這項訂閱不支援「家人共享」。</p>
           </div>
         </details>
         <details id="cancel">
           <summary>怎樣取消訂閱？</summary>
           <div class="ans">
-            <p>在 FaveShare 里點<b>管理訂閱</b>，或在 iPhone 上打開「設定 › 你的姓名 › 訂閱」。費用透過你的 Apple 帳戶支付；除非你在當期結束前至少 24 小時取消，否則訂閱會自動續訂。免費月也是如此。</p>
+            <p>在 FaveShare 裡點<b>管理訂閱</b>，或在 iPhone 上打開「設定 › 你的姓名 › 訂閱」。費用透過你的 Apple 帳戶支付；除非你在當期結束前至少 24 小時取消，否則訂閱會自動續訂。免費月也是如此。</p>
           </div>
         </details>
         <details id="restore">
@@ -409,25 +518,25 @@
         <details id="data-collected">
           <summary>FaveShare 會收集哪些資料？</summary>
           <div class="ans">
-            <p>什麼都不收集。沒有帳號、沒有伺服器，也沒有資料分析。你的歷史記錄和收藏都留在你的裝置上；收藏只會發往你自己同步群組里的裝置，團隊收藏夾會發給你的家人。付款由 Apple 處理。<a href="privacy.html">閱讀隱私政策</a>。</p>
+            <p>什麼都不收集。沒有帳號、沒有伺服器，也沒有資料分析。你的歷史記錄和收藏都留在你的裝置上；收藏只會發往你自己的裝置，團隊收藏夾會發給你的共享群組。付款由 Apple 處理。<a href="privacy.html">閱讀隱私政策</a>。</p>
           </div>
         </details>
         <details id="encryption">
           <summary>同步是加密的嗎？</summary>
           <div class="ans">
-            <p>是的，在你的裝置之間端對端加密，中間不經過伺服器。加入同步群組時，一次性程式碼（或群組密碼）用於基於密碼認證的密鑰交換，所以它們從不在網路上傳輸；之後裝置之間用各自的密鑰互相認證。<a href="how-it-works.html#privacy">同步如何保護隱私</a>。</p>
+            <p>是的，在你的裝置之間端對端加密，中間不經過伺服器。邀請會先建立加密連接，兩個螢幕上一致的數字說明中間沒有別人。用一次性代碼（或群組密碼）加入時，採用基於密碼認證的密鑰交換，代碼從不在網路上傳輸。之後裝置之間用各自的密鑰互相認證。<a href="how-it-works.html#privacy">同步如何保護隱私</a>。</p>
           </div>
         </details>
         <details id="who-sees">
           <summary>誰能看到我的收藏？</summary>
           <div class="ans">
-            <p>你自己的裝置能看到全部。你邀請的家人只能看到團隊收藏夾，以及你在團隊裡的名字和裝置名稱；其餘的仍是「僅自己」。剪貼簿內容只發往你自己的裝置。同步群組以外的任何人都看不到。</p>
+            <p>你自己的裝置能看到全部。共享群組裡的人只能看到團隊收藏夾，以及你的名字和裝置名稱；其餘的仍是「僅自己」。剪貼簿內容只發往你自己的裝置。同一 Wi-Fi 下的其他裝置只能看到你裝置的機型，比如「iPhone 17」，看不到任何內容。</p>
           </div>
         </details>
         <details id="camera">
           <summary>iPhone 版為什麼要使用相機？</summary>
           <div class="ans">
-            <p>只用來在加入時掃描另一台裝置上顯示的QR 碼。FaveShare 不拍照，也不儲存任何相機畫面。你也可以改為輸入程式碼。</p>
+            <p>只用來在用代碼加入時掃描另一台裝置上顯示的QR 碼。FaveShare 不拍照，也不儲存任何相機畫面。在同一 Wi-Fi 下透過邀請加入，完全不用相機。</p>
           </div>
         </details>
       </div>
@@ -450,25 +559,38 @@
         <details id="manual-address">
           <summary>怎樣改用地址連接？</summary>
           <div class="ans">
-            <p>在 Mac 上打開<b>裝置</b>，那裡會顯示它的地址（例如 <code>192.168.1.20:47700</code>）。在 iPhone 上尋找裝置時，選擇輸入 Mac 的地址並填入，然後照常輸入程式碼。</p>
+            <p>在 Mac 上打開<b>裝置</b>，那裡會顯示它的地址（例如 <code>192.168.1.20:47700</code>）。在 iPhone 上用代碼加入時，選擇輸入 Mac 的地址並填入，然後照常輸入代碼。</p>
+          </div>
+        </details>
+        <details id="invite-limits">
+          <summary>邀請沒有出現，或提示稍後再試。</summary>
+          <div class="ans">
+            <ul>
+              <li>兩台裝置都打開 FaveShare，並連接同一個 Wi-Fi。</li>
+              <li>一台裝置一次只顯示一個邀請。如果它正在回應另一個邀請，請稍後再試。</li>
+              <li>邀請最多等待 2 分鐘，超時後請重新邀請。</li>
+              <li>對方輕點<b>拒絕</b>後，10 分鐘內不能再邀請那台裝置。</li>
+              <li>一台裝置 10 分鐘內最多接收 10 個邀請。</li>
+            </ul>
+            <p>還是不行？改用<b>裝置 › 加入裝置</b>中的一次性代碼，或按照<a href="#cant-see">我的裝置互相找不到</a>逐項排查。</p>
           </div>
         </details>
         <details id="wrong-code">
-          <summary>「程式碼不相符。」</summary>
+          <summary>「代碼不相符。」</summary>
           <div class="ans">
-            <p>核對另一台裝置上的程式碼，重新輸入——只需字母和數字，不用輸短橫線。每個程式碼只能用一次，10 分鐘內有效，輸錯幾次後也會失效。在另一台裝置上點<b>顯示新程式碼</b>，用新程式碼再試。</p>
+            <p>核對另一台裝置上的代碼，重新輸入——只需字母和數字，不用輸短橫線。每個代碼只能用一次，10 分鐘內有效，輸錯幾次後也會失效。在另一台裝置上點<b>顯示新代碼</b>，用新代碼再試。</p>
           </div>
         </details>
         <details id="wrong-password">
           <summary>「密碼錯誤」——現在還得等一會兒。</summary>
           <div class="ans">
-            <p>用群組密碼加入時，你所連接的那台裝置允許輸錯 5 次，之後需要等 5 分鐘。再次被鎖定時，等待時間會翻倍（10 分鐘、20 分鐘，依此類推）。螢幕上會顯示還剩幾次機會、還要等多久。更簡單的辦法：改用<b>裝置 › 加入裝置</b>中的程式碼。</p>
+            <p>用群組密碼加入時，你所連接的那台裝置允許輸錯 5 次，之後需要等 5 分鐘。再次被鎖定時，等待時間會翻倍（10 分鐘、20 分鐘，依此類推）。螢幕上會顯示還剩幾次機會、還要等多久。更簡單的辦法：在<b>裝置</b>中直接邀請那台裝置，或改用<b>裝置 › 加入裝置</b>中的代碼。</p>
           </div>
         </details>
         <details id="removed">
-          <summary>我的裝置顯示已被移出同步群組。</summary>
+          <summary>我的裝置顯示已被移出群組。</summary>
           <div class="ans">
-            <p>它已停止同步，或者被人移除了。它會保留已有的收藏。要重新加入，請在你的另一台裝置上顯示程式碼（<b>裝置 › 加入我的裝置</b>），然後在這裡掃描。</p>
+            <p>它已停止同步，或者被人移除了。它會保留已有的收藏。要重新加入，請接受你附近另一台裝置發來的邀請，或在那台裝置上顯示代碼（<b>裝置 › 加入我的裝置</b>），然後在這裡掃描。</p>
           </div>
         </details>
         <details id="update-banner">
@@ -486,7 +608,7 @@
         <details id="name-only">
           <summary>Mac：「僅檔案名 · 拖進來即可儲存」。</summary>
           <div class="ans">
-            <p>Mac App Store 版無法事後打開在「訪達」中複製的檔案，所以歷史記錄只記下檔案名。要儲存這個檔案，把它拖到 FaveShare 上，或使用<b>加入檔案</b>。</p>
+            <p>Mac App Store 版無法事後打開在「訪達」中複製的檔案，所以歷史記錄只記下檔案名。要儲存這個檔案，把它拖到 FaveShare 上，或使用<b>加入檔案</b>。免費的直接下載版會完整儲存在「訪達」中複製的檔案。</p>
           </div>
         </details>
         <details id="download-stuck">

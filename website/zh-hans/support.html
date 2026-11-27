@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>支持与常见问题 — FaveShare</title>
-<meta name="description" content="关于 FaveShare 的解答：入门、添加设备和邀请家人、历史记录与剪贴板、收藏、同步、iPhone App、价格、隐私，以及设备互相找不到时的排查方法。">
+<meta name="description" content="关于 FaveShare 的解答：入门、添加设备和邀请家人、历史记录与剪贴板、收藏、从备忘录和提醒事项导入、同步、iPhone App、价格、隐私，以及设备互相找不到时的排查方法。">
 <meta property="og:title" content="支持与常见问题 — FaveShare">
-<meta property="og:description" content="Mac 与 iPhone 版 FaveShare 的入门、添加设备、剪贴板、价格、同步与故障排查。">
+<meta property="og:description" content="Mac 与 iPhone 版 FaveShare 的入门、添加设备和家人、剪贴板、导入、价格、同步与故障排查。">
 <meta property="og:image" content="../assets/img/app-icon.png">
 <meta name="theme-color" content="#5B43E8">
 <link rel="icon" type="image/png" href="../assets/img/favicon.png">
@@ -74,7 +74,7 @@
     <label class="search-box sp-top" for="faq-search">
       <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
       <span class="visually-hidden">搜索常见问题</span>
-      <input id="faq-search" type="search" placeholder="搜索，例如“Wi-Fi”“代码”“价格”" autocomplete="off">
+      <input id="faq-search" type="search" placeholder="搜索，例如“Wi-Fi”“邀请”“备忘录”" autocomplete="off">
     </label>
   </div>
 </section>
@@ -86,7 +86,9 @@
       <a href="#start"><svg class="ic" aria-hidden="true"><use href="#i-bolt"/></svg>入门</a>
       <a href="#history"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>历史记录与剪贴板</a>
       <a href="#favorites"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg>收藏</a>
+      <a href="#import"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>导入</a>
       <a href="#sync"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg>同步与设备</a>
+      <a href="#family"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg>家人</a>
       <a href="#iphone"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg>iPhone</a>
       <a href="#pricing"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg>价格</a>
       <a href="#privacy"><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg>隐私</a>
@@ -114,30 +116,44 @@
         <details id="account">
           <summary>需要注册账号吗？</summary>
           <div class="ans">
-            <p>不需要。没有注册，也没有 FaveShare 服务器。你的设备组成一个私人的<b>同步组</b>，每添加一台设备，只要输入已有设备上显示的一次性代码。订阅和其他 App Store 购买一样，通过你的 Apple 账户进行。</p>
+            <p>不需要。没有注册，也没有 FaveShare 服务器。你的设备直接互相关联：在同一个 Wi-Fi 下，一台设备邀请另一台，你轻点<b>接受</b>就行，不用密码。订阅和其他 App Store 购买一样，通过你的 Apple 账户进行。</p>
           </div>
         </details>
         <details id="first-group">
           <summary>怎样在 Mac 和 iPhone 之间设置同步？</summary>
           <div class="ans">
             <ol>
-              <li>在 Mac 上打开<b>设备</b>，选择<b>创建你的同步组</b>。</li>
-              <li>还是在 Mac 上，打开<b>设备 › 添加设备 › 添加我的设备</b>。它会显示一个 8 位代码和一个二维码。</li>
-              <li>在 iPhone 上打开 FaveShare，点<b>查找我的设备</b>。扫描二维码，或选中你的 Mac 后输入代码。如果询问，选<b>我的另一台设备</b>。看到<b>已加入</b>后，你的收藏就开始同步了。</li>
+              <li>在 Mac 和 iPhone 上都打开 FaveShare，连接同一个 Wi-Fi。</li>
+              <li>在 Mac 上选择<b>这是我的第一台设备</b>。</li>
+              <li>在 Mac 上打开<b>设备</b>，在<b>在附近</b>下点按你的 iPhone 旁边的<b>添加</b>。</li>
+              <li>在 iPhone 上确认两个屏幕显示同一个数字，然后轻点<b>接受</b>。你的收藏就开始同步了。</li>
             </ol>
-            <p>要添加更多设备，每台都照做一遍即可，在组里任意一台已有设备上显示代码都行。</p>
+            <p>更多设备也照这样添加，在你已经在用的任意一台设备上操作都行。iPhone 没有出现在“在附近”里？<a href="#add-device">改用代码</a>。</p>
+          </div>
+        </details>
+        <details id="start-screen">
+          <summary>开始页面上的几个选项是什么意思？</summary>
+          <div class="ans">
+            <p>设备还没有和任何设备关联时，FaveShare 会提供这些选项：</p>
+            <ul>
+              <li><b>这是我的第一台设备</b>——从这里开始，之后再从这台设备添加你的其他设备。</li>
+              <li><b>添加我的设备</b>——把这台设备和你附近的另一台设备关联起来。全部内容都会同步，包括“仅自己”。</li>
+              <li><b>邀请加入共享群组</b>——邀请附近的家人。TA 只会看到团队收藏夹。</li>
+              <li><b>输入代码</b>（Mac）或<b>扫描代码</b>（iPhone）——用另一台设备上的一次性代码加入。</li>
+            </ul>
           </div>
         </details>
         <details id="languages">
           <summary>FaveShare 支持哪些语言？</summary>
           <div class="ans">
-            <p>英文、简体中文和繁体中文。FaveShare 默认跟随系统语言，你也可以在设置里自行选择。搜索同时支持英文和中文内容。</p>
+            <p>App 支持 21 种语言：English、简体中文、繁體中文、日本語、한국어、Deutsch、Español、Français、Italiano、Nederlands、Polski、Português (Brasil)、Русский、Українська、Türkçe、العربية、हिन्दी、Bahasa Indonesia、Bahasa Melayu、ไทย 和 Tiếng Việt。</p>
+            <p>FaveShare 跟随设备的语言。要更改，打开<b>设置 › 语言</b>。本网站提供英文、简体中文和繁体中文。</p>
           </div>
         </details>
         <details id="which-build">
           <summary>Mac 版从哪里下载？</summary>
           <div class="ans">
-            <p>从 Mac App Store 下载。这是唯一的 Mac 版本，运行在 Apple 的 App 沙盒里。所以在“访达”中复制的文件，历史记录里只显示文件名：把文件拖到窗口上，或使用<b>添加文件</b>，即可完整保存。其他功能都照常使用。<a href="download.html#which-mac">了解 Mac 版</a>。</p>
+            <p>有两种方式。在<a href="download.html">下载页面</a>免费下载：无需订阅，在“访达”中复制的文件会完整保存在历史记录里。或者从 Mac App Store 获取（即将推出）：它使用订阅，运行在 Apple 的 App 沙盒里，所以在“访达”中复制的文件在历史记录里只显示文件名；把文件拖到窗口上，或使用<b>添加文件</b>，即可完整保存。<a href="download.html#which-mac">比较两个 Mac 版本</a>。</p>
           </div>
         </details>
       </div>
@@ -150,7 +166,7 @@
             <p>可以，在你自己的设备之间。这个功能默认开启，开关在设置里的<b>剪贴板 › 与我的设备共享</b>。之后你在一台设备上复制的文字，会出现在其他设备的历史记录里，随时可以粘贴。</p>
             <p>复制的图片和文件会显示名称、大小和一张小预览。只有你点开时才会下载，下载的副本会在 30 分钟后从那台设备上删除（可以在设置里修改）。原文件始终不会被改动。</p>
             <p>在 iPhone 上，FaveShare 会在你打开 App 时读取一次最近复制的内容，iPhone 可能会询问是否允许粘贴。历史记录里的<b>粘贴</b>按钮不会弹出询问。</p>
-            <p>剪贴板内容只发往你自己的设备，绝不会发给家人或团队成员，并且经过加密、通过你的 Wi-Fi 直接传输。</p>
+            <p>剪贴板内容只发往你自己的设备，绝不会发给共享群组里的人，并且经过加密、通过你的 Wi-Fi 直接传输。</p>
           </div>
         </details>
         <details id="history-sync">
@@ -235,6 +251,42 @@
         </details>
       </div>
 
+      <div class="faq-group" id="import">
+        <h3><span class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></span>导入</h3>
+        <details id="import-notes">
+          <summary>能把备忘录里的内容搬进来吗？</summary>
+          <div class="ans">
+            <p>可以，在 Mac 上。选择<b>文件 › 从备忘录导入…</b>，勾选你要的文件夹，每个文件夹都会显示里面有几条备忘录。“最近删除”默认不勾选。</p>
+            <ul>
+              <li>每个备忘录文件夹都会成为一个同名收藏夹，子文件夹也一样嵌套。也可以全部放进“未分类”，或放进同一个收藏夹。</li>
+              <li>每条备忘录会带上标题和正文。只有一个链接的备忘录会变成一条链接。正文里的图片，以及备忘录能导出的附件，也会一起导入。</li>
+              <li>备忘录不肯交给其他 App 的照片、扫描件和绘图，会留在备忘录里。上锁的备忘录会被跳过。</li>
+            </ul>
+            <p>用的是本网站提供的免费直接下载版？为 FaveShare 打开“完全磁盘访问权限”后，还能导入 PDF、照片和扫描件。这是可选的，FaveShare 只会在导入时询问。</p>
+            <p>随时可以再导入一次：只会添加新的备忘录，更新改过的。你在 FaveShare 里删掉的收藏不会被找回来。你的备忘录原封不动，仍留在备忘录 App 里。</p>
+            <p>第一次导入时，macOS 会询问是否允许 FaveShare 控制“备忘录”。选择允许，或之后在“系统设置 › 隐私与安全性 › 自动化”中打开。导入的内容默认是仅自己。</p>
+          </div>
+        </details>
+        <details id="import-reminders">
+          <summary>能把提醒事项搬进来吗？</summary>
+          <div class="ans">
+            <p>可以。在 iPhone 上轻点<b>添加 › 提醒事项</b>；在 Mac 上选择<b>文件 › 从提醒事项导入…</b></p>
+            <ul>
+              <li>每个列表都会成为一个同名收藏夹。也可以全部放进“未分类”，或放进同一个收藏夹。</li>
+              <li>每个提醒事项会带上标题、备注、链接和截止日期。已完成的提醒事项，只有你选择时才会导入。</li>
+            </ul>
+            <p>随时可以再导入一次：会添加新的提醒事项，更新改过的。你在 FaveShare 里删掉的收藏不会被找回来。你的提醒事项原封不动，仍留在提醒事项 App 里。</p>
+            <p>iPhone 或 Mac 会请你允许 FaveShare 完全访问提醒事项。FaveShare 只在你选择导入时才读取它们。导入的内容默认是仅自己。</p>
+          </div>
+        </details>
+        <details id="import-subscription">
+          <summary>导入需要订阅吗？</summary>
+          <div class="ans">
+            <p>需要。和添加收藏一样，导入需要免费月或订阅。<a href="#pricing">了解价格</a>。</p>
+          </div>
+        </details>
+      </div>
+
       <div class="faq-group" id="sync">
         <h3><span class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></span>同步与设备</h3>
         <details id="internet">
@@ -256,7 +308,7 @@
           </div>
         </details>
         <details id="first-merge">
-          <summary>两台设备上原来都有收藏，加入同步组会覆盖它们吗？</summary>
+          <summary>两台设备上原来都有收藏，加入后会覆盖它们吗？</summary>
           <div class="ans">
             <p>不会。设备加入时，两边的资料库会合并，什么都不会被覆盖。如果 FaveShare 发现疑似重复的内容（同一个文件，或标题和正文相同），会提示你自己决定——绝不会自动合并。</p>
           </div>
@@ -265,54 +317,105 @@
           <summary>怎样再添加一台自己的设备？</summary>
           <div class="ans">
             <ol>
-              <li>在组里已有的一台设备上，打开<b>设备 › 添加设备 › 添加我的设备</b>。它会显示一个 8 位代码和一个二维码。</li>
-              <li>在连着同一个 Wi-Fi 的新设备上，扫描二维码（iPhone 用相机扫），或选中那台设备后输入代码。</li>
-              <li>如果询问，选<b>我的另一台设备</b>。</li>
+              <li>在新设备上打开 FaveShare，连接同一个 Wi-Fi。</li>
+              <li>在你已经在用的设备上打开<b>设备</b>，在<b>在附近</b>下轻点新设备旁边的<b>添加</b>。（也可以从新设备开始：在开始页面选择<b>添加我的设备</b>。）</li>
+              <li>在另一台设备上确认两个屏幕显示同一个数字，然后轻点<b>接受</b>。</li>
             </ol>
-            <p>这台设备会收到你的全部收藏，包括“仅自己”的。每个代码只能用一次，10 分钟内有效；过期了就点<b>显示新代码</b>。</p>
+            <p>这台设备会收到全部内容，包括“仅自己”的收藏夹。不用密码。</p>
+            <p><b>没有出现在“在附近”里？</b>在你已经在用的设备上打开<b>设备 › 添加设备 › 添加我的设备</b>，它会显示一个 8 位代码和一个二维码。在新设备上扫描，或选择<b>输入代码</b>。每个代码只能用一次，10 分钟内有效；过期了就点<b>显示新代码</b>。</p>
           </div>
         </details>
-        <details id="invite-family">
-          <summary>怎样邀请家人？</summary>
+        <details id="my-devices">
+          <summary>哪些设备算“我的设备”？</summary>
           <div class="ans">
-            <ol>
-              <li>在你的一台设备上，打开<b>设备 › 添加设备 › 邀请家人</b>。它会显示一个代码和一个二维码。</li>
-              <li>在 TA 的 iPhone 上安装 FaveShare，点<b>查找我的设备</b>，选择<b>我是新加入的成员</b>。</li>
-              <li>扫描二维码，或输入代码。</li>
-            </ol>
-            <p>TA 会作为新成员加入你的团队，只能看到<b>团队</b>收藏夹。你“仅自己”的收藏仍然只属于你。</p>
+            <p>你用<b>添加我的设备</b>关联起来的每一台设备。它们都代表你：同步全部内容，包括“仅自己”的收藏夹，而且任何一台都能再添加设备或邀请别人。只关联你自己的设备。</p>
           </div>
         </details>
-        <details id="team">
-          <summary>和家人共享是怎么回事？</summary>
+        <details id="same-number">
+          <summary>为什么两个屏幕上都会显示一个数字？</summary>
           <div class="ans">
-            <p>每个收藏夹要么是<b>仅自己</b>，要么是<b>团队</b>。新建的收藏夹默认是仅自己。要共享时，在 iPhone 上长按它（在 Mac 上选择<b>与团队共享</b>），里面的收藏就会同步给团队里的每个人。你自己的设备始终收到全部内容。</p>
-            <p>团队里每个人同样被信任，没有角色之分。把收藏夹改回仅自己，它会从家人的设备上移除，但他们已保存到别处的副本无法收回。</p>
-          </div>
-        </details>
-        <details id="join-with-password">
-          <summary>可以不用代码，用组密码加入吗？</summary>
-          <div class="ans">
-            <p>可以，作为备用方式。用组密码加入的设备会成为团队里的新成员，只能看到团队收藏夹。想让自己的设备获得全部收藏，请使用<b>添加我的设备</b>中的代码。</p>
+            <p>它用来确认这两台设备真的在直接对话，中间没有别人。轻点<b>接受</b>之前，请核对两个屏幕上的两位数字是否相同。如果不同，请轻点<b>拒绝</b>。</p>
+            <p>如果是<b>添加我的设备</b>，只有数字一致、而且确实是你自己的设备时才接受。</p>
           </div>
         </details>
         <details id="iphone-name">
           <summary>为什么我的 iPhone 叫“小美的 iPhone 15”这样的名字？</summary>
           <div class="ans">
-            <p>iOS 不会把你给 iPhone 起的名字告诉 App，所以 FaveShare 用你的名字加机型来命名。你自己的设备和家人都能看到这个名字。你随时可以在 FaveShare 里重命名。</p>
+            <p>iOS 不会把你给 iPhone 起的名字告诉 App，所以 FaveShare 用你的名字加机型来命名。你自己的设备和共享群组里的人都能看到这个名字。你随时可以在 FaveShare 里重命名。</p>
           </div>
         </details>
         <details id="remove-device">
           <summary>怎样让一台设备停止同步，或移除某个人？</summary>
           <div class="ans">
-            <p><b>一台设备：</b>在那台设备上打开<b>设备</b>，选择<b>停止同步此 iPhone</b>（或<b>停止同步此 Mac</b>）。它会保留已有的收藏，但不再同步。</p>
-            <p><b>一个人：</b>在“设备”中选择<b>移除成员</b>，然后修改组密码。TA 的设备将不再收到更新，但会保留已有的内容——无法远程抹除。</p>
+            <p><b>一台设备：</b>在那台设备上打开<b>设备</b>，选择<b>停止同步此 iPhone</b>（或<b>停止同步此 Mac</b>）。它会保留已有的收藏，但不再与你的设备和共享群组同步。</p>
+            <p><b>一个人：</b>在“设备”中选择<b>移除成员</b>。TA 的所有设备都会退出你的共享群组，不再收到更新，但会保留已有的内容——无法远程抹除。通过邀请建立的群组，密码会自动更换；如果密码是你自己设的，接下来请修改它。</p>
+          </div>
+        </details>
+      </div>
+
+      <div class="faq-group" id="family">
+        <h3><span class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-share"/></svg></span>家人与共享群组</h3>
+        <details id="invite-family">
+          <summary>怎样把家人加进来？</summary>
+          <div class="ans">
+            <ol>
+              <li>TA 安装并打开 FaveShare，和你连同一个 Wi-Fi。</li>
+              <li>在你的一台设备上打开<b>设备</b>，在<b>在附近</b>下轻点 TA 的设备旁边的<b>邀请</b>。（刚开始用？在开始页面选择<b>邀请加入共享群组</b>。）</li>
+              <li>TA 确认两个屏幕显示同一个数字，然后轻点<b>接受</b>。</li>
+            </ol>
+            <p>TA 会作为新成员加入你的共享群组，只能看到你的<b>团队</b>收藏夹。你“仅自己”的收藏仍只留在你的设备上。</p>
+            <p><b>没有出现在“在附近”里？</b>打开<b>设备 › 添加设备 › 邀请家人</b>，会显示一个一次性代码和二维码，10 分钟内有效。TA 扫描或输入即可。</p>
+          </div>
+        </details>
+        <details id="two-memberships">
+          <summary>“我的设备”和“共享群组”有什么区别？</summary>
+          <div class="ans">
+            <p><b>我的设备</b>就是你自己的所有设备，它们同步全部内容，包括“仅自己”的收藏夹。</p>
+            <p><b>共享群组</b>是你和你邀请的人，只同步团队收藏夹。群组属于你这个人，而不是某一台设备：你的一台设备加入，所有设备都会加入；之后新关联的设备也会自动加入。</p>
+          </div>
+        </details>
+        <details id="team">
+          <summary>和家人共享是怎么回事？</summary>
+          <div class="ans">
+            <p>每个收藏夹要么是<b>仅自己</b>，要么是<b>团队</b>。新建的和导入的收藏夹默认都是仅自己。要共享时，在 iPhone 上长按它（在 Mac 上选择<b>与团队共享</b>），里面的收藏就会同步给共享群组里的每个人。你自己的设备始终收到全部内容。</p>
+            <p>共享群组里每个人同样被信任，没有角色之分。把收藏夹改回仅自己，它会从家人的设备上移除，但他们已保存到别处的副本无法收回。</p>
+          </div>
+        </details>
+        <details id="nearby-invite">
+          <summary>我邀请别人时，对方会看到什么？</summary>
+          <div class="ans">
+            <p>在 TA 做决定之前，屏幕上会显示你的设备名称、你在群组里的名字、群组里已有的人的名字，以及要核对的数字。TA 可以轻点<b>接受</b>或<b>拒绝</b>。在 TA 接受之前，你不会得知 TA 设备的任何信息。</p>
+            <p>邀请最多等待 2 分钟。<a href="#invite-limits">邀请没有出现怎么办</a>。</p>
+          </div>
+        </details>
+        <details id="one-group">
+          <summary>可以同时加入两个共享群组吗？</summary>
+          <div class="ans">
+            <p>不可以，一次只能加入一个。如果你接受了另一个群组的邀请，就会退出当前的群组，你的团队收藏夹会变回仅自己。你自己的设备仍互相关联。</p>
+          </div>
+        </details>
+        <details id="leave-shared-group">
+          <summary>怎样退出共享群组？</summary>
+          <div class="ans">
+            <p>打开<b>设备</b>，选择<b>退出共享群组</b>。你的所有设备会一起退出，并继续互相关联。其他人会保留他们已有的内容。</p>
+          </div>
+        </details>
+        <details id="password-needed">
+          <summary>需要群组密码吗？</summary>
+          <div class="ans">
+            <p>不需要。添加自己的设备、邀请家人，都可以在同一个 Wi-Fi 下通过邀请完成，或者使用一次性代码。通过邀请建立的群组会有一个随机密码，谁都不用知道；有人退出或被移除后，它会自动更换。</p>
+          </div>
+        </details>
+        <details id="join-with-password">
+          <summary>还能用群组密码加入吗？</summary>
+          <div class="ans">
+            <p>可以，作为最后的备用方式，适用于有人设过密码的群组。用密码加入会成为新成员，只能看到团队收藏夹。想让自己的设备获得全部收藏，请使用<b>添加我的设备</b>。</p>
           </div>
         </details>
         <details id="forgot-password">
-          <summary>我忘了组密码。</summary>
+          <summary>我忘了群组密码。</summary>
           <div class="ans">
-            <p>在组里任意一台设备上（在<b>设备</b>中）设定一个新密码即可。已在组里的设备不受影响。其实你很少用得到它：添加设备和邀请家人都用一次性代码。</p>
+            <p>你很少用得到它：添加设备和邀请家人都可以通过邀请或一次性代码完成。如果密码是你自己设的，可以在群组里任意一台设备上（在<b>设备</b>中）设定一个新密码。已在群组里的设备不受影响。</p>
           </div>
         </details>
       </div>
@@ -353,7 +456,7 @@
         <details id="ipad">
           <summary>有 iPad 版吗？</summary>
           <div class="ans">
-            <p>暂时没有。FaveShare 1.0 支持 iPhone（iOS 17 或更高版本）和 Mac（macOS 14 或更高版本，Apple 芯片）。</p>
+            <p>暂时没有。FaveShare 支持 iPhone（iOS 17 或更高版本）和 Mac（macOS 14 或更高版本，Apple 芯片）。</p>
           </div>
         </details>
       </div>
@@ -375,7 +478,13 @@
         <details id="without-subscription">
           <summary>不订阅或停止订阅会怎样？</summary>
           <div class="ans">
-            <p>什么都不会丢。你的收藏仍留在设备上，可以照常查看和分享。只是保存新收藏和同步会暂停，重新订阅后即可恢复。</p>
+            <p>什么都不会丢。你的收藏仍留在设备上，可以照常查看和分享。只是保存新收藏、导入和同步会暂停，重新订阅后即可恢复。</p>
+          </div>
+        </details>
+        <details id="family-subscription">
+          <summary>家人需要自己订阅吗？</summary>
+          <div class="ans">
+            <p>需要。你的订阅覆盖你自己的 iPhone 和 Mac。你邀请进共享群组的人，要用自己的 Apple 账户订阅，才能添加收藏和同步。这项订阅不支持“家人共享”。</p>
           </div>
         </details>
         <details id="cancel">
@@ -409,25 +518,25 @@
         <details id="data-collected">
           <summary>FaveShare 会收集哪些数据？</summary>
           <div class="ans">
-            <p>什么都不收集。没有账号、没有服务器，也没有数据分析。你的历史记录和收藏都留在你的设备上；收藏只会发往你自己同步组里的设备，团队收藏夹会发给你的家人。付款由 Apple 处理。<a href="privacy.html">阅读隐私政策</a>。</p>
+            <p>什么都不收集。没有账号、没有服务器，也没有数据分析。你的历史记录和收藏都留在你的设备上；收藏只会发往你自己的设备，团队收藏夹会发给你的共享群组。付款由 Apple 处理。<a href="privacy.html">阅读隐私政策</a>。</p>
           </div>
         </details>
         <details id="encryption">
           <summary>同步是加密的吗？</summary>
           <div class="ans">
-            <p>是的，在你的设备之间端到端加密，中间不经过服务器。加入同步组时，一次性代码（或组密码）用于基于密码认证的密钥交换，所以它们从不在网络上传输；之后设备之间用各自的密钥互相认证。<a href="how-it-works.html#privacy">同步如何保护隐私</a>。</p>
+            <p>是的，在你的设备之间端到端加密，中间不经过服务器。邀请会先建立加密连接，两个屏幕上一致的数字说明中间没有别人。用一次性代码（或群组密码）加入时，采用基于密码认证的密钥交换，代码从不在网络上传输。之后设备之间用各自的密钥互相认证。<a href="how-it-works.html#privacy">同步如何保护隐私</a>。</p>
           </div>
         </details>
         <details id="who-sees">
           <summary>谁能看到我的收藏？</summary>
           <div class="ans">
-            <p>你自己的设备能看到全部。你邀请的家人只能看到团队收藏夹，以及你在团队里的名字和设备名称；其余的仍是“仅自己”。剪贴板内容只发往你自己的设备。同步组以外的任何人都看不到。</p>
+            <p>你自己的设备能看到全部。共享群组里的人只能看到团队收藏夹，以及你的名字和设备名称；其余的仍是“仅自己”。剪贴板内容只发往你自己的设备。同一 Wi-Fi 下的其他设备只能看到你设备的机型，比如“iPhone 17”，看不到任何内容。</p>
           </div>
         </details>
         <details id="camera">
           <summary>iPhone 版为什么要使用相机？</summary>
           <div class="ans">
-            <p>只用来在加入时扫描另一台设备上显示的二维码。FaveShare 不拍照，也不保存任何相机画面。你也可以改为输入代码。</p>
+            <p>只用来在用代码加入时扫描另一台设备上显示的二维码。FaveShare 不拍照，也不保存任何相机画面。在同一 Wi-Fi 下通过邀请加入，完全不用相机。</p>
           </div>
         </details>
       </div>
@@ -450,7 +559,20 @@
         <details id="manual-address">
           <summary>怎样改用地址连接？</summary>
           <div class="ans">
-            <p>在 Mac 上打开<b>设备</b>，那里会显示它的地址（例如 <code>192.168.1.20:47700</code>）。在 iPhone 上查找设备时，选择输入 Mac 的地址并填入，然后照常输入代码。</p>
+            <p>在 Mac 上打开<b>设备</b>，那里会显示它的地址（例如 <code>192.168.1.20:47700</code>）。在 iPhone 上用代码加入时，选择输入 Mac 的地址并填入，然后照常输入代码。</p>
+          </div>
+        </details>
+        <details id="invite-limits">
+          <summary>邀请没有出现，或提示稍后再试。</summary>
+          <div class="ans">
+            <ul>
+              <li>两台设备都打开 FaveShare，并连接同一个 Wi-Fi。</li>
+              <li>一台设备一次只显示一个邀请。如果它正在回应另一个邀请，请稍后再试。</li>
+              <li>邀请最多等待 2 分钟，超时后请重新邀请。</li>
+              <li>对方轻点<b>拒绝</b>后，10 分钟内不能再邀请那台设备。</li>
+              <li>一台设备 10 分钟内最多接收 10 个邀请。</li>
+            </ul>
+            <p>还是不行？改用<b>设备 › 添加设备</b>中的一次性代码，或按照<a href="#cant-see">我的设备互相找不到</a>逐项排查。</p>
           </div>
         </details>
         <details id="wrong-code">
@@ -462,13 +584,13 @@
         <details id="wrong-password">
           <summary>“密码错误”——现在还得等一会儿。</summary>
           <div class="ans">
-            <p>用组密码加入时，你所连接的那台设备允许输错 5 次，之后需要等 5 分钟。再次被锁定时，等待时间会翻倍（10 分钟、20 分钟，依此类推）。屏幕上会显示还剩几次机会、还要等多久。更简单的办法：改用<b>设备 › 添加设备</b>中的代码。</p>
+            <p>用群组密码加入时，你所连接的那台设备允许输错 5 次，之后需要等 5 分钟。再次被锁定时，等待时间会翻倍（10 分钟、20 分钟，依此类推）。屏幕上会显示还剩几次机会、还要等多久。更简单的办法：在<b>设备</b>中直接邀请那台设备，或改用<b>设备 › 添加设备</b>中的代码。</p>
           </div>
         </details>
         <details id="removed">
-          <summary>我的设备显示已被移出同步组。</summary>
+          <summary>我的设备显示已被移出群组。</summary>
           <div class="ans">
-            <p>它已停止同步，或者被人移除了。它会保留已有的收藏。要重新加入，请在你的另一台设备上显示代码（<b>设备 › 添加我的设备</b>），然后在这里扫描。</p>
+            <p>它已停止同步，或者被人移除了。它会保留已有的收藏。要重新加入，请接受你附近另一台设备发来的邀请，或在那台设备上显示代码（<b>设备 › 添加我的设备</b>），然后在这里扫描。</p>
           </div>
         </details>
         <details id="update-banner">
@@ -486,7 +608,7 @@
         <details id="name-only">
           <summary>Mac：“仅文件名 · 拖进来即可保存”。</summary>
           <div class="ans">
-            <p>Mac App Store 版无法事后打开在“访达”中复制的文件，所以历史记录只记下文件名。要保存这个文件，把它拖到 FaveShare 上，或使用<b>添加文件</b>。</p>
+            <p>Mac App Store 版无法事后打开在“访达”中复制的文件，所以历史记录只记下文件名。要保存这个文件，把它拖到 FaveShare 上，或使用<b>添加文件</b>。免费的直接下载版会完整保存在“访达”中复制的文件。</p>
           </div>
         </details>
         <details id="download-stuck">
