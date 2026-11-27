@@ -508,4 +508,44 @@ final class AppModelInviteCancelTests: XCTestCase {
         await model.cancelOutgoing(a)
         XCTAssertEqual(model.outgoing?.id, b.id)
     }
+
+    // MARK: Leave warning on the invited side
+
+    func testLeaveWarningForAddMyDeviceAndForASharedGroup() {
+        // Case: the group this iPhone is in when an invitation arrives, for "Add my device" (mine) and for a
+        // shared-group invitation: no state, no group, removed, alone, linked with my Mac only, in a shared group.
+        // Expected: nil without a state, without a group, when removed or alone (both kinds). Add my device (this
+        // iPhone leaves My devices and the shared group): every other device, first three. Shared-group invitation
+        // (1.1: My devices stay linked and join too): nil unless in a shared group with other people; then the other
+        // people's devices, first three, my own left out (a device without a person id counts as mine).
+        func dev(_ name: String, person: String?, this: Bool = false) -> DeviceInfo {
+            DeviceInfo(id: "id-\(name)", name: name, kind: .mac, isThisDevice: this, online: true, status: "", favoriteCount: nil,
+                       personId: person)
+        }
+        let me = dev("iPhone", person: "p-me", this: true)
+        func g(_ others: [DeviceInfo], has: Bool = true, removed: Bool = false, shared: Bool = false) -> GroupState {
+            GroupState(hasGroup: has, members: [me] + others, passwordChangeRecommended: false, removedFromGroup: removed,
+                       myPersonId: "p-me", inShared: shared)
+        }
+        let mac = dev("My Mac", person: "p-me"), old = dev("Old iPad", person: nil)
+        let anna = dev("Anna's Mac", person: "p-anna"), annaPhone = dev("Anna's iPhone", person: "p-anna")
+        let bo = dev("Bo's Mac", person: "p-bo"), cy = dev("Cy's iPad", person: "p-cy")
+        for mine in [true, false] {
+            XCTAssertNil(InvitePromptSheet.leaveWarning(nil, mine: mine))
+            XCTAssertNil(InvitePromptSheet.leaveWarning(g([mac], has: false, shared: true), mine: mine))
+            XCTAssertNil(InvitePromptSheet.leaveWarning(g([mac], removed: true, shared: true), mine: mine))
+            XCTAssertNil(InvitePromptSheet.leaveWarning(g([], shared: true), mine: mine))
+        }
+        XCTAssertEqual(InvitePromptSheet.leaveWarning(g([mac]), mine: true),
+                       "This iPhone leaves its current group first and stops syncing with My Mac. To link your own devices again, use Add my device.")
+        XCTAssertEqual(InvitePromptSheet.leaveWarning(g([mac, anna, annaPhone, bo], shared: true), mine: true),
+                       "This iPhone leaves its current group first and stops syncing with My Mac, Anna's Mac, and Anna's iPhone. To link your own devices again, use Add my device.")
+        XCTAssertNil(InvitePromptSheet.leaveWarning(g([mac]), mine: false))
+        XCTAssertNil(InvitePromptSheet.leaveWarning(g([mac, anna]), mine: false), "not in a shared group")
+        XCTAssertNil(InvitePromptSheet.leaveWarning(g([mac, old], shared: true), mine: false), "only my devices")
+        XCTAssertEqual(InvitePromptSheet.leaveWarning(g([mac, old, anna], shared: true), mine: false),
+                       "You leave your current shared group and stop syncing with Anna's Mac. Your own devices stay linked.")
+        XCTAssertEqual(InvitePromptSheet.leaveWarning(g([mac, anna, annaPhone, bo, cy], shared: true), mine: false),
+                       "You leave your current shared group and stop syncing with Anna's Mac, Anna's iPhone, and Bo's Mac. Your own devices stay linked.")
+    }
 }

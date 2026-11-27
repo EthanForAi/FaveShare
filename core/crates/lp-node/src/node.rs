@@ -33,6 +33,9 @@ pub(crate) const SETTING_STATIC_SHARED: &str = "node.static_peers_shared";
 pub(crate) const SETTING_LAST_GROUP: &str = "group.last_id";
 /// Give running sessions this long to push a self-removal before the group is forgotten.
 pub(crate) const LEAVE_PUSH_GRACE: Duration = Duration::from_millis(800);
+/// Longest a leave waits for its sessions to push the Remove and end (a session streaming a
+/// file reaches the push later than an idle one).
+pub(crate) const LEAVE_PUSH_MAX: Duration = Duration::from_secs(3);
 
 /// Constant-time byte comparison.
 fn subtle_eq(a: &[u8], b: &[u8]) -> bool {
@@ -109,6 +112,10 @@ pub(crate) struct Inner {
     pub join_failures: AtomicU32,
     /// The "Add my device" code this device shows, if any (one at a time).
     pub device_code: Mutex<Option<DeviceCode>>,
+    /// Held while the shared group is switched, adopted, merged or forgotten, so a join and the
+    /// shared-group state arriving from another of my devices can't interleave (one would
+    /// clear what the other just stored). Never held across an `.await`.
+    pub shared_change: Mutex<()>,
     /// Nearby invites: Bonjour results, the invitation on screen, invitations sent.
     pub invites: Mutex<crate::invite::InviteState>,
     pub next_invite: AtomicU64,
@@ -200,9 +207,14 @@ fn advertised_name(k: DeviceKind, model: Option<&str>) -> String {
     let generic = generic_name(k);
     match model.map(str::trim) {
         // "iMac" is the one Mac model that doesn't start with "Mac".
-        Some(m) if !m.is_empty() && m.len() <= 40
-            && (m.starts_with(generic) || (k == DeviceKind::Mac && m.starts_with("iMac")))
-            && m.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ') => m.to_string(),
+        Some(m)
+            if !m.is_empty()
+                && m.len() <= 40
+                && (m.starts_with(generic) || (k == DeviceKind::Mac && m.starts_with("iMac")))
+                && m.chars().all(|c| c.is_ascii_alphanumeric() || c == ' ') =>
+        {
+            m.to_string()
+        }
         _ => generic.to_string(),
     }
 }
@@ -336,6 +348,7 @@ impl Node {
             next_conn: AtomicU64::new(1),
             join_failures: AtomicU32::new(0),
             device_code: Mutex::new(None),
+            shared_change: Mutex::new(()),
             invites: Mutex::new(Default::default()),
             next_invite: AtomicU64::new(1),
         });
@@ -422,13 +435,21 @@ impl Node {
         let removed_now = lock(&inner.state).removed;
         for s in inner.static_peers()?.into_iter().filter(|_| !removed_now) {
             if let Ok(ep) = s.parse::<Endpoint>() {
-                inner.set_dialer(format!("static:{ep}"), vec![ep], crate::layer::Layer::Personal);
+                inner.set_dialer(
+                    format!("static:{ep}"),
+                    vec![ep],
+                    crate::layer::Layer::Personal,
+                );
             }
         }
         if inner.in_shared() {
             for s in inner.static_shared()? {
                 if let Ok(ep) = s.parse::<Endpoint>() {
-                    inner.set_dialer(format!("sstatic:{ep}"), vec![ep], crate::layer::Layer::Shared);
+                    inner.set_dialer(
+                        format!("sstatic:{ep}"),
+                        vec![ep],
+                        crate::layer::Layer::Shared,
+                    );
                 }
             }
         }
@@ -525,7 +546,10 @@ impl Node {
         let mut txt = vec![
             ("v".to_string(), PROTOCOL_VERSION.to_string()),
             ("k".to_string(), kind_code(i.device_kind).to_string()),
-            ("n".to_string(), advertised_name(i.device_kind, lock(&i.model_name).as_deref())),
+            (
+                "n".to_string(),
+                advertised_name(i.device_kind, lock(&i.model_name).as_deref()),
+            ),
             ("c".to_string(), i.short_code.clone()),
             // Accepts nearby invites (`Preamble::Invite`).
             ("i".to_string(), "1".to_string()),
@@ -652,11 +676,15 @@ impl Inner {
                 continue;
             }
             let mine = in_group
-                && p.group_tag.as_deref().is_some_and(|t| matches!(i.group.tag_matches(t, today), Ok(true)));
+                && p.group_tag
+                    .as_deref()
+                    .is_some_and(|t| matches!(i.group.tag_matches(t, today), Ok(true)));
             // One of my devices syncs over My devices only; a teammate over the shared group.
             let teammate = !mine
                 && in_shared
-                && p.shared_tag.as_deref().is_some_and(|t| matches!(i.shared.tag_matches(t, today), Ok(true)));
+                && p.shared_tag
+                    .as_deref()
+                    .is_some_and(|t| matches!(i.shared.tag_matches(t, today), Ok(true)));
             let layer = match (mine, teammate) {
                 (true, _) => Layer::Personal,
                 (false, true) => Layer::Shared,
@@ -678,7 +706,9 @@ impl Inner {
         let stale: Vec<String> = lock(&i.state)
             .dialers
             .keys()
-            .filter(|k| (k.starts_with("mdns:") || k.starts_with("smdns:")) && !wanted.contains_key(*k))
+            .filter(|k| {
+                (k.starts_with("mdns:") || k.starts_with("smdns:")) && !wanted.contains_key(*k)
+            })
             .cloned()
             .collect();
         for k in stale {
@@ -691,7 +721,6 @@ impl Inner {
 }
 
 impl Node {
-
     /// Dial a fixed address (manual entry, CLI `--peer`, tests) in addition to Bonjour.
     pub fn add_static_peer(&self, endpoint: &str) -> Result<()> {
         let ep: Endpoint = endpoint.parse()?;
@@ -923,7 +952,7 @@ impl Node {
                     JoinChoice::NewPerson { .. } => JoinAs::NewPerson,
                     JoinChoice::MyDevice { code } => JoinAs::MyDevice { code: code.clone() },
                 },
-                Some(i.my_person_id()),
+                Some(i.person_for_shared_join()),
             ),
         )
         .await
@@ -932,12 +961,11 @@ impl Node {
         if out.shared {
             // A new person in the admitter's shared group: my whole person moves there; My
             // devices stay as they are.
-            if i.in_shared() {
-                i.leave_shared_person().await?;
-            }
-            i.joined_shared(&out.config, &out.log)?;
+            i.enter_shared_by_join(&out.config, &out.log).await?;
             if let JoinChoice::NewPerson { name: Some(n) } = &choice {
-                if !n.trim().is_empty() {
+                // A name with nothing visible is no name (set_person_name would refuse it
+                // after the join already worked).
+                if has_visible_char(n) {
                     self.set_person_name(n)?;
                 }
             }
@@ -1010,6 +1038,11 @@ impl Node {
             if i.group.config()?.is_none() && i.shared.config()?.is_none() {
                 return Err(CoreError::NoGroup);
             }
+            // Removed from My devices and in no shared group: this device is no member of
+            // anything it could remove from (as `change_password` says).
+            if lock(&i.state).removed && !i.in_shared() {
+                return Err(CoreError::NotMember);
+            }
             return Err(CoreError::NotFound(format!("member {device}")));
         }
         // One of my devices leaves My devices, and with it the shared group.
@@ -1073,8 +1106,14 @@ impl Node {
             }
             return Err(CoreError::NoGroup);
         }
+        // From here on this device is leaving: shared-group state from my other devices is not
+        // adopted any more (it could bring back the group it is leaving).
+        lock(&i.state).leaving = true;
         // This device alone leaves the shared group too; my other devices stay in it.
-        i.leave_shared_device().await?;
+        if let Err(e) = i.leave_shared_device().await {
+            lock(&i.state).leaving = false;
+            return Err(e);
+        }
         // Emits MembersChanged: every running session pushes the removal.
         i.sign_out().await?;
         i.forget_group()?;
@@ -1124,9 +1163,14 @@ impl Node {
         }
         let name = lp_crypto::join::sanitize_name(name);
         let i = &self.inner;
-        let in_p = i.group.config()?.is_some() && !lock(&i.state).removed;
+        let removed = lock(&i.state).removed;
+        let in_p = i.group.config()?.is_some() && !removed;
         let in_s = i.in_shared();
         if !in_p && !in_s {
+            // A removed device keeps its group (data kept) but may not sign in it.
+            if removed && i.group.config()?.is_some() {
+                return Err(CoreError::NotMember);
+            }
             return Err(CoreError::NoGroup);
         }
         let person = i.my_person_id();
@@ -1142,7 +1186,10 @@ impl Node {
             }
             let e = sign_entry(
                 &i.identity,
-                MemberOp::PersonName { person, name: name.clone() },
+                MemberOp::PersonName {
+                    person,
+                    name: name.clone(),
+                },
                 i.store.now_hlc(),
             );
             let ok = membership::accept_members(&log, std::slice::from_ref(&e));
@@ -1217,14 +1264,19 @@ impl Node {
         let i = &self.inner;
         i.store.set_device_name(&name)?;
         for layer in [Layer::Personal, Layer::Shared] {
-            if i.mgr(layer).config()?.is_none() || (layer == Layer::Personal && lock(&i.state).removed) {
+            if i.mgr(layer).config()?.is_none()
+                || (layer == Layer::Personal && lock(&i.state).removed)
+            {
                 continue;
             }
             let log = i.log_of(layer)?;
             if membership::is_member(&log, &i.device) {
                 let e = sign_entry(
                     &i.identity,
-                    MemberOp::Rename { device: i.device, name: name.clone() },
+                    MemberOp::Rename {
+                        device: i.device,
+                        name: name.clone(),
+                    },
                     i.store.now_hlc(),
                 );
                 let ok = membership::accept_members(&log, std::slice::from_ref(&e));
@@ -1239,12 +1291,20 @@ impl Inner {
     /// Sign a removal of `device` in one membership. In groups with a random password the
     /// password and group secret change at once (the removed device cannot come back with
     /// what it kept); otherwise My devices recommend changing it.
-    pub(crate) fn remove_in(self: &Arc<Self>, layer: crate::layer::Layer, device: &DeviceId) -> Result<()> {
+    pub(crate) fn remove_in(
+        self: &Arc<Self>,
+        layer: crate::layer::Layer,
+        device: &DeviceId,
+    ) -> Result<()> {
         let log = self.log_of(layer)?;
         if !membership::is_member(&log, device) {
             return Ok(());
         }
-        let entry = sign_entry(&self.identity, MemberOp::Remove { device: *device }, self.store.now_hlc());
+        let entry = sign_entry(
+            &self.identity,
+            MemberOp::Remove { device: *device },
+            self.store.now_hlc(),
+        );
         let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
         if ok.is_empty() {
             return Err(CoreError::Invalid("removal not accepted".into()));
@@ -1401,7 +1461,11 @@ impl Inner {
             self.store
                 .set_setting(SETTING_STATIC_PEERS, &serde_json::Value::from(list))?;
         }
-        self.set_dialer(format!("static:{ep}"), vec![ep], crate::layer::Layer::Personal);
+        self.set_dialer(
+            format!("static:{ep}"),
+            vec![ep],
+            crate::layer::Layer::Personal,
+        );
         Ok(())
     }
 
@@ -1424,7 +1488,11 @@ impl Inner {
             self.store
                 .set_setting(SETTING_STATIC_SHARED, &serde_json::Value::from(list))?;
         }
-        self.set_dialer(format!("sstatic:{ep}"), vec![ep], crate::layer::Layer::Shared);
+        self.set_dialer(
+            format!("sstatic:{ep}"),
+            vec![ep],
+            crate::layer::Layer::Shared,
+        );
         Ok(())
     }
 
@@ -1632,14 +1700,39 @@ mod tests {
     }
 
     // Case: a device asks for an "Add my device" code without being in a group.
-    // Expected: NoGroup, and no code is stored.
+    // Expected: since 1.1 every device has My devices, made on demand (1.0 said NoGroup): a
+    // code XXXX-XXXX is issued and stored; My devices now exists with a random password nobody
+    // knows (epoch 1, auto_password, password not known) and a log of one Add of this device
+    // as its own person; a made-up code is refused and the issued one accepted once.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn device_code_needs_a_group() {
+    async fn device_code_makes_my_devices_on_demand() {
         let dir = tempfile::tempdir().unwrap();
         let n = start(dir.path(), Profile::Desktop).await;
-        assert_eq!(n.new_device_code(), Err(CoreError::NoGroup));
-        assert!(lock(&n.inner.device_code).is_none());
+        let code = n.new_device_code().unwrap();
+        assert_eq!((code.len(), code.as_bytes()[4]), (9, b'-'), "{code}");
+        assert!(lock(&n.inner.device_code).is_some());
+        let g = n.group_state().unwrap();
+        assert_eq!(
+            (
+                g.in_group,
+                g.in_shared,
+                g.epoch,
+                g.auto_password,
+                g.password_known
+            ),
+            (true, false, Some(1), true, false)
+        );
+        let st = membership::derive(&n.inner.store.membership_log().unwrap());
+        assert_eq!(
+            st.members
+                .iter()
+                .map(|m| (m.device, m.person, m.removed))
+                .collect::<Vec<_>>(),
+            vec![(n.device_id(), n.device_id(), false)]
+        );
         assert!(!n.inner.check_device_code("ABCD-2345"));
+        assert!(n.inner.check_device_code(&code));
+        assert!(!n.inner.check_device_code(&code));
         n.shutdown().await;
     }
 
@@ -1876,11 +1969,21 @@ mod tests {
         let forty_one = format!("Mac{}", "a".repeat(38));
         let rows: Vec<(&str, DeviceKind, Option<&str>, &str)> = vec![
             ("Mac mini", DeviceKind::Mac, Some("Mac mini"), "Mac mini"),
-            ("MacBook Pro", DeviceKind::Mac, Some("MacBook Pro"), "MacBook Pro"),
+            (
+                "MacBook Pro",
+                DeviceKind::Mac,
+                Some("MacBook Pro"),
+                "MacBook Pro",
+            ),
             ("bare kind", DeviceKind::Mac, Some("Mac"), "Mac"),
             ("iMac on a Mac", DeviceKind::Mac, Some("iMac"), "iMac"),
             ("iMac Pro", DeviceKind::Mac, Some("iMac Pro"), "iMac Pro"),
-            ("trimmed", DeviceKind::Mac, Some("  Mac Studio \t"), "Mac Studio"),
+            (
+                "trimmed",
+                DeviceKind::Mac,
+                Some("  Mac Studio \t"),
+                "Mac Studio",
+            ),
             ("empty", DeviceKind::Mac, Some(""), "Mac"),
             ("blank", DeviceKind::Mac, Some("   "), "Mac"),
             ("possessive", DeviceKind::Mac, Some("Mac of Wen's"), "Mac"),
@@ -1892,18 +1995,63 @@ mod tests {
             ("40 characters", DeviceKind::Mac, Some(&forty), &forty),
             ("41 characters", DeviceKind::Mac, Some(&forty_one), "Mac"),
             ("lower case", DeviceKind::Mac, Some("mac mini"), "Mac"),
-            ("iPhone model on a Mac", DeviceKind::Mac, Some("iPhone 17"), "Mac"),
+            (
+                "iPhone model on a Mac",
+                DeviceKind::Mac,
+                Some("iPhone 17"),
+                "Mac",
+            ),
             ("none", DeviceKind::Mac, None, "Mac"),
-            ("iPhone 17 Pro Max", DeviceKind::Iphone, Some("iPhone 17 Pro Max"), "iPhone 17 Pro Max"),
-            ("iMac on an iPhone", DeviceKind::Iphone, Some("iMac"), "iPhone"),
-            ("iphone lower", DeviceKind::Iphone, Some("iphone 15"), "iPhone"),
-            ("iPad model on an iPhone", DeviceKind::Iphone, Some("iPad Air"), "iPhone"),
+            (
+                "iPhone 17 Pro Max",
+                DeviceKind::Iphone,
+                Some("iPhone 17 Pro Max"),
+                "iPhone 17 Pro Max",
+            ),
+            (
+                "iMac on an iPhone",
+                DeviceKind::Iphone,
+                Some("iMac"),
+                "iPhone",
+            ),
+            (
+                "iphone lower",
+                DeviceKind::Iphone,
+                Some("iphone 15"),
+                "iPhone",
+            ),
+            (
+                "iPad model on an iPhone",
+                DeviceKind::Iphone,
+                Some("iPad Air"),
+                "iPhone",
+            ),
             ("iPhone none", DeviceKind::Iphone, None, "iPhone"),
-            ("iPad Air", DeviceKind::Ipad, Some("iPad Air 13"), "iPad Air 13"),
+            (
+                "iPad Air",
+                DeviceKind::Ipad,
+                Some("iPad Air 13"),
+                "iPad Air 13",
+            ),
             ("iMac on an iPad", DeviceKind::Ipad, Some("iMac"), "iPad"),
-            ("Windows", DeviceKind::Windows, Some("Windows PC 11"), "Windows PC 11"),
-            ("Windows no PC", DeviceKind::Windows, Some("Windows 11"), "Windows PC"),
-            ("Android", DeviceKind::Android, Some("Android 15"), "Android 15"),
+            (
+                "Windows",
+                DeviceKind::Windows,
+                Some("Windows PC 11"),
+                "Windows PC 11",
+            ),
+            (
+                "Windows no PC",
+                DeviceKind::Windows,
+                Some("Windows 11"),
+                "Windows PC",
+            ),
+            (
+                "Android",
+                DeviceKind::Android,
+                Some("Android 15"),
+                "Android 15",
+            ),
             ("Other", DeviceKind::Other, Some("Device X"), "Device X"),
             ("Other none", DeviceKind::Other, None, "Device"),
         ];
@@ -1922,7 +2070,10 @@ mod tests {
         n.wait_listening(Duration::from_secs(5)).await.unwrap();
         let txt = |k: &str| {
             let i = n.discovery_info().expect("advertising");
-            i.txt.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone())
+            i.txt
+                .iter()
+                .find(|(key, _)| key == k)
+                .map(|(_, v)| v.clone())
         };
         for (label, model, want) in [
             ("set", Some("Mac mini"), "Mac mini"),
@@ -1955,26 +2106,51 @@ mod tests {
             assert_eq!(inv.code.len(), 9, "{inv:?}");
             assert_eq!(inv.code.as_bytes()[4], b'-');
             let raw: String = inv.code.chars().filter(|c| *c != '-').collect();
-            assert!(raw.bytes().all(|b| DEVICE_CODE_ALPHABET.contains(&b)), "{inv:?}");
+            assert!(
+                raw.bytes().all(|b| DEVICE_CODE_ALPHABET.contains(&b)),
+                "{inv:?}"
+            );
             assert!(inv.expires_ms >= before + 600_000, "{inv:?}");
             assert!(inv.expires_ms <= after + 600_000, "{inv:?}");
             let g = lock(&n.inner.device_code);
             let dc = g.as_ref().unwrap();
-            assert_eq!((dc.code.as_str(), dc.my_device, dc.wrong_tries), (raw.as_str(), my_device, 0));
+            assert_eq!(
+                (dc.code.as_str(), dc.my_device, dc.wrong_tries),
+                (raw.as_str(), my_device, 0)
+            );
         }
         n.shutdown().await;
     }
 
-    // Case: new_invite (both kinds) and new_device_code on a node in no group.
-    // Expected: NoGroup each time and nothing is stored.
+    // Case: new_invite for a new person, then for "Add my device", on a node in no group;
+    // then for a new person again.
+    // Expected: the new-person invite → NoGroup and nothing is stored (no group is made).
+    // "Add my device" → Ok with my_device = true since 1.1 (My devices is made on demand, 1.0
+    // said NoGroup), and it is the current invite; now that My devices exists the new-person
+    // invite is issued too (my_device = false) and replaces it as the current invite.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn invites_need_a_group() {
         let dir = tempfile::tempdir().unwrap();
         let n = start(dir.path(), Profile::Desktop).await;
         assert_eq!(n.new_invite(false), Err(CoreError::NoGroup));
-        assert_eq!(n.new_invite(true), Err(CoreError::NoGroup));
         assert!(lock(&n.inner.device_code).is_none());
         assert!(n.inner.current_invite().is_none());
+        assert!(n.inner.group.config().unwrap().is_none());
+        let mine = n.new_invite(true).unwrap();
+        assert!(mine.my_device);
+        let cur = n.inner.current_invite().unwrap();
+        assert_eq!(
+            (cur.code, cur.my_device),
+            (mine.code.replace('-', ""), true)
+        );
+        assert!(n.inner.group.config().unwrap().is_some());
+        let other = n.new_invite(false).unwrap();
+        assert!(!other.my_device);
+        let cur = n.inner.current_invite().unwrap();
+        assert_eq!(
+            (cur.code, cur.my_device),
+            (other.code.replace('-', ""), false)
+        );
         n.shutdown().await;
     }
 
@@ -2008,7 +2184,10 @@ mod tests {
             assert_eq!((dc.my_device, dc.wrong_tries), (false, 0));
         }
         let cur = n.inner.current_invite().unwrap();
-        assert_eq!((cur.code, cur.my_device), (inv.code.replace('-', ""), false));
+        assert_eq!(
+            (cur.code, cur.my_device),
+            (inv.code.replace('-', ""), false)
+        );
         n.shutdown().await;
     }
 
@@ -2021,7 +2200,10 @@ mod tests {
         assert!(n.inner.current_invite().is_none());
         let inv = n.new_invite(false).unwrap();
         let cur = n.inner.current_invite().unwrap();
-        assert_eq!((cur.code, cur.my_device), (inv.code.replace('-', ""), false));
+        assert_eq!(
+            (cur.code, cur.my_device),
+            (inv.code.replace('-', ""), false)
+        );
         lock(&n.inner.device_code).as_mut().unwrap().expires = Instant::now();
         assert!(n.inner.current_invite().is_none());
         assert!(lock(&n.inner.device_code).is_none());
@@ -2047,13 +2229,19 @@ mod tests {
         }
         assert_eq!(lock(&n.inner.device_code).as_ref().unwrap().wrong_tries, 4);
         n.inner.invite_result(true);
-        assert!(lock(&n.inner.device_code).is_none(), "used up after 4 wrong");
+        assert!(
+            lock(&n.inner.device_code).is_none(),
+            "used up after 4 wrong"
+        );
 
         n.new_invite(false).unwrap();
         for _ in 0..5 {
             n.inner.invite_result(false);
         }
-        assert!(lock(&n.inner.device_code).is_none(), "withdrawn after 5 wrong");
+        assert!(
+            lock(&n.inner.device_code).is_none(),
+            "withdrawn after 5 wrong"
+        );
 
         n.inner.invite_result(false);
         n.inner.invite_result(true);

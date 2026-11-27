@@ -28,7 +28,8 @@ final class InviteFlowTests: RustCoreTestCase {
         }
         let i = try unwrap(info, "\(core.deviceName) advertises")
         return PeerEndpoint(host: "127.0.0.1", port: i.port, name: i.txt["n"] ?? "", kind: DeviceKind(rawValue: i.txt["k"] ?? "") ?? .other,
-                            shortCode: i.txt["c"], groupTag: i.txt["g"], instanceName: i.instanceName, acceptsInvites: i.txt["i"] == "1")
+                            shortCode: i.txt["c"], groupTag: i.txt["g"], instanceName: i.instanceName, acceptsInvites: i.txt["i"] == "1",
+                            sharedTag: i.txt["s"])
     }
 
     /// Gives every device the current adverts of all the others (a Bonjour refresh).
@@ -323,8 +324,11 @@ final class InviteFlowTests: RustCoreTestCase {
 
     func testRemovePersonTakesTheTeammateOut() async throws {
         // Case: my Mac invites Anna's Mac as a new person, then removes her person.
-        // Expected: Anna's Mac gets removedFromGroup (groupState removedFromGroup, no group) and keeps
-        // the Team note; my Mac no longer lists her; removing the same person again is .notFound.
+        // Expected (1.1): Anna's Mac learns it from the shared group's log and forgets that group: it gets
+        // membersChanged (being removed from a shared group is not "this device was removed", which is about
+        // My devices), ends with no group, not inShared and not removedFromGroup (she had no My devices), and
+        // keeps the Team note; my Mac no longer lists her, and (only in the shared group itself, no My devices) has no
+        // password to change: autoPassword, no password-change prompt; removing the same person again is .notFound.
         let mac = try await device("Wen's Mac"), anna = try await device("Anna's Mac")
         let family = try await mac.core.createCollection(name: "Family", parentId: nil)
         try await mac.core.setCollectionTeam(id: family, team: true)
@@ -333,17 +337,45 @@ final class InviteFlowTests: RustCoreTestCase {
         try await connected(mac, anna)
         await eventually("Team note on Anna's Mac", timeout: 10) { (try? await anna.core.favorite(id: shared)) != nil }
         let person = try unwrap(try await anna.core.groupState().myPersonId)
+        let seen = anna.events.all.count
         try await mac.core.removePerson(personId: person)
-        await anna.events.wait("removed", timeout: 10) { $0 == .removedFromGroup }
+        await eventually("Anna's Mac forgets the shared group", timeout: 10) { try await !anna.core.groupState().inShared }
         let ga = try await anna.core.groupState()
-        XCTAssertTrue(ga.removedFromGroup)
+        let after = anna.events.all.dropFirst(seen)
+        XCTAssertTrue(after.contains(.membersChanged), "\(after)")
+        XCTAssertFalse(anna.events.all.contains(.removedFromGroup))
+        XCTAssertFalse(ga.removedFromGroup)
         XCTAssertFalse(ga.hasGroup)
+        XCTAssertFalse(ga.inShared)
         let keeps = try await anna.core.favorite(id: shared).body
         XCTAssertEqual(keeps, "Lisbon")
         let gm = try await mac.core.groupState()
         XCTAssertFalse(gm.members.contains { $0.id == anna.core.deviceId })
+        XCTAssertTrue(gm.autoPassword)
+        XCTAssertFalse(gm.passwordChangeRecommended)
         let twice = await caught { try await mac.core.removePerson(personId: person) }
         XCTAssertEqual(twice, .notFound)
+    }
+
+    func testATeammateWithoutDevicesOfHerOwnAddsOne() async throws {
+        // Case (1.1): my Mac (no group) invites Anna's Mac nearby as a new person "Anna", so Anna's Mac is only in the
+        // shared group; then Anna's Mac shows an "Add my device" code, twice.
+        // Expected: the first newDeviceCode already returns a code "XXXX-XXXX" (My devices of one are made for her,
+        // no error); Anna's Mac then has My devices and is still in the shared group (inShared, isTeam), her person
+        // id and name "Anna" unchanged; the second code differs from the first.
+        let mac = try await device("Wen's Mac"), anna = try await device("Anna's Mac")
+        try await invite(mac, anna, mine: false, name: "Anna")
+        let before = try await anna.core.groupState()
+        let code1 = try await anna.core.newDeviceCode()
+        XCTAssertNotNil(code1.range(of: "^[A-Z0-9]{4}-[A-Z0-9]{4}$", options: .regularExpression), code1)
+        let g = try await anna.core.groupState()
+        XCTAssertTrue(g.hasGroup)
+        XCTAssertTrue(g.inShared)
+        XCTAssertTrue(g.isTeam)
+        XCTAssertEqual(g.myPersonId, before.myPersonId)
+        XCTAssertEqual(g.myPersonName, "Anna")
+        let code2 = try await anna.core.newDeviceCode()
+        XCTAssertNotEqual(code1, code2)
     }
 
     func testMembersAreNotNearbyAndARemovedDeviceGetsNoClipsButIsNearbyAgain() async throws {
@@ -407,15 +439,17 @@ final class InviteFlowTests: RustCoreTestCase {
 
     func testNearbyInviteFromAPasswordGroupKeepsThePassword() async throws {
         // Case: my Mac has a password group; it invites Anna's Mac nearby as a new person.
-        // Expected: joined; the group is not auto-password on either device; my Mac still reveals the
-        // typed password; Anna's Mac does not know it (nil).
+        // Expected: joined; my Mac's own group keeps its typed password (not autoPassword) and still reveals it;
+        // (1.1) Anna's Mac is only in the shared group, with no My devices of its own, so it has no password to
+        // show or change (autoPassword true) and reveals nil.
         let mac = try await device("Wen's Mac"), anna = try await device("Anna's Mac")
         try await mac.core.createGroup(password: "correct horse battery", personName: "Wen")
         let inv = try await invite(mac, anna, mine: false, name: "Anna")
         XCTAssertEqual(inv.personName, "Wen")
         let gm = try await mac.core.groupState(), ga = try await anna.core.groupState()
         XCTAssertFalse(gm.autoPassword)
-        XCTAssertFalse(ga.autoPassword)
+        XCTAssertTrue(ga.autoPassword)
+        XCTAssertTrue(ga.inShared)
         let pm = try await mac.core.revealPassword()
         XCTAssertEqual(pm, "correct horse battery")
         let pa = try await anna.core.revealPassword()

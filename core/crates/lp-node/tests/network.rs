@@ -387,6 +387,11 @@ async fn notify_local_change_sends_what_another_process_wrote() {
     let root = tmp();
     let devs = group(&["Mac", "Mac 2"], root.path()).await;
     let (a, b) = (&devs[0], &devs[1]);
+    // Settled first: both connected and their first exchange done. A session that is still
+    // starting reads the store as it opens, so a write landing then is legitimately sent at
+    // once, and the case is about a session that is already running.
+    wait_until(10, "connected", || a.online() >= 1 && b.online() >= 1).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
     let other = lp_store::Store::open(&a.dir, lp_store::StoreOptions::desktop("Mac")).unwrap();
     let id = other
         .create_text(

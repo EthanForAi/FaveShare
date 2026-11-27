@@ -32,18 +32,21 @@ async fn a_fresh_node_is_outside_any_group() {
         g,
         GroupState {
             in_group: false,
+            in_shared: false,
             removed: false,
             this_device: a.node.device_id(),
             this_name: "Studio Mac".into(),
             epoch: None,
+            shared_epoch: None,
             members: vec![],
             password_change_recommended: false,
             password_known: false,
             join_failures: 0,
             short_code: a.node.short_code(),
-            // Without a group there is one nameless person for everything (the all-zero id of
-            // `People::single()`), not this device's id.
-            my_person: lp_model::DeviceId::default(),
+            // Without a group this device is its own person (1.1: person id = the founder of
+            // My devices, and a device alone is My devices of one); 1.0 reported the all-zero
+            // id of `People::single()`.
+            my_person: a.node.device_id(),
             my_person_name: None,
             is_team: false,
             auto_password: false,
@@ -339,7 +342,11 @@ async fn removal_survives_a_restart() {
         );
     }
     tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(devs[0].online(), 0, "the removed device does not dial its old group");
+    assert_eq!(
+        devs[0].online(),
+        0,
+        "the removed device does not dial its old group"
+    );
     assert!(devs[1].has(&id));
     for d in &devs {
         d.node.shutdown().await;

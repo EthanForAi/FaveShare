@@ -445,14 +445,17 @@ final class MappingTests: XCTestCase {
     }
 
     func testDiscoveryAndPeer() {
-        // Case: discovery info with TXT; peers with every optional present and absent.
-        // Expected: fields copied exactly.
+        // Case: discovery info with TXT; peers with every optional present (incl. the 1.1 shared-group tag) and absent.
+        // Expected: fields copied exactly; sharedTag nil when the peer is in no Shared group.
         XCTAssertEqual(Map.discovery(FfiDiscoveryInfo(serviceType: "_localpocket._tcp", instanceName: "lp-1", port: 7, txt: ["v": "1"])),
                        DiscoveryInfo(serviceType: "_localpocket._tcp", instanceName: "lp-1", port: 7, txt: ["v": "1"]))
-        XCTAssertEqual(Map.peer(PeerEndpoint(host: "h.local", port: 9, name: "Mac", kind: .mac, shortCode: "1234", groupTag: "g", instanceName: "lp-2")),
-                       FfiPeer(host: "h.local", port: 9, shortCode: "1234", groupTag: "g", instanceName: "lp-2", kind: "mac", model: "Mac", invites: false))
+        XCTAssertEqual(Map.peer(PeerEndpoint(host: "h.local", port: 9, name: "Mac", kind: .mac, shortCode: "1234", groupTag: "g", instanceName: "lp-2",
+                                             sharedTag: "s")),
+                       FfiPeer(host: "h.local", port: 9, shortCode: "1234", groupTag: "g", sharedTag: "s", instanceName: "lp-2", kind: "mac",
+                               model: "Mac", invites: false))
         XCTAssertEqual(Map.peer(PeerEndpoint(host: "::1", port: 0, name: "", kind: .other, shortCode: nil, groupTag: nil)),
-                       FfiPeer(host: "::1", port: 0, shortCode: nil, groupTag: nil, instanceName: nil, kind: "other", model: "", invites: false))
+                       FfiPeer(host: "::1", port: 0, shortCode: nil, groupTag: nil, sharedTag: nil, instanceName: nil, kind: "other", model: "",
+                               invites: false))
     }
 
     // MARK: Settings and storage
@@ -570,7 +573,7 @@ final class MappingTests: XCTestCase {
         for (k, word) in rows {
             let p = Map.peer(PeerEndpoint(host: "h", port: 1, name: "Model", kind: k, shortCode: "0001", groupTag: nil,
                                           instanceName: "lp-x", acceptsInvites: true))
-            XCTAssertEqual(p, FfiPeer(host: "h", port: 1, shortCode: "0001", groupTag: nil, instanceName: "lp-x", kind: word, model: "Model",
+            XCTAssertEqual(p, FfiPeer(host: "h", port: 1, shortCode: "0001", groupTag: nil, sharedTag: nil, instanceName: "lp-x", kind: word, model: "Model",
                                       invites: true), word)
         }
     }

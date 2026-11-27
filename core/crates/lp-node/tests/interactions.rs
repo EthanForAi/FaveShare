@@ -211,7 +211,10 @@ async fn clips_stop_for_a_device_that_left_or_was_removed_and_resume_after_a_cod
 // invite code alone.
 // Expected: the guessed password is WrongPassword; the password join with a code is
 // WrongPassword too (nobody knows the password); the invite code alone works: C becomes A's
-// device, in the same auto-password group (auto_password, password not known), 3 members.
+// device (same person), in A's My devices made for the code with a random password
+// (auto_password, password not known); since 1.1 the join itself lists A and C (My devices)
+// and the shared group with B reaches C right after over My devices: C is then in it and
+// lists exactly A, B and C. (1.0 had one group of 3 at once.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn code_joins_into_a_group_made_by_a_nearby_invite() {
     let root = tmp();
@@ -235,7 +238,35 @@ async fn code_joins_into_a_group_made_by_a_nearby_invite() {
     let gc = c.node.group_state().unwrap();
     assert!(gc.auto_password && !gc.password_known);
     assert_eq!(gc.my_person, a.node.group_state().unwrap().my_person);
-    assert_eq!(gc.members.len(), 3);
+    let mut ac = vec![a.node.device_id(), c.node.device_id()];
+    ac.sort();
+    let ids = |d: &Dev| {
+        let mut v: Vec<_> = d
+            .node
+            .group_state()
+            .unwrap()
+            .members
+            .iter()
+            .map(|m| m.device)
+            .collect();
+        v.sort();
+        v
+    };
+    assert_eq!(ids(&c), ac);
+    wait_until(10, "C gets the shared group", || {
+        c.node.group_state().unwrap().in_shared
+    })
+    .await;
+    let mut abc = vec![a.node.device_id(), b.node.device_id(), c.node.device_id()];
+    abc.sort();
+    wait_until(10, "C lists B", || ids(&c) == abc).await;
+    assert!(c
+        .node
+        .group_state()
+        .unwrap()
+        .members
+        .iter()
+        .all(|m| !m.removed));
 }
 
 // Case: B is in a password group with its Mac; A invites B; while the prompt shows B leaves
@@ -280,8 +311,10 @@ async fn leaving_while_an_invitation_shows_then_accepting() {
 
 // Case: A is a teammate in X's password Team; A invites B; while B's prompt shows A leaves
 // X's group; then B accepts.
-// Expected: A, now in no group, makes a new group with a random password and B joins it
-// (Joined); A and B: 2 members, auto_password; X lists A as removed and never B.
+// Expected: A, now in no group, makes a new shared group with a random password and B joins
+// it (Joined); A and B: in that shared group at shared epoch 1, A listing exactly A and B; X
+// lists A as removed and never B. (1.0 checked auto_password, which in 1.1 describes My
+// devices: A has none.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_inviter_leaving_its_group_while_its_invitation_shows() {
     let root = tmp();
@@ -310,8 +343,14 @@ async fn the_inviter_leaving_its_group_while_its_invitation_shows() {
     b.node.answer_invite(p.id, true, None).await.unwrap();
     assert_eq!(invite_answer(&a, out.id).await.0, InviteOutcome::Joined);
     let ga = a.node.group_state().unwrap();
-    assert!(ga.in_group && ga.auto_password);
-    assert_eq!(ga.members.len(), 2);
+    assert!(ga.in_group && ga.in_shared && !ga.auto_password);
+    assert_eq!(ga.shared_epoch, Some(1));
+    let mut v: Vec<_> = ga.members.iter().map(|m| m.device).collect();
+    v.sort();
+    let mut ab = vec![a.node.device_id(), b.node.device_id()];
+    ab.sort();
+    assert_eq!(v, ab);
+    assert!(b.node.group_state().unwrap().in_shared);
     wait_until(10, "X sees A leave", || {
         member(&x, &a).is_some_and(|m| m.removed)
     })
@@ -592,10 +631,12 @@ async fn my_device_invitation_shares_clips_and_only_me_until_it_leaves_or_is_rem
 // Case: my Mac invites Anna's device as a new person and she accepts; the Mac then invites the
 // same device as "my device" (stale nearby list); a third device's new-person invitation is
 // showing on a fourth device when my Mac sends that fourth device an "Add my device" one.
-// Expected: the second invitation is AlreadyMember (it is in my group; nothing changes, she
-// stays her own person and still lacks my Only me note); one invitation at a time: the
-// my-device invitation to the busy device is Busy and its prompt still shows the first
-// (mine = false).
+// Expected: since 1.1 she is in my shared group but not in My devices, so the "my device"
+// invitation is not AlreadyMember (1.0: one group, AlreadyMember): her device shows it as an
+// "Add my device" prompt (mine = true, from "Mac"); she declines it → Declined; nothing
+// changes: she stays her own person "Anna", still in my shared group, and still lacks my Only
+// me note. One invitation at a time: the my-device invitation to the busy device is Busy and
+// its prompt still shows the first (mine = false).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_my_device_invitation_right_after_a_new_person_one() {
     let root = tmp();
@@ -611,13 +652,18 @@ async fn a_my_device_invitation_right_after_a_new_person_one() {
     );
     let inst = anna.node.discovery_info().unwrap().instance_name;
     let again = mac.node.invite_as(&inst, true).await.unwrap();
+    wait_until(10, "shown", || anna.node.pending_invite().is_some()).await;
+    let p = anna.node.pending_invite().unwrap();
+    assert!(p.mine && p.from_name == "Mac", "{p:?}");
+    anna.node.answer_invite(p.id, false, None).await.unwrap();
     assert_eq!(
         invite_answer(&mac, again.id).await.0,
-        InviteOutcome::AlreadyMember
+        InviteOutcome::Declined
     );
     let ga = anna.node.group_state().unwrap();
     assert_eq!(ga.my_person, anna.node.device_id());
     assert_eq!(ga.my_person_name.as_deref(), Some("Anna"));
+    assert!(ga.in_shared);
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert!(!anna.has(&private));
 
@@ -633,9 +679,10 @@ async fn a_my_device_invitation_right_after_a_new_person_one() {
 // Case: X founds a password Team ("Xu"); A joins as a new person "Ann" and keeps an Only me
 // note; A invites B as its device (mine = true); B accepts with the name "Bob".
 // Expected: B's prompt says mine, names Ann's person and lists Ann first; after Joined B is
-// Ann's device (same person, name stays "Ann", not "Bob"), the group is still the password
-// Team (not auto) and B does not know the password; X lists B under Ann's person; B gets Ann's
-// Only me note; X never does.
+// Ann's device (same person, name stays "Ann", not "Bob"). Since 1.1 B joins Ann's My devices,
+// which A made for this invitation with a random password (auto_password, B does not know it;
+// 1.0 put B in X's password Team, not auto), and X's shared group (a team) reaches B over My
+// devices; X lists B under Ann's person; B gets Ann's Only me note; X never does.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn my_device_invitation_into_a_team_group() {
     let root = tmp();
@@ -671,7 +718,12 @@ async fn my_device_invitation_into_a_team_group() {
     let (ga, gb) = (a.node.group_state().unwrap(), b.node.group_state().unwrap());
     assert_eq!(gb.my_person, ga.my_person);
     assert_eq!(gb.my_person_name.as_deref(), Some("Ann"));
-    assert!(gb.is_team && !gb.auto_password && !gb.password_known);
+    assert!(gb.auto_password && !gb.password_known);
+    wait_until(20, "X's shared group reaches B", || {
+        let g = b.node.group_state().unwrap();
+        g.in_shared && g.is_team
+    })
+    .await;
     wait_until(20, "Ann's Only me on her new device", || b.has(&private)).await;
     wait_until(20, "X lists B under Ann", || {
         member(&x, &b).is_some_and(|m| m.person == ga.my_person)
@@ -680,11 +732,15 @@ async fn my_device_invitation_into_a_team_group() {
     assert!(!x.has(&private));
 }
 
-// Case: X removes A from X's password Team; A, now removed, invites B as its device.
-// Expected: the removed device reports the "start screen" state (in_group true, removed true,
-// phase RemovedFromGroup, one RemovedFromGroup event) and can still invite: B joins as A's
-// device in a new auto-password group of 2 (one person), A is no longer removed; X is not
-// involved (it still lists A removed and never B).
+// Case: X removes A (a new person in X's shared group) from X's password Team; A then invites
+// B as its device.
+// Expected: since 1.1 being removed from a shared group is not "this device was removed"
+// (that is about My devices; 1.0 showed the start screen: in_group true, removed true, phase
+// RemovedFromGroup, one RemovedFromGroup event): A simply forgets the shared group — in no
+// group, not removed, not in_shared, phase NoGroup, no RemovedFromGroup event. It can still
+// invite, and the prompt names no person and no people: B joins as A's device in a new
+// auto-password My devices of 2 (one person), A not removed; X is not involved (it still lists
+// A removed and never B).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_removed_device_invites_its_own_new_device() {
     let root = tmp();
@@ -704,16 +760,19 @@ async fn a_removed_device_invites_its_own_new_device() {
         .unwrap();
     wait_until(10, "connected", || x.online() == 1).await;
     x.node.remove_member(&a.node.device_id()).unwrap();
-    wait_until(10, "A removed", || a.node.group_state().unwrap().removed).await;
+    wait_until(10, "A out of X's shared group", || {
+        !a.node.group_state().unwrap().in_shared
+    })
+    .await;
     let g = a.node.group_state().unwrap();
-    assert!(g.in_group && g.removed);
+    assert!(!g.in_group && !g.removed && !g.in_shared);
     assert_eq!(
         a.node.sync_status().unwrap().phase,
-        lp_node::SyncPhase::RemovedFromGroup
+        lp_node::SyncPhase::NoGroup
     );
     assert_eq!(
         a.events.count(|e| matches!(e, CoreEvent::RemovedFromGroup)),
-        1
+        0
     );
 
     browse_all(&[&a, &b]);
@@ -725,7 +784,7 @@ async fn a_removed_device_invites_its_own_new_device() {
     assert_eq!(
         (p.person_name.clone(), p.people.clone()),
         (None, vec![]),
-        "removed: no group shown"
+        "no group: none shown"
     );
     b.node.answer_invite(p.id, true, None).await.unwrap();
     assert_eq!(invite_answer(&a, out.id).await.0, InviteOutcome::Joined);

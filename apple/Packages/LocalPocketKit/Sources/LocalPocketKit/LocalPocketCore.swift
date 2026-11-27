@@ -135,8 +135,10 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     func cancelInvite(id: UInt64) async
     /// The invitation waiting here, if any.
     func pendingInvite() async -> IncomingInvite?
-    /// Accept (leave the current group, join the inviter's as a new person named `name`) or
-    /// decline. Throws `.notFound` if it was withdrawn or timed out.
+    /// Accept or decline. Accepting a shared-group invitation moves my whole person to the
+    /// inviter's shared group as a new person named `name` (leaving the shared group it was in; My
+    /// devices stay linked); accepting "Add my device" makes this device the inviter's, leaving My
+    /// devices and the shared group. Throws `.notFound` if it was withdrawn or timed out.
     func answerInvite(id: UInt64, accept: Bool, name: String?) async throws
     /// Leave the shared group with all of my devices; they stay linked (My devices).
     func leaveSharedGroup() async throws

@@ -149,14 +149,22 @@ async fn remove_person_removes_all_their_devices() {
         .remove_person(&me.node.group_state().unwrap().my_person)
         .is_err());
     assert_eq!(me.node.remove_person(&person).unwrap(), 2);
-    wait_until(15, "both of her devices are out of the shared group", || {
-        !wife.node.group_state().unwrap().in_shared && !wife_phone.node.group_state().unwrap().in_shared
-    })
+    wait_until(
+        15,
+        "both of her devices are out of the shared group",
+        || {
+            !wife.node.group_state().unwrap().in_shared
+                && !wife_phone.node.group_state().unwrap().in_shared
+        },
+    )
     .await;
     // 1.1: her own devices stay linked to each other (My devices).
     let wg = wife.node.group_state().unwrap();
     assert!(wg.in_group && !wg.removed);
-    assert!(wg.members.iter().any(|m| m.device == wife_phone.node.device_id() && !m.removed));
+    assert!(wg
+        .members
+        .iter()
+        .any(|m| m.device == wife_phone.node.device_id() && !m.removed));
     assert!(me.in_group());
     for d in [&me, &wife, &wife_phone] {
         d.node.shutdown().await;
@@ -353,13 +361,17 @@ async fn remove_person_refusals() {
 // Case: invite codes that must not work through join_with_invite: a cancelled one, an
 // "Invite family" code used in a password join as "Another of my devices", and (on a second
 // admitter) the right code after five wrong ones from the same address; then an "Add my device" invite used with a name; then a device
-// already in a group uses a fresh invite; and an invite to a device in no group.
+// already in a group uses a fresh "Invite family" invite; and an invite to a device in no group.
 // Expected: WrongDeviceCode for the cancelled code, for the family code in the password join
 // and for each of the five wrong codes; the right code after them is TooManyAttempts (1–300 s)
 // and adds nobody; the my-device join ignores the name (my person keeps "Wen" and the
-// joiner names nobody); a device already in a group gets Invalid("this device is already in a
-// group") without using up the invite (it still works for another device); a device in no
-// group never admits: the joiner's attempt fails (no group made anywhere).
+// joiner names nobody); my iPhone, already one of my devices, using a fresh "Invite family"
+// code is not refused since 1.1 (joining a shared group as a new person keeps My devices;
+// 1.0 said Invalid("this device is already in a group") and kept the invite): it joins my
+// shared group (made by the Mac now) as my device, still my person "Wen", and the code is
+// used up, so another device gets WrongDeviceCode with it and joins with a fresh one as
+// "Olga"; a device in no group never admits: the joiner's attempt fails (no group made
+// anywhere).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn invite_codes_that_must_not_work_and_names_with_my_device_invites() {
     let root = tmp();
@@ -433,14 +445,28 @@ async fn invite_codes_that_must_not_work_and_names_with_my_device_invites() {
     assert_eq!(g.my_person_name.as_deref(), Some("Wen"));
 
     let code = mac.node.new_invite(false).unwrap().code;
+    phone
+        .node
+        .join_with_invite(&addr, &code, None)
+        .await
+        .unwrap();
+    let wen = mac.node.group_state().unwrap().my_person;
+    let g = phone.node.group_state().unwrap();
     assert_eq!(
-        phone
+        (g.in_shared, g.my_person, g.my_person_name.as_deref()),
+        (true, wen, Some("Wen"))
+    );
+    assert!(mac.node.group_state().unwrap().in_shared);
+    assert_eq!(
+        other
             .node
-            .join_with_invite(&addr, &code, None)
+            .join_with_invite(&addr, &code, Some("Olga".into()))
             .await
             .unwrap_err(),
-        lp_model::CoreError::Invalid("this device is already in a group".into())
+        wrong,
+        "the family code was used"
     );
+    let code = mac.node.new_invite(false).unwrap().code;
     other
         .node
         .join_with_invite(&addr, &code, Some("Olga".into()))
@@ -478,13 +504,20 @@ async fn leaving_is_never_reported_as_being_removed() {
     browse(&[&mac, &phone]);
     let note = mac.note("before leaving");
     wait_until(15, "synced", || phone.has(&note)).await;
-    let removed_events = |d: &Dev| d.events.count(|e| matches!(e, lp_model::CoreEvent::RemovedFromGroup));
+    let removed_events = |d: &Dev| {
+        d.events
+            .count(|e| matches!(e, lp_model::CoreEvent::RemovedFromGroup))
+    };
     assert_eq!(removed_events(&phone), 0);
 
     phone.node.leave_group().await.unwrap();
     // Give a late session end the time to arrive (it ends within the push grace).
     tokio::time::sleep(Duration::from_millis(1500)).await;
-    assert_eq!(removed_events(&phone), 0, "a voluntary leave is not a removal");
+    assert_eq!(
+        removed_events(&phone),
+        0,
+        "a voluntary leave is not a removal"
+    );
     let g = phone.node.group_state().unwrap();
     assert!(!g.in_group && !g.removed);
     let me = phone.node.device_id();
@@ -497,5 +530,121 @@ async fn leaving_is_never_reported_as_being_removed() {
             .any(|m| m.device == me && m.removed)
     })
     .await;
-    assert_eq!(removed_events(&mac), 0, "the Mac itself was not removed either");
+    assert_eq!(
+        removed_events(&mac),
+        0,
+        "the Mac itself was not removed either"
+    );
+}
+
+// Case: Ben joins Anna's shared group with her "Invite family" code and syncs with her; Anna
+// shows a second "Invite family" code and Ben enters it too (the group he is already in).
+// Expected: the second join succeeds and changes nothing: 2 s later Ben is still in the
+// shared group and both list exactly Anna and Ben, nobody removed, and Ben is still his own
+// person named "Ben". Before the fix Ben's device left the group first (signing his whole
+// person's removal), so right after the "successful" join Anna listed Ben as removed and Ben
+// was in no group.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_second_code_into_the_same_shared_group_keeps_me_in_it() {
+    let root = tmp();
+    let a = Dev::start("Anna's Mac", &root.path().join("a")).await;
+    let b = Dev::start("Ben's Mac", &root.path().join("b")).await;
+    a.node.create_team(PW, Some("Anna")).await.unwrap();
+    let addr = a.addr().await;
+    let code = a.node.new_invite(false).unwrap().code;
+    b.node
+        .join_with_invite(&addr, &code, Some("Ben".into()))
+        .await
+        .unwrap();
+    browse(&[&a, &b]);
+    wait_until(10, "connected", || a.online() == 1).await;
+    let shared_epoch = a.node.group_state().unwrap().shared_epoch;
+
+    let code = a.node.new_invite(false).unwrap().code;
+    b.node.join_with_invite(&addr, &code, None).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(2000)).await;
+    let list = |d: &Dev| {
+        let mut v: Vec<(String, bool)> = d
+            .node
+            .group_state()
+            .unwrap()
+            .members
+            .into_iter()
+            .map(|m| (m.name, m.removed))
+            .collect();
+        v.sort();
+        v
+    };
+    let want = vec![
+        ("Anna's Mac".to_string(), false),
+        ("Ben's Mac".to_string(), false),
+    ];
+    assert_eq!(list(&a), want);
+    assert_eq!(list(&b), want);
+    let gb = b.node.group_state().unwrap();
+    assert!(gb.in_shared && !gb.removed);
+    assert_eq!(gb.shared_epoch, shared_epoch);
+    assert_eq!(gb.my_person, b.node.device_id());
+    assert_eq!(gb.my_person_name.as_deref(), Some("Ben"));
+    assert!(a.node.group_state().unwrap().in_shared);
+}
+
+// Case: my MacBook joins my Mac as my device, syncs, and leaves (the Mac keeps it as a removed
+// entry of My devices); the Mac then gives it an "Invite family" code and it joins as a new
+// person named "Lin".
+// Expected: on the Mac the MacBook is listed exactly once, as a current member (not removed)
+// of the shared group, with its own person id and the person name "Lin", and the Mac is in a
+// team; on the MacBook the Mac is listed, not removed. Before the fix the Mac's device list
+// kept only the removed My devices entry and never showed the MacBook again (the shared-group
+// entry was skipped because the device id was already listed).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_former_device_of_mine_rejoining_as_a_new_person_is_listed() {
+    let root = tmp();
+    let mac = Dev::start("My Mac", &root.path().join("mac")).await;
+    let book = Dev::start("MacBook", &root.path().join("book")).await;
+    mac.node.create_team(PW, Some("Wen")).await.unwrap();
+    book.join_mine(&mac, PW).await.unwrap();
+    browse(&[&mac, &book]);
+    wait_until(10, "connected", || mac.online() == 1).await;
+    let ib = book.node.device_id();
+    book.node.leave_group().await.unwrap();
+    wait_until(10, "the Mac sees the MacBook removed", || {
+        mac.node
+            .group_state()
+            .unwrap()
+            .members
+            .iter()
+            .any(|m| m.device == ib && m.removed)
+    })
+    .await;
+
+    let code = mac.node.new_invite(false).unwrap().code;
+    book.node
+        .join_with_invite(&mac.addr().await, &code, Some("Lin".into()))
+        .await
+        .unwrap();
+    wait_until(10, "the Mac knows Lin's name", || {
+        mac.node
+            .group_state()
+            .unwrap()
+            .members
+            .iter()
+            .any(|m| m.device == ib && m.person_name.as_deref() == Some("Lin"))
+    })
+    .await;
+    let g = mac.node.group_state().unwrap();
+    let rows: Vec<_> = g
+        .members
+        .iter()
+        .filter(|m| m.device == ib)
+        .map(|m| (m.removed, m.person, m.person_name.clone()))
+        .collect();
+    assert_eq!(rows, vec![(false, ib, Some("Lin".to_string()))]);
+    assert!(g.in_shared && g.is_team);
+    let gb = book.node.group_state().unwrap();
+    assert!(gb
+        .members
+        .iter()
+        .any(|m| m.device == mac.node.device_id() && !m.removed));
+    assert_eq!(gb.my_person, ib);
 }

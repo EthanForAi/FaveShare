@@ -222,7 +222,8 @@ fn has_text(d: &Dev, t: &str) -> bool {
 
 // Case: me: Mac (founder), iPhone and iPad (both "Add my device" through the Mac, connected
 // only to the Mac); wife: Mac (new person, through my Mac) and her iPhone (her device, through
-// her Mac). Text copied on my Mac, on my iPhone and on her Mac; then a Team favorite from my
+// her Mac with her "Add my device" invite code: her Mac only joined my shared group, so its My
+// devices has a random password and the 1.0 password join would be refused). Text copied on my Mac, on my iPhone and on her Mac; then a Team favorite from my
 // Mac and one from hers (barriers: sessions handle clips before records).
 // Expected: my Mac's text reaches my iPhone and iPad (from my Mac); my iPhone's text reaches
 // my Mac and, relayed by the Mac, my iPad, still marked as from my iPhone; her Mac's text
@@ -249,7 +250,12 @@ async fn text_reaches_each_of_my_devices_once_relayed_and_never_a_teammate() {
         )
         .await
         .unwrap();
-    wphone.join_mine(&wife, PW).await.unwrap();
+    let code = wife.node.new_invite(true).unwrap().code;
+    wphone
+        .node
+        .join_with_invite(&wife.addr().await, &code, None)
+        .await
+        .unwrap();
     wait_until(15, "all connected", || {
         mac.online() == 3 && wife.online() == 2
     })

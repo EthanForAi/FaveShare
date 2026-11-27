@@ -254,8 +254,7 @@ impl Inner {
         let removed = lock(&self.state).removed;
         let today = day_number(wall_ms());
         move |tag: Option<&str>| {
-            !removed
-                && tag.is_some_and(|t| matches!(self.group.tag_matches(t, today), Ok(true)))
+            !removed && tag.is_some_and(|t| matches!(self.group.tag_matches(t, today), Ok(true)))
         }
     }
 
@@ -273,7 +272,9 @@ impl Inner {
             // Already with me in the shared group.
             let today = day_number(wall_ms());
             if self.in_shared()
-                && p.shared_tag.as_deref().is_some_and(|t| matches!(self.shared.tag_matches(t, today), Ok(true)))
+                && p.shared_tag
+                    .as_deref()
+                    .is_some_and(|t| matches!(self.shared.tag_matches(t, today), Ok(true)))
             {
                 continue;
             }
@@ -401,6 +402,9 @@ impl Inner {
                 }
                 .create_auto_group()
                 .await?;
+                // Made for a device already in a shared group: its person's name comes along,
+                // so the invited device knows it at once (as `ensure_personal_now` does).
+                self.copy_person_name_to_personal()?;
             }
         } else if !self.in_shared() {
             self.create_shared().await?;
@@ -484,7 +488,10 @@ impl Inner {
         } else {
             let today = day_number(wall_ms());
             self.in_shared()
-                && offer.tag.as_deref().is_some_and(|t| matches!(self.shared.tag_matches(t, today), Ok(true)))
+                && offer
+                    .tag
+                    .as_deref()
+                    .is_some_and(|t| matches!(self.shared.tag_matches(t, today), Ok(true)))
         };
         if already {
             ch.already_member().await;
@@ -569,9 +576,19 @@ impl Inner {
         if !lock(&self.state).network_allowed {
             return Err(CoreError::NetworkNotAllowed);
         }
-        let person = if offer.mine { None } else { Some(self.my_person_id()) };
+        let person = if offer.mine {
+            None
+        } else {
+            Some(self.person_for_shared_join())
+        };
         let (cfg, log) = ch
-            .accept(&self.identity, &self.store.device_name(), self.device_kind, offer.mine, person)
+            .accept(
+                &self.identity,
+                &self.store.device_name(),
+                self.device_kind,
+                offer.mine,
+                person,
+            )
             .await?;
         let node = Node {
             inner: self.clone(),
@@ -581,10 +598,7 @@ impl Inner {
             IpAddr::V6(a) => a.to_string(),
         };
         if !offer.mine {
-            if self.in_shared() {
-                self.leave_shared_person().await?;
-            }
-            self.joined_shared(&cfg, &log)?;
+            self.enter_shared_by_join(&cfg, &log).await?;
             if let Some(n) = name.filter(|n| crate::node::has_visible_char(n)) {
                 node.set_person_name(&n)?;
             }
@@ -646,8 +660,17 @@ impl Inner {
                 lock(&self.state).leaving = false;
                 return Err(err);
             }
-            if !lock(&self.state).sessions.is_empty() {
-                tokio::time::sleep(LEAVE_PUSH_GRACE).await;
+            // Each My devices session pushes the Remove, says Bye and ends. Wait for that (a
+            // session busy streaming a file gets there later than an idle one): a short first
+            // pause, then until they have ended, at most `LEAVE_PUSH_MAX`.
+            if lock(&self.state).sessions.values().any(|s| s.layer == crate::layer::Layer::Personal) {
+                let start = tokio::time::Instant::now();
+                tokio::time::sleep(LEAVE_PUSH_GRACE.min(Duration::from_millis(100))).await;
+                while start.elapsed() < crate::node::LEAVE_PUSH_MAX
+                    && lock(&self.state).sessions.values().any(|s| s.layer == crate::layer::Layer::Personal)
+                {
+                    tokio::time::sleep(Duration::from_millis(50)).await;
+                }
             }
         }
         Ok(())
@@ -692,14 +715,18 @@ impl Inner {
         let me = self.clone();
         blocking_on(move || {
             let (_cfg, entry) =
-                me.mgr(layer).change_password_full(&random_password(), me.store.now_hlc(), true)?;
+                me.mgr(layer)
+                    .change_password_full(&random_password(), me.store.now_hlc(), true)?;
             let log = me.log_of(layer)?;
             let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
             me.append_to(layer, &ok)?;
             Ok(())
         })
         .await?;
-        tracing::info!(?layer, "group password changed automatically after a removal");
+        tracing::info!(
+            ?layer,
+            "group password changed automatically after a removal"
+        );
         Ok(())
     }
 }
@@ -766,12 +793,18 @@ mod tests {
 
     fn peer_of(n: &Node) -> DiscoveredPeer {
         let info = n.discovery_info().unwrap();
-        let txt = |k: &str| info.txt.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone());
+        let txt = |k: &str| {
+            info.txt
+                .iter()
+                .find(|(key, _)| key == k)
+                .map(|(_, v)| v.clone())
+        };
         DiscoveredPeer {
             host: "127.0.0.1".into(),
             port: info.port,
             short_code: txt("c"),
             group_tag: txt("g"),
+            shared_tag: txt("s"),
             instance_name: Some(info.instance_name.clone()),
             kind: txt("k"),
             model: txt("n"),
@@ -818,7 +851,10 @@ mod tests {
         for _ in 0..200 {
             let p = random_password();
             assert_eq!(p.len(), 24, "{p}");
-            assert!(p.bytes().all(|b| AUTO_PASSWORD_ALPHABET.contains(&b)), "{p}");
+            assert!(
+                p.bytes().all(|b| AUTO_PASSWORD_ALPHABET.contains(&b)),
+                "{p}"
+            );
             assert!(!p.chars().any(|c| "0O1IlLo".contains(c)), "{p}");
             assert!(seen.insert(p));
         }
@@ -857,16 +893,76 @@ mod tests {
             want: bool,
         }
         let rows = vec![
-            Row { label: "empty log", log: vec![], invalid: vec![], now: 1_000_000, want: false },
-            Row { label: "rename only", log: vec![rename(100_000)], invalid: vec![], now: 1_000_000, want: false },
-            Row { label: "removal, settled", log: vec![remove(100_000)], invalid: vec![], now: 103_000, want: true },
-            Row { label: "removal, 1 ms short", log: vec![remove(100_000)], invalid: vec![], now: 102_999, want: false },
-            Row { label: "change after removal", log: vec![remove(100_000), change(100_500)], invalid: vec![], now: 200_000, want: false },
-            Row { label: "change before removal", log: vec![change(90_000), remove(100_000)], invalid: vec![], now: 200_000, want: true },
-            Row { label: "same time", log: vec![remove(100_000), change(100_000)], invalid: vec![], now: 200_000, want: false },
-            Row { label: "removal not valid", log: vec![remove(100_000)], invalid: vec![0], now: 200_000, want: false },
-            Row { label: "later change not valid", log: vec![remove(100_000), change(150_000)], invalid: vec![1], now: 200_000, want: true },
-            Row { label: "newest removal counts", log: vec![remove(50_000), change(60_000), remove(100_000)], invalid: vec![], now: 103_000, want: true },
+            Row {
+                label: "empty log",
+                log: vec![],
+                invalid: vec![],
+                now: 1_000_000,
+                want: false,
+            },
+            Row {
+                label: "rename only",
+                log: vec![rename(100_000)],
+                invalid: vec![],
+                now: 1_000_000,
+                want: false,
+            },
+            Row {
+                label: "removal, settled",
+                log: vec![remove(100_000)],
+                invalid: vec![],
+                now: 103_000,
+                want: true,
+            },
+            Row {
+                label: "removal, 1 ms short",
+                log: vec![remove(100_000)],
+                invalid: vec![],
+                now: 102_999,
+                want: false,
+            },
+            Row {
+                label: "change after removal",
+                log: vec![remove(100_000), change(100_500)],
+                invalid: vec![],
+                now: 200_000,
+                want: false,
+            },
+            Row {
+                label: "change before removal",
+                log: vec![change(90_000), remove(100_000)],
+                invalid: vec![],
+                now: 200_000,
+                want: true,
+            },
+            Row {
+                label: "same time",
+                log: vec![remove(100_000), change(100_000)],
+                invalid: vec![],
+                now: 200_000,
+                want: false,
+            },
+            Row {
+                label: "removal not valid",
+                log: vec![remove(100_000)],
+                invalid: vec![0],
+                now: 200_000,
+                want: false,
+            },
+            Row {
+                label: "later change not valid",
+                log: vec![remove(100_000), change(150_000)],
+                invalid: vec![1],
+                now: 200_000,
+                want: true,
+            },
+            Row {
+                label: "newest removal counts",
+                log: vec![remove(50_000), change(60_000), remove(100_000)],
+                invalid: vec![],
+                now: 103_000,
+                want: true,
+            },
         ];
         for r in rows {
             let mut valid = all(&r.log);
@@ -895,10 +991,19 @@ mod tests {
         let answered = |rec: &Rec, id: u64, want: InviteOutcome| {
             rec.count(|e| matches!(e, CoreEvent::InviteAnswered { id: i, outcome, .. } if *i == id && *outcome == want))
         };
-        wait_for("declined", || answered(&ra, first.id, InviteOutcome::Declined) == 1).await;
+        wait_for("declined", || {
+            answered(&ra, first.id, InviteOutcome::Declined) == 1
+        })
+        .await;
         let second = a.invite(&id).await.unwrap();
-        wait_for("muted decline", || answered(&ra, second.id, InviteOutcome::Declined) == 1).await;
-        assert_eq!(rb.count(|e| matches!(e, CoreEvent::InviteReceived { .. })), 1);
+        wait_for("muted decline", || {
+            answered(&ra, second.id, InviteOutcome::Declined) == 1
+        })
+        .await;
+        assert_eq!(
+            rb.count(|e| matches!(e, CoreEvent::InviteReceived { .. })),
+            1
+        );
         assert_eq!(lock(&b.inner.invites).muted.len(), 1);
 
         for until in lock(&b.inner.invites).muted.values_mut() {
@@ -906,7 +1011,10 @@ mod tests {
         }
         let _third = a.invite(&id).await.unwrap();
         wait_for("shown again", || b.pending_invite().is_some()).await;
-        assert_eq!(rb.count(|e| matches!(e, CoreEvent::InviteReceived { .. })), 2);
+        assert_eq!(
+            rb.count(|e| matches!(e, CoreEvent::InviteReceived { .. })),
+            2
+        );
         assert!(lock(&b.inner.invites).muted.is_empty());
         a.shutdown().await;
         b.shutdown().await;
@@ -932,7 +1040,10 @@ mod tests {
         assert!(a.invite(&id).await.is_err(), "closed before the handshake");
         assert!(b.pending_invite().is_none());
         assert_eq!(lock(&b.inner.invites).arrivals.len(), 10);
-        assert_eq!(rb.count(|e| matches!(e, CoreEvent::InviteReceived { .. })), 0);
+        assert_eq!(
+            rb.count(|e| matches!(e, CoreEvent::InviteReceived { .. })),
+            0
+        );
 
         lock(&b.inner.invites).arrivals = std::iter::repeat_n(old, 10).collect();
         a.invite(&id).await.unwrap();
@@ -942,29 +1053,65 @@ mod tests {
         b.shutdown().await;
     }
 
-    // Case: a node in a group whose state says "removed" builds the offer it would send; and
-    // the same with the listener closed (network not allowed).
-    // Expected: in the group the offer names the person and people, has a tag and mine =
-    // false; removed → the offer names the device but carries no person, no people and no
-    // group tag; without a listener → NetworkNotAllowed.
+    // Case: a node with My devices (person "Wen") and no shared group builds the offer for a
+    // new-person invitation and for "Add my device"; then the same with its state saying
+    // "removed" (from My devices); then with the listener closed (network not allowed).
+    // (1.0 had one offer per group; 1.1 builds it for the group the invitation is for.)
+    // Expected: new person → names "Wen", people ["Wen"], mine = false and no tag (there is
+    // no shared group yet: it is made when the invitee accepts); "Add my device" → names
+    // "Wen", people ["Wen"], mine = true and the tag of My devices for today. Removed → the
+    // "Add my device" offer still names the device and its person (the name is this person's,
+    // from the people view) but carries no group tag and people falls back to ["Wen"]; the
+    // new-person offer is unchanged. Without a listener → NetworkNotAllowed for both.
     #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
     async fn the_offer_of_a_removed_device_and_without_a_listener() {
         let root = tempfile::tempdir().unwrap();
         let (a, _ra) = start(&root.path().join("a"), "A's Mac").await;
-        a.create_team("correct horse battery", Some("Wen")).await.unwrap();
-        let o = a.inner.build_offer().unwrap();
-        assert_eq!(o.person_name.as_deref(), Some("Wen"));
-        assert!(!o.mine, "an offer is a new-person invitation until invite_as sets mine");
-        assert_eq!(o.people, vec!["Wen".to_string()]);
-        assert!(o.tag.is_some());
-        lock(&a.inner.state).removed = true;
-        let o = a.inner.build_offer().unwrap();
+        a.create_team("correct horse battery", Some("Wen"))
+            .await
+            .unwrap();
+        let tag = a
+            .inner
+            .group
+            .config()
+            .unwrap()
+            .unwrap()
+            .discovery_tag(day_number(wall_ms()));
+        let wen = || Some("Wen".to_string());
+        let o = a.inner.build_offer(false).unwrap();
         assert_eq!(o.name, "A's Mac");
-        assert_eq!((o.person_name, o.people, o.tag), (None, vec![], None));
+        assert_eq!(
+            (o.person_name, o.people, o.tag, o.mine),
+            (wen(), vec!["Wen".to_string()], None, false)
+        );
+        let o = a.inner.build_offer(true).unwrap();
+        assert_eq!(
+            (o.person_name, o.people, o.tag, o.mine),
+            (wen(), vec!["Wen".to_string()], Some(tag), true)
+        );
+        lock(&a.inner.state).removed = true;
+        let o = a.inner.build_offer(true).unwrap();
+        assert_eq!(o.name, "A's Mac");
+        assert_eq!(
+            (o.person_name, o.people, o.tag, o.mine),
+            (wen(), vec!["Wen".to_string()], None, true)
+        );
+        let o = a.inner.build_offer(false).unwrap();
+        assert_eq!(
+            (o.person_name, o.people, o.tag, o.mine),
+            (wen(), vec!["Wen".to_string()], None, false)
+        );
         lock(&a.inner.state).removed = false;
         a.set_network_allowed(false);
         wait_for("listener closed", || a.listen_port().is_none()).await;
-        assert!(matches!(a.inner.build_offer(), Err(CoreError::NetworkNotAllowed)));
+        assert!(matches!(
+            a.inner.build_offer(false),
+            Err(CoreError::NetworkNotAllowed)
+        ));
+        assert!(matches!(
+            a.inner.build_offer(true),
+            Err(CoreError::NetworkNotAllowed)
+        ));
         a.shutdown().await;
     }
 }

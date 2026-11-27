@@ -105,15 +105,27 @@ final class InviteBridgeTests: RustCoreTestCase {
     // MARK: QR invites
 
     func testNewInviteNeedsAGroup() async throws {
-        // Case: newInvite(myDevice: true / false) and newDeviceCode on a device without a group.
-        // Expected: .noGroup each time.
+        // Case: on a device without a group: newInvite(myDevice: false) (invite to a shared group); then
+        // newInvite(myDevice: true) ("Add my device"); then newDeviceCode and newInvite(myDevice: false) again.
+        // Expected (1.1): a shared-group invitation needs a group: .noGroup, and still no group; "Add my device"
+        // makes My devices of one first (a device alone has them), so it returns an invite with myDevice true and
+        // the device is now in a group (not in a shared group, just this device); after that newDeviceCode and
+        // the shared-group invite succeed too (myDevice false).
         let core = try makeCore("Mac")
-        for mine in [true, false] {
-            let e = await caught { _ = try await core.newInvite(myDevice: mine) }
-            XCTAssertEqual(e, .noGroup, "mine \(mine)")
-        }
-        let e = await caught { _ = try await core.newDeviceCode() }
+        let e = await caught { _ = try await core.newInvite(myDevice: false) }
         XCTAssertEqual(e, .noGroup)
+        let before = try await core.groupState()
+        XCTAssertFalse(before.hasGroup)
+        let mine = try await core.newInvite(myDevice: true)
+        XCTAssertTrue(mine.myDevice)
+        let g = try await core.groupState()
+        XCTAssertTrue(g.hasGroup)
+        XCTAssertFalse(g.inShared)
+        XCTAssertEqual(g.members.map(\.isThisDevice), [true])
+        let code = try await core.newDeviceCode()
+        XCTAssertNotNil(code.range(of: "^[A-Z0-9]{4}-[A-Z0-9]{4}$", options: .regularExpression), code)
+        let family = try await core.newInvite(myDevice: false)
+        XCTAssertFalse(family.myDevice)
     }
 
     func testNewInviteShapeExpiryAndPort() async throws {
@@ -141,9 +153,10 @@ final class InviteBridgeTests: RustCoreTestCase {
 
     func testJoinWithInviteErrors() async throws {
         // Case: joinWithInvite against a closed port; against a real group device with a made-up code;
-        // from a device that is already in a group.
+        // from a device that already has its own group, with a shared-group ("family") invite.
         // Expected: "Couldn't reach that device. Make sure it is on the same Wi-Fi and FaveShare is open on it.";
-        // .wrongDeviceCode; .invalid("This device is already in a sync group."). The joiner stays without a group.
+        // .wrongDeviceCode, and the joiner stays without a group; (1.1) the device with its own group joins A's
+        // shared group as a new person and keeps its My devices: no error, inShared, isTeam, members C and A.
         let a = try makeCore("A")
         try await a.createGroup(password: password)
         let port = try unwrap(await a.discoveryInfo()).port
@@ -160,7 +173,11 @@ final class InviteBridgeTests: RustCoreTestCase {
         try await c.createGroup(password: "c's own long password")
         let code = try await a.newInvite(myDevice: false).code
         let e3 = await caught { try await c.joinWithInvite(endpoint: ep, code: code, name: nil) }
-        XCTAssertEqual(e3, .invalid("This device is already in a sync group."))
+        XCTAssertNil(e3)
+        let gc = try await c.groupState()
+        XCTAssertTrue(gc.inShared)
+        XCTAssertTrue(gc.isTeam)
+        XCTAssertEqual(Set(gc.members.map(\.name)), ["C", "A"])
     }
 
     // MARK: Leaving and removing people

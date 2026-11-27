@@ -258,6 +258,7 @@ async fn abandoned_joins_count_towards_the_lock_out() {
             "Joiner",
             lp_model::DeviceKind::Mac,
             lp_crypto::JoinAs::NewPerson,
+            None,
         )
         .await;
         assert_eq!(r.err(), Some(CoreError::Closed), "abandoned join {i}");

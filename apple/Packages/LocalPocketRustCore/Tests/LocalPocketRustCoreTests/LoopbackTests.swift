@@ -106,7 +106,8 @@ final class LoopbackTests: RustCoreTestCase {
         XCTAssertTrue(gb.isTeam, "B is a new person")
         XCTAssertEqual(gb.myPersonName, "Anna")
         XCTAssertEqual(Set(gb.members.map(\.name)), ["Wen's Mac", "Anna's iPhone"])
-        // A group made by a nearby invite has a random password that is never shown (autoPassword):
+        // A group made by a nearby invite has a random password that is never shown (autoPassword; 1.1: both are
+        // only in the shared group, without My devices, so neither has a password of its own):
         // revealPassword gives nil on the inviter, and the invitee never knew one.
         let pwA = try await a.revealPassword()
         XCTAssertNil(pwA, "no password to show in an invite-made group")

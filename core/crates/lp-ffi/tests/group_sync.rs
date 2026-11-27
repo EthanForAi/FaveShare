@@ -18,8 +18,11 @@ fn new_person() -> FfiJoinAs {
 // Expected: the state says so (not in a group, not removed, no epoch, no members, password
 // unknown, 0 failures, not a team); sync phase NoGroup with 0 peers; "Show password" is
 // None; remove_member → NoGroup (or Invalid for this device's own id); change_password,
-// set_person_name and new_device_code → NoGroup; a too-short password for create_group or
-// change_password → Invalid with the 10-character rule.
+// set_person_name → NoGroup; a too-short password for create_group or change_password →
+// Invalid with the 10-character rule; the device is its own person (my_person_id = its device
+// id; 1.0 reported the all-zero id). Last, new_device_code works since 1.1 (it makes My
+// devices of one with a random password; 1.0 said NoGroup): a XXXX-XXXX code, and the device
+// is then in a group at epoch 1 with auto_password and the password not known.
 #[test]
 fn group_calls_without_a_group() {
     let tmp = tempfile::tempdir().unwrap();
@@ -30,6 +33,7 @@ fn group_calls_without_a_group() {
             g,
             FfiGroupState {
                 in_group: false,
+                in_shared: false,
                 removed: false,
                 this_device_id: n.device_id(),
                 this_name: "Studio".into(),
@@ -39,7 +43,7 @@ fn group_calls_without_a_group() {
                 password_known: false,
                 join_failures: 0,
                 short_code: n.short_code(),
-                my_person_id: "00".repeat(16),
+                my_person_id: n.device_id(),
                 my_person_name: None,
                 is_team: false,
                 auto_password: false,
@@ -76,8 +80,6 @@ fn group_calls_without_a_group() {
             n.set_person_name("Wen".into()).await,
             Err(FfiError::NoGroup)
         );
-        assert_eq!(n.new_device_code(), Err(FfiError::NoGroup));
-        n.cancel_device_code();
         for pw in ["", "123456789", "九个字符不够长呀"] {
             assert_eq!(
                 n.create_group(pw.into(), None).await,
@@ -86,6 +88,14 @@ fn group_calls_without_a_group() {
             );
         }
         assert!(!n.group_state().await.unwrap().in_group);
+        let code = n.new_device_code().unwrap();
+        assert_eq!((code.len(), code.as_bytes()[4]), (9, b'-'), "{code}");
+        n.cancel_device_code();
+        let g = n.group_state().await.unwrap();
+        assert_eq!(
+            (g.in_group, g.epoch, g.auto_password, g.password_known),
+            (true, Some(1), true, false)
+        );
         n.shutdown().await;
     });
 }
@@ -183,10 +193,13 @@ fn founder_operations() {
 
 // Case: `join` failing before or without a password check: the network is not allowed; the
 // host is empty or has a space; nothing listens on the port; the device at the address is in
-// no group; this device is already in a group.
+// no group; a founder of its own group (one device) joins that device as a new person.
 // Expected: NetworkNotAllowed; Invalid("empty host") / Invalid("host contains invalid
-// characters"); Io; Closed; Invalid("this device is already in a group"). None of them
-// leaves the joiner in a group or adds a static peer.
+// characters"); Io; Closed; and Closed for the founder too: since 1.1 joining a shared group
+// as a new person keeps My devices, so it is not refused up front (1.0: Invalid("this device
+// is already in a group"); the refusal for a linked device joining as someone's device is in
+// lp-node `join_when_already_in_a_group_is_refused`). None of them leaves the joiner in a
+// (new) group or adds a static peer; the founder keeps its group of one.
 #[test]
 fn join_error_mapping() {
     let (ta, tb, tc) = (
@@ -236,8 +249,11 @@ fn join_error_mapping() {
                 .join("127.0.0.1".into(), loner_port, PW.into(), new_person())
                 .await
                 .err(),
-            Some(invalid(ALREADY))
+            Some(FfiError::Closed)
         );
+        let g = founder.group_state().await.unwrap();
+        assert_eq!((g.in_group, g.in_shared, g.members.len()), (true, false, 1));
+        assert_eq!(founder.static_peers(), Ok(vec![]));
         for n in [&loner, &b, &founder] {
             n.shutdown().await;
         }
@@ -307,8 +323,10 @@ fn wrong_password_counts_down_to_the_lock_out() {
 // "localhost", "LOCALHOST" and "localhost." (one counter), then one through "127.0.0.1"
 // (another counter); then a successful join, a removal, and one more wrong password.
 // Expected: 4, 3, 2 for the three spellings of localhost; 4 for the first try through the
-// IP address (a separate estimate, although the admitter counts per address); after the
-// success the estimate starts again at 4.
+// IP address (a separate estimate, although the admitter counts per address); the success
+// lists 2 members; after it (and the removal, which since 1.1 takes B out of A's shared group:
+// in_shared false rather than "removed", which is about My devices) the estimate starts again
+// at 4.
 #[test]
 fn attempts_left_is_per_host_and_resets_on_success() {
     let (ta, tb) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
@@ -344,8 +362,8 @@ fn attempts_left_is_per_host_and_resets_on_success() {
         assert_eq!(j.admitter_name, "Studio");
         assert_eq!(j.members.len(), 2);
         a.remove_member(b.device_id()).await.unwrap();
-        wait_for("B removed", 5, || async {
-            b.group_state().await.unwrap().removed
+        wait_for("B out of the shared group", 5, || async {
+            !b.group_state().await.unwrap().in_shared
         })
         .await;
         assert_eq!(wrong("localhost").await, left(4), "reset by the success");
@@ -492,7 +510,9 @@ fn events_on_both_sides_of_a_sync() {
             b.sync_status().await.unwrap().phase,
             FfiSyncPhase::RemovedFromGroup
         );
-        let info = b.discovery_info().expect("a removed device stays invitable");
+        let info = b
+            .discovery_info()
+            .expect("a removed device stays invitable");
         assert_eq!(info.txt.get("g"), None, "no group tag once removed");
         assert_eq!(info.txt.get("i").map(String::as_str), Some("1"));
         assert_eq!(b.remove_member(ia.clone()).await, Err(FfiError::NotMember));
@@ -948,6 +968,7 @@ fn bonjour_results_through_the_boundary() {
             port: info.port,
             short_code: info.txt.get("c").cloned(),
             group_tag: tag,
+            shared_tag: None,
             instance_name: Some(info.instance_name.clone()),
             kind: info.txt.get("k").cloned(),
             model: info.txt.get("n").cloned(),

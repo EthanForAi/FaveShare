@@ -240,13 +240,14 @@ mod tests {
     }
 
     #[test]
-    fn library_migrations_from_empty_create_every_table_at_version_3() {
+    fn library_migrations_from_empty_create_every_table_at_version_4() {
         // Case: migrate an empty database with the library migrations.
-        // Expected: schema_version holds 1, 2, 3 and exactly the 15 tables below exist.
+        // Expected: schema_version holds 1, 2, 3, 4 and exactly the 16 tables below exist
+        // (1.1's migration 4 adds `shared_member_log`, the shared group's membership log).
         let mut conn = Connection::open_in_memory().unwrap();
         migrate(&mut conn, LIBRARY_MIGRATIONS).unwrap();
-        assert_eq!(LIBRARY_MIGRATIONS.len(), 3);
-        assert_eq!(versions(&conn), vec![1, 2, 3]);
+        assert_eq!(LIBRARY_MIGRATIONS.len(), 4);
+        assert_eq!(versions(&conn), vec![1, 2, 3, 4]);
         assert_eq!(
             tables(&conn),
             vec![
@@ -265,7 +266,12 @@ mod tests {
                 "peer_cursor",
                 "schema_version",
                 "setting",
+                "shared_member_log",
             ]
+        );
+        assert_eq!(
+            columns(&conn, "shared_member_log"),
+            vec!["pos".to_string(), "id".to_string(), "entry".to_string()]
         );
         // Columns added by migrations 2 and 3 are present.
         let fav = columns(&conn, "favorite");
@@ -281,19 +287,20 @@ mod tests {
     #[test]
     fn migrating_twice_changes_nothing() {
         // Case: run the library migrations on a database that is already current.
-        // Expected: Ok, and schema_version still holds exactly 1, 2, 3.
+        // Expected: Ok, and schema_version still holds exactly 1, 2, 3, 4.
         let mut conn = Connection::open_in_memory().unwrap();
         migrate(&mut conn, LIBRARY_MIGRATIONS).unwrap();
         migrate(&mut conn, LIBRARY_MIGRATIONS).unwrap();
-        assert_eq!(versions(&conn), vec![1, 2, 3]);
+        assert_eq!(versions(&conn), vec![1, 2, 3, 4]);
     }
 
     #[test]
     fn a_version_1_database_is_upgraded_and_keeps_its_rows() {
         // Case: a database written by the first build (migration 1 only) holding one favorite
         // and one collection, opened by the current build.
-        // Expected: version 3; both rows intact; new columns take their defaults
-        // (thumb_size NULL, hidden 0, team 0).
+        // Expected: versions 1–4; both rows intact; new columns take their defaults
+        // (thumb_size NULL, hidden 0, team 0); the tables added by migrations 2 and 4 exist
+        // and are empty.
         let mut conn = Connection::open_in_memory().unwrap();
         migrate(&mut conn, &LIBRARY_MIGRATIONS[..1]).unwrap();
         assert_eq!(versions(&conn), vec![1]);
@@ -310,7 +317,7 @@ mod tests {
         )
         .unwrap();
         migrate(&mut conn, LIBRARY_MIGRATIONS).unwrap();
-        assert_eq!(versions(&conn), vec![1, 2, 3]);
+        assert_eq!(versions(&conn), vec![1, 2, 3, 4]);
         let row: (String, Option<i64>, i64, i64) = conn
             .query_row(
                 "SELECT title, thumb_size, hidden, team FROM favorite WHERE id = x'01'",
@@ -327,19 +334,21 @@ mod tests {
             )
             .unwrap();
         assert_eq!(row, ("Work".to_string(), 0, 0));
-        // The table added by migration 2 exists and is empty.
-        let n: i64 = conn
-            .query_row("SELECT COUNT(*) FROM collected", [], |r| r.get(0))
-            .unwrap();
-        assert_eq!(n, 0);
+        // The tables added by migrations 2 and 4 exist and are empty.
+        for t in ["collected", "shared_member_log"] {
+            let n: i64 = conn
+                .query_row(&format!("SELECT COUNT(*) FROM {t}"), [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(n, 0, "{t}");
+        }
     }
 
     #[test]
     fn a_database_from_a_newer_build_is_refused() {
-        // Case: schema_version says 4 (one more than this build knows) and, separately, 99.
-        // Expected: Err(Invalid("database schema N is newer than this build (3)")); nothing is
+        // Case: schema_version says 5 (one more than this build knows) and, separately, 99.
+        // Expected: Err(Invalid("database schema N is newer than this build (4)")); nothing is
         // changed (the version table still holds only that row).
-        for newer in [4i64, 99] {
+        for newer in [5i64, 99] {
             let mut conn = Connection::open_in_memory().unwrap();
             conn.execute_batch("CREATE TABLE schema_version(version INTEGER NOT NULL)")
                 .unwrap();
@@ -348,7 +357,7 @@ mod tests {
             assert_eq!(
                 migrate(&mut conn, LIBRARY_MIGRATIONS),
                 Err(CoreError::Invalid(format!(
-                    "database schema {newer} is newer than this build (3)"
+                    "database schema {newer} is newer than this build (4)"
                 )))
             );
             assert_eq!(versions(&conn), vec![newer]);

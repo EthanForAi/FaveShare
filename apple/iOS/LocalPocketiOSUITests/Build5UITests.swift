@@ -23,6 +23,16 @@ final class Build5UITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "identifier == %@ AND (label == 'Invite' OR label == 'Add')", id)).firstMatch
     }
 
+    /// Welcome › Scan a code › Type the code instead: the local network step (1.1: "Find my devices" left the
+    /// welcome screen; typing a code is reached from the scan screen).
+    private func openTypeTheCode(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["onboarding.scan"].waitForExistence(timeout: 10))
+        app.buttons["onboarding.scan"].tap()
+        let typeCode = app.buttons["scan.typeCode"]
+        XCTAssertTrue(typeCode.waitForExistence(timeout: 5))
+        typeCode.tap()
+    }
+
     /// Scrolls the current screen up until `e` can be tapped.
     private func reveal(_ e: XCUIElement, in app: XCUIApplication, tries: Int = 8) {
         var n = 0
@@ -67,11 +77,19 @@ final class Build5UITests: XCTestCase {
     }
 
     func testInvitePromptWarnsWhenInAnotherGroup() {
-        // Case: linked with the simulated MacBook, an invitation to another shared group arrives.
-        // Expected: the warning "This iPhone leaves its current group first and stops syncing with MacBook. …".
-        let app = launch(["-LPScreen", "invite"], simulateMac: true)
-        XCTAssertTrue(app.staticTexts["invite.title"].waitForExistence(timeout: 10))
-        XCTAssertTrue(text(app, containing: "leaves its current group first and stops syncing with MacBook").waitForExistence(timeout: 3))
+        // Case: linked with the simulated MacBook (My devices): an invitation to a shared group arrives; then, in a
+        // new launch, an "Add my device" invitation from Wen's Mac.
+        // Expected (1.1: My devices stay linked when joining a shared group): no leave warning for the shared-group
+        // invitation; for "Add my device" the warning "This iPhone leaves its current group first and stops syncing
+        // with MacBook. …" (it becomes Wen's Mac's device and leaves its own).
+        let shared = launch(["-LPScreen", "invite"], simulateMac: true)
+        XCTAssertTrue(shared.staticTexts["invite.title"].waitForExistence(timeout: 10))
+        XCTAssertFalse(text(shared, containing: "leaves its current group").waitForExistence(timeout: 3))
+        XCTAssertFalse(shared.staticTexts["invite.leaveWarning"].exists)
+        shared.terminate()
+        let mine = launch(["-LPScreen", "invite-mine"], simulateMac: true)
+        XCTAssertTrue(mine.staticTexts["invite.title"].waitForExistence(timeout: 10))
+        XCTAssertTrue(text(mine, containing: "leaves its current group first and stops syncing with MacBook").waitForExistence(timeout: 3))
     }
 
     func testDeclineClosesThePrompt() {
@@ -184,11 +202,11 @@ final class Build5UITests: XCTestCase {
     }
 
     func testOnboardingBackNavigation() {
-        // Case: welcome → Find my devices → Continue → found device → join screen, then Back twice, then Back again.
-        // Expected: each Back returns to the step before: join screen → finding → local network → welcome.
+        // Case: welcome → Scan a code → Type the code instead → Continue → found device → join screen, then Back
+        // four times (1.1: "Find my devices" left the welcome screen; typing a code is reached from the scan screen).
+        // Expected: each Back returns to the step before: join screen → finding → local network → scan → welcome.
         let app = launch(["-LPOnboarding", "YES"], simulateMac: true)
-        XCTAssertTrue(app.buttons["onboarding.findMac"].waitForExistence(timeout: 10))
-        app.buttons["onboarding.findMac"].tap()
+        openTypeTheCode(app)
         XCTAssertTrue(app.buttons["onboarding.continue"].waitForExistence(timeout: 5))
         app.buttons["onboarding.continue"].tap()
         let found = app.buttons["onboarding.found"].firstMatch
@@ -202,7 +220,11 @@ final class Build5UITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["onboarding.continue"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["scan.typeCode"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["onboarding.continue"].exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["onboarding.scan"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["scan.typeCode"].exists)
     }
 
     func testOnboardingWrongCodeThenWrongPasswordThenRightPassword() {
@@ -210,8 +232,7 @@ final class Build5UITests: XCTestCase {
         // Expected: "That code didn't match…"; "That password didn't work. 4 tries left before a short wait."; then
         // "You are in" and the app.
         let app = launch(["-LPOnboarding", "YES"], simulateMac: true)
-        XCTAssertTrue(app.buttons["onboarding.findMac"].waitForExistence(timeout: 10))
-        app.buttons["onboarding.findMac"].tap()
+        openTypeTheCode(app)
         app.buttons["onboarding.continue"].tap()
         let found = app.buttons["onboarding.found"].firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 8))
@@ -243,11 +264,11 @@ final class Build5UITests: XCTestCase {
     }
 
     func testManualAddressValidation() {
-        // Case: Finding your devices › "Not showing? Enter the Mac's address", "my mac" → Continue; then "127.0.0.1:47700".
+        // Case: (Scan a code › Type the code instead ›) Finding your devices › "Not showing? Enter the Mac's address",
+        // "my mac" → Continue; then "127.0.0.1:47700".
         // Expected: "Check the address and port." for the first; the second opens the join screen for "Mac".
         let app = launch(["-LPOnboarding", "YES"])
-        XCTAssertTrue(app.buttons["onboarding.findMac"].waitForExistence(timeout: 10))
-        app.buttons["onboarding.findMac"].tap()
+        openTypeTheCode(app)
         app.buttons["onboarding.continue"].tap()
         let manual = app.buttons["Not showing? Enter the Mac's address"]
         XCTAssertTrue(manual.waitForExistence(timeout: 5))
@@ -269,25 +290,28 @@ final class Build5UITests: XCTestCase {
     }
 
     func testOnboardingButtonsWithoutSubscriptionOpenPaywall() {
-        // Case: -LPSubscription inactive on the welcome screen: Find my devices.
-        // Expected: the paywall instead of the next step; "This is my first device" is not gated (opens group creation).
+        // Case: -LPSubscription inactive on the welcome screen: Scan a code (1.1: the way to join another device;
+        // "Find my devices" left the welcome screen).
+        // Expected: the paywall instead of the next step (no scan screen).
         let app = launch(["-LPOnboarding", "YES", "-LPSubscription", "inactive"])
-        XCTAssertTrue(app.buttons["onboarding.findMac"].waitForExistence(timeout: 10))
-        app.buttons["onboarding.findMac"].tap()
+        XCTAssertTrue(app.buttons["onboarding.scan"].waitForExistence(timeout: 10))
+        app.buttons["onboarding.scan"].tap()
         XCTAssertTrue(app.staticTexts["Save once. Share anywhere."].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["onboarding.continue"].exists)
+        XCTAssertFalse(app.buttons["scan.typeCode"].exists)
     }
 
     // MARK: Removed and leaving
 
     func testRemovedStartScreen() {
         // Case: -LPScreen removed.
-        // Expected: the welcome screen with the note "This iPhone was removed from its group…" and every way to start.
+        // Expected: the welcome screen with the note "This iPhone was removed from its group…" and every way to start:
+        // Scan a code, Add my device, Invite to shared group, This is my first device (1.1: no Find my devices).
         let app = launch(["-LPScreen", "removed"])
         XCTAssertTrue(text(app, containing: "This iPhone was removed from its group").waitForExistence(timeout: 10))
-        for id in ["onboarding.scan", "onboarding.findMac", "onboarding.addMine", "onboarding.nearby", "onboarding.firstDevice"] {
+        for id in ["onboarding.scan", "onboarding.addMine", "onboarding.nearby", "onboarding.firstDevice"] {
             XCTAssertTrue(app.buttons[id].exists, id)
         }
+        XCTAssertFalse(app.buttons["onboarding.findMac"].exists)
     }
 
     func testMacRemovesThisIPhoneShowsRemovedScreen() {

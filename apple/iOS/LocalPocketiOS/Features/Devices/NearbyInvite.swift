@@ -193,13 +193,27 @@ struct InvitePromptSheet: View {
         .modifier(PaywallPresenter())
     }
 
-    /// One group at a time: say what accepting leaves behind.
-    private var leaveWarning: String? {
-        guard let g = model.groupState, g.hasGroup, !g.removedFromGroup else { return nil }
-        let others = g.members.filter { !$0.isThisDevice }
-        guard !others.isEmpty else { return nil }
-        let names = ListFormatter.localizedString(byJoining: others.prefix(3).map(\.name))
-        return String(localized: "This iPhone leaves its current group first and stops syncing with \(names). To link your own devices again, use Add my device.")
+    private var leaveWarning: String? { Self.leaveWarning(model.groupState, mine: invite.mine) }
+
+    /// What accepting leaves behind, or nil when it leaves nothing. "Add my device" (`mine`): this
+    /// iPhone becomes the inviter's device and leaves My devices and the shared group, so it stops
+    /// syncing with every other device. A shared-group invitation: My devices stay linked (and join
+    /// too); only a shared group my person is already in is left, so the warning names the other
+    /// people's devices there.
+    static func leaveWarning(_ g: GroupState?, mine: Bool) -> String? {
+        guard let g, g.hasGroup, !g.removedFromGroup else { return nil }
+        if mine {
+            let others = g.members.filter { !$0.isThisDevice }
+            guard !others.isEmpty else { return nil }
+            let names = ListFormatter.localizedString(byJoining: others.prefix(3).map(\.name))
+            return String(localized: "This iPhone leaves its current group first and stops syncing with \(names). To link your own devices again, use Add my device.")
+        }
+        guard g.inShared else { return nil }
+        let me = g.myPersonId ?? ""
+        let teammates = g.members.filter { !$0.isThisDevice && ($0.personId ?? me) != me }
+        guard !teammates.isEmpty else { return nil }
+        let names = ListFormatter.localizedString(byJoining: teammates.prefix(3).map(\.name))
+        return String(localized: "You leave your current shared group and stop syncing with \(names). Your own devices stay linked.")
     }
 
     private func answer(_ accept: Bool) {

@@ -43,7 +43,8 @@ final class MacLoopbackTests: XCTestCase {
         let found = await c.discoveryInfo()
         let info = try XCTUnwrap(found, "advertises")
         return PeerEndpoint(host: "127.0.0.1", port: info.port, name: info.txt["n"] ?? "Mac", kind: .mac, shortCode: info.txt["c"],
-                            groupTag: info.txt["g"], instanceName: info.instanceName, acceptsInvites: info.txt["i"] == "1")
+                            groupTag: info.txt["g"], instanceName: info.instanceName, acceptsInvites: info.txt["i"] == "1",
+                            sharedTag: info.txt["s"])
     }
 
     /// Studio Mac creates the group; MacBook Air joins it as one of the same person's devices (code).
@@ -259,7 +260,7 @@ final class MacLoopbackTests: XCTestCase {
         XCTAssertTrue(inv.mine)
         XCTAssertEqual(inv.fromName, "Wen's Mac")
         XCTAssertEqual(inv.numberText, out.invite.numberText)
-        XCTAssertNil(DevicesModel.leaveWarning(b.devices.group), "B had no group")
+        XCTAssertNil(DevicesModel.leaveWarning(b.devices.group, mine: true), "B had no group")
         let err = await b.devices.answerInvite(inv, accept: true, name: "")
         XCTAssertNil(err)
         XCTAssertEqual(b.toasts.current?.message, "This Mac is now linked with Wen's Mac")
@@ -347,9 +348,12 @@ final class MacLoopbackTests: XCTestCase {
     }
 
     func test_invite_into_existing_group_warns_the_invited_mac_it_leaves_its_group() async throws {
-        // Case: the invited Mac is already in its own group with another Mac; Wen's Mac (no group) invites it.
-        // Expected: the nearby row says it is in another group; the prompt warns it leaves its current group and stops
-        // syncing with that Mac; after accepting it is in Wen's group only.
+        // Case: the invited Mac is already in its own group with another Mac of its own; Wen's Mac (no group) invites it
+        // to a shared group.
+        // Expected (1.1: My devices and the shared group are two memberships): the nearby row says it is in another
+        // group; the prompt has no leave warning (My devices stay linked); the same group with an "Add my device"
+        // invitation would warn it leaves and stops syncing with that Mac; after accepting, Studio Mac and its
+        // MacBook Air stay linked and both are in Wen's shared group with Wen's Mac.
         let (b, other) = try await myTwoMacs()   // "Studio Mac" + "MacBook Air"
         let a = env(try core("Wen's Mac"))
         await a.core.peersChanged([try await endpoint(b.core as! RustCore)])
@@ -359,12 +363,17 @@ final class MacLoopbackTests: XCTestCase {
         await a.devices.invite(d)
         await waitUntil("prompt on B", timeout: 10) { b.devices.incomingInvite != nil }
         await b.devices.refresh()
-        XCTAssertEqual(DevicesModel.leaveWarning(b.devices.group),
+        XCTAssertEqual(b.devices.incomingInvite?.mine, false)
+        XCTAssertNil(DevicesModel.leaveWarning(b.devices.group, mine: false))
+        XCTAssertEqual(DevicesModel.leaveWarning(b.devices.group, mine: true),
                        "This Mac leaves its current group first and stops syncing with MacBook Air. To link your own devices again, use Add my device.")
         _ = await b.devices.answerInvite(b.devices.incomingInvite!, accept: true, name: "Bo")
         await waitUntil("answer on A", timeout: 10) { a.devices.outgoing?.outcome == .joined }
         await b.devices.refresh()
-        XCTAssertEqual(Set(b.devices.group.members.map(\.name)), ["Studio Mac", "Wen's Mac"])
+        XCTAssertEqual(Set(b.devices.group.members.map(\.name)), ["Studio Mac", "MacBook Air", "Wen's Mac"])
+        XCTAssertTrue(b.devices.group.inShared)
+        let mineOnB = b.devices.group.people.first(where: \.isMe)?.devices.map(\.name)
+        XCTAssertEqual(Set(mineOnB ?? []), ["Studio Mac", "MacBook Air"])
         withExtendedLifetime(other) {}
     }
 }

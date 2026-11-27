@@ -187,9 +187,14 @@ async fn create_team_person_name_table() {
 
 // ------------------------------------------------------------------ join: wrong states
 
-// Case: a device that is already in a group (founder, and a joined member) tries to join.
-// Expected: Invalid("this device is already in a group") without contacting anyone (the
-// target port is not even open); its group is unchanged.
+// Case: a device that is already linked to another of my devices (the founder, and the
+// device that joined it) tries to join another group as someone's device ("Add my device"
+// code), at a running member and at a port where nothing listens; and as a new person at the
+// closed port.
+// Expected: as someone's device → Invalid("this device is already in a group") without
+// contacting anyone (the target port is not even open), its group unchanged. As a new person
+// it is not refused up front since 1.1 (joining a shared group as a new person keeps My
+// devices; 1.0 refused every join): it dials and fails with an i/o error, group unchanged.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn join_when_already_in_a_group_is_refused() {
     let root = tmp();
@@ -197,19 +202,27 @@ async fn join_when_already_in_a_group_is_refused() {
     let other = Dev::start("Other", &root.path().join("o")).await;
     other.node.create_group("another password").await.unwrap();
     let other_addr = other.addr().await;
+    let as_device = || JoinChoice::MyDevice {
+        code: "ABCD-2345".into(),
+    };
     for d in &devs {
         let before = d.node.group_state().unwrap().members.len();
         assert_eq!(
-            d.node.join(&other_addr, "another password").await,
+            d.node
+                .join_as(&other_addr, "another password", as_device())
+                .await,
             Err(CoreError::Invalid(ALREADY.into())),
             "{}",
             d.name
         );
         assert_eq!(
-            d.node.join("127.0.0.1:1", PW).await,
+            d.node.join_as("127.0.0.1:1", PW, as_device()).await,
             Err(CoreError::Invalid(ALREADY.into()))
         );
+        let r = d.node.join("127.0.0.1:1", PW).await;
+        assert!(matches!(&r, Err(CoreError::Io(_))), "{}: {r:?}", d.name);
         assert_eq!(d.node.group_state().unwrap().members.len(), before);
+        assert!(!d.node.group_state().unwrap().in_shared);
     }
     assert_eq!(other.node.group_state().unwrap().members.len(), 1);
     for d in devs.iter().chain([&other]) {
@@ -493,9 +506,13 @@ async fn a_successful_join_clears_the_failures_of_its_address() {
 
 // Case: B joins A's group as a new person named "Ben"; C joins as a new person without a name.
 // Expected: on every device the group has three members with their device names and kinds,
-// three different persons (a team), Ben named, C unnamed; each joiner remembers A's address
-// as a static peer, knows the password, and reports epoch 1; `JoinResult` names the admitter
-// and lists the members known at that moment.
+// three different persons (a team), Ben named, C unnamed; `JoinResult` names the admitter
+// and lists the members known at that moment. Since 1.1 the new people are in A's shared
+// group (shared epoch 1 everywhere, in_shared), not in A's My devices: A keeps My devices at
+// epoch 1 with its typed password ("Show password" gives it); the joiners have no My devices
+// (epoch None), do not know any password (password_known false, "Show password" None) and
+// list no My devices static peer (A's address is kept for the shared group). 1.0 put them in
+// A's one group: epoch 1, the password known and A's address as a static peer.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn joining_as_new_people_makes_a_team() {
     let root = tmp();
@@ -548,8 +565,15 @@ async fn joining_as_new_people_makes_a_team() {
     .await;
     for d in [&a, &b, &c] {
         let g = d.node.group_state().unwrap();
-        assert!(g.in_group && !g.removed, "{}", d.name);
-        assert_eq!(g.epoch, Some(1));
+        assert!(g.in_group && g.in_shared && !g.removed, "{}", d.name);
+        assert_eq!(g.shared_epoch, Some(1), "{}", d.name);
+        let mine = std::ptr::eq(d, &a);
+        assert_eq!(
+            (g.epoch, g.password_known, g.auto_password),
+            (if mine { Some(1) } else { None }, mine, false),
+            "{}",
+            d.name
+        );
         assert!(g.is_team, "{}", d.name);
         assert!(g.members[0].is_self, "this device first");
         let (ma, mb, mc) = (
@@ -576,10 +600,11 @@ async fn joining_as_new_people_makes_a_team() {
         Some("Ben")
     );
     for j in [&b, &c] {
-        assert_eq!(j.node.static_peers().unwrap(), vec![addr.clone()]);
-        assert_eq!(j.node.reveal_password().unwrap().as_deref(), Some(PW));
+        assert_eq!(j.node.static_peers().unwrap(), Vec::<String>::new());
+        assert_eq!(j.node.reveal_password().unwrap(), None);
     }
     assert_eq!(a.node.static_peers().unwrap(), Vec::<String>::new());
+    assert_eq!(a.node.reveal_password().unwrap().as_deref(), Some(PW));
     for d in [&a, &b, &c] {
         d.node.shutdown().await;
     }
@@ -1014,8 +1039,10 @@ async fn change_password_bumps_the_epoch_each_time() {
 // Case: a member that did not found the group (B) changes the password while A is connected
 // and C is offline; C comes back later; then a new device D joins.
 // Expected: A and (after reconnecting) C reach epoch 2 and stay connected; only B, who typed
-// it, can show the new password (A and C: not known); D is refused with the old password
-// (WrongPassword) and admitted by A with the new one.
+// it, can show the new password (A and C: not known); D, joining as another of my devices
+// with A's "Add my device" code, is refused with the old password (WrongPassword) and
+// admitted by A with the new one, at epoch 2. (1.0 used a plain join; since 1.1 a plain join
+// makes D a new person in A's shared group, which has no epoch 2.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_password_change_by_any_member_reaches_everyone() {
     let root = tmp();
@@ -1049,10 +1076,11 @@ async fn a_password_change_by_any_member_reaches_everyone() {
     wait_until(10, "sync continues", || b.has(&note) && c.has(&note)).await;
 
     let d = Dev::start("Mac 4", &root.path().join("d")).await;
-    let addr = a.addr().await;
-    assert_eq!(d.node.join(&addr, PW).await, Err(CoreError::WrongPassword));
-    d.node
-        .join(&addr, "typed on the second mac")
+    assert_eq!(
+        d.join_mine(a, PW).await.unwrap_err(),
+        CoreError::WrongPassword
+    );
+    d.join_mine(a, "typed on the second mac")
         .await
         .expect("the new password admits");
     assert_eq!(d.node.group_state().unwrap().epoch, Some(2));
@@ -1235,9 +1263,15 @@ async fn operations_in_an_unusual_order() {
     b.node.shutdown().await;
 }
 
-// Case: two devices each found their own group; one then tries to join the other.
-// Expected: refused locally (already in a group). Nothing merges: each group still has one
-// member and neither library received the other's note.
+// Case: two devices each found their own group (My devices, same password); one then tries
+// to join the other as its device with a wrong "Add my device" code; then each dials the
+// other.
+// Expected: the join is refused with WrongDeviceCode (1.0 refused any join locally with
+// "already in a group"; since 1.1 a founder alone may join someone's group, and a join as a
+// new person would put it in the other's shared group, see
+// `joining_as_new_people_makes_a_team`). Nothing merges: dialing each other forms no session
+// (the groups differ although the password matches), each group still has one member, neither
+// is in a shared group and neither library received the other's note.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn two_founders_stay_separate() {
     let root = tmp();
@@ -1247,8 +1281,16 @@ async fn two_founders_stay_separate() {
     b.node.create_group(PW).await.unwrap();
     let (na, nb) = (a.note("A's"), b.note("B's"));
     assert_eq!(
-        b.node.join(&a.addr().await, PW).await,
-        Err(CoreError::Invalid(ALREADY.into()))
+        b.node
+            .join_as(
+                &a.addr().await,
+                PW,
+                JoinChoice::MyDevice {
+                    code: "ABCD-2345".into()
+                }
+            )
+            .await,
+        Err(CoreError::WrongDeviceCode)
     );
     // Even dialing each other does nothing: the groups differ although the password matches.
     a.node.add_static_peer(&b.addr().await).unwrap();
@@ -1256,8 +1298,10 @@ async fn two_founders_stay_separate() {
     tokio::time::sleep(Duration::from_millis(800)).await;
     assert_eq!((a.online(), b.online()), (0, 0));
     assert!(!a.has(&nb) && !b.has(&na));
-    assert_eq!(a.node.group_state().unwrap().members.len(), 1);
-    assert_eq!(b.node.group_state().unwrap().members.len(), 1);
+    for d in [&a, &b] {
+        let g = d.node.group_state().unwrap();
+        assert_eq!((g.members.len(), g.in_shared), (1, false), "{}", d.name);
+    }
     a.node.shutdown().await;
     b.node.shutdown().await;
 }
@@ -1276,7 +1320,10 @@ async fn a_rename_made_while_a_member_is_away_reaches_it_on_reconnect() {
     b.node.set_network_allowed(false);
     wait_until(5, "apart", || a.online() == 0 && b.online() == 0).await;
     a.node.rename_this_device("Renamed while apart").unwrap();
-    assert_eq!(member(&b.node.group_state().unwrap().members, ia).name, "Mac");
+    assert_eq!(
+        member(&b.node.group_state().unwrap().members, ia).name,
+        "Mac"
+    );
     b.events.clear();
 
     b.node.set_network_allowed(true);
@@ -1313,7 +1360,10 @@ async fn a_removal_reaches_a_member_who_was_away_and_cuts_the_removed_device_off
     a.node.remove_member(&ib).unwrap();
     wait_until(5, "B told", || b.node.group_state().unwrap().removed).await;
     let after = b.note("written by B after its removal");
-    assert!(!member(&c.node.group_state().unwrap().members, ib).removed, "C cannot know yet");
+    assert!(
+        !member(&c.node.group_state().unwrap().members, ib).removed,
+        "C cannot know yet"
+    );
 
     c.node.set_network_allowed(true);
     wait_until(10, "C learns the removal", || {
@@ -1323,7 +1373,10 @@ async fn a_removal_reaches_a_member_who_was_away_and_cuts_the_removed_device_off
     wait_until(5, "C connected to A", || c.online() == 1).await;
     // Give a wrongly admitted session from B time to deliver (batch delay 300 ms).
     tokio::time::sleep(Duration::from_millis(800)).await;
-    assert!(!c.has(&after), "a removed device's later note must not reach C");
+    assert!(
+        !c.has(&after),
+        "a removed device's later note must not reach C"
+    );
     assert!(!a.has(&after));
     assert_eq!(c.online(), 1);
     assert_eq!(

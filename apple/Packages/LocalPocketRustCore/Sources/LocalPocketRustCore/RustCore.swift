@@ -321,10 +321,14 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
                                       status: CoreText.thisDevice, favoriteCount: all, statusCode: .thisDevice,
                                       personId: g.myPersonId, personName: g.myPersonName), at: 0)
         }
+        // The core's autoPassword describes My devices only. A device that is only in a shared group (it was
+        // invited, or invited someone, before linking a device of its own) has no My devices yet, so there is
+        // no password of its own to show, type or change either: "Add my device" makes them with a random one.
+        let noOwnPassword = g.autoPassword || (g.inShared && g.epoch == nil)
         return GroupState(hasGroup: g.inGroup && !g.removed, members: members,
-                          passwordChangeRecommended: g.passwordChangeRecommended, removedFromGroup: g.removed, shortCode: g.shortCode,
-                          myPersonId: g.myPersonId, myPersonName: g.myPersonName, isTeam: g.isTeam, autoPassword: g.autoPassword,
-                          inShared: g.inShared)
+                          passwordChangeRecommended: g.passwordChangeRecommended && !noOwnPassword, removedFromGroup: g.removed,
+                          shortCode: g.shortCode, myPersonId: g.myPersonId, myPersonName: g.myPersonName, isTeam: g.isTeam,
+                          autoPassword: noOwnPassword, inShared: g.inShared)
     }
 
     public func createGroup(password: String, personName: String?) async throws {

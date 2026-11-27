@@ -78,11 +78,18 @@ impl Node {
         let mut all = membership::derive(&log).members;
         if in_shared {
             for mut m in membership::members(&i.store.shared_log()?) {
-                if all.iter().any(|o| o.device == m.device) {
+                // A device that is one of mine is listed once, from My devices. One that was
+                // mine (a removed entry there) and is now in the shared group as someone else
+                // is listed from the shared group: the removed entry gives way to it.
+                let existing = all.iter().position(|o| o.device == m.device);
+                if existing.is_some_and(|k| !all[k].removed || m.removed) {
                     continue;
                 }
                 m.person = people.person_of(&m.device);
-                all.push(m);
+                match existing {
+                    Some(k) => all[k] = m,
+                    None => all.push(m),
+                }
             }
         }
         let removed = lock(&i.state).removed;
@@ -141,7 +148,11 @@ impl Node {
             this_device: i.device,
             this_name: i.store.device_name(),
             epoch: cfg.as_ref().map(|c| c.epoch),
-            shared_epoch: if in_shared { i.shared.config()?.map(|c| c.epoch) } else { None },
+            shared_epoch: if in_shared {
+                i.shared.config()?.map(|c| c.epoch)
+            } else {
+                None
+            },
             members,
             password_change_recommended: recommended && !auto,
             password_known: !auto && i.group.stored_password()?.is_some(),
@@ -157,8 +168,8 @@ impl Node {
     /// Overall sync status.
     pub fn sync_status(&self) -> Result<SyncStatus> {
         let i = &self.inner;
-        let in_group = (i.group.config()?.is_some() && !i.store.membership_log()?.is_empty())
-            || i.in_shared();
+        let in_group =
+            (i.group.config()?.is_some() && !i.store.membership_log()?.is_empty()) || i.in_shared();
         let peers = self.other_members()?;
         let current = i.store.current_seq()?;
         let mut pending = 0u64;
@@ -349,6 +360,7 @@ mod tests {
             key: (true, 1),
             cancel: CancelToken::new(),
             sink: SessionSink::new(Hub::new(Arc::new(lp_model::NullSink))),
+            layer: crate::layer::Layer::Personal,
         }
     }
 

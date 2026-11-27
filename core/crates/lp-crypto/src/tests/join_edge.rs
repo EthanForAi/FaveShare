@@ -96,6 +96,7 @@ async fn run_join(
         name,
         DeviceKind::Iphone,
         JoinAs::NewPerson,
+        None,
     )
     .await;
     drop((tx, rx));
@@ -134,6 +135,9 @@ async fn run_admit(
         device_code: None,
         invite: None,
         on_invite: None,
+        shared: None,
+        persist_shared: None,
+        legacy_people: true,
     };
     let r = admit(&mut tx, &mut rx, &ctx).await;
     drop((tx, rx));
@@ -578,6 +582,9 @@ async fn names_are_cleaned_on_both_sides() {
         device_code: None,
         invite: None,
         on_invite: None,
+        shared: None,
+        persist_shared: None,
+        legacy_people: true,
     };
     let (j, a) = tokio::join!(
         run_join(&phone, PW, "  Wen's\n iPhone\u{0} ", jtx, jrx),
@@ -637,7 +644,8 @@ async fn every_device_kind_is_recorded() {
                 &phone,
                 "D",
                 kind,
-                JoinAs::NewPerson
+                JoinAs::NewPerson,
+                None,
             ),
             run_admit(&f, &rl, atx, arx)
         );
@@ -666,6 +674,9 @@ async fn join_and_admit_work_without_a_persist_hook() {
         device_code: None,
         invite: None,
         on_invite: None,
+        shared: None,
+        persist_shared: None,
+        legacy_people: true,
     };
     let (j, a) = tokio::join!(
         run_join(&phone, PW, "Phone", jtx, jrx),
@@ -701,6 +712,9 @@ async fn a_failing_persist_hook_stops_the_admission_before_the_welcome() {
             device_code: None,
             invite: None,
             on_invite: None,
+            shared: None,
+            persist_shared: None,
+            legacy_people: true,
         };
         let r = admit(&mut atx, &mut arx, &ctx).await;
         drop((atx, arx));
@@ -1994,6 +2008,9 @@ async fn my_device_code_table() {
                 device_code: Some(&check),
                 invite: None,
                 on_invite: None,
+                shared: None,
+                persist_shared: None,
+                legacy_people: true,
             };
             let r = admit(&mut atx, &mut arx, &ctx).await;
             drop((atx, arx));
@@ -2725,6 +2742,9 @@ async fn invite_attempt(
         device_code: Some(device_code),
         invite: shown,
         on_invite: Some(&on_invite),
+        shared: None,
+        persist_shared: None,
+        legacy_people: true,
     };
     let (joiner, admitter) = tokio::join!(
         async {
@@ -2736,6 +2756,7 @@ async fn invite_attempt(
                 "Wen's iPad",
                 DeviceKind::Iphone,
                 join_as,
+                None,
             )
             .await;
             drop(jtx);
@@ -3219,6 +3240,9 @@ async fn invite_joiner_that_leaves(
         device_code: None,
         invite: Some(shown),
         on_invite: Some(&on_invite),
+        shared: None,
+        persist_shared: None,
+        legacy_people: true,
     };
     let script = async move {
         let (mut jtx, mut jrx) = (jtx, jrx);
@@ -3345,6 +3369,9 @@ async fn replaying_a_recorded_invite_join_does_not_admit() {
         device_code: None,
         invite: Some(&shown),
         on_invite: Some(&on_invite),
+        shared: None,
+        persist_shared: None,
+        legacy_people: true,
     };
     let replay = async {
         let mut replies = Vec::new();
@@ -3476,6 +3503,9 @@ async fn a_failing_persist_hook_does_not_use_the_invite_up() {
         device_code: None,
         invite: Some(&shown),
         on_invite: Some(&on_invite),
+        shared: None,
+        persist_shared: None,
+        legacy_people: true,
     };
     let phone = joiner_dev();
     let (j, a) = tokio::join!(
@@ -3489,6 +3519,7 @@ async fn a_failing_persist_hook_does_not_use_the_invite_up() {
                 "Phone",
                 DeviceKind::Iphone,
                 JoinAs::NewPerson,
+                None,
             )
             .await;
             drop((jtx, jrx));
@@ -3527,6 +3558,9 @@ async fn an_invite_join_works_without_an_on_invite_hook() {
             device_code: None,
             invite: Some(&shown),
             on_invite: None,
+            shared: None,
+            persist_shared: None,
+            legacy_people: true,
         };
         let (j, a) = tokio::join!(
             async {
@@ -3539,6 +3573,7 @@ async fn an_invite_join_works_without_an_on_invite_hook() {
                     "Phone",
                     DeviceKind::Iphone,
                     JoinAs::NewPerson,
+                    None,
                 )
                 .await;
                 drop((jtx, jrx));
@@ -3585,6 +3620,7 @@ async fn invite_join_scripted<Fut: std::future::Future<Output = ()>>(
                 "Wen's iPad",
                 DeviceKind::Iphone,
                 JoinAs::NewPerson,
+                None,
             )
             .await;
             drop((jtx, jrx));

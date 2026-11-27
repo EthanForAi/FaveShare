@@ -34,10 +34,11 @@ fn id16(b: &[u8]) -> Result<RecordId> {
 }
 
 impl Store {
-    /// Display names of devices, from the membership log (adds and renames).
+    /// Display names of devices, from the membership logs (adds and renames): the shared
+    /// group's (teammates' devices), then My devices' (which wins for my own devices).
     pub fn member_names(&self) -> Result<HashMap<DeviceId, String>> {
         let mut names = HashMap::new();
-        for e in self.membership_log()? {
+        for e in self.shared_log()?.into_iter().chain(self.membership_log()?) {
             match e.op {
                 MemberOp::Add { device, name, .. } | MemberOp::Rename { device, name } => {
                     names.insert(device, name);

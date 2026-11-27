@@ -20,10 +20,7 @@ fn one(e: &MemberEntry) -> &[MemberEntry] {
 fn two_members() -> (DeviceIdentity, DeviceIdentity, Vec<MemberEntry>) {
     let a = dev(1);
     let b = dev(2);
-    let log = vec![
-        genesis(&a, 1),
-        sign_entry(&a, add_op(&b, "B", None), h(2)),
-    ];
+    let log = vec![genesis(&a, 1), sign_entry(&a, add_op(&b, "B", None), h(2))];
     (a, b, log)
 }
 
@@ -166,8 +163,12 @@ fn founder_only_log() {
 
 #[test]
 fn invalid_first_entry_table() {
-    // Case: logs whose earliest entry is not a valid self-signed Add.
-    // Expected: no members and no genesis for each; verify_log reports the wrong founder.
+    // Case: logs whose earliest entry is not a valid self-signed Add; and a founder whose
+    // self-signed Add names another person (1.0 refused it; in 1.1 the founder of a shared
+    // group names its My devices person, which may be another device's id).
+    // Expected: no members and no genesis for each invalid row; verify_log reports the wrong
+    // founder. The founder naming B's id as its person is valid: one member, A, whose person
+    // is B's id; genesis is that entry.
     let a = dev(1);
     let b = dev(2);
     let mut bad_sig = genesis(&a, 1);
@@ -179,24 +180,47 @@ fn invalid_first_entry_table() {
     let mut long_name = add_op(&a, &"n".repeat(MAX_NAME_BYTES + 1), None);
     let long_name = sign_entry(&a, std::mem::replace(&mut long_name, remove_op(&a)), h(1));
     let rows: Vec<(&str, MemberEntry)> = vec![
-        ("added by someone else", sign_entry(&b, add_op(&a, "A", None), h(1))),
-        ("not an Add", sign_entry(&a, MemberOp::PasswordChanged { epoch: 2 }, h(1))),
+        (
+            "added by someone else",
+            sign_entry(&b, add_op(&a, "A", None), h(1)),
+        ),
+        (
+            "not an Add",
+            sign_entry(&a, MemberOp::PasswordChanged { epoch: 2 }, h(1)),
+        ),
         ("a Remove", sign_entry(&a, remove_op(&a), h(1))),
         ("broken signature", bad_sig),
-        ("signed with a key other than the one in the entry", wrong_key),
-        ("name longer than 128 bytes", long_name),
         (
-            "founder claiming another person",
-            sign_entry(&a, add_op(&a, "A", Some(b.device())), h(1)),
+            "signed with a key other than the one in the entry",
+            wrong_key,
         ),
+        ("name longer than 128 bytes", long_name),
     ];
     for (label, e) in rows {
         let st = derive(one(&e));
         assert!(st.members.is_empty(), "{label}");
         assert_eq!(st.genesis, None, "{label}");
         assert!(st.valid.is_empty(), "{label}");
-        assert_eq!(verify_log(&e.id.0, one(&e)).unwrap_err(), wrong_founder(), "{label}");
+        assert_eq!(
+            verify_log(&e.id.0, one(&e)).unwrap_err(),
+            wrong_founder(),
+            "{label}"
+        );
     }
+    let other = sign_entry(&a, add_op(&a, "A", Some(b.device())), h(1));
+    let st = derive(one(&other));
+    assert_eq!(
+        st.members
+            .iter()
+            .map(|m| (m.device, m.person))
+            .collect::<Vec<_>>(),
+        vec![(a.device(), b.device())]
+    );
+    assert_eq!(st.genesis, Some((h(1), other.id)));
+    assert_eq!(
+        verify_log(&other.id.0, one(&other)).map(|s| s.members.len()),
+        Ok(1)
+    );
 }
 
 #[test]
@@ -205,10 +229,7 @@ fn an_invalid_earliest_entry_invalidates_the_whole_log() {
     // Expected: no members at all (the earliest entry must be the founder's).
     let a = dev(1);
     let stranger = dev(9);
-    let log = vec![
-        genesis(&a, 5),
-        sign_entry(&stranger, remove_op(&a), h(1)),
-    ];
+    let log = vec![genesis(&a, 5), sign_entry(&stranger, remove_op(&a), h(1))];
     assert!(members(&log).is_empty());
     assert!(!is_member(&log, &a.device()));
 }
@@ -283,7 +304,10 @@ fn duplicate_entries_count_once() {
     // Expected: the same members as the plain log; verify_log passes.
     let (a, b, mut log) = two_members();
     log.push(sign_entry(&a, rename_op(&b, "Bee"), h(3)));
-    let tripled: Vec<MemberEntry> = log.iter().flat_map(|e| [e.clone(), e.clone(), e.clone()]).collect();
+    let tripled: Vec<MemberEntry> = log
+        .iter()
+        .flat_map(|e| [e.clone(), e.clone(), e.clone()])
+        .collect();
     assert_eq!(members(&tripled), members(&log));
     assert_eq!(members(&tripled).len(), 2);
     assert_eq!(
@@ -307,7 +331,10 @@ fn remove_flags_the_member_and_keeps_it_in_the_list() {
     assert_eq!(mb.dh_pub, b.dh_pub());
     assert!(st.is_removed(&b.device()) && !st.is_member(&b.device()));
     assert_eq!(st.by_dh_key(&b.dh_pub()), None);
-    assert_eq!(authenticate_member(&log, &b.dh_pub()), Err(CoreError::NotMember));
+    assert_eq!(
+        authenticate_member(&log, &b.dh_pub()),
+        Err(CoreError::NotMember)
+    );
     assert_eq!(authenticate_member(&log, &a.dh_pub()), Ok(a.device()));
 }
 
@@ -358,7 +385,10 @@ fn removing_twice_or_removing_an_unknown_device_is_a_valid_no_op() {
     }
     assert_eq!(st.members.len(), 2);
     assert_eq!(st.member(&stranger.device()), None);
-    assert_eq!(verify_log(&log[0].id.0, &log).map(|s| s.members.len()), Ok(2));
+    assert_eq!(
+        verify_log(&log[0].id.0, &log).map(|s| s.members.len()),
+        Ok(2)
+    );
 }
 
 #[test]
@@ -383,7 +413,10 @@ fn re_adding_a_removed_device_admits_it_again_with_the_new_keys() {
         vec![a.device(), b.device(), c.device()]
     );
     assert_eq!(authenticate_member(&log, &b_new.dh_pub()), Ok(b.device()));
-    assert_eq!(authenticate_member(&log, &b.dh_pub()), Err(CoreError::NotMember));
+    assert_eq!(
+        authenticate_member(&log, &b.dh_pub()),
+        Err(CoreError::NotMember)
+    );
 }
 
 #[test]
@@ -417,7 +450,10 @@ fn adding_a_current_member_again_changes_nothing() {
     assert_eq!(mb.name, "B");
     assert_eq!(mb.sign_pub, b.sign_pub());
     assert_eq!(mb.dh_pub, b.dh_pub());
-    assert_eq!(authenticate_member(&log, &other_keys.dh_pub()), Err(CoreError::NotMember));
+    assert_eq!(
+        authenticate_member(&log, &other_keys.dh_pub()),
+        Err(CoreError::NotMember)
+    );
 }
 
 #[test]
@@ -465,7 +501,11 @@ fn name_length_boundary_is_128_bytes() {
     let long = "n".repeat(129);
     let cjk = "名".repeat(43);
     assert_eq!(cjk.len(), 129);
-    for (name, valid) in [(ok.as_str(), true), (long.as_str(), false), (cjk.as_str(), false)] {
+    for (name, valid) in [
+        (ok.as_str(), true),
+        (long.as_str(), false),
+        (cjk.as_str(), false),
+    ] {
         let entries = [
             ("add", sign_entry(&a, add_op(&c, name, None), h(3))),
             ("rename", sign_entry(&a, rename_op(&b, name), h(3))),
@@ -563,7 +603,10 @@ fn verify_log_checks_the_founder_id_and_every_entry() {
     assert_eq!(verify_log(&log[1].id.0, &log).unwrap_err(), wrong_founder());
     let mut bad = log.clone();
     bad.push(sign_entry(&dev(9), remove_op(&a), h(3)));
-    assert_eq!(verify_log(&log[0].id.0, &bad).unwrap_err(), invalid_entries());
+    assert_eq!(
+        verify_log(&log[0].id.0, &bad).unwrap_err(),
+        invalid_entries()
+    );
 }
 
 // ================================================================== removed members acting
@@ -622,7 +665,10 @@ fn entries_signed_before_the_removal_stay_valid_when_they_are_already_in_the_log
     assert!(st.is_member(&c.device()));
     assert!(st.is_removed(&b.device()));
     assert_eq!(st.valid.len(), 4);
-    assert_eq!(verify_log(&log[0].id.0, &log).map(|s| s.members.len()), Ok(3));
+    assert_eq!(
+        verify_log(&log[0].id.0, &log).map(|s| s.members.len()),
+        Ok(3)
+    );
 }
 
 #[test]
@@ -633,7 +679,10 @@ fn removal_and_a_later_entry_of_the_removed_member_in_one_batch() {
     let (a, b, log) = two_members();
     let rm = sign_entry(&a, remove_op(&b), h(10));
     let late = sign_entry(&b, rename_op(&a, "x"), h(11));
-    assert_eq!(accept_members(&log, &[rm.clone(), late.clone()]), vec![rm.clone()]);
+    assert_eq!(
+        accept_members(&log, &[rm.clone(), late.clone()]),
+        vec![rm.clone()]
+    );
     assert_eq!(accept_members(&log, &[late, rm.clone()]), vec![rm]);
 }
 
@@ -656,7 +705,10 @@ fn an_entry_that_was_valid_can_become_invalid_when_an_earlier_removal_arrives() 
     let st = derive(&log);
     assert_eq!(st.member(&a.device()).unwrap().name, "Founder");
     assert!(!st.valid.contains(&rename.id));
-    assert_eq!(verify_log(&log[0].id.0, &log).unwrap_err(), invalid_entries());
+    assert_eq!(
+        verify_log(&log[0].id.0, &log).unwrap_err(),
+        invalid_entries()
+    );
 }
 
 // ================================================================== accept_members
@@ -778,10 +830,18 @@ fn nothing_may_sort_before_the_local_founder_entry() {
     let log = vec![g];
     let fake_founder = sign_entry(&mallory, add_op(&mallory, "M", None), h(1));
     let earlier = sign_entry(&a, MemberOp::PasswordChanged { epoch: 2 }, h(4));
-    let same_time_smaller_id =
-        sign_entry_with_id(&a, RecordId([0x7f; 16]), MemberOp::PasswordChanged { epoch: 2 }, h(5));
-    let same_time_larger_id =
-        sign_entry_with_id(&a, RecordId([0x81; 16]), MemberOp::PasswordChanged { epoch: 2 }, h(5));
+    let same_time_smaller_id = sign_entry_with_id(
+        &a,
+        RecordId([0x7f; 16]),
+        MemberOp::PasswordChanged { epoch: 2 },
+        h(5),
+    );
+    let same_time_larger_id = sign_entry_with_id(
+        &a,
+        RecordId([0x81; 16]),
+        MemberOp::PasswordChanged { epoch: 2 },
+        h(5),
+    );
     assert!(accept_members(&log, one(&fake_founder)).is_empty());
     assert!(accept_members(&log, one(&earlier)).is_empty());
     assert!(accept_members(&log, one(&same_time_smaller_id)).is_empty());
@@ -808,7 +868,10 @@ fn accept_members_ignores_duplicates_inside_the_incoming_batch() {
     // Expected: it is returned once.
     let (a, b, log) = two_members();
     let e = sign_entry(&a, rename_op(&b, "Bee"), h(3));
-    assert_eq!(accept_members(&log, &[e.clone(), e.clone(), e.clone()]), vec![e]);
+    assert_eq!(
+        accept_members(&log, &[e.clone(), e.clone(), e.clone()]),
+        vec![e]
+    );
 }
 
 #[test]
@@ -966,7 +1029,11 @@ fn epoch_is_the_highest_valid_password_change() {
     log.push(sign_entry(&b, MemberOp::PasswordChanged { epoch: 5 }, h(4)));
     log.push(sign_entry(&a, MemberOp::PasswordChanged { epoch: 3 }, h(5)));
     log.push(sign_entry(&a, MemberOp::PasswordChanged { epoch: 0 }, h(6)));
-    log.push(sign_entry(&dev(9), MemberOp::PasswordChanged { epoch: 9 }, h(7)));
+    log.push(sign_entry(
+        &dev(9),
+        MemberOp::PasswordChanged { epoch: 9 },
+        h(7),
+    ));
     assert_eq!(derive(&log).epoch, 5);
 }
 
@@ -985,7 +1052,11 @@ fn epoch_handles_the_largest_value() {
     // Case: a password change with epoch u32::MAX followed by one with epoch 2.
     // Expected: u32::MAX.
     let (a, _b, mut log) = two_members();
-    log.push(sign_entry(&a, MemberOp::PasswordChanged { epoch: u32::MAX }, h(3)));
+    log.push(sign_entry(
+        &a,
+        MemberOp::PasswordChanged { epoch: u32::MAX },
+        h(3),
+    ));
     log.push(sign_entry(&a, MemberOp::PasswordChanged { epoch: 2 }, h(4)));
     assert_eq!(derive(&log).epoch, u32::MAX);
 }
@@ -1015,12 +1086,10 @@ fn person_assignment_table() {
     assert_eq!(st.person_of(&b1.device()), Some(b1.device()));
     assert_eq!(st.person_of(&b2.device()), Some(b1.device()));
     assert_eq!(st.person_of(&dev_id(9)), None);
-    assert_eq!(st.members.iter().map(|m| m.person).collect::<Vec<_>>(), vec![
-        a1.device(),
-        a1.device(),
-        b1.device(),
-        b1.device()
-    ]);
+    assert_eq!(
+        st.members.iter().map(|m| m.person).collect::<Vec<_>>(),
+        vec![a1.device(), a1.device(), b1.device(), b1.device()]
+    );
 }
 
 #[test]
@@ -1059,19 +1128,40 @@ fn a_legacy_log_without_persons_is_one_person() {
 #[test]
 fn nobody_can_add_a_device_to_another_person() {
     // Case: Anna's device adds a new device as Ben's; Ben's device adds one as Anna's; a
-    // device is added for a person id that does not exist.
-    // Expected: all three are refused and the devices are not members.
+    // device is added for a person id that no member uses.
+    // Expected: the first two are refused and the device is not a member. The third is
+    // accepted since 1.1 (an invitation admits a new person into a shared group under the
+    // person id of its My devices, which nobody in the shared group uses yet): C becomes a
+    // member whose person is that id (1.0 refused it).
     let ([a1, _a2, b1, b2], log) = team();
     let c = dev(5);
     let rows = [
-        ("Anna adds for Ben", sign_entry(&a1, add_op(&c, "C", Some(b1.device())), h(5))),
-        ("Ben adds for Anna", sign_entry(&b2, add_op(&c, "C", Some(a1.device())), h(5))),
-        ("unknown person", sign_entry(&a1, add_op(&c, "C", Some(dev_id(77))), h(5))),
+        (
+            "Anna adds for Ben",
+            sign_entry(&a1, add_op(&c, "C", Some(b1.device())), h(5)),
+        ),
+        (
+            "Ben adds for Anna",
+            sign_entry(&b2, add_op(&c, "C", Some(a1.device())), h(5)),
+        ),
     ];
     for (label, e) in rows {
         assert!(accept_members(&log, one(&e)).is_empty(), "{label}");
-        assert!(!is_member(&[log.clone(), vec![e]].concat(), &c.device()), "{label}");
+        assert!(
+            !is_member(&[log.clone(), vec![e]].concat(), &c.device()),
+            "{label}"
+        );
     }
+    let new_person = sign_entry(&a1, add_op(&c, "C", Some(dev_id(77))), h(5));
+    assert_eq!(
+        accept_members(&log, one(&new_person))
+            .iter()
+            .map(|e| e.id)
+            .collect::<Vec<_>>(),
+        vec![new_person.id]
+    );
+    let st = derive(&[log.clone(), vec![new_person]].concat());
+    assert_eq!(st.person_of(&c.device()), Some(dev_id(77)));
 }
 
 #[test]
@@ -1092,7 +1182,10 @@ fn any_member_can_admit_a_new_person_and_own_devices() {
     for d in [&c1, &c2, &c3] {
         assert_eq!(st.person_of(&d.device()), Some(c1.device()));
     }
-    assert_eq!(people(&log).persons(), vec![a1.device(), b1.device(), c1.device()]);
+    assert_eq!(
+        people(&log).persons(),
+        vec![a1.device(), b1.device(), c1.device()]
+    );
 }
 
 #[test]
@@ -1117,11 +1210,20 @@ fn person_names_can_only_be_set_by_that_persons_devices() {
     let ghost = name(&a1, dev_id(77), "Ghost", 6);
     let anna1 = name(&a2, a1.device(), "Ann", 7);
     let anna2 = name(&a1, a1.device(), "Anna", 8);
-    let acc = accept_members(&log, &[forged, anna2.clone(), ghost, ben.clone(), anna1.clone()]);
+    let acc = accept_members(
+        &log,
+        &[forged, anna2.clone(), ghost, ben.clone(), anna1.clone()],
+    );
     assert_eq!(acc, vec![ben, anna1, anna2]);
     let st = derive(&[log, acc].concat());
-    assert_eq!(st.person_names.get(&b1.device()).map(String::as_str), Some("Ben"));
-    assert_eq!(st.person_names.get(&a1.device()).map(String::as_str), Some("Anna"));
+    assert_eq!(
+        st.person_names.get(&b1.device()).map(String::as_str),
+        Some("Ben")
+    );
+    assert_eq!(
+        st.person_names.get(&a1.device()).map(String::as_str),
+        Some("Anna")
+    );
     assert_eq!(st.person_names.len(), 2);
     assert_eq!(st.people().name_of(&b1.device()), Some("Ben"));
     assert_eq!(st.people().name_of(&a2.device()), None);

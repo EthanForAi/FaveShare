@@ -69,20 +69,31 @@ impl Inner {
     pub(crate) fn shared_state_blob(&self) -> Option<Vec<u8>> {
         let st = SharedState {
             hlc: self.shared_hlc(),
-            group: if self.in_shared() { self.bundle(Layer::Shared) } else { None },
+            group: if self.in_shared() {
+                self.bundle(Layer::Shared)
+            } else {
+                None
+            },
         };
         to_cbor(&st).ok()
     }
 
     /// Another of my devices told what my person's shared group is. The newer change wins
     /// (ties: the larger group id); the same group's logs and configurations merge.
-    pub(crate) fn apply_shared_state(self: &Arc<Self>, blob: &[u8], from: &DeviceId) -> Result<bool> {
+    pub(crate) fn apply_shared_state(
+        self: &Arc<Self>,
+        blob: &[u8],
+        from: &DeviceId,
+    ) -> Result<bool> {
         let plog = self.store.membership_log()?;
-        if *from == self.device || !membership::is_member(&plog, from) {
+        // Not while this device is leaving (it would take back what it is leaving), and only
+        // from another current member of my My devices.
+        if *from == self.device || lock(&self.state).leaving || !membership::is_member(&plog, from) {
             return Ok(false);
         }
         let st: SharedState =
             from_cbor(blob).map_err(|_| CoreError::Protocol("malformed shared state".into()))?;
+        let _change = lock(&self.shared_change);
         let local = self.shared_hlc();
         let mine = self.shared.config()?.filter(|_| self.in_shared());
         let theirs = match &st.group {
@@ -186,7 +197,11 @@ impl Inner {
         let mut entries = Vec::new();
         let mut t = self.store.now_hlc();
         if p.founder.is_some() {
-            for m in p.members.iter().filter(|m| !m.removed && m.device != self.device) {
+            for m in p
+                .members
+                .iter()
+                .filter(|m| !m.removed && m.device != self.device)
+            {
                 if !s.is_member(&m.device) {
                     entries.push(sign_entry(
                         &self.identity,
@@ -204,9 +219,17 @@ impl Inner {
                 }
             }
         }
-        for m in s.members.iter().filter(|m| !m.removed && m.person == me && m.device != self.device) {
+        for m in s
+            .members
+            .iter()
+            .filter(|m| !m.removed && m.person == me && m.device != self.device)
+        {
             if !p.is_member(&m.device) {
-                entries.push(sign_entry(&self.identity, MemberOp::Remove { device: m.device }, t));
+                entries.push(sign_entry(
+                    &self.identity,
+                    MemberOp::Remove { device: m.device },
+                    t,
+                ));
                 t = Hlc(t.0 + 1);
             }
         }
@@ -214,7 +237,14 @@ impl Inner {
         let pname = p.people().name_of(&me).map(str::to_string);
         if let Some(n) = pname {
             if s.people().name_of(&me) != Some(n.as_str()) {
-                entries.push(sign_entry(&self.identity, MemberOp::PersonName { person: me, name: n }, t));
+                entries.push(sign_entry(
+                    &self.identity,
+                    MemberOp::PersonName {
+                        person: me,
+                        name: n,
+                    },
+                    t,
+                ));
             }
         }
         if entries.is_empty() {
@@ -251,14 +281,33 @@ impl Inner {
             SETTING_LAST_GROUP,
             &serde_json::Value::from(lp_model::bytes::to_hex(&cfg.group_id)),
         )?;
-        // My person's name, if teammates know it, for my own devices too.
-        let s = membership::derive(&self.store.shared_log()?);
-        if let Some(n) = s.people().name_of(&person) {
-            let log = self.store.membership_log()?;
-            let e = sign_entry(&self.identity, MemberOp::PersonName { person, name: n.to_string() }, self.store.now_hlc());
-            let ok = membership::accept_members(&log, std::slice::from_ref(&e));
-            self.store.append_members(&ok)?;
+        self.copy_person_name_to_personal()?;
+        Ok(())
+    }
+
+    /// My person's name, if teammates know it (shared group), written into My devices too, so a
+    /// device linked to them knows it at once instead of only once the shared group reaches it.
+    /// Called whenever My devices are made for a device that is already in a shared group.
+    pub(crate) fn copy_person_name_to_personal(&self) -> Result<()> {
+        let person = self.my_person_id();
+        let shared_people = membership::derive(&self.store.shared_log()?).people();
+        let Some(n) = shared_people.name_of(&person) else {
+            return Ok(());
+        };
+        let log = self.store.membership_log()?;
+        if !membership::is_member(&log, &self.device) || membership::people(&log).name_of(&person) == Some(n) {
+            return Ok(());
         }
+        let e = sign_entry(
+            &self.identity,
+            MemberOp::PersonName {
+                person,
+                name: n.to_string(),
+            },
+            self.store.now_hlc(),
+        );
+        let ok = membership::accept_members(&log, std::slice::from_ref(&e));
+        self.store.append_members(&ok)?;
         Ok(())
     }
 
@@ -271,6 +320,7 @@ impl Inner {
     /// [`Inner::create_shared`] on this thread (runs Argon2id: call from a blocking context
     /// or accept the short pause).
     pub(crate) fn create_shared_now(&self) -> Result<()> {
+        let _change = lock(&self.shared_change);
         let person = self.my_person_id();
         if self.shared.config()?.is_some() {
             self.shared.clear_group()?;
@@ -287,25 +337,89 @@ impl Inner {
         )?;
         self.store.append_shared(&[entry])?;
         self.entered_shared(cfg.group_id)?;
-        self.sync_person_in_shared()?;
+        // Stamped before my other devices hear of it (sync_person_in_shared pushes the state).
         self.touch_shared()?;
+        self.sync_person_in_shared()?;
         self.hub.emit(CoreEvent::MembersChanged);
         Ok(())
     }
 
     /// Joined a shared group by invitation: store it, add all my devices, tell them.
-    pub(crate) fn joined_shared(self: &Arc<Self>, cfg: &GroupConfig, log: &[MemberEntry]) -> Result<()> {
+    pub(crate) fn joined_shared(
+        self: &Arc<Self>,
+        cfg: &GroupConfig,
+        log: &[MemberEntry],
+    ) -> Result<()> {
+        let _change = lock(&self.shared_change);
+        self.joined_shared_locked(cfg, log)
+    }
+
+    /// `joined_shared` with `shared_change` already held.
+    fn joined_shared_locked(self: &Arc<Self>, cfg: &GroupConfig, log: &[MemberEntry]) -> Result<()> {
         if self.shared.config()?.is_some() {
             self.forget_shared()?;
         }
         self.shared.store_config_only(cfg)?;
         self.store.append_shared(log)?;
         self.entered_shared(cfg.group_id)?;
-        self.sync_person_in_shared()?;
+        // Stamped before my other devices hear of it (sync_person_in_shared pushes the state).
         self.touch_shared()?;
+        self.sync_person_in_shared()?;
         self.hub.emit(CoreEvent::MembersChanged);
         self.redial();
         Ok(())
+    }
+
+    /// The person this device joins a shared group as: its My devices person, or itself when
+    /// another device removed it from My devices (it is nobody's device any more).
+    pub(crate) fn person_for_shared_join(&self) -> lp_model::DeviceId {
+        if lock(&self.state).removed {
+            self.device
+        } else {
+            self.my_person_id()
+        }
+    }
+
+    /// A join (password, code or nearby invitation) admitted my person into the shared group
+    /// `cfg`: switch to it, leaving the one my person was in. If my person is already in that
+    /// very group (a second invitation or code into it), stay: merge the welcome into what is
+    /// stored. Leaving first would sign my whole person's removal there, and that removal
+    /// reaches the group and takes my person out right after "joining" it.
+    pub(crate) async fn enter_shared_by_join(
+        self: &Arc<Self>,
+        cfg: &GroupConfig,
+        log: &[MemberEntry],
+    ) -> Result<()> {
+        // Removed from My devices: that group is over for this device (it joined as its own
+        // person, see `person_for_shared_join`); forget it as a join as someone's device does.
+        if lock(&self.state).removed && self.group.config()?.is_some() {
+            self.forget_group()?;
+        }
+        {
+            // Decided and done under `shared_change`: the same group may have just arrived from
+            // another of my devices (merge), or nothing is there yet (store it).
+            let _change = lock(&self.shared_change);
+            let same = self.in_shared()
+                && self
+                    .shared
+                    .config()?
+                    .is_some_and(|c| c.group_id == cfg.group_id);
+            if same || self.shared.config()?.is_some_and(|c| c.group_id == cfg.group_id) {
+                if self.merge_shared(log, &cfg.to_bytes()?)? {
+                    self.hub.emit(CoreEvent::MembersChanged);
+                }
+                self.sync_person_in_shared()?;
+                if self.in_shared() {
+                    return Ok(());
+                }
+            }
+            if !self.in_shared() {
+                return self.joined_shared_locked(cfg, log);
+            }
+        }
+        // In another shared group: leave it with my whole person (awaits), then join.
+        self.leave_shared_person().await?;
+        self.joined_shared(cfg, log)
     }
 
     /// Sign `Remove` in the shared group for `devices` (in order) and let running sessions
@@ -315,7 +429,11 @@ impl Inner {
         let mut t = self.store.now_hlc();
         let mut entries = Vec::new();
         for d in devices {
-            entries.push(sign_entry(&self.identity, MemberOp::Remove { device: *d }, t));
+            entries.push(sign_entry(
+                &self.identity,
+                MemberOp::Remove { device: *d },
+                t,
+            ));
             t = Hlc(t.0 + 1);
         }
         let ok = membership::accept_members(&log, &entries);
@@ -409,6 +527,7 @@ impl Inner {
 
     /// The shared group's log says my person is no longer in it (a teammate removed us).
     pub(crate) fn on_removed_from_shared(&self) {
+        let _change = lock(&self.shared_change);
         if self.shared.config().ok().flatten().is_none() {
             return;
         }

@@ -171,8 +171,8 @@ struct InvitePromptSheet: View {
         .onAppear { name = env.devices.group.myPersonName ?? "" }
     }
 
-    /// One group at a time: say what accepting leaves behind.
-    private var leaveWarning: String? { DevicesModel.leaveWarning(env.devices.group) }
+    /// Say what accepting leaves behind.
+    private var leaveWarning: String? { DevicesModel.leaveWarning(env.devices.group, mine: invite.mine) }
 
     private func answer(_ accept: Bool) {
         working = true

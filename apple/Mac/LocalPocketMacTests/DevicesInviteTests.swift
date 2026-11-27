@@ -304,7 +304,7 @@ final class DevicesInviteTests: XCTestCase {
         await env.status.refresh()
         XCTAssertEqual(env.status.pill.text, "Removed from group")
         XCTAssertEqual(env.status.menuTitle, "This Mac was removed from its sync group")
-        XCTAssertNil(DevicesModel.leaveWarning(env.devices.group))
+        XCTAssertNil(DevicesModel.leaveWarning(env.devices.group, mine: false))
         XCTAssertEqual(env.toasts.current?.message, "This Mac was removed from your sync group.")
         let inv = try await incoming(env, core, mine: false)
         _ = await env.devices.answerInvite(inv, accept: true, name: "Lin")
@@ -330,19 +330,37 @@ final class DevicesInviteTests: XCTestCase {
     }
 
     func test_leave_warning_names_up_to_three_other_devices() {
-        // Case: the group this Mac is in when an invitation arrives.
-        // Expected: no group / removed / alone → nil; otherwise the other devices' names (first three).
-        let me = member("Studio Mac", .mac, this: true)
-        func g(_ others: [DeviceInfo], has: Bool = true, removed: Bool = false) -> GroupState {
-            GroupState(hasGroup: has, members: [me] + others, passwordChangeRecommended: false, removedFromGroup: removed)
+        // Case: the group this Mac is in when an invitation arrives, for an "Add my device" invitation (mine) and for
+        // a shared-group invitation.
+        // Expected: no group / removed / alone → nil for both. Add my device (this Mac leaves My devices and the
+        // shared group): the other devices' names (first three). Shared-group invitation (1.1: My devices stay
+        // linked and join too): nil when not in a shared group or when it has only my own devices; in a shared group
+        // the other people's devices (first three, mine left out): "You leave your current shared group …".
+        let me = member("Studio Mac", .mac, this: true, person: "p-me")
+        func g(_ others: [DeviceInfo], has: Bool = true, removed: Bool = false, shared: Bool = false) -> GroupState {
+            GroupState(hasGroup: has, members: [me] + others, passwordChangeRecommended: false, removedFromGroup: removed,
+                       myPersonId: "p-me", inShared: shared)
         }
-        XCTAssertNil(DevicesModel.leaveWarning(g([member("iPhone")], has: false)))
-        XCTAssertNil(DevicesModel.leaveWarning(g([member("iPhone")], removed: true)))
-        XCTAssertNil(DevicesModel.leaveWarning(g([])))
-        XCTAssertEqual(DevicesModel.leaveWarning(g([member("iPhone")])),
+        for mine in [true, false] {
+            XCTAssertNil(DevicesModel.leaveWarning(g([member("iPhone")], has: false, shared: true), mine: mine), "\(mine)")
+            XCTAssertNil(DevicesModel.leaveWarning(g([member("iPhone")], removed: true, shared: true), mine: mine), "\(mine)")
+            XCTAssertNil(DevicesModel.leaveWarning(g([], shared: true), mine: mine), "\(mine)")
+        }
+        XCTAssertEqual(DevicesModel.leaveWarning(g([member("iPhone")]), mine: true),
                        "This Mac leaves its current group first and stops syncing with iPhone. To link your own devices again, use Add my device.")
-        XCTAssertEqual(DevicesModel.leaveWarning(g([member("A"), member("B"), member("C"), member("D")])),
+        XCTAssertEqual(DevicesModel.leaveWarning(g([member("A"), member("B"), member("C"), member("D")]), mine: true),
                        "This Mac leaves its current group first and stops syncing with A, B, and C. To link your own devices again, use Add my device.")
+        let myPhone = member("My iPhone", person: "p-me"), unknownPerson = member("Old iPhone")
+        let anna = member("Anna's Mac", .mac, person: "p-anna"), annaPhone = member("Anna's iPhone", person: "p-anna")
+        let bo = member("Bo's Mac", .mac, person: "p-bo"), cy = member("Cy's iPad", .ipad, person: "p-cy")
+        XCTAssertNil(DevicesModel.leaveWarning(g([myPhone, anna]), mine: false), "not in a shared group")
+        XCTAssertNil(DevicesModel.leaveWarning(g([myPhone, unknownPerson], shared: true), mine: false), "only my devices")
+        XCTAssertEqual(DevicesModel.leaveWarning(g([myPhone, anna], shared: true), mine: false),
+                       "You leave your current shared group and stop syncing with Anna's Mac. Your own devices stay linked.")
+        XCTAssertEqual(DevicesModel.leaveWarning(g([myPhone, anna, annaPhone, bo, cy], shared: true), mine: false),
+                       "You leave your current shared group and stop syncing with Anna's Mac, Anna's iPhone, and Bo's Mac. Your own devices stay linked.")
+        XCTAssertEqual(DevicesModel.leaveWarning(g([myPhone, anna], shared: true), mine: true),
+                       "This Mac leaves its current group first and stops syncing with My iPhone and Anna's Mac. To link your own devices again, use Add my device.")
     }
 
     func test_code_countdown_boundaries() {

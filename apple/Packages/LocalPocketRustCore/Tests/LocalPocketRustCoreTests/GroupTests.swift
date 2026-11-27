@@ -100,14 +100,22 @@ final class GroupTests: RustCoreTestCase {
     }
 
     func testNewDeviceCodeShapeAndReplacement() async throws {
-        // Case: newDeviceCode without a group; then twice in a group.
-        // Expected: without a group .noGroup; in a group "XXXX-XXXX" (9 chars, dash at 4, upper-case letters/digits),
-        // and the second code differs from the first.
+        // Case: newDeviceCode on a device without a group (1.1: "Add my device" makes My devices of one first), then
+        // again; then createGroup.
+        // Expected: the first call gives a code and the device is now in My devices alone (hasGroup, not in a shared
+        // group, one member: this device, autoPassword: nobody knows the random password); both codes "XXXX-XXXX"
+        // (9 chars, dash at 4, upper-case letters/digits), the second differs from the first; createGroup is then
+        // .invalid("This device is already in a sync group.").
         let core = try makeCore("Mac")
-        let e = await caught { _ = try await core.newDeviceCode() }
-        XCTAssertEqual(e, .noGroup)
-        try await core.createGroup(password: password)
-        let c1 = try await core.newDeviceCode(), c2 = try await core.newDeviceCode()
+        let c1 = try await core.newDeviceCode()
+        let g = try await core.groupState()
+        XCTAssertTrue(g.hasGroup)
+        XCTAssertFalse(g.inShared)
+        XCTAssertEqual(g.members.map(\.isThisDevice), [true])
+        XCTAssertTrue(g.autoPassword)
+        let c2 = try await core.newDeviceCode()
+        let e = await caught { try await core.createGroup(password: self.password) }
+        XCTAssertEqual(e, .invalid("This device is already in a sync group."))
         for c in [c1, c2] {
             XCTAssertEqual(c.count, 9, c)
             XCTAssertEqual(Array(c)[4], "-", c)
@@ -293,15 +301,34 @@ final class GroupTests: RustCoreTestCase {
     }
 
     func testJoinWhileAlreadyInAGroup() async throws {
-        // Case: B has its own group and tries to join A.
-        // Expected: .invalid("This device is already in a sync group.").
+        // Case (1.1: My devices and a shared group are two memberships): B has its own group (My devices of one) and
+        // joins A with the password as a new person; then B, still linked, tries to join A again as A's device.
+        // Expected: the first join succeeds: B keeps its own My devices and is now in a shared group with A (inShared,
+        // isTeam, members B and A); after B links B2, joining A as A's device is refused with
+        // .invalid("This device is already in a sync group.").
         let a = try makeCore("A")
         try await a.createGroup(password: password)
+        await a.setNetworkAllowed(true)
         let port = try unwrap(await a.discoveryInfo()).port
         let b = try makeCore("B")
+        await b.setNetworkAllowed(true)
         try await b.createGroup(password: "b's own long password")
-        let e = await caught { try await b.join(endpoint: PeerEndpoint(host: "127.0.0.1", port: port, name: "A", kind: .mac, shortCode: nil, groupTag: nil),
-                                                password: self.password, as: .newPerson(name: nil)) }
+        let epA = PeerEndpoint(host: "127.0.0.1", port: port, name: "A", kind: .mac, shortCode: nil, groupTag: nil)
+        try await b.join(endpoint: epA, password: password, as: .newPerson(name: nil))
+        let gb = try await b.groupState()
+        XCTAssertTrue(gb.hasGroup)
+        XCTAssertTrue(gb.inShared)
+        XCTAssertTrue(gb.isTeam)
+        XCTAssertEqual(Set(gb.members.map(\.name)), ["B", "A"])
+        // B links a second device of its own (password join as B's device).
+        let portB = try unwrap(await b.discoveryInfo()).port
+        let b2 = try makeCore("B2")
+        await b2.setNetworkAllowed(true)
+        let code = try await b.newDeviceCode()
+        try await b2.join(endpoint: PeerEndpoint(host: "127.0.0.1", port: portB, name: "B", kind: .mac, shortCode: nil, groupTag: nil),
+                          password: "b's own long password", as: .myDevice(code: code))
+        let aCode = try await a.newDeviceCode()
+        let e = await caught { try await b.join(endpoint: epA, password: self.password, as: .myDevice(code: aCode)) }
         XCTAssertEqual(e, .invalid("This device is already in a sync group."))
     }
 }

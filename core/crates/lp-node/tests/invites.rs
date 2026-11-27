@@ -121,8 +121,14 @@ async fn invite_without_groups_makes_one_and_shares_team_only() {
     assert!(a.in_group() && b.in_group());
     let ga = a.node.group_state().unwrap();
     let gb = b.node.group_state().unwrap();
-    assert!(ga.in_shared && gb.in_shared, "1.1: a shared group, made by the invite");
-    assert!(ga.epoch.is_none() && gb.epoch.is_none(), "no My devices were needed");
+    assert!(
+        ga.in_shared && gb.in_shared,
+        "1.1: a shared group, made by the invite"
+    );
+    assert!(
+        ga.epoch.is_none() && gb.epoch.is_none(),
+        "no My devices were needed"
+    );
     assert_eq!(ga.members.len(), 2);
     assert!(gb.is_team, "INV-03: B is a new person");
     assert_ne!(gb.my_person, ga.my_person);
@@ -353,10 +359,17 @@ async fn accepting_moves_my_whole_person_to_the_new_group() {
         .await
         .unwrap();
     browse(&[&b_mac, &b, &old_team]);
-    wait_until(20, "B is in the old shared group too", || b.node.group_state().unwrap().in_shared).await;
+    wait_until(20, "B is in the old shared group too", || {
+        b.node.group_state().unwrap().in_shared
+    })
+    .await;
     browse(&[&b_mac, &b, &old_team]);
     wait_until(20, "old group connected", || b.online() >= 2).await;
-    let coll = b.node.store().create_collection("Old shared", None).unwrap();
+    let coll = b
+        .node
+        .store()
+        .create_collection("Old shared", None)
+        .unwrap();
     b.node.store().set_collection_team(&coll, true).unwrap();
     let old_shared = b
         .node
@@ -385,12 +398,28 @@ async fn accepting_moves_my_whole_person_to_the_new_group() {
     // INV-12: B's Mac follows (over My devices) and both are in A's group; still linked.
     browse(&[&a, &b_mac, &b, &old_team]);
     wait_until(20, "B's Mac joins A's shared group too", || {
-        b_mac.node.group_state().unwrap().members.iter().any(|m| m.device == a.node.device_id())
+        b_mac
+            .node
+            .group_state()
+            .unwrap()
+            .members
+            .iter()
+            .any(|m| m.device == a.node.device_id())
     })
     .await;
     let gm = b_mac.node.group_state().unwrap();
-    assert!(gm.members.iter().any(|m| m.device == b.node.device_id() && !m.removed), "still linked");
-    assert!(gm.members.iter().all(|m| m.device != old_team.node.device_id()), "the old group is gone");
+    assert!(
+        gm.members
+            .iter()
+            .any(|m| m.device == b.node.device_id() && !m.removed),
+        "still linked"
+    );
+    assert!(
+        gm.members
+            .iter()
+            .all(|m| m.device != old_team.node.device_id()),
+        "the old group is gone"
+    );
     wait_until(10, "the old mate sees both leave", || {
         let g = old_team.node.group_state().unwrap();
         [b.node.device_id(), b_mac.node.device_id()]
@@ -444,7 +473,10 @@ async fn removal_changes_the_secret_and_the_removed_device_can_be_invited_again(
     })
     .await;
     assert!(!a.node.group_state().unwrap().password_change_recommended);
-    wait_until(10, "B learns it was removed", || !b.node.group_state().unwrap().in_shared).await;
+    wait_until(10, "B learns it was removed", || {
+        !b.node.group_state().unwrap().in_shared
+    })
+    .await;
     // A no longer recognises B's old tag.
     let mut stale = b.as_peer();
     stale.shared_tag = Some(old_tag);
@@ -470,12 +502,15 @@ async fn removal_changes_the_secret_and_the_removed_device_can_be_invited_again(
 // "Expected result" is what the assertions below check).
 /// INV-16: a device leaves on its own: the remaining member with the smallest id changes the
 /// password by itself.
-// Case: A invites B and C into an invitation group; C leaves.
-// Expected: before the leave A and B are at the same epoch with 3 current members; after it C is
-// in no group; exactly one automatic password change happens: A and B both end at exactly the old
-// epoch + 1 (and stay there for 2 more rotation checks); both still have a random password nobody
-// knows (auto_password true, password_known false, password_change_recommended false); both list
-// C as removed and each other as current; A's discovery tag changed (new group secret).
+// Case: A invites B and C into A's shared group (three people, one device each); C leaves it.
+// Expected: before the leave A and B are at the same shared epoch and both list exactly A, B
+// and C; after it C is in no group; exactly one automatic password change of the shared group
+// happens: A and B both end at exactly the old shared epoch + 1 (and stay there for 2 more
+// rotation checks); both are still in the shared group, not removed, with no "change the
+// password" banner; both list C as removed and each other as current; A's shared discovery
+// tag (TXT `s`) changed (new group secret). (1.0: the same in its single group, with epoch,
+// auto_password and the TXT `g` tag; in 1.1 those flags describe My devices, so the shared
+// group is checked through shared_epoch and `s`.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn leaving_changes_the_secret_too() {
     let root = tmp();
@@ -491,7 +526,40 @@ async fn leaving_changes_the_secret_too() {
     }
     browse(&[&a, &b, &c]);
     wait_until(20, "all connected", || a.online() >= 2 && b.online() >= 1).await;
+    wait_until(15, "B knows all 3 members", || {
+        b.node.group_state().unwrap().members.len() == 3
+    })
+    .await;
     let epoch = a.node.group_state().unwrap().shared_epoch.unwrap();
+    assert_eq!(b.node.group_state().unwrap().shared_epoch, Some(epoch));
+    let tag = |d: &Dev| {
+        d.node
+            .discovery_info()
+            .unwrap()
+            .txt
+            .into_iter()
+            .find(|(k, _)| k == "s")
+            .map(|(_, v)| v)
+    };
+    let old_tag = tag(&a).expect("A advertises its shared group tag");
+    let current = |d: &Dev| -> Vec<lp_model::DeviceId> {
+        let mut v: Vec<_> = d
+            .node
+            .group_state()
+            .unwrap()
+            .members
+            .into_iter()
+            .filter(|m| !m.removed)
+            .map(|m| m.device)
+            .collect();
+        v.sort();
+        v
+    };
+    let mut all = vec![a.node.device_id(), b.node.device_id(), c.node.device_id()];
+    all.sort();
+    assert_eq!(current(&a), all);
+    assert_eq!(current(&b), all);
+
     c.node.leave_shared().await.unwrap();
     assert!(!c.in_group());
     wait_until(15, "password changed after the leave", || {
@@ -509,13 +577,12 @@ async fn leaving_changes_the_secret_too() {
     for d in [&a, &b] {
         let g = d.node.group_state().unwrap();
         assert_eq!(
-            g.epoch,
+            g.shared_epoch,
             Some(epoch + 1),
             "{}: exactly one password change",
             d.name
         );
-        assert!(g.in_group && !g.removed, "{}", d.name);
-        assert!(g.auto_password && !g.password_known, "{}", d.name);
+        assert!(g.in_group && g.in_shared && !g.removed, "{}", d.name);
         assert!(!g.password_change_recommended, "{}", d.name);
         assert!(
             g.members
@@ -524,9 +591,10 @@ async fn leaving_changes_the_secret_too() {
             "{}: C is listed as removed",
             d.name
         );
+        assert_eq!(g.members.len(), 3, "{}", d.name);
         assert_eq!(current(d), both, "{}", d.name);
     }
-    let new_tag = tag(&a).expect("A still advertises a group tag");
+    let new_tag = tag(&a).expect("A still advertises a shared group tag");
     assert_ne!(new_tag, old_tag, "the group secret changed");
 }
 
@@ -683,9 +751,11 @@ async fn invite_into_a_password_group() {
         .await
         .unwrap();
     assert_eq!(answered(&mine, out.id).await, InviteOutcome::Joined);
-    wait_until(20, "A learns the shared group from its other device", || {
-        a.node.group_state().unwrap().in_shared
-    })
+    wait_until(
+        20,
+        "A learns the shared group from its other device",
+        || a.node.group_state().unwrap().in_shared,
+    )
     .await;
     let ga = a.node.group_state().unwrap();
     assert!(!ga.auto_password, "My devices keep their typed password");
@@ -709,7 +779,10 @@ async fn invite_into_a_password_group() {
     .await;
     let ga = a.node.group_state().unwrap();
     assert_eq!(ga.epoch, epoch, "My devices' typed password is untouched");
-    assert!(!ga.password_change_recommended, "a teammate's removal needs no new My devices password");
+    assert!(
+        !ga.password_change_recommended,
+        "a teammate's removal needs no new My devices password"
+    );
     let _ = a.node.store().membership_log().unwrap();
 }
 
@@ -741,8 +814,9 @@ fn closed_count(d: &Dev, id: u64) -> usize {
 // Expected: the number is 0–99 and equals B's; B's InviteReceived carries exactly A's name,
 // kind Mac, no person name, no people; the join result names A and lists both devices; A gets
 // exactly one InviteAnswered {Joined, "Anna's iPhone"}; B gets exactly one InviteClosed; B's
-// person has no name (blank ignored); B remembers A's address as a static peer; nothing is
-// pending; the second answer is NotFound.
+// person has no name (blank ignored); B is in A's shared group and lists no My devices
+// static peer (1.1 keeps A's address for the shared group, which `static_peers` does not
+// list; 1.0 listed it there); nothing is pending; the second answer is NotFound.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn an_accepted_invitation_in_exact_detail() {
     let root = tmp();
@@ -794,7 +868,8 @@ async fn an_accepted_invitation_in_exact_detail() {
     wait_until(5, "closed", || closed_count(&b, id) == 1).await;
     let gb = b.node.group_state().unwrap();
     assert_eq!(gb.my_person_name, None, "a blank name is not set");
-    assert_eq!(b.node.static_peers().unwrap(), vec![a.addr().await]);
+    assert!(gb.in_shared);
+    assert_eq!(b.node.static_peers().unwrap(), Vec::<String>::new());
     assert!(b.node.pending_invite().is_none());
     assert!(matches!(
         b.node.answer_invite(id, true, None).await,
@@ -990,10 +1065,12 @@ async fn inviting_this_device_is_refused() {
 }
 
 // Case: X founds a password Team; A joins as a new person ("Ann"); A invites B; while B's
-// prompt shows, X removes A; then B accepts.
-// Expected: A, now removed, makes a new group with a random password and B joins it: A hears
-// Joined; A and B are in one auto-password group of 2 (A not removed); X's group lists A as
-// removed and never B.
+// prompt shows, X removes A (A's person, from X's shared group); then B accepts.
+// Expected: A learns it is out of X's shared group (in_shared false; 1.1 does not mark it
+// "removed", which is about My devices); on the accept A makes a new shared group (random
+// password) and B joins it: A hears Joined; A and B are both in it at shared epoch 1, each
+// listing exactly A and B, A not removed; X's group lists A as removed and never B. (1.0: A
+// was "removed" from its one group and made a new auto-password group of 2.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_inviter_removed_while_its_invitation_shows() {
     let root = tmp();
@@ -1023,14 +1100,23 @@ async fn the_inviter_removed_while_its_invitation_shows() {
     assert_eq!(inv.people[0], "Ann", "the inviter's person first");
 
     x.node.remove_member(&a.node.device_id()).unwrap();
-    wait_until(10, "A removed", || a.node.group_state().unwrap().removed).await;
+    wait_until(10, "A out of X's shared group", || {
+        !a.node.group_state().unwrap().in_shared
+    })
+    .await;
+    assert!(!a.node.group_state().unwrap().removed);
     b.node.answer_invite(id, true, None).await.unwrap();
     assert_eq!(answered(&a, out.id).await, InviteOutcome::Joined);
     let (ga, gb) = (a.node.group_state().unwrap(), b.node.group_state().unwrap());
-    assert!(ga.in_group && !ga.removed && ga.auto_password);
-    assert_eq!(ga.members.len(), 2);
-    assert_eq!(gb.members.len(), 2);
-    assert!(gb.auto_password);
+    let mut ab = vec![a.node.device_id(), b.node.device_id()];
+    ab.sort();
+    for g in [&ga, &gb] {
+        assert!(g.in_group && g.in_shared && !g.removed);
+        assert_eq!(g.shared_epoch, Some(1));
+        let mut v: Vec<_> = g.members.iter().map(|m| m.device).collect();
+        v.sort();
+        assert_eq!(v, ab);
+    }
     let gx = x.node.group_state().unwrap();
     assert!(gx
         .members
@@ -1200,7 +1286,10 @@ async fn accepting_with_a_control_character_name_joins_without_a_name() {
     browse(&[&a, &b]);
     let out = a.node.invite(&nearby_id(&a, &b)).await.unwrap();
     let (id, _) = received(&b).await;
-    let r = b.node.answer_invite(id, true, Some("\u{1}\u{1b}".into())).await;
+    let r = b
+        .node
+        .answer_invite(id, true, Some("\u{1}\u{1b}".into()))
+        .await;
     let r = r.expect("the join worked, so the call succeeds");
     assert_eq!(r.map(|r| r.members.len()), Some(2));
     assert_eq!(answered(&a, out.id).await, InviteOutcome::Joined);

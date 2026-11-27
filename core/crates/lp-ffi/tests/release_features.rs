@@ -14,6 +14,7 @@ fn peer_of(n: &LocalPocketNode) -> FfiPeer {
         port: info.port,
         short_code: info.txt.get("c").cloned(),
         group_tag: info.txt.get("g").cloned(),
+        shared_tag: info.txt.get("s").cloned(),
         instance_name: Some(info.instance_name.clone()),
         kind: info.txt.get("k").cloned(),
         model: info.txt.get("n").cloned(),
@@ -156,11 +157,12 @@ fn clipboard_between_my_devices_through_the_ffi() {
     });
 }
 
-// Case: A founds a Team ("Wen"); without a group a node asks for an invite; A issues an "Add
+// Case: A founds a Team ("Wen"); without a group a node asks for an "Invite family" invite; A issues an "Add
 // my device" invite; B tries a wrong code then the right one; A issues an "Invite family"
 // invite and C joins with it as "Lin"; A tries to remove its own person, an unknown person and
 // a malformed id, then C's person; B leaves twice.
-// Expected: no group → NoGroup; the invite is `XXXX-XXXX`, my_device true, expires 600 000 ms
+// Expected: no group → NoGroup for "Invite family" (1.1: "Add my device" would make My devices
+// on demand, 1.0 refused it too); the invite is `XXXX-XXXX`, my_device true, expires 600 000 ms
 // after issuing, port = A's listening port; the wrong code is WrongDeviceCode; B joins as A's
 // person (admitter "Studio"); C is its own person named "Lin"; removing A's own person is
 // Invalid, an unknown or malformed id NotFound, C's person removes 1 device; C setting a
@@ -173,7 +175,7 @@ fn code_invites_leaving_and_removing_a_person_through_the_ffi() {
     let b = start(&root.path().join("b"), "Laptop");
     let c = start(&root.path().join("c"), "Lin's iPad");
     block(async {
-        assert_eq!(a.new_invite(true), Err(FfiError::NoGroup));
+        assert_eq!(a.new_invite(false), Err(FfiError::NoGroup));
         a.create_group(PW.into(), Some("Wen".into())).await.unwrap();
         let port = a.discovery_info().unwrap().port;
         let before = lp_model::wall_ms() as i64;
@@ -280,8 +282,9 @@ fn model_name_through_the_ffi() {
 // short_code B's, in_other_group false}; B gets InviteReceived with {from "Studio", kind Mac,
 // no person, no people, A's number, mine false} and pending_invite returns the same; the wrong id is
 // NotFound; the accept returns the join result (admitter "Studio", 2 members); A gets
-// InviteAnswered {Joined, "Anna's iPhone"}; B gets InviteClosed for that id; both groups are
-// auto-password (password not known, nothing to reveal); C's invitation shows mine = true; once
+// InviteAnswered {Joined, "Anna's iPhone"}; B gets InviteClosed for that id; both are in A's
+// shared group (1.1; 1.0: both groups auto-password) with a random password nobody knows, nothing
+// to reveal, auto_password false (it describes My devices); C's invitation shows mine = true; once
 // withdrawn it closes on B (InviteClosed) and C gets no answer event.
 #[test]
 fn nearby_invites_and_their_events_through_the_ffi() {
@@ -350,7 +353,10 @@ fn nearby_invites_and_their_events_through_the_ffi() {
         });
         for n in [&a, &b] {
             let g = n.group_state().await.unwrap();
-            assert!(g.auto_password && !g.password_known && g.in_group);
+            // 1.1: both are in A's shared group (random password, nobody knows it); auto_password
+            // describes My devices, which neither has (1.0: both groups were auto-password).
+            assert!(g.in_group && g.in_shared && !g.password_known);
+            assert!(!g.auto_password);
             assert_eq!(n.reveal_password().await, Ok(None));
         }
 

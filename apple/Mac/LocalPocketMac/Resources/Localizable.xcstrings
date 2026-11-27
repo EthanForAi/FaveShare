@@ -48378,6 +48378,130 @@
         }
       }
     },
+    "You leave your current shared group and stop syncing with %@. Your own devices stay linked.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغادر مجموعتك المشتركة الحالية وتتوقف عن المزامنة مع %@. تبقى أجهزتك مرتبطة."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du verlässt deine aktuelle gemeinsame Gruppe und synchronisierst nicht mehr mit %@. Deine eigenen Geräte bleiben verbunden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sales de tu grupo compartido actual y dejas de sincronizarte con %@. Tus propios dispositivos siguen vinculados."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous quittez votre groupe partagé actuel et arrêtez de vous synchroniser avec %@. Vos propres appareils restent reliés."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप अपना मौजूदा साझा समूह छोड़ते हैं और %@ के साथ सिंक करना बंद कर देते हैं। आपके अपने डिवाइस जुड़े रहते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda keluar dari grup bersama saat ini dan berhenti sinkron dengan %@. Perangkat Anda sendiri tetap tertaut."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esci dal gruppo condiviso attuale e smetti di sincronizzarti con %@. I tuoi dispositivi restano collegati."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の共有グループから退出し、%@との同期を停止します。自分のデバイスはリンクされたままです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 공유 그룹에서 나가고 %@과(와)의 동기화를 중단합니다. 내 기기는 계속 연결되어 있습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda keluar dari kumpulan dikongsi semasa dan berhenti menyegerak dengan %@. Peranti anda sendiri kekal dipautkan."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je verlaat je huidige gedeelde groep en stopt met synchroniseren met %@. Je eigen apparaten blijven gekoppeld."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opuścisz obecną wspólną grupę i przestaniesz synchronizować się z: %@. Twoje urządzenia pozostaną połączone."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você sai do grupo compartilhado atual e para de sincronizar com %@. Seus próprios dispositivos continuam vinculados."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы покинете текущую общую группу и перестанете синхронизироваться с %@. Ваши устройства останутся связанными."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "คุณจะออกจากกลุ่มที่แชร์ปัจจุบันและหยุดซิงค์กับ %@ อุปกรณ์ของคุณเองยังคงเชื่อมกันอยู่"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mevcut paylaşılan gruptan ayrılır ve %@ ile eşitlemeyi durdurursunuz. Kendi cihazlarınız bağlı kalır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви вийдете з поточної спільної групи й припините синхронізацію з %@. Ваші пристрої залишаться зв’язаними."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn sẽ rời nhóm chia sẻ hiện tại và ngừng đồng bộ với %@. Các thiết bị của bạn vẫn được liên kết."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你会退出当前的共享群组，并停止与 %@ 同步。你自己的设备仍保持连接。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你會退出目前的共享群組，並停止與 %@ 同步。你自己的裝置仍保持連結。"
+          }
+        }
+      }
+    },
     "Your %@ is away": {
       "localizations": {
         "ar": {

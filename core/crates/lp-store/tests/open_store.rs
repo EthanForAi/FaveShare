@@ -274,8 +274,9 @@ fn a_file_that_is_not_a_database_is_a_db_error() {
 fn a_library_written_by_a_newer_build_is_refused_and_left_untouched() {
     // Case: an existing library with one favorite whose schema_version gets an extra row 99
     // (as a newer build would have written); then the same for the history database with 7.
-    // Expected: open fails with Invalid("database schema 99 is newer than this build (3)")
-    // / "... 7 is newer than this build (3)" (history is at 3 since release-1.0 added the
+    // Expected: open fails with Invalid("database schema 99 is newer than this build (4)")
+    // (the library is at 4 since 1.1 added the shared group's membership log) / "... 7 is
+    // newer than this build (3)" (history is at 3 since release-1.0 added the
     // clipboard-sharing migrations); after removing the extra row the store opens
     // again with the favorite intact.
     let dir = tempfile::tempdir().unwrap();
@@ -292,7 +293,7 @@ fn a_library_written_by_a_newer_build_is_refused_and_left_untouched() {
         .unwrap();
     assert_eq!(
         open_err(dir.path()),
-        CoreError::Invalid("database schema 99 is newer than this build (3)".into())
+        CoreError::Invalid("database schema 99 is newer than this build (4)".into())
     );
     rusqlite::Connection::open(&lib)
         .unwrap()
@@ -507,7 +508,7 @@ fn people_view_is_derived_from_the_log_and_cached_until_it_changes() {
     let calls = Arc::new(AtomicUsize::new(0));
     let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
     let (c2, seen2) = (calls.clone(), seen.clone());
-    s.set_people_source(Arc::new(move |log| {
+    s.set_people_source(Arc::new(move |log, _shared, _me| {
         c2.fetch_add(1, Ordering::SeqCst);
         seen2.lock().unwrap().push(log.len());
         People::new(BTreeMap::from([(me, me)]), BTreeMap::new(), me)

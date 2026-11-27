@@ -66,24 +66,32 @@ final class HistoryReceivedClipTests: XCTestCase {
     }
 
     func test_preview_panel_follows_a_single_selection() async {
-        // Case: History selection: none, one text clip, one cached image, the missing file, two clips, an unknown id.
-        // Expected: the side panel shows the text and the image; nothing for the missing file, two clips or an unknown id.
+        // Case: History selection: as loaded, cleared (none), one text clip, one cached image, the missing file, two clips,
+        // an unknown id.
+        // Expected: (Mac design pass) loading selects the first visible clip, so the panel shows it; cleared → nothing;
+        // the panel shows the text, the image and the missing file too (its header says the file is missing and
+        // Copy/Save are disabled); nothing for two clips or an unknown id.
         let (_, _, h, _) = model()
         await h.refresh()
         let text = h.clips.first { $0.kind == .text }!
         let image = h.clips.first { $0.kind == .image }!
         let missing = h.clips.first(where: \.sourceMissing)!
-        XCTAssertNil(HistoryInfoPanel.previewClip(h))
+        let first = h.visibleClips.first!
+        XCTAssertEqual(h.selection, [first.id])
+        XCTAssertEqual(HistoryInfoPanel.selectedClip(h)?.id, first.id)
+        h.selection = []
+        XCTAssertNil(HistoryInfoPanel.selectedClip(h))
         h.selection = [text.id]
-        XCTAssertEqual(HistoryInfoPanel.previewClip(h)?.id, text.id)
+        XCTAssertEqual(HistoryInfoPanel.selectedClip(h)?.id, text.id)
         h.selection = [image.id]
-        XCTAssertEqual(HistoryInfoPanel.previewClip(h)?.id, image.id)
+        XCTAssertEqual(HistoryInfoPanel.selectedClip(h)?.id, image.id)
         h.selection = [missing.id]
-        XCTAssertNil(HistoryInfoPanel.previewClip(h))
+        XCTAssertEqual(HistoryInfoPanel.selectedClip(h)?.id, missing.id)
+        XCTAssertEqual(HistoryInfoPanel.selectedClip(h)?.sourceMissing, true)
         h.selection = [text.id, image.id]
-        XCTAssertNil(HistoryInfoPanel.previewClip(h))
+        XCTAssertNil(HistoryInfoPanel.selectedClip(h))
         h.selection = ["nope"]
-        XCTAssertNil(HistoryInfoPanel.previewClip(h))
+        XCTAssertNil(HistoryInfoPanel.selectedClip(h))
     }
 
     func test_copy_received_file_before_download_asks_to_download_first() async {

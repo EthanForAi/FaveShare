@@ -265,7 +265,7 @@ async fn full_invite(
         async {
             let mut ch = InviteChannel::respond(btx, brx, b).await.unwrap();
             ch.read_offer().await.unwrap();
-            ch.accept(b, "Anna's iPhone", DeviceKind::Iphone, false)
+            ch.accept(b, "Anna's iPhone", DeviceKind::Iphone, false, None)
                 .await
         }
     );
@@ -761,7 +761,7 @@ async fn a_tampered_or_replayed_frame_is_never_read_as_a_message() {
         },
         async |mut ch| {
             let o = ch.read_offer().await;
-            let r = ch.accept(&b, "Anna", DeviceKind::Iphone, false).await;
+            let r = ch.accept(&b, "Anna", DeviceKind::Iphone, false, None).await;
             (o, r)
         },
     )
@@ -863,7 +863,7 @@ async fn an_acceptance_carries_the_specified_keys_and_proof() {
             ch.read_offer().await.unwrap();
             let h = ch.hash;
             (
-                ch.accept(&b, "  Anna's\niPhone ", DeviceKind::Ipad, false)
+                ch.accept(&b, "  Anna's\niPhone ", DeviceKind::Ipad, false, None)
                     .await,
                 h,
             )
@@ -914,7 +914,7 @@ async fn the_inviter_checks_the_acceptance() {
         },
         async |mut ch| {
             ch.read_offer().await.unwrap();
-            let _ = ch.accept(&b, "B", DeviceKind::Iphone, false).await;
+            let _ = ch.accept(&b, "B", DeviceKind::Iphone, false, None).await;
         },
     )
     .await;
@@ -1005,6 +1005,7 @@ async fn the_inviter_checks_the_acceptance() {
                         kind: DeviceKind::Iphone,
                         sign_pub: b.sign_pub(),
                         dh_pub: b.dh_pub(),
+                        person: None,
                     },
                     "{label}"
                 );
@@ -1262,7 +1263,7 @@ async fn the_invited_device_checks_the_welcome() {
             },
             async |mut ch| {
                 ch.read_offer().await.unwrap();
-                ch.accept(&b, "B", DeviceKind::Iphone, false).await
+                ch.accept(&b, "B", DeviceKind::Iphone, false, None).await
             },
         )
         .await;
@@ -1296,7 +1297,7 @@ async fn accept_reply_errors() {
             },
             async |mut ch| {
                 ch.read_offer().await.unwrap();
-                ch.accept(&b, "B", DeviceKind::Iphone, false).await
+                ch.accept(&b, "B", DeviceKind::Iphone, false, None).await
             },
         )
         .await;
@@ -1320,7 +1321,7 @@ async fn accept_reply_errors() {
         async |mut ch| {
             ch.read_offer().await.unwrap();
             let start = tokio::time::Instant::now();
-            let r = ch.accept(&b, "B", DeviceKind::Iphone, false).await;
+            let r = ch.accept(&b, "B", DeviceKind::Iphone, false, None).await;
             (r, start.elapsed())
         },
     )
@@ -1435,7 +1436,7 @@ async fn answering_after_the_inviter_went_away_does_not_fail() {
             ch.decline(false).await;
             ch.decline(true).await;
             ch.already_member().await;
-            ch.accept(&b, "B", DeviceKind::Iphone, false).await
+            ch.accept(&b, "B", DeviceKind::Iphone, false, None).await
         },
     )
     .await;
@@ -1451,6 +1452,7 @@ fn joiner_of(id: &DeviceIdentity, name: &str, kind: DeviceKind) -> InviteJoiner 
         kind,
         sign_pub: id.sign_pub(),
         dh_pub: id.dh_pub(),
+        person: None,
     }
 }
 
@@ -1723,6 +1725,9 @@ async fn code_or_password_join(
         device_code: None,
         invite: shown,
         on_invite: None,
+        shared: None,
+        persist_shared: None,
+        legacy_people: true,
     };
     tokio::join!(
         async {
@@ -1734,6 +1739,7 @@ async fn code_or_password_join(
                 name,
                 DeviceKind::Iphone,
                 JoinAs::NewPerson,
+                None,
             )
             .await;
             drop((jtx, jrx));
@@ -1785,7 +1791,8 @@ async fn nearby_invite(
             let mut ch = InviteChannel::respond(btx, brx, b).await.unwrap();
             let seen = ch.read_offer().await.unwrap();
             (
-                ch.accept(b, name, DeviceKind::Iphone, seen.mine).await,
+                ch.accept(b, name, DeviceKind::Iphone, seen.mine, None)
+                    .await,
                 seen,
             )
         }
@@ -2175,6 +2182,9 @@ async fn long_emoji_names_through_an_invite_code_join() {
         device_code: None,
         invite: Some(&shown),
         on_invite: None,
+        shared: None,
+        persist_shared: None,
+        legacy_people: true,
     };
     let (j, a) = tokio::join!(
         async {
@@ -2186,6 +2196,7 @@ async fn long_emoji_names_through_an_invite_code_join() {
                 &"📱".repeat(64),
                 DeviceKind::Iphone,
                 JoinAs::NewPerson,
+                None,
             )
             .await;
             drop((jtx, jrx));
@@ -2252,7 +2263,7 @@ async fn nearby_by(
             let mut ch = InviteChannel::respond(btx, brx, b).await.unwrap();
             let seen = ch.read_offer().await.unwrap();
             assert_eq!(seen.mine, offer_mine);
-            ch.accept(b, "My iPhone", DeviceKind::Iphone, seen.mine)
+            ch.accept(b, "My iPhone", DeviceKind::Iphone, seen.mine, None)
                 .await
         }
     );
@@ -2528,7 +2539,7 @@ async fn a_hostile_inviter_cannot_put_the_device_into_a_third_persons_devices() 
         async |mut ch| {
             let o = ch.read_offer().await.unwrap();
             assert!(o.mine);
-            ch.accept(&b, "B", DeviceKind::Iphone, o.mine).await
+            ch.accept(&b, "B", DeviceKind::Iphone, o.mine, None).await
         },
     )
     .await;

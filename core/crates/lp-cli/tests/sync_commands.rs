@@ -231,10 +231,13 @@ fn remove_error_cases() {
 }
 
 // Case: `join` failing in every way that needs no running member: a malformed endpoint, a
-// port where nothing listens, a device already in a group.
+// port where nothing listens, and a founder of its own group (one device) joining as a new
+// person.
 // Expected: malformed → exit 2 "error: invalid input: expected host:port"; nothing listening
-// → exit 1 with an i/o error; already in a group → exit 2 "error: invalid input: this device
-// is already in a group".
+// → exit 1 with an i/o error; the founder is not refused up front since 1.1 (joining a shared
+// group as a new person keeps My devices; 1.0 said "already in a group"), so it too dials and
+// fails with exit 1 and an i/o error, and stays in its group at epoch 1. (The refusal for a
+// linked device joining as someone's device is in `join_through_a_serving_member`.)
 #[test]
 fn join_error_cases_without_a_member() {
     let (_tmp, d) = dirs(2);
@@ -256,14 +259,14 @@ fn join_error_cases_without_a_member() {
     assert_eq!(ok(&d[0], &["status"])["in_group"], false);
 
     founder(&d[1], "Founder");
-    assert_eq!(
-        fails(
-            &d[1],
-            &["join", &format!("127.0.0.1:{port}"), "--password", PW],
-            2
-        ),
-        "error: invalid input: this device is already in a group"
+    let err = fails(
+        &d[1],
+        &["join", &format!("127.0.0.1:{port}"), "--password", PW],
+        1,
     );
+    assert!(err.starts_with("error: i/o error: "), "{err}");
+    let st = ok(&d[1], &["status"]);
+    assert_eq!((&st["in_group"], &st["epoch"]), (&json!(true), &json!(1)));
 }
 
 // Case: `serve` in text mode with `--issue-device-code`, and in JSON mode on a chosen port;
@@ -319,10 +322,13 @@ fn serve_first_lines_and_clean_stop() {
     assert_eq!(s.stop(), Some(0));
 }
 
-// Case: `serve` started in ways that must fail: `--issue-device-code` without a group, and a
+// Case: `serve` with `--issue-device-code` on a device without a group, and `serve` with a
 // malformed `--peer`.
-// Expected: exit 1 "error: no sync group on this device"; exit 2 "error: invalid input:
-// expected host:port"; neither prints a "listening" line.
+// Expected: since 1.1 every device has My devices, made on demand for "Add my device", so
+// the first serves (exit 0 after standard input closes) and its hello carries a device code
+// XXXX-XXXX, and `status` then says in_group true at epoch 1 (the My devices group of one
+// made for the code); 1.0 refused it with "no sync group". The malformed peer → exit 2 "error: invalid input:
+// expected host:port" without a "listening" line.
 #[test]
 fn serve_start_errors() {
     let (_tmp, d) = dirs(1);
@@ -333,9 +339,18 @@ fn serve_start_errors() {
         lp_json(&d[0], &args)
     };
     let r = serve(&["--issue-device-code"]);
-    assert_eq!(r.code, Some(1), "{r:?}");
-    assert_eq!(r.stderr.trim_end(), "error: no sync group on this device");
-    assert!(!r.stdout.contains("listening"), "{}", r.stdout);
+    assert_eq!(r.code, Some(0), "{r:?}");
+    let hello: Value = r
+        .stdout
+        .lines()
+        .map(|l| serde_json::from_str::<Value>(l).unwrap())
+        .find(|v| v.get("listening").is_some())
+        .unwrap_or_else(|| panic!("no hello in {}", r.stdout));
+    let dc = hello["device_code"].as_str().unwrap();
+    assert_eq!((dc.len(), dc.as_bytes()[4]), (9, b'-'), "{dc}");
+    assert_eq!(r.stderr, "");
+    let st = ok(&d[0], &["status"]);
+    assert_eq!((&st["in_group"], &st["epoch"]), (&json!(true), &json!(1)));
     let r = serve(&["--peer", "not-an-endpoint"]);
     assert_eq!(r.code, Some(2), "{r:?}");
     assert_eq!(
@@ -347,12 +362,17 @@ fn serve_start_errors() {
 
 // Case: a member serves; another device joins with a wrong password, with a wrong device
 // code, then as a new person with `--name` (text mode), and a third with the device code
-// (JSON). A join attempt by the device that is now a member is also made.
+// (JSON). The device that is now one of the member's devices then tries to join again as
+// someone's device (with a code).
 // Expected: wrong password → exit 1 "error: wrong group password"; wrong code → exit 1
-// "error: wrong or expired device code"; the named join prints "joined; 2 members"; the
-// coded join prints {joined: true, admitter: "Studio Mac", members: [3 entries]}; joining
-// again → exit 2 (already in a group). The serving process prints a join_attempt_failed
-// event for the wrong password.
+// "error: wrong or expired device code"; the named join prints "joined; 2 members" (Ben is
+// a new person in Studio Mac's shared group); the coded join prints {joined: true, admitter:
+// "Studio Mac", members: [Wen's Laptop (this device), Studio Mac]} — 1.1 joins it to My
+// devices only, the shared group (with Ben) reaches it afterwards over My devices, so Ben is
+// not in the join result (1.0 had one group of 3); joining again as someone's device → exit
+// 2 (already in a group). Ben's status: in a group, epoch null (Ben has no My devices
+// group, only the shared group; 1.0 said 1), 1 peer. The serving process prints a
+// join_attempt_failed event for the wrong password.
 #[test]
 fn join_through_a_serving_member() {
     let (_tmp, d) = dirs(3);
@@ -392,34 +412,37 @@ fn join_through_a_serving_member() {
     assert_eq!(joined["joined"], true);
     assert_eq!(joined["admitter"], "Studio Mac");
     let members = joined["members"].as_array().unwrap();
-    assert_eq!(members.len(), 3);
+    assert_eq!(members.len(), 2);
     assert_eq!(members[0]["this_device"], true);
     assert_eq!(members[0]["name"], "Wen's Laptop");
-    let mut names: Vec<&str> = members
-        .iter()
-        .map(|m| m["name"].as_str().unwrap())
-        .collect();
-    names.sort();
-    assert_eq!(names, ["Ben's Mac", "Studio Mac", "Wen's Laptop"]);
+    assert_eq!(members[1]["name"], "Studio Mac");
     assert_eq!(
-        fails(&d[2], &["join", &addr, "--password", PW], 2),
+        fails(
+            &d[2],
+            &["join", &addr, "--password", PW, "--code", "2222-2222"],
+            2
+        ),
         "error: invalid input: this device is already in a group"
     );
     let st = ok(&d[1], &["status"]);
     assert_eq!(
         (&st["in_group"], &st["epoch"], &st["total_peers"]),
-        (&json!(true), &json!(1), &json!(1))
+        (&json!(true), &json!(null), &json!(1))
     );
     drop(s);
 }
 
-// Case: three members; one is removed by an 8-character id prefix (JSON), another by its
-// exact name (text); two members share a name and removal by that name is tried.
-// Expected: {removed: <full id>, password_change_recommended: true}; text "removed <id>;
-// change the group password with `lp passwd`"; `members` then flags them removed (text:
-// "… (removed)") and `status` recommends a password change; the shared name is refused with
-// exit 2 "error: invalid input: ambiguous device Twin"; after `passwd` the recommendation is
-// gone.
+// Case: three other devices: "Laptop" joins with the device code (one of my devices, My
+// devices has a typed password), two "Twin"s join with the password (new people in my
+// shared group, random password). Removal by the shared name "Twin" is tried; the first
+// Twin is removed by its full id (text), then Laptop by an 8-character id prefix (JSON).
+// Expected: 4 members before; the Twin → text "removed <id>" with no advice (the shared
+// group's password changes by itself, so 1.1 recommends nothing; 1.0 had one group and
+// always said "change the group password with `lp passwd`"); Laptop → {removed: <full id>,
+// password_change_recommended: true} (a My devices removal recommends a new password);
+// `members` then flags both removed (text: "… (removed)") and `status` recommends a password
+// change (for My devices) with 1 peer left; the shared name is refused with exit 2 "error:
+// invalid input: ambiguous device Twin"; after `passwd` the recommendation is gone.
 #[test]
 fn remove_by_prefix_name_and_ambiguity() {
     let (_tmp, d) = dirs(4);
@@ -435,9 +458,11 @@ fn remove_by_prefix_name_and_ambiguity() {
     };
     let (laptop, twin1) = (id_of_dir(1), id_of_dir(2));
     {
-        let s = Serve::start(&d[0], true, &[]);
+        let s = Serve::start(&d[0], true, &["--issue-device-code"]);
         let addr = format!("127.0.0.1:{}", s.port());
-        for joiner in &d[1..=3] {
+        let code = s.hello()["device_code"].as_str().unwrap().to_string();
+        ok(&d[1], &["join", &addr, "--password", PW, "--code", &code]);
+        for joiner in &d[2..=3] {
             ok(joiner, &["join", &addr, "--password", PW]);
         }
     }
@@ -448,12 +473,13 @@ fn remove_by_prefix_name_and_ambiguity() {
         "error: invalid input: ambiguous device Twin"
     );
     assert_eq!(
+        ok_text(&d[0], &["remove", &twin1]),
+        format!("removed {twin1}")
+    );
+    assert_eq!(ok(&d[0], &["status"])["password_change_recommended"], false);
+    assert_eq!(
         ok(&d[0], &["remove", &laptop[..8]]),
         json!({"removed": laptop, "password_change_recommended": true})
-    );
-    assert_eq!(
-        ok_text(&d[0], &["remove", &twin1]),
-        format!("removed {twin1}; change the group password with `lp passwd`")
     );
     let members = ok(&d[0], &["members"]);
     let removed: Vec<&str> = members
@@ -608,7 +634,14 @@ fn serve_on_a_busy_port_names_the_port() {
     let port = busy.local_addr().unwrap().port().to_string();
     let r = lp_text(
         &d[0],
-        &["serve", "--bind", "127.0.0.1", "--port", &port, "--until-stdin-closes"],
+        &[
+            "serve",
+            "--bind",
+            "127.0.0.1",
+            "--port",
+            &port,
+            "--until-stdin-closes",
+        ],
     );
     assert_ne!(r.code, Some(0), "{r:?}");
     assert!(!r.stdout.contains("listening"), "{}", r.stdout);

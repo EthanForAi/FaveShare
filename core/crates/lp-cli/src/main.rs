@@ -919,14 +919,24 @@ fn run(cli: Cli) -> lp_model::Result<()> {
             let o = node_opts(&cli, false, None, None, false);
             sync::runtime()?.block_on(async {
                 let node = sync::start(&o).await?;
+                // Whether a password change is recommended now (as `status` says): removing one
+                // of my devices from My devices (typed password) recommends one; a removal from
+                // the shared group (random password) changes its password by itself.
                 let r = sync::resolve_device(&node, device)
-                    .and_then(|d| node.remove_member(&d).map(|_| d));
+                    .and_then(|d| node.remove_member(&d).map(|_| d))
+                    .and_then(|d| Ok((d, node.group_state()?.password_change_recommended)));
                 node.shutdown().await;
-                let d = r?;
+                let (d, recommended) = r?;
                 out(
                     &cli,
-                    json!({"removed": d.to_hex(), "password_change_recommended": true}),
-                    || format!("removed {d}; change the group password with `lp passwd`"),
+                    json!({"removed": d.to_hex(), "password_change_recommended": recommended}),
+                    || {
+                        if recommended {
+                            format!("removed {d}; change the group password with `lp passwd`")
+                        } else {
+                            format!("removed {d}")
+                        }
+                    },
                 );
                 Ok::<_, CoreError>(())
             })?;

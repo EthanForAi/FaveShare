@@ -2424,18 +2424,21 @@ mod conversion_tests {
         );
     }
 
-    // Case: a group state in a team with two members and auto_password set, and the state of
-    // a device without a group (no epoch, no members, all-zero person, auto_password unset).
+    // Case: a group state in a team with two members, in a shared group (shared epoch 2) and
+    // auto_password set, and the state of a device without a group (no epoch, no shared
+    // group, no members, all-zero person, auto_password unset).
     // Expected: field-for-field copies (the conversion copies flags as they are, it does not
-    // derive password_known from auto_password), members in the same order.
+    // derive password_known from auto_password), in_shared copied, members in the same order.
     #[test]
     fn group_state_conversion() {
         let g = node::GroupState {
             in_group: true,
+            in_shared: true,
             removed: false,
             this_device: DEV,
             this_name: "Studio".into(),
             epoch: Some(3),
+            shared_epoch: Some(2),
             members: vec![
                 node::MemberInfo {
                     device: DEV,
@@ -2455,7 +2458,7 @@ mod conversion_tests {
         };
         let f = FfiGroupState::from(g);
         assert!(f.auto_password);
-        assert!(f.in_group && !f.removed && f.is_team);
+        assert!(f.in_group && f.in_shared && !f.removed && f.is_team);
         assert_eq!(f.this_device_id, hex16("d0"));
         assert_eq!(f.this_name, "Studio");
         assert_eq!(f.epoch, Some(3));
@@ -2474,10 +2477,12 @@ mod conversion_tests {
 
         let none = FfiGroupState::from(node::GroupState {
             in_group: false,
+            in_shared: false,
             removed: true,
             this_device: DEV,
             this_name: String::new(),
             epoch: None,
+            shared_epoch: None,
             members: vec![],
             password_change_recommended: false,
             password_known: false,
@@ -2492,6 +2497,7 @@ mod conversion_tests {
             none,
             FfiGroupState {
                 in_group: false,
+                in_shared: false,
                 removed: true,
                 this_device_id: hex16("d0"),
                 this_name: String::new(),
@@ -2510,7 +2516,7 @@ mod conversion_tests {
     }
 
     // Case: sync status, discovery info (TXT pairs → map) and a Bonjour result (FFI → core),
-    // with and without the optional fields (kind, model, invites included).
+    // with and without the optional fields (shared tag, kind, model, invites included).
     // Expected: field-for-field copies; TXT pairs become a map with the same keys and values.
     #[test]
     fn sync_status_discovery_and_peer_conversions() {
@@ -2570,6 +2576,7 @@ mod conversion_tests {
                 port: 52011,
                 short_code: Some("0042".into()),
                 group_tag: Some("aabb".into()),
+                shared_tag: Some("ccdd".into()),
                 instance_name: Some("lp-1".into()),
                 kind: Some("iphone".into()),
                 model: Some("iPhone 17".into()),
@@ -2580,6 +2587,7 @@ mod conversion_tests {
                 port: 52011,
                 short_code: Some("0042".into()),
                 group_tag: Some("aabb".into()),
+                shared_tag: Some("ccdd".into()),
                 instance_name: Some("lp-1".into()),
                 kind: Some("iphone".into()),
                 model: Some("iPhone 17".into()),
@@ -2592,6 +2600,7 @@ mod conversion_tests {
                 port: 1,
                 short_code: None,
                 group_tag: None,
+                shared_tag: None,
                 instance_name: None,
                 kind: None,
                 model: None,
@@ -2602,6 +2611,7 @@ mod conversion_tests {
                 port: 1,
                 short_code: None,
                 group_tag: None,
+                shared_tag: None,
                 instance_name: None,
                 kind: None,
                 model: None,

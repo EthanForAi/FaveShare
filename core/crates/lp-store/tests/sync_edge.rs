@@ -907,6 +907,41 @@ fn member_names_follow_adds_and_renames_and_the_local_name_wins() {
 }
 
 #[test]
+fn member_names_include_the_shared_groups_devices() {
+    // Case: My devices' log names my phone "iPhone"; the shared group's log names a
+    // teammate's Mac "Ben's Mac", names my phone "Old phone name" and renames the teammate's
+    // Mac to "Ben's Studio".
+    // Expected: the teammate's Mac → "Ben's Studio" (1.1: names come from the shared group's
+    // log too; before the fix it fell back to "bbbbbbbb"); my phone → "iPhone" (My devices
+    // wins for my own devices); 3 names in all (with this device).
+    let dir = tempfile::tempdir().unwrap();
+    let (s, _) = open_with(dir.path(), "My Mac", Profile::Desktop);
+    let me = s.device_id();
+    let phone = DeviceId([0x11; 16]);
+    let ben = DeviceId([0xbb; 16]);
+    s.append_members(&[add_entry(phone, "iPhone", me, 1)])
+        .unwrap();
+    s.append_shared(&[
+        add_entry(ben, "Ben's Mac", ben, 2),
+        add_entry(phone, "Old phone name", me, 3),
+        entry(
+            MemberOp::Rename {
+                device: ben,
+                name: "Ben's Studio".into(),
+            },
+            ben,
+            4,
+        ),
+    ])
+    .unwrap();
+    let names = s.member_names().unwrap();
+    assert_eq!(names.len(), 3);
+    assert_eq!(s.device_display_name(&ben), "Ben's Studio");
+    assert_eq!(s.device_display_name(&phone), "iPhone");
+    assert_eq!(s.device_display_name(&me), "My Mac");
+}
+
+#[test]
 fn appending_members_moves_the_clock_past_their_timestamps() {
     // Case: a membership entry stamped one hour in the future is appended.
     // Expected: the next local timestamp is later than the entry's.

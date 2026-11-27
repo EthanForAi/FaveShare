@@ -56,7 +56,7 @@ fn unsorted(s: &Store) -> Vec<RecordId> {
 fn anna(dir: &std::path::Path) -> (Store, DeviceId) {
     let (s, _) = open_with(dir, "Anna's Mac", Profile::Desktop);
     let me = s.device_id();
-    s.set_people_source(Arc::new(move |_log| {
+    s.set_people_source(Arc::new(move |_log, _shared, _me| {
         People::new(
             BTreeMap::from([(me, me), (REMOTE, REMOTE)]),
             BTreeMap::new(),
