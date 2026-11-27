@@ -31,6 +31,14 @@ person). In S, every `Add` names that person id. S accepts `Add{person: p}` when
 author's person, or when no current member of S has person `p` yet (a new person admitted by
 an invitation). Nobody can add a device to another existing person.
 
+The admitter checks the person a joiner claims (`JoinerInfo::person` / `InviteJoiner::person`)
+before signing its `Add`, because the membership rules accept anything the author signs for
+its own person: the joiner's own device id, or an id no current member uses as a person or a
+device, is a new person; the admitter's own person only if the joiner is a current member of
+the admitter's My devices with that person (the admitter checks its own log); anything else is
+refused (`claimed_person` in `lp-crypto/src/join.rs`). Without this, anyone with a family code,
+the password or an invitation could show up as one of the admitter's devices and rename them.
+
 Between two of my own devices only the P session runs (it carries everything). Between a device
 of mine and a teammate's device only the S session runs.
 

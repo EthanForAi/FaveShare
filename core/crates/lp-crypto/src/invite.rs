@@ -401,6 +401,20 @@ pub fn invite_entry(
     now: Hlc,
     mine: bool,
 ) -> Result<MemberEntry> {
+    invite_entry_in(log, identity, joiner, now, mine, None)
+}
+
+/// [`invite_entry`] for a log that is not the inviter's My devices (the shared group):
+/// `own_devices` is the inviter's My devices log, which decides whether a joiner that claims
+/// the inviter's own person really is one of the inviter's devices (see `claimed_person`).
+pub fn invite_entry_in(
+    log: &[MemberEntry],
+    identity: &DeviceIdentity,
+    joiner: &InviteJoiner,
+    now: Hlc,
+    mine: bool,
+    own_devices: Option<&[MemberEntry]>,
+) -> Result<MemberEntry> {
     let info = JoinerInfo {
         device: joiner.device,
         name: joiner.name.clone(),
@@ -415,5 +429,5 @@ pub fn invite_entry(
         code: String::new(),
         my_device: mine,
     };
-    checked_add(log, identity, now, None, &info, Some(&choice)).map(|(e, _)| e)
+    checked_add(log, identity, now, None, &info, Some(&choice), own_devices).map(|(e, _)| e)
 }

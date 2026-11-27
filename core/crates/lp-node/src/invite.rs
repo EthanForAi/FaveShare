@@ -15,7 +15,7 @@ use crate::types::*;
 use crate::wire::Preamble;
 use lp_crypto::membership;
 use lp_crypto::{
-    day_number, invite_entry, sign_entry, InviteAnswer, InviteChannel, InviteJoiner, InviteOffer,
+    day_number, invite_entry_in, sign_entry, InviteAnswer, InviteChannel, InviteJoiner, InviteOffer,
 };
 use lp_model::ids::Key32;
 use lp_model::{
@@ -412,7 +412,9 @@ impl Inner {
         let (me, identity, joiner2) = (self.clone(), self.identity.clone(), joiner.clone());
         let (cfg, log) = blocking_on(move || {
             let log = me.log_of(layer)?;
-            let entry = invite_entry(&log, &identity, &joiner2, me.store.now_hlc(), mine)?;
+            // Into the shared group: my My devices decide who may join as my person.
+            let own = if mine { None } else { Some(me.store.membership_log()?) };
+            let entry = invite_entry_in(&log, &identity, &joiner2, me.store.now_hlc(), mine, own.as_deref())?;
             let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
             if ok.is_empty() && !membership::is_member(&log, &joiner2.device) {
                 return Err(CoreError::Invalid("the device cannot be added".into()));

@@ -27,7 +27,7 @@ pub use channel::{
 pub use group::{day_number, discovery_tag, tag_matches, GroupConfig, GroupManager};
 pub use identity::DeviceIdentity;
 pub use invite::{
-    invite_entry, invite_number, InviteAnswer, InviteChannel, InviteJoiner, InviteOffer,
+    invite_entry, invite_entry_in, invite_number, InviteAnswer, InviteChannel, InviteJoiner, InviteOffer,
     INVITE_ANSWER_TIMEOUT,
 };
 pub use join::{

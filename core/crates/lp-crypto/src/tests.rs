@@ -1253,3 +1253,175 @@ mod people_both_view {
         assert_eq!(only.person_of(&mine2.identity().device()), x);
     }
 }
+
+/// Who a joiner may claim to be when it joins a shared group as a new person (security fix
+/// after the 1.1 merge review): the admitter checks `JoinerInfo::person` instead of signing it
+/// as given.
+mod person_claims {
+    use super::*;
+    use crate::invite::{invite_entry_in, InviteJoiner};
+
+    fn id(n: u8) -> DeviceIdentity {
+        DeviceIdentity::generate(DeviceId([n; 16]))
+    }
+
+    fn add(by: &DeviceIdentity, d: &DeviceIdentity, person: Option<DeviceId>, t: u64) -> MemberEntry {
+        sign_entry(
+            by,
+            MemberOp::Add {
+                device: d.device(),
+                name: "d".into(),
+                kind: DeviceKind::Mac,
+                sign_pub: d.sign_pub(),
+                dh_pub: d.dh_pub(),
+                person,
+            },
+            Hlc::new(t, 0),
+        )
+    }
+
+    fn joiner(d: &DeviceIdentity, person: Option<DeviceId>) -> InviteJoiner {
+        InviteJoiner {
+            device: d.device(),
+            name: "J".into(),
+            kind: DeviceKind::Iphone,
+            sign_pub: d.sign_pub(),
+            dh_pub: d.dh_pub(),
+            person,
+        }
+    }
+
+    fn person_in(log: &[MemberEntry], e: &MemberEntry) -> Option<DeviceId> {
+        let mut l = log.to_vec();
+        l.push(e.clone());
+        match &e.op {
+            MemberOp::Add { device, .. } => membership::derive(&l).person_of(device),
+            _ => None,
+        }
+    }
+
+    /// A (device 1) has My devices with B (device 2); A founded a shared group as its person A.
+    fn setup() -> (DeviceIdentity, DeviceIdentity, Vec<MemberEntry>, Vec<MemberEntry>) {
+        let (a, b) = (id(1), id(2));
+        let plog = vec![add(&a, &a, None, 1), add(&a, &b, None, 2)];
+        let slog = vec![add(&a, &a, Some(a.device()), 1)];
+        (a, b, plog, slog)
+    }
+
+    #[allow(non_snake_case)]
+    fn NOW_() -> Hlc {
+        Hlc::new(10, 0)
+    }
+
+    fn refused_mine() -> CoreError {
+        CoreError::Invalid("joiner claims to be one of this person's devices".into())
+    }
+
+    fn refused_taken() -> CoreError {
+        CoreError::Invalid("joiner claims a person that is already in the group".into())
+    }
+
+    #[test]
+    fn my_own_device_may_join_as_my_person() {
+        // Case: B, a current member of A's My devices, uses A's family code / invitation and
+        // claims A's person (as it does: its My devices person is A).
+        // Expected: admitted, as person A (one of A's devices).
+        let (a, b, plog, slog) = setup();
+        let e = invite_entry_in(&slog, &a, &joiner(&b, Some(a.device())), NOW_(), false, Some(&plog)).unwrap();
+        assert_eq!(person_in(&slog, &e), Some(a.device()));
+    }
+
+    #[test]
+    fn a_stranger_cannot_claim_the_admitters_person() {
+        // Case: M (device 7), not in A's My devices, claims A's person — with A's My devices log,
+        // without it (no way to check), and as a device A once removed from My devices.
+        // Expected: refused every time ("joiner claims to be one of this person's devices"); in
+        // particular M never shows as A's device or gets to rename A.
+        let (a, _b, plog, slog) = setup();
+        let m = id(7);
+        let claim = joiner(&m, Some(a.device()));
+        assert_eq!(invite_entry_in(&slog, &a, &claim, NOW_(), false, Some(&plog)), Err(refused_mine()));
+        assert_eq!(invite_entry_in(&slog, &a, &claim, NOW_(), false, None), Err(refused_mine()));
+        let mut removed = plog.clone();
+        removed.push(add(&a, &m, None, 3));
+        removed.push(sign_entry(&a, MemberOp::Remove { device: m.device() }, Hlc::new(4, 0)));
+        assert_eq!(invite_entry_in(&slog, &a, &claim, NOW_(), false, Some(&removed)), Err(refused_mine()));
+    }
+
+    #[test]
+    fn a_stranger_cannot_claim_a_member_person_or_device() {
+        // Case: C joined as itself; then E claims C's person, and F claims B's device id after B
+        // joined the shared group as A's device.
+        // Expected: both refused ("already in the group"); a person or device id in use is never
+        // handed to someone else.
+        let (a, b, plog, mut slog) = setup();
+        let c = id(3);
+        slog.push(invite_entry_in(&slog, &a, &joiner(&c, None), NOW_(), false, Some(&plog)).unwrap());
+        let e = id(5);
+        assert_eq!(
+            invite_entry_in(&slog, &a, &joiner(&e, Some(c.device())), NOW_(), false, Some(&plog)),
+            Err(refused_taken())
+        );
+        slog.push(invite_entry_in(&slog, &a, &joiner(&b, Some(a.device())), NOW_(), false, Some(&plog)).unwrap());
+        let f = id(6);
+        assert_eq!(
+            invite_entry_in(&slog, &a, &joiner(&f, Some(b.device())), NOW_(), false, Some(&plog)),
+            Err(refused_taken())
+        );
+    }
+
+    #[test]
+    fn new_people_join_as_themselves_or_their_own_my_devices_person() {
+        // Case: C claims nothing; D claims itself; G claims Y (device 8, the founder of G's own
+        // My devices, not in the shared group).
+        // Expected: C and D are their own people; G is person Y (so G's other devices join it).
+        let (a, _b, plog, slog) = setup();
+        let (c, d, g) = (id(3), id(4), id(9));
+        let y = DeviceId([8; 16]);
+        for (j, want) in [
+            (joiner(&c, None), c.device()),
+            (joiner(&d, Some(d.device())), d.device()),
+            (joiner(&g, Some(y)), y),
+        ] {
+            let e = invite_entry_in(&slog, &a, &j, NOW_(), false, Some(&plog)).unwrap();
+            assert_eq!(person_in(&slog, &e), Some(want));
+        }
+    }
+
+    #[test]
+    fn a_person_who_left_can_be_admitted_again() {
+        // Case: C joined as itself and was removed; C (re-keyed device 13) claims person C again.
+        // Expected: admitted as C (no current member uses it), as the membership rules allow.
+        let (a, _b, plog, mut slog) = setup();
+        let c = id(3);
+        slog.push(invite_entry_in(&slog, &a, &joiner(&c, None), NOW_(), false, Some(&plog)).unwrap());
+        slog.push(sign_entry(&a, MemberOp::Remove { device: c.device() }, Hlc::new(11, 0)));
+        let again = id(13);
+        let e = invite_entry_in(&slog, &a, &joiner(&again, Some(c.device())), Hlc::new(12, 0), false, Some(&plog)).unwrap();
+        assert_eq!(person_in(&slog, &e), Some(c.device()));
+    }
+
+    #[test]
+    fn the_password_and_code_join_checks_the_same_way() {
+        // Case: the shared-group password/code join path uses the same check (`claimed_person`)
+        // with the admitter's My devices as `own_devices`.
+        // Expected: B as A's person accepted; a stranger as A's person refused.
+        let (a, b, plog, slog) = setup();
+        let st = membership::derive(&slog);
+        let info = |d: &DeviceIdentity, p: Option<DeviceId>| join::JoinerInfo {
+            device: d.device(),
+            name: "J".into(),
+            kind: DeviceKind::Iphone,
+            sign_pub: d.sign_pub(),
+            dh_pub: d.dh_pub(),
+            pop: Vec::new(),
+            join_as: Some(join::JoinAs::NewPerson),
+            person: p,
+        };
+        assert_eq!(join::claimed_person(&st, &a.device(), &info(&b, Some(a.device())), Some(&plog)), Ok(a.device()));
+        assert_eq!(
+            join::claimed_person(&st, &a.device(), &info(&id(7), Some(a.device())), Some(&plog)),
+            Err(refused_mine())
+        );
+    }
+}

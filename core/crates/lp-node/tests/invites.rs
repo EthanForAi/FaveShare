@@ -644,7 +644,7 @@ async fn offline_device_cannot_be_invited() {
 /// device without Wi-Fi is not reachable either.
 // Case: A's network is not allowed and A invites B; then A is allowed but B's network is not.
 // Expected: first invite fails with exactly CoreError::NetworkNotAllowed; the second fails with
-// CoreError::Io("Connection refused …") (B's listener is closed); B advertises nothing
+// a connection error (Io "Connection refused …" / "Invalid argument …", or Closed, while B's listener closes); B advertises nothing
 // (discovery_info None); no invitation reaches B (no pending invite, no InviteReceived) and A
 // gets no InviteAnswered.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -662,9 +662,14 @@ async fn no_network_no_invites() {
     a.node.set_network_allowed(true);
     a.port().await;
     b.node.set_network_allowed(false);
+    // B's port was just closed: macOS answers the connect with "Connection refused", or with
+    // "Invalid argument" (EINVAL) while the closed socket is still being torn down, or the
+    // connection opens and is closed at once (Closed) when B's listener stops right then.
+    // Either way the invitation fails at once with a connection error.
     let err = a.node.invite(&id).await.unwrap_err();
     assert!(
-        matches!(&err, CoreError::Io(m) if m.contains("Connection refused")),
+        matches!(&err, CoreError::Io(m) if m.contains("Connection refused") || m.contains("Invalid argument"))
+            || err == CoreError::Closed,
         "{err:?}"
     );
     assert!(
