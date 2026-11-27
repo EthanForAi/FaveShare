@@ -21,6 +21,8 @@ final class AppEnvironment {
     let quick: QuickPanelModel
     let simulator: DebugSimulator
     let clipboard: ClipboardMonitor
+    /// File › Import from Apple Notes…
+    let notesImport: NotesImportModel
     /// $0.99/month with a free first month (Mac App Store build); gates adding favorites and sync.
     /// The direct-download build and mock/test runs are always unlocked.
     let subscription: Subscription
@@ -50,6 +52,8 @@ final class AppEnvironment {
         self.settings = SettingsModel(core: core, toasts: toasts)
         self.quick = QuickPanelModel(core: core)
         self.simulator = DebugSimulator(macCore: core)
+        self.notesImport = NotesImportModel(core: core, source: core is MockCore ? DemoNotesSource() : AppleNotesSource(),
+                                            ledgerURL: LaunchOptions.dataDirectory.appendingPathComponent("notes-import.json"))
         let forced = Subscription.forcedState(LaunchOptions.subscription)
         let askStore = LaunchOptions.subscription == "store"   // StoreKit even on demo data
         self.subscription = Subscription(alwaysUnlocked: (BuildFlavor.fullFileAccess || core is MockCore) && forced == nil && !askStore, forced: forced)
@@ -62,6 +66,11 @@ final class AppEnvironment {
         library.requirePaid = requirePaid
         history.requirePaid = requirePaid
         devices.requirePaid = requirePaid
+        notesImport.requirePaid = requirePaid
+        notesImport.onFinished = { [unowned self] in
+            await self.library.refreshCounts()
+            await self.library.reload()
+        }
         settings.onChange = { [unowned self] in
             self.cachedSettings = self.settings.settings
             self.clipboard.updateAccess()

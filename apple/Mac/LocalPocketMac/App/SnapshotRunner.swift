@@ -67,6 +67,21 @@ enum SnapshotRunner {
                     }
                     env.devices.incomingInvite = nil
                     try? await Task.sleep(for: .milliseconds(600))
+                    // Import from Apple Notes (demo folders): intro, folder choice, result.
+                    let notesSteps: [(String, () async -> Void)] = [
+                        ("notes-intro", { env.notesImport.begin() }),
+                        ("notes-choose", { await env.notesImport.connect() }),
+                        ("notes-done", { await env.notesImport.startImport() }),
+                    ]
+                    for (name, step) in notesSteps {
+                        await step()
+                        try? await Task.sleep(for: .seconds(1.2))
+                        if let sheet = window.attachedSheet, let v = sheet.contentView {
+                            captureSheet(v, to: out.appendingPathComponent("\(name)-\(suffix).png"))
+                        }
+                    }
+                    env.notesImport.close()
+                    try? await Task.sleep(for: .milliseconds(600))
                 }
                 env.library.sidebar = .all
                 if mock {

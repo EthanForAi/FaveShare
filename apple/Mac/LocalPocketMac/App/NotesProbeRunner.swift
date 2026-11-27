@@ -1,0 +1,52 @@
+#if DEBUG
+import AppKit
+import LocalPocketKit
+
+/// Debug: `-LPNotesProbe <file.json>` imports the real Apple Notes into a temporary library
+/// (never the real one), imports again to check nothing doubles, writes counts only (no note
+/// content) and quits.
+@MainActor
+enum NotesProbeRunner {
+    static func run(into path: String, env: AppEnvironment) {
+        Task { @MainActor in
+            var r: [String: Any] = ["library": LaunchOptions.dataDirectory.path, "sandboxed": ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] != nil]
+            let ledger = LaunchOptions.dataDirectory.appendingPathComponent("notes-import.json")
+            let m = NotesImportModel(core: env.core, source: AppleNotesSource(), ledgerURL: ledger)
+            let t0 = Date()
+            m.begin()
+            await m.connect()
+            r["phase_after_connect"] = "\(m.phase)"
+            r["folders"] = m.rows.count
+            r["folders_ticked"] = m.rows.filter(\.selected).count
+            r["recently_deleted_unticked"] = m.rows.filter { $0.folder.isRecentlyDeleted && !$0.selected }.count
+            r["notes_chosen"] = m.selectedNoteCount
+            if m.phase == .choose { await m.startImport() }
+            r["seconds"] = Date().timeIntervalSince(t0)
+            r["phase"] = "\(m.phase)"
+            r["done_of_total"] = "\(m.done)/\(m.total)"
+            let s = m.summary
+            r["summary"] = ["created": s.created, "updated": s.updated, "images": s.images, "files": s.files, "unchanged": s.unchanged,
+                            "locked": s.locked, "empty": s.empty, "attachmentsLeft": s.attachmentsLeft, "photosOnly": s.photosOnly, "failed": s.failed,
+                            "collectionsCreated": s.collectionsCreated]
+            r["lastError"] = m.lastError ?? ""
+            let favs = (try? await env.core.favorites(FavoriteQuery(limit: 100_000))) ?? []
+            r["favorites"] = favs.count
+            r["favorites_by_kind"] = Dictionary(grouping: favs, by: \.kind.rawValue).mapValues(\.count)
+            r["collections"] = (try? await env.core.collections().count) ?? -1
+            r["unsorted"] = (try? await env.core.counts().unsorted) ?? -1
+
+            let m2 = NotesImportModel(core: env.core, source: AppleNotesSource(), ledgerURL: ledger)
+            m2.begin()
+            await m2.connect()
+            if m2.phase == .choose { await m2.startImport() }
+            r["rerun"] = ["created": m2.summary.created, "updated": m2.summary.updated, "unchanged": m2.summary.unchanged,
+                          "collectionsCreated": m2.summary.collectionsCreated, "failed": m2.summary.failed]
+            r["favorites_after_rerun"] = ((try? await env.core.favorites(FavoriteQuery(limit: 100_000))) ?? []).count
+            if let data = try? JSONSerialization.data(withJSONObject: r, options: [.prettyPrinted, .sortedKeys]) {
+                try? data.write(to: URL(fileURLWithPath: path))
+            }
+            NSApp.terminate(nil)
+        }
+    }
+}
+#endif

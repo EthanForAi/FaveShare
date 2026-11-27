@@ -528,6 +528,138 @@
           }
         }
       }
+    },
+    "NSAppleEventsUsageDescription": {
+      "comment": "Privacy - AppleEvents Sending Usage Description",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare 只会在你选择“从备忘录导入”时读取备忘录。你的笔记始终留在你的设备上。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare 只會在你選擇「從備忘錄匯入」時讀取備忘錄。你的筆記始終留在你的裝置上。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare がメモを読み取るのは、「メモから読み込む」を選んだときだけです。メモはあなたのデバイスから出ません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare는 '메모에서 가져오기'를 선택할 때만 메모를 읽습니다. 메모는 사용자의 기기에만 머물러요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare liest deine Notizen nur, wenn du „Aus Notizen importieren“ wählst. Deine Notizen bleiben auf deinen Geräten."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare solo lee tus notas de Notas cuando eliges Importar desde Notas. Tus notas se quedan en tus dispositivos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare lit vos notes dans Notes uniquement quand vous choisissez Importer depuis Notes. Vos notes restent sur vos appareils."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare legge le tue note da Note solo quando scegli Importa da Note. Le tue note restano sui tuoi dispositivi."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare leest je notities uit Notities alleen als je Importeer uit Notities kiest. Je notities blijven op je apparaten."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare czyta notatki z Notatek tylko wtedy, gdy wybierzesz Importuj z Notatek. Notatki zostają na Twoich urządzeniach."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FaveShare só lê suas notas do Notas quando você escolhe Importar do Notas. Suas notas ficam nos seus dispositivos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare читает Заметки, только когда вы выбираете «Импорт из Заметок». Ваши заметки остаются на ваших устройствах."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare читає Нотатки, лише коли ви вибираєте «Імпорт із Нотаток». Ваші нотатки лишаються на ваших пристроях."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare notlarınızı yalnızca Notlar'dan İçe Aktar'ı seçtiğinizde okur. Notlarınız cihazlarınızda kalır."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يقرأ FaveShare ملاحظاتك من الملاحظات فقط عندما تختار «استيراد من الملاحظات». تبقى ملاحظاتك على أجهزتك."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare आपके नोट्स सिर्फ़ तब पढ़ता है जब आप नोट्स से इम्पोर्ट करें चुनते हैं। आपके नोट्स आपके डिवाइस पर ही रहते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare hanya membaca catatan Anda dari Catatan saat Anda memilih Impor dari Catatan. Catatan Anda tetap di perangkat Anda."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare hanya membaca nota anda daripada Nota apabila anda memilih Import daripada Nota. Nota anda kekal pada peranti anda."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare จะอ่านโน้ตของคุณจากแอปโน้ตเฉพาะเมื่อคุณเลือกนำเข้าจากโน้ต โน้ตของคุณอยู่บนอุปกรณ์ของคุณเท่านั้น"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare chỉ đọc ghi chú của bạn từ Ghi chú khi bạn chọn Nhập từ Ghi chú. Ghi chú của bạn vẫn ở trên thiết bị của bạn."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "FaveShare reads your notes from Apple Notes only when you choose Import from Apple Notes. Your notes stay on your devices."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

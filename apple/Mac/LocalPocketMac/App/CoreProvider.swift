@@ -62,6 +62,7 @@ enum CoreProvider {
 /// | `-LPDeviceName <name>` | Device name instead of the computer name |
 /// | `-LPSnapshotDir <path>` | Debug: render the screens to PNGs and quit |
 /// | `-LPSelfTest <path>` | Debug: scripted end-to-end run on the real core, report + PNGs, quit |
+/// | `-LPNotesProbe <file>` | Debug: import real Apple Notes into a temporary library, counts to JSON, quit |
 enum LaunchOptions {
     private static var defaults: UserDefaults { .standard }
 
@@ -86,7 +87,7 @@ enum LaunchOptions {
 
     static let dataDirectory: URL = {
         if let d = explicitDataDirectory { return d }
-        if AppRuntime.isTesting || AppRuntime.snapshotDirectory != nil || AppRuntime.selfTestDirectory != nil {
+        if AppRuntime.isTesting || AppRuntime.snapshotDirectory != nil || AppRuntime.selfTestDirectory != nil || AppRuntime.notesProbePath != nil {
             // Unit-test hosts and debug runs never touch the real library or the Keychain:
             // a test host on the real library once replaced the user's device key.
             return FileManager.default.temporaryDirectory.appendingPathComponent("LocalPocket-run-\(UUID().uuidString)", isDirectory: true)
@@ -106,6 +107,9 @@ enum AppRuntime {
 
     /// Debug self-test mode: `-LPSelfTest <path>` runs `SelfTestRunner` and quits.
     static let selfTestDirectory: String? = UserDefaults.standard.string(forKey: "LPSelfTest")
+
+    /// Debug: `-LPNotesProbe <file.json>` runs `NotesProbeRunner` on a temporary library and quits.
+    static let notesProbePath: String? = UserDefaults.standard.string(forKey: "LPNotesProbe")
 }
 
 /// The core's secrets in files (one per key, mode 0600) — only for isolated test data folders,
