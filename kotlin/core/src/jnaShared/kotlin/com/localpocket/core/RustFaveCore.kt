@@ -84,7 +84,7 @@ class RustFaveCore private constructor(
     }
 
     suspend fun shutdown() {
-        node.shutdown()
+        io { node.shutdown() }
         node.setEventListener(null)
     }
 
@@ -125,7 +125,7 @@ class RustFaveCore private constructor(
     override suspend fun update(id: String, title: String?, body: String?, notes: String?) {
         // The core refuses a blank body with one wording; links get their own, as in createText.
         if (body != null && body.isBlank()) {
-            val d = runCatching { node.favorite(id) }.getOrNull()
+            val d = runCatching { io { node.favorite(id) } }.getOrNull()
             if (d?.summary?.kind == FfiFavoriteKind.LINK) throw CoreError.Invalid(CoreText.l("Add a link first."))
         }
         ffi { node.update(id, title, body, notes) }
@@ -168,7 +168,7 @@ class RustFaveCore private constructor(
             is FfiLocalState.None -> AssetLocalState.NONE
             is FfiLocalState.Remote, is FfiLocalState.Downloading -> {
                 // Requested either way; say so when it has to wait for Wi-Fi.
-                if (runCatching { node.syncStatus() }.getOrNull()?.phase == FfiSyncPhase.WAITING_FOR_NETWORK) {
+                if (runCatching { io { node.syncStatus() } }.getOrNull()?.phase == FfiSyncPhase.WAITING_FOR_NETWORK) {
                     throw CoreError.NetworkNotAllowed()
                 }
                 if (state is FfiLocalState.Remote) AssetLocalState.REMOTE else AssetLocalState.DOWNLOADING
@@ -180,7 +180,7 @@ class RustFaveCore private constructor(
 
     override suspend fun filePath(favoriteId: String): String? {
         val path = ffi { node.filePath(favoriteId) } ?: return null
-        val d = runCatching { node.favorite(favoriteId) }.getOrNull()
+        val d = runCatching { io { node.favorite(favoriteId) } }.getOrNull()
         return named.path(favoriteId, path, d?.summary?.filename)
     }
 
@@ -202,7 +202,7 @@ class RustFaveCore private constructor(
         is FfiClipContent.Reference -> {
             // No bookmarks off Apple: the path is the reference.
             if (File(c.path).exists()) ClipContent.File(c.path) else {
-                runCatching { node.markClipSourceMissing(id, true) }
+                runCatching { io { node.markClipSourceMissing(id, true) } }
                 ClipContent.Unavailable
             }
         }
@@ -213,7 +213,7 @@ class RustFaveCore private constructor(
 
     override suspend fun groupState(): GroupState {
         val g = ffi { node.groupState() }
-        val all = runCatching { node.counts() }.getOrNull()?.all?.let { if (it > Int.MAX_VALUE.toULong()) Int.MAX_VALUE else it.toInt() }
+        val all = runCatching { io { node.counts() } }.getOrNull()?.all?.let { if (it > Int.MAX_VALUE.toULong()) Int.MAX_VALUE else it.toInt() }
         val members = g.members.filter { it.isThisDevice || !it.removed }.map { m ->
             DeviceInfo(
                 id = m.deviceId, name = m.name, kind = Map.deviceKind(m.kind), isThisDevice = m.isThisDevice,
@@ -249,7 +249,7 @@ class RustFaveCore private constructor(
             is JoinAs.MyDevice -> FfiJoinAs.MyDevice(joinAs.code)
         }
         try {
-            node.join(endpoint.host, endpoint.port.toUShort(), password, a)
+            io { node.join(endpoint.host, endpoint.port.toUShort(), password, a) }
         } catch (e: FfiException) {
             throw when (e) {
                 is FfiException.Io, is FfiException.Closed, is FfiException.Timeout -> CoreError.Other(unreachable)
@@ -286,7 +286,7 @@ class RustFaveCore private constructor(
 
     override suspend fun joinWithInvite(endpoint: PeerEndpoint, code: String, name: String?) {
         try {
-            node.joinWithInvite(endpoint.host, endpoint.port.toUShort(), code, name)
+            io { node.joinWithInvite(endpoint.host, endpoint.port.toUShort(), code, name) }
         } catch (e: FfiException) {
             throw when (e) {
                 is FfiException.Io, is FfiException.Closed, is FfiException.Timeout -> CoreError.Other(unreachable)
@@ -302,7 +302,7 @@ class RustFaveCore private constructor(
     }
 
     override suspend fun setClipThumbnail(id: String, jpeg: ByteArray) = ffi { node.setClipThumbnail(id, jpeg) }
-    override suspend fun clipThumbnail(id: String): ByteArray? = runCatching { node.clipThumbnail(id) }.getOrNull()
+    override suspend fun clipThumbnail(id: String): ByteArray? = io { runCatching { io { node.clipThumbnail(id) } }.getOrNull() }
 
     override suspend fun removeMember(deviceId: String) {
         ffi { node.removeMember(deviceId) }
@@ -322,36 +322,36 @@ class RustFaveCore private constructor(
     }
 
     override suspend fun syncStatus(): SyncStatus =
-        runCatching { node.syncStatus() }.getOrNull()?.let { Map.syncStatus(it, deviceKind) }
+        runCatching { io { node.syncStatus() } }.getOrNull()?.let { Map.syncStatus(it, deviceKind) }
             ?: SyncStatus(SyncPhase.NO_GROUP, 0, 0, 0)
 
-    override suspend fun syncNow() = node.syncNow()
+    override suspend fun syncNow() = io { node.syncNow() }
 
     override suspend fun setNetworkAllowed(allowed: Boolean) {
-        node.setNetworkAllowed(allowed)
+        io { node.setNetworkAllowed(allowed) }
         emit(CoreEvent.SyncStatusChanged)
     }
 
-    override suspend fun discoveryInfo(): DiscoveryInfo? = node.discoveryInfo()?.let(Map::discovery)
+    override suspend fun discoveryInfo(): DiscoveryInfo? = io { node.discoveryInfo()?.let(Map::discovery) }
 
     override suspend fun addPeer(host: String, port: Int) {
         ffi { node.addStaticPeer(host, port.toUShort()) }
         emit(CoreEvent.SyncStatusChanged)
     }
 
-    override suspend fun peersChanged(endpoints: List<PeerEndpoint>) = node.peersChanged(endpoints.map(Map::peer))
+    override suspend fun peersChanged(endpoints: List<PeerEndpoint>) = io { node.peersChanged(endpoints.map(Map::peer)) }
 
     override suspend fun setForeground(foreground: Boolean) {
-        node.setForeground(foreground)
+        io { node.setForeground(foreground) }
         emit(CoreEvent.SyncStatusChanged)
     }
 
     // Nearby invites
 
-    override suspend fun nearbyDevices(): List<NearbyDevice> = node.nearbyDevices().map(Map::nearby)
+    override suspend fun nearbyDevices(): List<NearbyDevice> = io { node.nearbyDevices().map(Map::nearby) }
 
     override suspend fun invite(nearbyId: String, mine: Boolean): OutgoingInvite = try {
-        val o = node.invite(nearbyId, mine)
+        val o = io { node.invite(nearbyId, mine) }
         OutgoingInvite(o.id, o.number.toInt())
     } catch (e: FfiException) {
         throw when (e) {
@@ -361,12 +361,12 @@ class RustFaveCore private constructor(
         }
     }
 
-    override suspend fun cancelInvite(id: ULong) = node.cancelInvite(id)
-    override suspend fun pendingInvite(): IncomingInvite? = node.pendingInvite()?.let(Map::incoming)
+    override suspend fun cancelInvite(id: ULong) = io { node.cancelInvite(id) }
+    override suspend fun pendingInvite(): IncomingInvite? = io { node.pendingInvite()?.let(Map::incoming) }
 
     override suspend fun answerInvite(id: ULong, accept: Boolean, name: String?) {
         try {
-            node.answerInvite(id, accept, name)
+            io { node.answerInvite(id, accept, name) }
         } catch (e: FfiException) {
             throw when (e) {
                 is FfiException.NotFound -> CoreError.Other(CoreText.l("The invitation is no longer open. Ask them to invite you again."))
@@ -385,7 +385,7 @@ class RustFaveCore private constructor(
 
     // Settings and storage
 
-    override suspend fun settings(): Settings = runCatching { node.settings() }.getOrNull()?.let(Map::settings) ?: Settings()
+    override suspend fun settings(): Settings = io { runCatching { io { node.settings() } }.getOrNull()?.let(Map::settings) ?: Settings() }
 
     override suspend fun updateSettings(settings: Settings) {
         ffi { node.updateSettings(Map.ffiSettings(settings)) }
