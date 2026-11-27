@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -37,7 +38,7 @@ import kotlinx.coroutines.launch
 fun MainContent(env: AppEnv, dropTargeted: Boolean = false) {
     val c = Fave.colors
     val scope = rememberCoroutineScope()
-    Box(Modifier.fillMaxSize().background(c.surface).testTag("main")) {
+    Box(Modifier.fillMaxSize().background(c.surface).testTag("main").onKeyEvent { com.localpocket.windows.shortcuts(env, it) }) {
         Row(Modifier.fillMaxSize()) {
             Sidebar(env, Modifier.width(216.dp).fillMaxHeight())
             VDivider()
@@ -244,6 +245,14 @@ fun Dialogs(env: AppEnv) {
             t("All of their devices stop syncing with the group. What they already have stays on their devices. Change the group password next so they cannot rejoin with it."),
             listOf(DialogButton(t("Remove"), destructive = true, tag = "confirm.removePerson") { scope.launch { dev.confirmRemovePerson() } }),
             onCancel = { dev.personToRemove = null })
+    }
+    if (dev.confirmLeave) {
+        ConfirmDialog(t("Stop syncing this Mac?"), t("This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices or accept an invitation."),
+            listOf(DialogButton(t("Stop syncing"), true, "confirm.leave") { dev.confirmLeave = false; scope.launch { dev.leaveGroup() } }), onCancel = { dev.confirmLeave = false })
+    }
+    if (dev.confirmLeaveShared) {
+        ConfirmDialog(t("Leave the shared group?"), t("All your devices leave together and stay linked to each other. The others keep what they already have."),
+            listOf(DialogButton(t("Leave shared group"), true, "confirm.leaveShared") { dev.confirmLeaveShared = false; scope.launch { dev.leaveShared() } }), onCancel = { dev.confirmLeaveShared = false })
     }
     if (env.history.confirmClear) {
         ConfirmDialog(t("Clear History?"), t("Pinned items stay. Favorites are not touched."),

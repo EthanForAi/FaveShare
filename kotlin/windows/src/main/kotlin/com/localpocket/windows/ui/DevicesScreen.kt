@@ -75,10 +75,7 @@ fun DevicesScreen(env: AppEnv) {
                     for (m in p.devices) MemberCard(env, m, shared = true)
                 }
                 if (dev.group.inShared) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    var confirm by remember { mutableStateOf(false) }
-                    Pill(t("Leave shared group…"), tint = c.danger, tag = "devices.leaveShared") { confirm = true }
-                    if (confirm) ConfirmDialog(t("Leave the shared group?"), t("All your devices leave together and stay linked to each other. The others keep what they already have."),
-                        listOf(DialogButton(t("Leave shared group"), true, "confirm.leaveShared") { confirm = false; scope.launch { dev.leaveShared() } }), { confirm = false })
+                    Pill(t("Leave shared group…"), tint = c.danger, tag = "devices.leaveShared") { dev.confirmLeaveShared = true }
                 }
                 NearbyCard(env, intro = false)
                 YourNameCard(env)
@@ -215,17 +212,13 @@ private fun PasswordCard(env: AppEnv) {
 @Composable
 private fun LeaveGroupCard(env: AppEnv) {
     val c = Fave.colors
-    val scope = rememberCoroutineScope()
-    var confirm by remember { mutableStateOf(false) }
     RowCard {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Txt(t("Stop syncing this Mac"), 15f, FontWeight.SemiBold)
             Txt(t("This Mac stops syncing with your other devices and your team, and keeps its favorites. Your other devices keep syncing with each other."), 13f, color = c.muted)
         }
-        Pill(t("Stop syncing…"), tint = c.danger, tag = "devices.leave") { confirm = true }
+        Pill(t("Stop syncing…"), tint = c.danger, tag = "devices.leave") { env.devices.confirmLeave = true }
     }
-    if (confirm) ConfirmDialog(t("Stop syncing this Mac?"), t("This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices or accept an invitation."),
-        listOf(DialogButton(t("Stop syncing"), true, "confirm.leave") { confirm = false; scope.launch { env.devices.leaveGroup() } }), { confirm = false })
 }
 
 /** Nearby devices to invite (Add my device / Invite to shared group). */
@@ -288,7 +281,7 @@ fun InvitingSheet(env: AppEnv, o: DevicesModel.Outgoing) {
             if (outcome != null) {
                 val ok = outcome == InviteOutcome.JOINED
                 Ic(if (ok) Icons.Filled.CheckCircle else Icons.Filled.Info, if (ok) c.mint else c.tang, 40.dp)
-                Box(Modifier.testTag("inviting.result")) { Txt(env.devices.outcomeText(outcome, o.answeredName ?: o.model, o.mine), 15f, FontWeight.SemiBold) }
+                Box(Modifier.tagged("inviting.result")) { Txt(env.devices.outcomeText(outcome, o.answeredName ?: o.model, o.mine), 15f, FontWeight.SemiBold) }
                 Pill(t("Done"), PillKind.PRIMARY, tag = "inviting.done") { env.devices.outgoing = null }
             } else {
                 CircularProgressIndicator(Modifier.size(22.dp), color = c.primary, strokeWidth = 2.dp)
@@ -312,7 +305,7 @@ fun InvitePromptSheet(env: AppEnv, inv: IncomingInvite) {
     Sheet({ answer(false) }, 420, tag = "invitePrompt", dismissible = !working) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Ic(inv.fromKind.icon(), c.primary, 30.dp)
-            Box(Modifier.testTag("invite.title")) {
+            Box(Modifier.tagged("invite.title")) {
                 Txt(if (inv.mine) f("%@ wants to add this Mac as one of its own devices", inv.fromName) else f("%@ invites you to join their shared group", inv.fromName), 16f, FontWeight.SemiBold)
             }
             if (inv.people.isNotEmpty() && !inv.mine) Txt(f("Team: %@", DevicesModel.joinNames(inv.people)), 13f, color = c.muted)
@@ -393,7 +386,7 @@ fun InviteSheet(env: AppEnv) {
         if (valid != null) Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             dev.inviteUrl()?.let { url -> QrImage(url, 156) }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SelectionContainer { Box(Modifier.testTag("devices.inviteCode")) { Txt(inv.code, 24f, FontWeight.Bold, family = Mono, letterSpacing = 2f) } }
+                SelectionContainer { Box(Modifier.tagged("devices.inviteCode")) { Txt(inv.code, 24f, FontWeight.Bold, family = Mono, letterSpacing = 2f) } }
                 Txt(valid, 12f, color = c.muted)
                 Txt(if (inv.myDevice) t("Scan it with the new iPhone, or on the new device pick this Mac and type the code. It gets all your favorites, including Only me ones. Never give it to someone else.")
                     else t("Scan it with their iPhone, or on their device pick this Mac and type the code. They join as a new person and see only Team collections."), 12.5f, color = c.muted)
@@ -452,7 +445,7 @@ fun PasswordEntry(password: String, onChange: (String) -> Unit, onSubmit: () -> 
                 val color = when (strength) { PasswordStrength.TOO_SHORT, PasswordStrength.WEAK -> c.coral; PasswordStrength.FAIR -> c.tang; else -> c.mint }
                 for (i in 1..4) Box(Modifier.width(34.dp).height(6.dp).background(if (i <= strength.ordinal) color else c.line, CircleShape))
                 Spacer(Modifier.width(4.dp))
-                Box(Modifier.testTag("$tag.strength")) {
+                Box(Modifier.tagged("$tag.strength")) {
                     Txt(if (password.isEmpty()) t("At least 10 characters") else strength.label, 12f, FontWeight.SemiBold, if (password.isEmpty()) c.muted else if (strength == PasswordStrength.TOO_SHORT) c.tang else color)
                 }
             }
@@ -632,7 +625,7 @@ fun JoinGroupCard(env: AppEnv) {
             Field(name, { name = it }, t("Your name, as others in the group will see it"), Modifier.fillMaxWidth(), tag = "join.personName")
             Txt(t("With the password you join as a new person: you see only Team collections. To make this Mac one of your devices, use a code from your other device."), 12f, color = c.muted)
         }
-        error?.let { Box(Modifier.testTag("join.error")) { Txt(it, 13f, FontWeight.SemiBold, c.danger) } }
+        error?.let { Box(Modifier.tagged("join.error")) { Txt(it, 13f, FontWeight.SemiBold, c.danger) } }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
             if (busy) CircularProgressIndicator(Modifier.size(14.dp), color = c.primary, strokeWidth = 2.dp)
             Pill(t("Join group"), PillKind.PRIMARY, enabled = !busy && (if (byCode) code.trim().length >= 8 else password.isNotEmpty()) && (picked != null || address.isNotBlank()), tag = "join.submit") { join() }

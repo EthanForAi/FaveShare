@@ -94,7 +94,7 @@ fun FavoritesScreen(env: AppEnv) {
     InspectorSplit(env, main = {
         Column(Modifier.fillMaxSize()) {
             val n = lib.items.size
-            val count = if (n == 1) t("1 item") else f("%@ items", "$n${if (lib.hasMore) "+" else ""}")
+            val count = if (n == 1) t("1 item") else f("%lld%@ items", n, if (lib.hasMore) "+" else "")
             ScreenHeader(lib.title, count,
                 accessory = {
                     val id = lib.currentCollectionId
@@ -123,12 +123,31 @@ fun FavoritesScreen(env: AppEnv) {
 private fun SharingTag(env: AppEnv, col: CollectionInfo) {
     val c = Fave.colors
     val scope = rememberCoroutineScope()
-    Tooltip(if (col.team) t("Shared with your team") else t("Only you see this collection")) {
-        Row(Modifier.clip(RoundedCornerShape(6.dp)).background(if (col.team) c.primarySoft else c.surface2).border(1.dp, c.line, RoundedCornerShape(6.dp))
-            .clickable { scope.launch { env.library.toggleTeam(col) } }.padding(horizontal = 7.dp, vertical = 3.dp).testTag("sharingTag"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Ic(if (col.team) Icons.Filled.Group else Icons.Filled.Lock, if (col.team) c.primary else c.muted, 11.dp)
-            Txt(if (col.team) t("Team") else t("Only me"), 11.5f, FontWeight.SemiBold, if (col.team) c.primary else c.muted)
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Tooltip(if (col.team) t("Shared with your team") else t("Share with team")) {
+            Row(Modifier.height(24.dp).clip(RoundedCornerShape(12.dp)).background(if (col.team) c.primarySoft else c.surface2)
+                .border(1.dp, if (col.team) c.primary.copy(alpha = 0.35f) else c.line, RoundedCornerShape(12.dp))
+                .clickable { open = true }.padding(horizontal = 9.dp).testTag("collection.sharing"),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Ic(if (col.team) Icons.Filled.Group else Icons.Filled.Lock, if (col.team) c.primary else c.ink, 11.dp)
+                Txt(if (col.team) t("Team") else t("Only me"), 12f, FontWeight.Medium, if (col.team) c.primary else c.ink)
+                Txt("▾", 9f, color = (if (col.team) c.primary else c.ink).copy(alpha = 0.7f))
+            }
+        }
+        FaveMaterial {
+            androidx.compose.material3.DropdownMenu(open, { open = false }) {
+                Column(Modifier.width(270.dp).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Ic(if (col.team) Icons.Filled.Group else Icons.Filled.Lock, if (col.team) c.primary else c.muted, 13.dp)
+                        Txt(if (col.team) t("Team") else t("Only me"), 13f, FontWeight.SemiBold)
+                    }
+                    Txt(if (col.team) t("Everyone in your team sees this collection and can add to it.") else t("Only you see this collection, on your own devices."), 12.5f, color = c.muted)
+                    Pill(if (col.team) t("Make Only me…") else t("Share with team"), if (col.team) PillKind.GHOST else PillKind.PRIMARY, tag = "collection.sharing.toggle") {
+                        open = false; scope.launch { env.library.toggleTeam(col) }
+                    }
+                }
+            }
         }
     }
 }
@@ -153,6 +172,18 @@ fun clickSelection(current: Set<String>, ids: List<String>, clicked: String, ctr
     return setOf(clicked)
 }
 
+/** Double-click: a second press on the same row within 500 ms. */
+class DoubleClick {
+    private var lastId: String? = null
+    private var lastAt = 0L
+    fun press(id: String, now: Long = System.currentTimeMillis()): Boolean {
+        val double = id == lastId && now - lastAt <= 500
+        lastId = if (double) null else id
+        lastAt = now
+        return double
+    }
+}
+
 /** What a drag out of FaveShare carries: the file under its original name, or the text. */
 fun dragTransferable(text: String?, path: String?): Transferable? {
     if (path != null && File(path).exists()) {
@@ -174,6 +205,7 @@ private fun FavoritesList(env: AppEnv) {
     val scope = rememberCoroutineScope()
     val listFocus = remember { FocusRequester() }
     var anchor by remember { mutableStateOf<String?>(null) }
+    val doubleClick = remember { DoubleClick() }
     if (lib.items.isEmpty()) {
         if (lib.search.isEmpty() && lib.kindFilter == KindFilter.ALL) EmptyState(t("Nothing here yet"), t("Star something in History, drop a file here, or make a new favorite."), Icons.Outlined.Inbox)
         else EmptyState(t("No matches"), t("Try other words, or another type filter."), Icons.Outlined.Search)
@@ -221,8 +253,7 @@ private fun FavoritesList(env: AppEnv) {
                         .onPointerEvent(PointerEventType.Press) { ev ->
                             if (ev.button == PointerButton.Primary || ev.button == null) {
                                 val m = ev.keyboardModifiers
-                                val clicks = (ev.nativeEvent as? java.awt.event.MouseEvent)?.clickCount ?: 1
-                                if (clicks >= 2) { scope.launch { lib.copy(listOf(item.id)) }; return@onPointerEvent }
+                                if (doubleClick.press(item.id)) { scope.launch { lib.copy(listOf(item.id)) }; return@onPointerEvent }
                                 lib.selectItems(clickSelection(lib.selection, ids, item.id, m.isCtrlPressed || m.isMetaPressed, m.isShiftPressed, anchor))
                                 if (!m.isShiftPressed) anchor = item.id
                                 runCatching { listFocus.requestFocus() }
@@ -417,7 +448,7 @@ fun TrashScreen(env: AppEnv) {
     LaunchedEffect(Unit) { lib.refreshCounts() }
     Column(Modifier.fillMaxSize().onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.key == Key.Delete && selection.isNotEmpty()) { lib.requestPurge(selection.toList()); true } else false }) {
         val n = lib.trash.size
-        ScreenHeader(t("Recently deleted"), if (n == 1) t("1 item") else f("%@ items", "$n"), trailing = {
+        ScreenHeader(t("Recently deleted"), if (n == 1) t("1 item") else f("%lld items", n), trailing = {
             Pill(t("Empty"), icon = Icons.Outlined.DeleteForever, enabled = n > 0, tag = "trash.empty") { lib.requestPurge(lib.trash.map { it.id }) }
         })
         if (n == 0) { EmptyState(t("Nothing deleted"), t("Deleted favorites wait here for 30 days on all your devices."), Icons.Outlined.Delete); return@Column }

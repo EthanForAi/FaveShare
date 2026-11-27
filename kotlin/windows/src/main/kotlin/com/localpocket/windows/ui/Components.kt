@@ -86,6 +86,9 @@ import javax.imageio.ImageIO
 
 val Mono = FontFamily.Monospace
 
+/** A test tag on a node that also carries its children's text (for tests and screen readers). */
+fun Modifier.tagged(tag: String): Modifier = this.testTag(tag).semantics(mergeDescendants = true) {}
+
 @Composable
 fun Txt(
     text: String,

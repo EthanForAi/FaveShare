@@ -108,6 +108,9 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
     var outgoing by mutableStateOf<Outgoing?>(null)
     var invite by mutableStateOf<Invite?>(null)
     var personToRemove by mutableStateOf<PersonGroup?>(null)
+    /** "Stop syncing this PC?" / "Leave the shared group?" confirmations. */
+    var confirmLeave by mutableStateOf(false)
+    var confirmLeaveShared by mutableStateOf(false)
     var deviceCode by mutableStateOf<String?>(null); private set
     var deviceCodeExpiresMs by mutableStateOf<Long?>(null); private set
     /** Addresses for the "enter this PC's address" fallback (overridable in tests). */

@@ -29,6 +29,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -58,7 +60,7 @@ fun Sheet(onDismiss: () -> Unit, width: Int = 420, tag: String = "sheet", dismis
     val focus = remember { FocusRequester() }
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f))
-            .clickable(remember { MutableInteractionSource() }, null) { }
+            .pointerInput(Unit) { detectTapGestures { } }
             .onPreviewKeyEvent { e -> if (dismissible && e.type == KeyEventType.KeyDown && e.key == Key.Escape) { onDismiss(); true } else false },
         contentAlignment = Alignment.Center,
     ) {

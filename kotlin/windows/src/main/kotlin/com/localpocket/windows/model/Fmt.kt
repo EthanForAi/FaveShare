@@ -28,21 +28,16 @@ object Fmt {
 
     fun bytes(n: Long): String = CoreText.bytes(n)
 
+    /** "Just now", "5 min ago", "3 hr ago", "2 d ago" (the Mac's short relative style). */
     fun relative(atMs: Long, nowMs: Long = System.currentTimeMillis()): String {
         val secs = (nowMs - atMs) / 1000
         if (secs < 45) return t("Just now")
-        val mins = secs / 60
+        val mins = maxOf(1, (secs + 30) / 60)
         return when {
-            mins < 60 -> "${maxOf(1, mins)} min ago"
-            mins < 60 * 24 -> "${mins / 60} hr ago"
-            else -> "${mins / (60 * 24)} d ago"
-        }.let { relativeLocalized(it, secs) }
-    }
-
-    /** Localized "5 min ago" through java.time when possible (ICU-like short style). */
-    private fun relativeLocalized(english: String, secs: Long): String {
-        if (locale.language == "en") return english
-        return dayTime((System.currentTimeMillis() - secs * 1000))
+            mins < 60 -> f("%lld min ago", mins)
+            mins < 60 * 24 -> f("%lld hr ago", mins / 60)
+            else -> f("%lld d ago", mins / (60 * 24))
+        }
     }
 
     fun dayTime(ms: Long): String {
@@ -87,8 +82,15 @@ object Fmt {
         if (title.isEmpty() || body.isEmpty()) return if (body.isEmpty()) kindName(item.kind) else item.subtitle
         if (body == title || title.startsWith(body)) return kindName(item.kind)
         if (!body.startsWith(title)) return item.subtitle
-        val rest = body.drop(title.length).dropWhile { it.isWhitespace() || it in ".,;:!?-–—…" }
+        val rest = body.drop(title.length).dropWhile { it.isWhitespace() || isPunctuation(it) }
         return if (rest.isEmpty()) kindName(item.kind) else "…$rest"
+    }
+
+    /** Unicode punctuation (Swift's Character.isPunctuation): "·", "…", "—", "、" … */
+    private fun isPunctuation(ch: Char): Boolean = when (Character.getType(ch).toByte()) {
+        Character.CONNECTOR_PUNCTUATION, Character.DASH_PUNCTUATION, Character.START_PUNCTUATION, Character.END_PUNCTUATION,
+        Character.INITIAL_QUOTE_PUNCTUATION, Character.FINAL_QUOTE_PUNCTUATION, Character.OTHER_PUNCTUATION -> true
+        else -> false
     }
 
     fun fileStamp(ms: Long): String = Instant.ofEpochMilli(ms).atZone(zone).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH.mm.ss"))

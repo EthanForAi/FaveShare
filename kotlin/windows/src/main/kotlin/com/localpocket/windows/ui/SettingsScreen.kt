@@ -83,13 +83,13 @@ fun SettingsScreen(env: AppEnv, embedded: Boolean) {
                 SRow(t("Network")) { Txt(t("Wi-Fi or Ethernet only"), 13f, color = c.muted) }
             }
             Group(t("General")) {
-                SRow(t("Start FaveShare when you sign in to Windows"), t("Keeps History and sync running in the background.")) {
+                SRow(t("Open FaveShare at login"), t("Keeps History and sync running in the background.")) {
                     Toggle(m.loginOn, tag = "settings.login") { m.setLogin(it) }
                 }
                 SDivider()
                 SRow(t("Language")) {
-                    val current = SettingsModel.languages.firstOrNull { it.first == m.language }?.second?.ifEmpty { null } ?: t("System")
-                    MenuButton(current, SettingsModel.languages.map { (code, native) -> MenuEntry.Item(native.ifEmpty { t("System") }) { m.changeLanguage(code) } }, tag = "settings.language")
+                    val current = SettingsModel.languages.firstOrNull { it.first == m.language }?.second?.ifEmpty { null } ?: t("Follow system")
+                    MenuButton(current, SettingsModel.languages.map { (code, native) -> MenuEntry.Item(native.ifEmpty { t("Follow system") }) { m.changeLanguage(code) } }, tag = "settings.language")
                 }
                 if (m.language != m.languageAtLaunch) {
                     SDivider()
@@ -156,7 +156,7 @@ private fun HotKeyRow(env: AppEnv) {
         Box(Modifier.focusRequester(focus).focusable().onPreviewKeyEvent { e ->
             if (!m.isRecordingHotKey || e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             if (e.key == Key.Escape) { m.isRecordingHotKey = false; return@onPreviewKeyEvent true }
-            val awt = (e.nativeKeyEvent as? java.awt.event.KeyEvent)?.keyCode ?: return@onPreviewKeyEvent true
+            val awt = e.key.nativeKeyCode
             HotKeyShortcut.fromKeyPress(awt, e.isCtrlPressed, e.isAltPressed, e.isShiftPressed, e.isMetaPressed)?.let { m.changeHotKey(it) }
             true
         }) {

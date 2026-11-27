@@ -109,6 +109,7 @@ private fun HistoryList(env: AppEnv) {
     val clips = h.visibleClips
     val focus = remember { FocusRequester() }
     var anchor by remember { mutableStateOf<String?>(null) }
+    val doubleClick = remember { com.localpocket.windows.ui.DoubleClick() }
     if (clips.isEmpty()) {
         EmptyState(if (h.search.isEmpty()) t("History is empty") else t("No matches"), if (h.search.isEmpty()) t("Copy something in any app and it shows up here.") else t("Try other words."), Icons.Outlined.Schedule)
         return
@@ -135,8 +136,7 @@ private fun HistoryList(env: AppEnv) {
                     .background(if (selected) c.primary.copy(alpha = 0.12f) else if (clip.id in h.freshIds) c.primary.copy(alpha = 0.08f) else Color.Transparent)
                     .onPointerEvent(PointerEventType.Press) { ev ->
                         if (ev.button == PointerButton.Secondary) return@onPointerEvent
-                        val clicks = (ev.nativeEvent as? java.awt.event.MouseEvent)?.clickCount ?: 1
-                        if (clicks >= 2) { scope.launch { h.copy(clip) }; return@onPointerEvent }
+                        if (doubleClick.press(clip.id)) { scope.launch { h.copy(clip) }; return@onPointerEvent }
                         val m = ev.keyboardModifiers
                         h.selection = clickSelection(h.selection, ids, clip.id, m.isCtrlPressed, m.isShiftPressed, anchor)
                         if (!m.isShiftPressed) anchor = clip.id

@@ -118,7 +118,7 @@ fun ApplicationScope.FaveShareApp(env: AppEnv) {
         Item(if (env.status.isPaused) t("Resume Sync") else t("Pause Sync"), enabled = env.status.group.hasGroup, onClick = { scope.launch { env.toggleSyncPaused() } })
         Item(t("Sync Now"), enabled = env.status.group.hasGroup && !env.status.isPaused, onClick = { scope.launch { env.core.syncNow() } })
         Separator()
-        Item(t("Open Quick Panel") + "  " + env.settings.hotKey.display, onClick = { env.showQuickPanel() })
+        Item(f("Open Quick Panel  %@", env.settings.hotKey.display), onClick = { env.showQuickPanel() })
         Item(t("Open FaveShare"), onClick = { env.openMainWindow() })
         Item(t("History"), onClick = { env.show(SidebarItem.History) })
         Item(t("Settings…"), onClick = { env.openSettings() })
