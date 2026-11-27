@@ -60,16 +60,12 @@ shared_state { hlc, group: Option<{ config: GroupConfig, log: [MemberEntry] }> }
 
 Unlinking a device from P: `Remove` in P, and the remover also signs `Remove` for it in S.
 
-## Migration from 1.0 (one group G with people inside)
+## No migration
 
-- G has only my person: G becomes P. No S.
-- G has more people: G becomes S (secrets and log move to the S names). P is made by the
-  device of my person whose id is my person id (the founder of my person), or, if that device
-  is gone, by my person's current device with the smallest id (and records private to the old
-  person id are re-labelled). It adds my other devices to P and hands P to them over S
-  (`personal_handoff`, accepted only from a device of the same person in S).
+There are no users of 1.0 yet (owner, 27 November 2026), so 1.0 groups are not converted. A
+group made by 1.0 that already mixes people stays as it is (treat as test data; reset it).
 
 ## Protocol versions
 
-Sync protocol 3: `shared_state` and `personal_handoff` messages; TXT `s`; preamble `T`.
+New message `shared_state` (older peers skip unknown types; protocol version unchanged); TXT `s`; preamble `T`.
 Devices on 1.0 (protocol 2) keep syncing in P as before (a 1.0 device of mine sees no S).

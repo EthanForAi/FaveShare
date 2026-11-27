@@ -143,10 +143,13 @@ pub struct Store {
     /// Derives who belongs to whom from the membership log (teams); see [`Store::people`].
     people_source: Mutex<Option<PeopleFn>>,
     /// Last derived view, keyed by the log's length and last entry.
-    people_cache: Mutex<Option<(usize, Option<lp_model::RecordId>, (People, Option<lp_model::RecordId>))>>,
+    people_cache: Mutex<Option<PeopleCache>>,
 }
 
 /// Derives the device → person view from a (verified) membership log.
+/// Cached people view: (log sizes, last ids) → view.
+type PeopleCache = (usize, Option<lp_model::RecordId>, (People, Option<lp_model::RecordId>));
+
 /// Derives people from the My devices log and the shared group's log, as seen from a device.
 pub type PeopleFn = Arc<dyn Fn(&[MemberEntry], &[MemberEntry], DeviceId) -> People + Send + Sync>;
 

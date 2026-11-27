@@ -391,6 +391,7 @@ fn refused_error(code: RefuseCode, retry_after_secs: u64) -> CoreError {
 /// Join a group through an admitting member reached over `tx`/`rx` (a plain, unencrypted
 /// channel). Fails with `WrongPassword` if the password is wrong, `TooManyAttempts` while
 /// the admitter is locking this address out. Must run inside a tokio runtime.
+#[allow(clippy::too_many_arguments)]
 pub async fn join<S: FrameSender, R: FrameReceiver>(
     tx: &mut S,
     rx: &mut R,

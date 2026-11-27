@@ -714,6 +714,7 @@ async fn bonjour_results_are_dialed_by_group_tag() {
         instance_name: Some(info.instance_name.clone()),
         ..Default::default()
     };
+    b.port().await; // listening (and so advertising)
     let own = b.node.discovery_info().unwrap();
     let me = DiscoveredPeer {
         host: "127.0.0.1".into(),

@@ -333,10 +333,6 @@ impl Node {
             invites: Mutex::new(Default::default()),
             next_invite: AtomicU64::new(1),
         });
-        // 1.0 groups that mixed My devices and teammates become the shared group.
-        if let Err(e) = inner.migrate_mixed_group() {
-            tracing::warn!(error = %e, "shared group migration failed");
-        }
         // Remember which group we are in (devices from before group switches were tracked).
         if let Some(cfg) = inner.group.config()? {
             if inner.store.get_setting(SETTING_LAST_GROUP)?.is_none() {
@@ -616,9 +612,22 @@ impl Node {
     /// Bonjour results (all of them, each time they change). Devices whose group tag matches
     /// ours (today ± 1 day) are dialed; others are ignored. Our own advertisement is skipped.
     pub fn peers_changed(&self, peers: Vec<DiscoveredPeer>) {
+        self.inner.update_nearby(&peers);
+        self.inner.dial_peers(peers);
+    }
+}
+
+impl Inner {
+    /// Choose whom to dial among the latest Bonjour results (again after a membership changed:
+    /// a device that just joined the shared group dials its teammates at once).
+    pub(crate) fn redial(self: &Arc<Self>) {
+        let peers = lock(&self.invites).peers.clone();
+        self.dial_peers(peers);
+    }
+
+    pub(crate) fn dial_peers(self: &Arc<Self>, peers: Vec<DiscoveredPeer>) {
         use crate::layer::Layer;
-        let i = &self.inner;
-        i.update_nearby(&peers);
+        let i = self;
         let removed = lock(&i.state).removed;
         let in_group = matches!(i.group.config(), Ok(Some(_))) && !removed;
         let in_shared = i.in_shared();
@@ -665,6 +674,9 @@ impl Node {
             i.set_dialer(k, eps, layer);
         }
     }
+}
+
+impl Node {
 
     /// Dial a fixed address (manual entry, CLI `--peer`, tests) in addition to Bonjour.
     pub fn add_static_peer(&self, endpoint: &str) -> Result<()> {

@@ -158,9 +158,10 @@ impl GroupAuthority for LayerAuthority {
     }
     fn shared_state(&self, peer: &DeviceId) -> Option<Vec<u8>> {
         let i = self.inner.upgrade()?;
+        let _ = peer;
         match self.layer {
             Layer::Personal => i.shared_state_blob(),
-            Layer::Shared => i.personal_handoff_blob(peer),
+            Layer::Shared => None,
         }
     }
     fn apply_shared_state(&self, blob: &[u8], from: &DeviceId) -> Result<bool> {
@@ -169,7 +170,7 @@ impl GroupAuthority for LayerAuthority {
         };
         match self.layer {
             Layer::Personal => i.apply_shared_state(blob, from),
-            Layer::Shared => i.apply_personal_handoff(blob, from),
+            Layer::Shared => Ok(false),
         }
     }
 }

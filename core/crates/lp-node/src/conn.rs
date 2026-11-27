@@ -348,14 +348,8 @@ impl Inner {
             }
             return SessionEnd::Rejected(CoreError::NotMember);
         }
-        // One of my own devices syncs over My devices, never over the shared group.
-        if layer == Layer::Shared {
-            if let Ok(plog) = self.store.membership_log() {
-                if membership::is_member(&plog, &peer) {
-                    return SessionEnd::Rejected(CoreError::Invalid("use My devices".into()));
-                }
-            }
-        }
+        // One of my own devices may meet me in the shared group only until it has My devices
+        // (after the 1.0 migration it gets them there); a My devices session always wins.
         let tap = self.tuning.frame_tap.clone();
         let tx = TapTx {
             inner: tx,
@@ -404,7 +398,9 @@ impl Inner {
                 return SessionEnd::Rejected(CoreError::NetworkNotAllowed);
             }
             if let Some(existing) = stt.sessions.get(&peer) {
-                if existing.key >= key {
+                let preferred = layer == Layer::Personal && existing.layer == Layer::Shared;
+                let worse = layer == Layer::Shared && existing.layer == Layer::Personal;
+                if worse || (!preferred && existing.key >= key) {
                     return SessionEnd::DuplicateLost(peer);
                 }
                 existing.cancel.cancel();

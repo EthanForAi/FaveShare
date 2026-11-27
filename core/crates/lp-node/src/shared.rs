@@ -107,7 +107,18 @@ impl Inner {
         }
         match theirs {
             None => {
-                if self.shared.config()?.is_some() {
+                if self.in_shared() {
+                    // Another of my devices left with my whole person: say so in the shared
+                    // group too (its own sessions may not reach everyone), then forget it.
+                    self.set_shared_hlc(st.hlc)?;
+                    let me = self.clone();
+                    tokio::spawn(async move {
+                        if let Err(e) = me.depart_shared().await {
+                            tracing::warn!(error = %e, "leaving the shared group failed");
+                        }
+                    });
+                    return Ok(true);
+                } else if self.shared.config()?.is_some() {
                     self.forget_shared()?;
                 }
             }
@@ -123,6 +134,7 @@ impl Inner {
         }
         self.set_shared_hlc(st.hlc)?;
         self.hub.emit(CoreEvent::MembersChanged);
+        self.redial();
         Ok(true)
     }
 
@@ -282,7 +294,7 @@ impl Inner {
     }
 
     /// Joined a shared group by invitation: store it, add all my devices, tell them.
-    pub(crate) fn joined_shared(&self, cfg: &GroupConfig, log: &[MemberEntry]) -> Result<()> {
+    pub(crate) fn joined_shared(self: &Arc<Self>, cfg: &GroupConfig, log: &[MemberEntry]) -> Result<()> {
         if self.shared.config()?.is_some() {
             self.forget_shared()?;
         }
@@ -292,6 +304,7 @@ impl Inner {
         self.sync_person_in_shared()?;
         self.touch_shared()?;
         self.hub.emit(CoreEvent::MembersChanged);
+        self.redial();
         Ok(())
     }
 
@@ -312,6 +325,28 @@ impl Inner {
                 tokio::time::sleep(LEAVE_PUSH_GRACE).await;
             }
         }
+        Ok(())
+    }
+
+    /// Sign my whole person's removal in the shared group, let sessions push it, forget the
+    /// group (the register is not touched).
+    async fn depart_shared(self: &Arc<Self>) -> Result<()> {
+        if self.in_shared() {
+            let me = self.my_person_id();
+            let st = membership::derive(&self.store.shared_log()?);
+            let mut devices: Vec<DeviceId> = st
+                .members
+                .iter()
+                .filter(|m| !m.removed && m.person == me && m.device != self.device)
+                .map(|m| m.device)
+                .collect();
+            devices.push(self.device);
+            self.sign_shared_removals(&devices).await?;
+        }
+        if self.shared.config()?.is_some() {
+            self.forget_shared()?;
+        }
+        self.hub.emit(CoreEvent::MembersChanged);
         Ok(())
     }
 
@@ -385,136 +420,5 @@ impl Inner {
 
     pub(crate) fn has_sessions(&self, l: Layer) -> bool {
         lock(&self.state).sessions.values().any(|s| s.layer == l)
-    }
-
-    // ------------------------------------------------------------ 1.0 migration
-
-    /// A 1.0 group with more than one person becomes the shared group; My devices are made
-    /// from my person's devices in it (by the person's founding device, or its smallest
-    /// current device) and handed to them over the shared group.
-    pub(crate) fn migrate_mixed_group(&self) -> Result<()> {
-        let log = self.store.membership_log()?;
-        if log.is_empty() || self.shared.config()?.is_some() {
-            return Ok(());
-        }
-        let st = membership::derive(&log);
-        if st.people().count() < 2 {
-            return Ok(());
-        }
-        let Some(cfg) = self.group.config()? else {
-            return Ok(());
-        };
-        tracing::info!("migrating a 1.0 group with teammates: it becomes the shared group");
-        self.shared.store_config_only(&cfg)?;
-        self.store.append_shared(&log)?;
-        self.group.clear_group()?;
-        self.store.clear_membership_log()?;
-        let gid = lp_model::bytes::to_hex(&cfg.group_id);
-        self.store
-            .set_setting(SETTING_SHARED_LAST, &serde_json::Value::from(gid))?;
-        let statics = self.store.get_setting(crate::node::SETTING_STATIC_PEERS)?;
-        if let Some(v) = statics {
-            self.store.set_setting(crate::node::SETTING_STATIC_SHARED, &v)?;
-        }
-        self.store.set_setting(
-            crate::node::SETTING_STATIC_PEERS,
-            &serde_json::Value::from(Vec::<String>::new()),
-        )?;
-        self.set_shared_hlc(1)?;
-        let Some(person) = st.person_of(&self.device) else {
-            return Ok(());
-        };
-        let mine: Vec<_> = st
-            .members
-            .iter()
-            .filter(|m| !m.removed && m.person == person)
-            .cloned()
-            .collect();
-        let founder_current = mine.iter().any(|m| m.device == person);
-        let designated = if founder_current {
-            person
-        } else {
-            mine.iter().map(|m| m.device).min().unwrap_or(self.device)
-        };
-        if designated != self.device || mine.len() < 2 {
-            return Ok(());
-        }
-        let (pcfg, founder) = self.group.create_group_as(
-            &crate::invite::random_password(),
-            &self.store.device_name(),
-            self.device_kind,
-            self.store.now_hlc(),
-            self.tuning.kdf,
-            true,
-            Some(person),
-        )?;
-        let mut entries = vec![founder];
-        let mut t = self.store.now_hlc();
-        for m in mine.iter().filter(|m| m.device != self.device) {
-            t = Hlc(t.0 + 1);
-            entries.push(sign_entry(
-                &self.identity,
-                MemberOp::Add {
-                    device: m.device,
-                    name: m.name.clone(),
-                    kind: m.kind,
-                    sign_pub: m.sign_pub,
-                    dh_pub: m.dh_pub,
-                    person: Some(person),
-                },
-                t,
-            ));
-        }
-        self.store.append_members(&entries)?;
-        self.store.set_setting(
-            SETTING_LAST_GROUP,
-            &serde_json::Value::from(lp_model::bytes::to_hex(&pcfg.group_id)),
-        )?;
-        Ok(())
-    }
-
-    /// Over the shared group, to another device of my person that has no My devices yet (after
-    /// the migration): My devices' configuration and log.
-    pub(crate) fn personal_handoff_blob(&self, peer: &DeviceId) -> Option<Vec<u8>> {
-        let plog = self.store.membership_log().ok()?;
-        if !membership::is_member(&plog, peer) {
-            return None;
-        }
-        let slog = self.store.shared_log().ok()?;
-        let s = membership::derive(&slog);
-        if s.person_of(peer)? != self.my_person_id() {
-            return None;
-        }
-        to_cbor(&self.bundle(Layer::Personal)?).ok()
-    }
-
-    /// Received My devices from another device of my person over the shared group.
-    pub(crate) fn apply_personal_handoff(&self, blob: &[u8], from: &DeviceId) -> Result<bool> {
-        if self.group.config()?.is_some() {
-            return Ok(false);
-        }
-        let slog = self.store.shared_log()?;
-        let s = membership::derive(&slog);
-        let me = s.person_of(&self.device);
-        if me.is_none() || s.person_of(from) != me {
-            return Ok(false);
-        }
-        let b: Bundle =
-            from_cbor(blob).map_err(|_| CoreError::Protocol("malformed handoff".into()))?;
-        let cfg = GroupConfig::from_bytes(&b.config)?;
-        let st = membership::verify_log(&cfg.group_id, &b.log)?;
-        let ok = st.member(&self.device).is_some_and(|m| {
-            !m.removed && m.sign_pub == self.identity.sign_pub() && m.dh_pub == self.identity.dh_pub()
-        }) && st.is_member(from);
-        if !ok {
-            return Ok(false);
-        }
-        self.group.store_config_only(&cfg)?;
-        self.store.append_members(&b.log)?;
-        self.store.set_setting(
-            SETTING_LAST_GROUP,
-            &serde_json::Value::from(lp_model::bytes::to_hex(&cfg.group_id)),
-        )?;
-        Ok(true)
     }
 }

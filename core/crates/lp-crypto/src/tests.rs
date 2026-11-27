@@ -1132,3 +1132,41 @@ mod shared_groups {
         assert_eq!(people.person_of(&ci.device()), y);
     }
 }
+
+mod people_both_view {
+    use super::*;
+
+    /// A device in the shared group that claims my person but is not in my own My devices is
+    /// not mine: it never gets my Only me favorites.
+    #[test]
+    fn shared_group_cannot_make_a_device_mine() {
+        let me = new_manager(1);
+        let mine2 = new_manager(2);
+        let stranger = new_manager(7);
+        let x = me.identity().device();
+        let add = |by: &DeviceIdentity, d: &DeviceIdentity, p: Option<DeviceId>, t: u64| {
+            sign_entry(by, MemberOp::Add {
+                device: d.device(), name: "d".into(), kind: DeviceKind::Mac,
+                sign_pub: d.sign_pub(), dh_pub: d.dh_pub(), person: p,
+            }, Hlc::new(t, 0))
+        };
+        // My devices: me + mine2.
+        let (_, pf) = me.create_group_with_params(PW, "Me", DeviceKind::Mac, Hlc::new(1, 0), KdfParams::INSECURE_TEST).unwrap();
+        let personal = vec![pf, add(me.identity(), mine2.identity(), Some(x), 2)];
+        // Shared group (founded by me as X) where my own entry adds the stranger to X: a bug
+        // or an old compromised key of mine. The view must not treat it as mine.
+        let shared_mgr = GroupManager::shared(Arc::new(MemorySecretStore::new()), me.identity().clone());
+        let (_, sf) = shared_mgr.create_group_as(PW, "Me", DeviceKind::Mac, Hlc::new(3, 0), KdfParams::INSECURE_TEST, true, Some(x)).unwrap();
+        let shared = vec![
+            sf,
+            add(me.identity(), mine2.identity(), Some(x), 4),
+            add(me.identity(), stranger.identity(), Some(x), 5),
+        ];
+        let view = membership::people_both(&personal, &shared, x);
+        assert_eq!(view.person_of(&mine2.identity().device()), x, "my real device is mine");
+        assert_ne!(view.person_of(&stranger.identity().device()), x, "not in My devices: not mine");
+        // Without a shared group the view is My devices'.
+        let only = membership::people_both(&personal, &[], x);
+        assert_eq!(only.person_of(&mine2.identity().device()), x);
+    }
+}

@@ -467,6 +467,10 @@ async fn invite_into_a_password_group() {
     assert_eq!(inv.people, vec!["Wen".to_string()]);
     b.node.answer_invite(id, true, Some("Anna".into())).await.unwrap();
     assert_eq!(answered(&mine, out.id).await, InviteOutcome::Joined);
+    wait_until(20, "A learns the shared group from its other device", || {
+        a.node.group_state().unwrap().in_shared
+    })
+    .await;
     let ga = a.node.group_state().unwrap();
     assert!(!ga.auto_password, "My devices keep their typed password");
     assert!(ga.password_known, "the typed password stays");
