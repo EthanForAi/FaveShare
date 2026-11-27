@@ -19,6 +19,8 @@ mod config;
 mod conn;
 mod hub;
 mod invite;
+mod layer;
+mod shared;
 mod node;
 mod status;
 mod types;

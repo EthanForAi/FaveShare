@@ -164,6 +164,10 @@ pub(crate) struct JoinerInfo {
     /// Absent from joiners built before teams: treated as a new person.
     #[serde(default)]
     pub(crate) join_as: Option<JoinAs>,
+    /// The joiner's person when it joins a shared group as a new person (its My devices id);
+    /// absent: the joiner itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) person: Option<DeviceId>,
 }
 
 /// Sealed by the admitter at the end.
@@ -171,6 +175,10 @@ pub(crate) struct JoinerInfo {
 struct Welcome {
     config: GroupConfig,
     log: Vec<MemberEntry>,
+    /// The joiner became a new person in the admitter's shared group (1.1); absent: the
+    /// admitter's own group.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    shared: bool,
 }
 
 // ---------------------------------------------------------------- public API
@@ -185,6 +193,8 @@ pub struct JoinOutcome {
     pub admitter_name: String,
     /// Joined with an invite: no password is known on this device.
     pub invited: bool,
+    /// Joined the admitter's shared group as a new person (store it as the shared group).
+    pub shared: bool,
 }
 
 /// Persist callback: called with the joiner's new entry *before* the welcome is sent.
@@ -213,7 +223,18 @@ pub struct AdmitContext<'a> {
     pub invite: Option<&'a InviteSecret>,
     /// Told whether an invite join succeeded (`true`: use the invite up) or used a wrong code.
     pub on_invite: Option<&'a (dyn Fn(bool) + Send + Sync)>,
+    /// Where a joiner that becomes a new person goes (the shared group, 1.1): called only
+    /// then, it returns the shared group's configuration and log (making the group if there is
+    /// none). `None`: new people are refused (`Invalid`) unless `legacy_people` is set.
+    pub shared: Option<SharedFn<'a>>,
+    /// Stores the new person's entry in the shared group's log before the welcome goes out.
+    pub persist_shared: Option<PersistFn<'a>>,
+    /// Admit new people into `log` itself (1.0 behaviour, tests).
+    pub legacy_people: bool,
 }
+
+/// See [`AdmitContext::shared`].
+pub type SharedFn<'a> = &'a (dyn Fn() -> Result<(GroupConfig, Vec<MemberEntry>)> + Send + Sync);
 
 /// See [`AdmitContext::device_code`]: `true` if the code is valid; a valid code is used up.
 pub type DeviceCodeFn<'a> = &'a (dyn Fn(&str) -> bool + Send + Sync);
@@ -378,6 +399,7 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
     name: &str,
     kind: DeviceKind,
     join_as: JoinAs,
+    person: Option<DeviceId>,
 ) -> Result<JoinOutcome> {
     let mut tr = Transcript::new();
     let invited = matches!(secret, JoinSecret::Invite(_));
@@ -481,6 +503,7 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
         dh_pub: identity.dh_pub(),
         pop: identity.sign(&pop_message(&th)).to_vec(),
         join_as: Some(join_as),
+        person,
     };
     let sealed = seal(&keys.seal_joiner, &th, &to_cbor(&info)?)?;
     send_msg(
@@ -512,17 +535,22 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
     // Sanity checks: the configuration matches the challenge and our password, and the log
     // is a valid log of this group that contains us with our keys.
     let cfg = &welcome.config;
-    if cfg.group_id != group_id || cfg.epoch != epoch || cfg.salt != salt || cfg.kdf != kdf {
-        return Err(CoreError::Protocol(
-            "welcome does not match the challenge".into(),
-        ));
+    if !welcome.shared {
+        if cfg.group_id != group_id || cfg.epoch != epoch || cfg.salt != salt || cfg.kdf != kdf {
+            return Err(CoreError::Protocol(
+                "welcome does not match the challenge".into(),
+            ));
+        }
+        if !invited && !bool::from(cfg.password_verifier.ct_eq(&*verifier)) {
+            return Err(CoreError::Protocol(
+                "welcome has a different verifier".into(),
+            ));
+        }
     }
-    if !invited && !bool::from(cfg.password_verifier.ct_eq(&*verifier)) {
-        return Err(CoreError::Protocol(
-            "welcome has a different verifier".into(),
-        ));
+    if !cfg.kdf.within_max() {
+        return Err(CoreError::Protocol("KDF parameters out of range".into()));
     }
-    let st = membership::verify_log(&group_id, &welcome.log)?;
+    let st = membership::verify_log(&cfg.group_id, &welcome.log)?;
     match st.member(&identity.device()) {
         Some(m)
             if !m.removed && m.sign_pub == identity.sign_pub() && m.dh_pub == identity.dh_pub() => {
@@ -538,6 +566,7 @@ pub async fn join<S: FrameSender, R: FrameReceiver>(
         log: welcome.log,
         admitter_name: sanitize_name(&admitter_name),
         invited,
+        shared: welcome.shared,
     })
 }
 
@@ -697,14 +726,74 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
     let plain = open(&keys.seal_joiner, &th, &sealed)?;
     let info: JoinerInfo =
         from_cbor(&plain).map_err(|_| CoreError::Protocol("malformed joiner info".into()))?;
-    let prepared = admit_checked(ctx, &info, &th, invite).and_then(|(entry, member)| {
-        let mut log = ctx.log.to_vec();
+    // A new person goes to the shared group (1.1); "my device" joins stay in this group.
+    let new_person = match (invite, &info.join_as) {
+        (Some(i), _) => !i.my_device,
+        (None, Some(JoinAs::MyDevice { .. })) => false,
+        _ => true,
+    };
+    let target: Option<(GroupConfig, Vec<MemberEntry>)> = if new_person && !ctx.legacy_people {
+        match ctx.shared.map(|f| f()) {
+            Some(Ok(t)) => Some(t),
+            Some(Err(e)) => {
+                let _ = send_msg(
+                    tx,
+                    &AdmitterMsg::Refused {
+                        code: RefuseCode::Invalid,
+                        retry_after_secs: 0,
+                    },
+                )
+                .await;
+                return Err(e);
+            }
+            None => {
+                let _ = send_msg(
+                    tx,
+                    &AdmitterMsg::Refused {
+                        code: RefuseCode::Invalid,
+                        retry_after_secs: 0,
+                    },
+                )
+                .await;
+                return Err(CoreError::Invalid("no shared group to join as a new person".into()));
+            }
+        }
+    } else {
+        None
+    };
+    let prepared = match &target {
+        None => admit_checked(ctx, &info, &th, invite),
+        Some((_, slog)) => {
+            if !verify_signature(&info.sign_pub, &pop_message(&th), &info.pop) {
+                Err(CoreError::Invalid("joiner key proof failed".into()))
+            } else {
+                let np = InviteSecret {
+                    code: String::new(),
+                    my_device: false,
+                };
+                // After everything in the shared log (it may have been made just now).
+                let now = slog
+                    .iter()
+                    .map(|e| Hlc(e.hlc.0 + 1))
+                    .max()
+                    .map_or(ctx.now, |h| h.max(ctx.now));
+                checked_add(slog, ctx.identity, now, None, &info, Some(&np))
+            }
+        }
+    }
+    .and_then(|(entry, member)| {
+        let (wcfg, base): (&GroupConfig, &[MemberEntry]) = match &target {
+            None => (cfg, ctx.log),
+            Some((c, l)) => (c, l),
+        };
+        let mut log = base.to_vec();
         if !log.iter().any(|e| e.id == entry.id) {
             log.push(entry.clone());
         }
         let welcome = Zeroizing::new(to_cbor(&Welcome {
-            config: cfg.clone(),
+            config: wcfg.clone(),
             log,
+            shared: target.is_some(),
         })?);
         if welcome.len() > MAX_FRAME_BYTES - 1024 {
             return Err(CoreError::Invalid("membership log too large".into()));
@@ -729,7 +818,11 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
             return Err(e);
         }
     };
-    if let Some(persist) = ctx.persist {
+    let persist = match &target {
+        None => ctx.persist,
+        Some(_) => ctx.persist_shared,
+    };
+    if let Some(persist) = persist {
         persist(&entry)?;
     }
     let sealed = seal(&keys.seal_admitter, &th, &welcome)?;
@@ -795,7 +888,7 @@ pub(crate) fn checked_add(
         (Some(i), _) if i.my_device => st
             .person_of(&identity.device())
             .ok_or(CoreError::NotMember)?,
-        (Some(_), _) => info.device,
+        (Some(_), _) => info.person.unwrap_or(info.device),
         (None, Some(JoinAs::MyDevice { code })) => {
             let ok = device_code.is_some_and(|check| check(code.trim()));
             if !ok {

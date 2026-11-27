@@ -159,6 +159,7 @@ impl Dev {
             port: info.port,
             short_code: txt("c"),
             group_tag: txt("g"),
+            shared_tag: txt("s"),
             instance_name: Some(info.instance_name.clone()),
             kind: txt("k"),
             model: txt("n"),

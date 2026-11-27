@@ -26,8 +26,10 @@ pub struct DiscoveredPeer {
     pub port: u16,
     /// TXT `c`.
     pub short_code: Option<String>,
-    /// TXT `g`.
+    /// TXT `g` (My devices).
     pub group_tag: Option<String>,
+    /// TXT `s` (the shared group).
+    pub shared_tag: Option<String>,
     /// Bonjour instance name, if found by browsing (used to skip ourselves and to group
     /// several addresses of one device).
     pub instance_name: Option<String>,
@@ -179,13 +181,19 @@ pub struct MemberInfo {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GroupState {
+    /// Linked to other devices of mine, or in a shared group.
     pub in_group: bool,
+    /// In a shared group (other people; Team collections only). My devices stay linked
+    /// whether or not.
+    pub in_shared: bool,
     /// Another member removed this device; sync stopped, data kept.
     pub removed: bool,
     pub this_device: DeviceId,
     pub this_name: String,
-    /// Password epoch (1 = original password).
+    /// Password epoch (1 = original password) of My devices.
     pub epoch: Option<u32>,
+    /// Password epoch of the shared group (changes by itself after a removal).
+    pub shared_epoch: Option<u32>,
     /// Every device in the log (removed ones flagged), this device first.
     pub members: Vec<MemberInfo>,
     /// A member was removed since the last password change (prompt for a new password).

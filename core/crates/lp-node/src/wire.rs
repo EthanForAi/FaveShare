@@ -27,6 +27,8 @@ pub(crate) const PREAMBLE_LEN: usize = 16;
 pub(crate) enum Preamble {
     Join,
     Sync { nonce: u64 },
+    /// A sync session in the shared group (`T`); `Sync` is My devices.
+    SyncShared { nonce: u64 },
     Invite,
 }
 
@@ -35,6 +37,7 @@ impl Preamble {
         let (kind, nonce) = match self {
             Preamble::Join => (b'J', 0),
             Preamble::Sync { nonce } => (b'S', nonce),
+            Preamble::SyncShared { nonce } => (b'T', nonce),
             Preamble::Invite => (b'I', 0),
         };
         let mut v = Vec::with_capacity(PREAMBLE_LEN);
@@ -57,6 +60,7 @@ impl Preamble {
         match f[4] {
             b'J' => Ok(Preamble::Join),
             b'S' => Ok(Preamble::Sync { nonce }),
+            b'T' => Ok(Preamble::SyncShared { nonce }),
             b'I' => Ok(Preamble::Invite),
             _ => Err(CoreError::Protocol("unknown connection kind".into())),
         }

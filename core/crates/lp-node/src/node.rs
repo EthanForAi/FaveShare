@@ -27,6 +27,8 @@ pub(crate) const SETTING_INSTANCE: &str = "node.instance";
 pub(crate) const SETTING_REMOVED: &str = "node.removed";
 pub(crate) const SETTING_PW_RECOMMENDED: &str = "group.password_change_recommended";
 pub(crate) const SETTING_STATIC_PEERS: &str = "node.static_peers";
+/// Fixed addresses dialed in the shared group (the device an invitation came from).
+pub(crate) const SETTING_STATIC_SHARED: &str = "node.static_peers_shared";
 /// Hex id of the group this device was last in (to detect a move to a different group).
 pub(crate) const SETTING_LAST_GROUP: &str = "group.last_id";
 /// Give running sessions this long to push a self-removal before the group is forgotten.
@@ -65,7 +67,12 @@ pub(crate) struct State {
 pub(crate) struct Inner {
     pub store: Arc<Store>,
     pub identity: Arc<DeviceIdentity>,
+    /// My devices (the person's own group).
     pub group: Arc<GroupManager>,
+    /// The shared group (docs/design-shared-groups.md).
+    pub shared: Arc<GroupManager>,
+    /// This node, for session authorities that call back into it.
+    pub self_ref: std::sync::Weak<Inner>,
     pub hub: Arc<Hub>,
     /// "May accept and dial now" (network rule, pause, removal, app in the foreground on
     /// phones). Drives the listener and the dialers; new sessions need it.
@@ -238,11 +245,12 @@ impl Node {
         };
         let dir = cfg.data_dir.clone();
         let store = Arc::new(blocking_on(move || Store::open(dir, opts)).await?);
-        store.set_people_source(Arc::new(membership::people));
+        store.set_people_source(Arc::new(membership::people_both));
         let device = store.device_id();
         let secrets = cfg.secrets.clone();
         let identity = Arc::new(DeviceIdentity::load_or_create(secrets.as_ref(), device)?);
-        let group = Arc::new(GroupManager::new(secrets, identity.clone()));
+        let group = Arc::new(GroupManager::new(secrets.clone(), identity.clone()));
+        let shared = Arc::new(GroupManager::shared(secrets, identity.clone()));
 
         let instance = match store
             .get_setting(SETTING_INSTANCE)?
@@ -283,7 +291,9 @@ impl Node {
 
         let mut tuning = cfg.tuning.clone();
         tuning.session.mode = lp_sync::SessionMode::Persistent;
-        let inner = Arc::new(Inner {
+        let inner = Arc::new_cyclic(|me| Inner {
+            shared,
+            self_ref: me.clone(),
             short_code: short_code_for(&identity),
             model_name: Mutex::new(None),
             store,
@@ -323,6 +333,10 @@ impl Node {
             invites: Mutex::new(Default::default()),
             next_invite: AtomicU64::new(1),
         });
+        // 1.0 groups that mixed My devices and teammates become the shared group.
+        if let Err(e) = inner.migrate_mixed_group() {
+            tracing::warn!(error = %e, "shared group migration failed");
+        }
         // Remember which group we are in (devices from before group switches were tracked).
         if let Some(cfg) = inner.group.config()? {
             if inner.store.get_setting(SETTING_LAST_GROUP)?.is_none() {
@@ -389,8 +403,13 @@ impl Node {
                 loop {
                     tokio::time::sleep(every).await;
                     let Some(inner) = weak.upgrade() else { return };
-                    if let Err(e) = inner.maybe_rotate().await {
-                        tracing::warn!(error = %e, "automatic password change failed");
+                    if let Err(e) = inner.sync_person_in_shared() {
+                        tracing::warn!(error = %e, "keeping my devices in the shared group failed");
+                    }
+                    for layer in [crate::layer::Layer::Personal, crate::layer::Layer::Shared] {
+                        if let Err(e) = inner.maybe_rotate(layer).await {
+                            tracing::warn!(error = %e, "automatic password change failed");
+                        }
                     }
                 }
             });
@@ -401,7 +420,14 @@ impl Node {
         let removed_now = lock(&inner.state).removed;
         for s in inner.static_peers()?.into_iter().filter(|_| !removed_now) {
             if let Ok(ep) = s.parse::<Endpoint>() {
-                inner.set_dialer(format!("static:{ep}"), vec![ep]);
+                inner.set_dialer(format!("static:{ep}"), vec![ep], crate::layer::Layer::Personal);
+            }
+        }
+        if inner.in_shared() {
+            for s in inner.static_shared()? {
+                if let Ok(ep) = s.parse::<Endpoint>() {
+                    inner.set_dialer(format!("sstatic:{ep}"), vec![ep], crate::layer::Layer::Shared);
+                }
             }
         }
         Ok(Node { inner })
@@ -499,6 +525,11 @@ impl Node {
                 txt.push(("g".to_string(), tag));
             }
         }
+        if i.in_shared() {
+            if let Ok(Some(tag)) = i.shared.discovery_tag(day_number(wall_ms())) {
+                txt.push(("s".to_string(), tag));
+            }
+        }
         Some(DiscoveryInfo {
             service_type: SERVICE_TYPE.to_string(),
             instance_name: i.instance.clone(),
@@ -585,47 +616,53 @@ impl Node {
     /// Bonjour results (all of them, each time they change). Devices whose group tag matches
     /// ours (today ± 1 day) are dialed; others are ignored. Our own advertisement is skipped.
     pub fn peers_changed(&self, peers: Vec<DiscoveredPeer>) {
+        use crate::layer::Layer;
         let i = &self.inner;
         i.update_nearby(&peers);
         let removed = lock(&i.state).removed;
-        let in_group = matches!(i.group.config(), Ok(Some(_)));
-        let mut wanted: HashMap<String, Vec<Endpoint>> = HashMap::new();
-        if in_group && !removed {
-            let today = day_number(wall_ms());
-            for p in peers {
-                if p.instance_name.as_deref() == Some(i.instance.as_str()) {
-                    continue;
-                }
-                let Some(tag) = p.group_tag.as_deref() else {
-                    continue;
-                };
-                if !matches!(i.group.tag_matches(tag, today), Ok(true)) {
-                    continue;
-                }
-                let Ok(ep) = Endpoint::new(p.host.trim_end_matches('.'), p.port) else {
-                    continue;
-                };
-                let key = format!(
-                    "mdns:{}",
-                    p.instance_name.clone().unwrap_or_else(|| ep.to_string())
-                );
-                let eps = wanted.entry(key).or_default();
-                if !eps.contains(&ep) {
-                    eps.push(ep);
-                }
+        let in_group = matches!(i.group.config(), Ok(Some(_))) && !removed;
+        let in_shared = i.in_shared();
+        let today = day_number(wall_ms());
+        let mut wanted: HashMap<String, (Vec<Endpoint>, Layer)> = HashMap::new();
+        for p in peers {
+            if p.instance_name.as_deref() == Some(i.instance.as_str()) {
+                continue;
+            }
+            let mine = in_group
+                && p.group_tag.as_deref().is_some_and(|t| matches!(i.group.tag_matches(t, today), Ok(true)));
+            // One of my devices syncs over My devices only; a teammate over the shared group.
+            let teammate = !mine
+                && in_shared
+                && p.shared_tag.as_deref().is_some_and(|t| matches!(i.shared.tag_matches(t, today), Ok(true)));
+            let layer = match (mine, teammate) {
+                (true, _) => Layer::Personal,
+                (false, true) => Layer::Shared,
+                _ => continue,
+            };
+            let Ok(ep) = Endpoint::new(p.host.trim_end_matches('.'), p.port) else {
+                continue;
+            };
+            let inst = p.instance_name.clone().unwrap_or_else(|| ep.to_string());
+            let key = match layer {
+                Layer::Personal => format!("mdns:{inst}"),
+                Layer::Shared => format!("smdns:{inst}"),
+            };
+            let entry = wanted.entry(key).or_insert_with(|| (Vec::new(), layer));
+            if !entry.0.contains(&ep) {
+                entry.0.push(ep);
             }
         }
         let stale: Vec<String> = lock(&i.state)
             .dialers
             .keys()
-            .filter(|k| k.starts_with("mdns:") && !wanted.contains_key(*k))
+            .filter(|k| (k.starts_with("mdns:") || k.starts_with("smdns:")) && !wanted.contains_key(*k))
             .cloned()
             .collect();
         for k in stale {
             i.remove_dialer(&k);
         }
-        for (k, eps) in wanted {
-            i.set_dialer(k, eps);
+        for (k, (eps, layer)) in wanted {
+            i.set_dialer(k, eps, layer);
         }
     }
 
@@ -811,7 +848,15 @@ impl Node {
     ) -> Result<JoinResult> {
         let i = self.inner.clone();
         let removed = lock(&i.state).removed;
-        if !removed && i.group.config()?.is_some() {
+        // Becoming another person's device needs this one out of its own My devices first;
+        // joining a shared group as a new person keeps them (1.1).
+        let linked = !removed
+            && i.group.config()?.is_some()
+            && membership::derive(&i.store.membership_log()?)
+                .members
+                .iter()
+                .any(|m| !m.removed && m.device != i.device);
+        if linked && matches!(choice, JoinChoice::MyDevice { .. }) {
             return Err(CoreError::Invalid(
                 "this device is already in a group".into(),
             ));
@@ -852,11 +897,36 @@ impl Node {
                     JoinChoice::NewPerson { .. } => JoinAs::NewPerson,
                     JoinChoice::MyDevice { code } => JoinAs::MyDevice { code: code.clone() },
                 },
+                Some(i.my_person_id()),
             ),
         )
         .await
         .map_err(|_| CoreError::Timeout)??;
         drop((tx, rx));
+        if out.shared {
+            // A new person in the admitter's shared group: my whole person moves there; My
+            // devices stay as they are.
+            if i.in_shared() {
+                i.leave_shared_person().await?;
+            }
+            i.joined_shared(&out.config, &out.log)?;
+            if let JoinChoice::NewPerson { name: Some(n) } = &choice {
+                if !n.trim().is_empty() {
+                    self.set_person_name(n)?;
+                }
+            }
+            i.add_static_shared(ep)?;
+            return Ok(JoinResult {
+                admitter_name: out.admitter_name.clone(),
+                members: self.group_state()?.members,
+            });
+        }
+        // Someone's device now (or 1.0 admitter): leave my own groups first.
+        if i.group.config()?.is_some() && !removed {
+            i.leave_shared_device().await?;
+            i.sign_out().await?;
+            i.forget_group()?;
+        }
         let (store, group, pw) = (
             i.store.clone(),
             i.group.clone(),
@@ -901,47 +971,27 @@ impl Node {
     /// (the running sessions push the log); the removed device is told and stops syncing; it
     /// keeps its data. Afterwards a password change is recommended (TC18, TC26, TC33).
     pub fn remove_member(&self, device: &DeviceId) -> Result<()> {
+        use crate::layer::Layer;
         let i = &self.inner;
         if *device == i.device {
             return Err(CoreError::Invalid("cannot remove this device".into()));
         }
-        if i.group.config()?.is_none() {
-            return Err(CoreError::NoGroup);
-        }
-        if lock(&i.state).removed {
-            return Err(CoreError::NotMember);
-        }
-        let log = i.store.membership_log()?;
-        if !membership::is_member(&log, device) {
+        let in_p = i.group.config()?.is_some()
+            && !lock(&i.state).removed
+            && membership::is_member(&i.store.membership_log()?, device);
+        let in_s = i.in_shared() && membership::is_member(&i.store.shared_log()?, device);
+        if !in_p && !in_s {
+            if i.group.config()?.is_none() && i.shared.config()?.is_none() {
+                return Err(CoreError::NoGroup);
+            }
             return Err(CoreError::NotFound(format!("member {device}")));
         }
-        let entry = sign_entry(
-            &i.identity,
-            MemberOp::Remove { device: *device },
-            i.store.now_hlc(),
-        );
-        let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
-        if ok.is_empty() {
-            return Err(CoreError::Invalid("removal not accepted".into()));
+        // One of my devices leaves My devices, and with it the shared group.
+        if in_p {
+            i.remove_in(Layer::Personal, device)?;
         }
-        let auto = i.group.config()?.is_some_and(|c| c.auto);
-        if !auto {
-            i.store
-                .set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(true))?;
-        }
-        // Emits MembersChanged: every running session pushes the new log.
-        i.store.append_members(&ok)?;
-        if auto {
-            // A random password nobody knows: change it now, so the removed device cannot
-            // join again with the configuration it kept.
-            let me = i.clone();
-            if let Ok(h) = tokio::runtime::Handle::try_current() {
-                h.spawn(async move {
-                    if let Err(e) = me.rotate_now().await {
-                        tracing::warn!(error = %e, "automatic password change failed");
-                    }
-                });
-            }
+        if in_s {
+            i.remove_in(Layer::Shared, device)?;
         }
         Ok(())
     }
@@ -986,64 +1036,88 @@ impl Node {
     pub async fn leave_group(&self) -> Result<()> {
         let i = self.inner.clone();
         if i.group.config()?.is_none() {
+            if i.shared.config()?.is_some() {
+                // No other device of mine: leaving is leaving the shared group.
+                return i.leave_shared_device().await;
+            }
             return Err(CoreError::NoGroup);
         }
+        // This device alone leaves the shared group too; my other devices stay in it.
+        i.leave_shared_device().await?;
         // Emits MembersChanged: every running session pushes the removal.
         i.sign_out().await?;
         i.forget_group()?;
         Ok(())
     }
 
+    /// Leave the shared group with all of my devices (any of them can); they stay linked as
+    /// My devices and keep syncing everything with each other.
+    pub async fn leave_shared(&self) -> Result<()> {
+        self.inner.leave_shared_person().await
+    }
+
     /// Remove every device of a teammate (person id from [`MemberInfo::person`]). To take
     /// this device out, use [`Node::leave_group`]; another of your own devices can be removed
     /// one by one with [`Node::remove_member`].
     pub fn remove_person(&self, person: &DeviceId) -> Result<usize> {
-        let log = self.inner.store.membership_log()?;
-        let st = membership::derive(&log);
-        if st.person_of(&self.inner.device) == Some(*person) {
+        let i = &self.inner;
+        if *person == i.my_person_id() {
             return Err(CoreError::Invalid(
                 "that is you: remove your devices one by one or leave".into(),
             ));
         }
+        let log = i.store.shared_log()?;
+        let st = membership::derive(&log);
         let devices: Vec<DeviceId> = st
             .members
             .iter()
             .filter(|m| !m.removed && m.person == *person)
             .map(|m| m.device)
             .collect();
-        if devices.is_empty() {
+        if devices.is_empty() || !i.in_shared() {
             return Err(CoreError::NotFound(format!("person {person}")));
         }
         for d in &devices {
-            self.remove_member(d)?;
+            i.remove_in(crate::layer::Layer::Shared, d)?;
         }
         Ok(devices.len())
     }
 
     /// Set the name teammates see for this device's person (signed `PersonName`).
     pub fn set_person_name(&self, name: &str) -> Result<()> {
+        use crate::layer::Layer;
         let name = lp_crypto::join::sanitize_name(name);
         let i = &self.inner;
-        if i.group.config()?.is_none() {
+        let in_p = i.group.config()?.is_some() && !lock(&i.state).removed;
+        let in_s = i.in_shared();
+        if !in_p && !in_s {
             return Err(CoreError::NoGroup);
         }
-        if lock(&i.state).removed {
-            return Err(CoreError::NotMember);
+        let person = i.my_person_id();
+        let mut any = false;
+        // Written in both: my devices and my teammates see the name.
+        for layer in [Layer::Personal, Layer::Shared] {
+            if (layer == Layer::Personal && !in_p) || (layer == Layer::Shared && !in_s) {
+                continue;
+            }
+            let log = i.log_of(layer)?;
+            if !membership::is_member(&log, &i.device) {
+                continue;
+            }
+            let e = sign_entry(
+                &i.identity,
+                MemberOp::PersonName { person, name: name.clone() },
+                i.store.now_hlc(),
+            );
+            let ok = membership::accept_members(&log, std::slice::from_ref(&e));
+            if !ok.is_empty() {
+                i.append_to(layer, &ok)?;
+                any = true;
+            }
         }
-        let log = i.store.membership_log()?;
-        let person = membership::derive(&log)
-            .person_of(&i.device)
-            .ok_or(CoreError::NotMember)?;
-        let e = sign_entry(
-            &i.identity,
-            MemberOp::PersonName { person, name },
-            i.store.now_hlc(),
-        );
-        let ok = membership::accept_members(&log, std::slice::from_ref(&e));
-        if ok.is_empty() {
+        if !any {
             return Err(CoreError::Invalid("name not accepted".into()));
         }
-        i.store.append_members(&ok)?;
         Ok(())
     }
 
@@ -1060,7 +1134,11 @@ impl Node {
     /// and must join through this device.
     pub fn new_invite(&self, my_device: bool) -> Result<Invite> {
         let i = &self.inner;
-        if i.group.config()?.is_none() {
+        if my_device {
+            // Adding a device of mine needs My devices (a device that only joined a shared
+            // group gets them now; its person stays the same).
+            i.ensure_personal_now()?;
+        } else if i.group.config()?.is_none() && !i.in_shared() {
             return Err(CoreError::NoGroup);
         }
         let raw: String = (0..8)
@@ -1089,25 +1167,26 @@ impl Node {
 
     /// Rename this device here and, in a group, for every member (signed `Rename`).
     pub fn rename_this_device(&self, name: &str) -> Result<()> {
+        use crate::layer::Layer;
         let name = lp_crypto::join::sanitize_name(name);
         if name.trim().is_empty() {
             return Err(CoreError::Invalid("empty device name".into()));
         }
         let i = &self.inner;
         i.store.set_device_name(&name)?;
-        if i.group.config()?.is_some() && !lock(&i.state).removed {
-            let log = i.store.membership_log()?;
+        for layer in [Layer::Personal, Layer::Shared] {
+            if i.mgr(layer).config()?.is_none() || (layer == Layer::Personal && lock(&i.state).removed) {
+                continue;
+            }
+            let log = i.log_of(layer)?;
             if membership::is_member(&log, &i.device) {
                 let e = sign_entry(
                     &i.identity,
-                    MemberOp::Rename {
-                        device: i.device,
-                        name,
-                    },
+                    MemberOp::Rename { device: i.device, name: name.clone() },
                     i.store.now_hlc(),
                 );
                 let ok = membership::accept_members(&log, std::slice::from_ref(&e));
-                i.store.append_members(&ok)?;
+                i.append_to(layer, &ok)?;
             }
         }
         Ok(())
@@ -1115,6 +1194,39 @@ impl Node {
 }
 
 impl Inner {
+    /// Sign a removal of `device` in one membership. In groups with a random password the
+    /// password and group secret change at once (the removed device cannot come back with
+    /// what it kept); otherwise My devices recommend changing it.
+    pub(crate) fn remove_in(self: &Arc<Self>, layer: crate::layer::Layer, device: &DeviceId) -> Result<()> {
+        let log = self.log_of(layer)?;
+        if !membership::is_member(&log, device) {
+            return Ok(());
+        }
+        let entry = sign_entry(&self.identity, MemberOp::Remove { device: *device }, self.store.now_hlc());
+        let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
+        if ok.is_empty() {
+            return Err(CoreError::Invalid("removal not accepted".into()));
+        }
+        let auto = self.mgr(layer).config()?.is_some_and(|c| c.auto);
+        if !auto && layer == crate::layer::Layer::Personal {
+            self.store
+                .set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(true))?;
+        }
+        // Emits MembersChanged: every running session pushes the new log.
+        self.append_to(layer, &ok)?;
+        if auto {
+            let me = self.clone();
+            if let Ok(h) = tokio::runtime::Handle::try_current() {
+                h.spawn(async move {
+                    if let Err(e) = me.rotate_now(layer).await {
+                        tracing::warn!(error = %e, "automatic password change failed");
+                    }
+                });
+            }
+        }
+        Ok(())
+    }
+
     /// This device is now in group `group_id` (created or joined here). If it was in a
     /// different group before, nothing it holds stays shared: Team collections from the old
     /// group must never reach the new one.
@@ -1246,7 +1358,30 @@ impl Inner {
             self.store
                 .set_setting(SETTING_STATIC_PEERS, &serde_json::Value::from(list))?;
         }
-        self.set_dialer(format!("static:{ep}"), vec![ep]);
+        self.set_dialer(format!("static:{ep}"), vec![ep], crate::layer::Layer::Personal);
+        Ok(())
+    }
+
+    pub(crate) fn static_shared(&self) -> Result<Vec<String>> {
+        Ok(self
+            .store
+            .get_setting(SETTING_STATIC_SHARED)?
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect())
+    }
+
+    /// Remember and dial a device of the shared group (the one an invitation came from).
+    pub(crate) fn add_static_shared(self: &Arc<Self>, ep: Endpoint) -> Result<()> {
+        let mut list = self.static_shared()?;
+        if !list.contains(&ep.to_string()) {
+            list.push(ep.to_string());
+            self.store
+                .set_setting(SETTING_STATIC_SHARED, &serde_json::Value::from(list))?;
+        }
+        self.set_dialer(format!("sstatic:{ep}"), vec![ep], crate::layer::Layer::Shared);
         Ok(())
     }
 

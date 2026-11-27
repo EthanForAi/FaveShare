@@ -175,6 +175,16 @@ pub trait GroupAuthority: Send + Sync + 'static {
     /// Apply a configuration received from an authenticated member. The newest epoch wins.
     /// Returns `true` if the local configuration changed.
     fn apply_group_config(&self, blob: &[u8]) -> Result<bool>;
+    /// Between one person's own devices: the person's shared group state to send to `peer`
+    /// (opaque; `None`: nothing to send to that peer).
+    fn shared_state(&self, _peer: &crate::DeviceId) -> Option<Vec<u8>> {
+        None
+    }
+    /// Apply a shared group state received from `from`, another device of this person.
+    /// Returns `true` if anything changed here.
+    fn apply_shared_state(&self, _blob: &[u8], _from: &crate::DeviceId) -> Result<bool> {
+        Ok(false)
+    }
 }
 
 /// Sending half of a message channel (one frame = one message).

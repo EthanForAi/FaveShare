@@ -57,6 +57,37 @@ impl Store {
             .unwrap_or_else(|| d.to_hex()[..8].to_string())
     }
 
+    /// The shared group's membership log (design-shared-groups.md), oldest first.
+    pub fn shared_log(&self) -> Result<Vec<MemberEntry>> {
+        self.read(|c| {
+            let mut st = c
+                .prepare("SELECT entry FROM shared_member_log ORDER BY pos")
+                .db()?;
+            let rows = st.query_map([], |r| r.get::<_, Vec<u8>>(0)).db()?;
+            let mut out = Vec::new();
+            for r in rows {
+                out.push(from_cbor(&r.db()?)?);
+            }
+            Ok(out)
+        })
+    }
+
+    /// Append verified entries to the shared group's log (duplicates ignored).
+    pub fn append_shared(&self, entries: &[MemberEntry]) -> Result<()> {
+        self.append_log("shared_member_log", entries)
+    }
+
+    /// Forget the shared group's log (left or removed; My devices stay).
+    pub fn clear_shared_log(&self) -> Result<()> {
+        {
+            let conn = lock(&self.db);
+            conn.execute("DELETE FROM shared_member_log", []).db()?;
+        }
+        self.forget_people();
+        self.emit(CoreEvent::MembersChanged);
+        Ok(())
+    }
+
     /// Forget the membership log (before joining a group again after this device was removed).
     pub fn clear_membership_log(&self) -> Result<()> {
         {
@@ -490,6 +521,12 @@ impl SyncStore for Store {
     }
 
     fn append_members(&self, entries: &[MemberEntry]) -> Result<()> {
+        self.append_log("member_log", entries)
+    }
+}
+
+impl Store {
+    fn append_log(&self, table: &str, entries: &[MemberEntry]) -> Result<()> {
         let added = {
             let mut conn = lock(&self.db);
             let tx = conn.transaction().db()?;
@@ -497,7 +534,7 @@ impl SyncStore for Store {
             for e in entries {
                 added += tx
                     .execute(
-                        "INSERT OR IGNORE INTO member_log(id, entry) VALUES (?1, ?2)",
+                        &format!("INSERT OR IGNORE INTO {table}(id, entry) VALUES (?1, ?2)"),
                         params![&e.id.0[..], to_cbor(e)?],
                     )
                     .db()?;

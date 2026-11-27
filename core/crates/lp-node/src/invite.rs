@@ -85,7 +85,7 @@ fn kind_from_code(c: Option<&str>) -> DeviceKind {
     }
 }
 
-fn random_password() -> String {
+pub(crate) fn random_password() -> String {
     (0..AUTO_PASSWORD_LEN)
         .map(|_| {
             let n = rand::random::<u32>() as usize % AUTO_PASSWORD_ALPHABET.len();
@@ -120,8 +120,7 @@ impl Node {
         let (endpoints, model) = i
             .nearby_endpoints(nearby_id)
             .ok_or_else(|| CoreError::NotFound(format!("nearby device {nearby_id}")))?;
-        let mut offer = i.build_offer()?;
-        offer.mine = mine;
+        let offer = i.build_offer(mine)?;
         let mut last = CoreError::NotFound(format!("nearby device {nearby_id}"));
         let mut conn = None;
         for ep in &endpoints {
@@ -271,6 +270,13 @@ impl Inner {
             if is_member(p.group_tag.as_deref()) {
                 continue;
             }
+            // Already with me in the shared group.
+            let today = day_number(wall_ms());
+            if self.in_shared()
+                && p.shared_tag.as_deref().is_some_and(|t| matches!(self.shared.tag_matches(t, today), Ok(true)))
+            {
+                continue;
+            }
             let id = p
                 .instance_name
                 .clone()
@@ -331,8 +337,10 @@ impl Inner {
 
     // ------------------------------------------------------------ inviter
 
-    /// What the invited device will see: this device, its person and the group's people.
-    fn build_offer(&self) -> Result<InviteOffer> {
+    /// What the invited device will see: this device, its person and the people of the group
+    /// it is invited to (My devices for "Add my device", else the shared group).
+    fn build_offer(&self, mine: bool) -> Result<InviteOffer> {
+        use crate::layer::Layer;
         let port = (*self.port.borrow()).ok_or(CoreError::NetworkNotAllowed)?;
         let mut offer = InviteOffer {
             name: self.store.device_name(),
@@ -341,16 +349,17 @@ impl Inner {
             people: Vec::new(),
             tag: None,
             port,
-            mine: false,
+            mine,
         };
-        let removed = lock(&self.state).removed;
-        if let (Some(cfg), false) = (self.group.config()?, removed) {
-            let log = self.store.membership_log()?;
+        let people = self.store.people()?;
+        let me = self.my_person_id();
+        offer.person_name = people.name_of(&me).map(str::to_string);
+        let layer = if mine { Layer::Personal } else { Layer::Shared };
+        let removed = mine && lock(&self.state).removed;
+        if let (Some(cfg), false) = (self.mgr(layer).config()?, removed) {
+            let log = self.log_of(layer)?;
             let st = membership::derive(&log);
             if st.is_member(&self.device) {
-                let people = st.people();
-                let me = people.person_of(&self.device);
-                offer.person_name = people.name_of(&me).map(str::to_string);
                 let mut persons: Vec<lp_model::DeviceId> = vec![me];
                 for m in st.members.iter().filter(|m| !m.removed) {
                     if !persons.contains(&m.person) {
@@ -364,46 +373,59 @@ impl Inner {
                 offer.tag = Some(cfg.discovery_tag(day_number(wall_ms())));
             }
         }
+        if offer.people.is_empty() {
+            offer.people = offer.person_name.iter().cloned().collect();
+        }
         Ok(offer)
     }
 
-    /// The invited device accepted: make a group if there is none, add it as a new person
-    /// (stored before it learns it was added) and send it the welcome.
+    /// The invited device accepted. "Add my device": it joins My devices (made now if there is
+    /// none) as another device of mine. Otherwise it joins the shared group (made now if there
+    /// is none) as a new person. Stored before it learns it was added; then the welcome.
     async fn admit_invited<S: FrameSender, R: FrameReceiver>(
         self: &Arc<Self>,
         joiner: &InviteJoiner,
         ch: &mut InviteChannel<S, R>,
         mine: bool,
     ) -> Result<()> {
-        let removed = lock(&self.state).removed;
-        let in_group = self.group.config()?.is_some()
-            && !removed
-            && membership::is_member(&self.store.membership_log()?, &self.device);
-        if !in_group {
-            Node {
-                inner: self.clone(),
+        use crate::layer::Layer;
+        let layer = if mine { Layer::Personal } else { Layer::Shared };
+        if mine {
+            let removed = lock(&self.state).removed;
+            let in_group = self.group.config()?.is_some()
+                && !removed
+                && membership::is_member(&self.store.membership_log()?, &self.device);
+            if !in_group {
+                Node {
+                    inner: self.clone(),
+                }
+                .create_auto_group()
+                .await?;
             }
-            .create_auto_group()
-            .await?;
+        } else if !self.in_shared() {
+            self.create_shared().await?;
         }
-        let (store, group, identity, joiner2) = (
-            self.store.clone(),
-            self.group.clone(),
-            self.identity.clone(),
-            joiner.clone(),
-        );
+        let (me, identity, joiner2) = (self.clone(), self.identity.clone(), joiner.clone());
         let (cfg, log) = blocking_on(move || {
-            let log = store.membership_log()?;
-            let entry = invite_entry(&log, &identity, &joiner2, store.now_hlc(), mine)?;
+            let log = me.log_of(layer)?;
+            let entry = invite_entry(&log, &identity, &joiner2, me.store.now_hlc(), mine)?;
             let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
-            if !ok.is_empty() {
-                store.append_members(&ok)?;
+            if ok.is_empty() && !membership::is_member(&log, &joiner2.device) {
+                return Err(CoreError::Invalid("the device cannot be added".into()));
             }
-            let cfg = group.config()?.ok_or(CoreError::NoGroup)?;
-            Ok((cfg, store.membership_log()?))
+            if !ok.is_empty() {
+                me.append_to(layer, &ok)?;
+            }
+            let cfg = me.mgr(layer).config()?.ok_or(CoreError::NoGroup)?;
+            Ok((cfg, me.log_of(layer)?))
         })
         .await?;
-        ch.welcome(&cfg, log).await
+        ch.welcome(&cfg, log).await?;
+        if mine {
+            // The new device of mine joins my shared group too (it learns it over My devices).
+            self.sync_person_in_shared()?;
+        }
+        Ok(())
     }
 
     // ------------------------------------------------------------ invited device
@@ -457,7 +479,14 @@ impl Inner {
             ch.decline(false).await;
             return;
         }
-        if (self.member_tag_check())(offer.tag.as_deref()) {
+        let already = if offer.mine {
+            (self.member_tag_check())(offer.tag.as_deref())
+        } else {
+            let today = day_number(wall_ms());
+            self.in_shared()
+                && offer.tag.as_deref().is_some_and(|t| matches!(self.shared.tag_matches(t, today), Ok(true)))
+        };
+        if already {
             ch.already_member().await;
             return;
         }
@@ -526,7 +555,10 @@ impl Inner {
         self.hub.emit(CoreEvent::InviteClosed { id });
     }
 
-    /// Accepted: get the welcome, leave the current group, enter the new one.
+    /// Accepted: get the welcome and enter the group. "Add my device": this device leaves its
+    /// own My devices (and so its shared group) and becomes the inviter's device; it then gets
+    /// the inviter's shared group from its new devices. Otherwise my whole person moves to the
+    /// inviter's shared group (leaving the one it was in); My devices stay as they are.
     async fn join_by_invite<S: FrameSender, R: FrameReceiver>(
         self: &Arc<Self>,
         ch: &mut InviteChannel<S, R>,
@@ -537,10 +569,35 @@ impl Inner {
         if !lock(&self.state).network_allowed {
             return Err(CoreError::NetworkNotAllowed);
         }
+        let person = if offer.mine { None } else { Some(self.my_person_id()) };
         let (cfg, log) = ch
-            .accept(&self.identity, &self.store.device_name(), self.device_kind, offer.mine)
+            .accept(&self.identity, &self.store.device_name(), self.device_kind, offer.mine, person)
             .await?;
-        // One group at a time: leave the current one (teammates see this device leave).
+        let node = Node {
+            inner: self.clone(),
+        };
+        let host = match ip {
+            IpAddr::V4(a) => a.to_string(),
+            IpAddr::V6(a) => a.to_string(),
+        };
+        if !offer.mine {
+            if self.in_shared() {
+                self.leave_shared_person().await?;
+            }
+            self.joined_shared(&cfg, &log)?;
+            if let Some(n) = name.filter(|n| !n.trim().is_empty()) {
+                node.set_person_name(&n)?;
+            }
+            if let Ok(ep) = Endpoint::new(&host, offer.port) {
+                self.add_static_shared(ep)?;
+            }
+            return Ok(JoinResult {
+                admitter_name: offer.name.clone(),
+                members: node.group_state()?.members,
+            });
+        }
+        // Another person's device now: this device alone leaves its shared group and My devices.
+        self.leave_shared_device().await?;
         if self.group.config()?.is_some() {
             self.sign_out().await?;
             self.forget_group()?;
@@ -561,17 +618,6 @@ impl Inner {
         .await?;
         self.set_removed(false)?;
         self.entered_group(joined)?;
-        let node = Node {
-            inner: self.clone(),
-        };
-        // Only a new person names itself ("Add my device" keeps the inviter's person name).
-        if let Some(n) = name.filter(|n| !n.trim().is_empty() && !offer.mine) {
-            node.set_person_name(&n)?;
-        }
-        let host = match ip {
-            IpAddr::V4(a) => a.to_string(),
-            IpAddr::V6(a) => a.to_string(),
-        };
         if let Ok(ep) = Endpoint::new(&host, offer.port) {
             self.add_static(ep)?;
         }
@@ -607,14 +653,14 @@ impl Inner {
     /// removed, the current member with the smallest device id changes the password (and so
     /// the group secret) to a new random one, so the removed device can no longer join with
     /// what it kept. Concurrent changes converge (`apply_group_config`).
-    pub(crate) async fn maybe_rotate(self: &Arc<Self>) -> Result<bool> {
-        let Some(cfg) = self.group.config()? else {
+    pub(crate) async fn maybe_rotate(self: &Arc<Self>, layer: crate::layer::Layer) -> Result<bool> {
+        let Some(cfg) = self.mgr(layer).config()? else {
             return Ok(false);
         };
-        if !cfg.auto || lock(&self.state).removed {
+        if !cfg.auto || (layer == crate::layer::Layer::Personal && lock(&self.state).removed) {
             return Ok(false);
         }
-        let log = self.store.membership_log()?;
+        let log = self.log_of(layer)?;
         let st = membership::derive(&log);
         if !st.is_member(&self.device) {
             return Ok(false);
@@ -631,22 +677,23 @@ impl Inner {
         if !needs_rotation(&log, &st.valid, wall_ms()) {
             return Ok(false);
         }
-        self.rotate_now().await?;
+        self.rotate_now(layer).await?;
         Ok(true)
     }
 
     /// Change a random password now (after this device removed someone).
-    pub(crate) async fn rotate_now(self: &Arc<Self>) -> Result<()> {
-        let (store, group) = (self.store.clone(), self.group.clone());
+    pub(crate) async fn rotate_now(self: &Arc<Self>, layer: crate::layer::Layer) -> Result<()> {
+        let me = self.clone();
         blocking_on(move || {
-            let (_cfg, entry) = group.change_password_full(&random_password(), store.now_hlc(), true)?;
-            let log = store.membership_log()?;
+            let (_cfg, entry) =
+                me.mgr(layer).change_password_full(&random_password(), me.store.now_hlc(), true)?;
+            let log = me.log_of(layer)?;
             let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
-            store.append_members(&ok)?;
+            me.append_to(layer, &ok)?;
             Ok(())
         })
         .await?;
-        tracing::info!("group password changed automatically after a removal");
+        tracing::info!(?layer, "group password changed automatically after a removal");
         Ok(())
     }
 }

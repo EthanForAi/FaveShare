@@ -935,8 +935,10 @@ pub struct FfiPeer {
     pub port: u16,
     /// TXT `c`.
     pub short_code: Option<String>,
-    /// TXT `g`.
+    /// TXT `g` (My devices).
     pub group_tag: Option<String>,
+    /// TXT `s` (the shared group).
+    pub shared_tag: Option<String>,
     pub instance_name: Option<String>,
     /// TXT `k`.
     pub kind: Option<String>,
@@ -953,6 +955,7 @@ impl From<FfiPeer> for node::DiscoveredPeer {
             port: p.port,
             short_code: p.short_code,
             group_tag: p.group_tag,
+            shared_tag: p.shared_tag,
             instance_name: p.instance_name,
             kind: p.kind,
             model: p.model,

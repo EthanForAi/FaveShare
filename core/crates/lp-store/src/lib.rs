@@ -143,11 +143,12 @@ pub struct Store {
     /// Derives who belongs to whom from the membership log (teams); see [`Store::people`].
     people_source: Mutex<Option<PeopleFn>>,
     /// Last derived view, keyed by the log's length and last entry.
-    people_cache: Mutex<Option<(usize, Option<lp_model::RecordId>, People)>>,
+    people_cache: Mutex<Option<(usize, Option<lp_model::RecordId>, (People, Option<lp_model::RecordId>))>>,
 }
 
 /// Derives the device → person view from a (verified) membership log.
-pub type PeopleFn = Arc<dyn Fn(&[MemberEntry]) -> People + Send + Sync>;
+/// Derives people from the My devices log and the shared group's log, as seen from a device.
+pub type PeopleFn = Arc<dyn Fn(&[MemberEntry], &[MemberEntry], DeviceId) -> People + Send + Sync>;
 
 impl Store {
     /// Open (or create) the data directory `dir`. Runs migrations and startup recovery
@@ -256,14 +257,18 @@ impl Store {
             return Ok(People::single());
         };
         let log = self.membership_log()?;
-        let key = (log.len(), log.last().map(|e| e.id));
+        let shared = self.shared_log()?;
+        let key = (
+            log.len() * 100_000 + shared.len(),
+            log.last().map(|e| e.id).or(shared.last().map(|e| e.id)),
+        );
         if let Some((n, last, p)) = lock(&self.people_cache).as_ref() {
-            if (*n, *last) == key {
-                return Ok(p.clone());
+            if (*n, *last) == key && shared.last().map(|e| e.id) == p.1 {
+                return Ok(p.0.clone());
             }
         }
-        let p = f(&log).seen_from(self.device);
-        *lock(&self.people_cache) = Some((key.0, key.1, p.clone()));
+        let p = f(&log, &shared, self.device).seen_from(self.device);
+        *lock(&self.people_cache) = Some((key.0, key.1, (p.clone(), shared.last().map(|e| e.id))));
         Ok(p)
     }
 

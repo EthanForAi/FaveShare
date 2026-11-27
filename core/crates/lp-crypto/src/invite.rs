@@ -119,6 +119,8 @@ pub struct InviteJoiner {
     pub kind: DeviceKind,
     pub sign_pub: Key32,
     pub dh_pub: Key32,
+    /// Its person when it joins a shared group (its My devices id); `None`: itself.
+    pub person: Option<DeviceId>,
 }
 
 /// The encrypted invite connection after the handshake.
@@ -240,6 +242,7 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
                     kind: info.kind,
                     sign_pub: info.sign_pub,
                     dh_pub: info.dh_pub,
+                    person: info.person,
                 })
             }
         })
@@ -333,6 +336,7 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
         name: &str,
         kind: DeviceKind,
         mine: bool,
+        person: Option<DeviceId>,
     ) -> Result<(GroupConfig, Vec<MemberEntry>)> {
         let info = JoinerInfo {
             device: identity.device(),
@@ -342,6 +346,7 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
             dh_pub: identity.dh_pub(),
             pop: identity.sign(&pop_message(&self.th)).to_vec(),
             join_as: Some(JoinAs::NewPerson),
+            person: if mine { None } else { person },
         };
         self.send(&InviteeMsg::Accepted { info }).await?;
         let (config, log) = match self.recv(MAX_FRAME_BYTES, STEP_TIMEOUT).await? {
@@ -361,7 +366,13 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
             .iter()
             .find(|m| !m.removed && m.dh_pub == self.peer);
         let person_ok = match (inviter, st.person_of(&identity.device())) {
-            (Some(i), Some(p)) => if mine { p == i.person } else { p == identity.device() },
+            (Some(i), Some(p)) => {
+                if mine {
+                    p == i.person
+                } else {
+                    p == person.unwrap_or(identity.device())
+                }
+            }
             _ => false,
         };
         if !me_ok || inviter.is_none() || !person_ok {
@@ -391,6 +402,7 @@ pub fn invite_entry(
         dh_pub: joiner.dh_pub,
         pop: Vec::new(),
         join_as: Some(JoinAs::NewPerson),
+        person: if mine { None } else { joiner.person },
     };
     let choice = InviteSecret {
         code: String::new(),

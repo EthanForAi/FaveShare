@@ -153,6 +153,9 @@ async fn attempt_as(
         device_code,
         invite: None,
         on_invite: None,
+        shared: None,
+        persist_shared: None,
+        legacy_people: true,
     };
     let (j, a) = tokio::join!(
         async {
@@ -164,6 +167,7 @@ async fn attempt_as(
                 "Wen's iPhone",
                 DeviceKind::Iphone,
                 join_as,
+                None,
             )
             .await;
             drop(jtx);
@@ -401,6 +405,9 @@ async fn mitm_with_own_spake_fails_confirmation() {
         device_code: None,
         invite: None,
         on_invite: None,
+        shared: None,
+        persist_shared: None,
+        legacy_people: true,
     };
 
     let mitm = async {
@@ -498,6 +505,7 @@ async fn mitm_with_own_spake_fails_confirmation() {
             "Phone",
             DeviceKind::Iphone,
             join::JoinAs::NewPerson,
+            None,
         ),
         admit(&mut atx, &mut arx, &ctx),
         mitm
@@ -846,7 +854,7 @@ mod invites {
         let mut ch = InviteChannel::respond(btx, brx, &b_id).await.unwrap();
         let got = ch.read_offer().await.unwrap();
         assert_eq!(got, offer());
-        let (cfg, log) = ch.accept(&b_id, "Anna's iPhone", DeviceKind::Iphone, false).await.unwrap();
+        let (cfg, log) = ch.accept(&b_id, "Anna's iPhone", DeviceKind::Iphone, false, None).await.unwrap();
         let (a_number, full) = inviter.await.unwrap();
         assert_eq!(a_number, ch.number, "both screens show the same number");
         assert!(ch.number < 100);
@@ -880,7 +888,7 @@ mod invites {
             let mut ch = InviteChannel::respond(btx, brx, &b_id).await.unwrap();
             let got = ch.read_offer().await.unwrap();
             assert_eq!(got.mine, accepted_mine);
-            let r = ch.accept(&b_id, "My iPhone", DeviceKind::Iphone, got.mine).await;
+            let r = ch.accept(&b_id, "My iPhone", DeviceKind::Iphone, got.mine, None).await;
             if sent_mine == accepted_mine {
                 let (_, log) = r.unwrap();
                 let st = membership::derive(&log);
@@ -978,7 +986,7 @@ mod invites {
         // Accept with someone else's keys (and so a proof over the right transcript, wrong key).
         let _ = tokio::time::timeout(
             Duration::from_millis(300),
-            ch.accept(other.identity(), "x", DeviceKind::Iphone, false),
+            ch.accept(other.identity(), "x", DeviceKind::Iphone, false, None),
         )
         .await;
         assert!(matches!(inviter.await.unwrap(), Some(CoreError::Invalid(_))));
@@ -1008,7 +1016,7 @@ mod invites {
         });
         let mut ch = InviteChannel::respond(btx, brx, b.identity()).await.unwrap();
         ch.read_offer().await.unwrap();
-        let r = ch.accept(b.identity(), "B", DeviceKind::Iphone, false).await;
+        let r = ch.accept(b.identity(), "B", DeviceKind::Iphone, false, None).await;
         assert!(matches!(r, Err(CoreError::Protocol(_))));
     }
 

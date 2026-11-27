@@ -28,14 +28,32 @@ impl Node {
     /// Current members other than this device (none without a group or after removal).
     fn other_members(&self) -> Result<Vec<Member>> {
         let i = &self.inner;
-        if i.group.config()?.is_none() || lock(&i.state).removed {
-            return Ok(Vec::new());
-        }
-        let log = i.store.membership_log()?;
-        Ok(membership::members(&log)
+        Ok(self
+            .all_members()?
             .into_iter()
             .filter(|m| !m.removed && m.device != i.device)
             .collect())
+    }
+
+    /// Every device of both memberships (removed ones flagged): My devices first, then the
+    /// shared group's devices of other people. Persons as seen from here.
+    fn all_members(&self) -> Result<Vec<Member>> {
+        let i = &self.inner;
+        let mut out: Vec<Member> = Vec::new();
+        if i.group.config()?.is_some() && !lock(&i.state).removed {
+            out.extend(membership::members(&i.store.membership_log()?));
+        }
+        if i.in_shared() {
+            let people = i.store.people()?;
+            for mut m in membership::members(&i.store.shared_log()?) {
+                if out.iter().any(|o| o.device == m.device) {
+                    continue;
+                }
+                m.person = people.person_of(&m.device);
+                out.push(m);
+            }
+        }
+        Ok(out)
     }
 
     fn network_ok(st: &State) -> bool {
@@ -54,9 +72,19 @@ impl Node {
         let i = &self.inner;
         let cfg = i.group.config()?;
         let log = i.store.membership_log()?;
-        let derived = membership::derive(&log);
-        let people = derived.people().seen_from(i.device);
-        let all = derived.members.clone();
+        let people = i.store.people()?;
+        let in_shared = i.in_shared();
+        // My devices (with removed ones), then the shared group's devices of other people.
+        let mut all = membership::derive(&log).members;
+        if in_shared {
+            for mut m in membership::members(&i.store.shared_log()?) {
+                if all.iter().any(|o| o.device == m.device) {
+                    continue;
+                }
+                m.person = people.person_of(&m.device);
+                all.push(m);
+            }
+        }
         let removed = lock(&i.state).removed;
         let current_seq = i.store.current_seq()?;
         let mut members = Vec::new();
@@ -105,30 +133,32 @@ impl Node {
             .and_then(|v| v.as_bool())
             .unwrap_or(false)
             && !removed;
+        let me = i.my_person_id();
         Ok(GroupState {
-            in_group: cfg.is_some() && !log.is_empty(),
+            in_group: (cfg.is_some() && !log.is_empty()) || in_shared,
+            in_shared,
             removed,
             this_device: i.device,
             this_name: i.store.device_name(),
             epoch: cfg.as_ref().map(|c| c.epoch),
+            shared_epoch: if in_shared { i.shared.config()?.map(|c| c.epoch) } else { None },
             members,
             password_change_recommended: recommended && !auto,
             password_known: !auto && i.group.stored_password()?.is_some(),
             auto_password: auto,
             join_failures: i.join_failures.load(std::sync::atomic::Ordering::SeqCst),
             short_code: i.short_code.clone(),
-            my_person: people.person_of(&i.device),
-            my_person_name: people
-                .name_of(&people.person_of(&i.device))
-                .map(str::to_string),
-            is_team: people.count() > 1,
+            my_person: me,
+            my_person_name: people.name_of(&me).map(str::to_string),
+            is_team: in_shared && people.count() > 1,
         })
     }
 
     /// Overall sync status.
     pub fn sync_status(&self) -> Result<SyncStatus> {
         let i = &self.inner;
-        let in_group = i.group.config()?.is_some() && !i.store.membership_log()?.is_empty();
+        let in_group = (i.group.config()?.is_some() && !i.store.membership_log()?.is_empty())
+            || i.in_shared();
         let peers = self.other_members()?;
         let current = i.store.current_seq()?;
         let mut pending = 0u64;

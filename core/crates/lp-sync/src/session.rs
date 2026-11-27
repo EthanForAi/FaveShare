@@ -741,6 +741,10 @@ impl Engine {
             }
             Err(r) => return Ok(Some(r)),
         };
+        // The person's shared group (only between one person's own devices; older peers skip it).
+        if let Some(blob) = self.ctx.authority.shared_state(&self.ctx.peer) {
+            self.send(&Message::SharedState { blob: Some(blob) })?;
+        }
         self.acked = cursor.sent_acked_seq;
         self.sent_upto = cursor.sent_acked_seq;
         self.full = cursor.needs_full_reconcile || peer_full;
@@ -824,6 +828,9 @@ impl Engine {
         })?;
         let blob = self.ctx.authority.group_config();
         self.send(&Message::GroupConfig { blob })?;
+        if let Some(blob) = self.ctx.authority.shared_state(&self.ctx.peer) {
+            self.send(&Message::SharedState { blob: Some(blob) })?;
+        }
         if !self.ctx.authority.is_member(&log, &self.local) {
             // Should not happen (only other members remove us), but never keep syncing then.
             self.emit(CoreEvent::RemovedFromGroup);
@@ -871,6 +878,14 @@ impl Engine {
                 self.refresh_people().await?;
             }
             Message::GroupConfig { blob } => self.apply_group_config(blob)?,
+            Message::SharedState { blob } => {
+                if let Some(b) = blob {
+                    let peer = self.ctx.peer;
+                    if self.ctx.authority.apply_shared_state(&b, &peer)? {
+                        self.emit(CoreEvent::MembersChanged);
+                    }
+                }
+            }
             Message::Records {
                 records,
                 last_seq,

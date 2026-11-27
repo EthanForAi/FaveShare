@@ -8,6 +8,7 @@
 //! two connections from the same side are settled by the nonce.
 
 use crate::hub::{SessionSink, SessionWakers};
+use crate::layer::{Layer, LayerAuthority, SharedView};
 use crate::node::{lock, Inner};
 use crate::wire::{Preamble, TapRx, TapTx};
 use lp_crypto::membership;
@@ -33,6 +34,8 @@ pub(crate) struct SessionSlot {
     pub key: (bool, u64),
     pub cancel: CancelToken,
     pub sink: Arc<SessionSink>,
+    /// My devices or the shared group.
+    pub layer: Layer,
 }
 
 /// A dialer and the task that runs its connections.
@@ -40,6 +43,7 @@ pub(crate) struct DialerSlot {
     pub dialer: Arc<PeerDialer>,
     pub endpoints: Vec<Endpoint>,
     pub task: JoinHandle<()>,
+    pub layer: Layer,
 }
 
 impl Drop for DialerSlot {
@@ -76,13 +80,18 @@ impl Inner {
         };
         let ip = addr.ip().to_canonical();
         match pre {
-            Preamble::Join => self.admit_conn(tx, rx, ip).await,
+            Preamble::Join => self.clone().admit_conn(tx, rx, ip).await,
             Preamble::Invite => self.inbound_invite(tx, rx, ip).await,
-            Preamble::Sync { nonce } => {
-                let Ok(Some(cfg)) = self.group.config() else {
+            Preamble::Sync { nonce } | Preamble::SyncShared { nonce } => {
+                let layer = if matches!(pre, Preamble::SyncShared { .. }) {
+                    Layer::Shared
+                } else {
+                    Layer::Personal
+                };
+                let Ok(Some(cfg)) = self.mgr(layer).config() else {
                     return;
                 };
-                if lock(&self.state).removed {
+                if layer == Layer::Personal && lock(&self.state).removed {
                     return;
                 }
                 let hs = tokio::time::timeout(
@@ -91,25 +100,36 @@ impl Inner {
                 )
                 .await;
                 let Ok(Ok((stx, srx, key))) = hs else { return };
-                let _ = self.serve_session(stx, srx, key, false, nonce).await;
+                let _ = self.serve_session(stx, srx, key, false, nonce, layer).await;
             }
         }
     }
 
     /// Admit a joining device (plain frames). Wrong passwords are counted and reported.
-    async fn admit_conn<S: FrameSender, R: FrameReceiver>(&self, tx: S, rx: R, ip: IpAddr) {
-        let Ok(Some(cfg)) = self.group.config() else {
-            return;
-        };
-        if lock(&self.state).removed {
-            return;
-        }
-        let Ok(log) = self.store.membership_log() else {
-            return;
+    async fn admit_conn<S: FrameSender, R: FrameReceiver>(self: Arc<Self>, tx: S, rx: R, ip: IpAddr) {
+        // The challenge comes from My devices, or from the shared group on a device without them.
+        let personal = self.group.config().ok().flatten().filter(|_| !lock(&self.state).removed);
+        let (cfg, log) = match personal {
+            Some(c) => (c, self.store.membership_log().unwrap_or_default()),
+            None => match self.shared.config() {
+                Ok(Some(c)) if self.in_shared() => (c, self.store.shared_log().unwrap_or_default()),
+                _ => return,
+            },
         };
         if !membership::is_member(&log, &self.device) {
             return;
         }
+        // A joiner that becomes a new person goes to the shared group (1.1), made if needed.
+        let me = self.clone();
+        let shared_fn = move || -> lp_model::Result<(lp_crypto::GroupConfig, Vec<MemberEntry>)> {
+            if !me.in_shared() {
+                me.create_shared_now()?;
+            }
+            let cfg = me.shared.config()?.ok_or(CoreError::NoGroup)?;
+            Ok((cfg, me.store.shared_log()?))
+        };
+        let sstore = self.store.clone();
+        let spersist = move |e: &MemberEntry| sstore.append_shared(std::slice::from_ref(e));
         let tap = self.tuning.frame_tap.clone();
         let mut tx = TapTx {
             inner: tx,
@@ -128,6 +148,9 @@ impl Inner {
         let invite = self.current_invite();
         let on_invite = |ok: bool| self.invite_result(ok);
         let ctx = AdmitContext {
+            shared: Some(&shared_fn),
+            persist_shared: Some(&spersist),
+            legacy_people: false,
             config: &cfg,
             log: &log,
             identity: &self.identity,
@@ -141,7 +164,12 @@ impl Inner {
             on_invite: Some(&on_invite),
         };
         match tokio::time::timeout(self.tuning.join_timeout, admit(&mut tx, &mut rx, &ctx)).await {
-            Ok(Ok(_)) => {}
+            Ok(Ok(_)) => {
+                // A new device of mine joins my shared group too.
+                if let Err(e) = self.sync_person_in_shared() {
+                    tracing::warn!(error = %e, "cannot add the new device to the shared group");
+                }
+            }
             Ok(Err(CoreError::WrongPassword))
             | Ok(Err(CoreError::WrongDeviceCode))
             | Ok(Err(CoreError::TooManyAttempts { .. })) => {
@@ -155,7 +183,7 @@ impl Inner {
 
     // ------------------------------------------------------------------ outbound
 
-    pub(crate) fn set_dialer(self: &Arc<Self>, key: String, endpoints: Vec<Endpoint>) {
+    pub(crate) fn set_dialer(self: &Arc<Self>, key: String, endpoints: Vec<Endpoint>, layer: Layer) {
         let mut st = lock(&self.state);
         if st.shut {
             return;
@@ -174,13 +202,14 @@ impl Inner {
         };
         let (dialer, rx) = PeerDialer::spawn(endpoints.clone(), self.gate.clone(), cfg);
         let dialer = Arc::new(dialer);
-        let task = tokio::spawn(self.clone().dial_loop(dialer.clone(), rx));
+        let task = tokio::spawn(self.clone().dial_loop(dialer.clone(), rx, layer));
         st.dialers.insert(
             key,
             DialerSlot {
                 dialer,
                 endpoints,
                 task,
+                layer,
             },
         );
     }
@@ -195,13 +224,14 @@ impl Inner {
         self: Arc<Self>,
         dialer: Arc<PeerDialer>,
         mut rx: mpsc::Receiver<Connection>,
+        layer: Layer,
     ) {
         let mut backoff = self.tuning.reconnect_backoff.clone();
         while let Some(conn) = rx.recv().await {
             // The session runs in its own task: removing the dialer (Bonjour lost the peer)
             // must not cut a running session.
             let me = self.clone();
-            let end = match tokio::spawn(async move { me.outbound(conn).await }).await {
+            let end = match tokio::spawn(async move { me.outbound(conn, layer).await }).await {
                 Ok(e) => e,
                 Err(_) => SessionEnd::Rejected(CoreError::Closed),
             };
@@ -255,18 +285,22 @@ impl Inner {
         }
     }
 
-    async fn outbound(self: Arc<Self>, conn: Connection) -> SessionEnd {
+    async fn outbound(self: Arc<Self>, conn: Connection, layer: Layer) -> SessionEnd {
         let (mut tx, rx, _) = conn.into_parts();
-        let cfg = match self.group.config() {
+        let cfg = match self.mgr(layer).config() {
             Ok(Some(c)) => c,
             Ok(None) => return SessionEnd::Rejected(CoreError::NoGroup),
             Err(e) => return SessionEnd::Rejected(e),
         };
-        if lock(&self.state).removed {
+        if layer == Layer::Personal && lock(&self.state).removed {
             return SessionEnd::Rejected(CoreError::NotMember);
         }
         let nonce = rand::random::<u64>();
-        if let Err(e) = tx.send(Preamble::Sync { nonce }.encode()).await {
+        let pre = match layer {
+            Layer::Personal => Preamble::Sync { nonce },
+            Layer::Shared => Preamble::SyncShared { nonce },
+        };
+        if let Err(e) = tx.send(pre.encode()).await {
             return SessionEnd::Rejected(e);
         }
         let hs = tokio::time::timeout(
@@ -275,7 +309,7 @@ impl Inner {
         )
         .await;
         match hs {
-            Ok(Ok((stx, srx, key))) => self.serve_session(stx, srx, key, true, nonce).await,
+            Ok(Ok((stx, srx, key))) => self.serve_session(stx, srx, key, true, nonce, layer).await,
             Ok(Err(e)) => SessionEnd::Rejected(e),
             Err(_) => SessionEnd::Rejected(CoreError::Timeout),
         }
@@ -292,8 +326,9 @@ impl Inner {
         peer_key: lp_model::ids::Key32,
         initiated_here: bool,
         nonce: u64,
+        layer: Layer,
     ) -> SessionEnd {
-        let log = match self.store.membership_log() {
+        let log = match self.log_of(layer) {
             Ok(l) => l,
             Err(e) => return SessionEnd::Rejected(e),
         };
@@ -307,8 +342,19 @@ impl Inner {
             return SessionEnd::SelfConnection;
         }
         if !st.is_member(&self.device) {
-            self.on_removed();
+            match layer {
+                Layer::Personal => self.on_removed(),
+                Layer::Shared => self.on_removed_from_shared(),
+            }
             return SessionEnd::Rejected(CoreError::NotMember);
+        }
+        // One of my own devices syncs over My devices, never over the shared group.
+        if layer == Layer::Shared {
+            if let Ok(plog) = self.store.membership_log() {
+                if membership::is_member(&plog, &peer) {
+                    return SessionEnd::Rejected(CoreError::Invalid("use My devices".into()));
+                }
+            }
         }
         let tap = self.tuning.frame_tap.clone();
         let tx = TapTx {
@@ -335,6 +381,7 @@ impl Inner {
                 CancelToken::new(),
                 Arc::new(lp_model::NullSink),
                 None,
+                layer,
             );
             let _ = tokio::time::timeout(
                 self.tuning.handshake_timeout * 2,
@@ -372,6 +419,7 @@ impl Inner {
                     key,
                     cancel: cancel.clone(),
                     sink: sink.clone(),
+                    layer,
                 },
             );
         }
@@ -381,6 +429,7 @@ impl Inner {
             cancel.clone(),
             sink.clone(),
             Some(conn_id),
+            layer,
         );
         if !was_online {
             self.sessions_gen.send_modify(|g| *g += 1);
@@ -443,7 +492,10 @@ impl Inner {
         sink.finish(reason);
         if let Ok(o) = &result {
             if o.reason == lp_sync::EndReason::RemovedFromGroup {
-                self.on_removed();
+                match layer {
+                    Layer::Personal => self.on_removed(),
+                    Layer::Shared => self.on_removed_from_shared(),
+                }
             }
         }
         if let Err(e) = &result {
@@ -463,6 +515,7 @@ impl Inner {
         cancel: CancelToken,
         events: Arc<dyn EventSink>,
         conn_id: Option<u64>,
+        layer: Layer,
     ) -> (SessionCtx, SessionWakers) {
         let wakers = SessionWakers {
             local_changes: Arc::new(Notify::new()),
@@ -472,9 +525,19 @@ impl Inner {
         if let Some(id) = conn_id {
             self.hub.register(id, wakers.clone());
         }
-        let store: Arc<dyn SyncStore> = self.store.clone();
+        let store: Arc<dyn SyncStore> = match layer {
+            Layer::Personal => self.store.clone(),
+            Layer::Shared => Arc::new(SharedView(self.store.clone())),
+        };
         let assets: Arc<dyn AssetStore> = self.store.clone();
-        let authority: Arc<dyn GroupAuthority> = self.group.clone();
+        let events: Arc<dyn EventSink> = match layer {
+            Layer::Personal => events,
+            Layer::Shared => Arc::new(crate::layer::SharedEvents(events)),
+        };
+        let authority: Arc<dyn GroupAuthority> = Arc::new(LayerAuthority {
+            inner: self.self_ref.clone(),
+            layer,
+        });
         let ctx = SessionCtx {
             store,
             assets,

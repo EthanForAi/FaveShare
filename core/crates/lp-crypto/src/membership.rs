@@ -264,6 +264,30 @@ pub fn people(log: &[MemberEntry]) -> People {
     derive(log).people()
 }
 
+/// People as seen from `me`, from the My devices log (`personal`) and the shared group's log
+/// (`shared`, design-shared-groups.md). Without a shared group this is [`people`] of the
+/// personal log. With one, the shared log names everyone, and a device there that claims my
+/// person counts as mine only if it is me or a current member of my own group: nobody can make
+/// a device "mine" from inside the shared group.
+pub fn people_both(personal: &[MemberEntry], shared: &[MemberEntry], me: DeviceId) -> People {
+    if shared.is_empty() {
+        return people(personal);
+    }
+    let s = derive(shared);
+    let mut view = s.people();
+    let p = derive(personal);
+    let my_person = p.person_of(&me).or(s.person_of(&me)).unwrap_or(me);
+    let claimed: Vec<DeviceId> = view
+        .pairs()
+        .filter(|(d, person)| **person == my_person && **d != me && !p.is_member(d))
+        .map(|(d, _)| *d)
+        .collect();
+    for d in claimed {
+        view.detach(d);
+    }
+    view
+}
+
 /// Whether `device` is a current member.
 pub fn is_member(log: &[MemberEntry], device: &DeviceId) -> bool {
     derive(log).is_member(device)

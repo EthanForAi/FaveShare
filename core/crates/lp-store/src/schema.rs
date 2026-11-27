@@ -107,6 +107,11 @@ ALTER TABLE favorite ADD COLUMN team INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE collection ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE collection ADD COLUMN team INTEGER NOT NULL DEFAULT 0;
 "#,
+    // 4: shared groups (design-shared-groups.md). `member_log` is the person's own group (My
+    // devices); this is the shared group's signed membership log.
+    r#"
+CREATE TABLE shared_member_log(pos INTEGER PRIMARY KEY AUTOINCREMENT, id BLOB NOT NULL UNIQUE, entry BLOB NOT NULL);
+"#,
 ];
 
 /// `history.sqlite`. Never synced, never opened by sync code.

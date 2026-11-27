@@ -119,7 +119,13 @@ async fn remove_person_removes_all_their_devices() {
     let wife_phone = Dev::start("Wife's iPhone", &root.path().join("wphone")).await;
     me.node.create_team(PW, Some("Wen")).await.unwrap();
     new_person(&wife, &me, "Lin").await;
-    wife_phone.join_mine(&wife, PW).await.unwrap();
+    // 1.1: her My devices are her own; her phone joins them with the "Add my device" code.
+    let code = wife.node.new_invite(true).unwrap().code;
+    wife_phone
+        .node
+        .join_with_invite(&wife.addr().await, &code, None)
+        .await
+        .unwrap();
     browse(&[&me, &wife, &wife_phone]);
     wait_until(10, "all connected", || {
         me.online() == 2 && wife.online() == 2
@@ -132,10 +138,14 @@ async fn remove_person_removes_all_their_devices() {
         .remove_person(&me.node.group_state().unwrap().my_person)
         .is_err());
     assert_eq!(me.node.remove_person(&person).unwrap(), 2);
-    wait_until(15, "both of her devices are out", || {
-        wife.node.group_state().unwrap().removed && wife_phone.node.group_state().unwrap().removed
+    wait_until(15, "both of her devices are out of the shared group", || {
+        !wife.node.group_state().unwrap().in_shared && !wife_phone.node.group_state().unwrap().in_shared
     })
     .await;
+    // 1.1: her own devices stay linked to each other (My devices).
+    let wg = wife.node.group_state().unwrap();
+    assert!(wg.in_group && !wg.removed);
+    assert!(wg.members.iter().any(|m| m.device == wife_phone.node.device_id() && !m.removed));
     assert!(me.in_group());
     for d in [&me, &wife, &wife_phone] {
         d.node.shutdown().await;

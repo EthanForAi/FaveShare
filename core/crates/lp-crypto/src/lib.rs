@@ -32,11 +32,12 @@ pub use invite::{
 };
 pub use join::{
     admit, invite_verifier, join, normalize_code, AdmitContext, AdmitOutcome, InviteSecret, JoinAs,
+    SharedFn,
     JoinOutcome, JoinSecret,
 };
 pub use kdf::{check_password_rules, KdfParams};
 pub use membership::{
-    accept_members, authenticate_member, is_member, member_by_dh_key, members, people, sign_entry,
+    accept_members, authenticate_member, is_member, member_by_dh_key, members, people, people_both, sign_entry,
     verify_log,
 };
 pub use ratelimit::{Clock, ManualClock, RateLimitConfig, RateLimiter, SystemClock};

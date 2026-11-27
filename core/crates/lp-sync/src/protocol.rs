@@ -48,6 +48,9 @@ pub enum Message {
     Members { entries: Vec<MemberEntry> },
     /// The sender's opaque group configuration, if it has one.
     GroupConfig { blob: Option<Vec<u8>> },
+    /// Between one person's own devices: the person's shared group state (opaque to sync,
+    /// design-shared-groups.md). Older peers skip it (unknown type).
+    SharedState { blob: Option<Vec<u8>> },
     /// Whether the sender wants a full reconciliation (stale peer or lost cursor).
     SyncState { need_full: bool },
     /// Current state of records changed after the receiver's last ack. Ack with `last_seq`.
@@ -186,6 +189,7 @@ impl Message {
             Message::Hello(_) => "hello",
             Message::Members { .. } => "members",
             Message::GroupConfig { .. } => "group_config",
+            Message::SharedState { .. } => "shared_state",
             Message::SyncState { .. } => "sync_state",
             Message::Records { .. } => "records",
             Message::Ack { .. } => "ack",
@@ -213,6 +217,7 @@ impl Message {
                 entries: entries.clone(),
             }),
             Message::GroupConfig { blob } => to_cbor(&GroupConfigP { blob: blob.clone() }),
+            Message::SharedState { blob } => to_cbor(&GroupConfigP { blob: blob.clone() }),
             Message::SyncState { need_full } => to_cbor(&SyncStateP {
                 need_full: *need_full,
             }),
@@ -302,6 +307,9 @@ pub fn decode(frame: &[u8]) -> Result<Decoded> {
             entries: p::<MembersP>(b)?.entries,
         },
         "group_config" => Message::GroupConfig {
+            blob: p::<GroupConfigP>(b)?.blob,
+        },
+        "shared_state" => Message::SharedState {
             blob: p::<GroupConfigP>(b)?.blob,
         },
         "sync_state" => Message::SyncState {

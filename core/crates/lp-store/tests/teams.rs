@@ -16,7 +16,7 @@ fn anna(dir: &std::path::Path) -> (Store, DeviceId) {
     let (s, _) = open_with(dir, "Anna's Mac", Profile::Desktop);
     let me = s.device_id();
     let ben = DeviceId([9; 16]);
-    s.set_people_source(Arc::new(move |_log| {
+    s.set_people_source(Arc::new(move |_log, _shared, _me| {
         People::new(BTreeMap::from([(me, me), (ben, ben)]), BTreeMap::new(), me)
     }));
     (s, me)
