@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Build docs/test-cases.md: one row per automated test case with its expected result.
 
-Reads every Rust and Swift test in the repo. A test documents itself with two comments,
+Reads every Rust, Swift and Kotlin test in the repo (Kotlin: kotlin/**/src/*Test*/**/*.kt). A test documents itself with two comments,
 placed just above the test or inside its body:
 
     // Case: <input / starting state / action>
     // Expected: <the exact outcome>
 
-Optionally merges actual results from test logs (cargo test and xcodebuild / swift test output):
+Optionally merges actual results from test logs (cargo test and xcodebuild / swift test output,
+and Gradle's JUnit XML reports, e.g. kotlin/*/build/test-results/*/*.xml):
 
     scripts/test_catalog.py [--results LOG ...] [--out docs/test-cases.md]
 """
@@ -39,12 +40,19 @@ AREAS = [
     ("Mac app: UI tests", "apple/Mac/LocalPocketMacUITests"),
     ("iPhone app: unit tests", "apple/iOS/LocalPocketiOSTests"),
     ("iPhone app: UI tests", "apple/iOS/LocalPocketiOSUITests"),
+    # Kotlin (Android + Windows). Listed after the Apple areas so the existing numbering stays.
+    ("Kotlin core: models, bindings, real core on the JVM", "kotlin/core"),
+    ("Kotlin shared: state holders, FakeCore, strings", "kotlin/shared"),
+    ("Android app: tests", "kotlin/android"),
+    ("Windows app: tests", "kotlin/windows"),
 ]
 
 RUST_ATTR = re.compile(r"^\s*#\[(?:tokio::)?test\b")
 RUST_FN = re.compile(r"^\s*(?:pub\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)")
 RUST_IGNORE = re.compile(r'^\s*#\[ignore(?:\s*=\s*"(.*)")?\]')
 SWIFT_FN = re.compile(r"^\s*(?:@MainActor\s+)?(?:override\s+)?func\s+(test[A-Za-z0-9_]*)\s*\(")
+KOTLIN_ANN = re.compile(r"^\s*@(?:kotlin\.test\.|org\.junit\.(?:jupiter\.api\.)?)?Test\b")
+KOTLIN_FN = re.compile(r"^\s*(?:(?:public|internal|override|suspend|open)\s+)*fun\s+(`[^`]+`|[A-Za-z0-9_]+)\s*\(")
 TAG = re.compile(r"^\s*///?\s*(Case|Expected)\s*:\s*(.*)$", re.I)
 COMMENT = re.compile(r"^\s*///?\s?(.*)$")
 
@@ -53,6 +61,10 @@ def is_test_file(p: Path) -> bool:
     s = str(p)
     if "/target/" in s or "/build/" in s or "/.build/" in s:
         return False
+    if p.suffix == ".kt":
+        # Only test source sets: src/test, src/jvmTest, src/commonTest, src/androidUnitTest, ...
+        parts = p.relative_to(ROOT).parts
+        return any(a == "src" and "Test" in b or a == "src" and b == "test" for a, b in zip(parts, parts[1:]))
     return True
 
 
@@ -102,6 +114,7 @@ def parse_file(path: Path) -> list[dict]:
     except (OSError, UnicodeDecodeError):
         return []
     rust = path.suffix == ".rs"
+    kotlin = path.suffix == ".kt"
     starts: list[tuple[int, int, str, str | None]] = []   # (block_start, fn_line, name, ignore)
     i = 0
     while i < len(lines):
@@ -119,7 +132,17 @@ def parse_file(path: Path) -> list[dict]:
                 starts.append((k, j, RUST_FN.match(lines[j]).group(1), ignore))
             i = j + 1
             continue
-        if not rust:
+        if kotlin:
+            if KOTLIN_ANN.match(lines[i]):
+                k = comment_block_start(lines, i)
+                j = i + 1
+                while j < len(lines) and not KOTLIN_FN.match(lines[j]):
+                    j += 1
+                if j < len(lines):
+                    starts.append((k, j, KOTLIN_FN.match(lines[j]).group(1).strip("`"), None))
+                i = j + 1
+                continue
+        elif not rust:
             m = SWIFT_FN.match(lines[i])
             if m:
                 starts.append((comment_block_start(lines, i), i, m.group(1), None))
@@ -137,6 +160,7 @@ def parse_file(path: Path) -> list[dict]:
 
 CARGO_LINE = re.compile(r"^test (\S+) \.\.\. (ok|FAILED|ignored)")
 XCT_LINE = re.compile(r"Test Case '-\[\S+ (\w+)\]' (passed|failed|skipped)")
+JUNIT_CASE = re.compile(r'<testcase name="([^"]+)"[^>]*?(?:/>|>(.*?)</testcase>)', re.S)
 SWIFT_TESTING = re.compile(r"Test (?:\"[^\"]*\"|(\w+)\(\)) (passed|failed|skipped)")
 
 
@@ -154,6 +178,13 @@ def read_results(paths: list[str]) -> dict[str, str]:
             text = Path(p).read_text(errors="replace")
         except OSError:
             print(f"warning: cannot read {p}", file=sys.stderr)
+            continue
+        if "<testsuite" in text[:2000]:
+            # Gradle / JUnit XML: <testcase name="fooBar()[jvm]">, with <failure>/<skipped/> children.
+            for m in JUNIT_CASE.finditer(text):
+                name = re.sub(r"\(\).*$", "", m.group(1)).strip("`")
+                inner = m.group(2) or ""
+                put(name, "FAIL" if "<failure" in inner or "<error" in inner else "skipped" if "<skipped" in inner else "pass")
             continue
         for line in text.splitlines():
             m = CARGO_LINE.match(line)
@@ -191,7 +222,7 @@ def main() -> int:
         if not base.exists():
             continue
         tests: list[dict] = []
-        for p in sorted(list(base.rglob("*.rs")) + list(base.rglob("*.swift"))):
+        for p in sorted(list(base.rglob("*.rs")) + list(base.rglob("*.swift")) + list(base.rglob("*.kt"))):
             if is_test_file(p):
                 tests.extend(parse_file(p))
         if tests:

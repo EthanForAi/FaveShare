@@ -1,0 +1,831 @@
+package com.localpocket.shared.fake
+
+import com.localpocket.core.*
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import java.io.File
+import java.util.UUID
+
+/**
+ * In-memory [FaveCore] for state-holder tests and Compose previews. Mirrors `MockCore.swift`:
+ * the same validation rules as the real core (blank notes, unknown ids, tag cleaning, default
+ * titles, collection sub-trees, Recently Deleted), seeded with the same sample library.
+ *
+ * Two fakes joined with [link] sync with each other: changes are delivered at once while both
+ * sides allow the network and sync is not paused, and queue otherwise (flushed when the network
+ * comes back or on [syncNow]) — deterministic, so tests need no waiting.
+ */
+class FakeCore(
+    deviceName: String,
+    val deviceKind: DeviceKind,
+    seed: Boolean = true,
+    hasGroup: Boolean = true,
+    private val now: () -> Long = System::currentTimeMillis,
+) : FaveCore {
+    override val deviceId: String = newId()
+    @Volatile private var name = deviceName
+    override val deviceName: String get() = name
+
+    private val lock = Any()
+    private val favs = LinkedHashMap<String, Fav>()
+    private val colls = LinkedHashMap<String, CollectionInfo>()
+    private val clips = ArrayList<HistoryClip>()          // newest first
+    private val trashed = HashMap<String, Long>()
+    private val purgedIds = HashSet<String>()
+    private val deletedCollections = HashSet<String>()
+    private val conflicts = HashMap<String, ConflictInfo>()
+    private val clipThumbs = HashMap<String, ByteArray>()
+    private var settings = Settings()
+    private var networkAllowed = true
+    private var foreground = true
+    private var hasGroup = hasGroup
+    private var password: String? = DEMO_PASSWORD
+    private var pwNudge = false
+    private var removed = false
+    private var personName: String? = null
+    private var autoPassword = false
+    private var attempts = 5
+    private var lastInvite: Invite? = null
+    private var peer: FakeCore? = null
+    private val pending = ArrayList<(FakeCore) -> Unit>()
+
+    /** In a shared group with other people (demo). */
+    var demoShared = false
+    var demoNearby: List<NearbyDevice> = listOf(
+        NearbyDevice("demo-iphone", "iPhone 17", DeviceKind.IPHONE, "4821", false),
+        NearbyDevice("demo-mac", "MacBook Air", DeviceKind.MAC, "0937", true),
+    )
+    var demoInviteOutcome: InviteOutcome = InviteOutcome.JOINED
+    var demoIncoming: IncomingInvite? = null
+    private val outgoing = HashSet<ULong>()
+    private var nextInvite = 1uL
+
+    /** How many core calls ran (tests check that a state holder does not over-query). */
+    @Volatile var favoritesCalls = 0
+        private set
+
+    private val filesDir: File by lazy { File(System.getProperty("java.io.tmpdir"), "FakeCore-${deviceId.take(8)}").apply { mkdirs() } }
+
+    private data class Fav(
+        var s: FavoriteSummary,
+        var body: String? = null,
+        var notes: String = "",
+        var tags: List<String> = emptyList(),
+        var filename: String? = null,
+        var mime: String? = null,
+        var keepOffline: Boolean = false,
+        val created: Long,
+        val origin: String,
+    )
+
+    companion object {
+        const val DEMO_PASSWORD = "harbor-maple-71"
+        /** The code a linked peer shows (fixed, so tests can type it). */
+        const val DEMO_DEVICE_CODE = "K7Q2-M9XD"
+
+        fun newId(): String = UUID.randomUUID().toString().replace("-", "")
+
+        /** Link two fakes so they sync with each other. */
+        fun link(a: FakeCore, b: FakeCore) {
+            a.peer = b
+            b.peer = a
+        }
+
+        /** The core's rule: first non-empty line, at most 40 characters, cut at a word boundary + "…". */
+        fun defaultTitle(body: String): String {
+            val first = body.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: ""
+            val line = first.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+            if (line.length <= 40) return line
+            val hard = line.substring(0, 40)
+            val next = line[40]
+            var cut = hard
+            val sp = hard.lastIndexOf(' ')
+            if (next.isLetterOrDigit() && sp >= 20) cut = hard.substring(0, sp)
+            cut = cut.trimEnd { it.isWhitespace() || it in ",;:-–—.，、；：" }
+            return "$cut…"
+        }
+
+        /** Trimmed, leading "#" removed, empty and duplicate tags dropped, sorted (as the core does). */
+        fun cleanTags(tags: List<String>): List<String> =
+            tags.map { it.trim().trimStart('#').trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+
+        /** The core's sanitize_name: control characters dropped, at most 64 characters, trimmed; "Device" when empty. */
+        fun sanitizedName(name: String): String {
+            val s = name.filterNot { it.isISOControl() }.take(64).trim()
+            return s.ifEmpty { "Device" }
+        }
+
+        fun hasVisible(name: String): Boolean = name.any { !it.isISOControl() && !it.isWhitespace() }
+
+        fun kindForExtension(ext: String): FavoriteKind = when (ext.lowercase()) {
+            "png", "jpg", "jpeg", "gif", "heic", "webp" -> FavoriteKind.IMAGE
+            "mp4", "mov", "m4v" -> FavoriteKind.VIDEO
+            else -> FavoriteKind.FILE
+        }
+    }
+
+    init {
+        if (seed) seedSample()
+    }
+
+    // Events
+
+    private val events = MutableSharedFlow<CoreEvent>(extraBufferCapacity = 1024, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    override fun events(): Flow<CoreEvent> = events.asSharedFlow()
+    private fun emit(e: CoreEvent) { events.tryEmit(e) }
+
+    // Sync simulation
+
+    private val linked: Boolean get() = hasGroup && !removed && peer?.let { it.hasGroup && !it.removed } == true
+    private val canSend: Boolean get() = linked && networkAllowed && !settings.syncPaused && (peer?.networkAllowed ?: false)
+
+    private fun replicate(ids: List<String>, change: (FakeCore) -> Unit) {
+        if (!linked) return
+        synchronized(lock) {
+            for (id in ids) favs[id]?.let { it.s = it.s.copy(delivery = if (canSend) DeliveryState.SENDING else DeliveryState.WAITING) }
+            pending.add(change)
+        }
+        emit(CoreEvent.LibraryChanged)
+        flush()
+    }
+
+    private fun flush() {
+        val p = peer ?: return
+        if (!canSend) return
+        val work = synchronized(lock) { ArrayList(pending).also { pending.clear() } }
+        if (work.isEmpty()) return
+        for (w in work) w(p)
+        synchronized(lock) {
+            for (f in favs.values) if (f.s.delivery == DeliveryState.SENDING || f.s.delivery == DeliveryState.WAITING) {
+                f.s = f.s.copy(delivery = if (conflicts[f.s.id] == null) DeliveryState.SYNCED else DeliveryState.CONFLICT)
+            }
+        }
+        p.emit(CoreEvent.LibraryChanged)
+        emit(CoreEvent.LibraryChanged)
+        emit(CoreEvent.SyncStatusChanged)
+    }
+
+    private fun receive(f: Fav, fromName: String, announce: Boolean) {
+        var s = f.s.copy(delivery = DeliveryState.SYNCED)
+        val phone = deviceKind == DeviceKind.IPHONE || deviceKind == DeviceKind.IPAD || deviceKind == DeviceKind.ANDROID
+        val limit = settings.phoneAutoDownloadMB
+        if (phone && limit >= 0 && !s.kind.isTextual && (s.byteSize ?: 0) > limit.toLong() * 1_048_576) s = s.copy(localState = AssetLocalState.REMOTE)
+        synchronized(lock) { favs[s.id] = f.copy(s = s) }
+        if (announce) emit(CoreEvent.ItemArrived(s.id, s.title, fromName))
+    }
+
+    /** A conflict on [id] (two versions of the body), for previews and conflict-card tests. */
+    fun simulateConflict(id: String, otherDevice: String, otherText: String) {
+        synchronized(lock) {
+            val f = favs[id] ?: throw CoreError.NotFound()
+            conflicts[id] = ConflictInfo("body", ConflictVersion(deviceName, f.s.updatedAtMs, f.body ?: ""), ConflictVersion(otherDevice, now(), otherText))
+            f.s = f.s.copy(delivery = DeliveryState.CONFLICT)
+        }
+        emit(CoreEvent.LibraryChanged)
+    }
+
+    // Favorites
+
+    override suspend fun favorites(query: FavoriteQuery): List<FavoriteSummary> {
+        favoritesCalls++
+        val terms = query.text.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val collectionId = query.collectionId?.takeIf { it.isNotBlank() }
+        val all = synchronized(lock) {
+            favs.values.filter { f ->
+                trashed[f.s.id] == null &&
+                    (if (collectionId == null) (!query.unsortedOnly || f.s.collectionId == null) else f.s.collectionId == collectionId) &&
+                    query.kind.matches(f.s.kind) &&
+                    (terms.isEmpty() || listOf(f.s.title, f.body ?: "", f.notes, f.tags.joinToString(" "), f.filename ?: "")
+                        .joinToString(" ").lowercase().let { hay -> terms.all { it in hay } })
+            }.map { it.s }
+        }
+        return all.sortedWith(compareByDescending<FavoriteSummary> { it.pinned }.thenByDescending { it.updatedAtMs })
+            .drop(maxOf(0, query.offset)).take(maxOf(0, query.limit))
+    }
+
+    override suspend fun favorite(id: String): FavoriteDetail {
+        val f = synchronized(lock) { favs[id] } ?: throw CoreError.NotFound()
+        val here = if (f.s.localState == AssetLocalState.REMOTE) DeliveryCode.DOWNLOADS_WHEN_OPENED else DeliveryCode.SAVED_HERE
+        val deliveries = arrayListOf(DeviceDelivery(deviceId, deviceName, deviceKind, true, CoreText.delivery(here), true, here))
+        val other = peer
+        if (hasGroup && other != null) {
+            val code = when (f.s.delivery) {
+                DeliveryState.SYNCED -> DeliveryCode.UP_TO_DATE
+                DeliveryState.SENDING -> DeliveryCode.SENDING
+                DeliveryState.WAITING -> DeliveryCode.WAITING_FOR_WIFI
+                DeliveryState.CONFLICT -> DeliveryCode.DIFFERENT_VERSION
+                DeliveryState.ONLY_HERE -> DeliveryCode.NOT_PAIRED
+            }
+            deliveries.add(DeviceDelivery(other.deviceId, other.deviceName, other.deviceKind, false, CoreText.delivery(code), f.s.delivery == DeliveryState.SYNCED, code))
+        }
+        val path = if (f.s.localState == AssetLocalState.LOCAL && !f.s.kind.isTextual) fileFor(f) else null
+        return synchronized(lock) {
+            FavoriteDetail(
+                summary = f.s, body = f.body, notes = f.notes, tags = f.tags, filename = f.filename, mime = f.mime, info = null,
+                filePath = path, keepOffline = f.keepOffline, createdAtMs = f.created, originDeviceName = f.origin,
+                deliveries = deliveries, conflict = conflicts[id],
+                team = f.s.collectionId?.let { colls[it]?.team } ?: false,
+            )
+        }
+    }
+
+    private fun fileFor(f: Fav): String {
+        val file = File(filesDir, f.filename ?: f.s.id)
+        if (!file.exists()) file.writeText("FaveShare sample file: ${f.s.title}")
+        return file.path
+    }
+
+    private fun add(f: Fav, announce: Boolean = true): String {
+        val fav = f.copy(s = f.s.copy(delivery = if (linked) DeliveryState.SENDING else DeliveryState.ONLY_HERE))
+        synchronized(lock) { favs[fav.s.id] = fav }
+        emit(CoreEvent.LibraryChanged)
+        val from = deviceName
+        replicate(listOf(fav.s.id)) { it.receive(fav.copy(), from, announce) }
+        return fav.s.id
+    }
+
+    private fun summary(kind: FavoriteKind, title: String, subtitle: String, coll: String?): FavoriteSummary =
+        FavoriteSummary(newId(), kind, title, subtitle, coll, false, DeliveryState.ONLY_HERE,
+            if (kind.isTextual) AssetLocalState.NONE else AssetLocalState.LOCAL, null, null, now())
+
+    private fun blankError(kind: FavoriteKind?): CoreError =
+        CoreError.Invalid(if (kind == FavoriteKind.LINK) CoreText.l("Add a link first.") else CoreText.l("Write something first."))
+
+    override suspend fun createText(title: String?, body: String, kind: FavoriteKind, collectionId: String?): String {
+        val trimmed = body.trim()
+        if (trimmed.isEmpty()) throw blankError(kind)
+        if (!kind.isTextual) throw CoreError.Invalid(CoreText.l("Only text, links and code can be typed in."))
+        val c = existingCollection(collectionId)
+        val given = title?.trim().orEmpty()
+        val t = given.ifEmpty { defaultTitle(trimmed) }
+        return add(Fav(summary(kind, t, oneLine(trimmed), c), body = trimmed, created = now(), origin = deviceName))
+    }
+
+    /** Like the core: an empty id means Unsorted, an id that is not a collection is NotFound. */
+    private fun existingCollection(id: String?): String? {
+        if (id == null || id.isBlank()) return null
+        if (synchronized(lock) { colls[id] } == null) throw CoreError.NotFound()
+        return id
+    }
+
+    private fun requireFavorites(ids: List<String>, purgedIsNotFound: Boolean = false) {
+        val ok = synchronized(lock) { ids.all { favs[it] != null || (!purgedIsNotFound && it in purgedIds) } }
+        if (!ok) throw CoreError.NotFound()
+    }
+
+    private fun subtree(id: String): List<String> {
+        val all = arrayListOf(id)
+        var i = 0
+        while (i < all.size) {
+            val parent = all[i]
+            all.addAll(colls.values.filter { it.parentId == parent && it.id !in all }.map { it.id })
+            i++
+        }
+        return all
+    }
+
+    override suspend fun importFile(path: String, title: String?, collectionId: String?): SaveResult {
+        val file = File(path)
+        if (!file.isFile) throw CoreError.SourceMissing()
+        val size = file.length()
+        val kind = kindForExtension(file.extension)
+        val c = existingCollection(collectionId)
+        val dup = synchronized(lock) { favs.values.firstOrNull { it.filename == file.name && it.s.byteSize == size && trashed[it.s.id] == null } }
+        val given = title?.trim().orEmpty()
+        val s = summary(kind, given.ifEmpty { file.name }, "${CoreText.kindWord(kind)} · ${CoreText.bytes(size)}", c)
+            .copy(byteSize = size, localState = AssetLocalState.LOCAL)
+        val id = add(Fav(s, filename = file.name, created = now(), origin = deviceName))
+        val dupName = dup?.let { d -> synchronized(lock) { d.s.collectionId?.let { colls[it]?.name } } ?: CoreText.unsorted }
+        return SaveResult(id, dupName)
+    }
+
+    private fun mutate(ids: List<String>, body: (Fav) -> Unit) {
+        synchronized(lock) {
+            for (id in ids) favs[id]?.let { body(it); it.s = it.s.copy(updatedAtMs = now()) }
+        }
+        emit(CoreEvent.LibraryChanged)
+        replicate(ids) { p -> synchronized(p.lock) { for (id in ids) p.favs[id]?.let(body) } }
+    }
+
+    override suspend fun update(id: String, title: String?, body: String?, notes: String?) {
+        requireFavorites(listOf(id), purgedIsNotFound = true)
+        if (body != null && body.isBlank()) throw blankError(synchronized(lock) { favs[id]?.s?.kind })
+        mutate(listOf(id)) { f ->
+            if (title != null) f.s = f.s.copy(title = title)
+            if (body != null) { f.body = body; f.s = f.s.copy(subtitle = oneLine(body)) }
+            if (notes != null) f.notes = notes
+        }
+    }
+
+    override suspend fun setTags(id: String, tags: List<String>) {
+        requireFavorites(listOf(id))
+        val clean = cleanTags(tags)
+        mutate(listOf(id)) { it.tags = clean }
+    }
+
+    override suspend fun move(ids: List<String>, toCollection: String?) {
+        requireFavorites(ids)
+        val c = existingCollection(toCollection)
+        mutate(ids) { it.s = it.s.copy(collectionId = c) }
+    }
+
+    override suspend fun setPinned(id: String, pinned: Boolean) {
+        requireFavorites(listOf(id))
+        mutate(listOf(id)) { it.s = it.s.copy(pinned = pinned) }
+    }
+
+    override suspend fun delete(ids: List<String>) {
+        requireFavorites(ids)
+        val t = now()
+        // Items already in Recently Deleted keep their deletion time.
+        val live = synchronized(lock) { ids.filter { favs[it] != null && trashed[it] == null }.onEach { trashed[it] = t } }
+        emit(CoreEvent.LibraryChanged)
+        replicate(live) { p -> synchronized(p.lock) { live.forEach { p.trashed[it] = t } } }
+    }
+
+    override suspend fun restore(ids: List<String>) {
+        requireFavorites(ids)
+        // An item whose collection was deleted meanwhile comes back in Unsorted.
+        val apply: (FakeCore) -> Unit = { m ->
+            synchronized(m.lock) {
+                for (id in ids) if (m.trashed.remove(id) != null) {
+                    val f = m.favs[id]
+                    if (f != null && f.s.collectionId != null && m.colls[f.s.collectionId] == null) f.s = f.s.copy(collectionId = null)
+                }
+            }
+        }
+        apply(this)
+        emit(CoreEvent.LibraryChanged)
+        replicate(ids, apply)
+    }
+
+    override suspend fun purge(ids: List<String>) {
+        requireFavorites(ids)
+        val gone = synchronized(lock) { ids.filter { trashed[it] != null } }
+        val apply: (FakeCore) -> Unit = { m -> synchronized(m.lock) { gone.forEach { m.trashed.remove(it); m.favs.remove(it); m.purgedIds.add(it) } } }
+        apply(this)
+        emit(CoreEvent.LibraryChanged)
+        replicate(emptyList(), apply)
+    }
+
+    override suspend fun trash(): List<TrashItem> = synchronized(lock) {
+        trashed.mapNotNull { (id, at) ->
+            favs[id]?.let { f -> TrashItem(id, f.s.kind, f.s.title, at, maxOf(0, 30 - ((now() - at) / 86_400_000).toInt())) }
+        }.sortedByDescending { it.deletedAtMs }
+    }
+
+    override suspend fun resolveConflict(favoriteId: String, choice: ConflictChoice) {
+        val c = synchronized(lock) { conflicts[favoriteId] } ?: throw CoreError.NotFound()
+        when (choice) {
+            ConflictChoice.A -> {}
+            ConflictChoice.B -> mutate(listOf(favoriteId)) { it.body = c.b.text; it.s = it.s.copy(subtitle = oneLine(c.b.text)) }
+            ConflictChoice.KEEP_BOTH -> {
+                val f = synchronized(lock) { favs.getValue(favoriteId) }
+                add(Fav(summary(f.s.kind, f.s.title, oneLine(c.b.text), f.s.collectionId), body = c.b.text, created = now(), origin = c.b.deviceName))
+            }
+        }
+        synchronized(lock) {
+            conflicts.remove(favoriteId)
+            favs[favoriteId]?.let { it.s = it.s.copy(delivery = if (linked) DeliveryState.SYNCED else DeliveryState.ONLY_HERE) }
+        }
+        emit(CoreEvent.LibraryChanged)
+    }
+
+    override suspend fun duplicateSuggestions(): List<DuplicateGroup> = emptyList()
+
+    // Collections
+
+    override suspend fun collections(): List<CollectionInfo> = synchronized(lock) {
+        colls.values.map { c -> c.copy(count = favs.values.count { it.s.collectionId == c.id && trashed[it.s.id] == null }) }
+            .sortedWith(compareBy<CollectionInfo> { it.name.lowercase() }.thenBy { it.name }.thenBy { it.id })
+    }
+
+    private fun collectionName(raw: String): String = raw.trim().ifEmpty { throw CoreError.Invalid(CoreText.l("Give the collection a name.")) }
+
+    override suspend fun createCollection(name: String, parentId: String?): String {
+        val n = collectionName(name)
+        val parent = existingCollection(parentId)
+        val id = newId()
+        // A collection made inside a Team collection is shared too.
+        val c = synchronized(lock) {
+            CollectionInfo(id, n, parent, colls.size % 6, 0, parent?.let { colls[it]?.team } ?: false).also { colls[id] = it }
+        }
+        emit(CoreEvent.LibraryChanged)
+        replicate(emptyList()) { p -> synchronized(p.lock) { p.colls[id] = c } }
+        return id
+    }
+
+    override suspend fun renameCollection(id: String, name: String) {
+        val n = collectionName(name)
+        existingCollection(id) ?: throw CoreError.NotFound()
+        val apply: (FakeCore) -> Unit = { m -> synchronized(m.lock) { m.colls[id]?.let { m.colls[id] = it.copy(name = n) } } }
+        apply(this)
+        emit(CoreEvent.LibraryChanged)
+        replicate(emptyList(), apply)
+    }
+
+    override suspend fun setCollectionTeam(id: String, team: Boolean) {
+        existingCollection(id) ?: throw CoreError.NotFound()
+        val all = synchronized(lock) { subtree(id) }
+        val apply: (FakeCore) -> Unit = { m -> synchronized(m.lock) { all.forEach { k -> m.colls[k]?.let { m.colls[k] = it.copy(team = team) } } } }
+        apply(this)
+        emit(CoreEvent.LibraryChanged)
+        replicate(emptyList(), apply)
+    }
+
+    override suspend fun deleteCollection(id: String, deleteContents: Boolean) {
+        if (synchronized(lock) { id in deletedCollections }) return
+        existingCollection(id) ?: throw CoreError.NotFound()
+        val all = synchronized(lock) { subtree(id) }
+        val members = synchronized(lock) { favs.values.filter { f -> f.s.collectionId in all && trashed[f.s.id] == null }.map { it.s.id } }
+        if (deleteContents) delete(members) else move(members, null)
+        val apply: (FakeCore) -> Unit = { m -> synchronized(m.lock) { all.forEach { m.colls.remove(it); m.deletedCollections.add(it) } } }
+        apply(this)
+        emit(CoreEvent.LibraryChanged)
+        replicate(emptyList(), apply)
+    }
+
+    // Files
+
+    override suspend fun ensureLocal(favoriteId: String): AssetLocalState {
+        val f = synchronized(lock) { favs[favoriteId] } ?: throw CoreError.NotFound()
+        if (f.s.localState != AssetLocalState.REMOTE && f.s.localState != AssetLocalState.DOWNLOADING) return f.s.localState
+        if (!networkAllowed) throw CoreError.NetworkNotAllowed()
+        if (f.s.localState != AssetLocalState.REMOTE) return f.s.localState
+        // The fake downloads instantly.
+        synchronized(lock) { f.s = f.s.copy(localState = AssetLocalState.LOCAL) }
+        emit(CoreEvent.TransferFinished(favoriteId, true))
+        emit(CoreEvent.LibraryChanged)
+        return AssetLocalState.REMOTE
+    }
+
+    override suspend fun setKeepOffline(favoriteId: String, keep: Boolean) {
+        requireFavorites(listOf(favoriteId))
+        synchronized(lock) { favs[favoriteId]?.keepOffline = keep }
+        emit(CoreEvent.LibraryChanged)
+    }
+
+    override suspend fun filePath(favoriteId: String): String? {
+        val f = synchronized(lock) { favs[favoriteId] } ?: throw CoreError.NotFound()
+        return if (f.s.localState == AssetLocalState.LOCAL && !f.s.kind.isTextual) fileFor(f) else null
+    }
+
+    // History
+
+    override suspend fun history(search: String): List<HistoryClip> {
+        val n = search.trim().lowercase()
+        val found = synchronized(lock) { clips.filter { n.isEmpty() || n in it.text.lowercase() } }
+        return found.filter { it.pinned } + found.filter { !it.pinned }
+    }
+
+    override suspend fun recordClip(clip: NewClip): String? {
+        if (!settings.historyEnabled) return null
+        var nameOnly = false
+        val (kind, text, size, stored) = when (val c = clip.content) {
+            is NewClip.Content.Text -> Quad(FavoriteKind.TEXT, c.text, c.text.encodeToByteArray().size.toLong(), CoreText.storedTextCharacters(c.text.length))
+            is NewClip.Content.Link -> Quad(FavoriteKind.LINK, c.text, c.text.encodeToByteArray().size.toLong(), CoreText.storedTextBytes(c.text.encodeToByteArray().size.toLong()))
+            is NewClip.Content.Code -> Quad(FavoriteKind.CODE, c.text, c.text.encodeToByteArray().size.toLong(), CoreText.storedTextCharacters(c.text.length))
+            is NewClip.Content.ImageData -> Quad(FavoriteKind.IMAGE, CoreText.kindWord(FavoriteKind.IMAGE), c.bytes.size.toLong(), CoreText.storedCachedCopy(CoreText.bytes(c.bytes.size.toLong())))
+            is NewClip.Content.File -> {
+                nameOnly = c.nameOnly
+                val f = File(c.path)
+                Quad(kindForExtension(f.extension), f.name, f.takeIf { it.isFile }?.length(), if (c.nameOnly) CoreText.storedNameOnly else CoreText.storedReference)
+            }
+        }
+        // A repeat is the same content as the latest clip: same kind, text and size.
+        synchronized(lock) {
+            val first = clips.firstOrNull()
+            if (first != null && first.kind == kind && first.text == text && first.byteSize == size) {
+                clips[0] = first.copy(copiedAtMs = now())
+                null
+            } else Unit
+        } ?: run { emit(CoreEvent.HistoryChanged); return null }
+        val c = HistoryClip(newId(), kind, text, clip.sourceApp, now(), size, stored, false, false, false, nameOnly)
+        synchronized(lock) { clips.add(0, c) }
+        emit(CoreEvent.HistoryChanged)
+        return c.id
+    }
+
+    private data class Quad(val kind: FavoriteKind, val text: String, val size: Long?, val stored: String)
+
+    override suspend fun favoriteFromHistory(clipId: String): SaveResult {
+        val c = synchronized(lock) { clips.firstOrNull { it.id == clipId } } ?: throw CoreError.NotFound()
+        if (c.sourceMissing || c.nameOnly) throw CoreError.SourceMissing()
+        val id = if (c.kind.isTextual) createText(null, c.text, c.kind, null) else {
+            val s = summary(c.kind, c.text, "${CoreText.kindWord(c.kind)} · ${CoreText.bytes(c.byteSize ?: 0)}", null)
+                .copy(byteSize = c.byteSize, localState = AssetLocalState.LOCAL)
+            add(Fav(s, filename = c.text, created = now(), origin = deviceName))
+        }
+        synchronized(lock) { val i = clips.indexOfFirst { it.id == clipId }; if (i >= 0) clips[i] = clips[i].copy(favorited = true) }
+        emit(CoreEvent.HistoryChanged)
+        val dup = synchronized(lock) { favs.values.firstOrNull { it.s.id != id && it.s.title == c.text && trashed[it.s.id] == null } }
+        return SaveResult(id, dup?.let { d -> synchronized(lock) { d.s.collectionId?.let { colls[it]?.name } } ?: CoreText.unsorted })
+    }
+
+    override suspend fun setClipPinned(id: String, pinned: Boolean) {
+        synchronized(lock) {
+            val i = clips.indexOfFirst { it.id == id }
+            if (i < 0) throw CoreError.NotFound()
+            clips[i] = clips[i].copy(pinned = pinned)
+        }
+        emit(CoreEvent.HistoryChanged)
+    }
+
+    override suspend fun removeClips(ids: List<String>) {
+        synchronized(lock) { clips.removeAll { it.id in ids } }
+        emit(CoreEvent.HistoryChanged)
+    }
+
+    override suspend fun clearHistory() {
+        synchronized(lock) { clips.removeAll { !it.pinned } }
+        emit(CoreEvent.HistoryChanged)
+    }
+
+    override suspend fun clipContent(id: String): ClipContent {
+        val c = synchronized(lock) { clips.firstOrNull { it.id == id } } ?: throw CoreError.NotFound()
+        return if (c.kind.isTextual) ClipContent.Text(c.text) else ClipContent.Unavailable
+    }
+
+    override suspend fun downloadClip(id: String) {
+        if (synchronized(lock) { clips.none { it.id == id } }) throw CoreError.NotFound()
+        emit(CoreEvent.HistoryChanged)
+    }
+
+    override suspend fun setClipThumbnail(id: String, jpeg: ByteArray) {
+        if (jpeg.isEmpty() || jpeg.size > 24 * 1024) throw CoreError.Invalid("preview too large")
+        synchronized(lock) { if (clips.any { it.id == id }) clipThumbs[id] = jpeg }
+        emit(CoreEvent.HistoryChanged)
+    }
+
+    override suspend fun clipThumbnail(id: String): ByteArray? = synchronized(lock) { if (clips.any { it.id == id }) clipThumbs[id] else null }
+
+    // Group
+
+    override suspend fun groupState(): GroupState {
+        val count = synchronized(lock) { favs.size - trashed.size }
+        val members = arrayListOf(DeviceInfo(deviceId, deviceName, deviceKind, true, true, CoreText.thisDevice, count, MemberStatusCode.THIS_DEVICE, personId = deviceId, personName = personName))
+        val p = peer
+        if (linked && p != null) {
+            val online = canSend
+            val code = if (online) MemberStatusCode.UP_TO_DATE else MemberStatusCode.WAITING_FOR_NETWORK
+            members.add(DeviceInfo(p.deviceId, p.deviceName, p.deviceKind, false, online, CoreText.member(code, online), null, code, personId = deviceId, personName = personName))
+        }
+        return GroupState(
+            hasGroup = (hasGroup && !removed) || demoShared, members = members, passwordChangeRecommended = pwNudge,
+            removedFromGroup = removed, shortCode = deviceId.take(4), myPersonId = deviceId, myPersonName = personName,
+            isTeam = demoShared, autoPassword = autoPassword, inShared = demoShared,
+        )
+    }
+
+    override suspend fun createGroup(password: String, personName: String?) {
+        if (password.length < 10) throw CoreError.Invalid(CoreText.l("Use at least 10 characters."))
+        if (hasGroup && !removed) throw CoreError.Invalid(CoreText.l("This device is already in a sync group."))
+        this.password = password
+        this.personName = personName?.takeIf { hasVisible(it) }?.let(::sanitizedName)
+        autoPassword = false
+        hasGroup = true
+        removed = false
+        emit(CoreEvent.MembersChanged)
+        emit(CoreEvent.SyncStatusChanged)
+    }
+
+    override suspend fun join(endpoint: PeerEndpoint, password: String, joinAs: JoinAs) {
+        val expected = peer?.password ?: DEMO_PASSWORD
+        if (password != expected) {
+            attempts -= 1
+            if (attempts <= 0) throw CoreError.TooManyAttempts(300)
+            throw CoreError.WrongPassword(attempts)
+        }
+        when (joinAs) {
+            is JoinAs.MyDevice -> if (normalizedCode(joinAs.code) != normalizedCode(DEMO_DEVICE_CODE)) throw CoreError.WrongDeviceCode()
+            is JoinAs.NewPerson -> joinAs.name?.takeIf(::hasVisible)?.let { personName = sanitizedName(it) }
+        }
+        hasGroup = true
+        removed = false
+        this.password = password
+        adoptPeerLibrary()
+        emit(CoreEvent.MembersChanged)
+        emit(CoreEvent.LibraryChanged)
+    }
+
+    private fun normalizedCode(c: String) = c.uppercase().filter { it.isLetterOrDigit() }
+
+    private fun adoptPeerLibrary() {
+        val p = peer ?: return
+        val (theirs, theirColls, theirTrash) = synchronized(p.lock) { Triple(p.favs.mapValues { it.value.copy() }, HashMap(p.colls), HashMap(p.trashed)) }
+        synchronized(lock) {
+            for ((k, v) in theirs) if (favs[k] == null) {
+                favs[k] = v.copy(s = v.s.copy(delivery = DeliveryState.SYNCED))
+                theirTrash[k]?.let { trashed[k] = it }
+            }
+            for ((k, v) in theirColls) if (colls[k] == null) colls[k] = v
+        }
+    }
+
+    override suspend fun newDeviceCode(): String = DEMO_DEVICE_CODE
+
+    override suspend fun setPersonName(name: String) {
+        if (!hasVisible(name)) throw CoreError.Invalid("name not accepted")
+        if (!hasGroup) throw CoreError.NoGroup()
+        if (removed) throw CoreError.NotMember()
+        personName = sanitizedName(name)
+        emit(CoreEvent.MembersChanged)
+    }
+
+    override suspend fun leaveGroup() {
+        if (!hasGroup) throw CoreError.NoGroup()
+        val wasLinked = linked
+        hasGroup = false
+        demoShared = false
+        removed = false
+        personName = null
+        password = null
+        autoPassword = false
+        emit(CoreEvent.MembersChanged)
+        if (wasLinked) peer?.emit(CoreEvent.MembersChanged)
+    }
+
+    override suspend fun removePerson(personId: String) {
+        if (personId.isEmpty() || personId == deviceId) throw CoreError.Invalid("that is you: remove your devices one by one or leave")
+        throw CoreError.NotFound()
+    }
+
+    override suspend fun newInvite(myDevice: Boolean): Invite {
+        if (!hasGroup) throw CoreError.NoGroup()
+        return Invite(DEMO_DEVICE_CODE, myDevice, now() + 600_000, 47_600).also { lastInvite = it }
+    }
+
+    override suspend fun joinWithInvite(endpoint: PeerEndpoint, code: String, name: String?) {
+        if (normalizedCode(code) != normalizedCode(DEMO_DEVICE_CODE)) throw CoreError.WrongDeviceCode()
+        hasGroup = true
+        removed = false
+        password = null // an invite never tells the joiner the password
+        if (peer?.lastInvite?.myDevice != true && name != null && hasVisible(name)) personName = sanitizedName(name)
+        adoptPeerLibrary()
+        emit(CoreEvent.MembersChanged)
+        emit(CoreEvent.LibraryChanged)
+    }
+
+    override suspend fun removeMember(deviceId: String) {
+        if (deviceId == this.deviceId) return
+        if (!hasGroup) throw CoreError.NoGroup()
+        if (removed) throw CoreError.NotMember()
+        val p = peer
+        if (p == null || p.deviceId != deviceId || !linked) throw CoreError.NotFound()
+        pwNudge = true
+        p.removed = true
+        p.emit(CoreEvent.RemovedFromGroup)
+        p.emit(CoreEvent.MembersChanged)
+        emit(CoreEvent.MembersChanged)
+        emit(CoreEvent.SyncStatusChanged)
+    }
+
+    override suspend fun changePassword(newPassword: String) {
+        if (newPassword.length < 10) throw CoreError.Invalid(CoreText.l("Use at least 10 characters."))
+        password = newPassword
+        pwNudge = false
+        emit(CoreEvent.MembersChanged)
+    }
+
+    override suspend fun revealPassword(): String? = if (hasGroup) password else null
+
+    override suspend fun renameThisDevice(name: String) {
+        if (name.filterNot { it.isISOControl() }.take(64).isBlank()) throw CoreError.Invalid(CoreText.l("Give this device a name."))
+        this.name = sanitizedName(name)
+        emit(CoreEvent.MembersChanged)
+    }
+
+    override suspend fun syncStatus(): SyncStatus {
+        val pendingCount = synchronized(lock) { pending.size }
+        if (!hasGroup || removed) return SyncStatus(SyncPhase.NO_GROUP, 0, 0, 0)
+        val total = if (linked) 1 else 0
+        if (settings.syncPaused) return SyncStatus(SyncPhase.PAUSED, 0, total, pendingCount)
+        val desktop = deviceKind == DeviceKind.MAC || deviceKind == DeviceKind.WINDOWS
+        if (!networkAllowed) return SyncStatus(if (desktop) SyncPhase.OFFLINE else SyncPhase.WAITING_FOR_WIFI, 0, total, pendingCount)
+        return SyncStatus(if (pendingCount > 0) SyncPhase.SYNCING else SyncPhase.IDLE, if (canSend) 1 else 0, total, pendingCount)
+    }
+
+    override suspend fun syncNow() { flush(); peer?.flush() }
+
+    override suspend fun setNetworkAllowed(allowed: Boolean) {
+        networkAllowed = allowed
+        synchronized(lock) {
+            for (f in favs.values) if (f.s.delivery == DeliveryState.SENDING || f.s.delivery == DeliveryState.WAITING) {
+                f.s = f.s.copy(delivery = if (allowed) DeliveryState.SENDING else DeliveryState.WAITING)
+            }
+        }
+        emit(CoreEvent.SyncStatusChanged)
+        emit(CoreEvent.LibraryChanged)
+        if (allowed) { flush(); peer?.flush() }
+    }
+
+    private val gateOpen: Boolean
+        get() = networkAllowed && !settings.syncPaused && !removed &&
+            (deviceKind == DeviceKind.MAC || deviceKind == DeviceKind.WINDOWS || foreground)
+
+    override suspend fun discoveryInfo(): DiscoveryInfo? =
+        if (gateOpen) DiscoveryInfo("_localpocket._tcp", "LocalPocket-${deviceId.take(6)}", 47_600, mapOf("v" to "2")) else null
+
+    override suspend fun peersChanged(endpoints: List<PeerEndpoint>) {}
+    override suspend fun setForeground(foreground: Boolean) { this.foreground = foreground }
+    override suspend fun addPeer(host: String, port: Int) {
+        if (host.isBlank()) throw CoreError.Invalid("empty host")
+        emit(CoreEvent.SyncStatusChanged)
+    }
+
+    // Nearby invites (simulated)
+
+    override suspend fun nearbyDevices(): List<NearbyDevice> = if (gateOpen) demoNearby else emptyList()
+
+    override suspend fun invite(nearbyId: String, mine: Boolean): OutgoingInvite {
+        if (!gateOpen || demoNearby.none { it.id == nearbyId }) {
+            throw CoreError.Other(CoreText.l("Couldn't reach that device. Make sure FaveShare is open on it and it is on the same Wi-Fi."))
+        }
+        val id = synchronized(lock) { nextInvite++ }
+        synchronized(lock) { outgoing.add(id) }
+        val outcome = demoInviteOutcome
+        val name = demoNearby.first { it.id == nearbyId }.model
+        if (outcome == InviteOutcome.JOINED && !hasGroup) { hasGroup = true; autoPassword = true; password = null }
+        emit(CoreEvent.InviteAnswered(id, outcome, if (outcome == InviteOutcome.JOINED) name else ""))
+        if (outcome == InviteOutcome.JOINED) emit(CoreEvent.MembersChanged)
+        return OutgoingInvite(id, (id % 100uL).toInt())
+    }
+
+    override suspend fun cancelInvite(id: ULong) { synchronized(lock) { outgoing.remove(id) } }
+    override suspend fun pendingInvite(): IncomingInvite? = demoIncoming
+
+    override suspend fun answerInvite(id: ULong, accept: Boolean, name: String?) {
+        val inv = demoIncoming
+        if (inv == null || inv.id != id) throw CoreError.Other(CoreText.l("The invitation is no longer open. Ask them to invite you again."))
+        demoIncoming = null
+        emit(CoreEvent.InviteClosed(id))
+        if (accept) {
+            hasGroup = true
+            if (!inv.mine) { demoShared = true; if (name != null && hasVisible(name)) personName = sanitizedName(name) }
+            emit(CoreEvent.MembersChanged)
+        }
+    }
+
+    /** Shows an invitation on this device (demo mode, previews, tests). */
+    fun simulateIncomingInvite(from: String = "Wen's Mac", person: String? = "Wen", mine: Boolean = false): IncomingInvite {
+        val inv = IncomingInvite(synchronized(lock) { nextInvite++ }, from, DeviceKind.MAC, person, listOfNotNull(person), 42, mine)
+        demoIncoming = inv
+        emit(CoreEvent.InviteReceived(inv))
+        return inv
+    }
+
+    override suspend fun leaveSharedGroup() {
+        demoShared = false
+        emit(CoreEvent.MembersChanged)
+    }
+
+    // Settings and storage
+
+    override suspend fun settings(): Settings = settings
+
+    override suspend fun updateSettings(settings: Settings) {
+        val wasPaused = this.settings.syncPaused
+        this.settings = settings
+        emit(CoreEvent.SyncStatusChanged)
+        if (wasPaused && !settings.syncPaused) { flush(); peer?.flush() }
+    }
+
+    override suspend fun storageReport(): StorageReport {
+        val bytes = synchronized(lock) { favs.values.sumOf { it.s.byteSize ?: 0 } }
+        return StorageReport(bytes, 0, settings.historyCacheLimitMB.toLong() * 1_048_576, 0, 0, 1_048_576)
+    }
+
+    override suspend fun runMaintenance() {}
+
+    override suspend fun counts(): LibraryCounts = synchronized(lock) {
+        val live = favs.values.filter { trashed[it.s.id] == null }
+        LibraryCounts(
+            all = live.size, unsorted = live.count { it.s.collectionId == null },
+            byCollection = colls.keys.associateWith { c -> live.count { it.s.collectionId == c } },
+            history = clips.size, trash = trashed.size,
+        )
+    }
+
+    // Helpers
+
+    private fun oneLine(s: String) = s.lines().joinToString(" ")
+
+    private fun seedSample() {
+        val t = now()
+        val recipes = newId().also { colls[it] = CollectionInfo(it, "Recipes", null, 0, 0, team = true) }
+        val trip = newId().also { colls[it] = CollectionInfo(it, "Trip to Lisbon", null, 2, 0) }
+        fun f(n: Int, kind: FavoriteKind, title: String, sub: String, coll: String?, body: String? = null, size: Long? = null, file: String? = null) {
+            val s = FavoriteSummary(newId(), kind, title, sub, coll, n == 1, if (hasGroup) DeliveryState.SYNCED else DeliveryState.ONLY_HERE,
+                if (kind.isTextual) AssetLocalState.NONE else AssetLocalState.LOCAL, size, null, t - n * 3_600_000L)
+            favs[s.id] = Fav(s, body = body, filename = file, created = s.updatedAtMs, origin = deviceName)
+        }
+        f(1, FavoriteKind.TEXT, "Wi-Fi at grandma's", "Network: Garden-5G · Password: sunflower42", null, "Network: Garden-5G\nPassword: sunflower42")
+        f(2, FavoriteKind.LINK, "Lemon cake recipe", "https://example.com/lemon-cake", recipes, "https://example.com/lemon-cake")
+        f(3, FavoriteKind.IMAGE, "Passport scan", "${CoreText.kindWord(FavoriteKind.IMAGE)} · 1.2 MB", null, size = 1_200_000, file = "passport.jpg")
+        f(4, FavoriteKind.FILE, "Flight tickets.pdf", "PDF · 240 KB", trip, size = 240_000, file = "Flight tickets.pdf")
+        f(5, FavoriteKind.TEXT, "School pickup", "Tuesdays 15:30, gate B", null, "Tuesdays 15:30, gate B")
+        f(6, FavoriteKind.CODE, "Router admin", "ssh admin@192.168.1.1", null, "ssh admin@192.168.1.1")
+    }
+}
