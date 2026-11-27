@@ -9,7 +9,7 @@ Every agent appends to this file when it finishes a step: what was done, what wa
 | # | Step | Branch / worktree | Status |
 |---|---|---|---|
 | 1 | Design (architecture-android-windows.md) | android-windows | done 2026-11-28 |
-| 2 | Foundation: core portability, cdylib, build-core-kotlin.sh, Gradle project, :core bindings + wrapper, :shared models/state/theme/strings | android-windows | pending |
+| 2 | Foundation: core portability, cdylib, build-core-kotlin.sh, Gradle project, :core bindings + wrapper, :shared models/state/theme/strings | android-windows | done 2026-11-28 |
 | 3 | Cross-platform test plan (test-plan-cross-platform.md) + test_catalog.py reads Kotlin | aw-tests | pending |
 | 4a | Android app (:android) | aw-android | pending (after 2) |
 | 4b | Windows app (:windows) | aw-windows | pending (after 2) |
@@ -18,3 +18,41 @@ Every agent appends to this file when it finishes a step: what was done, what wa
 | 6 | Full test run, bug fixes, regression | — | pending |
 
 ## Log
+
+### Step 2 — Foundation (done 2026-11-28)
+
+Commits on `android-windows`: 7b1f2df (core portability, cdylib, build script), b033c80 (`:core`), 58425f7 (`:shared`, skeleton apps, strings, catalog).
+
+**What exists**
+- Core (§3): `lp-ffi` is also a `cdylib`; `lp-store/src/portable.rs` (`export_file_name`: NFC, `<>:"/\|?*` and control chars → `-`, reserved device names prefixed `_`, trailing dots/spaces, ≤ 255 UTF-8 bytes and UTF-16 units keeping the extension; `link_or_copy`: hard link, copy fallback via temp + rename; `rename_with_retry`: retries Windows codes 5/32/33 for ~1 s, used for asset renames); Windows free space (`GetDiskFreeSpaceExW`) and disk-full codes 39/112 in `util.rs`; no keepalive retry count on Windows (`lp-net`); `failure_injection.rs` is `cfg(unix)`. **Additive FFI** (recorded in the design §3): `export_file_name(name, fallback)`, `link_or_copy_file(src, dst) -> bool`. No wire/schema/existing-signature change.
+- `scripts/build-core-kotlin.sh [debug|release] [--if-needed] [--targets "..."]` + `scripts/env-kotlin.sh` (NDK r28 API 26 and mingw-w64 linkers/CCs). Outputs (gitignored): `kotlin/core/build/generated/uniffi/.../lp_ffi.kt`, `kotlin/core/build/generated/jna/{darwin-aarch64,win32-x86-64}/`, `kotlin/android/src/main/jniLibs/{arm64-v8a,x86_64}/`. `uniffi.toml` has `[bindings.kotlin]` (package `com.localpocket.core.ffi`, cdylib `lp_ffi`); Swift settings untouched (iOS lib build checked).
+- Gradle `kotlin/` (wrapper 9.8.1, Kotlin 2.4.10, AGP 9.4.1, Compose Multiplatform **1.10.0** — 1.12 needs compileSdk 37; compileSdk 36, min 26, JDK 21; `gradle/libs.versions.toml`). Gradle runs the build script itself (`--if-needed`; host lib for `:core`, Android ABIs for `:android`).
+  - `:core` (KMP jvm + android). commonMain: `Models.kt` (Models.swift; times are epoch ms, paths are strings), `FaveCore` (LocalPocketCore.swift; suspend + `Flow<CoreEvent>`), `CoreText` (Apple wording, pluggable `translator`, Apple `%@/%lld` formatter), `SecretStore`. `src/jnaShared` (compiled into jvm and android): `RustFaveCore.start(dataDir, name, kind, secrets, profile?, Options(networkAllowed, listenPort, testMode, modelName))`, `Mapping.kt` (Mapping.swift incl. errors → `CoreError`), `NamedFiles` (`named/<id>/<name>` via the new FFI), `MemorySecretStore`, `FileSecretStore` (dev only).
+  - `:shared` (KMP jvm + android, Compose). `src/jvmShared`: `FakeCore` (MockCore.swift rules; `FakeCore.link(a,b)` syncs deterministically, queues while offline/paused), state holders `FavoritesState`, `CollectionsState`, `FavoriteDetailState`, `TrashState`, `HistoryState`, `DevicesState`, `SyncState`, `SettingsState`, `OnboardingState`, `SubscriptionState` (+ `Billing` interface), `FaveAppState` (all of them for one core). commonMain: `FaveTheme`/`Fave.colors`/`FaveSpace`/`FaveShape`/`FaveType`, `KindTile`, `DeliveryBadge`, `StatusPill`, `Strings` (`keyFor`, `installCoreTranslations(mac)`), generated `StringKeys` and `composeResources/values*/strings.xml` (1,035 strings, 21 languages; `Res` package `com.localpocket.shared.res`).
+  - `:android` (`com.localpocket.android`, ABIs arm64-v8a + x86_64) and `:windows` (Compose Desktop, MSI config; data dir `-Dlp.dataDir`, else `%LOCALAPPDATA%\LocalPocket` on Windows, else `$TMPDIR/LocalPocket-desktop-dev` — never the Mac app's folder): start the real core and show the favorites count. Verified on the `wavumi35` emulator: core starts in `no_backup/LocalPocket`, screen shows "0 favorites · core 0.1.0".
+- `scripts/l10n_export_kotlin.py [--check]`: key = English source in snake_case (placeholders → `x`); > 40 chars, leading digit or slug collision → cut + `_` + 6 hex of SHA-1; Mac wording that differs from iPhone → `<key>_mac` (Windows). Placeholders → `%1$s`/`%1$d`, `%%` → `%`, plurals → `<plurals>`; zh-Hans → `values-zh-rCN` + `values-zh`, zh-Hant → `values-zh-rTW` + `values-zh-rHK`.
+- `scripts/test_catalog.py` reads Kotlin tests (`@Test` + `// Case:`/`// Expected:`) under `kotlin/**/src/*Test*/` as new areas 17–20 after the existing ones (existing sections unchanged), and Gradle JUnit XML via `--results`.
+
+**Commands**
+```
+source scripts/env.sh && source scripts/env-kotlin.sh
+(cd core && cargo test --workspace)
+(cd core && cargo check -p lp-ffi --target x86_64-pc-windows-gnu)   # also aarch64-linux-android, x86_64-linux-android
+scripts/build-core-kotlin.sh debug                                    # all four targets + bindings
+export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+(cd kotlin && ./gradlew :core:check :shared:check :android:assembleDebug :windows:jar)
+(cd kotlin && ./gradlew :windows:run)                                 # desktop skeleton on the Mac
+scripts/l10n_export_kotlin.py --check
+python3 scripts/test_catalog.py --results kotlin/*/build/test-results/*/*.xml
+```
+
+**Results**: Rust: 15 new `portable` tests + 1 Windows-code test + 2 FFI tests pass; `cargo check` (lp-ffi, lp-store with tests) passes for the Windows and both Android targets; iOS lib build passes. Workspace `cargo test`: 1,892 passed, 4 ignored, 10 failed — all failures in timing-sensitive lp-node multi-device tests (`four_devices_*`, which are **untracked files another session put in this worktree**, and `leaving`), each passing when its binary runs alone (`leaving` passed 1 of 2 runs alone); not caused by these changes (on macOS the changes are no-ops apart from the rename retry on EINTR). Kotlin: `:core` 20 tests (8 model/text + 12 real-core incl. two cores joining with the password over loopback and syncing both ways, and a new person + Team collection), `:shared` 40 tests; all pass; `:android:assembleDebug` and `:windows:jar` build.
+
+**Known gaps / for the platform agents**
+- Platform services not done (by design): Keystore / DPAPI secret stores, NSD / DNS-SD, network monitors, thumbnails (`RustFaveCore.importFile` does not schedule one; Apple's ThumbnailService equivalent is needed), clipboard, share in/out, tray, quick panel, Play Billing (`SubscriptionState.Billing`). See TODOs in `MainActivity.kt` and `windows/.../Main.kt`.
+- Android skeleton draws under the status bar (no insets handling yet) and owns the core in the activity; move it to an Application-scoped holder.
+- Windows DLL is cross-built but never run on Windows here; the Windows `free_space`/rename code is only compile-checked (needs the planned windows-latest CI).
+- Kotlin-only strings: none yet; add a Kotlin-side catalog in the xcstrings format if needed (§5.3).
+- The real core sorts tags and reports 0-count collections in `counts().byCollection`; `FakeCore` follows that (MockCore.swift keeps tag order — a Swift mock divergence, not changed here).
+
+**API to build on**: `RustFaveCore.start(...)` → `FaveCore`; `FaveAppState(core, scope, SubscriptionState(alwaysUnlocked, forced, billing))` gives every state holder (StateFlows: `ui`, `error`, notices, `paywallRequested`); `SyncState.networkChanged/foregroundChanged/peersChanged` and `core.discoveryInfo()` are the hooks for discovery and network monitors; `Strings.installCoreTranslations(mac = isWindows)` at start; screens use `stringResource(Res.string.<key>)` with keys from `StringKeys.byEnglish`; `FaveTheme { … Fave.colors … }`; `FakeCore` for previews and UI tests.
