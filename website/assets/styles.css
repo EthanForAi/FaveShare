@@ -1,45 +1,45 @@
 /* FaveShare website — shared styles.
-   Tokens match the apps (apple/Packages/LocalPocketUI/Sources/LocalPocketUI/Tokens.swift)
-   and the web prototype: violet primary, sunny yellow for save/star, mint for synced. */
+   Tokens match the apps' "quiet and secure" design (docs/design-direction.md, LocalPocketUI Tokens.swift):
+   neutral surfaces, one indigo accent, semantic status colours, the system font, small radii, calm motion. */
 
 :root {
-  --bg: #F3F1FB; --surface: #FFFFFF; --surface-2: #F8F6FF; --line: #E3DEF6;
-  --ink: #1F1A3D; --muted: #655F8A;
-  --primary: #5B43E8; --on-primary: #FFFFFF;
-  --sun: #FFC531; --on-sun: #3B2A00;
-  --mint: #0E9F7B; --coral: #E8504A; --sky: #2B86DB; --grape: #9146D8; --tang: #D97A14; --danger: #C93434;
-  --bezel: #1F1A3D;
-  --shadow: 0 30px 60px -30px rgba(54, 38, 140, .42);
-  --shadow-sm: 0 10px 24px -16px rgba(54, 38, 140, .35);
-  --display: 'Bricolage Grotesque', 'Avenir Next', 'Segoe UI', sans-serif;
-  --body: 'Figtree', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --bg: #F4F5F7; --surface: #FFFFFF; --surface-2: #F0F2F5; --line: #E1E4EA;
+  --ink: #0E1525; --muted: #5A6475;
+  --primary: #3347D1; --on-primary: #FFFFFF;
+  --sun: #B27800; --on-sun: #FFFFFF;
+  --mint: #167A4E; --coral: #C2385A; --sky: #2361C4; --grape: #7446C4; --tang: #9E5A00; --danger: #C4283A;
+  --bezel: #0E1525;
+  --shadow: 0 18px 40px -24px rgba(14, 21, 37, .28);
+  --shadow-sm: 0 8px 20px -14px rgba(14, 21, 37, .22);
+  --display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --body: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --wrap: 1180px;
-  --r-s: 10px; --r-m: 14px; --r-l: 20px; --r-xl: 28px;
+  --r-s: 6px; --r-m: 10px; --r-l: 14px; --r-xl: 18px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #131026; --surface: #1D1936; --surface-2: #19152F; --line: #332D58;
-    --ink: #F2EFFF; --muted: #A9A2D0;
-    --primary: #9483FF; --on-primary: #141028;
-    --sun: #FFCF4D; --on-sun: #3B2A00;
-    --mint: #3DD9B0; --coral: #FF8078; --sky: #62B4FF; --grape: #C08BFF; --tang: #FFA54D; --danger: #FF7A7A;
-    --bezel: #060412;
-    --shadow: 0 30px 60px -30px rgba(0, 0, 0, .75);
-    --shadow-sm: 0 10px 24px -16px rgba(0, 0, 0, .7);
+    --bg: #0C0E13; --surface: #161A22; --surface-2: #1C212B; --line: #2A303C;
+    --ink: #ECEFF4; --muted: #9AA3B2;
+    --primary: #8C9BFF; --on-primary: #0C0E13;
+    --sun: #F2B640; --on-sun: #0C0E13;
+    --mint: #4CC98F; --coral: #FF8BA3; --sky: #74AAFF; --grape: #B797FF; --tang: #F0A847; --danger: #FF7A85;
+    --bezel: #05070B;
+    --shadow: 0 18px 40px -24px rgba(0, 0, 0, .7);
+    --shadow-sm: 0 8px 20px -14px rgba(0, 0, 0, .6);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #131026; --surface: #1D1936; --surface-2: #19152F; --line: #332D58;
-  --ink: #F2EFFF; --muted: #A9A2D0;
-  --primary: #9483FF; --on-primary: #141028;
-  --sun: #FFCF4D; --on-sun: #3B2A00;
-  --mint: #3DD9B0; --coral: #FF8078; --sky: #62B4FF; --grape: #C08BFF; --tang: #FFA54D; --danger: #FF7A7A;
-  --bezel: #060412;
-  --shadow: 0 30px 60px -30px rgba(0, 0, 0, .75);
-  --shadow-sm: 0 10px 24px -16px rgba(0, 0, 0, .7);
+  --bg: #0C0E13; --surface: #161A22; --surface-2: #1C212B; --line: #2A303C;
+  --ink: #ECEFF4; --muted: #9AA3B2;
+  --primary: #8C9BFF; --on-primary: #0C0E13;
+  --sun: #F2B640; --on-sun: #0C0E13;
+  --mint: #4CC98F; --coral: #FF8BA3; --sky: #74AAFF; --grape: #B797FF; --tang: #F0A847; --danger: #FF7A85;
+  --bezel: #05070B;
+  --shadow: 0 18px 40px -24px rgba(0, 0, 0, .7);
+  --shadow-sm: 0 8px 20px -14px rgba(0, 0, 0, .6);
   color-scheme: dark;
 }
 
@@ -418,8 +418,8 @@ th.us, td.us { background: color-mix(in srgb, var(--primary) 7%, transparent); }
 .foot-langs a[aria-current="true"] { color: var(--ink); font-weight: 700; text-decoration: none; }
 
 /* ---------- Chinese typography ---------- */
-:lang(zh-Hans) { --body: 'Figtree', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif; --display: 'Bricolage Grotesque', 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; }
-:lang(zh-Hant) { --body: 'Figtree', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif; --display: 'Bricolage Grotesque', 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif; }
+:lang(zh-Hans) { --body: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Microsoft YaHei', sans-serif; --display: var(--body); }
+:lang(zh-Hant) { --body: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif; --display: var(--body); }
 :lang(zh) h1, :lang(zh) h2, :lang(zh) h3, :lang(zh) h4, :lang(zh) .big-rule, :lang(zh) .brand { letter-spacing: 0; }
 :lang(zh) h1, :lang(zh) h2 { line-height: 1.22; font-weight: 700; }
 :lang(zh) .page-hero h1 { font-size: clamp(36px, 5vw, 58px); }
@@ -428,7 +428,7 @@ th.us, td.us { background: color-mix(in srgb, var(--primary) 7%, transparent); }
 :lang(zh) body { line-height: 1.75; }
 :lang(zh) .big-rule { line-height: 1.4; font-weight: 700; }
 :lang(zh) .eyebrow { letter-spacing: .04em; }
-:lang(zh) .brand { font-family: 'Bricolage Grotesque', sans-serif; }
+:lang(zh) .brand { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
 
 /* lang / small helpers */
 .lang-strip { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -603,3 +603,53 @@ details.tech[open] > summary::after { transform: translateY(-30%) rotate(-135deg
 .ill .drop-in { animation: dropIn 2.7s ease-in-out infinite; }
 @keyframes dropIn { 0%, 68% { opacity: 0; } 76%, 96% { opacity: 1; } 100% { opacity: 0; } }
 .ff-field.img::before { content: ""; display: inline-block; width: 24px; height: 15px; margin-right: 7px; vertical-align: -3px; border-radius: 3px; background: linear-gradient(to bottom, var(--primary) 0 28%, color-mix(in srgb, var(--sky) 30%, var(--surface)) 28%); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sky) 45%, var(--line)); }
+
+
+/* ======================================================================
+   v2 "quiet and secure" — matches the apps' redesign (docs/design-direction.md):
+   one indigo accent, hairlines instead of glows, no tilts, calm motion.
+   The star colour (--sun) is for the star only, never for buttons or highlights.
+   ====================================================================== */
+h1, h2, h3, h4 { letter-spacing: -.02em; }
+h1 { font-weight: 700; } h2 { font-weight: 700; } h3 { font-weight: 600; letter-spacing: -.01em; }
+::selection { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+.brand { font-weight: 700; letter-spacing: -.01em; }
+.mark { transform: none; border-radius: 9px; box-shadow: none; }
+.mark::after, .mark .star { display: none; }
+.btn { border-radius: var(--r-m); transition: background .15s ease-out, border-color .15s ease-out; }
+.btn.pri, .btn.pri:hover { box-shadow: none; transform: none; }
+.btn.pri:hover { background: color-mix(in srgb, var(--primary) 88%, var(--ink)); }
+.btn.sun, .btn.sun:hover { background: var(--on-primary); color: var(--primary); box-shadow: none; transform: none; }
+.btn.ghost { background: var(--surface-2); }
+.chipbtn { border-radius: var(--r-m); border-style: solid; border-color: var(--line); background: var(--surface); }
+.chipbtn:hover { transform: none; border-color: color-mix(in srgb, var(--primary) 40%, var(--line)); }
+.tab, .lang-menu summary, .icon-btn { border-radius: var(--r-m); }
+.tab[aria-selected="true"] { background: color-mix(in srgb, var(--primary) 12%, var(--surface)); color: var(--primary); border-color: color-mix(in srgb, var(--primary) 45%, var(--line)); }
+.nav a { border-radius: 8px; }
+.eyebrow::before { background: var(--primary); }
+.hero h1 .hl { color: var(--primary); }
+.hero h1 .hl::after { display: none; }
+.blob.a { opacity: .18; }
+.blob.b { display: none; }
+.demo-top h3 .tag { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
+.row.fresh { background: color-mix(in srgb, var(--primary) 9%, var(--surface)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent); animation: rowInCalm .25s ease-out; }
+@keyframes rowInCalm { from { opacity: 0; transform: translateY(-4px); } }
+.pkt { background: var(--primary); transform: none; border-radius: 5px; }
+@keyframes flyR { 0% { left: 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: calc(100% - 16px); opacity: 0; } }
+@keyframes flyL { 0% { left: calc(100% - 16px); opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: 0; opacity: 0; } }
+.d-fab { background: var(--primary); color: var(--on-primary); transform: none; box-shadow: var(--shadow-sm); border-radius: 50%; }
+.badge-ic { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); border-radius: var(--r-m); }
+.badge-ic.tilt { transform: none; }
+.card, .scene, .demo, .stat, .faq details, .table-wrap, .uc-art, .uc-mini, details.tech, .lang-pop { box-shadow: none; }
+.card.lift:hover, .scene:hover { transform: none; box-shadow: none; border-color: color-mix(in srgb, var(--primary) 30%, var(--line)); }
+.mac-frame, .phone-frame, .demo { box-shadow: var(--shadow-sm); }
+.cta::after { display: none; }
+.cta-icon { transform: none; filter: none; border-radius: 22%; }
+.big-rule mark { box-shadow: inset 0 -.28em 0 color-mix(in srgb, var(--primary) 22%, transparent); }
+.ill .hl { fill: color-mix(in srgb, var(--primary) 10%, var(--surface)); }
+.ill .sh { filter: none; }
+.share-pill { border-radius: 8px; }
+.ff-field.next { box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent); }
+.reveal { transform: translateY(8px); transition: opacity .45s ease-out, transform .45s ease-out; }
+.trust-line { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; font-weight: 600; }
+.trust-line .ic { color: var(--mint); }
