@@ -15,10 +15,13 @@ struct TrashScreen: View {
                     .buttonStyle(.ghostPill)
                     .disabled(lib.trash.isEmpty)
             }
-            NoteBanner(symbol: "clock.arrow.circlepath", tint: LP.sky,
-                       text: Text("Deleted favorites wait here for 30 days on all your devices, then they are removed for good."))
-                .padding(.horizontal, 20)
-                .padding(.bottom, 8)
+            if !lib.trash.isEmpty {
+                // With nothing deleted the empty state below already says this.
+                NoteBanner(symbol: "clock.arrow.circlepath", tint: LP.sky,
+                           text: Text("Deleted favorites wait here for 30 days on all your devices, then they are removed for good."))
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 8)
+            }
             if lib.trash.isEmpty {
                 EmptyState(title: "Nothing deleted", message: "Deleted favorites wait here for 30 days on all your devices.", symbol: "trash")
                 Spacer()
@@ -40,6 +43,7 @@ struct TrashScreen: View {
                         }
                         .padding(.vertical, 4)
                         .tag(item.id)
+                        .lpListRow(selected: selection.contains(item.id))
                         .accessibilityElement(children: .contain)
                     }
                 }

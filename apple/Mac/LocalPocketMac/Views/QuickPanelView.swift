@@ -8,7 +8,22 @@ struct QuickPanelView: View {
     let onPick: (FavoriteSummary) -> Void
     let onClose: () -> Void
     let onOpenApp: () -> Void
+    /// The card changed height (the window's shadow follows its shape).
+    var onResize: () -> Void = {}
     @FocusState private var focused: Bool
+
+    /// Height of one result row and the gap between rows.
+    static let rowHeight: CGFloat = 48
+    static let rowGap: CGFloat = 2
+    /// The list scrolls beyond this many rows.
+    static let maxRows = 6
+
+    /// Height of the results area: as tall as its rows, so one match is not lost in an empty box.
+    static func listHeight(rows: Int) -> CGFloat {
+        guard rows > 0 else { return 176 }   // the "No match" note
+        let n = CGFloat(min(rows, maxRows))
+        return n * rowHeight + (n - 1) * rowGap
+    }
 
     var body: some View {
         @Bindable var q = env.quick
@@ -27,18 +42,21 @@ struct QuickPanelView: View {
             Divider().overlay(LP.line).padding(.horizontal, -14)
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(spacing: 2) {
+                    VStack(spacing: Self.rowGap) {
                         ForEach(Array(q.results.enumerated()), id: \.element.id) { i, item in
                             QuickRow(item: item, on: i == q.index)
+                                .frame(height: Self.rowHeight)
                                 .id(item.id)
                                 .onTapGesture { onPick(item) }
                                 .onHover { if $0 { q.index = i } }
                         }
                         if q.results.isEmpty {
                             EmptyState(title: "No match", message: "Try other words.", symbol: "magnifyingglass")
+                                .padding(.vertical, -22)
                         }
                     }
                 }
+                .frame(height: Self.listHeight(rows: q.results.count))
                 .onChange(of: q.index) { _, i in
                     if q.results.indices.contains(i) { proxy.scrollTo(q.results[i].id) }
                 }
@@ -51,12 +69,15 @@ struct QuickPanelView: View {
             }
         }
         .padding(14)
-        .frame(width: QuickPanelController.size.width, height: QuickPanelController.size.height)
+        .frame(width: QuickPanelController.size.width)
         .background(LP.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        // The window keeps its full size; the card sits at its top and is as tall as its content.
+        .frame(width: QuickPanelController.size.width, height: QuickPanelController.size.height, alignment: .top)
         .tint(LP.primary)
         .onAppear { focused = true }
-        .onChange(of: q.presentation) { _, _ in focused = true }
+        .onChange(of: q.presentation) { _, _ in focused = true; onResize() }
+        .onChange(of: q.results.count) { _, _ in onResize() }
     }
 }
 

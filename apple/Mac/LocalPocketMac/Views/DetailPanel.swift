@@ -20,11 +20,10 @@ struct FavoriteDetailPanel: View {
     var body: some View {
         let lib = env.library
         let s = detail.summary
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                PreviewBox(detail: detail, editing: $editingBody, draft: $bodyDraft)
-                    .onDrag { lib.dragProvider(for: s) }
-
+        VStack(spacing: 0) {
+            // Title and actions stay put above the scrolling part, so Copy is in the same place
+            // whatever the preview's height.
+            VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     TextField("Title", text: $title, axis: .vertical)
                         .textFieldStyle(.plain)
@@ -35,9 +34,24 @@ struct FavoriteDetailPanel: View {
                         .onChange(of: titleFocused) { _, f in if !f { commitTitle() } }
                         .accessibilityLabel(Text("Title"))
                     Text(meta).font(.system(size: 12)).foregroundStyle(LP.muted)
+                    if detail.team {
+                        Label("Shared with team", systemImage: "person.2.fill")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(LP.primary)
+                            .padding(.top, 2)
+                    }
                 }
-
                 actions
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16)
+            .padding(.top, 14)
+            .padding(.bottom, 12)
+            Divider().overlay(LP.line)
+            ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                PreviewBox(detail: detail, editing: $editingBody, draft: $bodyDraft)
+                    .onDrag { lib.dragProvider(for: s) }
 
                 if let p = lib.transfers[s.id] {
                     Card(title: "Receiving the file") {
@@ -72,6 +86,7 @@ struct FavoriteDetailPanel: View {
                 }
             }
             .padding(16)
+            }
         }
         .onAppear(perform: syncState)
         .onChange(of: detail) { _, _ in syncState() }
@@ -86,7 +101,6 @@ struct FavoriteDetailPanel: View {
         } else {
             parts.append(String(localized: "added \(Fmt.day(detail.createdAt)) on \(detail.originDeviceName)"))
         }
-        if detail.team { parts.append(String(localized: "Shared with team")) }
         return parts.joined(separator: " · ")
     }
 
@@ -317,8 +331,11 @@ struct PreviewBox: View {
             Image(nsImage: image)
                 .resizable()
                 .scaledToFit()
-                .frame(maxWidth: .infinity, maxHeight: 220)
+                // Grows with the inspector when the user widens it.
+                .frame(maxWidth: .infinity, maxHeight: 460)
                 .clipShape(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: LP.hairline))
+                .frame(maxWidth: .infinity)
                 .accessibilityLabel(Text("Image preview"))
         } else {
             MediaCard(detail: detail, thumbnail: thumbnail, play: nil)

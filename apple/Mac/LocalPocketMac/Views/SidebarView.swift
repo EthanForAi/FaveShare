@@ -8,20 +8,42 @@ struct SidebarView: View {
 
     var body: some View {
         let lib = env.library
+        // With a group, collections are listed by who sees them, so sharing is visible at a glance.
+        let byAudience = env.status.group.hasGroup || lib.collections.contains(where: \.team)
         List(selection: Binding<SidebarItem?>(get: { lib.sidebar }, set: { if let v = $0 { lib.sidebar = v } })) {
-            Section("Favorites") {
-                row(.all, title: String(localized: "All"), count: lib.allCount) { Image(systemName: "star.fill").foregroundStyle(LP.sun) }
-                ForEach(lib.collections) { c in
-                    row(.collection(c.id), title: c.name, count: lib.count(of: c), team: c.team) { CollectionDot(color: LP.collectionColor(c.colorIndex)) }
-                        .contextMenu {
-                            Button("Rename…") { lib.beginRename(c) }
-                            if env.status.group.hasGroup {
-                                Button(c.team ? "Make Only me…" : "Share with team") { Task { await lib.toggleTeam(c) } }
-                            }
-                            Button("Delete…", role: .destructive) { lib.requestDeleteCollection(c) }
-                        }
+            if byAudience {
+                let shared = lib.collections.filter(\.team)
+                Section("Favorites") {
+                    allRow
                 }
-                row(.unsorted, title: String(localized: "Unsorted"), count: lib.unsortedCount) { CollectionDot(color: LP.muted) }
+                Section {
+                    ForEach(lib.collections.filter { !$0.team }) { c in collectionRow(c) }
+                    unsortedRow
+                } header: {
+                    audienceHeader("Only me", symbol: "lock.fill")
+                }
+                Section {
+                    ForEach(shared) { c in collectionRow(c) }
+                    if shared.isEmpty {
+                        // A plain line (sidebar lists drop section footers). The "Only me" tag on
+                        // a collection's header explains sharing and does it.
+                        Text("Nothing shared yet")
+                            .font(.system(size: 12))
+                            .foregroundStyle(LP.muted)
+                            .lineLimit(1)
+                            .padding(.leading, 2)
+                            .selectionDisabled()
+                            .listRowBackground(Color.clear)
+                    }
+                } header: {
+                    audienceHeader("Team", symbol: "person.2.fill")
+                }
+            } else {
+                Section("Favorites") {
+                    allRow
+                    ForEach(lib.collections) { c in collectionRow(c) }
+                    unsortedRow
+                }
             }
             Section("Only on this Mac") {
                 row(.history, title: String(localized: "History"), count: lib.historyCount) { Image(systemName: "clock").foregroundStyle(LP.muted) }
@@ -62,28 +84,59 @@ struct SidebarView: View {
         }
     }
 
+    private var allRow: some View {
+        row(.all, title: String(localized: "All"), count: env.library.allCount) { Image(systemName: "star.fill").foregroundStyle(LP.sun) }
+    }
+
+    private var unsortedRow: some View {
+        row(.unsorted, title: String(localized: "Unsorted"), count: env.library.unsortedCount) {
+            Image(systemName: "tray").foregroundStyle(LP.muted)
+        }
+    }
+
+    private func collectionRow(_ c: CollectionInfo) -> some View {
+        let lib = env.library
+        return row(.collection(c.id), title: CollectionGlyph.split(c.name).title, count: lib.count(of: c), team: c.team) {
+            CollectionBadge(name: c.name, color: LP.collectionColor(c.colorIndex))
+        }
+        .contextMenu {
+            Button("Rename…") { lib.beginRename(c) }
+            if env.status.group.hasGroup {
+                Button(c.team ? "Make Only me…" : "Share with team") { Task { await lib.toggleTeam(c) } }
+            }
+            Button("Delete…", role: .destructive) { lib.requestDeleteCollection(c) }
+        }
+    }
+
+    private func audienceHeader(_ title: LocalizedStringKey, symbol: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: symbol).font(.system(size: 9, weight: .semibold))
+            Text(title)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
     private func row<Icon: View>(_ item: SidebarItem, title: String, count: Int?, team: Bool = false,
                                  @ViewBuilder icon: () -> Icon) -> some View {
-        HStack(spacing: 9) {
+        let selected = env.library.sidebar == item
+        return HStack(spacing: 9) {
             icon().frame(width: 18)
-            Text(title).lineLimit(1)
-            if team {
-                Image(systemName: "person.2.fill")
-                    .font(.system(size: 10))
-                    .foregroundStyle(LP.muted)
-                    .help(Text("Shared with your team"))
-                    .accessibilityLabel(Text("Shared with your team"))
-            }
+            // Explicit colours: the system dims sidebar labels heavily when the window is not
+            // frontmost, which is most of the time for an app that sits beside the one you work in.
+            Text(title).lineLimit(1).foregroundStyle(LP.ink).fontWeight(selected ? .medium : .regular)
             Spacer(minLength: 4)
             if let count {
                 Text("\(count)")
                     .font(.system(size: 12).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(LP.muted)
             }
         }
         .tag(item)
+        .lpListRow(selected: selected, inset: 8)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text(verbatim: team ? title + ", " + String(localized: "Shared with your team") : title))
         .accessibilityValue(count.map { Text("\($0) items") } ?? Text(""))
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

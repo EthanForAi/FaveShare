@@ -107,6 +107,33 @@ All iPhone text uses text styles, so Dynamic Type keeps working.
 - **Trust line**: `TrustFootnote` = lock.shield + "End-to-end encrypted. Nothing goes
   through a server." in footnote muted.
 
+## Mac window (layout rules)
+
+- **Sharing is visible.** With a group, the sidebar lists collections under **Only me**
+  (lock) and **Team** (person.2). A collection's header carries an "Only me" / "Team" tag
+  that opens what it means and the one action that changes it (`SharingTag`). Outside a
+  collection, each row names its collection and marks Team ones.
+- **Rows say what is unusual.** No "Synced" on every row: a status shows only when it is
+  not the normal one (`FavoriteRow.showsBadge`). A text row's second line continues after
+  its title and never repeats it (`Fmt.rowDetail`). The date closes the row.
+- **One header row.** Title, count, tag, search and the screen's buttons share a row
+  (`ScreenHeader`). The search moves to its own row only when the window is too narrow.
+  Notes that introduce a screen can be dismissed, and are not shown next to an empty
+  state that says the same thing.
+- **Inspector.** `InspectorSplit`: the divider drags (300–640 pt, remembered per screen,
+  double-click resets). The title and actions stay above the scrolling part, so Copy is
+  always in the same place; long text and tall pictures scroll under them.
+- **Selection.** `lpListRow`: accent wash (`primarySoft`) in the sidebar and in lists,
+  the same whether or not the window is frontmost. Row and sidebar text keep explicit
+  colors, so they do not dim when another app is in front.
+- **Settings** uses the app's own cards and controls (`SettingsGroup`, `SettingsRow`),
+  not a system `Form`. Rarely changed options (Language) sit under General.
+- **Devices.** "Add a device" is two choices that each say what the new device gets.
+  The code, QR and the manual-address fallback open in a sheet (`InviteSheet`).
+- **Collections** show a glyph tile: the leading emoji of the name, otherwise its first
+  letter, in the collection's color (`CollectionBadge`).
+- **Quick panel**: the card is as tall as its results (up to 6 rows, then it scrolls).
+
 ## Accessibility
 
 Dynamic Type everywhere on iPhone (text styles only, `minimumScaleFactor` only in titles),

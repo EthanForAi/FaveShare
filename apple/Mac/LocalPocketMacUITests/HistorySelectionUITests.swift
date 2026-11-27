@@ -45,7 +45,7 @@ final class HistorySelectionUITests: XCTestCase {
             return
         }
 
-        // Nothing selected: only the rows.
+        // The first row (the link) is selected to start with; this one shows only as a row.
         XCTAssertEqual(count(thanks), 1)
 
         row(thanks).click()

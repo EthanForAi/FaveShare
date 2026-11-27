@@ -20,6 +20,12 @@ enum SnapshotRunner {
             let mock = env.simulator.isAvailable
             if mock, !env.simulator.isOn { env.simulator.toggle() }
             try? await Task.sleep(for: .seconds(mock ? 2 : 0.5))
+            if mock, !UserDefaults.standard.bool(forKey: "LPSnapshotNoTeam") {
+                // One Team collection, so the snapshots show both audiences ("Only me" and "Team").
+                // `-LPSnapshotNoTeam YES` keeps the Team section empty instead.
+                try? await env.core.setCollectionTeam(id: "c0000000000000000000000000000002", team: true)
+                await env.library.refreshCounts()
+            }
             env.openMainWindow()
             guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == WindowID.main }) else { NSApp.terminate(nil); return }
             window.setContentSize(NSSize(width: 1180, height: 740))
@@ -109,6 +115,13 @@ enum SnapshotRunner {
                 try? await Task.sleep(for: .seconds(1))
                 captureQuickPanel(to: out.appendingPathComponent("quickpanel-\(suffix).png"))
                 env.quickPanel?.hide()
+                if mock {
+                    // Sheets and popovers are separate windows: render their content on its own.
+                    await env.devices.makeInvite(myDevice: false)
+                    await capture(InviteSheet().environment(env), appearance: NSApp.effectiveAppearance,
+                                  to: out.appendingPathComponent("invite-\(suffix).png"))
+                    env.devices.invite = nil
+                }
             }
             NSApp.terminate(nil)
         }
@@ -162,6 +175,22 @@ enum SnapshotRunner {
         let img = render(host, flip: true)
         w.orderOut(nil)
         return img
+    }
+
+    /// Renders a view at its own size in a plain offscreen window (for sheet content).
+    static func capture<V: View>(_ content: V, appearance: NSAppearance, to url: URL) async {
+        let host = NSHostingView(rootView: content)
+        let size = host.fittingSize
+        let w = NSWindow(contentRect: NSRect(origin: NSPoint(x: -6000, y: -6000), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+        w.appearance = appearance
+        w.isReleasedWhenClosed = false
+        w.contentView = host
+        w.orderFrontRegardless()
+        try? await Task.sleep(for: .milliseconds(600))
+        if let img = render(host, flip: true) {
+            try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: url)
+        }
+        w.orderOut(nil)
     }
 
     static func render(_ view: NSView, flip: Bool = false) -> CGImage? {

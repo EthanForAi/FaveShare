@@ -54,24 +54,27 @@ struct SubscriptionSection: View {
     var body: some View {
         let sub = env.subscription
         if !sub.alwaysUnlocked {
-            Section {
-                LabeledContent("Status") { Text(statusText(sub.state)).foregroundStyle(.secondary) }
-                HStack {
+            SettingsGroup("Subscription",
+                          footer: "One subscription covers your iPhone and Mac, after a free first month. Without it your favorites stay viewable and shareable; saving new ones and syncing are paused.") {
+                SettingsRow(title: Text("Status")) { SettingsValue(Text(statusText(sub.state))) }
+                SettingsDivider()
+                HStack(spacing: 8) {
                     if case .active = sub.state {
                         Link("Manage Subscription", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
+                            .font(.system(size: 13, weight: .medium))
                     } else {
-                        Button("Start Free Month") { env.showPaywall = true }.buttonStyle(.borderedProminent)
+                        Button("Start Free Month") { env.showPaywall = true }.buttonStyle(.primaryPill)
                     }
                     Spacer()
                     Button(restoring ? "Restoring…" : "Restore Purchases") {
                         restoring = true
                         Task { await sub.restore(); restoring = false }
                     }
+                    .buttonStyle(.ghostPill)
                     .disabled(restoring)
                 }
-            } header: { Text("Subscription") } footer: {
-                Text("One subscription covers your iPhone and Mac, after a free first month. Without it your favorites stay viewable and shareable; saving new ones and syncing are paused.")
-                    .foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
             }
         }
     }

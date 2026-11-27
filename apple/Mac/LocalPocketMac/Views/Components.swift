@@ -239,27 +239,60 @@ struct CollectionDot: View {
     }
 }
 
-/// Large display heading with a muted count ("All favorites   8 items").
-struct ScreenHeader<Trailing: View>: View {
+/// One-row screen header: title, a muted count ("All favorites   8 items"), an optional tag,
+/// then the search box and the screen's buttons. When the window is too narrow for one row the
+/// search box moves to a row of its own.
+struct ScreenHeader<Accessory: View, Search: View, Trailing: View>: View {
     let title: String
     var count: String?
+    @ViewBuilder var accessory: Accessory
+    @ViewBuilder var search: Search
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(title)
-                .font(LP.display(22, .bold))
-                .tracking(-0.3)
-                .foregroundStyle(LP.ink)
-                .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-            if let count { Text(count).font(.system(size: 13)).monospacedDigit().foregroundStyle(LP.muted) }
-            Spacer(minLength: 8)
-            trailing
+        ViewThatFits(in: .horizontal) {
+            row(searchWidth: 230)
+            row(searchWidth: 170)
+            VStack(alignment: .leading, spacing: 10) {
+                row(searchWidth: nil)
+                search
+            }
+            // Narrowest (the inspector dragged wide): the tag joins the search row.
+            VStack(alignment: .leading, spacing: 10) {
+                row(searchWidth: nil, showAccessory: false)
+                HStack(spacing: 10) { accessory; search }
+            }
         }
         .padding(.horizontal, 20)
         .padding(.top, 16)
         .padding(.bottom, 10)
+    }
+
+    private func row(searchWidth: CGFloat?, showAccessory: Bool = true) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(title)
+                    .font(LP.display(22, .bold))
+                    .tracking(-0.3)
+                    .foregroundStyle(LP.ink)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                if let count {
+                    Text(count).font(.system(size: 13)).monospacedDigit().foregroundStyle(LP.muted).lineLimit(1).fixedSize()
+                }
+            }
+            if showAccessory { accessory }
+            Spacer(minLength: 8)
+            if let searchWidth { search.frame(width: searchWidth) }
+            trailing
+        }
+        .frame(minHeight: 30)
+    }
+}
+
+extension ScreenHeader where Accessory == EmptyView, Search == EmptyView {
+    init(title: String, count: String?, @ViewBuilder trailing: () -> Trailing) {
+        self.init(title: title, count: count, accessory: { EmptyView() }, search: { EmptyView() }, trailing: trailing)
     }
 }
 
@@ -283,7 +316,7 @@ struct SearchField: View {
             }
         }
         .padding(.horizontal, 10)
-        .frame(minHeight: 32)
+        .frame(minHeight: 30)
         .background(LP.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(focus.wrappedValue ? LP.primary : LP.line, lineWidth: focus.wrappedValue ? 1.5 : LP.hairline))
         .animation(.easeOut(duration: 0.15), value: focus.wrappedValue)
