@@ -10,10 +10,10 @@ Every agent appends to this file when it finishes a step: what was done, what wa
 |---|---|---|---|
 | 1 | Design (architecture-android-windows.md) | android-windows | done 2026-11-28 |
 | 2 | Foundation: core portability, cdylib, build-core-kotlin.sh, Gradle project, :core bindings + wrapper, :shared models/state/theme/strings | android-windows | done 2026-11-28 |
-| 3 | Cross-platform test plan (test-plan-cross-platform.md) + test_catalog.py reads Kotlin | aw-tests | pending |
-| 4a | Android app (:android) | aw-android | pending (after 2) |
-| 4b | Windows app (:windows) | aw-windows | pending (after 2) |
-| 4c | Apple apps show Android/Windows devices | aw-apple | pending |
+| 3 | Cross-platform test plan (test-plan-cross-platform.md, 273 cases) + 13 core cross-platform tests | aw-tests | done 2026-11-28 (47d8437, not merged yet) |
+| 4a | Android app (:android) | aw-android | in progress since 2026-11-28 07:20 (log: android-app.md on aw-android) |
+| 4b | Windows app (:windows) | aw-windows | in progress since 2026-11-28 07:20 (log: windows-app.md on aw-windows) |
+| 4c | Apple apps show Android/Windows devices | aw-apple | done 2026-11-28 (6d386a6, not merged yet; user approved the 3 wording changes) |
 | 5 | Automated cross-platform tests (emulator ↔ Mac ↔ desktop ↔ simulator) | — | pending |
 | 6 | Full test run, bug fixes, regression | — | pending |
 
