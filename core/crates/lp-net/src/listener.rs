@@ -75,6 +75,11 @@ impl Listener {
     pub async fn bind_with(addr: SocketAddr, opts: SocketOptions) -> Result<Self> {
         let sock = Socket::new(Domain::for_address(addr), Type::STREAM, Some(Protocol::TCP))
             .map_err(map_io)?;
+        // Lets the port be bound again while old connections linger in TIME_WAIT. Not on
+        // Windows: there SO_REUSEADDR lets a socket bind a port that another socket is listening
+        // on, and a rebind is not blocked by TIME_WAIT connections without it (the same choice
+        // as Rust's std and tokio).
+        #[cfg(not(windows))]
         sock.set_reuse_address(true).map_err(map_io)?;
         if addr.is_ipv6() {
             sock.set_only_v6(false).map_err(map_io)?;
@@ -134,32 +139,108 @@ pub async fn dial_with(
     timeout: Duration,
     opts: &SocketOptions,
 ) -> Result<Connection> {
-    let stream = with_timeout(timeout, TcpStream::connect(addr)).await?;
+    let stream = with_timeout(timeout, connect(addr)).await?;
     Connection::from_stream(stream, opts)
 }
 
-/// Resolves `ep` and tries each address in turn; the whole attempt is bounded by `timeout`.
+#[cfg(not(windows))]
+async fn connect(addr: SocketAddr) -> std::io::Result<TcpStream> {
+    TcpStream::connect(addr).await
+}
+
+/// Windows answers a refused connect (RST) by sending the SYN again after the retransmission
+/// timeout, twice, with an initial timeout of 1 s on Wi-Fi: a device that is not listening takes
+/// seconds to fail instead of failing at once as on macOS, iOS and Android. Devices on the same
+/// network answer within milliseconds, so start retransmitting after 250 ms (2 retries): a
+/// refused connect fails after about 0.75 s, and a lost SYN is sent again sooner.
+#[cfg(windows)]
+async fn connect(addr: SocketAddr) -> std::io::Result<TcpStream> {
+    use std::os::windows::io::AsRawSocket;
+    use windows_sys::Win32::Networking::WinSock::{
+        WSAIoctl, SIO_TCP_INITIAL_RTO, TCP_INITIAL_RTO_PARAMETERS,
+    };
+    let sock = if addr.is_ipv4() {
+        tokio::net::TcpSocket::new_v4()?
+    } else {
+        tokio::net::TcpSocket::new_v6()?
+    };
+    let params = TCP_INITIAL_RTO_PARAMETERS {
+        Rtt: 250,
+        MaxSynRetransmissions: 2,
+    };
+    let mut returned = 0u32;
+    // SAFETY: a valid socket handle owned by `sock`, an input buffer of the documented type and
+    // size, no output buffer and no overlapped I/O. Best effort: on failure the OS defaults stay.
+    unsafe {
+        WSAIoctl(
+            sock.as_raw_socket() as usize,
+            SIO_TCP_INITIAL_RTO,
+            &params as *const TCP_INITIAL_RTO_PARAMETERS as *const core::ffi::c_void,
+            std::mem::size_of::<TCP_INITIAL_RTO_PARAMETERS>() as u32,
+            std::ptr::null_mut(),
+            0,
+            &mut returned,
+            std::ptr::null_mut(),
+            None,
+        );
+    }
+    sock.connect(addr).await
+}
+
+/// How long one address may keep connecting before the next one is tried alongside it
+/// (Happy Eyeballs, RFC 8305 §5).
+const NEXT_ADDRESS_DELAY: Duration = Duration::from_millis(250);
+
+/// Resolves `ep` and connects to one of its addresses; the whole attempt is bounded by `timeout`.
+///
+/// Addresses are tried in the resolver's order, but an address that has not answered within
+/// 250 ms does not hold up the next one: both keep trying and the first connection wins (the
+/// others are dropped). A name like "localhost" resolves to ::1 and 127.0.0.1 while a listener
+/// is often on only one of them, and an address that never answers (another network's IPv6
+/// address, a host that dropped off) must not use up the whole timeout.
 pub async fn dial_endpoint(
     ep: &Endpoint,
     timeout: Duration,
     opts: &SocketOptions,
 ) -> Result<Connection> {
-    let deadline = tokio::time::Instant::now() + timeout;
+    use tokio::time::{sleep_until, Instant};
+    let deadline = Instant::now() + timeout;
     let addrs = tokio::time::timeout_at(deadline, ep.resolve())
         .await
         .map_err(|_| CoreError::Timeout)??;
+    let mut waiting = addrs.into_iter();
+    let mut running = tokio::task::JoinSet::new();
     let mut last = CoreError::Io("no address".into());
-    for addr in addrs {
-        let left = deadline.saturating_duration_since(tokio::time::Instant::now());
-        if left.is_zero() {
+    let mut next_at = Instant::now();
+    loop {
+        if Instant::now() >= deadline {
             return Err(CoreError::Timeout);
         }
-        match dial_with(addr, left, opts).await {
-            Ok(c) => return Ok(c),
-            Err(e) => last = e,
+        let more = waiting.len() > 0;
+        if more && (running.is_empty() || Instant::now() >= next_at) {
+            let addr = waiting.next().expect("more addresses");
+            let left = deadline.saturating_duration_since(Instant::now());
+            let opts = opts.clone();
+            running.spawn(async move { dial_with(addr, left, &opts).await });
+            next_at = Instant::now() + NEXT_ADDRESS_DELAY;
+            continue;
+        }
+        if running.is_empty() {
+            return Err(last);
+        }
+        tokio::select! {
+            Some(res) = running.join_next() => match res {
+                Ok(Ok(conn)) => return Ok(conn),
+                Ok(Err(e)) => {
+                    last = e;
+                    // A failed address hands over to the next one at once.
+                    next_at = Instant::now();
+                }
+                Err(e) => last = CoreError::Io(format!("connect task failed: {e}")),
+            },
+            _ = sleep_until(if more { next_at.min(deadline) } else { deadline }) => {}
         }
     }
-    Err(last)
 }
 
 async fn with_timeout<T>(

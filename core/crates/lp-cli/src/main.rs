@@ -18,7 +18,12 @@ use std::process::ExitCode;
 use std::time::Instant;
 
 #[derive(Parser)]
-#[command(name = "lp", about = "FaveShare command-line tool", version)]
+#[command(
+    name = "lp",
+    bin_name = "lp",
+    about = "FaveShare command-line tool",
+    version
+)]
 struct Cli {
     /// Data directory.
     #[arg(long, global = true, default_value = "lp-data", env = "LP_DIR")]

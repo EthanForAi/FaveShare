@@ -36,8 +36,27 @@ pub(crate) fn map_io(e: io::Error) -> CoreError {
             CoreError::Closed
         }
         TimedOut => CoreError::Timeout,
-        _ => CoreError::Io(e.to_string()),
+        _ => CoreError::Io(os_error_text(&e)),
     }
+}
+
+/// The error's text. Windows words the connection errors differently ("No connection could be
+/// made because the target machine actively refused it. (os error 10061)"); they get the macOS
+/// and Linux wording, so the core reports a refused or unreachable peer the same way everywhere.
+fn os_error_text(e: &io::Error) -> String {
+    #[cfg(windows)]
+    if let Some(code) = e.raw_os_error() {
+        let text = match e.kind() {
+            io::ErrorKind::ConnectionRefused => Some("Connection refused"),
+            io::ErrorKind::HostUnreachable => Some("No route to host"),
+            io::ErrorKind::NetworkUnreachable => Some("Network is unreachable"),
+            _ => None,
+        };
+        if let Some(text) = text {
+            return format!("{text} (os error {code})");
+        }
+    }
+    e.to_string()
 }
 
 /// Writes length-prefixed frames.
@@ -394,6 +413,32 @@ mod map_io_tests {
     use super::*;
 
     #[test]
+    fn os_connection_errors_read_the_same_on_every_platform() {
+        // Case: the OS errors for a refused connection, an unreachable host and an unreachable
+        // network (Windows 10061 / 10065 / 10051, macOS 61 / 65 / 51, Linux 111 / 113 / 101).
+        // Expected: Io("Connection refused (os error N)"), Io("No route to host (os error N)")
+        // and Io("Network is unreachable (os error N)") with the platform's code N.
+        let codes: [(i32, i32, i32); 1] = if cfg!(windows) {
+            [(10061, 10065, 10051)]
+        } else if cfg!(target_os = "linux") || cfg!(target_os = "android") {
+            [(111, 113, 101)]
+        } else {
+            [(61, 65, 51)]
+        };
+        let (refused, host, net) = codes[0];
+        for (code, text) in [
+            (refused, "Connection refused"),
+            (host, "No route to host"),
+            (net, "Network is unreachable"),
+        ] {
+            assert_eq!(
+                map_io(io::Error::from_raw_os_error(code)),
+                CoreError::Io(format!("{text} (os error {code})"))
+            );
+        }
+    }
+
+    #[test]
     fn io_error_kinds_map_to_core_errors() {
         // Case: every I/O error kind the transport distinguishes, plus a few others.
         // Expected: BrokenPipe / ConnectionReset / ConnectionAborted / UnexpectedEof /
@@ -420,11 +465,7 @@ mod map_io_tests {
             Other,
         ] {
             let e = io::Error::new(kind, "detail text");
-            assert_eq!(
-                map_io(e),
-                CoreError::Io("detail text".into()),
-                "{kind:?}"
-            );
+            assert_eq!(map_io(e), CoreError::Io("detail text".into()), "{kind:?}");
         }
     }
 
@@ -451,7 +492,8 @@ mod map_io_tests {
         // Expected: wire limit on both halves, no timeouts until the connection sets them.
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let addr = listener.local_addr().unwrap();
-        let (client, _server) = tokio::join!(tokio::net::TcpStream::connect(addr), listener.accept());
+        let (client, _server) =
+            tokio::join!(tokio::net::TcpStream::connect(addr), listener.accept());
         let (r, w) = client.unwrap().into_split();
         let (tx, rx) = tcp_halves(r, w);
         assert_eq!(tx.max_frame, MAX_WIRE_FRAME_BYTES);

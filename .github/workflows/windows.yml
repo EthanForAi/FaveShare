@@ -106,7 +106,7 @@ jobs:
       - name: Windows app tests (JVM, on Windows)
         if: ${{ !cancelled() }}
         working-directory: kotlin
-        run: ./gradlew --no-daemon :core:jvmTest :shared:jvmTest :windows:test -x :core:buildCoreHost -PlpSkipCoreBuild=true
+        run: ./gradlew --no-daemon --continue :core:jvmTest :shared:jvmTest :windows:test -x :core:buildCoreHost -PlpSkipCoreBuild=true
 
       - name: Package the MSI and the setup EXE
         if: ${{ !cancelled() }}
