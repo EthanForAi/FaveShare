@@ -16,7 +16,7 @@ Every agent appends to this file when it finishes a step: what was done, what wa
 | 4c | Apple apps show Android/Windows devices | aw-apple | done 2026-11-28 (6d386a6, not merged yet; user approved the 3 wording changes) |
 | 5 | Automated cross-platform tests (emulator ↔ Mac ↔ desktop ↔ simulator) | aw-xp | in progress since 2026-11-28 08:30, replacement agent 08:48 (log: cross-platform-qa.md) |
 | 6 | Full test run, bug fixes, regression | aw-fix | in progress since 2026-11-28 08:30 (log: regression-fix.md) |
-| 7 | Release, only after steps 5 and 6 are fully green and merged: App Store (iPhone + Mac, new version, build 12+) and Google Play (Android: release signing, Play Billing product, store listing) submitted for review and release | release branch from android-windows | waiting on 5 and 6; Google Play needs the user's developer account (none exists yet, checked 2026-11-28) |
+| 7 | Release, only after steps 5 and 6 are fully green and merged: App Store (iPhone + Mac, new version, build 12+) and Google Play (Android: release signing, Play Billing product, store listing) submitted for review and release | release branch from android-windows | waiting on 5 and 6; Google Play: user is creating an organization developer account (OPENIM CORPORATION LIMITED), chosen 2026-11-28 |
 | 8 | Website: update faveshare.wiseengage.ai for everything shipped (Android, Windows, all features), then redeploy (see website-deployment notes: rsync with --exclude /downloads/) | website | after 7 |
 
 ## Log
