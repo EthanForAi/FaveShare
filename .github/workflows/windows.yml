@@ -88,9 +88,9 @@ jobs:
         working-directory: kotlin
         run: ./gradlew --no-daemon :core:jvmTest :shared:jvmTest :windows:test -x :core:buildCoreHost -PlpSkipCoreBuild=true
 
-      - name: Package the MSI
+      - name: Package the MSI and the setup EXE
         working-directory: kotlin
-        run: ./gradlew --no-daemon :windows:packageMsi -x :core:buildCoreHost -PlpSkipCoreBuild=true
+        run: ./gradlew --no-daemon :windows:packageMsi :windows:packageExe -x :core:buildCoreHost -PlpSkipCoreBuild=true
 
       - name: Upload test reports
         if: always()
@@ -110,4 +110,11 @@ jobs:
         with:
           name: FaveShare-msi
           path: kotlin/windows/build/compose/binaries/main/msi/*.msi
+          if-no-files-found: error
+
+      - name: Upload the setup EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaveShare-exe
+          path: kotlin/windows/build/compose/binaries/main/exe/*.exe
           if-no-files-found: error
