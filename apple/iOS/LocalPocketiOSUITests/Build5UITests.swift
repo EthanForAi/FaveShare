@@ -95,11 +95,11 @@ final class Build5UITests: XCTestCase {
 
     func testAcceptWithoutSubscriptionOpensPaywallAndKeepsPrompt() {
         // Case: -LPSubscription inactive, an invitation, Accept.
-        // Expected: the paywall opens ("Save once. Share anywhere."); no "joined" toast.
+        // Expected: the paywall opens (its sheet, not its headline: on a new simulator StoreKit can take over 10 s to load the product, and the headline waits for it); no "joined" toast.
         let app = launch(["-LPScreen", "invite", "-LPSubscription", "inactive"])
         XCTAssertTrue(app.staticTexts["invite.title"].waitForExistence(timeout: 10))
         app.buttons["invite.accept"].tap()
-        XCTAssertTrue(app.staticTexts["Save once. Share anywhere."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["paywall"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.staticTexts["You joined Wen's shared group"].exists)
     }
 
@@ -167,7 +167,7 @@ final class Build5UITests: XCTestCase {
         let addMine = app.buttons["devices.addMine"]
         reveal(addMine, in: app)
         addMine.tap()
-        XCTAssertTrue(app.staticTexts["Save once. Share anywhere."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["paywall"].waitForExistence(timeout: 10))
     }
 
     // MARK: Onboarding paths
@@ -253,7 +253,7 @@ final class Build5UITests: XCTestCase {
         let app = launch(["-LPOnboarding", "YES", "-LPSubscription", "inactive"])
         XCTAssertTrue(app.buttons["onboarding.askToJoin"].waitForExistence(timeout: 10))
         app.buttons["onboarding.askToJoin"].tap()
-        XCTAssertTrue(app.staticTexts["Save once. Share anywhere."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["paywall"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.textFields["askJoin.name"].exists)
     }
 
@@ -309,7 +309,7 @@ final class Build5UITests: XCTestCase {
             XCTAssertTrue(fab.waitForExistence(timeout: 10), state)
             fab.tap()
             if paywall {
-                XCTAssertTrue(app.staticTexts["Save once. Share anywhere."].waitForExistence(timeout: 10), state)
+                XCTAssertTrue(app.descendants(matching: .any)["paywall"].waitForExistence(timeout: 10), state)
                 XCTAssertFalse(app.buttons["add.note"].exists, state)
             } else {
                 XCTAssertTrue(app.buttons["add.note"].waitForExistence(timeout: 5), state)
@@ -353,7 +353,7 @@ final class Build5UITests: XCTestCase {
         let subscribe = app.buttons["Subscribe"]
         XCTAssertTrue(subscribe.waitForExistence(timeout: 10))
         subscribe.tap()
-        XCTAssertTrue(app.staticTexts["Save once. Share anywhere."].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["paywall"].waitForExistence(timeout: 10))
     }
 
     // MARK: -LPScreen
@@ -367,7 +367,7 @@ final class Build5UITests: XCTestCase {
             ("history", { $0.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Only on this iPhone")).firstMatch }),
             ("settings", { $0.staticTexts["Language"].firstMatch }),
             ("add", { $0.buttons["add.note"] }),
-            ("paywall", { $0.staticTexts["Save once. Share anywhere."] }),
+            ("paywall", { $0.descendants(matching: .any)["paywall"] }),
             ("detail:\(intro)", { $0.buttons["detail.share"] }),
         ]
         for (screen, element) in rows {
