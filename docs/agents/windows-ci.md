@@ -62,3 +62,19 @@ lp-node / lp-ffi).
 ## Status
 
 2026-11-28: Windows workflow green on `aw-windows`. No test marked Windows-only. macOS `cargo test --workspace`, `cargo test -p lp-sync --features testkit` and the Kotlin `:core` / `:shared` / `:windows` JVM tests green on the Mac. Not root-caused: `members_sync_directly_when_the_middle_is_away` failed in the two runs before batch 1 and has passed in every run since (the dial / refused-connect / SO_REUSEADDR changes); keep an eye on it.
+
+## Installed-app smoke test (2026-11-28)
+
+After packaging, `scripts/ci/windows-installed-smoke.ps1` runs twice: for the MSI (`msiexec /i … /qn /l*v`) and for the setup EXE
+(`/quiet` works; its `/uninstall` waits on UI, so the EXE run uninstalls with `msiexec /x <product code>` from the Uninstall registry key).
+Each run: install (exit 0) → `%LOCALAPPDATA%\FaveShare\FaveShare.exe` and the Start-menu `FaveShare\FaveShare.lnk` exist →
+the INSTALLED exe with `--smoke-test <out> --smoke-lp core/target/debug/lp.exe` → `smoke-result.json` pass + exit 0 → uninstall
+(exit 0) → exe and shortcut gone. Logs (install/uninstall logs, result JSON, `smoke-app.log`) in the `windows-installed-smoke` artifact.
+
+Smoke mode (`kotlin/windows/.../SmokeTest.kt`, unit tests `SmokeTestTest`; `./gradlew :windows:smokeRun` runs it from the build on the Mac):
+fresh temp data folder, `Services.fakes()` (memory clipboard, no hotkey/Run entry/tray), real core with DPAPI secrets, real main window
+(must be showing), create group, `lp` peer joins with the internal password + "Add my device" code (`lp` has no invitation commands),
+`lp serve`, a favorite each way. Not covered: SmartScreen / firewall prompts (runner has neither), tray, real clipboard, hotkey,
+start at login, single-instance hand-off, mDNS discovery (peer added by address).
+
+- 46144956197: MSI smoke green (11 steps, Windows Server 2025, Java 21.0.13); EXE install + run green, `/uninstall` hung (fixed above).
