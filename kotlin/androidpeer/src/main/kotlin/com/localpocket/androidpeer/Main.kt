@@ -26,7 +26,7 @@ import java.nio.file.Files
  *   ONLINE                      online peers
  *   QUIT
  */
-fun main(args: Array<String>) = runBlocking {
+fun main(args: Array<String>): Unit = runBlocking {
     val corePort = args.getOrNull(0)?.toInt() ?: 47611
     val controlPort = args.getOrNull(1)?.toInt() ?: 47612
     val dir = Files.createTempDirectory("faveshare-androidpeer").toFile()
@@ -49,7 +49,7 @@ fun main(args: Array<String>) = runBlocking {
         }
     }
     core.shutdown()
-    dir.deleteRecursively()
+    dir.deleteRecursively(); Unit
 }
 
 private suspend fun find(core: FaveCore, title: String) = core.favorites(FavoriteQuery(limit = 500)).first { it.title == title }
