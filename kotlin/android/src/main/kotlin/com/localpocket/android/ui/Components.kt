@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.localpocket.android.l10n.t
-import com.localpocket.android.model.PasswordStrength
 import com.localpocket.core.DeviceKind
 import com.localpocket.core.FavoriteKind
 import com.localpocket.shared.components.KindTile
@@ -336,17 +335,6 @@ fun ItemThumb(kind: FavoriteKind, path: String?, size: Dp = 44.dp) {
 @Suppress("FunctionName")
 fun CoreKindWord(k: FavoriteKind) = com.localpocket.core.CoreText.kindWord(k)
 
-@Composable
-fun StrengthMeter(password: String) {
-    val s = PasswordStrength.evaluate(password)
-    val c = Fave.colors
-    val tint = when (s) { PasswordStrength.TOO_SHORT -> c.danger; PasswordStrength.WEAK -> c.tang; PasswordStrength.FAIR -> c.sky; PasswordStrength.STRONG -> c.mint }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ProgressBar(if (password.isEmpty()) 0f else s.fraction, tint)
-        Txt(t(s.labelKey), Ty.footSemi, if (password.isEmpty()) c.muted else tint)
-    }
-}
-
 /** A styled single-line field (surface2 fill, hairline). */
 @Composable
 fun Field(
@@ -368,21 +356,6 @@ fun Field(
                 keyboardActions = KeyboardActions(onDone = { onDone() }, onGo = { onDone() }, onNext = { onDone() }))
         }
         trailing()
-    }
-}
-
-/** Password field with show/hide (autocorrect off). */
-@Composable
-fun PasswordField(text: String, onChange: (String) -> Unit, label: String = t("Group password"), onSubmit: () -> Unit = {}) {
-    var visible by remember { mutableStateOf(true) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Txt(label, Ty.subSemi)
-        Field(text, onChange, "", tag = "password.field", mono = true, keyboard = KeyboardType.Password, imeAction = ImeAction.Go, onDone = onSubmit,
-            secret = !visible, autoCorrect = false) {
-            IconButton({ visible = !visible }) {
-                Icon(if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility, if (visible) t("Hide password") else t("Show password"), tint = Fave.colors.muted)
-            }
-        }
     }
 }
 

@@ -185,6 +185,12 @@ class AppEnv(
                 devices.inviteAnswered(e.id, e.outcome, e.name)
                 if (e.outcome == com.localpocket.core.InviteOutcome.JOINED) scope.launch { status.refresh(); devices.refresh(); devices.reloadNearby() }
             }
+            // A request lasts two minutes, like an invitation: bring the window forward.
+            is CoreEvent.JoinRequestReceived -> { devices.incomingJoin = e.request; openMainWindow() }
+            is CoreEvent.JoinRequestClosed -> if (devices.incomingJoin?.id == e.id) devices.incomingJoin = null
+            is CoreEvent.JoinRequestAnswered -> {
+                if (devices.joinRequestAnswered(e.id, e.outcome)) scope.launch { status.refresh(); devices.refresh(); devices.reloadNearby() }
+            }
         }
     }
 

@@ -135,6 +135,10 @@ class LogicTest {
         assertEquals("Device", DiscoveryTxt.endpoint("h", 1, mapOf("k" to "toaster")).name)
         assertEquals("Windows PC", DiscoveryTxt.endpoint("h", 1, mapOf("k" to "windows")).name)
         assertFalse(DiscoveryTxt.endpoint("h", 1, mapOf("i" to "0")).acceptsInvites)
+        // TXT j=1: takes "Ask to join" requests.
+        assertTrue(DiscoveryTxt.endpoint("h", 1, mapOf("j" to "1")).acceptsJoinRequests)
+        assertFalse(DiscoveryTxt.endpoint("h", 1, mapOf("j" to "x")).acceptsJoinRequests)
+        assertFalse(DiscoveryTxt.endpoint("h", 1, emptyMap()).acceptsJoinRequests)
     }
 
     @Test fun lanAdapterNames() {
@@ -179,17 +183,17 @@ class LogicTest {
 
     // MARK: Models
 
-    @Test fun passwordStrength() {
-        // Case: the Mac's thresholds.
-        // Expected: <10 too short; repeated chars weak; common word weak; 2 classes fair; 3 classes good; 3 classes and ≥14 chars, or 4 classes, strong.
-        assertEquals(PasswordStrength.TOO_SHORT, PasswordStrength.evaluate("short"))
-        assertEquals(PasswordStrength.WEAK, PasswordStrength.evaluate("aaaaaaaaaaaa"))
-        assertEquals(PasswordStrength.WEAK, PasswordStrength.evaluate("mypassword123"))
-        assertEquals(PasswordStrength.FAIR, PasswordStrength.evaluate("harbormaple71"))
-        assertEquals(PasswordStrength.GOOD, PasswordStrength.evaluate("harbormaple-7"))
-        assertEquals(PasswordStrength.STRONG, PasswordStrength.evaluate("harbor-maple-71"))
-        assertEquals(PasswordStrength.STRONG, PasswordStrength.evaluate("Harbor-Maple-71-kite"))
-        assertTrue(PasswordStrength.evaluate(PasswordStrength.suggestion()) >= PasswordStrength.GOOD)
+    @Test fun isMineAndRemovablePeople() {
+        // Case: my devices (with and without a person id) and a teammate's device; person groups.
+        // Expected: only my devices are "mine"; a teammate person with devices can be removed, I can't.
+        val me = DeviceInfo("1", "PC", DeviceKind.WINDOWS, true, true, "", null, personId = "p1")
+        val laptop = DeviceInfo("2", "Laptop", DeviceKind.WINDOWS, false, true, "", null)
+        val anna = DeviceInfo("3", "Anna's iPhone", DeviceKind.IPHONE, false, true, "", null, personId = "p2", personName = "Anna")
+        val g = GroupState(true, listOf(me, laptop, anna), false, false, myPersonId = "p1")
+        assertTrue(DevicesModel.isMine(me, g)); assertTrue(DevicesModel.isMine(laptop, g)); assertFalse(DevicesModel.isMine(anna, g))
+        val people = g.people
+        assertEquals(listOf(true, false), people.map { DevicesModel.canRemove(it) }.reversed())
+        assertEquals("Anna", DevicesModel.personTitle(people.single { !it.isMe }))
     }
 
     @Test fun addresses() {
@@ -202,10 +206,8 @@ class LogicTest {
     }
 
     @Test fun inviteCountdownAndWarnings() {
-        // Case: an invite with 9:58 left, an expired one; leaving warnings for "mine" and shared invitations.
-        // Expected: "Valid for 9:58", null; mine warns with the other devices' names; not-in-shared gives no shared warning.
-        assertEquals("Valid for 9:58", DevicesModel.validFor(1_000_000 + 598_000, 1_000_000))
-        assertNull(DevicesModel.validFor(1000, 1000))
+        // Case: leaving warnings for "mine" and shared invitations.
+        // Expected: mine warns with the other devices' names; not-in-shared gives no shared warning.
         val me = DeviceInfo("1", "PC", DeviceKind.WINDOWS, true, true, "", null, personId = "p1")
         val phone = DeviceInfo("2", "Ann's iPhone", DeviceKind.IPHONE, false, true, "", null, personId = "p1")
         val g = GroupState(true, listOf(me, phone), false, false, myPersonId = "p1")

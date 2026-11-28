@@ -1,7 +1,6 @@
 package com.localpocket.android
 
 import com.localpocket.android.model.DeviceNames
-import com.localpocket.android.model.PasswordStrength
 import com.localpocket.android.model.TextClassifier
 import com.localpocket.android.platform.*
 import com.localpocket.android.ui.AddressParser
@@ -35,6 +34,10 @@ class PlatformLogicTest {
         assertEquals("Pixel.local", e.host); assertEquals(47600, e.port); assertEquals(DeviceKind.ANDROID, e.kind)
         assertEquals("Pixel 9", e.name); assertEquals("4F2K", e.shortCode); assertEquals("ab12", e.groupTag)
         assertTrue(e.acceptsInvites); assertEquals("cd34", e.sharedTag); assertEquals("inst", e.instanceName)
+        // TXT j=1: takes "Ask to join" requests; anything else (or missing) does not.
+        assertFalse(e.acceptsJoinRequests)
+        assertTrue(DiscoveryTxt.endpoint("h", 1, mapOf("j" to "1")).acceptsJoinRequests)
+        assertFalse(DiscoveryTxt.endpoint("h", 1, mapOf("j" to "0")).acceptsJoinRequests)
     }
 
     @Test fun txtRecordDefaultsAndSanitizes() {
@@ -89,15 +92,6 @@ class PlatformLogicTest {
         assertEquals("https://northwind.example/pricing", TextClassifier.link("northwind.example/pricing"))
         assertNull(TextClassifier.link("hello world")); assertNull(TextClassifier.link("ftp://x.y")); assertNull(TextClassifier.link("notalink"))
         assertTrue(TextClassifier.looksLikeCode("git commit -m x && git push")); assertFalse(TextClassifier.looksLikeCode("Buy milk"))
-    }
-
-    @Test fun passwordStrength() {
-        // Case: short, repetitive, fair and strong passwords.
-        // Expected: TOO_SHORT under 10, WEAK with < 5 unique chars, FAIR and STRONG by the Apple score.
-        assertEquals(PasswordStrength.TOO_SHORT, PasswordStrength.evaluate("abc"))
-        assertEquals(PasswordStrength.WEAK, PasswordStrength.evaluate("aaaaaaaaaaaa"))
-        assertEquals(PasswordStrength.FAIR, PasswordStrength.evaluate("Harbormaple7"))
-        assertEquals(PasswordStrength.STRONG, PasswordStrength.evaluate("harbor-maple-71"))
     }
 
     @Test fun deviceNames() {

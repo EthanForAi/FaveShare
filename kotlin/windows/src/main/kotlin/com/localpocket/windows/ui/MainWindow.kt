@@ -207,8 +207,8 @@ fun Dialogs(env: AppEnv) {
     lib.collectionEditor?.let { CollectionEditorSheet(env, it) }
     dev.incomingInvite?.let { InvitePromptSheet(env, it) }
     dev.outgoing?.let { InvitingSheet(env, it) }
-    if (dev.invite != null) InviteSheet(env)
-    if (dev.showChangePassword) ChangePasswordSheet(env)
+    dev.incomingJoin?.let { JoinRequestPromptSheet(env, it) }
+    dev.outgoingJoin?.let { AskingToJoinSheet(env, it) }
     lib.pendingDelete?.let {
         ConfirmDialog(lib.pendingDeleteTitle, env.status.deleteExplanation,
             listOf(DialogButton(env.status.deleteButtonTitle, destructive = true, tag = "confirm.delete") { scope.launch { lib.confirmDelete() } }),
@@ -236,18 +236,18 @@ fun Dialogs(env: AppEnv) {
     }
     dev.memberToRemove?.let { m ->
         ConfirmDialog(f("Remove the %@?", m.name),
-            f("Sync stops right away. Favorites already on the %@ stay there and cannot be erased from here. Change the group password next so it cannot rejoin.", SyncStatusModel.kindName(m.kind)),
+            f("Sync stops right away. Favorites already on the %@ stay there and cannot be erased from here.", SyncStatusModel.kindName(m.kind)),
             listOf(DialogButton(t("Remove"), destructive = true, tag = "confirm.removeMember") { scope.launch { dev.confirmRemove() } }),
             onCancel = { dev.memberToRemove = null })
     }
     dev.personToRemove?.let { p ->
         ConfirmDialog(f("Remove %@ and all their devices?", p.name ?: t("this person")),
-            t("All of their devices stop syncing with the group. What they already have stays on their devices. Change the group password next so they cannot rejoin with it."),
+            t("All of their devices stop syncing with the group. What they already have stays on their devices."),
             listOf(DialogButton(t("Remove"), destructive = true, tag = "confirm.removePerson") { scope.launch { dev.confirmRemovePerson() } }),
             onCancel = { dev.personToRemove = null })
     }
     if (dev.confirmLeave) {
-        ConfirmDialog(t("Stop syncing this Mac?"), t("This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices or accept an invitation."),
+        ConfirmDialog(t("Stop syncing this Mac?"), t("This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, accept an invitation or ask to join."),
             listOf(DialogButton(t("Stop syncing"), true, "confirm.leave") { dev.confirmLeave = false; scope.launch { dev.leaveGroup() } }), onCancel = { dev.confirmLeave = false })
     }
     if (dev.confirmLeaveShared) {

@@ -43,9 +43,7 @@ interface Platform {
     val priceText: String?
     fun setLanguage(tag: String)
     val languageTag: String
-    val lanAddress: String?
     val versionName: String
-    val cameraSupported: Boolean
 }
 
 val LocalPlatform = staticCompositionLocalOf<Platform> { error("no platform") }
@@ -64,6 +62,8 @@ fun FaveRoot(model: AppModel, platform: Platform) {
             }
             model.incomingInvite?.let { InvitePromptSheet(model, it) }
             model.outgoing?.let { InvitingSheet(model, it) }
+            model.incomingJoin?.let { JoinRequestPromptSheet(model, it) }
+            model.outgoingJoin?.let { AskingToJoinSheet(model, it) }
             if (model.showPaywall) PaywallSheet(model) { model.showPaywall = false }
         }
     }

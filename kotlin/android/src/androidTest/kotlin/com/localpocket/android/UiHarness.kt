@@ -48,9 +48,7 @@ class FakePlatform : Platform {
     var lang = ""
     override fun setLanguage(tag: String) { lang = tag }
     override val languageTag: String get() = lang
-    override val lanAddress: String? = "192.168.1.30"
     override val versionName: String = "1.1.0"
-    override val cameraSupported: Boolean = false
 }
 
 class Harness(val core: FakeCore, val model: AppModel, val platform: FakePlatform, val sync: FakeSync)

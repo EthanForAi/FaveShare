@@ -141,15 +141,106 @@ class AppModelTest {
         assertEquals("X said no this time", m.outcomeText(InviteOutcome.DECLINED, "X"))
     }
 
-    @Test fun inviteLinkWhileInGroupWarns() = runTest(UnconfinedTestDispatcher()) {
-        // Case: a faveshare://join link opens while already in a group, then on a fresh phone.
-        // Expected: warning toast with the phone wording; on the fresh phone the invite is pending and onboarding shows.
-        val m = model(); m.start()
-        m.openInviteLink("faveshare://join?h=10.0.0.2&p=47600&c=ABCD2345&k=mine")
-        assertTrue(m.toast!!.message.startsWith("This phone already syncs")); assertNull(m.pendingInvite)
-        val f = model(FakeCore("Pixel", DeviceKind.ANDROID, hasGroup = false)); f.start(); f.onboarding = null
-        f.openInviteLink("faveshare://join?h=10.0.0.2&p=47600&c=ABCD2345&k=mine")
-        assertEquals("10.0.0.2", f.pendingInvite!!.host); assertEquals(OnboardingEntry.WELCOME, f.onboarding)
+    @Test fun createGroupNeedsNoPassword() = runTest(UnconfinedTestDispatcher()) {
+        // Case: a fresh phone creates its group with person name " Ann ".
+        // Expected: no error; in a group as "Ann"; the core got a random 32-character password.
+        val core = FakeCore("Pixel", DeviceKind.ANDROID, hasGroup = false)
+        val m = model(core); m.start()
+        assertNull(m.createGroup(" Ann "))
+        assertTrue(m.groupState!!.hasGroup); assertEquals("Ann", m.groupState!!.myPersonName)
+        assertEquals(32, core.revealPassword()!!.length)
+        assertEquals("This device is already in a sync group.", m.createGroup(null))
+    }
+
+    @Test fun askToJoinWaitsThenJoins() = runTest(UnconfinedTestDispatcher()) {
+        // Case: a fresh phone in onboarding asks the MacBook (in a group) as "Ben"; a second ask and an
+        // invite while waiting; the MacBook accepts.
+        // Expected: joinable = [MacBook Air]; outgoingJoin waits (number 58) and makes the model busy;
+        // the second ask and the invite do nothing; JOINED closes onboarding, the phone is in a shared
+        // group as "Ben" and the outcome reads "You joined the shared group on MacBook Air".
+        val core = FakeCore("Pixel", DeviceKind.ANDROID, hasGroup = false)
+        val m = model(core); m.start(); m.reloadNearby()
+        assertEquals(OnboardingEntry.WELCOME, m.onboarding)
+        assertEquals(listOf("MacBook Air"), m.joinable.map { it.model })
+        val mac = m.joinable.single()
+        m.askToJoin(mac, " Ben ")
+        val o = m.outgoingJoin!!
+        assertEquals("58", o.request.numberText); assertNull(o.outcome); assertTrue(m.busy)
+        m.askToJoin(mac, "Ben"); assertEquals(o, m.outgoingJoin)
+        m.invite(m.nearby.first(), mine = false); assertNull(m.outgoing)
+        core.simulateJoinAnswer(InviteOutcome.JOINED); advanceUntilIdle()
+        assertEquals(InviteOutcome.JOINED, m.outgoingJoin!!.outcome)
+        assertNull(m.onboarding)
+        assertEquals("Ben", m.groupState!!.myPersonName); assertTrue(m.groupState!!.inShared)
+        assertEquals("You joined the shared group on MacBook Air", m.joinOutcomeText(InviteOutcome.JOINED, "MacBook Air"))
+    }
+
+    @Test fun askToJoinCancelAndFastAnswers() = runTest(UnconfinedTestDispatcher()) {
+        // Case: ask then cancel; then a MacBook that answers Busy at once; asking a device that isn't in
+        // a group; asking off Wi-Fi.
+        // Expected: cancel clears the sheet and withdraws the core request; the immediate Busy is still
+        // shown with the Apple wording; a not-found toast; the Wi-Fi message.
+        val core = FakeCore("Pixel", DeviceKind.ANDROID, hasGroup = false)
+        val m = model(core); m.start(); m.reloadNearby()
+        val mac = m.joinable.single()
+        m.askToJoin(mac); assertNotNull(core.outgoingJoinId)
+        m.cancelOutgoingJoin(m.outgoingJoin); assertNull(m.outgoingJoin); assertNull(core.outgoingJoinId)
+        core.demoJoinOutcome = InviteOutcome.BUSY
+        m.askToJoin(mac); advanceUntilIdle()
+        assertEquals(InviteOutcome.BUSY, m.outgoingJoin!!.outcome)
+        assertEquals("MacBook Air is answering someone else. Try again in a moment.", m.joinOutcomeText(InviteOutcome.BUSY, "MacBook Air"))
+        m.outgoingJoin = null
+        m.askToJoin(m.nearby.first { !it.canAskToJoin })
+        assertEquals("This item no longer exists.", m.toast?.message); assertNull(m.outgoingJoin)
+        core.setNetworkAllowed(false)
+        m.askToJoin(mac)
+        assertEquals("Sync waits for Wi-Fi. Nothing uses mobile data.", m.toast?.message)
+    }
+
+    @Test fun joinRequestPromptAcceptAndDecline() = runTest(UnconfinedTestDispatcher()) {
+        // Case: Anna asks to join; decline. Cy asks; accept. The asker withdraws a third request.
+        // Expected: incomingJoin shows Anna and clears on decline (no toast); accepting Cy toasts
+        // "Cy joined your shared group" and lists Cy as another person; a withdrawn request clears.
+        val core = FakeCore("Pixel", DeviceKind.ANDROID)
+        val m = model(core); m.start()
+        core.simulateIncomingJoinRequest("Anna"); advanceUntilIdle()
+        val anna = m.incomingJoin!!; assertEquals("Anna", anna.fromName)
+        assertTrue(m.answerJoinRequest(anna, accept = false)); assertNull(m.incomingJoin)
+        core.simulateIncomingJoinRequest("Cy", DeviceKind.ANDROID); advanceUntilIdle()
+        assertTrue(m.answerJoinRequest(m.incomingJoin!!, accept = true))
+        assertEquals("Cy joined your shared group", m.toast?.message)
+        assertEquals("Cy", m.groupState!!.people.single { !it.isMe }.name)
+        core.simulateIncomingJoinRequest("Dee"); advanceUntilIdle()
+        assertNotNull(m.incomingJoin)
+        core.simulateJoinRequestClosed(); advanceUntilIdle()
+        assertNull(m.incomingJoin)
+        // A request that is gone by the time Accept is tapped: an error toast, and the sheet closes.
+        val gone = IncomingJoinRequest(999uL, "Eve", DeviceKind.IPHONE, 1)
+        m.incomingJoin = gone
+        assertFalse(m.answerJoinRequest(gone, accept = true)); assertNull(m.incomingJoin)
+    }
+
+    @Test fun pendingJoinRequestShowsOnOpen() = runTest(UnconfinedTestDispatcher()) {
+        // Case: a request is waiting before the app becomes active.
+        // Expected: didBecomeActive puts it on screen.
+        val core = FakeCore("Pixel", DeviceKind.ANDROID)
+        core.simulateIncomingJoinRequest("Anna")
+        val m = model(core); m.didBecomeActive()
+        assertEquals("Anna", m.incomingJoin?.fromName)
+    }
+
+    @Test fun teammatesAreRemovedOnlyAsAPerson() = runTest(UnconfinedTestDispatcher()) {
+        // Case: teammate Anna with two devices; removeDevice on her iPhone; then removePerson(Anna).
+        // Expected: isMine false for her devices; removeDevice does nothing (still 3 members); removing
+        // the person leaves only this phone.
+        val core = FakeCore("Pixel", DeviceKind.ANDROID)
+        core.addTeammate("Anna", "Anna's iPhone" to DeviceKind.IPHONE, "Anna's MacBook" to DeviceKind.MAC)
+        val m = model(core); m.start()
+        val anna = m.groupState!!.people.single { !it.isMe }
+        assertFalse(AppModel.isMine(anna.devices[0], m.groupState))
+        assertTrue(AppModel.isMine(m.groupState!!.members.first { it.isThisDevice }, m.groupState))
+        m.removeDevice(anna.devices[0]); assertEquals(3, m.groupState!!.members.size)
+        m.removePerson(anna); assertEquals(1, m.groupState!!.members.size)
     }
 
     @Test fun collectionsAndKeepOffline() = runTest(UnconfinedTestDispatcher()) {

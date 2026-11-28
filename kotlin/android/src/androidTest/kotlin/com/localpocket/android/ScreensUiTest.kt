@@ -20,17 +20,17 @@ class ScreensUiTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun onboardingCreateGroup() {
-        // Case: fresh phone: This is my first device → name + password → Create group → Open FaveShare.
-        // Expected: welcome shows the Android headline; Create is disabled for a short password; "Your group is ready"; tabs after Open; the core has a group with that person name.
+        // Case: fresh phone: This is my first device → name (no password) → Create group → Open FaveShare.
+        // Expected: welcome shows the Android headline and no Scan button; no password field; "Your group is ready" with the Add my device hint; tabs after Open; the core has a group with that person name.
         val h = rule.launch(FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false, hasGroup = false))
         rule.onNodeWithText("Your favorites on all your devices").assertIsDisplayed()
+        assertTrue(rule.onAllNodesWithTag("onboarding.scan").fetchSemanticsNodes().isEmpty())
         rule.onNodeWithTag("onboarding.firstDevice").tap()
         rule.onNodeWithTag("onboarding.createName").performTextReplacement("Wen")
-        rule.onNodeWithTag("password.field").performTextReplacement("short")
-        rule.onNodeWithTag("onboarding.create").assertIsNotEnabled()
-        rule.onNodeWithTag("password.field").performTextReplacement("harbor-maple-71")
+        assertTrue(rule.onAllNodesWithTag("password.field").fetchSemanticsNodes().isEmpty())
         rule.onNodeWithTag("onboarding.create").tap()
         rule.waitText("Your group is ready")
+        rule.onNodeWithText("Now open FaveShare on your other devices, on the same Wi-Fi, and add them from Devices › Add my device.").assertExists()
         rule.onNodeWithTag("onboarding.open").tap()
         rule.waitUntil(5000) { h.model.onboarding == null }
         rule.onNodeWithTag("tab.favorites").assertIsDisplayed()
@@ -38,24 +38,22 @@ class ScreensUiTest {
         assertTrue(g.hasGroup); assertEquals("Wen", g.myPersonName)
     }
 
-    @Test fun onboardingJoinWithWrongPasswordThenRight() {
-        // Case: Type the code path → manual address → password tab with a wrong then the right password.
-        // Expected: error with tries left after the wrong one; "You are in" after the right one.
+    @Test fun onboardingAskToJoin() {
+        // Case: Ask to join → name "Ben" → Ask to join the MacBook → the MacBook accepts.
+        // Expected: only the MacBook (in a group) is listed; the waiting sheet shows 58; after Joined the sheet says so and onboarding closes.
         val h = rule.launch(FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false, hasGroup = false))
-        rule.onNodeWithTag("onboarding.scan").tap()
-        rule.onNodeWithTag("scan.typeCode").tap()
-        rule.onNodeWithTag("onboarding.continue").tap()
-        rule.onNodeWithTag("onboarding.manual").tap()
-        rule.onNodeWithTag("address.host").performTextReplacement("192.168.1.20")
-        rule.onNodeWithTag("address.continue").tap()
-        rule.onNodeWithText("Group password").tap()
-        rule.onNodeWithTag("password.field").performTextReplacement("wrong-password")
-        rule.onNodeWithTag("onboarding.join").tap()
-        rule.waitUntil(5000) { rule.onAllNodesWithTag("onboarding.error", true).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("password.field").performTextReplacement(FakeCore.DEMO_PASSWORD)
-        rule.onNodeWithTag("onboarding.join").tap()
-        rule.waitText("You are in")
-        assertTrue(runBlocking { h.core.groupState().hasGroup })
+        rule.onNodeWithTag("onboarding.askToJoin").tap()
+        rule.onNodeWithTag("askJoin.name").performTextReplacement("Ben")
+        rule.onNodeWithTag("askJoin.ask.demo-mac").assertExists()
+        assertTrue(rule.onAllNodesWithTag("askJoin.ask.demo-iphone").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("askJoin.ask.demo-mac").tap()
+        rule.waitText("Waiting for someone on MacBook Air…")
+        rule.onNodeWithText("58").assertExists()
+        h.core.simulateJoinAnswer(InviteOutcome.JOINED)
+        rule.waitText("You joined the shared group on MacBook Air")
+        rule.onNodeWithTag("asking.done").tap()
+        rule.waitUntil(5000) { h.model.onboarding == null }
+        assertEquals("Ben", runBlocking { h.core.groupState() }.myPersonName)
     }
 
     @Test fun favoritesListSearchAndDetail() {
@@ -159,23 +157,47 @@ class ScreensUiTest {
         rule.waitText("Nothing here yet")
     }
 
-    @Test fun devicesRenameAddDeviceChangePassword() {
-        // Case: Devices tab: rename this phone; Add a device (show password, invite code); change password.
-        // Expected: rename toast; password revealed; a device code + QR appear; password changed toast.
+    @Test fun devicesRenameAndNoPasswordUi() {
+        // Case: Devices tab: rename this phone; look for the old password / Add a device / QR controls; open Add my device.
+        // Expected: rename toast; no "Add a device", password or QR controls; Add my device lists nearby devices with Add and no QR fallback.
         val h = rule.launch()
         rule.onNodeWithTag("tab.devices").tap()
         rule.onNodeWithTag("devices.rename").tap()
         rule.onNodeWithTag("devices.deviceName").performTextReplacement("Kitchen phone")
         rule.onNodeWithTag("devices.deviceName.ok").tap()
         rule.waitToast("This phone is now “Kitchen phone”")
-        rule.onNodeWithTag("devices.add").performScrollTo().tap()
-        rule.onNodeWithTag("password.reveal").tap()
-        rule.onNodeWithText(FakeCore.DEMO_PASSWORD).assertExists()
-        rule.onNodeWithTag("devices.inviteMine").tap()
-        rule.waitUntil(5000) { rule.onAllNodesWithTag("devices.deviceCode", true).fetchSemanticsNodes().isNotEmpty() }
-        rule.onNodeWithTag("devices.qr").assertExists()
-        rule.onNodeWithText("Done").performScrollTo().tap()
+        for (tag in listOf("devices.add", "password.reveal", "devices.qr", "addMine.qr")) assertTrue(tag, rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("devices.addMine").performScrollTo().tap()
+        rule.onNodeWithTag("nearby.add.demo-iphone").assertExists()
+        assertTrue(rule.onAllNodesWithTag("addMine.qr").fetchSemanticsNodes().isEmpty())
         assertEquals("Kitchen phone", h.core.deviceName)
+    }
+
+    @Test fun devicesTeammateRemovedAsAPerson() {
+        // Case: teammate Anna (two devices); tap "Remove Anna…" and confirm.
+        // Expected: her device rows have no menu; the confirm dialog names Anna; after it she is gone.
+        val core = FakeCore("Pixel 9", DeviceKind.ANDROID)
+        val anna = core.addTeammate("Anna", "Anna's iPhone" to DeviceKind.IPHONE, "Anna's MacBook" to DeviceKind.MAC)
+        val h = rule.launch(core)
+        rule.onNodeWithTag("tab.devices").tap()
+        rule.onNodeWithTag("member.Anna's iPhone").assertExists()
+        assertTrue(rule.onAllNodesWithTag("member.menu.Anna's iPhone").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("devices.removePerson.${anna.personId}").performScrollTo().tap()
+        rule.onNodeWithText("Remove Anna and all their devices?").assertExists()
+        rule.onNodeWithTag("confirm.ok").tap()
+        rule.waitUntil(5000) { h.model.groupState?.members?.size == 1 }
+    }
+
+    @Test fun joinRequestPromptAccept() {
+        // Case: Anna asks to join this phone's group; Accept.
+        // Expected: the prompt shows "Anna wants to join your shared group" and 58; after Accept the toast and Anna in the list.
+        val h = rule.launch()
+        h.core.simulateIncomingJoinRequest("Anna")
+        rule.waitText("Anna wants to join your shared group")
+        rule.onNodeWithText("58").assertExists()
+        rule.onNodeWithTag("joinRequest.accept").tap()
+        rule.waitToast("Anna joined your shared group")
+        assertEquals("Anna", h.model.groupState?.people?.single { !it.isMe }?.name)
     }
 
     @Test fun devicesLeaveGroupGoesToWelcome() {

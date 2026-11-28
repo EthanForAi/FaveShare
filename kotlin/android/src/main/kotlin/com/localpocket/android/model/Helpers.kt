@@ -33,27 +33,6 @@ object TextClassifier {
     }
 }
 
-/** Group password strength (at least 10 characters; same scoring as the Apple apps). */
-enum class PasswordStrength(val fraction: Float, val labelKey: String) {
-    TOO_SHORT(0.12f, "Use at least 10 characters"), WEAK(0.38f, "Weak"), FAIR(0.7f, "Good"), STRONG(1f, "Strong");
-
-    companion object {
-        fun evaluate(pw: String): PasswordStrength {
-            val chars = pw.codePoints().toArray()
-            if (chars.size < 10) return TOO_SHORT
-            var classes = 0
-            if (chars.any { Character.isLowerCase(it) }) classes++
-            if (chars.any { Character.isUpperCase(it) }) classes++
-            if (chars.any { Character.isDigit(it) }) classes++
-            if (chars.any { !Character.isLetterOrDigit(it) }) classes++
-            val unique = chars.toSet().size
-            if (unique < 5) return WEAK
-            val score = chars.size + classes * 3 + minOf(unique, 12)
-            return if (score >= 32) STRONG else if (score >= 24) FAIR else WEAK
-        }
-    }
-}
-
 /** Formatting shared by screens (port of Fmt). */
 object Fmt {
     fun bytes(n: Long?): String = n?.let { CoreText.bytes(it) } ?: ""

@@ -22,3 +22,23 @@ Apple implementation in the four-device-tests worktree (read only).
   fakes linked with `joinTarget` for an end-to-end ask/accept. DevicesState: ask-to-join state,
   busy, whole-person removal only; password/code calls removed. OnboardingState: no password or
   QR steps; create with a random secret. Tests: 12 DevicesState + 3 Onboarding, all pass.
+- Step 3 (Android): removed Scanner.kt, QrCodes.kt, CameraX/ZXing, the CAMERA permission and the
+  faveshare://join deep link; PasswordField/StrengthMeter/PasswordStrength; Add a device sheet,
+  device code, change-password sheet and the password nudge. Onboarding = Add my device / Invite
+  to shared group / Ask to join / This is my first device (create with a name only).
+  AppModel: incomingJoin/outgoingJoin, joinable, busy (one at a time), askToJoin (keeps an
+  answer that arrives before the call returns), cancelOutgoingJoin, answerJoinRequest,
+  joinOutcomeText, createGroup(personName), isMine, removePerson; removeDevice ignores a
+  teammate's device. Devices: "Ask to join" on nearby rows in a shared group, "Remove <person>…"
+  for teammates, no per-device menu on teammate rows; JoinRequestPromptSheet /
+  AskingToJoinSheet over everything. Discovery TXT j=1 → acceptsJoinRequests.
+  Tests: AppModelTest +6, new Robolectric Compose JoinScreensTest (5, runs on the JVM);
+  instrumented ScreensUiTest updated (compiles; not run, no emulator in phase 1).
+- Step 4 (Windows): DevicesModel without PasswordStrength / reveal / change / invite codes /
+  password join; createGroup(personName) with GroupSecret; ask-to-join state like the Mac;
+  confirmRemove ignores a teammate's device. DevicesScreen: no PasswordCard, AddDeviceCard,
+  InviteSheet/QR (qrcodegen dropped), JoinGroupCard; ConnectByAddressCard, AskToJoinCard
+  (welcome "Ask to join"), AskingToJoinSheet, JoinRequestPromptSheet, "Remove <person>…".
+  WinText pcKeys follow the catalog. Tests: ScreensUiTest 40 (new: teammate removal, ask from
+  Devices, cancel, prompt accept/decline, onboarding ask, two fakes ask/accept), LogicTest.
+  RealCoreIntegrationTest still pairs by the core's (now internal) password: TODO phase 2.

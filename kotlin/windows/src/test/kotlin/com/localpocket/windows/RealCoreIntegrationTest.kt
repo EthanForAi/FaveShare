@@ -137,9 +137,9 @@ class RealCoreIntegrationTest {
         env.history.star(clip)
         assertTrue(core.favorites(FavoriteQuery("Dentist")).isNotEmpty())
         // Group and settings
-        assertNull(env.devices.createGroup("harbor-maple-71", "Ann"))
+        assertNull(env.devices.createGroup("Ann"))
         assertTrue(core.groupState().hasGroup)
-        assertEquals("harbor-maple-71", core.revealPassword())
+        assertEquals(32, core.revealPassword()?.length) // random, internal: nobody types it
         env.settings.refresh()
         env.settings.update { it.copy(historyRetentionDays = 90, clipboardSync = false) }
         assertEquals(90, core.settings().historyRetentionDays)
@@ -149,16 +149,16 @@ class RealCoreIntegrationTest {
 
     @Test fun twoDesktopCoresPairAndSyncThroughTheApp() = runBlocking {
         // Case: two Windows app instances on real cores (loopback): the first creates the group in Devices; the second joins with the
-        // "Add my device" code via DevicesModel; each saves a note; one makes an edit while the other is offline-edited (conflict) and resolves it.
+        // "Add my device" code; each saves a note; one makes an edit while the other is offline-edited (conflict) and resolves it.
         // Expected: both see both devices; notes arrive both ways; ItemArrived toast on the receiver; the conflict shows on the PC and resolving
         // keeps the chosen text on both.
         val a = startCore("Ann's PC"); val b = startCore("Ann's laptop")
         val ea = appFor(a); val eb = appFor(b)
-        assertNull(ea.devices.createGroup("harbor-maple-71", "Ann"))
+        assertNull(ea.devices.createGroup("Ann"))
         val port = a.discoveryInfo()!!.port
-        ea.devices.makeDeviceCode()
-        val code = ea.devices.deviceCode!!
-        assertNull(eb.devices.join(PeerEndpoint("127.0.0.1", port, "Ann's PC", DeviceKind.WINDOWS, null, null), "harbor-maple-71", JoinAs.MyDevice(code)))
+        // TODO(phase 2): pair with a nearby "Add my device" invitation instead of the core's password join.
+        val code = a.newDeviceCode()
+        b.join(PeerEndpoint("127.0.0.1", port, "Ann's PC", DeviceKind.WINDOWS, null, null), a.revealPassword()!!, JoinAs.MyDevice(code))
         waitUntil("online") { a.syncStatus().onlinePeers == 1 && b.syncStatus().onlinePeers == 1 }
         ea.status.refresh()
         assertEquals("Ann's laptop nearby", ea.status.pill.first)
@@ -187,10 +187,11 @@ class RealCoreIntegrationTest {
         // a conflict, delete/restore, Only me vs Team collections, and clipboard sharing.
         // Expected: everything arrives both ways with the same content; the conflict resolves to the chosen text on both; deletes and
         // restores propagate; Ben gets only Team favorites; a copied clip reaches my own peer's History but not Ben's.
-        val pw = "harbor-maple-71"
         val a = startCore("Ann's PC")
         val env = appFor(a)
-        assertNull(env.devices.createGroup(pw, "Ann"))
+        assertNull(env.devices.createGroup("Ann"))
+        // TODO(phase 2): the lp peers join by invitation / Ask to join; the internal password is only a stand-in here.
+        val pw = a.revealPassword()!!
         val port = a.discoveryInfo()!!.port
         val code = a.newDeviceCode()
 

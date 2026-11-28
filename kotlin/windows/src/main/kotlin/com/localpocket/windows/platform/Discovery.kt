@@ -34,7 +34,7 @@ object DiscoveryTxt {
         return PeerEndpoint(
             host = normalizedHost(host), port = port, name = name, kind = kind,
             shortCode = sanitize(t["c"] ?: t["code"], 12), groupTag = sanitize(t["g"] ?: t["tag"], 64),
-            instanceName = instanceName, acceptsInvites = t["i"] == "1", sharedTag = sanitize(t["s"], 64),
+            instanceName = instanceName, acceptsInvites = t["i"] == "1", sharedTag = sanitize(t["s"], 64), acceptsJoinRequests = t["j"] == "1",
         )
     }
 

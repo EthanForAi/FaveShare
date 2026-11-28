@@ -406,8 +406,9 @@ class ScreensUiTest {
     // MARK: Devices
 
     @Test fun devicesWithAPeer() = runComposeUiTest {
-        // Case: this PC linked with Ann's iPhone; show the password, open Change…, open Add my device code, remove the iPhone.
-        // Expected: both cards ("This PC · 6 favorites", "Nearby · up to date"); password revealed; change sheet; invite sheet with code K7Q2-M9XD; remove confirmation names the iPhone.
+        // Case: this PC linked with Ann's iPhone (my device); look for password / Add a device / QR controls; remove the iPhone.
+        // Expected: both cards ("This PC · 6 favorites", "Nearby · up to date"); no password, change-password or invite-code controls;
+        // "Connect to a device by address…" is there; remove confirmation names the iPhone (no "change the password" line).
         val core = FakeCore("Ann's PC", DeviceKind.WINDOWS)
         val phone = FakeCore("Ann's iPhone", DeviceKind.IPHONE)
         FakeCore.link(core, phone)
@@ -416,25 +417,85 @@ class ScreensUiTest {
         waitForTag("member.Ann's iPhone")
         onNodeWithText("This PC · 6 favorites").assertExists()
         onNodeWithText("Nearby · up to date").assertExists()
-        onNodeWithTag("devices.password.show").performScrollTo().performClick()
-        waitFor { app.env.devices.revealedPassword == FakeCore.DEMO_PASSWORD }
-        onNodeWithTag("devices.password.change").performScrollTo().performClick()
-        waitForTag("changePassword")
-        onNodeWithTag("changePassword.field").performTextInput("short")
-        onNodeWithTag("changePassword.save").assertIsNotEnabled()
-        onNodeWithTag("changePassword.field").performTextReplacement("brisk-otter-58-tea")
-        onNodeWithTag("changePassword.save").performClick()
-        waitToast(app, "Group password changed")
-        onNodeWithTag("devices.inviteMine").performScrollTo().performClick()
-        waitForTag("inviteSheet")
-        onNodeWithTag("devices.inviteCode").assertTextContains(FakeCore.DEMO_DEVICE_CODE)
-        onNodeWithText("Add one of your devices").assertExists()
-        onNodeWithTag("devices.inviteDone").performClick()
-        waitGone("inviteSheet")
+        for (tag in listOf("devices.password.show", "devices.password.change", "devices.inviteMine", "devices.inviteFamily", "inviteSheet", "welcome.code"))
+            assertTrue(onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty(), tag)
+        onNodeWithTag("devices.connectToggle").performScrollTo().assertExists()
         onNodeWithTag("member.remove.Ann's iPhone").performScrollTo().performClick()
         waitForText("Remove the Ann's iPhone?")
+        onNodeWithText("Sync stops right away. Favorites already on the iPhone stay there and cannot be erased from here.").assertExists()
         onNodeWithTag("confirm.removeMember").performClick()
         waitToast(app, "Ann's iPhone removed from your sync group")
+    }
+
+    @Test fun teammateIsRemovedOnlyAsAPerson() = runComposeUiTest {
+        // Case: teammate Anna with two devices; her rows; "Remove Anna…" and confirm.
+        // Expected: no per-device Remove on her rows; the confirmation names Anna; afterwards only this PC is listed.
+        val core = FakeCore("Ann's PC", DeviceKind.WINDOWS)
+        val anna = core.addTeammate("Anna", "Anna's iPhone" to DeviceKind.IPHONE, "Anna's MacBook" to DeviceKind.MAC)
+        val app = TestApp(core); show(app)
+        app.env.library.select(SidebarItem.Devices)
+        waitForTag("member.Anna's iPhone")
+        assertTrue(onAllNodesWithTag("member.remove.Anna's iPhone").fetchSemanticsNodes().isEmpty())
+        assertTrue(onAllNodesWithTag("member.remove.Anna's MacBook").fetchSemanticsNodes().isEmpty())
+        onNodeWithTag("devices.removePerson.${anna.personId}").performScrollTo().assertTextContains("Remove Anna…").performClick()
+        waitForText("Remove Anna and all their devices?")
+        onNodeWithText("All of their devices stop syncing with the group. What they already have stays on their devices.").assertExists()
+        onNodeWithTag("confirm.removePerson").performClick()
+        waitFor { app.env.devices.group.members.size == 1 }
+    }
+
+    @Test fun askToJoinFromDevicesAndAnswer() = runComposeUiTest {
+        // Case: this PC (in a group) sees the MacBook (in another shared group) under Invite to shared group; Ask to join;
+        // the MacBook declines; Done.
+        // Expected: the MacBook row has "Ask to join" (the iPhone row does not); the asking sheet shows the number and "Cancel request";
+        // the decline shows "MacBook Air said no this time".
+        val core = FakeCore("Ann's PC", DeviceKind.WINDOWS)
+        val app = TestApp(core); show(app)
+        app.env.library.select(SidebarItem.Devices)
+        waitForTag("nearby.askToJoin.demo-mac")
+        assertTrue(onAllNodesWithTag("nearby.askToJoin.demo-iphone").fetchSemanticsNodes().isEmpty())
+        onNodeWithTag("nearby.askToJoin.demo-mac").performScrollTo().performClick()
+        waitForTag("asking")
+        onNodeWithText("Waiting for someone on MacBook Air…").assertExists()
+        onNodeWithTag("asking.cancel").assertExists()
+        core.simulateJoinAnswer(InviteOutcome.DECLINED)
+        waitForText("MacBook Air said no this time")
+        onNodeWithTag("asking.done").performClick()
+        waitGone("asking")
+    }
+
+    @Test fun askingCanBeCancelled() = runComposeUiTest {
+        // Case: Ask to join, then Cancel request.
+        // Expected: the sheet closes and the core has no request waiting.
+        val core = FakeCore("Ann's PC", DeviceKind.WINDOWS)
+        val app = TestApp(core); show(app)
+        app.env.library.select(SidebarItem.Devices)
+        waitForTag("nearby.askToJoin.demo-mac")
+        onNodeWithTag("nearby.askToJoin.demo-mac").performScrollTo().performClick()
+        waitForTag("asking")
+        onNodeWithTag("asking.cancel").performClick()
+        waitGone("asking")
+        waitFor { core.outgoingJoinId == null }
+    }
+
+    @Test fun joinRequestPromptAcceptAndDecline() = runComposeUiTest {
+        // Case: Anna asks to join this PC's shared group; Decline. Ben asks; Accept.
+        // Expected: the prompt "Anna wants to join your shared group" with the number; decline closes it; accepting Ben toasts
+        // "Ben joined your shared group" and lists Ben as another person.
+        val core = FakeCore("Ann's PC", DeviceKind.WINDOWS)
+        val app = TestApp(core); show(app)
+        core.simulateIncomingJoinRequest("Anna")
+        waitForTag("joinRequest")
+        onNodeWithTag("joinRequest.title").assertTextContains("Anna wants to join your shared group")
+        onNodeWithText("58").assertExists()
+        onNodeWithText("They'll see only Team collections, never your Only me favorites.").assertExists()
+        onNodeWithTag("joinRequest.decline").performClick()
+        waitGone("joinRequest")
+        core.simulateIncomingJoinRequest("Ben", DeviceKind.ANDROID)
+        waitForTag("joinRequest")
+        onNodeWithTag("joinRequest.accept").performClick()
+        waitToast(app, "Ben joined your shared group")
+        waitFor { app.env.devices.group.people.any { !it.isMe && it.name == "Ben" } }
     }
 
     @Test fun devicesNameAndLeave() = runComposeUiTest {
@@ -454,66 +515,68 @@ class ScreensUiTest {
     }
 
     @Test fun onboardingCreateGroup() = runComposeUiTest {
-        // Case: a new PC (no group) → "This is my first device" → name + weak then good password → Create group.
-        // Expected: the welcome page; Create disabled for a short password; after creating, the Devices screen shows "My devices".
+        // Case: a new PC (no group) → "This is my first device" → name → Create group (no password to pick).
+        // Expected: the welcome page has Ask to join and no "Type a code"; the create card has no password field; after creating,
+        // the Devices screen shows "My devices" and the core has a group with that person name.
         val app = TestApp(FakeCore("New PC", DeviceKind.WINDOWS, hasGroup = false)); show(app)
         waitForTag("welcome")
         assertEquals(SidebarItem.Devices, app.env.library.sidebar)
         onNodeWithText("Your favorites on your PC and iPhone").assertExists()
+        onNodeWithTag("welcome.askToJoin").assertExists()
+        assertTrue(onAllNodesWithTag("welcome.code").fetchSemanticsNodes().isEmpty())
         onNodeWithTag("welcome.firstDevice").performClick()
         waitForTag("createGroup")
+        assertTrue(onAllNodesWithTag("create.password").fetchSemanticsNodes().isEmpty())
+        onNodeWithText("Then add your other devices and invite family from Devices.").assertExists()
         onNodeWithTag("create.personName").performTextInput("Ann")
-        onNodeWithTag("create.password").performTextInput("short")
-        onNodeWithTag("create.submit").assertIsNotEnabled()
-        onNodeWithTag("create.password").performTextReplacement("harbor-maple-71")
-        onNodeWithTag("create.password.strength").assertTextContains("Strong")
         onNodeWithTag("create.submit").performClick()
         waitForText("My devices")
         assertTrue(core { app.core.groupState() }.hasGroup)
         assertEquals("Ann", core { app.core.groupState() }.myPersonName)
     }
 
-    @Test fun onboardingJoinWithCode() = runComposeUiTest {
-        // Case: a new PC joins with a code typed against an address, first with a wrong code, then with the right one.
-        // Expected: the wrong code shows the core's error; the right code joins (welcome gone, the peer's favorites arrive).
-        val host = FakeCore("Ann's Mac", DeviceKind.MAC)
+    @Test fun onboardingAskToJoin() = runComposeUiTest {
+        // Case: a new PC → Ask to join → name "Ben" → Ask to join the MacBook; it accepts.
+        // Expected: only devices in a group are listed (the MacBook, not the iPhone); the waiting sheet shows the number; after
+        // Joined the sheet says "You joined the shared group on MacBook Air", the start page is gone and the person is "Ben".
         val pc = FakeCore("New PC", DeviceKind.WINDOWS, seed = false, hasGroup = false)
-        FakeCore.link(pc, host)
-        core { host.newInvite(myDevice = true) }
         val app = TestApp(pc); show(app)
         waitForTag("welcome")
-        onNodeWithTag("welcome.code").performClick()
-        waitForTag("joinGroup")
-        onNodeWithTag("join.address").performTextInput("192.168.1.20:52011")
-        onNodeWithTag("join.inviteCode").performTextInput("AAAA-BBBB")
-        onNodeWithTag("join.submit").performClick()
-        waitForTag("join.error")
-        onNodeWithTag("join.error").assertTextContains(CoreError.WrongDeviceCode().message!!)
-        onNodeWithTag("join.inviteCode").performTextReplacement(FakeCore.DEMO_DEVICE_CODE)
-        onNodeWithTag("join.submit").performClick()
+        onNodeWithTag("welcome.askToJoin").performClick()
+        waitForTag("askJoin")
+        onNodeWithTag("askJoin.name").performTextInput("Ben")
+        assertTrue(onAllNodesWithTag("askJoin.ask.demo-iphone").fetchSemanticsNodes().isEmpty())
+        onNodeWithTag("askJoin.ask.demo-mac").performClick()
+        waitForTag("asking")
+        onNodeWithText("58").assertExists()
+        pc.simulateJoinAnswer(InviteOutcome.JOINED)
+        waitForText("You joined the shared group on MacBook Air")
+        onNodeWithTag("asking.done").performClick()
         waitGone("welcome")
-        waitToast(app, "Joined. Your favorites are on their way.")
-        waitFor { core { pc.counts() }.all == 6 }
+        assertEquals("Ben", core { pc.groupState() }.myPersonName)
     }
 
-    @Test fun onboardingJoinWithPasswordWrongThenRight() = runComposeUiTest {
-        // Case: joining by group password: wrong password, then the right one.
-        // Expected: "That password didn't work. 4 tries left before a short wait."; then joined.
-        val host = FakeCore("Ann's Mac", DeviceKind.MAC)
-        val pc = FakeCore("New PC", DeviceKind.WINDOWS, seed = false, hasGroup = false)
-        FakeCore.link(pc, host)
-        val app = TestApp(pc); show(app)
+    @Test fun onboardingAskToJoinBetweenTwoFakes() = runComposeUiTest {
+        // Case: two app windows: a new PC asks Wen's PC (in a group) to join; Wen's PC accepts on its prompt.
+        // Expected: the prompt on Wen's PC shows the same number as the asking sheet; after Accept both list each other as people.
+        val wen = FakeCore("Wen's PC", DeviceKind.WINDOWS)
+        core { wen.setPersonName("Wen") }
+        val pc = FakeCore("Ben's PC", DeviceKind.WINDOWS, seed = false, hasGroup = false)
+        pc.joinTarget = wen
+        val asker = TestApp(pc); val member = TestApp(wen)
+        show(asker)
         waitForTag("welcome")
-        onNodeWithTag("welcome.code").performClick()
-        onNodeWithTag("join.address").performTextInput("10.0.0.2:4000")
-        onNodeWithTag("join.method.password").performClick()
-        onNodeWithTag("join.password").performTextInput("not-the-password")
-        onNodeWithTag("join.submit").performClick()
-        waitForTag("join.error")
-        onNodeWithTag("join.error").assertTextContains("That password didn't work. 4 tries left before a short wait.")
-        onNodeWithTag("join.password").performTextReplacement(FakeCore.DEMO_PASSWORD)
-        onNodeWithTag("join.submit").performClick()
-        waitGone("welcome")
+        onNodeWithTag("welcome.askToJoin").performClick()
+        onNodeWithTag("askJoin.name").performTextInput("Ben")
+        onNodeWithTag("askJoin.ask.demo-mac").performClick()
+        waitForTag("asking")
+        val number = asker.env.devices.outgoingJoin!!.request.numberText
+        waitFor { member.env.devices.incomingJoin != null }
+        assertEquals(number, member.env.devices.incomingJoin!!.numberText)
+        core { member.env.devices.answerJoinRequest(member.env.devices.incomingJoin!!, true) }
+        waitForText("You joined the shared group on MacBook Air")
+        assertEquals("Wen", core { pc.groupState() }.people.single { !it.isMe }.name)
+        assertEquals("Ben", core { wen.groupState() }.people.single { !it.isMe }.name)
     }
 
     @Test fun nearbyInviteOutgoing() = runComposeUiTest {

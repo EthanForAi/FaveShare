@@ -1,0 +1,186 @@
+package com.localpocket.android
+
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import com.localpocket.android.l10n.Tr
+import com.localpocket.android.model.AppModel
+import com.localpocket.android.platform.PastedContent
+import com.localpocket.android.platform.SyncControl
+import com.localpocket.android.ui.FaveRoot
+import com.localpocket.android.ui.Platform
+import com.localpocket.core.PeerEndpoint
+import com.localpocket.shared.fake.FakeCore
+import com.localpocket.shared.state.SubscriptionState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import java.util.Locale
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import com.localpocket.core.*
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Compose UI tests of joining and removal on the JVM (Robolectric, FakeCore): the same cases as
+ * the instrumented ScreensUiTest ones, so they run without an emulator.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class JoinScreensTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun onboardingCreateGroup() {
+        // Case: fresh phone: This is my first device → name (no password) → Create group → Open FaveShare.
+        // Expected: welcome shows the Android headline and no Scan button; no password field; "Your group is ready" with the Add my device hint; tabs after Open; the core has a group with that person name.
+        val h = rule.launch(FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false, hasGroup = false))
+        rule.onNodeWithText("Your favorites on all your devices").assertIsDisplayed()
+        assertTrue(rule.onAllNodesWithTag("onboarding.scan").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("onboarding.firstDevice").tap()
+        rule.onNodeWithTag("onboarding.createName").performTextReplacement("Wen")
+        assertTrue(rule.onAllNodesWithTag("password.field").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("onboarding.create").tap()
+        rule.waitText("Your group is ready")
+        rule.onNodeWithText("Now open FaveShare on your other devices, on the same Wi-Fi, and add them from Devices › Add my device.").assertExists()
+        rule.onNodeWithTag("onboarding.open").tap()
+        rule.waitUntil(5000) { h.model.onboarding == null }
+        rule.onNodeWithTag("tab.favorites").assertIsDisplayed()
+        val g = runBlocking { h.core.groupState() }
+        assertTrue(g.hasGroup); assertEquals("Wen", g.myPersonName)
+    }
+
+    @Test fun onboardingAskToJoin() {
+        // Case: Ask to join → name "Ben" → Ask to join the MacBook → the MacBook accepts.
+        // Expected: only the MacBook (in a group) is listed; the waiting sheet shows 58; after Joined the sheet says so and onboarding closes.
+        val h = rule.launch(FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false, hasGroup = false))
+        rule.onNodeWithTag("onboarding.askToJoin").tap()
+        rule.onNodeWithTag("askJoin.name").performTextReplacement("Ben")
+        rule.onNodeWithTag("askJoin.ask.demo-mac").assertExists()
+        assertTrue(rule.onAllNodesWithTag("askJoin.ask.demo-iphone").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("askJoin.ask.demo-mac").tap()
+        rule.waitText("Waiting for someone on MacBook Air…")
+        rule.onNodeWithText("58").assertExists()
+        h.core.simulateJoinAnswer(InviteOutcome.JOINED)
+        rule.waitText("You joined the shared group on MacBook Air")
+        rule.onNodeWithTag("asking.done").tap()
+        rule.waitUntil(5000) { h.model.onboarding == null }
+        assertEquals("Ben", runBlocking { h.core.groupState() }.myPersonName)
+    }
+
+    @Test fun devicesRenameAndNoPasswordUi() {
+        // Case: Devices tab: rename this phone; look for the old password / Add a device / QR controls; open Add my device.
+        // Expected: rename toast; no "Add a device", password or QR controls; Add my device lists nearby devices with Add and no QR fallback.
+        val h = rule.launch()
+        rule.onNodeWithTag("tab.devices").tap()
+        rule.onNodeWithTag("devices.rename").tap()
+        rule.onNodeWithTag("devices.deviceName").performTextReplacement("Kitchen phone")
+        rule.onNodeWithTag("devices.deviceName.ok").tap()
+        rule.waitToast("This phone is now “Kitchen phone”")
+        for (tag in listOf("devices.add", "password.reveal", "devices.qr", "addMine.qr")) assertTrue(tag, rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("devices.addMine").performScrollTo().tap()
+        rule.onNodeWithTag("nearby.add.demo-iphone").assertExists()
+        assertTrue(rule.onAllNodesWithTag("addMine.qr").fetchSemanticsNodes().isEmpty())
+        assertEquals("Kitchen phone", h.core.deviceName)
+    }
+
+    @Test fun devicesTeammateRemovedAsAPerson() {
+        // Case: teammate Anna (two devices); tap "Remove Anna…" and confirm.
+        // Expected: her device rows have no menu; the confirm dialog names Anna; after it she is gone.
+        val core = FakeCore("Pixel 9", DeviceKind.ANDROID)
+        val anna = core.addTeammate("Anna", "Anna's iPhone" to DeviceKind.IPHONE, "Anna's MacBook" to DeviceKind.MAC)
+        val h = rule.launch(core)
+        rule.onNodeWithTag("tab.devices").tap()
+        rule.onNodeWithTag("member.Anna's iPhone").assertExists()
+        assertTrue(rule.onAllNodesWithTag("member.menu.Anna's iPhone").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("devices.removePerson.${anna.personId}").performScrollTo().tap()
+        rule.onNodeWithText("Remove Anna and all their devices?").assertExists()
+        rule.onNodeWithTag("confirm.ok").tap()
+        rule.waitUntil(5000) { h.model.groupState?.members?.size == 1 }
+    }
+
+    @Test fun joinRequestPromptAccept() {
+        // Case: Anna asks to join this phone's group; Accept.
+        // Expected: the prompt shows "Anna wants to join your shared group" and 58; after Accept the toast and Anna in the list.
+        val h = rule.launch()
+        h.core.simulateIncomingJoinRequest("Anna")
+        rule.waitText("Anna wants to join your shared group")
+        rule.onNodeWithText("58").assertExists()
+        rule.onNodeWithTag("joinRequest.accept").tap()
+        rule.waitToast("Anna joined your shared group")
+        assertEquals("Anna", h.model.groupState?.people?.single { !it.isMe }?.name)
+    }
+}
+
+class FakeSync(allowed: Boolean = true) : SyncControl {
+    override val networkAllowed = MutableStateFlow(allowed)
+    override val discovered = MutableStateFlow<List<PeerEndpoint>>(emptyList())
+    var syncs = 0
+    override suspend fun syncNow() { syncs++ }
+    override suspend fun refreshAdvertisement() {}
+}
+
+/** Records what screens asked Android to do. */
+class FakePlatform : Platform {
+    var clipboard: PastedContent? = null
+    val copied = ArrayList<String>(); val shared = ArrayList<String>(); val opened = ArrayList<String>()
+    var pickedPhotos: List<String> = emptyList(); var pickedFiles: List<String> = emptyList()
+    override fun copyText(text: String) { copied.add(text) }
+    override fun copyFile(path: String, filename: String?, mime: String?) { copied.add("file:$filename") }
+    override fun shareText(text: String) { shared.add(text) }
+    override fun shareFile(path: String, filename: String?, mime: String?) { shared.add("file:$filename") }
+    override fun viewFile(path: String, filename: String?, mime: String?): Boolean { opened.add(path); return true }
+    override fun openUrl(url: String) { opened.add(url) }
+    override fun pickPhotos(onPicked: (List<String>) -> Unit) = onPicked(pickedPhotos)
+    override fun pickFiles(onPicked: (List<String>) -> Unit) = onPicked(pickedFiles)
+    override fun readClipboard(): PastedContent? = clipboard
+    override fun openAppSettings() {}
+    var bought = false
+    override suspend fun buy(): Boolean { bought = true; return true }
+    override fun manageSubscription() {}
+    override val priceText: String? = "$0.99"
+    var lang = ""
+    override fun setLanguage(tag: String) { lang = tag }
+    override val languageTag: String get() = lang
+    override val versionName: String = "1.1.0"
+}
+
+class Harness(val core: FakeCore, val model: AppModel, val platform: FakePlatform, val sync: FakeSync)
+
+fun ComposeContentTestRule.launch(
+    core: FakeCore = FakeCore("Pixel 9", com.localpocket.core.DeviceKind.ANDROID),
+    sub: SubscriptionState = SubscriptionState(true), allowed: Boolean = true,
+): Harness {
+    Tr.install(Locale.ENGLISH)
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    val sync = FakeSync(allowed)
+    val model = AppModel(core, scope, sync, sub, toastMs = 60_000)
+    // Robolectric runs the test on the main thread: start without blocking it, then let the looper run.
+    scope.launch { model.start() }
+    val p = FakePlatform()
+    setContent { FaveRoot(model, p) }
+    waitUntil(5000) { model.started }
+    waitForIdle()
+    return Harness(core, model, p, sync)
+}
+
+fun ComposeContentTestRule.waitText(text: String, substring: Boolean = false, timeout: Long = 5000) =
+    waitUntil(timeout) { onAllNodesWithText(text, substring).fetchSemanticsNodes().isNotEmpty() }
+
+fun ComposeContentTestRule.toast(): String? = runCatching<String?> {
+    val cfg = onNodeWithTag("toast.text", useUnmergedTree = true).fetchSemanticsNode().config
+    cfg[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString { a -> a.text }
+}.getOrNull()
+
+fun ComposeContentTestRule.waitToast(expected: String, timeout: Long = 5000) { waitUntil(timeout) { toast() == expected } }
+
+/** Click through the semantics action (works in sheets and dialogs, which are separate windows). */
+fun SemanticsNodeInteraction.tap(): SemanticsNodeInteraction = performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
