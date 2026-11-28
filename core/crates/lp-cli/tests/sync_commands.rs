@@ -435,14 +435,15 @@ fn join_through_a_serving_member() {
 // Case: three other devices: "Laptop" joins with the device code (one of my devices, My
 // devices has a typed password), two "Twin"s join with the password (new people in my
 // shared group, random password). Removal by the shared name "Twin" is tried; the first
-// Twin is removed by its full id (text), then Laptop by an 8-character id prefix (JSON).
-// Expected: 4 members before; the Twin → text "removed <id>" with no advice (the shared
-// group's password changes by itself, so 1.1 recommends nothing; 1.0 had one group and
-// always said "change the group password with `lp passwd`"); Laptop → {removed: <full id>,
-// password_change_recommended: true} (a My devices removal recommends a new password);
-// `members` then flags both removed (text: "… (removed)") and `status` recommends a password
-// change (for My devices) with 1 peer left; the shared name is refused with exit 2 "error:
-// invalid input: ambiguous device Twin"; after `passwd` the recommendation is gone.
+// Twin's removal by its full id is tried (a teammate: since 28 Nov 2026 teammates are removed
+// only as a whole person), then Laptop is removed by an 8-character id prefix (JSON).
+// Expected: 4 members before; the shared name is refused with exit 2 "error: invalid input:
+// ambiguous device Twin"; the Twin by id is refused with exit 2 "error: invalid input: a
+// teammate's device: remove the whole person" and nothing is recommended; Laptop →
+// {removed: <full id>, password_change_recommended: true} (a My devices removal recommends a
+// new password); `members` then flags only Laptop removed (text: "… (removed)") and `status`
+// recommends a password change (for My devices) with 2 peers left (the Twins); after `passwd` the
+// recommendation is gone.
 #[test]
 fn remove_by_prefix_name_and_ambiguity() {
     let (_tmp, d) = dirs(4);
@@ -473,8 +474,8 @@ fn remove_by_prefix_name_and_ambiguity() {
         "error: invalid input: ambiguous device Twin"
     );
     assert_eq!(
-        ok_text(&d[0], &["remove", &twin1]),
-        format!("removed {twin1}")
+        fails(&d[0], &["remove", &twin1], 2),
+        "error: invalid input: a teammate's device: remove the whole person"
     );
     assert_eq!(ok(&d[0], &["status"])["password_change_recommended"], false);
     assert_eq!(
@@ -489,11 +490,7 @@ fn remove_by_prefix_name_and_ambiguity() {
         .filter(|m| m["removed"] == true)
         .map(|m| m["device"].as_str().unwrap())
         .collect();
-    let mut want = vec![laptop.as_str(), twin1.as_str()];
-    want.sort();
-    let mut got = removed.clone();
-    got.sort();
-    assert_eq!(got, want);
+    assert_eq!(removed, vec![laptop.as_str()], "the Twin stays");
     let text = ok_text(&d[0], &["members"]);
     assert!(
         text.lines()
@@ -503,7 +500,7 @@ fn remove_by_prefix_name_and_ambiguity() {
     assert!(text.lines().next().unwrap().ends_with("(this device)"));
     let st = ok(&d[0], &["status"]);
     assert_eq!(st["password_change_recommended"], true);
-    assert_eq!(st["total_peers"], 1);
+    assert_eq!(st["total_peers"], 2, "the two Twins stay");
     // A second removal of the same device: it is no longer a member.
     assert_eq!(
         fails(&d[0], &["remove", &laptop], 3),

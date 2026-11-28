@@ -106,3 +106,28 @@ app build / screenshots, `device` = on the owner's Mac and iPhones). **Result** 
 | SG-10 | Person rules in a shared group | Founder names its person; a new person joins with its own id; nobody joins another existing person | crypto | `shared_groups::people_in_a_shared_group` |
 | SG-11 | Old paths ("Invite family" code, group password as a new person) | The joiner goes into the shared group (made on demand), never into My devices | node | `e2e::team_members_see_shared_collections_only`, `clipboard`, `leaving` |
 | SG-12 | Apps | "Shared group" section; "Leave shared group" with confirmation; translations in 20 languages | app | builds, unit and UI tests |
+
+## F. Ask to join (1.2, owner 28 November 2026; `docs/design-shared-groups.md`)
+
+| ID | Case | Expected result | Level | Test |
+|---|---|---|---|---|
+| ASK-01 | Member with My devices only; new device asks with a typed name | Prompt shows the typed name and the same number; Accept makes a shared group and admits the asker as a new person; Team favorites flow, Only me does not | node | `ask_to_join::accept_admits_a_new_person_into_a_shared_group_made_for_it` |
+| ASK-02 | No typed name | Prompt shows the model ("iPhone 17", or "Mac"), never the device name | node | `ask_to_join::without_a_typed_name_the_prompt_shows_the_model_never_the_device_name` |
+| ASK-03 | Member already in a shared group with a teammate | Asker becomes a third person; the teammate sees it | node | `ask_to_join::accept_into_an_existing_shared_group_reaches_teammates` |
+| ASK-04 | Decline; ask again | Declined; second one Declined without a prompt | node | `ask_to_join::decline_changes_nothing_and_mutes_the_asker` |
+| ASK-05 | Asker cancels; member answers late | Prompt closes; NotFound; no answer event | node | `ask_to_join::cancelling_withdraws_the_prompt` |
+| ASK-06 | Nobody answers | Prompt closes after the timeout; asker NoAnswer | node | `ask_to_join::unanswered_request_expires_on_both_sides` |
+| ASK-07 | Second asker; invitation prompt showing; request showing and an invitation arrives | Busy each time; one prompt on screen | node | `ask_to_join::second_asker_and_an_invitation_prompt_make_it_busy` |
+| ASK-08 | Asker with an offline device of its own | Whole person admitted; the offline device joins when back | node | `ask_to_join::asker_with_own_devices_moves_its_whole_person_and_the_offline_device_follows` |
+| ASK-09 | Asker in another shared group | Leaves it (the old group sees it removed) | node | `ask_to_join::asker_in_another_shared_group_leaves_it` |
+| ASK-10 | Two people with two devices each; phone asks phone | All four in one shared group, two persons; My devices unchanged | node | `ask_to_join::four_devices_two_people_phone_asks_phone` |
+| ASK-11 | Member / asker shuts down mid-request | NoAnswer / prompt withdrawn, nothing admitted | node | `ask_to_join::member_shutdown_mid_request_ends_with_no_answer`, `asker_shutdown_withdraws_the_request` |
+| ASK-12 | Repeated requests from one device; window of 10 | 4th from one device Busy; 11th per window closed before the handshake | node | `ask_to_join::repeated_requests_from_one_device_hear_busy`, `ask::tests::the_request_window_slides` |
+| ASK-13 | Claims: member's person or device, teammate's person or device | Refused before any prompt; nothing added | node | `ask_to_join::requests_claiming_a_person_they_cannot_be_are_refused` |
+| ASK-14 | After Accept: other keys, other person | Refused; nothing added | node, crypto | `ask_to_join::changing_who_it_is_after_accept_is_refused`, `ask_to_join::info_that_differs_from_the_request_is_refused` |
+| ASK-15 | Older build: no `j`; `j` but unknown preamble | Not offered / Invalid; error within 5 s, no hang | node | `ask_to_join::older_builds_without_the_key_or_the_preamble` |
+| ASK-16 | `j=1` only in a group and while advertising | No group, paused, background, removed, left → no `j`; My devices or shared group only → `j=1` | node | `ask_to_join::discovery_flag_follows_group_and_gate` |
+| ASK-17 | Already a member; member left its group | AlreadyMember; Failed | node | `ask_to_join::already_member_and_a_member_that_left_its_group` |
+| ASK-18 | Protocol: answers, versions, welcome checks, claim table | As sent; another version Refused; a welcome admitting it as someone else refused | crypto | `tests::ask_to_join::*` |
+| ASK-19 | FFI and Swift adapter | Same flow and events through `LocalPocketNode` and `RustCore`; `canAskToJoin`, TXT `j` parsed | ffi, swift | `release_features::ask_to_join_and_its_events_through_the_ffi`, `AskToJoinBridgeTests`, `MappingTests`, `DiscoveryTests.testJoinRequestFlag` |
+| ASK-20 | Teammates removed only as a whole person | `remove_member` of a teammate's device is Invalid; `remove_person` works | node, ffi, swift | `four_devices_membership::other_persons_mac_cannot_remove_my_phone_alone` and the above |

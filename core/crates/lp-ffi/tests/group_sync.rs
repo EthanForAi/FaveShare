@@ -361,7 +361,9 @@ fn attempts_left_is_per_host_and_resets_on_success() {
             .unwrap();
         assert_eq!(j.admitter_name, "Studio");
         assert_eq!(j.members.len(), 2);
-        a.remove_member(b.device_id()).await.unwrap();
+        // B is a teammate (a new person): removed as a whole person.
+        let bp = b.group_state().await.unwrap().my_person_id;
+        assert_eq!(a.remove_person(bp).await.unwrap(), 1);
         wait_for("B out of the shared group", 5, || async {
             !b.group_state().await.unwrap().in_shared
         })
@@ -973,6 +975,7 @@ fn bonjour_results_through_the_boundary() {
             kind: info.txt.get("k").cloned(),
             model: info.txt.get("n").cloned(),
             invites: info.txt.get("i").map(String::as_str) == Some("1"),
+            join_requests: info.txt.get("j").map(String::as_str) == Some("1"),
         };
         b.peers_changed(vec![peer(Some("ffffffffffffffff".into())), peer(None)]);
         tokio::time::sleep(std::time::Duration::from_millis(600)).await;

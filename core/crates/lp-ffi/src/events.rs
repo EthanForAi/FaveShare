@@ -91,6 +91,18 @@ pub enum FfiEvent {
         outcome: crate::types::FfiInviteOutcome,
         name: String,
     },
+    /// Someone nearby asks to join this device's shared group; answer with
+    /// `answer_join_request`.
+    JoinRequestReceived {
+        request: crate::types::FfiIncomingJoinRequest,
+    },
+    /// The request `id` shown here is gone (answered, withdrawn or timed out).
+    JoinRequestClosed { id: u64 },
+    /// How an "Ask to join" request this device sent ended.
+    JoinRequestAnswered {
+        id: u64,
+        outcome: crate::types::FfiInviteOutcome,
+    },
 }
 
 /// Implemented by the app. Called on the core's `lp-events` thread, one event at a time; the
@@ -217,6 +229,24 @@ pub(crate) fn convert(e: CoreEvent, r: Option<&dyn Resolve>) -> FfiEvent {
             id,
             outcome: outcome.into(),
             name,
+        },
+        CoreEvent::JoinRequestReceived {
+            id,
+            from_name,
+            from_kind,
+            number,
+        } => FfiEvent::JoinRequestReceived {
+            request: crate::types::FfiIncomingJoinRequest {
+                id,
+                from_name,
+                from_kind: from_kind.into(),
+                number,
+            },
+        },
+        CoreEvent::JoinRequestClosed { id } => FfiEvent::JoinRequestClosed { id },
+        CoreEvent::JoinRequestAnswered { id, outcome } => FfiEvent::JoinRequestAnswered {
+            id,
+            outcome: outcome.into(),
         },
     }
 }
@@ -829,7 +859,33 @@ mod more_tests {
                     name: "iPhone 17".into(),
                 },
             ));
+            // "Ask to join" answers reuse the invitation outcomes.
+            rows.push((
+                CoreEvent::JoinRequestAnswered { id: 11, outcome: o },
+                FfiEvent::JoinRequestAnswered { id: 11, outcome: f },
+            ));
         }
+        // "Ask to join" (1.2): every field copied.
+        rows.push((
+            CoreEvent::JoinRequestReceived {
+                id: u64::MAX,
+                from_name: "Anna".into(),
+                from_kind: DeviceKind::Iphone,
+                number: 58,
+            },
+            FfiEvent::JoinRequestReceived {
+                request: crate::types::FfiIncomingJoinRequest {
+                    id: u64::MAX,
+                    from_name: "Anna".into(),
+                    from_kind: crate::types::FfiDeviceKind::Iphone,
+                    number: 58,
+                },
+            },
+        ));
+        rows.push((
+            CoreEvent::JoinRequestClosed { id: 12 },
+            FfiEvent::JoinRequestClosed { id: 12 },
+        ));
         let r: &dyn Resolve = &Stub;
         for (core, want) in rows {
             let label = format!("{core:?}");
@@ -989,6 +1045,24 @@ mod more_tests {
                     people: vec![],
                     number: 1,
                     mine: false,
+                },
+                false,
+            ),
+            // "Ask to join" events carry what the app must show: never merged.
+            (
+                CoreEvent::JoinRequestReceived {
+                    id: 1,
+                    from_name: String::new(),
+                    from_kind: DeviceKind::Iphone,
+                    number: 1,
+                },
+                false,
+            ),
+            (CoreEvent::JoinRequestClosed { id: 1 }, false),
+            (
+                CoreEvent::JoinRequestAnswered {
+                    id: 1,
+                    outcome: lp_model::InviteOutcome::Joined,
                 },
                 false,
             ),

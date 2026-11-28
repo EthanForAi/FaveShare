@@ -23,16 +23,6 @@ final class Build5UITests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "identifier == %@ AND (label == 'Invite' OR label == 'Add')", id)).firstMatch
     }
 
-    /// Welcome › Scan a code › Type the code instead: the local network step (1.1: "Find my devices" left the
-    /// welcome screen; typing a code is reached from the scan screen).
-    private func openTypeTheCode(_ app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["onboarding.scan"].waitForExistence(timeout: 10))
-        app.buttons["onboarding.scan"].tap()
-        let typeCode = app.buttons["scan.typeCode"]
-        XCTAssertTrue(typeCode.waitForExistence(timeout: 5))
-        typeCode.tap()
-    }
-
     /// Scrolls the current screen up until `e` can be tapped.
     private func reveal(_ e: XCUIElement, in app: XCUIApplication, tries: Int = 8) {
         var n = 0
@@ -198,79 +188,48 @@ final class Build5UITests: XCTestCase {
         XCTAssertEqual(result.label, "My iPhone 17 is now one of your devices")
         app.buttons["inviting.done"].tap()
         XCTAssertTrue(app.buttons["fab.add"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["onboarding.scan"].exists)
+        XCTAssertFalse(app.buttons["onboarding.askToJoin"].exists)
     }
 
     func testOnboardingBackNavigation() {
-        // Case: welcome → Scan a code → Type the code instead → Continue → found device → join screen, then Back
-        // four times (1.1: "Find my devices" left the welcome screen; typing a code is reached from the scan screen).
-        // Expected: each Back returns to the step before: join screen → finding → local network → scan → welcome.
-        let app = launch(["-LPOnboarding", "YES"], simulateMac: true)
-        openTypeTheCode(app)
-        XCTAssertTrue(app.buttons["onboarding.continue"].waitForExistence(timeout: 5))
-        app.buttons["onboarding.continue"].tap()
-        let found = app.buttons["onboarding.found"].firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 8))
-        found.tap()
-        XCTAssertTrue(app.buttons["onboarding.join"].waitForExistence(timeout: 5))
-        let back = app.navigationBars.buttons.element(boundBy: 0)
-        back.tap()
-        XCTAssertTrue(app.buttons["onboarding.found"].firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["onboarding.join"].exists)
+        // Case: welcome → Ask to join, Back; → This is my first device, Back.
+        // Expected: each step shows its own screen and Back returns to the welcome screen.
+        let app = launch(["-LPOnboarding", "YES"])
+        XCTAssertTrue(app.buttons["onboarding.askToJoin"].waitForExistence(timeout: 10))
+        app.buttons["onboarding.askToJoin"].tap()
+        XCTAssertTrue(app.textFields["askJoin.name"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.buttons["onboarding.continue"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["onboarding.askToJoin"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["askJoin.name"].exists)
+        app.buttons["onboarding.firstDevice"].tap()
+        XCTAssertTrue(app.buttons["onboarding.create"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.buttons["scan.typeCode"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["onboarding.continue"].exists)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.buttons["onboarding.scan"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["scan.typeCode"].exists)
+        XCTAssertTrue(app.buttons["onboarding.firstDevice"].waitForExistence(timeout: 5))
     }
 
-    func testOnboardingWrongCodeThenWrongPasswordThenRightPassword() {
-        // Case: join the simulated Mac with a wrong code, then a wrong password, then the right password.
-        // Expected: "That code didn't match…"; "That password didn't work. 4 tries left before a short wait."; then
-        // "You are in" and the app.
-        let app = launch(["-LPOnboarding", "YES"], simulateMac: true)
-        openTypeTheCode(app)
-        app.buttons["onboarding.continue"].tap()
-        let found = app.buttons["onboarding.found"].firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 8))
-        found.tap()
-        let code = app.textFields["onboarding.deviceCode"]
-        XCTAssertTrue(code.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["onboarding.join"].isEnabled, "fewer than 8 code characters")
-        code.tap()
-        code.typeText("AAAA-BBBB")
-        app.buttons["onboarding.join"].tap()
-        XCTAssertTrue(text(app, containing: "That code didn't match").waitForExistence(timeout: 5))
-        app.buttons["Group password"].tap()
-        let field = app.textFields["password.field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("wrong-password")
-        app.buttons["onboarding.join"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "4 tries left")).firstMatch.waitForExistence(timeout: 5))
-        field.tap()
-        field.press(forDuration: 1.0)
-        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
-        field.typeText(XCUIKeyboardKey.delete.rawValue)
-        field.typeText("harbor-maple-71")
-        app.buttons["onboarding.join"].tap()
-        XCTAssertTrue(app.buttons["onboarding.open"].waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts["You are in"].exists)
+    func testCreateGroupAsksNoPassword() {
+        // Case: welcome → This is my first device → Create group (name left empty).
+        // Expected: no password field and no strength meter; "Your group is ready", then the app.
+        let app = launch(["-LPOnboarding", "YES"])
+        XCTAssertTrue(app.buttons["onboarding.firstDevice"].waitForExistence(timeout: 10))
+        app.buttons["onboarding.firstDevice"].tap()
+        XCTAssertTrue(app.buttons["onboarding.create"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["password.field"].exists)
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
+        app.buttons["onboarding.create"].tap()
+        XCTAssertTrue(app.staticTexts["Your group is ready"].waitForExistence(timeout: 8))
         app.buttons["onboarding.open"].tap()
         XCTAssertTrue(app.buttons["fab.add"].waitForExistence(timeout: 5))
     }
 
     func testManualAddressValidation() {
-        // Case: (Scan a code › Type the code instead ›) Finding your devices › "Not showing? Enter the Mac's address",
-        // "my mac" → Continue; then "127.0.0.1:47700".
-        // Expected: "Check the address and port." for the first; the second opens the join screen for "Mac".
-        let app = launch(["-LPOnboarding", "YES"])
-        openTypeTheCode(app)
-        app.buttons["onboarding.continue"].tap()
-        let manual = app.buttons["Not showing? Enter the Mac's address"]
+        // Case: Devices › "Not connecting? Enter the Mac's address" (for a member Bonjour can't find): "my mac" →
+        // Continue; then "127.0.0.1:47700".
+        // Expected: "Check the address and port." for the first; the second closes the sheet with the toast
+        // "Connecting to 127.0.0.1:47700…".
+        let app = launch(["-LPScreen", "devices"])
+        let manual = app.buttons["devices.address"]
+        reveal(manual, in: app, tries: 14)
         XCTAssertTrue(manual.waitForExistence(timeout: 5))
         manual.tap()
         let address = app.textFields["Address"]
@@ -285,19 +244,17 @@ final class Build5UITests: XCTestCase {
         address.typeText(XCUIKeyboardKey.delete.rawValue)
         address.typeText("127.0.0.1:47700")
         app.buttons["Continue"].tap()
-        XCTAssertTrue(app.buttons["onboarding.join"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Mac"].exists)
+        XCTAssertTrue(text(app, containing: "Connecting to 127.0.0.1:47700").waitForExistence(timeout: 5))
     }
 
     func testOnboardingButtonsWithoutSubscriptionOpenPaywall() {
-        // Case: -LPSubscription inactive on the welcome screen: Scan a code (1.1: the way to join another device;
-        // "Find my devices" left the welcome screen).
-        // Expected: the paywall instead of the next step (no scan screen).
+        // Case: -LPSubscription inactive on the welcome screen: Ask to join.
+        // Expected: the paywall instead of the next step (no Ask to join screen).
         let app = launch(["-LPOnboarding", "YES", "-LPSubscription", "inactive"])
-        XCTAssertTrue(app.buttons["onboarding.scan"].waitForExistence(timeout: 10))
-        app.buttons["onboarding.scan"].tap()
+        XCTAssertTrue(app.buttons["onboarding.askToJoin"].waitForExistence(timeout: 10))
+        app.buttons["onboarding.askToJoin"].tap()
         XCTAssertTrue(app.staticTexts["Save once. Share anywhere."].waitForExistence(timeout: 10))
-        XCTAssertFalse(app.buttons["scan.typeCode"].exists)
+        XCTAssertFalse(app.textFields["askJoin.name"].exists)
     }
 
     // MARK: Removed and leaving
@@ -305,13 +262,13 @@ final class Build5UITests: XCTestCase {
     func testRemovedStartScreen() {
         // Case: -LPScreen removed.
         // Expected: the welcome screen with the note "This iPhone was removed from its group…" and every way to start:
-        // Scan a code, Add my device, Invite to shared group, This is my first device (1.1: no Find my devices).
+        // Add my device, Invite to shared group, Ask to join, This is my first device (no Scan a code).
         let app = launch(["-LPScreen", "removed"])
         XCTAssertTrue(text(app, containing: "This iPhone was removed from its group").waitForExistence(timeout: 10))
-        for id in ["onboarding.scan", "onboarding.addMine", "onboarding.nearby", "onboarding.firstDevice"] {
+        for id in ["onboarding.addMine", "onboarding.nearby", "onboarding.askToJoin", "onboarding.firstDevice"] {
             XCTAssertTrue(app.buttons[id].exists, id)
         }
-        XCTAssertFalse(app.buttons["onboarding.findMac"].exists)
+        XCTAssertFalse(app.buttons["onboarding.scan"].exists)
     }
 
     func testMacRemovesThisIPhoneShowsRemovedScreen() {
@@ -418,5 +375,71 @@ final class Build5UITests: XCTestCase {
             XCTAssertTrue(element(app).waitForExistence(timeout: 10), screen)
             app.terminate()
         }
+    }
+
+    // MARK: Ask to join
+
+    func testAskToJoinFromDevicesDeclinedBusyAndCancel() {
+        // Case: Devices › Ask to join next to the MacBook Air: declined; relaunched busy; relaunched and cancelled.
+        // Expected: "MacBook Air said no this time"; "MacBook Air is answering someone else. Try again in a moment.";
+        // Cancel request closes the sheet and no answer shows afterwards.
+        for (outcome, expected) in [("declined", "MacBook Air said no this time"),
+                                    ("busy", "MacBook Air is answering someone else. Try again in a moment.")] {
+            let app = launch(["-LPScreen", "devices", "-LPJoinOutcome", outcome])
+            let ask = app.buttons["nearby.askToJoin.demo-mac"]
+            reveal(ask, in: app, tries: 10)
+            XCTAssertTrue(ask.waitForExistence(timeout: 8))
+            ask.tap()
+            let result = app.staticTexts["asking.result"]
+            XCTAssertTrue(result.waitForExistence(timeout: 10))
+            XCTAssertEqual(result.label, expected)
+            app.terminate()
+        }
+        let app = launch(["-LPScreen", "devices"])
+        let ask = app.buttons["nearby.askToJoin.demo-mac"]
+        reveal(ask, in: app, tries: 10)
+        ask.tap()
+        let cancel = app.buttons["asking.cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertFalse(app.staticTexts["asking.result"].waitForExistence(timeout: 4))
+    }
+
+    func testIncomingJoinRequestAcceptAndDecline() {
+        // Case: -LPScreen join-request ("Anna wants to join your shared group"): Accept; relaunched: Decline.
+        // Expected: title and "Number 58"; Accept → toast "Anna joined your shared group"; Decline → the prompt
+        // closes without that toast.
+        var app = launch(["-LPScreen", "join-request"])
+        let title = app.staticTexts["joinRequest.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 10))
+        XCTAssertEqual(title.label, "Anna wants to join your shared group")
+        XCTAssertEqual(app.staticTexts["invite.number"].label, "Number 58")
+        app.buttons["joinRequest.accept"].tap()
+        XCTAssertTrue(app.staticTexts["Anna joined your shared group"].waitForExistence(timeout: 5))
+        app.terminate()
+        app = launch(["-LPScreen", "join-request"])
+        XCTAssertTrue(app.buttons["joinRequest.decline"].waitForExistence(timeout: 10))
+        app.buttons["joinRequest.decline"].tap()
+        XCTAssertFalse(app.staticTexts["joinRequest.title"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Anna joined your shared group"].exists)
+    }
+
+    // MARK: Teammates
+
+    func testTeammateRowsOfferOnlyRemovePerson() {
+        // Case: Devices with Anna (two devices) in the shared group (-LPMockTeam).
+        // Expected: "Remove Anna…" shows; her devices have no options menu (no per-device Remove); confirming removes her.
+        let app = launch(["-LPScreen", "devices", "-LPMockTeam", "YES"])
+        let removeAnna = app.buttons["devices.removePerson.p-anna"]
+        reveal(removeAnna, in: app, tries: 8)
+        XCTAssertTrue(removeAnna.waitForExistence(timeout: 8))
+        XCTAssertEqual(removeAnna.label, "Remove Anna…")
+        XCTAssertFalse(app.buttons["devices.deviceMenu.demo-anna-iphone"].exists)
+        XCTAssertFalse(app.buttons["devices.deviceMenu.demo-anna-mac"].exists)
+        removeAnna.tap()
+        let confirm = app.buttons.matching(NSPredicate(format: "label == 'Remove'")).firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        XCTAssertFalse(removeAnna.waitForExistence(timeout: 3))
     }
 }

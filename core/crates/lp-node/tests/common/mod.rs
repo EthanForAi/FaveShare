@@ -164,6 +164,7 @@ impl Dev {
             kind: txt("k"),
             model: txt("n"),
             invites: txt("i").as_deref() == Some("1"),
+            join_requests: txt("j").as_deref() == Some("1"),
         }
     }
 

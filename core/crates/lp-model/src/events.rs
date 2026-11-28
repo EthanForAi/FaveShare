@@ -69,6 +69,20 @@ pub enum CoreEvent {
         outcome: InviteOutcome,
         name: String,
     },
+    /// Someone nearby asks to join this device's shared group; answer with
+    /// `answer_join_request(id, …)`. `from_name`: the name they typed, else their device model.
+    /// `number` must match the number the asking device shows.
+    JoinRequestReceived {
+        id: u64,
+        from_name: String,
+        from_kind: DeviceKind,
+        number: u8,
+    },
+    /// The request `id` on this device is gone (answered, withdrawn, timed out).
+    JoinRequestClosed { id: u64 },
+    /// How an "Ask to join" request this device sent ended (`Joined`: my person is now in
+    /// the member's shared group).
+    JoinRequestAnswered { id: u64, outcome: InviteOutcome },
 }
 
 /// How an invitation this device sent ended.

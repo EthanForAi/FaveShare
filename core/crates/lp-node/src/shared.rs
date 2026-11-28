@@ -67,9 +67,10 @@ impl Inner {
 
     /// What a My devices session sends: the person's shared group as this device knows it.
     pub(crate) fn shared_state_blob(&self) -> Option<Vec<u8>> {
+        let departing = lock(&self.state).departing_shared;
         let st = SharedState {
             hlc: self.shared_hlc(),
-            group: if self.in_shared() {
+            group: if self.in_shared() && !departing {
                 self.bundle(Layer::Shared)
             } else {
                 None
@@ -122,11 +123,15 @@ impl Inner {
                     // Another of my devices left with my whole person: say so in the shared
                     // group too (its own sessions may not reach everyone), then forget it.
                     self.set_shared_hlc(st.hlc)?;
+                    // From now on this device says "no group" too: with the same hlc, its
+                    // group would otherwise win the tie on a device that already forgot it.
+                    lock(&self.state).departing_shared = true;
                     let me = self.clone();
                     tokio::spawn(async move {
                         if let Err(e) = me.depart_shared().await {
                             tracing::warn!(error = %e, "leaving the shared group failed");
                         }
+                        lock(&me.state).departing_shared = false;
                     });
                     return Ok(true);
                 } else if self.shared.config()?.is_some() {
@@ -182,9 +187,18 @@ impl Inner {
 
     // ------------------------------------------------------------ the person in the group
 
+    /// [`Inner::sync_person_in_shared`] under `shared_change`, for callers that do not hold it:
+    /// what it reads must not change before it appends (a whole-person leave signing this
+    /// person's removals at the same time would miss a device added from the older log).
+    pub(crate) fn keep_person_in_shared(&self) -> Result<bool> {
+        let _change = lock(&self.shared_change);
+        self.sync_person_in_shared()
+    }
+
     /// Keep the shared group's view of my person equal to My devices: every current device of
     /// mine is in it, no device that left My devices stays in it. Any of my devices does this
-    /// (duplicates are no-ops). Returns whether entries were added.
+    /// (duplicates are no-ops). Returns whether entries were added. Call with `shared_change`
+    /// held ([`Inner::keep_person_in_shared`] takes it).
     pub(crate) fn sync_person_in_shared(&self) -> Result<bool> {
         if !self.in_shared() {
             return Ok(false);
@@ -202,20 +216,30 @@ impl Inner {
                 .iter()
                 .filter(|m| !m.removed && m.device != self.device)
             {
-                if !s.is_member(&m.device) {
-                    entries.push(sign_entry(
-                        &self.identity,
-                        MemberOp::Add {
-                            device: m.device,
-                            name: m.name.clone(),
-                            kind: m.kind,
-                            sign_pub: m.sign_pub,
-                            dh_pub: m.dh_pub,
-                            person: Some(me),
-                        },
-                        t,
-                    ));
-                    t = Hlc(t.0 + 1);
+                match s.member(&m.device) {
+                    Some(sm) if !sm.removed && sm.person == me => {}
+                    // In the shared group as another person's device: it became mine after that
+                    // ("Add my device" invitation or code), so it moves to my person (Remove,
+                    // then Add as mine). Its own leave and its old person's devices may not
+                    // reach the group, and an Add of a current member changes nothing. If its
+                    // admission there is the newer one, it is my My devices entry that is stale
+                    // (it left me, the removal has not reached me): it stays theirs.
+                    Some(sm) if !sm.removed => {
+                        if admitted_at(&plog, &p, &m.device) > admitted_at(&slog, &s, &m.device) {
+                            entries.push(sign_entry(
+                                &self.identity,
+                                MemberOp::Remove { device: m.device },
+                                t,
+                            ));
+                            t = Hlc(t.0 + 1);
+                            entries.push(self.add_as_mine(m, me, t));
+                            t = Hlc(t.0 + 1);
+                        }
+                    }
+                    _ => {
+                        entries.push(self.add_as_mine(m, me, t));
+                        t = Hlc(t.0 + 1);
+                    }
                 }
             }
         }
@@ -253,6 +277,22 @@ impl Inner {
         let ok = membership::accept_members(&slog, &entries);
         self.store.append_shared(&ok)?;
         Ok(!ok.is_empty())
+    }
+
+    /// `Add` of `m` (a device of my My devices) to the shared group as my person's.
+    fn add_as_mine(&self, m: &lp_model::Member, me: DeviceId, t: Hlc) -> MemberEntry {
+        sign_entry(
+            &self.identity,
+            MemberOp::Add {
+                device: m.device,
+                name: m.name.clone(),
+                kind: m.kind,
+                sign_pub: m.sign_pub,
+                dh_pub: m.dh_pub,
+                person: Some(me),
+            },
+            t,
+        )
     }
 
     /// Make My devices for this device if it has none (it is in a shared group, or alone), so
@@ -422,23 +462,40 @@ impl Inner {
         self.joined_shared(cfg, log)
     }
 
-    /// Sign `Remove` in the shared group for `devices` (in order) and let running sessions
-    /// push it.
-    async fn sign_shared_removals(&self, devices: &[DeviceId]) -> Result<()> {
-        let log = self.store.shared_log()?;
-        let mut t = self.store.now_hlc();
-        let mut entries = Vec::new();
-        for d in devices {
-            entries.push(sign_entry(
-                &self.identity,
-                MemberOp::Remove { device: *d },
-                t,
-            ));
-            t = Hlc(t.0 + 1);
-        }
-        let ok = membership::accept_members(&log, &entries);
+    /// Sign `Remove` in the shared group for this device (`whole_person`: for every current
+    /// device of my person first, then this one) and let running sessions push it.
+    async fn sign_shared_removals(&self, whole_person: bool) -> Result<()> {
+        let ok = {
+            // Who is removed is read and signed under `shared_change`: `keep_person_in_shared`
+            // adding one of my devices meanwhile would leave it in the group.
+            let _change = lock(&self.shared_change);
+            let log = self.store.shared_log()?;
+            let mut devices: Vec<DeviceId> = Vec::new();
+            if whole_person {
+                let me = self.my_person_id();
+                devices = membership::derive(&log)
+                    .members
+                    .iter()
+                    .filter(|m| !m.removed && m.person == me && m.device != self.device)
+                    .map(|m| m.device)
+                    .collect();
+            }
+            devices.push(self.device); // last: after it nothing signed here would count
+            let mut t = self.store.now_hlc();
+            let mut entries = Vec::new();
+            for d in devices {
+                entries.push(sign_entry(&self.identity, MemberOp::Remove { device: d }, t));
+                t = Hlc(t.0 + 1);
+            }
+            let ok = membership::accept_members(&log, &entries);
+            if !ok.is_empty() {
+                self.store.append_shared(&ok)?;
+            }
+            ok
+        };
         if !ok.is_empty() {
-            self.store.append_shared(&ok)?;
+            // Wake every session so each pushes the removals now.
+            self.hub.emit(CoreEvent::MembersChanged);
             if self.has_sessions(Layer::Shared) {
                 tokio::time::sleep(LEAVE_PUSH_GRACE).await;
             }
@@ -450,16 +507,7 @@ impl Inner {
     /// group (the register is not touched).
     async fn depart_shared(self: &Arc<Self>) -> Result<()> {
         if self.in_shared() {
-            let me = self.my_person_id();
-            let st = membership::derive(&self.store.shared_log()?);
-            let mut devices: Vec<DeviceId> = st
-                .members
-                .iter()
-                .filter(|m| !m.removed && m.person == me && m.device != self.device)
-                .map(|m| m.device)
-                .collect();
-            devices.push(self.device);
-            self.sign_shared_removals(&devices).await?;
+            self.sign_shared_removals(true).await?;
         }
         if self.shared.config()?.is_some() {
             self.forget_shared()?;
@@ -478,16 +526,7 @@ impl Inner {
             }
             return Err(CoreError::NoGroup);
         }
-        let me = self.my_person_id();
-        let st = membership::derive(&self.store.shared_log()?);
-        let mut devices: Vec<DeviceId> = st
-            .members
-            .iter()
-            .filter(|m| !m.removed && m.person == me && m.device != self.device)
-            .map(|m| m.device)
-            .collect();
-        devices.push(self.device); // last: after it nothing signed here would count
-        self.sign_shared_removals(&devices).await?;
+        self.sign_shared_removals(true).await?;
         self.forget_shared()?;
         self.touch_shared()?;
         self.hub.emit(CoreEvent::MembersChanged);
@@ -498,7 +537,7 @@ impl Inner {
     /// person): my other devices stay in it.
     pub(crate) async fn leave_shared_device(self: &Arc<Self>) -> Result<()> {
         if self.in_shared() {
-            self.sign_shared_removals(&[self.device]).await?;
+            self.sign_shared_removals(false).await?;
         }
         if self.shared.config()?.is_some() {
             self.forget_shared()?;
@@ -525,13 +564,32 @@ impl Inner {
         Ok(())
     }
 
-    /// The shared group's log says my person is no longer in it (a teammate removed us).
+    /// The shared group's log says this device is no longer in it: a teammate removed my
+    /// person (or this device of it), one of my devices unlinked this one, this device's old
+    /// person saw it leave them, or the Remove is our own (we are leaving it).
     pub(crate) fn on_removed_from_shared(&self) {
         let _change = lock(&self.shared_change);
-        if self.shared.config().ok().flatten().is_none() {
+        // Nothing to forget, or this device is a member again (a session ends a little after
+        // it learned the removal, and a join may have come in between).
+        if self.shared.config().ok().flatten().is_none() || self.in_shared() {
             return;
         }
-        if let Err(e) = self.forget_shared().and_then(|_| self.touch_shared()) {
+        // Only a teammate's removal of my person's device tells my other devices "my person
+        // left" (they all leave then). Our own Remove: whoever signed it decides what my other
+        // devices hear (this device leaving alone must not; a whole-person leave and
+        // `depart_shared` set the register themselves). A Remove by one of my own devices is
+        // about this device only (unlinked). A Remove that took out this device as another
+        // person's, or that a person this device belonged to before signed (it saw this device
+        // leave their My devices and had not seen it become mine), is no removal of my person:
+        // my devices add this device again.
+        let log = self.store.shared_log().unwrap_or_default();
+        // While leaving My devices (to be someone else's device) this device speaks for nobody.
+        let leaving = lock(&self.state).leaving;
+        let tell = !leaving && removed_by_teammate(&log, &self.device, self.my_person_id());
+        let r = self
+            .forget_shared()
+            .and_then(|_| if tell { self.touch_shared() } else { Ok(()) });
+        if let Err(e) = r {
             tracing::warn!(error = %e, "cannot forget the shared group");
         }
         self.hub.emit(CoreEvent::MembersChanged);
@@ -540,4 +598,58 @@ impl Inner {
     pub(crate) fn has_sessions(&self, l: Layer) -> bool {
         lock(&self.state).sessions.values().any(|s| s.layer == l)
     }
+}
+
+/// When `device` was admitted into the group of `log` (`st` = its derivation): the `Add` that
+/// made it a current member after its latest `Remove`. `None`: not a current member.
+fn admitted_at(log: &[MemberEntry], st: &membership::MembershipState, device: &DeviceId) -> Option<Hlc> {
+    let mut v: Vec<&MemberEntry> = log.iter().filter(|e| st.valid.contains(&e.id)).collect();
+    v.sort_by_key(|e| (e.hlc, e.id));
+    let mut at = None;
+    for e in v {
+        match &e.op {
+            MemberOp::Add { device: d, .. } if d == device && at.is_none() => at = Some(e.hlc),
+            MemberOp::Remove { device: d } if d == device => at = None,
+            _ => {}
+        }
+    }
+    at
+}
+
+/// Whether the latest Remove of `me` in the shared group's `log` is a teammate removing my
+/// person's device: signed by a device of a person other than `my_person`, while `me` was
+/// `my_person`'s device there, and not by a person `me` belonged to before (one that only saw
+/// `me` leave them for `my_person`).
+fn removed_by_teammate(log: &[MemberEntry], me: &DeviceId, my_person: DeviceId) -> bool {
+    let st = membership::derive(log);
+    let mut removes: Vec<&MemberEntry> = log
+        .iter()
+        .filter(|e| st.valid.contains(&e.id) && matches!(&e.op, MemberOp::Remove { device } if device == me))
+        .collect();
+    removes.sort_by_key(|e| (e.hlc, e.id));
+    // The group as it was just before `e`.
+    let before = |e: &MemberEntry| {
+        let prior: Vec<MemberEntry> = log
+            .iter()
+            .filter(|x| (x.hlc, x.id) < (e.hlc, e.id))
+            .cloned()
+            .collect();
+        membership::derive(&prior)
+    };
+    let Some((last, earlier)) = removes.split_last() else {
+        return false;
+    };
+    if last.author == *me {
+        return false;
+    }
+    let at = before(last);
+    let (Some(target), Some(remover)) = (at.person_of(me), at.person_of(&last.author)) else {
+        return false;
+    };
+    if target != my_person || remover == my_person {
+        return false;
+    }
+    !earlier
+        .iter()
+        .any(|e| before(e).person_of(me) == Some(remover))
 }

@@ -169,7 +169,8 @@ enum Command {
     },
     /// Devices in the group.
     Members,
-    /// Remove a device from the group (id, id prefix or name).
+    /// Remove one of my devices from the group (id, id prefix or name); a teammate's device
+    /// is refused (teammates are removed only as a whole person).
     Remove { device: String },
     /// Sync status and group summary.
     Status,

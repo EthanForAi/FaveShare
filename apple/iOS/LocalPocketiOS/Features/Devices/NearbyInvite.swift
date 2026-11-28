@@ -58,16 +58,27 @@ struct NearbySection: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button(mine ? "Add" : "Invite") { Task { await model.invite(d, mine: mine) } }
-                .buttonStyle(PillButtonStyle(prominent: true))
-                .disabled(model.outgoing != nil)
-                .accessibilityIdentifier(mine ? "nearby.add.\(d.id)" : "nearby.invite.\(d.id)")
+            VStack(alignment: .trailing, spacing: 6) {
+                Button(mine ? "Add" : "Invite") { Task { await model.invite(d, mine: mine) } }
+                    .buttonStyle(PillButtonStyle(prominent: true))
+                    .disabled(busy)
+                    .accessibilityIdentifier(mine ? "nearby.add.\(d.id)" : "nearby.invite.\(d.id)")
+                if !mine && d.canAskToJoin {
+                    // It is in another shared group: this person can ask to join that one instead.
+                    Button("Ask to join") { Task { await model.askToJoin(d) } }
+                        .buttonStyle(PillButtonStyle())
+                        .disabled(busy)
+                        .accessibilityIdentifier("nearby.askToJoin.\(d.id)")
+                }
+            }
         }
         .padding(.vertical, 12).padding(.horizontal, 12)
         .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(LP.surface))
         .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
+
+    private var busy: Bool { model.outgoing != nil || model.outgoingJoin != nil }
 
     func detail(_ d: NearbyDevice) -> String {
         let code = d.shortCode.map { String(localized: "Code \($0)") }
@@ -242,20 +253,14 @@ struct NumberBadge: View {
     }
 }
 
-/// "Add my device": the nearby list in "my device" mode, with the QR code as a fallback.
+/// "Add my device": the nearby list in "my device" mode.
 struct AddMineSheet: View {
     @Environment(\.dismiss) private var dismiss
-    /// Opens the QR code sheet instead.
-    var showCode: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 NearbySection(mine: true)
-                Button("Not listed? Show a QR code instead") { showCode() }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .accessibilityIdentifier("addMine.qr")
                 Button("Done") { dismiss() }.buttonStyle(BigButtonStyle())
             }
             .padding(22)
@@ -264,5 +269,140 @@ struct AddMineSheet: View {
         .presentationDragIndicator(.visible)
         .presentationCornerRadius(28)
         .presentationBackground(LP.surface)
+    }
+}
+
+/// Nearby devices in a shared group, each with "Ask to join" (first run). Someone there taps
+/// Accept and this person joins as a new person, with all of their devices.
+struct AskToJoinList: View {
+    @Environment(AppModel.self) private var model
+    /// The name to join with.
+    let name: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if !model.coordinator.networkAllowed {
+                Text("Connect to Wi-Fi to see devices nearby.").font(.subheadline).foregroundStyle(LP.muted)
+            } else if model.joinable.isEmpty {
+                HStack(spacing: 10) {
+                    ProgressView().controlSize(.small)
+                    Text("Looking for a shared group… Open FaveShare on a device in it, on the same Wi-Fi.")
+                        .font(.subheadline).foregroundStyle(LP.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityIdentifier("askJoin.empty")
+            } else {
+                ForEach(model.joinable) { d in
+                    HStack(spacing: 12) {
+                        DeviceTile(kind: d.kind, tint: LP.ink)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(d.model).font(.body.weight(.semibold))
+                            if let c = d.shortCode { Text(String(localized: "Code \(c)")).font(.subheadline).foregroundStyle(LP.muted) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        Button("Ask to join") { Task { await model.askToJoin(d, name: name) } }
+                            .buttonStyle(PillButtonStyle(prominent: true))
+                            .disabled(model.outgoingJoin != nil || model.outgoing != nil)
+                            .accessibilityIdentifier("askJoin.ask.\(d.id)")
+                    }
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).fill(LP.surface))
+                    .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+                }
+            }
+        }
+        .task { await model.reloadNearby() }
+    }
+}
+
+/// The asking side: the number to compare, then the answer.
+struct AskingToJoinSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let state: AppModel.OutgoingJoin
+
+    var body: some View {
+        VStack(spacing: 18) {
+            Capsule().fill(LP.line).frame(width: 36, height: 5).padding(.top, 8).accessibilityHidden(true)
+            if let o = state.outcome {
+                let ok = o == .joined
+                Image(systemName: ok ? "checkmark.circle.fill" : "info.circle.fill")
+                    .font(.system(size: 48)).foregroundStyle(ok ? LP.mint : LP.tang)
+                    .accessibilityHidden(true)
+                Text(model.joinOutcomeText(o, model: state.model))
+                    .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                    .accessibilityIdentifier("asking.result")
+                Button("Done") { model.outgoingJoin = nil; dismiss() }
+                    .buttonStyle(BigButtonStyle())
+                    .accessibilityIdentifier("asking.done")
+            } else {
+                Radar(icon: "dot.radiowaves.left.and.right", tint: LP.primary, animating: true)
+                    .scaleEffect(0.8).frame(width: 72, height: 72)
+                Text("Waiting for someone on \(state.model)…").font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                NumberBadge(text: state.request.numberText)
+                Text("Check that \(state.model) shows the same number. If it doesn't, cancel.")
+                    .font(.subheadline).foregroundStyle(LP.muted).multilineTextAlignment(.center)
+                Button("Cancel request", role: .cancel) {
+                    let shown = state
+                    Task { await model.cancelOutgoingJoin(shown) }
+                    dismiss()
+                }
+                .buttonStyle(BigButtonStyle(kind: .ghost))
+                .accessibilityIdentifier("asking.cancel")
+            }
+        }
+        .padding(22)
+        .presentationDetents([.medium])
+        .presentationCornerRadius(28)
+        .presentationBackground(LP.surface)
+        .interactiveDismissDisabled(state.outcome == nil)
+    }
+}
+
+/// The member's side: who asks, the number, Accept or Decline.
+struct JoinRequestPromptSheet: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let request: IncomingJoinRequest
+    @State private var working = false
+
+    var body: some View {
+        VStack(spacing: 16) {
+            Capsule().fill(LP.line).frame(width: 36, height: 5).padding(.top, 8).accessibilityHidden(true)
+            DeviceTile(kind: request.fromKind, tint: LP.primary).scaleEffect(1.3).padding(.top, 6)
+            Text("\(request.fromName) wants to join your shared group")
+                .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                .accessibilityIdentifier("joinRequest.title")
+            NumberBadge(text: request.numberText)
+            Text("Check that their device shows the same number. Accept only if it does.")
+                .font(.subheadline).foregroundStyle(LP.muted).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            NoteBanner(icon: "lock.fill", text: Text("They'll see only Team collections, never your Only me favorites."), tint: LP.mint)
+            Button { answer(true) } label: {
+                if working { ProgressView() } else { Text("Accept") }
+            }
+            .buttonStyle(BigButtonStyle())
+            .disabled(working)
+            .accessibilityIdentifier("joinRequest.accept")
+            Button("Decline") { answer(false) }
+                .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                .disabled(working)
+                .accessibilityIdentifier("joinRequest.decline")
+        }
+        .padding(22)
+        .presentationDetents([.large])
+        .presentationCornerRadius(28)
+        .presentationBackground(LP.surface)
+        .interactiveDismissDisabled(working)
+        .modifier(PaywallPresenter())
+    }
+
+    private func answer(_ accept: Bool) {
+        working = true
+        Task {
+            let ok = await model.answerJoinRequest(request, accept: accept)
+            working = false
+            if ok || !accept { dismiss() }
+        }
     }
 }

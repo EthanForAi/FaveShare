@@ -32,6 +32,13 @@ enum CoreProvider {
             #if DEBUG
             // UI tests: how a nearby invitation this Mac sends ends.
             if let o = LaunchOptions.mockInviteOutcome { mock.demoInviteOutcome = o; mock.demoInviteDelay = .milliseconds(2500) }   // long enough to see the waiting sheet
+            if LaunchOptions.mockTeam { mock.demoTeammates = true }
+            if let o = LaunchOptions.mockJoinOutcome { mock.demoJoinOutcome = o; mock.demoJoinDelay = .milliseconds(2500) }
+            // `-LPAnswerDelayMs <n>`: a slower simulated answer, for tests that must act before it arrives.
+            if let ms = LaunchOptions.mockAnswerDelayMs {
+                mock.demoInviteDelay = .milliseconds(ms)
+                mock.demoJoinDelay = .milliseconds(ms)
+            }
             #endif
             return mock
         }
@@ -86,6 +93,21 @@ enum LaunchOptions {
 
     /// `-LPInviteOutcome joined|declined|busy|alreadyMember|noAnswer|failed` (Debug, with `-LPMock`).
     static let mockInviteOutcome: InviteOutcome? = defaults.string(forKey: "LPInviteOutcome").flatMap(InviteOutcome.init(rawValue:))
+
+    /// `-LPJoinOutcome joined|declined|busy|…` (Debug, with `-LPMock`): how "Ask to join" ends.
+    static let mockJoinOutcome: InviteOutcome? = defaults.string(forKey: "LPJoinOutcome").flatMap(InviteOutcome.init(rawValue:))
+
+    /// `-LPMockTeam YES` (Debug, with `-LPMock`): Anna and her two devices are in the shared group.
+    static let mockTeam: Bool = defaults.bool(forKey: "LPMockTeam")
+
+    /// `-LPAnswerDelayMs <n>` (Debug, with `-LPMock`): simulated invitation / join answers arrive after n ms.
+    static let mockAnswerDelayMs: Int? = {
+        let n = defaults.integer(forKey: "LPAnswerDelayMs")
+        return n > 0 ? n : nil
+    }()
+
+    /// `-LPIncomingJoin YES` (Debug, with `-LPMock`): someone asks to join right after launch.
+    static let mockIncomingJoin: Bool = defaults.bool(forKey: "LPIncomingJoin")
 
     /// `-LPIncomingInvite mine|team` (Debug, with `-LPMock`): an invitation arrives right after launch.
     static let mockIncomingInvite: String? = defaults.string(forKey: "LPIncomingInvite")

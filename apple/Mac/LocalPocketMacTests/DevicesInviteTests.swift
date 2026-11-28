@@ -8,12 +8,15 @@ import LocalPocketKit
 @MainActor
 final class DevicesInviteTests: XCTestCase {
     private let iphone = NearbyDevice(id: "demo-iphone", model: "iPhone 17", kind: .iphone, shortCode: "4821", inOtherGroup: false)
+    private let teamMac = NearbyDevice(id: "demo-mac", model: "MacBook Air", kind: .mac, shortCode: "0937", inOtherGroup: true, canAskToJoin: true)
 
     private func mac(group: Bool = false, outcome: InviteOutcome = .joined) -> MockCore {
         let core = MockCore(deviceName: "Studio Mac", kind: .mac, hasGroup: group)
         core.syncDelay = .milliseconds(20)
         core.demoInviteOutcome = outcome
         core.demoInviteDelay = .milliseconds(40)
+        core.demoJoinOutcome = outcome
+        core.demoJoinDelay = .milliseconds(40)
         return core
     }
 
@@ -132,6 +135,21 @@ final class DevicesInviteTests: XCTestCase {
         XCTAssertNotNil(dev.outgoing)
         await dev.cancelOutgoing()
         XCTAssertNil(dev.outgoing)
+        await settle(250)
+        XCTAssertNil(dev.outgoing)
+        XCTAssertFalse(dev.group.hasGroup)
+    }
+
+    func test_cancel_after_the_sheet_cleared_its_binding_still_withdraws() async {
+        // Case: as in the app, closing the sheet clears `outgoing` before the Cancel button's Task runs;
+        // the button passes the invitation it showed.
+        // Expected: the invitation is still withdrawn: no answer arrives and no group is made.
+        let env = startedEnv(mac())
+        let dev = env.devices
+        await dev.invite(iphone)
+        let shown = dev.outgoing
+        dev.outgoing = nil
+        await dev.cancelOutgoing(shown)
         await settle(250)
         XCTAssertNil(dev.outgoing)
         XCTAssertFalse(dev.group.hasGroup)
@@ -363,60 +381,11 @@ final class DevicesInviteTests: XCTestCase {
                        "This Mac leaves its current group first and stops syncing with My iPhone and Anna's Mac. To link your own devices again, use Add my device.")
     }
 
-    func test_code_countdown_boundaries() {
-        // Case: an invite code expiring 600 s, 61 s, 59.5 s, 0.4 s, 0 s and −1 s from now.
-        // Expected: "Valid for 10:00", "Valid for 1:01", "Valid for 0:59", "Valid for 0:00", then nil (expired) twice.
-        let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
-        XCTAssertEqual(DevicesModel.validFor(now.addingTimeInterval(600), now: now), "Valid for 10:00")
-        XCTAssertEqual(DevicesModel.validFor(now.addingTimeInterval(61), now: now), "Valid for 1:01")
-        XCTAssertEqual(DevicesModel.validFor(now.addingTimeInterval(59.5), now: now), "Valid for 0:59")
-        XCTAssertEqual(DevicesModel.validFor(now.addingTimeInterval(0.4), now: now), "Valid for 0:00")
-        XCTAssertNil(DevicesModel.validFor(now, now: now))
-        XCTAssertNil(DevicesModel.validFor(now.addingTimeInterval(-1), now: now))
-    }
-
-    func test_new_member_joining_while_code_shows_clears_code_and_says_who() async throws {
-        // Case: the Mac shows an Add my device code; an iPhone joins (linked) and Devices refreshes.
-        // Expected: the code disappears and the toast says "iPhone joined the group".
-        let core = mac(group: true)
-        let dev = DevicesModel(core: core, toasts: ToastCenter())
-        await dev.refresh()
-        await dev.makeInvite(myDevice: true)
-        XCTAssertEqual(dev.invite?.code, MockCore.demoDeviceCode)
-        XCTAssertEqual(dev.invite?.myDevice, true)
-        let phone = MockCore(deviceName: "iPhone", kind: .iphone)
-        MockCore.link(core, phone)
-        await dev.refresh()
-        XCTAssertNil(dev.invite)
-        XCTAssertEqual(dev.toasts.current?.message, "iPhone joined the group")
-        withExtendedLifetime(phone) {}
-    }
-
-    func test_make_invite_without_group_says_set_up_first() async {
-        // Case: Show a code on a Mac that has no group.
-        // Expected: no code, toast "Set up your sync group first."
-        let dev = DevicesModel(core: mac(), toasts: ToastCenter())
-        await dev.makeInvite(myDevice: false)
-        XCTAssertNil(dev.invite)
-        XCTAssertEqual(dev.toasts.current?.message, text(.noGroup))
-    }
-
-    func test_device_code_valid_for_ten_minutes() async {
-        // Case: Add my device code requested.
-        // Expected: the mock code K7Q2-M9XD, valid until 10 minutes from now (±2 s).
-        let dev = DevicesModel(core: mac(group: true), toasts: ToastCenter())
-        let before = Date()
-        await dev.makeDeviceCode()
-        XCTAssertEqual(dev.deviceCode, "K7Q2-M9XD")
-        let left = dev.deviceCodeExpires!.timeIntervalSince(before)
-        XCTAssertEqual(left, 600, accuracy: 2)
-    }
-
     // MARK: Leaving and removing
 
     func test_leave_stops_syncing_keeps_favorites_and_drops_from_the_other_list() async throws {
-        // Case: a Mac linked with an iPhone (showing a code) clicks Stop syncing.
-        // Expected: no group, the code is gone, toast "This Mac stopped syncing. Its favorites stay here.",
+        // Case: a Mac linked with an iPhone clicks Stop syncing.
+        // Expected: no group, toast "This Mac stopped syncing. Its favorites stay here.",
         // the 8 sample favorites stay; the iPhone no longer lists the Mac; a note made afterwards never reaches it.
         let core = mac(group: true)
         let phone = MockCore(deviceName: "iPhone", kind: .iphone)
@@ -426,11 +395,9 @@ final class DevicesInviteTests: XCTestCase {
         let phoneDev = DevicesModel(core: phone, toasts: ToastCenter())
         await dev.refresh(); await phoneDev.refresh()
         XCTAssertEqual(phoneDev.others.map(\.name), ["Studio Mac"])
-        await dev.makeInvite(myDevice: true)
         await dev.leaveGroup()
         XCTAssertFalse(dev.group.hasGroup)
         XCTAssertFalse(dev.group.removedFromGroup)
-        XCTAssertNil(dev.invite)
         XCTAssertEqual(dev.toasts.current?.message, "This Mac stopped syncing. Its favorites stay here.")
         let count = try await core.favorites(FavoriteQuery()).count
         XCTAssertEqual(count, 8)
@@ -453,13 +420,29 @@ final class DevicesInviteTests: XCTestCase {
     }
 
     func test_remove_person_error_shows_and_clears_confirmation() async {
-        // Case: Remove person… confirmed for a person the core does not know.
+        // Case: Remove <person>… confirmed for a person the core does not know.
         // Expected: confirmation cleared, error toast "This item no longer exists."
         let dev = DevicesModel(core: mac(group: true), toasts: ToastCenter())
         dev.personToRemove = PersonGroup(id: "p-anna", name: "Anna", isMe: false, devices: [member("Anna's iPhone")])
         await dev.confirmRemovePerson()
         XCTAssertNil(dev.personToRemove)
         XCTAssertEqual(dev.toasts.current?.message, text(.notFound))
+    }
+
+    func test_remove_person_after_the_alert_cleared_its_binding_still_removes() async {
+        // Case: Anna (two devices) is in the shared group; Remove Anna… › Remove. As in the app, the alert
+        // clears `personToRemove` before the Remove button's Task runs; the button passes the person it showed.
+        // Expected: Anna and both her devices are gone from the group; toast "Anna removed from the group".
+        let core = mac(group: true)
+        core.demoTeammates = true
+        let dev = DevicesModel(core: core, toasts: ToastCenter())
+        await dev.refresh()
+        XCTAssertEqual(dev.group.members.filter { $0.personId == "p-anna" }.count, 2)
+        let anna = PersonGroup(id: "p-anna", name: "Anna", isMe: false, devices: [member("Anna's iPhone")])
+        dev.personToRemove = nil
+        await dev.confirmRemovePerson(anna)
+        XCTAssertTrue(dev.group.members.allSatisfy { $0.personId != "p-anna" })
+        XCTAssertEqual(dev.toasts.current?.message, "Anna removed from the group")
     }
 
     func test_confirm_remove_without_member_does_nothing() async {
@@ -496,7 +479,7 @@ final class DevicesInviteTests: XCTestCase {
     func test_person_header_titles_and_remove_button() {
         // Case: person groups: me with and without a name, a named teammate, an unnamed teammate, a teammate
         // whose only device is this Mac.
-        // Expected: "You (Wen)", "You", "Anna", "Teammate"; Remove person… only for teammates with another device.
+        // Expected: "You (Wen)", "You", "Anna", "Teammate"; Remove <person>… only for teammates with another device.
         let me = PersonGroup(id: "p1", name: "Wen", isMe: true, devices: [member("Mac", .mac, this: true)])
         let meNoName = PersonGroup(id: "p1", name: nil, isMe: true, devices: [member("Mac", .mac, this: true)])
         let anna = PersonGroup(id: "p2", name: "Anna", isMe: false, devices: [member("Anna's iPhone")])
@@ -525,51 +508,13 @@ final class DevicesInviteTests: XCTestCase {
         XCTAssertEqual(people.filter { !$0.isMe }.flatMap(\.devices).map(\.name), ["Anna's iPhone", "Lin's Mac"])
     }
 
-    // MARK: Joining by code or password
+    // MARK: Connecting by address, creating a group
 
-    func test_join_with_code_messages_and_success() async {
-        // Case: join by code: 7 characters, a wrong 8-character code, then the right code in lower case.
-        // Expected: "Type the 8-character code the other device shows."; the wrong-code message; then nil,
-        // toast "Joined. Your favorites are on their way.", in a group, startingNewGroup reset.
-        let dev = DevicesModel(core: mac(), toasts: ToastCenter())
-        let ep = PeerEndpoint(host: "10.0.0.2", port: 4000, name: "Mac", kind: .mac, shortCode: nil, groupTag: nil)
-        dev.startingNewGroup = true
-        let short = await dev.joinWithCode(ep, code: "K7Q2-M9X", name: nil)
-        XCTAssertEqual(short, "Type the 8-character code the other device shows.")
-        let wrong = await dev.joinWithCode(ep, code: "ZZZZ-ZZZZ", name: nil)
-        XCTAssertEqual(wrong, text(.wrongDeviceCode))
-        let ok = await dev.joinWithCode(ep, code: "k7q2-m9xd", name: "Lin")
-        XCTAssertNil(ok)
-        XCTAssertEqual(dev.toasts.current?.message, "Joined. Your favorites are on their way.")
-        XCTAssertTrue(dev.group.hasGroup)
-        XCTAssertFalse(dev.startingNewGroup)
-        XCTAssertEqual(dev.group.myPersonName, "Lin")
-    }
-
-    func test_join_with_password_messages() async {
-        // Case: join with the password: empty password, Add my device with a blank code, a wrong password, the right one.
-        // Expected: "Type the group password."; the "Type the code your other device shows…" message;
-        // the wrong-password message with 4 tries left; then nil and a group.
-        let dev = DevicesModel(core: mac(), toasts: ToastCenter())
-        let ep = PeerEndpoint(host: "10.0.0.2", port: 4000, name: "Mac", kind: .mac, shortCode: nil, groupTag: nil)
-        let empty = await dev.join(ep, password: "", as: .newPerson(name: nil))
-        XCTAssertEqual(empty, "Type the group password.")
-        let blankCode = await dev.join(ep, password: "harbor-maple-71", as: .myDevice(code: "  "))
-        XCTAssertEqual(blankCode, "Type the code your other device shows under Devices › Add my device.")
-        let wrong = await dev.join(ep, password: "not-the-password", as: .newPerson(name: nil))
-        XCTAssertEqual(wrong, text(.wrongPassword(attemptsLeft: 4)))
-        let ok = await dev.join(ep, password: "harbor-maple-71", as: .newPerson(name: "Lin"))
-        XCTAssertNil(ok)
-        XCTAssertTrue(dev.group.hasGroup)
-    }
-
-    func test_join_and_connect_by_typed_address() async {
-        // Case: typed addresses: "192.168.1.20" (no port) for join and connect, then a valid one for connect.
-        // Expected: the address-format message twice; then nil and toast "Connecting to 192.168.1.20…".
+    func test_connect_by_typed_address() async {
+        // Case: connect to a member by address: "192.168.1.20" (no port), then a valid one.
+        // Expected: the address-format message; then nil and toast "Connecting to 192.168.1.20…".
         let dev = DevicesModel(core: mac(), toasts: ToastCenter())
         let format = "Type the address as shown on the other device, like 192.168.1.20:52011."
-        let bad = await dev.join(address: "192.168.1.20", password: "harbor-maple-71", as: .newPerson(name: nil))
-        XCTAssertEqual(bad, format)
         let badConnect = await dev.connect(address: "192.168.1.20")
         XCTAssertEqual(badConnect, format)
         let ok = await dev.connect(address: "192.168.1.20:52011")
@@ -577,39 +522,44 @@ final class DevicesInviteTests: XCTestCase {
         XCTAssertEqual(dev.toasts.current?.message, "Connecting to 192.168.1.20…")
     }
 
-    func test_create_group_rules() async {
-        // Case: create with a 9-character password, then a good one with a blank person name.
-        // Expected: "Use at least 10 characters"; then nil, toast "Sync group created. Add your iPhone next.", no person name.
-        let dev = DevicesModel(core: mac(), toasts: ToastCenter())
+    func test_create_group_asks_no_password() async throws {
+        // Case: "This is my first device" › Create group with a blank person name (no password asked).
+        // Expected: nil, toast "Sync group created. Add your iPhone next.", no person name; the core got a
+        // random 32-character password (never shown in the app).
+        let core = mac()
+        let dev = DevicesModel(core: core, toasts: ToastCenter())
         dev.startingNewGroup = true
-        let short = await dev.createGroup(password: "123456789")
-        XCTAssertEqual(short, "Use at least 10 characters")
-        let ok = await dev.createGroup(password: "sunny-kite-48", personName: "  ")
+        let ok = await dev.createGroup(personName: "  ")
         XCTAssertNil(ok)
         XCTAssertEqual(dev.toasts.current?.message, "Sync group created. Add your iPhone next.")
         XCTAssertFalse(dev.startingNewGroup)
         XCTAssertTrue(dev.group.hasGroup)
         XCTAssertNil(dev.group.myPersonName)
+        let secret = try await core.revealPassword()
+        XCTAssertEqual(secret?.count, 32)
     }
 
-    func test_reveal_password_of_group_made_by_invite_explains_why_not() async {
-        // Case: the Mac's group was made by a nearby invite (no typed password); Show is clicked.
-        // Expected: nothing revealed and the toast explains the password wasn't typed here.
-        let env = startedEnv(mac())
-        await env.devices.invite(iphone)
-        await waitUntil("joined") { env.devices.group.hasGroup }
-        await env.devices.toggleReveal()
-        XCTAssertNil(env.devices.revealedPassword)
-        XCTAssertEqual(env.toasts.current?.message,
-                       "The password wasn't typed on this Mac, so it can't be shown. You can set a new one.")
+    func test_create_group_with_name_and_random_secrets_differ() async throws {
+        // Case: two Macs create groups, one with " Wen " as the name.
+        // Expected: the name is trimmed to "Wen"; each group got its own random password (they differ).
+        let a = mac(), b = mac()
+        let da = DevicesModel(core: a, toasts: ToastCenter()), db = DevicesModel(core: b, toasts: ToastCenter())
+        let ea = await da.createGroup(personName: " Wen ")
+        let eb = await db.createGroup()
+        XCTAssertNil(ea); XCTAssertNil(eb)
+        XCTAssertEqual(da.group.myPersonName, "Wen")
+        let pa = try await a.revealPassword(), pb = try await b.revealPassword()
+        XCTAssertNotEqual(pa, pb)
+        XCTAssertNotEqual(GroupSecret.random(), GroupSecret.random())
+        XCTAssertTrue(GroupSecret.random().allSatisfy { $0.isLetter || $0.isNumber })
     }
 
     // MARK: Gating (subscription)
 
     func test_unpaid_mac_cannot_invite_join_or_show_codes_but_can_decline() async throws {
         // Case: allowsPaidFeatures false (requirePaid returns false) on every Devices action.
-        // Expected: invite → no sheet; makeInvite → no code; joins → "Syncing needs a FaveShare subscription.";
-        // accepting → the same message and the invitation stays in the core; declining still works.
+        // Expected: invite and Ask to join → no sheet; accepting an invitation → "Syncing needs a FaveShare subscription."
+        // and it stays in the core; accepting a join request → nothing, it stays; declining both still works. and the invitation stays in the core; declining still works.
         let core = mac()
         let env = startedEnv(core)
         let dev = env.devices
@@ -617,14 +567,9 @@ final class DevicesInviteTests: XCTestCase {
         dev.requirePaid = { asked += 1; return false }
         await dev.invite(iphone)
         XCTAssertNil(dev.outgoing)
-        await dev.makeInvite(myDevice: true)
-        XCTAssertNil(dev.invite)
-        let ep = PeerEndpoint(host: "10.0.0.2", port: 4000, name: "Mac", kind: .mac, shortCode: nil, groupTag: nil)
+        await dev.askToJoin(teamMac)
+        XCTAssertNil(dev.outgoingJoin)
         let paid = "Syncing needs a FaveShare subscription."
-        let j1 = await dev.joinWithCode(ep, code: MockCore.demoDeviceCode, name: nil)
-        let j2 = await dev.join(ep, password: "harbor-maple-71", as: .newPerson(name: nil))
-        let j3 = await dev.join(address: "10.0.0.2:4000", password: "harbor-maple-71", as: .newPerson(name: nil))
-        XCTAssertEqual([j1, j2, j3], [paid, paid, paid])
         let inv = try await incoming(env, core, mine: false)
         let a = await dev.answerInvite(inv, accept: true, name: "Lin")
         XCTAssertEqual(a, paid)
@@ -635,6 +580,16 @@ final class DevicesInviteTests: XCTestCase {
         XCTAssertNil(d)
         let gone = await core.pendingInvite()
         XCTAssertNil(gone)
-        XCTAssertEqual(asked, 6)
+        core.simulateIncomingJoinRequest()
+        await waitUntil("join prompt") { dev.incomingJoin != nil }
+        let req = try XCTUnwrap(dev.incomingJoin)
+        await dev.answerJoinRequest(req, accept: true)
+        let reqPending = await core.pendingJoinRequest()
+        XCTAssertEqual(reqPending?.id, req.id)
+        await dev.answerJoinRequest(req, accept: false)
+        let reqGone = await core.pendingJoinRequest()
+        XCTAssertNil(reqGone)
+        XCTAssertNil(dev.incomingJoin)
+        XCTAssertEqual(asked, 4)
     }
 }

@@ -134,42 +134,28 @@ final class MainFlowUITests: XCTestCase {
         XCTAssertTrue(banner.waitForExistence(timeout: 5))
     }
 
-    /// Onboarding: find the (simulated) Mac; a wrong group password shows the tries left; the
-    /// code the Mac shows (no password) joins.
-    // Case: onboarding in English: find the simulated Mac, try a wrong group password, then join
-    // with the code "K7Q2-M9XD".
-    // Expected: the found Mac appears; the wrong password shows a "tries left" text; the code join
-    // shows onboarding.open, and opening shows the main screen's fab.add.
-    func testOnboardingJoin() {
-        // The assertions read English text ("tries left"), so run in English whatever the device uses.
+    /// Onboarding: Ask to join a nearby shared group (no password, no code).
+    // Case: onboarding in English: Ask to join, type "Lin", Ask to join next to the MacBook Air; the mock accepts.
+    // Expected: no "Scan a code" choice; the waiting sheet shows number 58, then "You joined the shared group on
+    // MacBook Air"; Done shows the main screen's fab.add.
+    func testOnboardingAskToJoin() {
         let app = launch(["-LPOnboarding", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
-        XCTAssertTrue(app.buttons["onboarding.scan"].waitForExistence(timeout: 5))
-        // Typing a code is reached from the scan screen ("Find my devices" left the home screen).
-        app.buttons["onboarding.scan"].tap()
-        let typeCode = app.buttons["scan.typeCode"]
-        XCTAssertTrue(typeCode.waitForExistence(timeout: 5))
-        typeCode.tap()
-        app.buttons["onboarding.continue"].tap()
-        let found = app.buttons["onboarding.found"].firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 8))
-        found.tap()
-        // Group password: a wrong one says how many tries are left.
-        app.buttons["Group password"].tap()
-        let field = app.textFields["password.field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("wrong-password")
-        app.buttons["onboarding.join"].tap()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "tries left")).firstMatch.waitForExistence(timeout: 5))
-        // The code from the Mac (MockCore's demo invite) joins without the password.
-        app.buttons["Code"].tap()
-        let code = app.textFields["onboarding.deviceCode"]
-        XCTAssertTrue(code.waitForExistence(timeout: 5))
-        code.tap()
-        code.typeText("K7Q2-M9XD")
-        app.buttons["onboarding.join"].tap()
-        XCTAssertTrue(app.buttons["onboarding.open"].waitForExistence(timeout: 8))
-        app.buttons["onboarding.open"].tap()
+        XCTAssertTrue(app.buttons["onboarding.askToJoin"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["onboarding.scan"].exists)
+        app.buttons["onboarding.askToJoin"].tap()
+        let name = app.textFields["askJoin.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Lin\n")
+        let ask = app.buttons["askJoin.ask.demo-mac"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["askJoin.ask.demo-iphone"].exists)
+        ask.tap()
+        XCTAssertEqual(app.staticTexts["invite.number"].firstMatch.label, "Number 58")
+        let result = app.staticTexts["asking.result"]
+        XCTAssertTrue(result.waitForExistence(timeout: 10))
+        XCTAssertEqual(result.label, "You joined the shared group on MacBook Air")
+        app.buttons["asking.done"].tap()
         XCTAssertTrue(app.buttons["fab.add"].waitForExistence(timeout: 5))
     }
 }

@@ -392,6 +392,36 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         if accept { emit(.membersChanged, .syncStatusChanged, .libraryChanged, .nearbyChanged) }
     }
 
+    // MARK: Ask to join
+
+    public func askToJoin(nearbyId: String, name: String?) async throws -> OutgoingJoinRequest {
+        do {
+            let o = try await node.askToJoin(nearbyId: nearbyId, name: name)
+            return OutgoingJoinRequest(id: o.id, number: Int(o.number))
+        } catch let e as FfiError {
+            switch e {
+            // Gone, unreachable, or an older FaveShare that does not know the request.
+            case .Io, .Closed, .Timeout, .NotFound, .Protocol, .Invalid:
+                throw CoreError.other(CoreText.l("Couldn't reach that device. Make sure FaveShare is open on it and it is on the same Wi-Fi."))
+            default: throw CoreError(e)
+            }
+        }
+    }
+
+    public func cancelJoinRequest(id: UInt64) async {
+        node.cancelJoinRequest(id: id)
+    }
+
+    public func pendingJoinRequest() async -> IncomingJoinRequest? {
+        node.pendingJoinRequest().map(Map.incomingJoin)
+    }
+
+    public func answerJoinRequest(id: UInt64, accept: Bool) async throws {
+        // NotFound (withdrawn or timed out) maps to `.notFound`, as MockCore throws.
+        try await ffi { try await node.answerJoinRequest(id: id, accept: accept) }
+        if accept { emit(.membersChanged, .syncStatusChanged, .nearbyChanged) }
+    }
+
     public func leaveSharedGroup() async throws {
         try await ffi { try await node.leaveShared() }
         emit(.membersChanged, .syncStatusChanged, .nearbyChanged)

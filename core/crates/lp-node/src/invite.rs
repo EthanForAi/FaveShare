@@ -15,7 +15,7 @@ use crate::types::*;
 use crate::wire::Preamble;
 use lp_crypto::membership;
 use lp_crypto::{
-    day_number, invite_entry, sign_entry, InviteAnswer, InviteChannel, InviteJoiner, InviteOffer,
+    day_number, invite_entry_in, sign_entry, InviteAnswer, InviteChannel, InviteJoiner, InviteOffer,
 };
 use lp_model::ids::Key32;
 use lp_model::{
@@ -64,7 +64,7 @@ pub(crate) struct InviteState {
     /// The latest Bonjour results (to compute the nearby list).
     pub peers: Vec<DiscoveredPeer>,
     /// The nearby list last reported (ids), to emit `NearbyChanged` only on change.
-    pub reported: Vec<(String, bool)>,
+    pub reported: Vec<(String, bool, bool)>,
     pub incoming: Option<Pending>,
     /// Invitations this device sent that wait for an answer.
     pub outgoing: HashMap<u64, CancelToken>,
@@ -72,6 +72,16 @@ pub(crate) struct InviteState {
     pub muted: HashMap<Key32, Instant>,
     /// When invitations arrived (rate limit).
     pub arrivals: VecDeque<Instant>,
+    /// "Ask to join" (`ask.rs`): the request on screen here.
+    pub join_incoming: Option<crate::ask::PendingJoin>,
+    /// Requests this device sent that wait for an answer.
+    pub join_outgoing: HashMap<u64, CancelToken>,
+    /// When requests reached the handshake (rate limit).
+    pub join_arrivals: VecDeque<Instant>,
+    /// When each device (by static key) asked lately (rate limit per device).
+    pub join_from: HashMap<Key32, VecDeque<Instant>>,
+    /// Devices whose request was declined here, until when.
+    pub join_muted: HashMap<Key32, Instant>,
 }
 
 fn kind_from_code(c: Option<&str>) -> DeviceKind {
@@ -117,7 +127,7 @@ impl Node {
         if !i.gate.is_allowed() {
             return Err(CoreError::NetworkNotAllowed);
         }
-        let (endpoints, model) = i
+        let (endpoints, model, _) = i
             .nearby_endpoints(nearby_id)
             .ok_or_else(|| CoreError::NotFound(format!("nearby device {nearby_id}")))?;
         let offer = i.build_offer(mine)?;
@@ -150,7 +160,9 @@ impl Node {
         let cancel = CancelToken::new();
         lock(&i.invites).outgoing.insert(id, cancel.clone());
         let me = i.clone();
-        tokio::spawn(async move {
+        // Tracked with the connection tasks: shutdown cancels it (and waits for it), so a
+        // device that is shut down never admits the invited device afterwards.
+        i.spawn_conn(async move {
             let (outcome, name) = tokio::select! {
                 _ = cancel.cancelled() => (None, model.clone()),
                 r = ch.answer(me.tuning.invite_answer_timeout + Duration::from_secs(15)) => match r {
@@ -231,10 +243,10 @@ impl Inner {
     /// New Bonjour results: remember them and report a changed nearby list.
     pub(crate) fn update_nearby(&self, peers: &[DiscoveredPeer]) {
         lock(&self.invites).peers = peers.to_vec();
-        let now: Vec<(String, bool)> = self
+        let now: Vec<(String, bool, bool)> = self
             .nearby()
             .into_iter()
-            .map(|d| (d.id, d.in_other_group))
+            .map(|d| (d.id, d.in_other_group, d.can_ask_to_join))
             .collect();
         let changed = {
             let mut st = lock(&self.invites);
@@ -286,6 +298,15 @@ impl Inner {
                 continue;
             }
             let kind = kind_from_code(p.kind.as_deref());
+            let pid = |q: &DiscoveredPeer| {
+                q.instance_name
+                    .clone()
+                    .unwrap_or_else(|| format!("{}:{}", q.host, q.port))
+            };
+            // Any of its addresses saying `j=1` (they are one device).
+            let can_ask_to_join = peers
+                .iter()
+                .any(|q| q.invites && q.join_requests && pid(q) == id);
             by_id.push(NearbyDevice {
                 id,
                 model: p
@@ -296,16 +317,19 @@ impl Inner {
                 kind,
                 short_code: p.short_code.clone(),
                 in_other_group: p.group_tag.is_some(),
+                can_ask_to_join,
             });
         }
         by_id.sort_by(|a, b| (&a.model, &a.id).cmp(&(&b.model, &b.id)));
         by_id
     }
 
-    fn nearby_endpoints(&self, id: &str) -> Option<(Vec<Endpoint>, String)> {
+    /// The addresses of a nearby device, what it is called and whether it takes join requests.
+    pub(crate) fn nearby_endpoints(&self, id: &str) -> Option<(Vec<Endpoint>, String, bool)> {
         let peers = lock(&self.invites).peers.clone();
         let mut eps = Vec::new();
         let mut model = None;
+        let mut takes = false;
         for p in &peers {
             let pid = p
                 .instance_name
@@ -314,6 +338,7 @@ impl Inner {
             if pid != id || !p.invites {
                 continue;
             }
+            takes |= p.join_requests;
             if let Ok(ep) = Endpoint::new(p.host.trim_end_matches('.'), p.port) {
                 if !eps.contains(&ep) {
                     eps.push(ep);
@@ -332,7 +357,7 @@ impl Inner {
         if eps.is_empty() {
             None
         } else {
-            Some((eps, model.unwrap_or_default()))
+            Some((eps, model.unwrap_or_default(), takes))
         }
     }
 
@@ -389,8 +414,34 @@ impl Inner {
         ch: &mut InviteChannel<S, R>,
         mine: bool,
     ) -> Result<()> {
+        // Into the shared group: my My devices decide who may join as my person.
+        let (cfg, log) = self.admit_member(joiner, mine, !mine).await?;
+        ch.welcome(&cfg, log).await?;
+        if mine {
+            // The new device of mine joins my shared group too (it learns it over My devices).
+            self.keep_person_in_shared()?;
+        }
+        Ok(())
+    }
+
+    /// Admit a device that accepted an invitation (or whose "Ask to join" request was accepted,
+    /// `ask.rs`): "Add my device" (`mine`) into My devices (made now if there is none) as
+    /// another device of mine; otherwise into the shared group (made now if there is none) as
+    /// a new person. `own_devices`: a joiner claiming my person is accepted when it is a
+    /// current member of my My devices (an invitation); without it never (a request). Signs and
+    /// stores its `Add` before it learns it was added; returns the configuration and log for
+    /// the welcome.
+    pub(crate) async fn admit_member(
+        self: &Arc<Self>,
+        joiner: &InviteJoiner,
+        mine: bool,
+        own_devices: bool,
+    ) -> Result<(lp_crypto::GroupConfig, Vec<lp_model::MemberEntry>)> {
         use crate::layer::Layer;
         let layer = if mine { Layer::Personal } else { Layer::Shared };
+        if lock(&self.state).shut {
+            return Err(CoreError::Closed);
+        }
         if mine {
             let removed = lock(&self.state).removed;
             let in_group = self.group.config()?.is_some()
@@ -411,8 +462,16 @@ impl Inner {
         }
         let (me, identity, joiner2) = (self.clone(), self.identity.clone(), joiner.clone());
         let (cfg, log) = blocking_on(move || {
+            if lock(&me.state).shut {
+                return Err(CoreError::Closed);
+            }
             let log = me.log_of(layer)?;
-            let entry = invite_entry(&log, &identity, &joiner2, me.store.now_hlc(), mine)?;
+            let own = if own_devices && !mine {
+                Some(me.store.membership_log()?)
+            } else {
+                None
+            };
+            let entry = invite_entry_in(&log, &identity, &joiner2, me.store.now_hlc(), mine, own.as_deref())?;
             let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
             if ok.is_empty() && !membership::is_member(&log, &joiner2.device) {
                 return Err(CoreError::Invalid("the device cannot be added".into()));
@@ -424,12 +483,7 @@ impl Inner {
             Ok((cfg, me.log_of(layer)?))
         })
         .await?;
-        ch.welcome(&cfg, log).await?;
-        if mine {
-            // The new device of mine joins my shared group too (it learns it over My devices).
-            self.sync_person_in_shared()?;
-        }
-        Ok(())
+        Ok((cfg, log))
     }
 
     // ------------------------------------------------------------ invited device
@@ -510,7 +564,8 @@ impl Inner {
         };
         let busy = {
             let mut st = lock(&self.invites);
-            if st.incoming.is_some() {
+            // One prompt at a time: an invitation or an "Ask to join" request.
+            if st.incoming.is_some() || st.join_incoming.is_some() {
                 true
             } else {
                 st.incoming = Some(Pending {
@@ -611,7 +666,16 @@ impl Inner {
             });
         }
         // Another person's device now: this device alone leaves its shared group and My devices.
-        self.leave_shared_device().await?;
+        // From here on it is leaving (as in `leave_group`): my person's shared group must not
+        // come back from my other devices, nor be told "my person left" (`forget_group` ends it).
+        let leaving = self.group.config()?.is_some();
+        if leaving {
+            lock(&self.state).leaving = true;
+        }
+        if let Err(e) = self.leave_shared_device().await {
+            lock(&self.state).leaving = false;
+            return Err(e);
+        }
         if self.group.config()?.is_some() {
             self.sign_out().await?;
             self.forget_group()?;
@@ -660,17 +724,37 @@ impl Inner {
                 lock(&self.state).leaving = false;
                 return Err(err);
             }
-            // Each My devices session pushes the Remove, says Bye and ends. Wait for that (a
-            // session busy streaming a file gets there later than an idle one): a short first
-            // pause, then until they have ended, at most `LEAVE_PUSH_MAX`.
-            if lock(&self.state).sessions.values().any(|s| s.layer == crate::layer::Layer::Personal) {
-                let start = tokio::time::Instant::now();
-                tokio::time::sleep(LEAVE_PUSH_GRACE.min(Duration::from_millis(100))).await;
-                while start.elapsed() < crate::node::LEAVE_PUSH_MAX
-                    && lock(&self.state).sessions.values().any(|s| s.layer == crate::layer::Layer::Personal)
+            // Wake every session: each pushes the Remove (then says Bye). Without this a
+            // session only pushes it when something else happens to wake it.
+            self.hub.emit(CoreEvent::MembersChanged);
+            // Each My devices session pushes the Remove, says Bye and ends; one that comes up now
+            // does too (see `conn.rs`). Wait until one has pushed it and none is left open:
+            // - my devices are reachable (a My devices session is open, or a dialer is trying
+            //   one, e.g. right after connecting or after leaving the shared group): up to
+            //   `LEAVE_PUSH_MAX`, which a busy device may need;
+            // - nothing to reach (my devices are away): the grace period only.
+            let personal = |st: &crate::node::State| {
+                st.sessions.values().any(|s| s.layer == crate::layer::Layer::Personal)
+            };
+            let (reachable, pushed_before) = {
+                let st = lock(&self.state);
+                let dialing = st.dialers.values().any(|d| d.layer == crate::layer::Layer::Personal);
+                (personal(&st) || dialing, st.left_pushed)
+            };
+            let start = tokio::time::Instant::now();
+            loop {
+                let (open, pushed) = {
+                    let st = lock(&self.state);
+                    (personal(&st), st.left_pushed > pushed_before)
+                };
+                let waited = start.elapsed();
+                if waited >= crate::node::LEAVE_PUSH_MAX
+                    || (pushed && !open)
+                    || (!reachable && !open && waited >= LEAVE_PUSH_GRACE)
                 {
-                    tokio::time::sleep(Duration::from_millis(50)).await;
+                    break;
                 }
+                tokio::time::sleep(Duration::from_millis(50)).await;
             }
         }
         Ok(())
@@ -809,6 +893,7 @@ mod tests {
             kind: txt("k"),
             model: txt("n"),
             invites: txt("i").as_deref() == Some("1"),
+            join_requests: txt("j").as_deref() == Some("1"),
         }
     }
 

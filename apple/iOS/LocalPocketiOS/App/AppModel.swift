@@ -72,8 +72,6 @@ final class AppModel {
     var showAddSheet = false
     var showPaywall = false
     var onboarding: OnboardingEntry?
-    /// A QR invite opened from the iPhone's Camera app; onboarding joins with it.
-    var pendingInvite: ScannedInvite?
     /// Demo: a simulated Mac linked to this iPhone's MockCore.
     var demoMac: DemoMac?
     /// Devices on this Wi-Fi that can be invited.
@@ -82,6 +80,19 @@ final class AppModel {
     var incomingInvite: IncomingInvite?
     /// The invitation this iPhone sent, while it waits and once it was answered.
     var outgoing: Outgoing?
+
+    /// Someone nearby asks to join this iPhone's shared group (shown as a sheet over everything).
+    var incomingJoin: IncomingJoinRequest?
+    /// The "Ask to join" request this iPhone sent, while it waits and once it was answered.
+    var outgoingJoin: OutgoingJoin?
+
+    struct OutgoingJoin: Identifiable, Hashable {
+        var request: OutgoingJoinRequest
+        /// What the Nearby list called the device ("MacBook Air").
+        var model: String
+        var outcome: InviteOutcome?
+        var id: UInt64 { request.id }
+    }
 
     struct Outgoing: Identifiable, Hashable {
         var invite: OutgoingInvite
@@ -187,6 +198,7 @@ final class AppModel {
         await start()
         await coordinator.enterForeground()
         if incomingInvite == nil { incomingInvite = await core.pendingInvite() }
+        if incomingJoin == nil { incomingJoin = await core.pendingJoinRequest() }
         await reloadNearby()
         await ingestInbox()
         if onboarding == nil { await checkClipboardOnOpen() }
@@ -313,6 +325,18 @@ final class AppModel {
                 // Invited from the welcome screen: the group exists now.
                 if onboarding != nil { onboarding = nil }
             }
+        case let .joinRequestReceived(req):
+            incomingJoin = req
+        case let .joinRequestClosed(id):
+            if incomingJoin?.id == id { incomingJoin = nil }
+        case let .joinRequestAnswered(id, outcome):
+            guard outgoingJoin?.request.id == id else { break }
+            outgoingJoin?.outcome = outcome
+            if outcome == .joined {
+                Task { await reloadAll(); await reloadNearby() }
+                // Asked from the welcome screen: this iPhone is in the shared group now.
+                if onboarding != nil { onboarding = nil }
+            }
         }
     }
 
@@ -359,6 +383,81 @@ final class AppModel {
             showError(error)
             return false
         }
+    }
+
+    // MARK: Ask to join
+
+    /// Nearby devices whose shared group this iPhone can ask to join.
+    var joinable: [NearbyDevice] { nearby.filter(\.canAskToJoin) }
+
+    /// Ask a nearby member to let this person join its shared group, as `name` (else my name in the team).
+    func askToJoin(_ d: NearbyDevice, name: String? = nil) async {
+        guard requirePaid() else { return }
+        let typed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let n = (typed?.isEmpty ?? true) ? groupState?.myPersonName : typed
+        do {
+            let req = try await core.askToJoin(nearbyId: d.id, name: n)
+            outgoingJoin = OutgoingJoin(request: req, model: d.model)
+        } catch {
+            showError(error)
+            await reloadNearby()
+        }
+    }
+
+    /// `shown`: the request the sheet showed (closing the sheet may already have cleared `outgoingJoin`).
+    func cancelOutgoingJoin(_ shown: OutgoingJoin? = nil) async {
+        if let o = shown ?? outgoingJoin, o.outcome == nil { await core.cancelJoinRequest(id: o.request.id) }
+        if shown == nil || outgoingJoin?.id == shown?.id { outgoingJoin = nil }
+    }
+
+    /// Accept (they join as a new person) or decline the request on screen. Returns true when handled.
+    func answerJoinRequest(_ req: IncomingJoinRequest, accept: Bool) async -> Bool {
+        if accept && !requirePaid() { return false }
+        do {
+            try await core.answerJoinRequest(id: req.id, accept: accept)
+            if incomingJoin?.id == req.id { incomingJoin = nil }
+            if accept {
+                await reloadGroup()
+                show(String(localized: "\(req.fromName) joined your shared group"), icon: "person.2.fill", tint: LP.mint)
+            }
+            return true
+        } catch {
+            if incomingJoin?.id == req.id { incomingJoin = nil }
+            showError(error)
+            return false
+        }
+    }
+
+    /// What the asking screen says when the answer came.
+    func joinOutcomeText(_ o: InviteOutcome, model: String) -> String {
+        switch o {
+        case .joined: return String(localized: "You joined the shared group on \(model)")
+        case .declined: return String(localized: "\(model) said no this time")
+        case .busy: return String(localized: "\(model) is answering someone else. Try again in a moment.")
+        case .alreadyMember: return String(localized: "You're already in this group")
+        case .noAnswer: return String(localized: "No answer from \(model). Make sure FaveShare is open on it, then try again.")
+        case .failed: return String(localized: "Couldn't join through \(model). Try again.")
+        }
+    }
+
+    /// Creates the group: no password to pick (the core gets a random one nobody needs).
+    /// Returns an error message, or nil when done.
+    func createGroup(personName: String?) async -> String? {
+        let n = personName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        do {
+            try await core.createGroup(password: GroupSecret.random(), personName: n.isEmpty ? nil : n)
+            await reloadGroup()
+            return nil
+        } catch {
+            return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
+        }
+    }
+
+    /// One of my own devices (no person id counts as mine). A teammate's devices go only with
+    /// "Remove <person>".
+    static func isMine(_ d: DeviceInfo, in g: GroupState?) -> Bool {
+        let me = g?.myPersonId ?? ""
+        return (d.personId ?? me) == me
     }
 
     /// What the inviting screen says when the answer came.
@@ -411,8 +510,9 @@ final class AppModel {
         try? await core.renameThisDevice(name)
     }
 
-    /// Devices › a member's menu › Remove from group.
+    /// Devices › one of my devices › Remove from group.
     func removeDevice(_ d: DeviceInfo) async {
+        guard Self.isMine(d, in: groupState) else { return }
         do {
             try await core.removeMember(deviceId: d.id)
             show(String(localized: "\(d.name) removed from your sync group"), icon: "person.crop.circle.badge.minus", tint: LP.coral)
@@ -427,19 +527,6 @@ final class AppModel {
             show(team ? String(localized: "“\(c.name)” is shared with your team") : String(localized: "“\(c.name)” is Only me now"),
                  icon: team ? "person.2.fill" : "lock.fill")
         } catch { showError(error) }
-    }
-
-    /// `faveshare://join?...` from a QR code scanned with the Camera app: start joining with it.
-    func openInviteURL(_ url: URL) {
-        guard let inv = ScannedInvite(string: url.absoluteString) else { return }
-        if groupState?.hasGroup == true {
-            show(String(localized: "This iPhone already syncs with other devices. To join different ones, first tap Stop syncing this iPhone under Devices."),
-                 icon: "exclamationmark.circle.fill", tint: LP.tang)
-            return
-        }
-        guard requirePaid() else { return }
-        pendingInvite = inv
-        if onboarding == nil { onboarding = .welcome }
     }
 
     /// Renames this iPhone everywhere in the group.
@@ -650,6 +737,13 @@ final class AppModel {
             (core as? MockCore)?.simulateIncomingInvite(mine: true)
         case "nearby":
             onboarding = .welcome
+        // Ask to join (MockCore): a request here, or the number while waiting.
+        case "join-request":
+            tab = .devices
+            (core as? MockCore)?.simulateIncomingJoinRequest()
+        case "asking":
+            tab = .devices
+            outgoingJoin = OutgoingJoin(request: OutgoingJoinRequest(id: 1, number: 58), model: "MacBook Air")
         default:
             if s.hasPrefix("detail:") { favoritesPath = [String(s.dropFirst("detail:".count))] }
         }

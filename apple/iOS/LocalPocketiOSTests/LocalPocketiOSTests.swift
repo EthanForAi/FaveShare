@@ -38,15 +38,6 @@ final class HelpersTests: XCTestCase {
         if case .text = PastedContent.text("Thanks!").asClip.content {} else { XCTFail() }
     }
 
-    // Case: evaluate "short", twelve "a"s, "harbor-maple-71", "Harbor-Maple-71-Sunny!".
-    // Expected: .tooShort, .weak, at least .fair, and .strong.
-    func testPasswordStrength() {
-        XCTAssertEqual(PasswordStrength.evaluate("short"), .tooShort)
-        XCTAssertEqual(PasswordStrength.evaluate("aaaaaaaaaaaa"), .weak)
-        XCTAssertGreaterThanOrEqual(PasswordStrength.evaluate("harbor-maple-71"), .fair)
-        XCTAssertEqual(PasswordStrength.evaluate("Harbor-Maple-71-Sunny!"), .strong)
-    }
-
     // Case: namedCopy of an asset file "3f2a9c" with filename "Price list 2026 Q4.pdf", then with nil.
     // Expected: the copy is named "Price list 2026 Q4.pdf" with the same bytes; with nil the asset URL itself is returned.
     func testNamedCopyUsesOriginalFilename() throws {

@@ -268,7 +268,8 @@ async fn network_gate_queues_and_catches_up() {
     let info = a.node.discovery_info().unwrap();
     assert_eq!(info.service_type, "_localpocket._tcp");
     let keys: Vec<&str> = info.txt.iter().map(|(k, _)| k.as_str()).collect();
-    assert_eq!(keys, ["v", "k", "n", "c", "i", "g"]);
+    // `j`: in a group, takes "Ask to join" requests (1.2).
+    assert_eq!(keys, ["v", "k", "n", "c", "i", "j", "g"]);
     eprintln!("timings: catch-up after the network returned {t:?}");
     for d in &devs {
         d.node.shutdown().await;

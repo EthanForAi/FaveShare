@@ -82901,130 +82901,6 @@
         }
       }
     },
-    "This Mac stops syncing with your other devices and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices or accept an invitation.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يتوقف هذا الـ Mac عن المزامنة مع أجهزتك الأخرى ومع فريقك. تبقى المفضلة الموجودة عليه. للمزامنة مجددًا، انضم برمز من أحد أجهزتك أو اقبل دعوة."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieser Mac synchronisiert nicht mehr mit deinen anderen Geräten und mit deinem Team. Favoriten, die schon darauf sind, bleiben. Um wieder zu synchronisieren, tritt mit einem Code von einem deiner Geräte bei oder nimm eine Einladung an."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este Mac deja de sincronizarse con tus otros dispositivos y con tu equipo. Los favoritos que ya tiene se quedan. Para volver a sincronizar, únete con un código de uno de tus dispositivos o acepta una invitación."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ce Mac arrête de se synchroniser avec vos autres appareils et avec votre équipe. Les favoris déjà présents restent. Pour synchroniser à nouveau, rejoignez le groupe avec un code de l’un de vos appareils ou acceptez une invitation."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "यह Mac आपके अन्य डिवाइस और आपकी टीम के साथ सिंक करना बंद कर देता है। इस पर पहले से मौजूद पसंदीदा बने रहते हैं। फिर से सिंक करने के लिए अपने किसी डिवाइस के कोड से जुड़ें या कोई आमंत्रण स्वीकार करें।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac ini berhenti sinkron dengan perangkat Anda yang lain dan dengan tim Anda. Favorit yang sudah ada tetap tersimpan. Untuk sinkron lagi, bergabunglah dengan kode dari salah satu perangkat Anda atau terima undangan."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Questo Mac smette di sincronizzarsi con gli altri tuoi dispositivi e con il tuo team. I preferiti già presenti restano. Per sincronizzare di nuovo, unisciti con un codice da uno dei tuoi dispositivi o accetta un invito."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このMacは、ほかのデバイスやチームとの同期を停止します。すでにあるお気に入りは残ります。もう一度同期するには、自分のデバイスのコードで参加するか、招待を承諾してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 Mac은 다른 기기 및 팀과의 동기화를 중단합니다. 이미 있는 즐겨찾기는 그대로 남습니다. 다시 동기화하려면 내 기기 중 하나의 코드로 참여하거나 초대를 수락하세요."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac ini berhenti menyegerak dengan peranti anda yang lain dan dengan pasukan anda. Kegemaran yang sudah ada padanya kekal. Untuk menyegerak semula, sertai dengan kod daripada salah satu peranti anda atau terima jemputan."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deze Mac stopt met synchroniseren met je andere apparaten en met je team. Favorieten die er al op staan, blijven. Neem deel met een code van een van je apparaten of accepteer een uitnodiging om weer te synchroniseren."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ten Mac przestanie synchronizować się z Twoimi innymi urządzeniami i z zespołem. Ulubione, które już na nim są, zostaną. Aby znów synchronizować, dołącz za pomocą kodu z jednego ze swoich urządzeń lub zaakceptuj zaproszenie."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este Mac para de sincronizar com seus outros dispositivos e com sua equipe. Os favoritos que já estão nele continuam. Para sincronizar de novo, entre com um código de um dos seus dispositivos ou aceite um convite."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Этот Mac перестанет синхронизироваться с другими вашими устройствами и с командой. Избранное, которое уже на нём, останется. Чтобы снова синхронизироваться, присоединитесь с помощью кода с одного из ваших устройств или примите приглашение."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac เครื่องนี้จะหยุดซิงค์กับอุปกรณ์อื่นของคุณและกับทีมของคุณ รายการโปรดที่อยู่ในเครื่องแล้วจะยังอยู่ หากต้องการซิงค์อีกครั้ง ให้เข้าร่วมด้วยรหัสจากอุปกรณ์เครื่องหนึ่งของคุณหรือยอมรับคำเชิญ"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu Mac, diğer aygıtlarınızla ve ekibinizle eşitlemeyi durdurur. Üzerindeki favoriler kalır. Yeniden eşitlemek için aygıtlarınızdan birindeki kodla katılın veya bir daveti kabul edin."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цей Mac припинить синхронізацію з іншими вашими пристроями і з командою. Обране, яке вже є на ньому, залишиться. Щоб знову синхронізуватися, приєднайтеся за допомогою коду з одного з ваших пристроїв або прийміть запрошення."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mac này sẽ ngừng đồng bộ với các thiết bị khác của bạn và với nhóm của bạn. Mục yêu thích đã có trên máy vẫn được giữ. Để đồng bộ lại, hãy tham gia bằng mã từ một thiết bị của bạn hoặc chấp nhận một lời mời."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "这台 Mac 将停止与你的其他设备以及你的团队同步。已在上面的收藏会保留。如需重新同步，请使用你某台设备上的代码加入，或接受邀请。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "這台 Mac 將停止與你的其他裝置以及你的團隊同步。已在上面的收藏會保留。若要重新同步，請使用你某台裝置上的代碼加入，或接受邀請。"
-          }
-        }
-      }
-    },
     "Ask to join": {
       "localizations": {
         "ar": {
@@ -85501,6 +85377,130 @@
           "stringUnit": {
             "state": "translated",
             "value": "這台 Mac 將停止與你的 iPhone 以及你的團隊同步。已在上面的收藏會保留。如需再次同步，請接受邀請或申請加入。"
+          }
+        }
+      }
+    },
+    "This Mac stops syncing with your other devices and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices or accept an invitation.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتوقف هذا الـ Mac عن المزامنة مع أجهزتك الأخرى ومع فريقك. تبقى المفضلة الموجودة عليه. للمزامنة مجددًا، انضم برمز من أحد أجهزتك أو اقبل دعوة."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Mac synchronisiert nicht mehr mit deinen anderen Geräten und mit deinem Team. Favoriten, die schon darauf sind, bleiben. Um wieder zu synchronisieren, tritt mit einem Code von einem deiner Geräte bei oder nimm eine Einladung an."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Mac deja de sincronizarse con tus otros dispositivos y con tu equipo. Los favoritos que ya tiene se quedan. Para volver a sincronizar, únete con un código de uno de tus dispositivos o acepta una invitación."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce Mac arrête de se synchroniser avec vos autres appareils et avec votre équipe. Les favoris déjà présents restent. Pour synchroniser à nouveau, rejoignez le groupe avec un code de l’un de vos appareils ou acceptez une invitation."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह Mac आपके अन्य डिवाइस और आपकी टीम के साथ सिंक करना बंद कर देता है। इस पर पहले से मौजूद पसंदीदा बने रहते हैं। फिर से सिंक करने के लिए अपने किसी डिवाइस के कोड से जुड़ें या कोई आमंत्रण स्वीकार करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini berhenti sinkron dengan perangkat Anda yang lain dan dengan tim Anda. Favorit yang sudah ada tetap tersimpan. Untuk sinkron lagi, bergabunglah dengan kode dari salah satu perangkat Anda atau terima undangan."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo Mac smette di sincronizzarsi con gli altri tuoi dispositivi e con il tuo team. I preferiti già presenti restano. Per sincronizzare di nuovo, unisciti con un codice da uno dei tuoi dispositivi o accetta un invito."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このMacは、ほかのデバイスやチームとの同期を停止します。すでにあるお気に入りは残ります。もう一度同期するには、自分のデバイスのコードで参加するか、招待を承諾してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac은 다른 기기 및 팀과의 동기화를 중단합니다. 이미 있는 즐겨찾기는 그대로 남습니다. 다시 동기화하려면 내 기기 중 하나의 코드로 참여하거나 초대를 수락하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini berhenti menyegerak dengan peranti anda yang lain dan dengan pasukan anda. Kegemaran yang sudah ada padanya kekal. Untuk menyegerak semula, sertai dengan kod daripada salah satu peranti anda atau terima jemputan."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze Mac stopt met synchroniseren met je andere apparaten en met je team. Favorieten die er al op staan, blijven. Neem deel met een code van een van je apparaten of accepteer een uitnodiging om weer te synchroniseren."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten Mac przestanie synchronizować się z Twoimi innymi urządzeniami i z zespołem. Ulubione, które już na nim są, zostaną. Aby znów synchronizować, dołącz za pomocą kodu z jednego ze swoich urządzeń lub zaakceptuj zaproszenie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Mac para de sincronizar com seus outros dispositivos e com sua equipe. Os favoritos que já estão nele continuam. Para sincronizar de novo, entre com um código de um dos seus dispositivos ou aceite um convite."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот Mac перестанет синхронизироваться с другими вашими устройствами и с командой. Избранное, которое уже на нём, останется. Чтобы снова синхронизироваться, присоединитесь с помощью кода с одного из ваших устройств или примите приглашение."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac เครื่องนี้จะหยุดซิงค์กับอุปกรณ์อื่นของคุณและกับทีมของคุณ รายการโปรดที่อยู่ในเครื่องแล้วจะยังอยู่ หากต้องการซิงค์อีกครั้ง ให้เข้าร่วมด้วยรหัสจากอุปกรณ์เครื่องหนึ่งของคุณหรือยอมรับคำเชิญ"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu Mac, diğer aygıtlarınızla ve ekibinizle eşitlemeyi durdurur. Üzerindeki favoriler kalır. Yeniden eşitlemek için aygıtlarınızdan birindeki kodla katılın veya bir daveti kabul edin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей Mac припинить синхронізацію з іншими вашими пристроями і з командою. Обране, яке вже є на ньому, залишиться. Щоб знову синхронізуватися, приєднайтеся за допомогою коду з одного з ваших пристроїв або прийміть запрошення."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac này sẽ ngừng đồng bộ với các thiết bị khác của bạn và với nhóm của bạn. Mục yêu thích đã có trên máy vẫn được giữ. Để đồng bộ lại, hãy tham gia bằng mã từ một thiết bị của bạn hoặc chấp nhận một lời mời."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 Mac 将停止与你的其他设备以及你的团队同步。已在上面的收藏会保留。如需重新同步，请使用你某台设备上的代码加入，或接受邀请。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這台 Mac 將停止與你的其他裝置以及你的團隊同步。已在上面的收藏會保留。若要重新同步，請使用你某台裝置上的代碼加入，或接受邀請。"
           }
         }
       }

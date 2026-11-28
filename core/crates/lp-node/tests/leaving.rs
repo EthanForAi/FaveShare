@@ -648,3 +648,37 @@ async fn a_former_device_of_mine_rejoining_as_a_new_person_is_listed() {
         .any(|m| m.device == mac.node.device_id() && !m.removed));
     assert_eq!(gb.my_person, ib);
 }
+
+// Case: two of my devices, My devices only (no shared group, so nothing else wakes their
+// sessions), connected and idle; the MacBook leaves.
+// Expected: leave_group returns within 2 s (its session pushed the Remove and ended, no
+// waiting for the 3 s limit), and the Mac lists the MacBook as removed within 1 s after that.
+// Before the fix the Remove was stored but no session was told to push it, so it went out
+// only if something else happened to wake a session after it was stored (usually, but not
+// on a busy device). This test guards the timing; it can't force that scheduling.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_leave_is_pushed_at_once() {
+    let root = tmp();
+    let mac = Dev::start("My Mac", &root.path().join("mac")).await;
+    let book = Dev::start("MacBook", &root.path().join("book")).await;
+    mac.node.create_team(PW, Some("Wen")).await.unwrap();
+    book.join_mine(&mac, PW).await.unwrap();
+    browse(&[&mac, &book]);
+    wait_until(10, "connected", || mac.online() == 1 && book.online() == 1).await;
+    tokio::time::sleep(Duration::from_millis(500)).await; // idle
+    assert!(!mac.node.group_state().unwrap().in_shared);
+    let ib = book.node.device_id();
+    let t0 = std::time::Instant::now();
+    book.node.leave_group().await.unwrap();
+    let took = t0.elapsed();
+    assert!(took < Duration::from_secs(2), "leave took {took:?}");
+    wait_until(1, "the Mac sees the MacBook removed", || {
+        mac.node
+            .group_state()
+            .unwrap()
+            .members
+            .iter()
+            .any(|m| m.device == ib && m.removed)
+    })
+    .await;
+}

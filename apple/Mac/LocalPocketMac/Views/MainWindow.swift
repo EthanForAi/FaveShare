@@ -65,14 +65,16 @@ struct MainWindow: View {
         // Invitations from nearby devices show on any screen.
         .sheet(item: $dev.incomingInvite) { inv in InvitePromptSheet(invite: inv) }
         .sheet(item: $dev.outgoing) { o in InvitingSheet(state: o) }
+        .sheet(item: $dev.incomingJoin) { r in JoinRequestPromptSheet(request: r) }
+        .sheet(item: $dev.outgoingJoin) { o in AskingToJoinSheet(state: o) }
         .confirmationDialog(Text(lib.pendingDeleteTitle), isPresented: Binding(get: { lib.pendingDelete != nil }, set: { if !$0 { lib.pendingDelete = nil } }), titleVisibility: .visible) {
-            Button(env.status.deleteButtonTitle, role: .destructive) { Task { await lib.confirmDelete() } }
+            Button(env.status.deleteButtonTitle, role: .destructive) { let ids = lib.pendingDelete; Task { await lib.confirmDelete(ids) } }
             Button("Cancel", role: .cancel) { lib.pendingDelete = nil }
         } message: {
             Text(env.status.deleteExplanation)
         }
         .confirmationDialog(Text("Delete permanently?"), isPresented: Binding(get: { lib.pendingPurge != nil }, set: { if !$0 { lib.pendingPurge = nil } }), titleVisibility: .visible) {
-            Button("Delete permanently", role: .destructive) { Task { await lib.confirmPurge() } }
+            Button("Delete permanently", role: .destructive) { let ids = lib.pendingPurge; Task { await lib.confirmPurge(ids) } }
             Button("Cancel", role: .cancel) { lib.pendingPurge = nil }
         } message: {
             Text("This removes it from all your devices. It can't be undone.")

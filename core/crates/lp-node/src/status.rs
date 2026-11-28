@@ -113,7 +113,9 @@ impl Node {
                     pending,
                 )
             };
-            let online = !is_self && lock(&i.state).sessions.contains_key(&m.device);
+            // A removed member is never shown online (as `sync_status` does not count it),
+            // even while its last session is still winding down.
+            let online = !is_self && !m.removed && lock(&i.state).sessions.contains_key(&m.device);
             members.push(MemberInfo {
                 device: m.device,
                 name: if is_self {
@@ -374,6 +376,8 @@ mod tests {
             paused,
             removed: false,
             leaving: false,
+            departing_shared: false,
+            left_pushed: 0,
             shut: false,
             sessions: HashMap::new(),
             dialers: HashMap::new(),

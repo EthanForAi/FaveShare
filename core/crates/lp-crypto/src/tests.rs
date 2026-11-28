@@ -1253,3 +1253,447 @@ mod people_both_view {
         assert_eq!(only.person_of(&mine2.identity().device()), x);
     }
 }
+
+/// Who a joiner may claim to be when it joins a shared group as a new person (security fix
+/// after the 1.1 merge review): the admitter checks `JoinerInfo::person` instead of signing it
+/// as given.
+mod person_claims {
+    use super::*;
+    use crate::invite::{invite_entry_in, InviteJoiner};
+
+    fn id(n: u8) -> DeviceIdentity {
+        DeviceIdentity::generate(DeviceId([n; 16]))
+    }
+
+    fn add(by: &DeviceIdentity, d: &DeviceIdentity, person: Option<DeviceId>, t: u64) -> MemberEntry {
+        sign_entry(
+            by,
+            MemberOp::Add {
+                device: d.device(),
+                name: "d".into(),
+                kind: DeviceKind::Mac,
+                sign_pub: d.sign_pub(),
+                dh_pub: d.dh_pub(),
+                person,
+            },
+            Hlc::new(t, 0),
+        )
+    }
+
+    fn joiner(d: &DeviceIdentity, person: Option<DeviceId>) -> InviteJoiner {
+        InviteJoiner {
+            device: d.device(),
+            name: "J".into(),
+            kind: DeviceKind::Iphone,
+            sign_pub: d.sign_pub(),
+            dh_pub: d.dh_pub(),
+            person,
+        }
+    }
+
+    fn person_in(log: &[MemberEntry], e: &MemberEntry) -> Option<DeviceId> {
+        let mut l = log.to_vec();
+        l.push(e.clone());
+        match &e.op {
+            MemberOp::Add { device, .. } => membership::derive(&l).person_of(device),
+            _ => None,
+        }
+    }
+
+    /// A (device 1) has My devices with B (device 2); A founded a shared group as its person A.
+    fn setup() -> (DeviceIdentity, DeviceIdentity, Vec<MemberEntry>, Vec<MemberEntry>) {
+        let (a, b) = (id(1), id(2));
+        let plog = vec![add(&a, &a, None, 1), add(&a, &b, None, 2)];
+        let slog = vec![add(&a, &a, Some(a.device()), 1)];
+        (a, b, plog, slog)
+    }
+
+    #[allow(non_snake_case)]
+    fn NOW_() -> Hlc {
+        Hlc::new(10, 0)
+    }
+
+    fn refused_mine() -> CoreError {
+        CoreError::Invalid("joiner claims to be one of this person's devices".into())
+    }
+
+    fn refused_taken() -> CoreError {
+        CoreError::Invalid("joiner claims a person that is already in the group".into())
+    }
+
+    #[test]
+    fn my_own_device_may_join_as_my_person() {
+        // Case: B, a current member of A's My devices, uses A's family code / invitation and
+        // claims A's person (as it does: its My devices person is A).
+        // Expected: admitted, as person A (one of A's devices).
+        let (a, b, plog, slog) = setup();
+        let e = invite_entry_in(&slog, &a, &joiner(&b, Some(a.device())), NOW_(), false, Some(&plog)).unwrap();
+        assert_eq!(person_in(&slog, &e), Some(a.device()));
+    }
+
+    #[test]
+    fn a_stranger_cannot_claim_the_admitters_person() {
+        // Case: M (device 7), not in A's My devices, claims A's person — with A's My devices log,
+        // without it (no way to check), and as a device A once removed from My devices.
+        // Expected: refused every time ("joiner claims to be one of this person's devices"); in
+        // particular M never shows as A's device or gets to rename A.
+        let (a, _b, plog, slog) = setup();
+        let m = id(7);
+        let claim = joiner(&m, Some(a.device()));
+        assert_eq!(invite_entry_in(&slog, &a, &claim, NOW_(), false, Some(&plog)), Err(refused_mine()));
+        assert_eq!(invite_entry_in(&slog, &a, &claim, NOW_(), false, None), Err(refused_mine()));
+        let mut removed = plog.clone();
+        removed.push(add(&a, &m, None, 3));
+        removed.push(sign_entry(&a, MemberOp::Remove { device: m.device() }, Hlc::new(4, 0)));
+        assert_eq!(invite_entry_in(&slog, &a, &claim, NOW_(), false, Some(&removed)), Err(refused_mine()));
+    }
+
+    #[test]
+    fn a_stranger_cannot_claim_a_member_person_or_device() {
+        // Case: C joined as itself; then E claims C's person, and F claims B's device id after B
+        // joined the shared group as A's device.
+        // Expected: both refused ("already in the group"); a person or device id in use is never
+        // handed to someone else.
+        let (a, b, plog, mut slog) = setup();
+        let c = id(3);
+        slog.push(invite_entry_in(&slog, &a, &joiner(&c, None), NOW_(), false, Some(&plog)).unwrap());
+        let e = id(5);
+        assert_eq!(
+            invite_entry_in(&slog, &a, &joiner(&e, Some(c.device())), NOW_(), false, Some(&plog)),
+            Err(refused_taken())
+        );
+        slog.push(invite_entry_in(&slog, &a, &joiner(&b, Some(a.device())), NOW_(), false, Some(&plog)).unwrap());
+        let f = id(6);
+        assert_eq!(
+            invite_entry_in(&slog, &a, &joiner(&f, Some(b.device())), NOW_(), false, Some(&plog)),
+            Err(refused_taken())
+        );
+    }
+
+    #[test]
+    fn new_people_join_as_themselves_or_their_own_my_devices_person() {
+        // Case: C claims nothing; D claims itself; G claims Y (device 8, the founder of G's own
+        // My devices, not in the shared group).
+        // Expected: C and D are their own people; G is person Y (so G's other devices join it).
+        let (a, _b, plog, slog) = setup();
+        let (c, d, g) = (id(3), id(4), id(9));
+        let y = DeviceId([8; 16]);
+        for (j, want) in [
+            (joiner(&c, None), c.device()),
+            (joiner(&d, Some(d.device())), d.device()),
+            (joiner(&g, Some(y)), y),
+        ] {
+            let e = invite_entry_in(&slog, &a, &j, NOW_(), false, Some(&plog)).unwrap();
+            assert_eq!(person_in(&slog, &e), Some(want));
+        }
+    }
+
+    #[test]
+    fn a_person_who_left_can_be_admitted_again() {
+        // Case: C joined as itself and was removed; C (re-keyed device 13) claims person C again.
+        // Expected: admitted as C (no current member uses it), as the membership rules allow.
+        let (a, _b, plog, mut slog) = setup();
+        let c = id(3);
+        slog.push(invite_entry_in(&slog, &a, &joiner(&c, None), NOW_(), false, Some(&plog)).unwrap());
+        slog.push(sign_entry(&a, MemberOp::Remove { device: c.device() }, Hlc::new(11, 0)));
+        let again = id(13);
+        let e = invite_entry_in(&slog, &a, &joiner(&again, Some(c.device())), Hlc::new(12, 0), false, Some(&plog)).unwrap();
+        assert_eq!(person_in(&slog, &e), Some(c.device()));
+    }
+
+    #[test]
+    fn the_password_and_code_join_checks_the_same_way() {
+        // Case: the shared-group password/code join path uses the same check (`claimed_person`)
+        // with the admitter's My devices as `own_devices`.
+        // Expected: B as A's person accepted; a stranger as A's person refused.
+        let (a, b, plog, slog) = setup();
+        let st = membership::derive(&slog);
+        let info = |d: &DeviceIdentity, p: Option<DeviceId>| join::JoinerInfo {
+            device: d.device(),
+            name: "J".into(),
+            kind: DeviceKind::Iphone,
+            sign_pub: d.sign_pub(),
+            dh_pub: d.dh_pub(),
+            pop: Vec::new(),
+            join_as: Some(join::JoinAs::NewPerson),
+            person: p,
+        };
+        assert_eq!(join::claimed_person(&st, &a.device(), &info(&b, Some(a.device())), Some(&plog)), Ok(a.device()));
+        assert_eq!(
+            join::claimed_person(&st, &a.device(), &info(&id(7), Some(a.device())), Some(&plog)),
+            Err(refused_mine())
+        );
+    }
+}
+
+mod ask_to_join {
+    use super::*;
+    use crate::ask::{check_new_person, JoinRequest, JoinRequestAnswer, JoinRequestChannel};
+    use crate::invite::invite_entry_in;
+
+    fn req(d: &DeviceIdentity, person: DeviceId) -> JoinRequest {
+        JoinRequest {
+            name: "Anna".into(),
+            kind: DeviceKind::Iphone,
+            device: d.device(),
+            person,
+        }
+    }
+
+    // Case: J asks the founder M (device 1); M reads the request, accepts, adds J with
+    // `invite_entry_in` (new person, no own-devices log) and sends the welcome with its name.
+    // Expected: M reads exactly what J sent; both channels show the same number (< 100); J's
+    // join returns M's name, M's group id and the full log; J is a current member as the person
+    // it asked for (its own device id here), M's person is another.
+    #[tokio::test]
+    async fn accepted_request_admits_a_new_person() {
+        let f = founder();
+        let j = new_manager(2);
+        let ((atx, arx), (btx, brx)) = pair();
+        let (m_id, j_id) = (f.mgr.identity().clone(), j.identity().clone());
+        let (config, log) = (f.config.clone(), f.log.clone());
+        let jd = j_id.device();
+        let member = tokio::spawn(async move {
+            let mut ch = JoinRequestChannel::respond(btx, brx, &m_id).await.unwrap();
+            let r = ch.read_request().await.unwrap();
+            let joiner = ch.accept().await.unwrap();
+            let entry = invite_entry_in(&log, &m_id, &joiner, Hlc::new(2_000, 0), false, None).unwrap();
+            let mut full = log.clone();
+            full.push(entry);
+            ch.welcome("Wen's Mac", &config, full.clone()).await.unwrap();
+            (r, ch.number, full)
+        });
+        let mut ch = JoinRequestChannel::initiate(atx, arx, &j_id).await.unwrap();
+        ch.ask(&req(&j_id, jd)).await.unwrap();
+        assert_eq!(ch.answer(Duration::from_secs(5)).await.unwrap(), JoinRequestAnswer::Accepted);
+        let (name, cfg, got) = ch.join(&j_id, "Anna's iPhone", DeviceKind::Iphone, jd).await.unwrap();
+        let (r, number, full) = member.await.unwrap();
+        assert_eq!(r, req(&j_id, jd));
+        assert_eq!(number, ch.number);
+        assert!(number < 100);
+        assert_eq!(name, "Wen's Mac");
+        assert_eq!(cfg.group_id, f.config.group_id);
+        assert_eq!(got, full);
+        let st = membership::derive(&got);
+        assert_eq!(st.person_of(&jd), Some(jd));
+        assert_ne!(st.person_of(&f.mgr.identity().device()), Some(jd));
+    }
+
+    // Case: the member answers Busy, AlreadyMember, Declined, Refused; then one that never
+    // answers (J waits 200 ms).
+    // Expected: J reads each answer as sent; the silent one is Timeout.
+    #[tokio::test]
+    async fn every_answer_reaches_the_asker_and_silence_times_out() {
+        for want in [
+            JoinRequestAnswer::Busy,
+            JoinRequestAnswer::AlreadyMember,
+            JoinRequestAnswer::Declined,
+            JoinRequestAnswer::Refused,
+        ] {
+            let (m, j) = (new_manager(1), new_manager(2));
+            let ((atx, arx), (btx, brx)) = pair();
+            let (m_id, j_id) = (m.identity().clone(), j.identity().clone());
+            let member = tokio::spawn(async move {
+                let mut ch = JoinRequestChannel::respond(btx, brx, &m_id).await.unwrap();
+                ch.read_request().await.unwrap();
+                match want {
+                    JoinRequestAnswer::Busy => ch.decline(true).await,
+                    JoinRequestAnswer::Declined => ch.decline(false).await,
+                    JoinRequestAnswer::AlreadyMember => ch.already_member().await,
+                    _ => ch.refuse().await,
+                }
+                ch
+            });
+            let mut ch = JoinRequestChannel::initiate(atx, arx, &j_id).await.unwrap();
+            ch.ask(&req(&j_id, j_id.device())).await.unwrap();
+            assert_eq!(ch.answer(Duration::from_secs(5)).await.unwrap(), want);
+            let _keep = member.await.unwrap();
+        }
+        let (m, j) = (new_manager(1), new_manager(2));
+        let ((atx, arx), (btx, brx)) = pair();
+        let (m_id, j_id) = (m.identity().clone(), j.identity().clone());
+        let member = tokio::spawn(async move {
+            let mut ch = JoinRequestChannel::respond(btx, brx, &m_id).await.unwrap();
+            ch.read_request().await.unwrap();
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            ch
+        });
+        let mut ch = JoinRequestChannel::initiate(atx, arx, &j_id).await.unwrap();
+        ch.ask(&req(&j_id, j_id.device())).await.unwrap();
+        assert_eq!(
+            ch.answer(Duration::from_millis(200)).await.err(),
+            Some(CoreError::Timeout)
+        );
+        let _ = member.await;
+    }
+
+    // Case: J asks with protocol version 2 (a newer build) and with version 0.
+    // Expected: the member's read_request fails with Protocol and J hears Refused (never a
+    // hang).
+    #[tokio::test]
+    async fn another_version_is_refused() {
+        for v in [0, 2] {
+            let (m, j) = (new_manager(1), new_manager(2));
+            let ((atx, arx), (btx, brx)) = pair();
+            let (m_id, j_id) = (m.identity().clone(), j.identity().clone());
+            let member = tokio::spawn(async move {
+                let mut ch = JoinRequestChannel::respond(btx, brx, &m_id).await.unwrap();
+                let r = ch.read_request().await;
+                (r.is_err(), ch)
+            });
+            let mut ch = JoinRequestChannel::initiate(atx, arx, &j_id).await.unwrap();
+            ch.ask_version(v, &req(&j_id, j_id.device())).await.unwrap();
+            assert_eq!(
+                ch.answer(Duration::from_secs(5)).await.unwrap(),
+                JoinRequestAnswer::Refused,
+                "v{v}"
+            );
+            let (failed, _ch) = member.await.unwrap();
+            assert!(failed, "v{v}");
+        }
+    }
+
+    // Case: after Accept, J sends (a) its info with the keys of another identity (same device
+    // id), (b) a different person than it asked as, (c) a different device id (other keys).
+    // Expected: the member's accept fails with Invalid each time (nothing to add); J's join
+    // fails (the member refuses).
+    #[tokio::test]
+    async fn info_that_differs_from_the_request_is_refused() {
+        for case in ["other keys", "other person", "other device"] {
+            let (m, j) = (new_manager(1), new_manager(2));
+            let ((atx, arx), (btx, brx)) = pair();
+            let (m_id, j_id) = (m.identity().clone(), j.identity().clone());
+            let member = tokio::spawn(async move {
+                let mut ch = JoinRequestChannel::respond(btx, brx, &m_id).await.unwrap();
+                ch.read_request().await.unwrap();
+                let r = ch.accept().await;
+                ch.refuse().await;
+                r.err()
+            });
+            let mut ch = JoinRequestChannel::initiate(atx, arx, &j_id).await.unwrap();
+            let asked = DeviceId([9; 16]);
+            ch.ask(&req(&j_id, asked)).await.unwrap();
+            assert_eq!(ch.answer(Duration::from_secs(5)).await.unwrap(), JoinRequestAnswer::Accepted);
+            let r = match case {
+                "other keys" => {
+                    let other = DeviceIdentity::generate(j_id.device());
+                    ch.join(&other, "x", DeviceKind::Mac, asked).await
+                }
+                "other person" => ch.join(&j_id, "x", DeviceKind::Mac, DeviceId([8; 16])).await,
+                _ => {
+                    let other = DeviceIdentity::generate(DeviceId([7; 16]));
+                    ch.join(&other, "x", DeviceKind::Mac, asked).await
+                }
+            };
+            assert!(r.is_err(), "{case}");
+            assert!(matches!(member.await.unwrap(), Some(CoreError::Invalid(_))), "{case}");
+        }
+    }
+
+    // Case: the member's welcome admits J as another person than it asked for (J asked as
+    // person 9; the member signs person = J's own id), and a welcome of a group the member is
+    // not in (another founder's log and configuration, J added there by that founder).
+    // Expected: J's join fails with Protocol both times (it accepts only what it asked for).
+    #[tokio::test]
+    async fn a_welcome_that_is_not_what_was_asked_is_refused() {
+        for case in ["other person", "member not in the log"] {
+            let f = founder();
+            let other = founder_with(5);
+            let j = new_manager(2);
+            let ((atx, arx), (btx, brx)) = pair();
+            let (m_id, j_id) = (f.mgr.identity().clone(), j.identity().clone());
+            let (config, log) = if case == "other person" {
+                (f.config.clone(), f.log.clone())
+            } else {
+                (other.config.clone(), other.log.clone())
+            };
+            let signer = if case == "other person" {
+                m_id.clone()
+            } else {
+                other.mgr.identity().clone()
+            };
+            let other_person = case == "other person";
+            let member = tokio::spawn(async move {
+                let mut ch = JoinRequestChannel::respond(btx, brx, &m_id).await.unwrap();
+                ch.read_request().await.unwrap();
+                let mut joiner = ch.accept().await.unwrap();
+                if other_person {
+                    joiner.person = None; // signs it as its own person instead
+                }
+                let entry = invite_entry_in(&log, &signer, &joiner, Hlc::new(2_000, 0), false, None).unwrap();
+                let mut full = log.clone();
+                full.push(entry);
+                ch.welcome("M", &config, full).await.unwrap();
+                ch
+            });
+            let mut ch = JoinRequestChannel::initiate(atx, arx, &j_id).await.unwrap();
+            let asked = DeviceId([9; 16]);
+            ch.ask(&req(&j_id, asked)).await.unwrap();
+            assert_eq!(ch.answer(Duration::from_secs(5)).await.unwrap(), JoinRequestAnswer::Accepted);
+            let r = ch.join(&j_id, "J", DeviceKind::Iphone, asked).await;
+            assert!(matches!(r, Err(CoreError::Protocol(_))), "{case}: {r:?}");
+            let _ = member.await;
+        }
+    }
+
+    fn founder_with(n: u8) -> Founder {
+        let mgr = new_manager(n);
+        let (config, entry) = mgr
+            .create_group_with_params(PW, "Other", DeviceKind::Mac, Hlc::new(1_000, 0), KdfParams::INSECURE_TEST)
+            .unwrap();
+        Founder { mgr, config, log: vec![entry] }
+    }
+
+    // Case: `check_new_person` for a member A (device 1, person 1) whose log also has T
+    // (device 3, its own person 3) and T's second device 4 (person 3): rows of (device,
+    // claimed person).
+    // Expected: a fresh device as itself or as a fresh person → that person; claiming A's
+    // person, using A's device id or A's person id as the device, a teammate's person, a
+    // teammate's device id as the person, or a device id in use → refused (Invalid); an empty
+    // log refuses only A's own ids.
+    #[test]
+    fn check_new_person_table() {
+        let a = DeviceIdentity::generate(DeviceId([1; 16]));
+        let t = DeviceIdentity::generate(DeviceId([3; 16]));
+        let t2 = DeviceIdentity::generate(DeviceId([4; 16]));
+        let add = |by: &DeviceIdentity, d: &DeviceIdentity, p: DeviceId, ms| {
+            sign_entry(
+                by,
+                MemberOp::Add {
+                    device: d.device(),
+                    name: "d".into(),
+                    kind: DeviceKind::Mac,
+                    sign_pub: d.sign_pub(),
+                    dh_pub: d.dh_pub(),
+                    person: Some(p),
+                },
+                Hlc::new(ms, 0),
+            )
+        };
+        let (ad, td, t2d) = (a.device(), t.device(), t2.device());
+        let log = vec![add(&a, &a, ad, 1), add(&a, &t, td, 2), add(&t, &t2, td, 3)];
+        let fresh = DeviceId([7; 16]);
+        let fresh_p = DeviceId([8; 16]);
+        let rows: Vec<(&str, DeviceId, DeviceId, bool)> = vec![
+            ("itself", fresh, fresh, true),
+            ("a fresh person", fresh, fresh_p, true),
+            ("A's person", fresh, ad, false),
+            ("A's device id as device", ad, fresh_p, false),
+            ("T's person", fresh, td, false),
+            ("T's second device as person", fresh, t2d, false),
+            ("T's device id in use", t2d, fresh_p, false),
+        ];
+        for (label, device, person, ok) in rows {
+            let r = check_new_person(&log, &ad, &ad, device, person);
+            assert_eq!(r.is_ok(), ok, "{label}: {r:?}");
+            if ok {
+                assert_eq!(r.unwrap(), person, "{label}");
+            } else {
+                assert!(matches!(r, Err(CoreError::Invalid(_))), "{label}");
+            }
+        }
+        assert!(check_new_person(&[], &ad, &ad, fresh, fresh_p).is_ok());
+        assert!(check_new_person(&[], &ad, &ad, fresh, ad).is_err());
+        assert!(check_new_person(&[], &ad, &ad, ad, fresh_p).is_err());
+    }
+}

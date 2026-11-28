@@ -351,8 +351,10 @@ final class LibraryModel {
     }
 
     /// Moves to Recently deleted everywhere; the toast offers Undo.
-    func confirmDelete() async {
-        guard let ids = pendingDelete else { return }
+    // `shown`: what the sheet/alert showed. Its button runs this in a Task, and closing the
+    // sheet/alert clears the model's copy first, so the button passes it in.
+    func confirmDelete(_ shown: [String]? = nil) async {
+        guard let ids = shown ?? pendingDelete else { return }
         pendingDelete = nil
         do {
             try await core.delete(ids: ids)
@@ -376,8 +378,10 @@ final class LibraryModel {
 
     func requestPurge(ids: [String]) { if !ids.isEmpty { pendingPurge = ids } }
 
-    func confirmPurge() async {
-        guard let ids = pendingPurge else { return }
+    // `shown`: what the sheet/alert showed. Its button runs this in a Task, and closing the
+    // sheet/alert clears the model's copy first, so the button passes it in.
+    func confirmPurge(_ shown: [String]? = nil) async {
+        guard let ids = shown ?? pendingPurge else { return }
         pendingPurge = nil
         do {
             try await core.purge(ids: ids)

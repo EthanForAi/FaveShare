@@ -452,10 +452,13 @@ final class MappingTests: XCTestCase {
         XCTAssertEqual(Map.peer(PeerEndpoint(host: "h.local", port: 9, name: "Mac", kind: .mac, shortCode: "1234", groupTag: "g", instanceName: "lp-2",
                                              sharedTag: "s")),
                        FfiPeer(host: "h.local", port: 9, shortCode: "1234", groupTag: "g", sharedTag: "s", instanceName: "lp-2", kind: "mac",
-                               model: "Mac", invites: false))
+                               model: "Mac", invites: false, joinRequests: false))
         XCTAssertEqual(Map.peer(PeerEndpoint(host: "::1", port: 0, name: "", kind: .other, shortCode: nil, groupTag: nil)),
                        FfiPeer(host: "::1", port: 0, shortCode: nil, groupTag: nil, sharedTag: nil, instanceName: nil, kind: "other", model: "",
-                               invites: false))
+                               invites: false, joinRequests: false))
+        // 1.2: TXT `j=1` (in a group, takes "Ask to join" requests) is carried to the core.
+        XCTAssertEqual(Map.peer(PeerEndpoint(host: "h", port: 2, name: "Mac", kind: .mac, shortCode: nil, groupTag: "g", instanceName: "lp-3",
+                                             acceptsInvites: true, acceptsJoinRequests: true)).joinRequests, true)
     }
 
     // MARK: Settings and storage
@@ -574,19 +577,42 @@ final class MappingTests: XCTestCase {
             let p = Map.peer(PeerEndpoint(host: "h", port: 1, name: "Model", kind: k, shortCode: "0001", groupTag: nil,
                                           instanceName: "lp-x", acceptsInvites: true))
             XCTAssertEqual(p, FfiPeer(host: "h", port: 1, shortCode: "0001", groupTag: nil, sharedTag: nil, instanceName: "lp-x", kind: word, model: "Model",
-                                      invites: true), word)
+                                      invites: true, joinRequests: false), word)
         }
     }
 
     func testNearbyDeviceMapsEveryField() {
         // Case: nearby devices of each kind, with and without a short code, in another group or not.
-        // Expected: the same id, model, kind, shortCode and inOtherGroup.
+        // Expected: the same id, model, kind, shortCode, inOtherGroup and canAskToJoin.
         let kinds: [(FfiDeviceKind, DeviceKind)] = [(.mac, .mac), (.iphone, .iphone), (.ipad, .ipad), (.windows, .windows), (.android, .android), (.other, .other)]
         for (i, (f, k)) in kinds.enumerated() {
             let code: String? = i.isMultiple(of: 2) ? "12\(i)4" : nil
             let other = i.isMultiple(of: 3)
-            XCTAssertEqual(Map.nearby(FfiNearbyDevice(id: "lp-\(i)", model: "iPhone 17 🍎", kind: f, shortCode: code, inOtherGroup: other)),
-                           NearbyDevice(id: "lp-\(i)", model: "iPhone 17 🍎", kind: k, shortCode: code, inOtherGroup: other), "\(f)")
+            let ask = !i.isMultiple(of: 2)
+            XCTAssertEqual(Map.nearby(FfiNearbyDevice(id: "lp-\(i)", model: "iPhone 17 🍎", kind: f, shortCode: code, inOtherGroup: other,
+                                                      canAskToJoin: ask)),
+                           NearbyDevice(id: "lp-\(i)", model: "iPhone 17 🍎", kind: k, shortCode: code, inOtherGroup: other, canAskToJoin: ask), "\(f)")
+        }
+    }
+
+    func testJoinRequestEventsAndIncomingRequestMap() {
+        // Case: an incoming request (CJK name, iPhone, number 7) as a value and as an event; a closed
+        // request; answers with each outcome.
+        // Expected: exact IncomingJoinRequest (numberText "07"); .joinRequestReceived alone;
+        // .joinRequestClosed plus membersChanged and syncStatusChanged (after an Accept the asker is in
+        // the group); a joined answer adds membersChanged, syncStatusChanged, libraryChanged and
+        // nearbyChanged, the others only the answer.
+        let r = Map.incomingJoin(FfiIncomingJoinRequest(id: 3, fromName: "安娜", fromKind: .iphone, number: 7))
+        XCTAssertEqual(r, IncomingJoinRequest(id: 3, fromName: "安娜", fromKind: .iphone, number: 7))
+        XCTAssertEqual(r.numberText, "07")
+        XCTAssertEqual(Map.events(.joinRequestReceived(request: FfiIncomingJoinRequest(id: 3, fromName: "安娜", fromKind: .iphone, number: 7))),
+                       [.joinRequestReceived(r)])
+        XCTAssertEqual(Map.events(.joinRequestClosed(id: 3)), [.joinRequestClosed(id: 3), .membersChanged, .syncStatusChanged])
+        XCTAssertEqual(Map.events(.joinRequestAnswered(id: 4, outcome: .joined)),
+                       [.joinRequestAnswered(id: 4, outcome: .joined), .membersChanged, .syncStatusChanged, .libraryChanged, .nearbyChanged])
+        for (f, o) in [(FfiInviteOutcome.declined, InviteOutcome.declined), (.busy, .busy), (.alreadyMember, .alreadyMember),
+                       (.noAnswer, .noAnswer), (.failed, .failed)] {
+            XCTAssertEqual(Map.events(.joinRequestAnswered(id: 5, outcome: f)), [.joinRequestAnswered(id: 5, outcome: o)], "\(f)")
         }
     }
 

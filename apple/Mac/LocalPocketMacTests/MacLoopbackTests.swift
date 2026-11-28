@@ -50,12 +50,12 @@ final class MacLoopbackTests: XCTestCase {
     /// Studio Mac creates the group; MacBook Air joins it as one of the same person's devices (code).
     private func myTwoMacs() async throws -> (AppEnvironment, AppEnvironment) {
         let a = env(try core("Studio Mac")), b = env(try core("MacBook Air"))
-        let created = await a.devices.createGroup(password: "violet-comet-2741", personName: "Wen")
-        XCTAssertNil(created)
-        await a.devices.makeDeviceCode()
-        let code = try XCTUnwrap(a.devices.deviceCode)
-        let joined = await b.devices.join(try await endpoint(a.core as! RustCore), password: "violet-comet-2741", as: .myDevice(code: code))
-        XCTAssertNil(joined)
+        // Setup through the core: the apps no longer join with a password (a known one links the two quickly).
+        try await a.core.createGroup(password: "violet-comet-2741", personName: "Wen")
+        await a.devices.refresh()
+        let code = try await a.core.newDeviceCode()
+        try await b.core.join(endpoint: try await endpoint(a.core as! RustCore), password: "violet-comet-2741", as: .myDevice(code: code))
+        await b.devices.refresh()
         await waitUntil("A sees B online", timeout: 10) { try await a.core.groupState().members.contains { !$0.isThisDevice && $0.online } }
         await waitUntil("B sees A online", timeout: 10) { try await b.core.groupState().members.contains { !$0.isThisDevice && $0.online } }
         return (a, b)
@@ -124,8 +124,8 @@ final class MacLoopbackTests: XCTestCase {
         // Expected: it reaches my MacBook Air; Lin's Mac's History never gets it; Lin's Mac is in a Team.
         let (a, b) = try await myTwoMacs()
         let lin = env(try core("Lin's Mac"))
-        let joined = await lin.devices.join(try await endpoint(a.core as! RustCore), password: "violet-comet-2741", as: .newPerson(name: "Lin"))
-        XCTAssertNil(joined)
+        try await lin.core.join(endpoint: try await endpoint(a.core as! RustCore), password: "violet-comet-2741", as: .newPerson(name: "Lin"))
+        await lin.devices.refresh()
         XCTAssertTrue(lin.devices.group.isTeam)
         XCTAssertEqual(lin.devices.group.myPersonName, "Lin")
         await waitUntil("Lin online", timeout: 10) { try await a.core.groupState().members.filter { !$0.isThisDevice && $0.online }.count == 2 }
@@ -273,8 +273,8 @@ final class MacLoopbackTests: XCTestCase {
         await b.devices.refresh()
         XCTAssertTrue(a.devices.group.autoPassword && b.devices.group.autoPassword)
         XCTAssertFalse(b.devices.group.isTeam)
-        await b.devices.toggleReveal()
-        XCTAssertNil(b.devices.revealedPassword)
+        let shown = try await b.core.revealPassword()
+        XCTAssertNil(shown, "a group joined by invite has no password to show")
         await waitUntil("connected", timeout: 10) { try await a.core.groupState().members.contains { !$0.isThisDevice && $0.online } }
         await a.history.record(NewClip(content: .text("hello my own mac"), sourceApp: nil))
         await waitUntil("clip on B", timeout: 10) { await self.receivedOn(b, "hello my own mac") != nil }

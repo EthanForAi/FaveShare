@@ -3,54 +3,18 @@ import Observation
 import LocalPocketKit
 import LocalPocketPlatform
 
-/// Strength of a group password (architecture §8.2: at least 10 characters, show strength).
-enum PasswordStrength: Int, Comparable {
-    case tooShort = 0, weak, fair, good, strong
-
-    static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
-
-    static let minimumLength = 10
-
-    static func evaluate(_ pw: String) -> PasswordStrength {
-        guard pw.count >= minimumLength else { return .tooShort }
-        var classes = 0
-        if pw.contains(where: \.isLowercase) { classes += 1 }
-        if pw.contains(where: \.isUppercase) { classes += 1 }
-        if pw.contains(where: \.isNumber) { classes += 1 }
-        if pw.contains(where: { !$0.isLetter && !$0.isNumber }) { classes += 1 }
-        let unique = Set(pw.lowercased()).count
-        if unique <= 3 { return .weak }
-        let common = ["password", "1234567890", "qwertyuiop", "letmein", "iloveyou", "localpocket"]
-        if common.contains(where: { pw.lowercased().contains($0) }) { return .weak }
-        var score = classes + (pw.count >= 14 ? 1 : 0) + (pw.count >= 18 ? 1 : 0)
-        if unique < pw.count / 3 { score -= 1 }
-        switch score {
-        case ...1: return .weak
-        case 2: return .fair
-        case 3: return .good
-        default: return .strong
-        }
-    }
-
-    var label: String {
-        switch self {
-        case .tooShort: return String(localized: "Use at least 10 characters")
-        case .weak: return String(localized: "Weak")
-        case .fair: return String(localized: "Fair")
-        case .good: return String(localized: "Good")
-        case .strong: return String(localized: "Strong")
-        }
-    }
-
-    /// Easy-to-type suggestion like "sunny-kite-48".
-    static func suggestion() -> String {
-        let a = ["sunny", "velvet", "harbor", "maple", "brisk", "amber", "lucky", "quiet", "violet", "minty", "cozy", "swift"]
-        let b = ["kite", "otter", "pocket", "comet", "fern", "pebble", "lantern", "meadow", "falcon", "teacup", "harbor", "willow"]
-        return "\(a.randomElement()!)-\(b.randomElement()!)-\(Int.random(in: 10...99))"
+/// The group password the core still needs internally. Nobody types or sees it: devices join
+/// only through invitations and "Ask to join".
+enum GroupSecret {
+    /// 32 random characters (about 190 bits).
+    static func random() -> String {
+        let chars = Array("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+        var rng = SystemRandomNumberGenerator()
+        return String((0..<32).map { _ in chars.randomElement(using: &rng)! })
     }
 }
 
-/// The Devices screen: group, members, password, removal.
+/// The Devices screen: group, members, invitations, removal.
 @MainActor
 @Observable
 final class DevicesModel {
@@ -60,12 +24,10 @@ final class DevicesModel {
     @ObservationIgnored var requirePaid: () -> Bool = { true }
 
     private(set) var group = GroupState(hasGroup: false, members: [], passwordChangeRecommended: false, removedFromGroup: false)
-    private(set) var revealedPassword: String?
     private(set) var discovery: DiscoveryInfo?
     /// A peer runs an incompatible protocol version.
     var versionMismatchDevice: String?
     var memberToRemove: DeviceInfo?
-    var showChangePassword = false
     var startingNewGroup = false
     /// Bonjour discovery (real core). nil with MockCore.
     var sync: SyncCoordinator?
@@ -102,44 +64,25 @@ final class DevicesModel {
         return String(localized: "You leave your current shared group and stop syncing with \(names). Your own devices stay linked.")
     }
 
-    /// "Valid for 9:59" under a code, or nil once it expired.
-    static func validFor(_ expiresAt: Date, now: Date) -> String? {
-        let left = Int(expiresAt.timeIntervalSince(now))
-        guard expiresAt > now else { return nil }
-        return String(localized: "Valid for \(left / 60):\(String(format: "%02d", left % 60))")
-    }
     var others: [DeviceInfo] { group.members.filter { !$0.isThisDevice } }
 
+    /// One of my own devices (no person id counts as mine).
+    static func isMine(_ d: DeviceInfo, in g: GroupState) -> Bool {
+        let me = g.myPersonId ?? ""
+        return (d.personId ?? me) == me
+    }
+
     func refresh() async {
-        if let g = try? await core.groupState() {
-            // A device joined while a code was showing: the code is used up, so stop showing it.
-            let known = Set(group.members.map(\.id))
-            if invite != nil, group.hasGroup, let joined = g.members.first(where: { !known.contains($0.id) && !$0.isThisDevice }) {
-                invite = nil
-                toasts.show(String(localized: "\(joined.name) joined the group"), style: .success)
-            }
-            group = g
-            if !g.hasGroup { revealedPassword = nil }
-        }
+        if let g = try? await core.groupState() { group = g }
         discovery = await core.discoveryInfo()
     }
 
-    func toggleReveal() async {
-        if revealedPassword != nil { revealedPassword = nil; return }
-        do {
-            revealedPassword = try await core.revealPassword()
-            if revealedPassword == nil { toasts.show(String(localized: "The password wasn't typed on this Mac, so it can't be shown. You can set a new one.")) }
-        } catch { toasts.show(error: error) }
-    }
-
-    /// Creates the group. Returns an error message for the form, or nil on success.
-    func createGroup(password: String, personName: String? = nil) async -> String? {
-        guard PasswordStrength.evaluate(password) != .tooShort else { return PasswordStrength.tooShort.label }
+    /// Creates the group (no password to pick). Returns an error message for the form, or nil on success.
+    func createGroup(personName: String? = nil) async -> String? {
         let name = personName?.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            try await core.createGroup(password: password, personName: (name?.isEmpty ?? true) ? nil : name)
+            try await core.createGroup(password: GroupSecret.random(), personName: (name?.isEmpty ?? true) ? nil : name)
             startingNewGroup = false
-            revealedPassword = nil
             toasts.show(String(localized: "Sync group created. Add your iPhone next."), style: .success)
             await refresh()
             return nil
@@ -148,22 +91,12 @@ final class DevicesModel {
         }
     }
 
-    func changePassword(_ password: String) async -> String? {
-        guard PasswordStrength.evaluate(password) != .tooShort else { return PasswordStrength.tooShort.label }
-        do {
-            try await core.changePassword(password)
-            showChangePassword = false
-            revealedPassword = nil
-            toasts.show(String(localized: "Group password changed"), style: .success)
-            await refresh()
-            return nil
-        } catch {
-            return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
-        }
-    }
-
-    func confirmRemove() async {
-        guard let d = memberToRemove else { return }
+    /// Removes one of my own devices (a teammate's devices go only with "Remove <person>").
+    // `shown`: what the sheet/alert showed. Its button runs this in a Task, and closing the
+    // sheet/alert clears the model's copy first, so the button passes it in.
+    func confirmRemove(_ shown: DeviceInfo? = nil) async {
+        guard let d = shown ?? memberToRemove else { return }
+        guard Self.isMine(d, in: group) else { memberToRemove = nil; return }
         memberToRemove = nil
         do {
             try await core.removeMember(deviceId: d.id)
@@ -232,9 +165,11 @@ final class DevicesModel {
         }
     }
 
-    func cancelOutgoing() async {
-        if let o = outgoing, o.outcome == nil { await core.cancelInvite(id: o.invite.id) }
-        outgoing = nil
+    // `shown`: what the sheet/alert showed. Its button runs this in a Task, and closing the
+    // sheet/alert clears the model's copy first, so the button passes it in.
+    func cancelOutgoing(_ shown: Outgoing? = nil) async {
+        if let o = shown ?? outgoing, o.outcome == nil { await core.cancelInvite(id: o.invite.id) }
+        if shown == nil || outgoing?.id == shown?.id { outgoing = nil }
     }
 
     func inviteAnswered(id: UInt64, outcome: InviteOutcome, name: String) {
@@ -276,52 +211,97 @@ final class DevicesModel {
         }
     }
 
-    // MARK: Invites, leaving, removing people
+    // MARK: Ask to join
 
-    /// The invite this Mac shows (QR code and text).
-    var invite: Invite?
-    /// The teammate waiting for the "Remove person" confirmation.
-    var personToRemove: PersonGroup?
+    /// Someone nearby asks to join this Mac's shared group (sheet on the main window).
+    var incomingJoin: IncomingJoinRequest?
+    /// The request this Mac sent, while it waits and once it was answered.
+    var outgoingJoin: OutgoingJoin?
 
-    /// What the QR code holds: the invite with this Mac's address.
-    var inviteURL: URL? {
-        guard let invite, let host = LocalAddress.ipv4() ?? LocalAddress.hostName() else { return nil }
-        return invite.url(host: host)
+    struct OutgoingJoin: Identifiable, Hashable {
+        var request: OutgoingJoinRequest
+        var model: String
+        var outcome: InviteOutcome?
+        var id: UInt64 { request.id }
     }
 
-    func makeInvite(myDevice: Bool) async {
+    /// Nearby devices whose shared group this Mac can ask to join.
+    var joinable: [NearbyDevice] { invitable.filter(\.canAskToJoin) }
+
+    /// Asks a nearby device to let this person join its shared group, as `name` (else my name in the team).
+    func askToJoin(_ d: NearbyDevice, name: String? = nil) async {
         guard requirePaid() else { return }
-        do { invite = try await core.newInvite(myDevice: myDevice) } catch { toasts.show(error: error) }
+        let typed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let n = (typed?.isEmpty ?? true) ? group.myPersonName : typed
+        do {
+            let req = try await core.askToJoin(nearbyId: d.id, name: n)
+            outgoingJoin = OutgoingJoin(request: req, model: d.model)
+        } catch {
+            toasts.show(error: error)
+            await reloadNearby()
+        }
     }
 
-    /// Joins with the code another device shows. Returns an error message, or nil on success.
-    func joinWithCode(_ endpoint: PeerEndpoint, code: String, name: String?) async -> String? {
-        guard requirePaid() else { return String(localized: "Syncing needs a FaveShare subscription.") }
-        guard code.filter({ $0.isLetter || $0.isNumber }).count >= 8 else {
-            return String(localized: "Type the 8-character code the other device shows.")
-        }
-        do {
-            try await core.joinWithInvite(endpoint: endpoint, code: code, name: name)
+    // `shown`: what the sheet/alert showed. Its button runs this in a Task, and closing the
+    // sheet/alert clears the model's copy first, so the button passes it in.
+    func cancelOutgoingJoin(_ shown: OutgoingJoin? = nil) async {
+        if let o = shown ?? outgoingJoin, o.outcome == nil { await core.cancelJoinRequest(id: o.request.id) }
+        if shown == nil || outgoingJoin?.id == shown?.id { outgoingJoin = nil }
+    }
+
+    func joinRequestAnswered(id: UInt64, outcome: InviteOutcome) {
+        guard outgoingJoin?.request.id == id else { return }
+        outgoingJoin?.outcome = outcome
+        if outcome == .joined {
             startingNewGroup = false
-            toasts.show(String(localized: "Joined. Your favorites are on their way."), style: .success)
-            await refresh()
-            return nil
-        } catch {
-            return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
+            Task { await refresh(); await reloadNearby() }
         }
     }
+
+    /// Accept (they join as a new person) or decline the request on screen.
+    func answerJoinRequest(_ req: IncomingJoinRequest, accept: Bool) async {
+        if accept && !requirePaid() { return }
+        do {
+            try await core.answerJoinRequest(id: req.id, accept: accept)
+            if incomingJoin?.id == req.id { incomingJoin = nil }
+            if accept {
+                toasts.show(String(localized: "\(req.fromName) joined your shared group"), style: .success)
+                await refresh()
+            }
+        } catch {
+            if incomingJoin?.id == req.id { incomingJoin = nil }
+            toasts.show(error: error)
+        }
+    }
+
+    func joinOutcomeText(_ o: InviteOutcome, model: String) -> String {
+        switch o {
+        case .joined: return String(localized: "You joined the shared group on \(model)")
+        case .declined: return String(localized: "\(model) said no this time")
+        case .busy: return String(localized: "\(model) is answering someone else. Try again in a moment.")
+        case .alreadyMember: return String(localized: "You're already in this group")
+        case .noAnswer: return String(localized: "No answer from \(model). Make sure FaveShare is open on it, then try again.")
+        case .failed: return String(localized: "Couldn't join through \(model). Try again.")
+        }
+    }
+
+    // MARK: Leaving, removing people
+
+    /// The teammate waiting for the "Remove <person>" confirmation.
+    var personToRemove: PersonGroup?
 
     func leaveGroup() async {
         do {
             try await core.leaveGroup()
-            invite = nil
             toasts.show(String(localized: "This Mac stopped syncing. Its favorites stay here."))
             await refresh()
         } catch { toasts.show(error: error) }
     }
 
-    func confirmRemovePerson() async {
-        guard let p = personToRemove else { return }
+    // `shown`: what the sheet/alert showed. Its button runs this in a Task, and closing the
+    // sheet/alert clears the model's copy first, so the button passes it in.
+    func confirmRemovePerson(_ shown: PersonGroup? = nil) async {
+        guard let p = shown ?? personToRemove else { return }
         personToRemove = nil
         do {
             try await core.removePerson(personId: p.id)
@@ -331,18 +311,6 @@ final class DevicesModel {
     }
 
     // MARK: Teams
-
-    /// The "Add my device" code this Mac shows, and until when it is valid.
-    var deviceCode: String?
-    var deviceCodeExpires: Date?
-
-    /// Shows a new one-time code for adding another of this person's devices.
-    func makeDeviceCode() async {
-        do {
-            deviceCode = try await core.newDeviceCode()
-            deviceCodeExpires = Date().addingTimeInterval(10 * 60)
-        } catch { toasts.show(error: error) }
-    }
 
     /// Sets the name teammates see. Returns an error message, or nil on success.
     func setPersonName(_ name: String) async -> String? {
@@ -358,32 +326,6 @@ final class DevicesModel {
         } catch {
             return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
         }
-    }
-
-    /// Joins the group of another device. Returns an error message for the form, or nil on success.
-    func join(_ endpoint: PeerEndpoint, password: String, as joinAs: JoinAs) async -> String? {
-        guard requirePaid() else { return String(localized: "Syncing needs a FaveShare subscription.") }
-        guard !password.isEmpty else { return String(localized: "Type the group password.") }
-        if case .myDevice(let code) = joinAs, code.trimmingCharacters(in: .whitespaces).isEmpty {
-            return String(localized: "Type the code your other device shows under Devices › Add my device.")
-        }
-        do {
-            try await core.join(endpoint: endpoint, password: password, as: joinAs)
-            startingNewGroup = false
-            toasts.show(String(localized: "Joined. Your favorites are on their way."), style: .success)
-            await refresh()
-            return nil
-        } catch {
-            return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
-        }
-    }
-
-    /// Joins through a typed address ("192.168.1.20:52011").
-    func join(address: String, password: String, as joinAs: JoinAs) async -> String? {
-        guard requirePaid() else { return String(localized: "Syncing needs a FaveShare subscription.") }
-        guard let a = LocalAddress.parse(address) else { return String(localized: "Type the address as shown on the other device, like 192.168.1.20:52011.") }
-        let endpoint = PeerEndpoint(host: a.host, port: a.port, name: a.host, kind: .other, shortCode: nil, groupTag: nil)
-        return await join(endpoint, password: password, as: joinAs)
     }
 
     /// Remembers a member's address when Bonjour can't find it (kept across restarts).

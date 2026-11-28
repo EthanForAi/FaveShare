@@ -19,7 +19,12 @@ enum CoreProvider {
     }
 
     static func makeCore(launch: LaunchOptions = .current) throws -> any LocalPocketCore {
-        if launch.useMock { return MockCore(deviceName: "iPhone", kind: .iphone) }
+        if launch.useMock {
+            let mock = MockCore(deviceName: "iPhone", kind: .iphone)
+            if let o = launch.joinOutcome { mock.demoJoinOutcome = o }
+            if launch.mockTeam { mock.demoTeammates = true }
+            return mock
+        }
         let location = dataLocation(launch: launch)
         #if LP_DEMO
         if launch.freshData {
@@ -78,6 +83,10 @@ struct LaunchOptions {
     /// checks StoreKit even on demo data.
     /// Without it, mock/demo runs are unlocked and real runs ask StoreKit.
     var subscription: String?
+    /// MockCore: how "Ask to join" ends (`-LPJoinOutcome joined|declined|busy|…`).
+    var joinOutcome: InviteOutcome?
+    /// MockCore: Anna and her two devices are in the shared group (`-LPMockTeam YES`).
+    var mockTeam = false
 
     /// Launch arguments land in the UserDefaults argument domain.
     static let current = LaunchOptions(defaults: .standard)
@@ -94,5 +103,7 @@ struct LaunchOptions {
         screen = d.string(forKey: "LPScreen")
         offWiFi = d.bool(forKey: "LPOffWiFi")
         subscription = d.string(forKey: "LPSubscription")
+        joinOutcome = d.string(forKey: "LPJoinOutcome").flatMap(InviteOutcome.init(rawValue:))
+        mockTeam = d.bool(forKey: "LPMockTeam")
     }
 }

@@ -142,6 +142,18 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     func answerInvite(id: UInt64, accept: Bool, name: String?) async throws
     /// Leave the shared group with all of my devices; they stay linked (My devices).
     func leaveSharedGroup() async throws
+
+    // MARK: Ask to join (1.2)
+    /// Ask a nearby device (`canAskToJoin`) to let this person join its shared group as a new person
+    /// named `name`. Returns once it shows the request; the answer arrives as `.joinRequestAnswered`.
+    /// Joining moves my whole person (all my devices), like accepting a shared-group invitation.
+    func askToJoin(nearbyId: String, name: String?) async throws -> OutgoingJoinRequest
+    /// Withdraw a request this device sent.
+    func cancelJoinRequest(id: UInt64) async
+    /// The request waiting here for an answer, if any.
+    func pendingJoinRequest() async -> IncomingJoinRequest?
+    /// Accept (admit them as a new person) or decline.
+    func answerJoinRequest(id: UInt64, accept: Bool) async throws
 }
 
 public extension LocalPocketCore {
@@ -152,6 +164,10 @@ public extension LocalPocketCore {
     func pendingInvite() async -> IncomingInvite? { nil }
     func answerInvite(id: UInt64, accept: Bool, name: String?) async throws { throw CoreError.notFound }
     func leaveSharedGroup() async throws {}
+    func askToJoin(nearbyId: String, name: String?) async throws -> OutgoingJoinRequest { throw CoreError.notFound }
+    func cancelJoinRequest(id: UInt64) async {}
+    func pendingJoinRequest() async -> IncomingJoinRequest? { nil }
+    func answerJoinRequest(id: UInt64, accept: Bool) async throws { throw CoreError.notFound }
 
     func createGroup(password: String) async throws {
         try await createGroup(password: password, personName: nil)

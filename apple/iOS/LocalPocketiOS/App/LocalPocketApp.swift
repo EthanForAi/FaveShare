@@ -18,7 +18,6 @@ struct LocalPocketApp: App {
                     .environment(model)
                     .tint(LP.primary)
                     .task { await model.start() }
-                    .onOpenURL { model.openInviteURL($0) }
             case .failed(let message):
                 StartupErrorView(message: message) { boot = Boot.open() }
             }
@@ -94,6 +93,8 @@ struct RootView: View {
         // Invitations from nearby devices show wherever the user is, onboarding included.
         .sheet(item: $model.incomingInvite) { inv in InvitePromptSheet(invite: inv) }
         .sheet(item: $model.outgoing) { o in InvitingSheet(state: o) }
+        .sheet(item: $model.incomingJoin) { r in JoinRequestPromptSheet(request: r) }
+        .sheet(item: $model.outgoingJoin) { o in AskingToJoinSheet(state: o) }
     }
 }
 
