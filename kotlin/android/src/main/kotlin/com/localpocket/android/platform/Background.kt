@@ -1,47 +1,32 @@
 package com.localpocket.android.platform
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
-import android.content.pm.ServiceInfo
-import android.os.Build
-import androidx.core.app.NotificationCompat
 import androidx.work.*
 import com.localpocket.android.FaveApp
-import com.localpocket.android.R
-import com.localpocket.android.l10n.t
 import com.localpocket.core.SyncPhase
 import kotlinx.coroutines.delay
 import java.util.concurrent.TimeUnit
 
 /**
  * Background policy (design §4, iPhone D6): sync while visible; when the app goes to the
- * background an expedited job lets the core finish the batch in flight; a periodic job (15 min,
+ * background an ordinary (non-expedited) job lets the core finish the batch in flight; a periodic job (15 min,
  * Wi-Fi only) is a best-effort bonus like BGAppRefreshTask.
  */
 object BackgroundSync {
     const val FINISH = "faveshare-finish"
     const val PERIODIC = "faveshare-refresh"
-    const val CHANNEL = "sync"
 
     fun finishInFlight(context: Context) {
-        val req = OneTimeWorkRequestBuilder<FinishSyncWorker>()
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build()
-        WorkManager.getInstance(context).enqueueUniqueWork(FINISH, ExistingWorkPolicy.REPLACE, req)
+        WorkManager.getInstance(context).enqueueUniqueWork(FINISH, ExistingWorkPolicy.REPLACE, finishRequest())
     }
+
+    /** Ordinary (non-expedited) work: no foreground service, so no FOREGROUND_SERVICE_* permission. */
+    fun finishRequest(): OneTimeWorkRequest = OneTimeWorkRequestBuilder<FinishSyncWorker>().build()
 
     fun schedulePeriodic(context: Context) {
         val req = PeriodicWorkRequestBuilder<RefreshWorker>(15, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, req)
-    }
-
-    fun foregroundInfo(context: Context): ForegroundInfo {
-        val nm = context.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel(CHANNEL, t("Sync"), NotificationManager.IMPORTANCE_MIN))
-        val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_stat_sync).setContentTitle(t("Finishing sync…"))
-            .setPriority(NotificationCompat.PRIORITY_MIN).setOngoing(true).build()
-        return if (Build.VERSION.SDK_INT >= 29) ForegroundInfo(42, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else ForegroundInfo(42, n)
     }
 
     /** One short round: open the gate, sync, wait until settled or [maxMs], close it unless the app came forward. */
@@ -64,7 +49,6 @@ object BackgroundSync {
 }
 
 class FinishSyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun getForegroundInfo(): ForegroundInfo = BackgroundSync.foregroundInfo(applicationContext)
     override suspend fun doWork(): Result {
         BackgroundSync.oneRound(applicationContext as FaveApp, 25_000, keepGateWhileWorking = false)
         return Result.success()

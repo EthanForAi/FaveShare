@@ -27,3 +27,11 @@
 - UI: "Have a review code?" (paywall, Settings › Subscription) → dialog (Unlock/Cancel); status "Unlocked for review until <date>". 6 strings in `kotlin/android/l10n/Android.xcstrings` (21 languages) + `android-en.tsv`.
 - Tests: `ReviewUnlockTest` (shared: valid, wrong, case/space, expired, missing config, lockout, accepted state expires, SubscriptionState fallback) and `ReviewCodeTest` (Robolectric: Settings dialog error then unlock + date row, paywall unlock, hidden without config). `:shared:check :android:testDebugUnitTest` pass.
 - versionCode 13; signed bundle built. Verified on emulator-5554 (bundletool local-testing; uninstalled the old v12 first, signer differed): onboarding → + → paywall → Have a review code? → wrong code shows "That code didn't work." → real code (lower case) closes the paywall, a note saves, Settings shows "Unlocked for review until Jan 31, 2027".
+
+## 2026-11-28 — Android 1.1.0 (14): no foreground service
+
+- Why: Play requires a demo video for `FOREGROUND_SERVICE_DATA_SYNC`. Removed the data-sync foreground service: the "finish sync" job after backgrounding is now ordinary (non-expedited) WorkManager work (`BackgroundSync.finishRequest()`); no `getForegroundInfo`, notification channel, `ic_stat_sync` or "Finishing sync…" string. Foreground sync while open unchanged.
+- Manifest: dropped `FOREGROUND_SERVICE_DATA_SYNC`; `FOREGROUND_SERVICE` and WorkManager's `SystemForegroundService` removed with `tools:node="remove"`. AAB manifest permissions: INTERNET, ACCESS_NETWORK_STATE, ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE, BILLING, WAKE_LOCK, RECEIVE_BOOT_COMPLETED, DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION; no service with foregroundServiceType.
+- Test `BackgroundSyncTest` (finish request not expedited). `:shared:check :android:testDebugUnitTest` pass; l10n `--check` pass.
+- versionCode 14. Verified on emulator-5554: launches, review code unlocks, going Home runs FinishSyncWorker + RefreshWorker → SUCCESS, no crash.
+- TODO website-1.1: remove the FOREGROUND_SERVICE lines from `website/privacy.html`.

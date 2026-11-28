@@ -6,9 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
-    <!-- Expedited "finish sync" job on Android 8–11 runs as a short data-sync foreground service. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- No foreground service: background sync is ordinary WorkManager work. Drop WorkManager's own FGS bits. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
     <!-- NsdManager needs no NEARBY_WIFI_DEVICES; notifications are not used (no POST_NOTIFICATIONS). -->
 
     <queries>
@@ -65,7 +64,6 @@
         </provider>
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
-            tools:node="merge" />
+            tools:node="remove" />
     </application>
 </manifest>

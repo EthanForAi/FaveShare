@@ -24,7 +24,7 @@ android {
         applicationId = "com.localpocket.android"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
-        versionCode = 13   // 1.1.0 (13): Play reviewer code
+        versionCode = 14   // 1.1.0 (14): no foreground service (Play FGS declaration)
         versionName = "1.1.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
