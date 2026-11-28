@@ -81,6 +81,18 @@ second choose Add my device and accept the invitation on the first. Without a se
 other feature (saving, collections, sharing to other apps) works on one device."
 Consider attaching a short screen recording of two-device sync.
 
+**Review code** (Play reviewers can't buy or start trials). Play builds from
+`scripts/build-android-release.sh` carry a reviewer code that unlocks the paid features until the
+end of a fixed day (UTC), then the app falls back to Play Billing. The code is in the login
+Keychain (`security find-generic-password -s faveshare-play-review-code -a review -w`); the last
+day is `lpReviewUntil` in `~/.gradle/gradle.properties` (currently 2027-01-31). Neither is in the
+repo; without either the button is hidden. Put the code in Play Console › App content › App
+access ("All or some functionality is restricted" → instructions), e.g.: "Tap + (or Settings ›
+Subscription) → Have a review code? → enter <code> → Unlock. Settings › Subscription then shows
+Unlocked for review until <date>." Case and spaces don't matter; 5 wrong tries lock it for a
+minute. To change the code or extend the date: update the Keychain item / property, bump
+versionCode, rebuild.
+
 ## Subscription product (Play Console › Monetize › Subscriptions)
 
 - Product ID **`com.localpocket.faveshare.monthly`** (`SubscriptionState.MONTHLY_ID`; same ID as Apple).

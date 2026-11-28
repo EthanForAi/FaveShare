@@ -338,11 +338,14 @@ class OnboardingState(core: FaveCore, scope: CoroutineScope) : StateHolder(core,
  * [Billing] (Google Play Billing on Android: TODO android agent). Windows and unlocked debug
  * builds pass `alwaysUnlocked = true` and never ask a store.
  */
-class SubscriptionState(val alwaysUnlocked: Boolean, forced: State? = null, private val billing: Billing? = null) {
+class SubscriptionState(val alwaysUnlocked: Boolean, forced: State? = null, private val billing: Billing? = null,
+                        /** Store reviewer access (Android Play builds); null elsewhere. */ val review: ReviewUnlock? = null) {
     sealed interface State {
         data object Checking : State
         data class Active(val expiresAtMs: Long?, val inTrial: Boolean) : State
         data object Inactive : State
+        /** Unlocked by a store review code until [untilMs] (end of the built-in day, UTC). */
+        data class Review(val untilMs: Long) : State
     }
 
     /** The store, as the app sees it. No server: the store library's purchase state is trusted. */
@@ -373,21 +376,34 @@ class SubscriptionState(val alwaysUnlocked: Boolean, forced: State? = null, priv
     private var started = forcedFixed
 
     /** True while checking (no flash of the paywall) and when active; false only when known inactive. */
-    val allowsPaidFeatures: Boolean get() = alwaysUnlocked || _state.value != State.Inactive
+    val allowsPaidFeatures: Boolean get() = alwaysUnlocked || when (_state.value) {
+        State.Inactive -> false
+        // Re-checked every time: after the review date the paid features lock until refresh() asks the store.
+        is State.Review -> review?.activeUntilMs() != null
+        else -> true
+    }
 
     val isInTrial: Boolean get() = (_state.value as? State.Active)?.inTrial == true
 
     fun start(scope: CoroutineScope) {
         if (started || alwaysUnlocked) return
         started = true
-        val b = billing ?: run { _state.value = State.Inactive; return }
+        val b = billing ?: run { _state.value = review?.activeUntilMs()?.let { State.Review(it) } ?: State.Inactive; return }
         scope.launch { b.updates().collect { refresh() } }
         scope.launch { refresh() }
     }
 
     suspend fun refresh() {
         if (alwaysUnlocked || forcedFixed) return
-        _state.value = billing?.entitlement() ?: State.Inactive
+        val store = billing?.entitlement() ?: State.Inactive
+        _state.value = if (store is State.Active) store else review?.activeUntilMs()?.let { State.Review(it) } ?: store
+    }
+
+    /** Checks a review code; on success the state becomes [State.Review] at once. */
+    suspend fun submitReviewCode(input: String): ReviewUnlock.Result {
+        val r = review?.submit(input) ?: ReviewUnlock.Result.Unavailable
+        if (r is ReviewUnlock.Result.Unlocked && !forcedFixed && !alwaysUnlocked) refresh()
+        return r
     }
 
     suspend fun restore() {

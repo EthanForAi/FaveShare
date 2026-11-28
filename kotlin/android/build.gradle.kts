@@ -24,13 +24,20 @@ android {
         applicationId = "com.localpocket.android"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
-        versionCode = 12   // lines up with the Apple build number (1.1.0 build 12)
+        versionCode = 13   // 1.1.0 (13): Play reviewer code
         versionName = "1.1.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Mac-side peer for the cross-device instrumentation test (adb reverse), passed by the runner script.
         (project.findProperty("lpPeerPort") as String?)?.let { testInstrumentationRunnerArguments["lpPeerPort"] = it }
         (project.findProperty("lpPeerPassword") as String?)?.let { testInstrumentationRunnerArguments["lpPeerPassword"] = it }
+        // Play reviewer code (Play reviewers can't buy or start trials): unlocks the paid features
+        // until the end of LP_REVIEW_UNTIL (UTC). From ~/.gradle/gradle.properties or -P, never
+        // committed; scripts/build-android-release.sh reads the code from the Keychain. Either
+        // missing = off (the "Have a review code?" button is hidden).
+        fun quoted(v: String?) = if (v.isNullOrBlank()) "null" else "\"" + v.trim().replace("\\", "").replace("\"", "") + "\""
+        buildConfigField("String", "LP_REVIEW_CODE", quoted(project.findProperty("lpReviewCode") as String?))
+        buildConfigField("String", "LP_REVIEW_UNTIL", quoted(project.findProperty("lpReviewUntil") as String?))
     }
 
     // Play upload key (outside the repo). Path and password come from the environment or

@@ -18,3 +18,12 @@
 - `:android:testDebugUnitTest` passes.
 
 **Play listing**: `release/google-play/` (26 locales, README with Data safety / rating / audience / app access drafts and the privacy-policy gaps), images in `release/google-play/images/` (icon 512, feature graphic, 4 phone screenshots from `PlayStoreScreenshotTest`).
+
+## 2026-11-28 — Android 1.1.0 (13): Play reviewer code
+
+- Why: Play reviewers can't buy subscriptions or use trials, and must reach all paid features.
+- `:shared` `ReviewUnlock` (code + last day UTC, case/space-insensitive, constant-time compare, 5 wrong → 1 min wait, accepted flag in a `Store`); `SubscriptionState(review = …)` adds `State.Review(untilMs)`; `allowsPaidFeatures` re-checks the date every time, `refresh()` prefers a real Play subscription, else Review, else the store state. Android: `ReviewPrefs` (SharedPreferences "review"), wired only when not `LP_UNLOCKED`.
+- Build: `BuildConfig.LP_REVIEW_CODE` / `LP_REVIEW_UNTIL` from Gradle properties `lpReviewCode` / `lpReviewUntil` (null = off). Code in Keychain `faveshare-play-review-code` / `review`; `lpReviewUntil=2027-01-31` in `~/.gradle/gradle.properties`; `scripts/build-android-release.sh` passes the code with `-P`.
+- UI: "Have a review code?" (paywall, Settings › Subscription) → dialog (Unlock/Cancel); status "Unlocked for review until <date>". 6 strings in `kotlin/android/l10n/Android.xcstrings` (21 languages) + `android-en.tsv`.
+- Tests: `ReviewUnlockTest` (shared: valid, wrong, case/space, expired, missing config, lockout, accepted state expires, SubscriptionState fallback) and `ReviewCodeTest` (Robolectric: Settings dialog error then unlock + date row, paywall unlock, hidden without config). `:shared:check :android:testDebugUnitTest` pass.
+- versionCode 13; signed bundle built. Verified on emulator-5554 (bundletool local-testing; uninstalled the old v12 first, signer differed): onboarding → + → paywall → Have a review code? → wrong code shows "That code didn't work." → real code (lower case) closes the paywall, a note saves, Settings shows "Unlocked for review until Jan 31, 2027".
