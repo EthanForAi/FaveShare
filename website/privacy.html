@@ -154,7 +154,6 @@
           <tbody>
             <tr><td><b>Network access</b> (INTERNET, ACCESS_NETWORK_STATE)</td><td>To open direct, encrypted connections to your devices on the local network, and to sync only when you're on a network you allow. FaveShare connects to no internet server; Google Play Billing talks to Google for your subscription.</td></tr>
             <tr><td><b>Wi-Fi state and multicast</b> (ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE)</td><td>To find your devices on this Wi-Fi (network service discovery).</td></tr>
-            <tr><td><b>Foreground service for data sync</b> (FOREGROUND_SERVICE, FOREGROUND_SERVICE_DATA_SYNC)</td><td>On Android 8–11, to finish a sync for a short time after you leave the app. Android may show its own notification while it runs.</td></tr>
             <tr><td><b>Background work</b> (WAKE_LOCK, RECEIVE_BOOT_COMPLETED)</td><td>Used by Android's WorkManager so a scheduled sync (at most every 15 minutes, on Wi-Fi) keeps working after a restart.</td></tr>
             <tr><td><b>Google Play billing</b> (com.android.vending.BILLING)</td><td>To check and buy your subscription through Google Play.</td></tr>
             <tr><td><b>Clipboard</b> (no permission)</td><td>FaveShare reads the clipboard only when you open the app or tap Paste; Android may show a “pasted” notice.</td></tr>

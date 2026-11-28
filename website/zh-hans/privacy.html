@@ -154,7 +154,6 @@
           <tbody>
             <tr><td><b>网络访问</b>（INTERNET、ACCESS_NETWORK_STATE）</td><td>用于与本地网络上你的设备建立直接的加密连接，并只在你允许的网络上同步。FaveShare 不连接任何互联网服务器；Google Play 结算会为你的订阅与 Google 通信。</td></tr>
             <tr><td><b>Wi-Fi 状态和多播</b>（ACCESS_WIFI_STATE、CHANGE_WIFI_MULTICAST_STATE）</td><td>用于在这个 Wi-Fi 上找到你的设备（网络服务发现）。</td></tr>
-            <tr><td><b>数据同步前台服务</b>（FOREGROUND_SERVICE、FOREGROUND_SERVICE_DATA_SYNC）</td><td>在 Android 8–11 上，你离开 App 后短时间内完成同步。运行时 Android 可能会显示它自己的通知。</td></tr>
             <tr><td><b>后台任务</b>（WAKE_LOCK、RECEIVE_BOOT_COMPLETED）</td><td>由 Android 的 WorkManager 使用，让定时同步（最多每 15 分钟一次，在 Wi-Fi 上）在重启后继续工作。</td></tr>
             <tr><td><b>Google Play 结算</b>（com.android.vending.BILLING）</td><td>用于通过 Google Play 查询和购买订阅。</td></tr>
             <tr><td><b>剪贴板</b>（无需权限）</td><td>FaveShare 只在你打开 App 或点“粘贴”时读取剪贴板；Android 可能会显示“已粘贴”提示。</td></tr>
