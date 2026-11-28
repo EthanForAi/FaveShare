@@ -134,6 +134,7 @@ object WinText {
         lang = language(locale)
         runCatching { Strings.installCoreTranslations(mac = true) }
         installAdapters()
+        installNumberFormat()
     }
 
     /** Wraps the current translator with the Windows rules (tests call this without Compose resources). */
@@ -143,6 +144,11 @@ object WinText {
         val base = CoreText.translator
         val l = language
         CoreText.translator = { en -> windowsOnly[en] ?: windowsShortcuts(pcWording(en, base(en), l)) }
+    }
+
+    /** Byte sizes use the region's decimal separator ("1,5 MB" in Germany), like the Mac. */
+    fun installNumberFormat(format: Locale = Locale.getDefault(Locale.Category.FORMAT)) {
+        CoreText.decimalSeparator = java.text.DecimalFormatSymbols.getInstance(format).decimalSeparator
     }
 
     fun t(english: String): String = CoreText.l(english)

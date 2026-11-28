@@ -920,7 +920,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         // Fixed ids so linked mocks share the same sample library.
         let sales = "c0000000000000000000000000000001", replies = "c0000000000000000000000000000002"
         let images = "c0000000000000000000000000000003", code = "c0000000000000000000000000000004"
-        for (i, (id, name)) in [(sales, "Sales kit"), (replies, "Quick replies"), (images, "Product images"), (code, "Snippets")].enumerated() {
+        for (i, (id, name)) in [(sales, "School"), (replies, "Recipes"), (images, "Photos"), (code, "Tech help")].enumerated() {
             colls[id] = CollectionInfo(id: id, name: name, parentId: nil, colorIndex: i, count: 0)
         }
         let isPhone = deviceKind.isPhone
@@ -933,18 +933,18 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             if isPhone, let size, size > 20 * 1_048_576 { s.localState = .remote }
             favs[id] = Fav(s: s, body: body, tags: tags, filename: file, info: info, created: s.updatedAt, origin: origin)
         }
-        let intro = "Northwind Studio designs and builds custom furniture for offices and homes. We handle measuring, production and installation, usually within 3–4 weeks."
-        f(1, .text, "Company intro, short", oneLine(intro), sales, body: intro, pinned: true, tags: ["intro"], ageDays: 13)
-        f(2, .file, "Price list 2026 Q4.pdf", "PDF · 6 pages · 2.4 MB", sales, size: 2_400_000, file: "Price list 2026 Q4.pdf", info: "6 pages", pinned: true, tags: ["pricing"], ageDays: 22)
-        f(3, .video, "Product demo.mp4", "\(CoreText.kindWord(.video)) · 2:14 · 486 MB", sales, size: 486_000_000, file: "Product demo.mp4", info: "2:14", tags: ["demo"], ageDays: 0.1)
-        f(4, .image, "Winter promo banner.png", "\(CoreText.kindWord(.image)) · 2400×1200 · 3.1 MB", images, size: 3_100_000, file: "Winter promo banner.png", info: "2400×1200", tags: ["promo"], origin: "iPhone", ageDays: 5)
-        let a = "Orders ship within 2 business days. You will get a tracking link by email."
-        let b = "Orders ship within 1–2 business days, and express delivery is available."
-        f(5, .text, "Reply: shipping times", a, replies, body: a, tags: ["support"], ageDays: 28)
-        let zh = "我们的课程每周两次，每次 90 分钟，小班教学（不超过 8 人）。试听课免费，欢迎预约。"
-        f(6, .text, "课程介绍（家长版）", zh, replies, body: zh, tags: ["zh"], origin: "iPhone", ageDays: 7)
-        f(7, .link, "Pricing page", "https://northwind.example/pricing", sales, body: "https://northwind.example/pricing", ageDays: 23)
-        f(8, .code, "Deploy command", "git pull && npm ci && npm run build", code, body: "git pull && npm ci && npm run build", tags: ["ops"], ageDays: 56)
+        let intro = "Pickup is at 3:15 at the north gate. Grandma has the pickup card on Tuesdays and Thursdays, and Leo has swimming on Fridays."
+        f(1, .text, "School pickup", oneLine(intro), sales, body: intro, pinned: true, tags: ["school"], ageDays: 13)
+        f(2, .file, "Uniform price list 2026 Q4.pdf", "PDF · 6 pages · 2.4 MB", sales, size: 2_400_000, file: "Uniform price list 2026 Q4.pdf", info: "6 pages", pinned: true, tags: ["uniform"], ageDays: 22)
+        f(3, .video, "School play.mp4", "\(CoreText.kindWord(.video)) · 2:14 · 486 MB", sales, size: 486_000_000, file: "School play.mp4", info: "2:14", tags: ["play"], ageDays: 0.1)
+        f(4, .image, "Birthday banner.png", "\(CoreText.kindWord(.image)) · 2400×1200 · 3.1 MB", images, size: 3_100_000, file: "Birthday banner.png", info: "2400×1200", tags: ["birthday"], origin: "iPhone", ageDays: 5)
+        let a = "Bake at 180 °C for 45 minutes, then leave it on a cooling rack for 20 minutes."
+        let b = "Bake at 175 °C for 50 minutes and cover the edges with foil after half an hour."
+        f(5, .text, "Grandma's apple pie", a, replies, body: a, tags: ["baking"], ageDays: 28)
+        let zh = "五花肉切块焯水，冰糖炒出糖色，加生抽、老抽和八角，小火炖一个小时，最后大火收汁。"
+        f(6, .text, "红烧肉（外婆版）", zh, replies, body: zh, tags: ["zh"], origin: "iPhone", ageDays: 7)
+        f(7, .link, "Uniform pricing", "https://uniforms.example/pricing", sales, body: "https://uniforms.example/pricing", ageDays: 23)
+        f(8, .code, "Restart the router", "ssh admin@192.168.1.1 reboot", code, body: "ssh admin@192.168.1.1 reboot", tags: ["wifi"], ageDays: 56)
         let conflictId = String(format: "f%031d", 5)
         favs[conflictId]?.s.delivery = .conflict
         conflicts[conflictId] = ConflictInfo(field: "body",
@@ -953,16 +953,16 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         if !isPhone {
             let now = Date()
             clips = [
-                HistoryClip(id: Self.newId(), kind: .link, text: "https://docs.northwind.example/onboarding", sourceApp: "Safari", copiedAt: now.addingTimeInterval(-120), byteSize: 41, storedAs: CoreText.storedTextBytes(41), pinned: false, sourceMissing: false, favorited: false),
-                HistoryClip(id: Self.newId(), kind: .text, text: "Thanks for reaching out! Our team will get back to you within one business day.", sourceApp: "Mail", copiedAt: now.addingTimeInterval(-360), byteSize: 79, storedAs: CoreText.storedTextCharacters(79), pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .link, text: "https://example.com/recipes/lemon-drizzle", sourceApp: "Safari", copiedAt: now.addingTimeInterval(-120), byteSize: 41, storedAs: CoreText.storedTextBytes(41), pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .text, text: "Happy birthday, Grandpa! We all miss you and can't wait to see you this summer.", sourceApp: "Messages", copiedAt: now.addingTimeInterval(-360), byteSize: 79, storedAs: CoreText.storedTextCharacters(79), pinned: false, sourceMissing: false, favorited: false),
                 HistoryClip(id: Self.newId(), kind: .image, text: "Screenshot 10.42.png", sourceApp: "Screenshot", copiedAt: now.addingTimeInterval(-840), byteSize: 1_200_000, storedAs: CoreText.storedCachedCopy(Self.bytes(1_200_000)), pinned: false, sourceMissing: false, favorited: false),
-                HistoryClip(id: Self.newId(), kind: .video, text: "Showroom walkthrough.mov", sourceApp: "Finder", copiedAt: now.addingTimeInterval(-3600), byteSize: 1_300_000_000, storedAs: CoreText.storedReference, pinned: false, sourceMissing: false, favorited: false),
-                HistoryClip(id: Self.newId(), kind: .code, text: "npm run build", sourceApp: "Terminal", copiedAt: now.addingTimeInterval(-7200), byteSize: 13, storedAs: CoreText.storedTextCharacters(13), pinned: false, sourceMissing: false, favorited: false),
-                HistoryClip(id: Self.newId(), kind: .file, text: "Meeting notes.pdf", sourceApp: "Finder", copiedAt: now.addingTimeInterval(-90000), byteSize: nil, storedAs: CoreText.storedReferenceMissing, pinned: false, sourceMissing: true, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .video, text: "Kids at the lake.mov", sourceApp: "Finder", copiedAt: now.addingTimeInterval(-3600), byteSize: 1_300_000_000, storedAs: CoreText.storedReference, pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .code, text: "ping 10.0.0.1", sourceApp: "Terminal", copiedAt: now.addingTimeInterval(-7200), byteSize: 13, storedAs: CoreText.storedTextCharacters(13), pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .file, text: "Boarding passes.pdf", sourceApp: "Finder", copiedAt: now.addingTimeInterval(-90000), byteSize: nil, storedAs: CoreText.storedReferenceMissing, pinned: false, sourceMissing: true, favorited: false),
             ]
         } else {
             clips = [
-                HistoryClip(id: Self.newId(), kind: .text, text: "Can you send me the price list?", sourceApp: nil, copiedAt: Date().addingTimeInterval(-180), byteSize: 31, storedAs: CoreText.storedTextCharacters(31), pinned: false, sourceMissing: false, favorited: false),
+                HistoryClip(id: Self.newId(), kind: .text, text: "Can you send me the pie recipe?", sourceApp: nil, copiedAt: Date().addingTimeInterval(-180), byteSize: 31, storedAs: CoreText.storedTextCharacters(31), pinned: false, sourceMissing: false, favorited: false),
             ]
         }
     }

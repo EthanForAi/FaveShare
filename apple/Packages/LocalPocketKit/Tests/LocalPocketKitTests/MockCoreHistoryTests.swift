@@ -3,9 +3,9 @@ import XCTest
 
 /// MockCore's clipboard history (never synced) and the files-on-this-device calls.
 ///
-/// Seeded Mac history, newest first: link "https://docs.northwind.example/onboarding" · text "Thanks for
-/// reaching out! …" · image "Screenshot 10.42.png" · video "Showroom walkthrough.mov" · code "npm run build" ·
-/// file "Meeting notes.pdf" (source missing). A seeded iPhone has one text clip.
+/// Seeded Mac history, newest first: link "https://example.com/recipes/lemon-drizzle" · text "Thanks for
+/// reaching out! …" · image "Screenshot 10.42.png" · video "Kids at the lake.mov" · code "ping 10.0.0.1" ·
+/// file "Boarding passes.pdf" (source missing). A seeded iPhone has one text clip.
 final class MockCoreHistoryTests: XCTestCase {
     private var tmp: URL!
 
@@ -24,9 +24,9 @@ final class MockCoreHistoryTests: XCTestCase {
         // the last one has a missing source; none is pinned, favorited or name-only.
         let clips = try await mac().history(search: "")
         XCTAssertEqual(clips.map(\.kind), [.link, .text, .image, .video, .code, .file])
-        XCTAssertEqual(clips.map(\.text), ["https://docs.northwind.example/onboarding",
-                                           "Thanks for reaching out! Our team will get back to you within one business day.",
-                                           "Screenshot 10.42.png", "Showroom walkthrough.mov", "npm run build", "Meeting notes.pdf"])
+        XCTAssertEqual(clips.map(\.text), ["https://example.com/recipes/lemon-drizzle",
+                                           "Happy birthday, Grandpa! We all miss you and can't wait to see you this summer.",
+                                           "Screenshot 10.42.png", "Kids at the lake.mov", "ping 10.0.0.1", "Boarding passes.pdf"])
         XCTAssertEqual(clips.map(\.sourceApp), ["Safari", "Mail", "Screenshot", "Finder", "Terminal", "Finder"])
         XCTAssertEqual(clips.map(\.byteSize), [41, 79, 1_200_000, 1_300_000_000, 13, nil])
         XCTAssertEqual(clips.map(\.storedAs), ["Text · 41 bytes", "Text · 79 characters",
@@ -43,7 +43,7 @@ final class MockCoreHistoryTests: XCTestCase {
         // Expected: one text clip of 31 characters with no source app.
         let clips = try await MockCore(deviceName: "iPhone", kind: .iphone).history(search: "")
         XCTAssertEqual(clips.count, 1)
-        XCTAssertEqual(clips.first?.text, "Can you send me the price list?")
+        XCTAssertEqual(clips.first?.text, "Can you send me the pie recipe?")
         XCTAssertEqual(clips.first?.kind, .text)
         XCTAssertNil(clips.first?.sourceApp)
         XCTAssertEqual(clips.first?.storedAs, "Text · 31 characters")
@@ -55,11 +55,11 @@ final class MockCoreHistoryTests: XCTestCase {
         // surrounding whitespace; an empty or blank search lists all 6.
         let core = mac()
         let table: [(String, [String])] = [
-            ("npm", ["npm run build"]), ("NPM", ["npm run build"]), ("  npm  ", ["npm run build"]),
-            ("northwind", ["https://docs.northwind.example/onboarding"]),
-            (".mov", ["Showroom walkthrough.mov"]),
-            ("o", ["https://docs.northwind.example/onboarding", "Thanks for reaching out! Our team will get back to you within one business day.",
-                   "Screenshot 10.42.png", "Showroom walkthrough.mov", "Meeting notes.pdf"]),
+            ("ping", ["ping 10.0.0.1"]), ("PING", ["ping 10.0.0.1"]), ("  ping  ", ["ping 10.0.0.1"]),
+            ("recipes", ["https://example.com/recipes/lemon-drizzle"]),
+            (".mov", ["Kids at the lake.mov"]),
+            ("o", ["https://example.com/recipes/lemon-drizzle", "Happy birthday, Grandpa! We all miss you and can't wait to see you this summer.",
+                   "Screenshot 10.42.png", "Kids at the lake.mov", "Boarding passes.pdf"]),
             ("zzz", []),
         ]
         for (query, expected) in table {
@@ -219,7 +219,7 @@ final class MockCoreHistoryTests: XCTestCase {
     // MARK: Pin / remove / clear
 
     func testPinnedClipsAreListedFirst() async throws {
-        // Case: pin the oldest seeded clip ("Meeting notes.pdf") and the code clip; then unpin both.
+        // Case: pin the oldest seeded clip ("Boarding passes.pdf") and the code clip; then unpin both.
         // Expected: pinned clips first (newest of them first), then the rest newest first; after
         // unpinning the original order is back.
         let core = mac()
@@ -227,9 +227,9 @@ final class MockCoreHistoryTests: XCTestCase {
         try await core.setClipPinned(id: original[5].id, pinned: true)
         try await core.setClipPinned(id: original[4].id, pinned: true)
         let pinned = try await core.history(search: "")
-        XCTAssertEqual(pinned.map(\.text), ["npm run build", "Meeting notes.pdf", "https://docs.northwind.example/onboarding",
-                                            "Thanks for reaching out! Our team will get back to you within one business day.",
-                                            "Screenshot 10.42.png", "Showroom walkthrough.mov"])
+        XCTAssertEqual(pinned.map(\.text), ["ping 10.0.0.1", "Boarding passes.pdf", "https://example.com/recipes/lemon-drizzle",
+                                            "Happy birthday, Grandpa! We all miss you and can't wait to see you this summer.",
+                                            "Screenshot 10.42.png", "Kids at the lake.mov"])
         XCTAssertEqual(pinned.map(\.pinned), [true, true, false, false, false, false])
         try await core.setClipPinned(id: original[5].id, pinned: false)
         try await core.setClipPinned(id: original[4].id, pinned: false)
@@ -289,9 +289,9 @@ final class MockCoreHistoryTests: XCTestCase {
         let core = mac()
         let clips = try await core.history(search: "")
         let table: [(Int, FavoriteKind, String)] = [
-            (0, .link, "https://docs.northwind.example/onboardin…"),   // 41 characters: cut at 40
-            (1, .text, "Thanks for reaching out! Our team will…"),
-            (4, .code, "npm run build"),
+            (0, .link, "https://example.com/recipes/lemon-drizzl…"),   // 41 characters: cut at 40
+            (1, .text, "Happy birthday, Grandpa! Our team will…"),
+            (4, .code, "ping 10.0.0.1"),
         ]
         for (index, kind, title) in table {
             let r = try await core.favoriteFromHistory(clipId: clips[index].id)
@@ -357,7 +357,7 @@ final class MockCoreHistoryTests: XCTestCase {
     }
 
     func testStarringTheSameShortTextTwiceHintsAtTheFirstCopy() async throws {
-        // Case: save the code clip "npm run build" twice.
+        // Case: save the code clip "ping 10.0.0.1" twice.
         // Expected: (MockCore's simplification, kept as is) a second favorite is made and the result
         // carries the hint "Unsorted", where the first copy is. The real core returns the first
         // favorite again instead; the apps do not call this twice for a favorited clip.
@@ -379,11 +379,11 @@ final class MockCoreHistoryTests: XCTestCase {
         let core = mac()
         let clips = try await core.history(search: "")
         let link = try await core.clipContent(id: clips[0].id)
-        XCTAssertEqual(link, .text("https://docs.northwind.example/onboarding"))
+        XCTAssertEqual(link, .text("https://example.com/recipes/lemon-drizzle"))
         let text = try await core.clipContent(id: clips[1].id)
-        XCTAssertEqual(text, .text("Thanks for reaching out! Our team will get back to you within one business day."))
+        XCTAssertEqual(text, .text("Happy birthday, Grandpa! We all miss you and can't wait to see you this summer."))
         let code = try await core.clipContent(id: clips[4].id)
-        XCTAssertEqual(code, .text("npm run build"))
+        XCTAssertEqual(code, .text("ping 10.0.0.1"))
         for index in [2, 3] {
             let content = try await core.clipContent(id: clips[index].id)
             guard case .file(let url) = content else { return XCTFail("clip \(index) should be a file, got \(content)") }
@@ -457,7 +457,7 @@ final class MockCoreHistoryTests: XCTestCase {
         XCTAssertEqual(events, expected)
         let after = try await phone.favorite(id: seedId(3))
         XCTAssertEqual(after.summary.localState, .local)
-        XCTAssertEqual(after.fileURL?.lastPathComponent, "Product demo.mp4")
+        XCTAssertEqual(after.fileURL?.lastPathComponent, "School play.mp4")
         let again = try await phone.ensureLocal(favoriteId: seedId(3))
         XCTAssertEqual(again, .local)
     }
@@ -478,8 +478,8 @@ final class MockCoreHistoryTests: XCTestCase {
         let core = mac()
         let urlFound = try await core.fileURL(favoriteId: seedId(4))
         let url = try XCTUnwrap(urlFound)
-        XCTAssertEqual(url.lastPathComponent, "Winter promo banner.png")
-        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "FaveShare sample file: Winter promo banner.png")
+        XCTAssertEqual(url.lastPathComponent, "Birthday banner.png")
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "FaveShare sample file: Birthday banner.png")
         let text = try await core.fileURL(favoriteId: seedId(1))
         XCTAssertNil(text)
         let unknown = try await core.fileURL(favoriteId: "no-such-id")

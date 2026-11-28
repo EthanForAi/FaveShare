@@ -2,14 +2,14 @@ import XCTest
 @testable import LocalPocketKit
 
 final class MockCoreTests: XCTestCase {
-    // Case: a seeded Mac MockCore; list all favorites and search "课程".
+    // Case: a seeded Mac MockCore; list all favorites and search "红烧".
     // Expected: 8 favorites, the first one pinned; the search returns 1 hit.
     func testSeededLibraryAndSearch() async throws {
         let mac = MockCore(deviceName: "MacBook", kind: .mac)
         let all = try await mac.favorites(FavoriteQuery())
         XCTAssertEqual(all.count, 8)
         XCTAssertTrue(all.first!.pinned)
-        let hits = try await mac.favorites(FavoriteQuery(text: "课程"))
+        let hits = try await mac.favorites(FavoriteQuery(text: "红烧"))
         XCTAssertEqual(hits.count, 1)
     }
 

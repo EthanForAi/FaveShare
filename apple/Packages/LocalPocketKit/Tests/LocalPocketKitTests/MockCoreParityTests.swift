@@ -114,8 +114,8 @@ final class MockCoreParityTests: XCTestCase {
     // MARK: Deleted collections keep a tombstone (core: delete_collection)
 
     func testDeletingADeletedCollectionAgainChangesNothing() async throws {
-        // Case: delete "Sales kit" keeping its favorites, then delete it again with its contents.
-        // Expected: the second call does not throw and deletes nothing: the 4 former Sales kit
+        // Case: delete "School" keeping its favorites, then delete it again with its contents.
+        // Expected: the second call does not throw and deletes nothing: the 4 former School
         // favorites stay live in Unsorted, Recently Deleted stays empty.
         let core = seeded()
         try await core.deleteCollection(id: SeedCollection.sales, deleteContents: false)
@@ -139,7 +139,7 @@ final class MockCoreParityTests: XCTestCase {
     }
 
     func testOtherCallsOnADeletedCollectionAreNotFound() async throws {
-        // Case: "Snippets" is deleted; then rename it, share it, put a new note in it, create a
+        // Case: "Tech help" is deleted; then rename it, share it, put a new note in it, create a
         // sub-collection in it, move favorite 1 into it.
         // Expected: CoreError.notFound for each (the core's check_collection refuses deleted collections).
         let core = seeded()
@@ -264,7 +264,7 @@ final class MockCoreParityTests: XCTestCase {
         try await mac.resolveConflict(favoriteId: seedId(5), choice: .b)
         let d = try await mac.favorite(id: seedId(5))
         XCTAssertNil(d.conflict)
-        XCTAssertEqual(d.body, "Orders ship within 1–2 business days, and express delivery is available.")
+        XCTAssertEqual(d.body, "Bake at 175 °C for 50 minutes and cover the edges with foil after half an hour.")
         // The resolution was delivered (the Mac marks it synced once the iPhone ran the change).
         let delivered = await eventually { (try? await mac.favorite(id: seedId(5)).summary.delivery) == .synced }
         XCTAssertTrue(delivered)

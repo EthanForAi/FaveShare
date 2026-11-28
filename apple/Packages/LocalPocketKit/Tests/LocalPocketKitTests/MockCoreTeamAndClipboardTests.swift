@@ -213,7 +213,7 @@ final class MockCoreTeamAndClipboardTests: XCTestCase {
         let trash = try await phone.trash().map(\.id)
         XCTAssertEqual(trash, [seedId(8)])
         let collections = try await phone.collections().map(\.name)
-        XCTAssertEqual(collections, ["Product images", "Quick replies", "Sales kit", "Snippets"])
+        XCTAssertEqual(collections, ["Photos", "Recipes", "School", "Tech help"])
         let events = await log.settled(atLeast: 2)
         XCTAssertEqual(events, [.membersChanged, .libraryChanged])
         let members = try await mac.groupState().members.map(\.name)

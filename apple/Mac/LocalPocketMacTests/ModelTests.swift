@@ -54,8 +54,8 @@ final class ToastCenterTests: XCTestCase {
 @MainActor
 final class LibraryModelTests: XCTestCase {
     func testFiltersCollectionsAndSearch() async {
-        // Case: sample library: kind chips, the Sales kit collection, then a Chinese search under All.
-        // Expected: 8 items with the pinned one first and preselected; kind filters as listed; Sales kit has 4; "课程" finds only 课程介绍（家长版）.
+        // Case: sample library: kind chips, the School collection, then a Chinese search under All.
+        // Expected: 8 items with the pinned one first and preselected; kind filters as listed; School has 4; "红烧" finds only 红烧肉（外婆版）.
         let (_, _, _, lib) = makeEnv()
         await lib.reload()
         XCTAssertEqual(lib.items.count, 8)
@@ -71,15 +71,15 @@ final class LibraryModelTests: XCTestCase {
         await lib.reload()
         XCTAssertTrue(lib.items.allSatisfy { $0.kind == .text || $0.kind == .code })
 
-        lib.sidebar = .collection("c0000000000000000000000000000001")   // Sales kit
+        lib.sidebar = .collection("c0000000000000000000000000000001")   // School
         await lib.reload()
         XCTAssertEqual(lib.items.count, 4)
-        XCTAssertEqual(lib.title, "Sales kit")
-        lib.search = "课程"
+        XCTAssertEqual(lib.title, "School")
+        lib.search = "红烧"
         lib.sidebar = .all
-        lib.search = "课程"
+        lib.search = "红烧"
         await lib.reload()
-        XCTAssertEqual(lib.items.map(\.title), ["课程介绍（家长版）"])
+        XCTAssertEqual(lib.items.map(\.title), ["红烧肉（外婆版）"])
     }
 
     func testUnsortedIsFilteredLocally() async {
@@ -98,7 +98,7 @@ final class LibraryModelTests: XCTestCase {
         // Case: save a URL as a new favorite, then a blank body.
         // Expected: the URL becomes a link, selected, toast "Saved to Favorites"; the blank body is refused with an error toast.
         let (_, toasts, _, lib) = makeEnv()
-        let id = await lib.createText(title: "", body: "https://northwind.example/catalog", collectionId: nil)
+        let id = await lib.createText(title: "", body: "https://uniforms.example/catalog", collectionId: nil)
         XCTAssertNotNil(id)
         XCTAssertEqual(lib.selection, [id!])
         XCTAssertEqual(lib.items.first { $0.id == id }?.kind, .link)
@@ -129,7 +129,7 @@ final class LibraryModelTests: XCTestCase {
     }
 
     func testMoveTagsPinAndPurge() async throws {
-        // Case: move a favorite to Snippets, set tags with # and duplicates, pin it, delete and purge it.
+        // Case: move a favorite to Tech help, set tags with # and duplicates, pin it, delete and purge it.
         // Expected: collection changed, tags [demo, promo], pinned; after purge it no longer exists.
         let (core, _, _, lib) = makeEnv()
         await lib.reload()
@@ -149,11 +149,11 @@ final class LibraryModelTests: XCTestCase {
     }
 
     func testDeleteCollectionMovesToUnsorted() async throws {
-        // Case: delete the Sales kit collection keeping its favorites.
+        // Case: delete the School collection keeping its favorites.
         // Expected: all 8 favorites stay, 4 are now Unsorted, the collection is gone.
         let (core, _, _, lib) = makeEnv()
         await lib.refreshCounts()
-        let sales = lib.collections.first { $0.name == "Sales kit" }!
+        let sales = lib.collections.first { $0.name == "School" }!
         await lib.deleteCollection(sales, deleteContents: false)
         let all = try await core.favorites(FavoriteQuery())
         XCTAssertEqual(all.count, 8)
@@ -210,7 +210,7 @@ final class HistoryModelTests: XCTestCase {
         await h.star(text)
         await h.refresh()
         XCTAssertTrue(h.clips.first { $0.id == text.id }!.favorited)
-        let favs = try await core.favorites(FavoriteQuery(text: "Thanks for reaching out"))
+        let favs = try await core.favorites(FavoriteQuery(text: "Happy birthday, Grandpa"))
         XCTAssertEqual(favs.count, 1)
         await h.star(h.clips.first { $0.id == text.id }!)
         XCTAssertEqual(toasts.current?.message, "Already in Favorites")
@@ -291,7 +291,7 @@ final class QuickPanelModelTests: XCTestCase {
         q.query = "price"
         XCTAssertEqual(q.index, 0)
         await q.search()
-        XCTAssertEqual(q.results.map(\.title), ["Price list 2026 Q4.pdf"])
+        XCTAssertEqual(q.results.map(\.title), ["Uniform price list 2026 Q4.pdf"])
     }
 
     func testKeyMapping() {

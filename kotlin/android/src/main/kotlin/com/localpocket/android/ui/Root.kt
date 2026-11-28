@@ -52,7 +52,9 @@ val LocalPlatform = staticCompositionLocalOf<Platform> { error("no platform") }
 
 @Composable
 fun FaveRoot(model: AppModel, platform: Platform) {
-    FaveTheme {
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    SystemBarIcons(dark)
+    FaveTheme(dark = dark) {
         CompositionLocalProvider(LocalPlatform provides platform) {
             Box(Modifier.fillMaxSize().background(Fave.colors.bg)) {
                 AnimatedContent(model.onboarding, label = "root") { entry ->
@@ -65,6 +67,31 @@ fun FaveRoot(model: AppModel, platform: Platform) {
             if (model.showPaywall) PaywallSheet(model) { model.showPaywall = false }
         }
     }
+}
+
+/**
+ * Status- and navigation-bar icons follow the theme the screens are drawn with: dark icons on the
+ * light background, light icons in dark mode. The app draws edge to edge, so without this the
+ * icons kept the window default (white) and vanished on the light Favorites background.
+ */
+@Composable
+fun SystemBarIcons(dark: Boolean) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (view.isInEditMode) return
+    val window = view.context.findActivity()?.window ?: return
+    DisposableEffect(window, dark) {
+        androidx.core.view.WindowInsetsControllerCompat(window, view).run {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+        onDispose {}
+    }
+}
+
+private tailrec fun android.content.Context.findActivity(): android.app.Activity? = when (this) {
+    is android.app.Activity -> this
+    is android.content.ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Composable

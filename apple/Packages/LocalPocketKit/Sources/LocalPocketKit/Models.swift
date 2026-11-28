@@ -368,7 +368,7 @@ public struct DeviceInfo: Identifiable, Hashable, Sendable {
     public var kind: DeviceKind
     public var isThisDevice: Bool
     public var online: Bool
-    /// "Nearby · up to date", "Off Wi-Fi · catches up when it is back", "Receiving Product demo.mp4 · 62%"…
+    /// "Nearby · up to date", "Off Wi-Fi · catches up when it is back", "Receiving School play.mp4 · 62%"…
     /// English fallback; prefer `statusCode` for display.
     public var status: String
     public var favoriteCount: Int?

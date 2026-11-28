@@ -52,7 +52,7 @@ final class MockCoreFeatureInteractionTests: XCTestCase {
         let arrived = await eventually { (try? await phone.favorite(id: id)) != nil }
         XCTAssertTrue(arrived)
         let clips = try await phone.history(search: "").map(\.text)
-        XCTAssertEqual(clips, ["Can you send me the price list?"])
+        XCTAssertEqual(clips, ["Can you send me the pie recipe?"])
     }
 
     // MARK: Leaving / removal × in-flight sync
@@ -281,9 +281,9 @@ final class MockCoreFeatureInteractionTests: XCTestCase {
     }
 
     func testOnlyMeFavoritesReachADeviceAddedAsMine() async throws {
-        // Case: the Mac has an "Only me" collection (Sales kit, not Team) and a Team collection; an
+        // Case: the Mac has an "Only me" collection (School, not Team) and a Team collection; an
         // iPhone joins with the Mac's "Add my device" invite code.
-        // Expected: as one of my devices it gets everything: the Only me favorites (Sales kit's 4)
+        // Expected: as one of my devices it gets everything: the Only me favorites (School's 4)
         // and the Team collection; collections keep their Team flag.
         let (mac, phone) = pair(phoneSeeded: false, phoneInGroup: false)
         try await mac.setCollectionTeam(id: SeedCollection.replies, team: true)

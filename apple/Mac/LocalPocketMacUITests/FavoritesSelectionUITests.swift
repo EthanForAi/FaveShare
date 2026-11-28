@@ -44,8 +44,8 @@ final class FavoritesSelectionUITests: XCTestCase {
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 15))
         app.typeKey("1", modifierFlags: .command)   // View › Favorites
 
-        let titles = ["Company intro, short", "Price list 2026 Q4.pdf", "Product demo.mp4", "Winter promo banner.png",
-                      "Reply: shipping times", "课程介绍（家长版）", "Pricing page", "Deploy command"]
+        let titles = ["School pickup", "Uniform price list 2026 Q4.pdf", "School play.mp4", "Birthday banner.png",
+                      "Grandma's apple pie", "红烧肉（外婆版）", "Uniform pricing", "Restart the router"]
         guard row(titles[0]).waitForExistence(timeout: 10) else {
             let shot = XCTAttachment(screenshot: app.screenshot()); shot.lifetime = .keepAlways; add(shot)
             print("UI-TREE-BEGIN\n" + String(app.windows.firstMatch.debugDescription.prefix(8000)) + "\nUI-TREE-END")

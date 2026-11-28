@@ -19,18 +19,18 @@ final class LibraryTeamTests: XCTestCase {
 
     private func sales(_ lib: LibraryModel) async -> CollectionInfo {
         await lib.refreshCounts()
-        return lib.collections.first { $0.name == "Sales kit" }!
+        return lib.collections.first { $0.name == "School" }!
     }
 
     func test_share_with_team_then_confirm_only_me() async {
         // Case: an Only me collection is shared with the team; then the user turns it back to Only me (asks first), confirms.
-        // Expected: toast "“Sales kit” is shared with your team" and team true; the second toggle only asks (collectionToUnshare
-        // set, still team); confirming makes it Only me with "“Sales kit” is Only me now".
+        // Expected: toast "“School” is shared with your team" and team true; the second toggle only asks (collectionToUnshare
+        // set, still team); confirming makes it Only me with "“School” is Only me now".
         let (_, toasts, lib, _) = make()
         var c = await sales(lib)
         XCTAssertFalse(c.team)
         await lib.toggleTeam(c)
-        XCTAssertEqual(toasts.current?.message, "“Sales kit” is shared with your team")
+        XCTAssertEqual(toasts.current?.message, "“School” is shared with your team")
         c = await sales(lib)
         XCTAssertTrue(c.team)
         await lib.toggleTeam(c)
@@ -39,7 +39,7 @@ final class LibraryTeamTests: XCTestCase {
         XCTAssertTrue(still.team, "nothing changes before the confirmation")
         await lib.setTeam(c, team: false)
         XCTAssertNil(lib.collectionToUnshare)
-        XCTAssertEqual(toasts.current?.message, "“Sales kit” is Only me now")
+        XCTAssertEqual(toasts.current?.message, "“School” is Only me now")
         let after = await sales(lib)
         XCTAssertFalse(after.team)
     }
@@ -93,7 +93,7 @@ final class LibraryTeamTests: XCTestCase {
     }
 
     func test_delete_collection_wording_and_sidebar() async throws {
-        // Case: delete an empty collection that is open in the sidebar; delete Sales kit (4 favorites) with its contents.
+        // Case: delete an empty collection that is open in the sidebar; delete School (4 favorites) with its contents.
         // Expected: "Collection deleted" and the sidebar goes back to All; then "Collection deleted. Its favorites are in
         // Recently deleted." with 4 favorites in the trash.
         let (core, toasts, lib, _) = make()
@@ -110,9 +110,9 @@ final class LibraryTeamTests: XCTestCase {
     }
 
     func test_new_favorite_lands_where_the_user_can_see_it() async {
-        // Case: create a note while History is shown; from Sales kit into Snippets; from Unsorted into Snippets;
-        // from Sales kit into Sales kit.
-        // Expected: All, All, All, then Sales kit stays; the new note is selected each time.
+        // Case: create a note while History is shown; from School into Tech help; from Unsorted into Tech help;
+        // from School into School.
+        // Expected: All, All, All, then School stays; the new note is selected each time.
         let (_, _, lib, _) = make()
         await lib.refreshCounts()
         let salesId = "c0000000000000000000000000000001", snippets = "c0000000000000000000000000000004"
@@ -158,12 +158,12 @@ final class LibraryTeamTests: XCTestCase {
         // nothing copyable → "This file isn't on this Mac yet." and false.
         let (_, toasts, lib, pb) = make()
         await lib.reload()
-        let text = lib.items.first { $0.title == "Company intro, short" }!
+        let text = lib.items.first { $0.title == "School pickup" }!
         let link = lib.items.first { $0.kind == .link }!
         let one = await lib.copy(ids: [text.id])
         XCTAssertTrue(one)
-        XCTAssertEqual(toasts.current?.message, "Copied “Company intro, short”. Paste it anywhere.")
-        XCTAssertTrue(pb.string(forType: .string)?.hasPrefix("Northwind Studio designs") ?? false)
+        XCTAssertEqual(toasts.current?.message, "Copied “School pickup”. Paste it anywhere.")
+        XCTAssertTrue(pb.string(forType: .string)?.hasPrefix("Pickup is at 3:15") ?? false)
         let two = await lib.copy(ids: [text.id, link.id])
         XCTAssertTrue(two)
         XCTAssertEqual(toasts.current?.message, "Copied 2 items.")
@@ -180,9 +180,9 @@ final class LibraryTeamTests: XCTestCase {
         pb.clearContents()
         await lib.saveClipboard()
         XCTAssertEqual(toasts.current?.message, "The clipboard is empty.")
-        pb.clearContents(); pb.setString("https://northwind.example/new", forType: .string)
+        pb.clearContents(); pb.setString("https://uniforms.example/new", forType: .string)
         await lib.saveClipboard()
-        let links = try await core.favorites(FavoriteQuery(text: "northwind.example/new"))
+        let links = try await core.favorites(FavoriteQuery(text: "uniforms.example/new"))
         XCTAssertEqual(links.map(\.kind), [.link])
         pb.clearContents(); pb.setData(pngData(8, 6), forType: .png)
         await lib.saveClipboard()

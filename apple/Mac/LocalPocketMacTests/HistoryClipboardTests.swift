@@ -117,21 +117,21 @@ final class HistoryReceivedClipTests: XCTestCase {
         XCTAssertTrue(PasteboardWriter.holdsOwnWrite(pb))
         XCTAssertEqual(ClipboardReader.skipReason(types: pb.types ?? [], skipConcealed: true), .ownWrite)
         XCTAssertEqual(toasts.current?.message, "Copied. Paste it anywhere.")
-        await h.copy(clip(kind: .link, text: "https://northwind.example/a"))
-        XCTAssertEqual(pb.string(forType: .URL), "https://northwind.example/a")
+        await h.copy(clip(kind: .link, text: "https://uniforms.example/a"))
+        XCTAssertEqual(pb.string(forType: .URL), "https://uniforms.example/a")
     }
 
     func test_copy_file_name_only_and_missing_clips() async {
         // Case: Copy a video reference (MockCore has its file), a name-only file, and the missing file.
-        // Expected: the file URL on the pasteboard with toast “Showroom walkthrough.mov”; "Only the file name was kept…";
+        // Expected: the file URL on the pasteboard with toast “Kids at the lake.mov”; "Only the file name was kept…";
         // "The original is gone, so it can't be copied again." with the pasteboard unchanged by the last two.
         let (_, toasts, h, pb) = model()
         await h.refresh()
         let video = h.clips.first { $0.kind == .video }!
         await h.copy(video)
         let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
-        XCTAssertEqual(urls?.map(\.lastPathComponent), ["Showroom walkthrough.mov"])
-        XCTAssertEqual(toasts.current?.message, "Copied “Showroom walkthrough.mov”. Paste it anywhere.")
+        XCTAssertEqual(urls?.map(\.lastPathComponent), ["Kids at the lake.mov"])
+        XCTAssertEqual(toasts.current?.message, "Copied “Kids at the lake.mov”. Paste it anywhere.")
         let count = pb.changeCount
         await h.copy(clip(kind: .file, text: "a.pdf", nameOnly: true))
         XCTAssertEqual(toasts.current?.message, "Only the file name was kept. Copy the file in Finder again.")
@@ -166,9 +166,9 @@ final class HistoryReceivedClipTests: XCTestCase {
         await h.remove(ids: [])
         await h.refresh()
         XCTAssertEqual(h.clips.count, 5)
-        h.search = "npm"
+        h.search = "ping"
         await h.refresh()
-        XCTAssertEqual(h.clips.map(\.text), ["npm run build"])
+        XCTAssertEqual(h.clips.map(\.text), ["ping 10.0.0.1"])
         _ = try? await core.recordClip(NewClip(content: .text("npm test"), sourceApp: nil))
         await h.refresh()
         XCTAssertTrue(h.freshIds.isEmpty)
