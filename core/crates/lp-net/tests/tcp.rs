@@ -173,10 +173,12 @@ async fn dial_refused_is_an_error_not_a_hang() {
     let l = Listener::bind(any_port()).await.unwrap();
     let addr = l.local_addr();
     drop(l);
+    let t0 = Instant::now();
     let err = dial(addr, Duration::from_secs(2)).await.unwrap_err();
     assert!(
         matches!(err, CoreError::Io(_) | CoreError::Closed),
-        "{err:?}"
+        "{err:?} after {:?}",
+        t0.elapsed()
     );
 }
 
@@ -200,19 +202,20 @@ async fn dial_timeout_is_bounded() {
     }
 }
 
-// Case: dial Endpoint "localhost:<port>" with dial_endpoint and send [1, 2, 3].
-// Expected: the accepted connection receives Some([1, 2, 3]).
+// Case: dial Endpoint "localhost:<port>" (the listener is on 127.0.0.1 only; "localhost" may
+// resolve to ::1 first, which nobody answers) with dial_endpoint and send [1, 2, 3].
+// Expected: connected within the 2 s timeout; the accepted connection receives Some([1, 2, 3]).
 #[tokio::test]
 async fn dial_endpoint_by_name() {
     let l = Listener::bind(any_port()).await.unwrap();
     let ep = Endpoint::new("localhost", l.port()).unwrap();
     let opts = SocketOptions::default();
-    let (c, s) = tokio::join!(
-        dial_endpoint(&ep, Duration::from_secs(2), &opts),
-        l.accept()
-    );
-    let mut c = c.unwrap();
-    let mut s = s.unwrap();
+    let t0 = Instant::now();
+    let c = dial_endpoint(&ep, Duration::from_secs(2), &opts).await;
+    let elapsed = t0.elapsed();
+    let mut c = c.unwrap_or_else(|e| panic!("{e:?} after {elapsed:?}"));
+    let s = tokio::time::timeout(Duration::from_secs(2), l.accept()).await;
+    let mut s = s.expect("the listener accepts the connection").unwrap();
     c.sender.send(vec![1, 2, 3]).await.unwrap();
     assert_eq!(s.receiver.recv().await.unwrap(), Some(vec![1, 2, 3]));
 }

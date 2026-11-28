@@ -325,7 +325,7 @@ class PlatformTest {
     @Test fun dataDirRules() {
         // Case: where the data lives for -Dlp.dataDir, Windows, and the Mac dev build.
         // Expected: the property wins; Windows → %LOCALAPPDATA%\LocalPocket; elsewhere a temp folder, never Application Support.
-        assertEquals("/x/y", Os.dataDir(emptyMap(), { if (it == "lp.dataDir") "/x/y" else null }, true).path)
+        assertEquals(File("/x/y").path, Os.dataDir(emptyMap(), { if (it == "lp.dataDir") "/x/y" else null }, true).path)
         assertEquals(File("C:\\L", "LocalPocket").path, Os.dataDir(mapOf("LOCALAPPDATA" to "C:\\L"), { null }, true).path)
         val dev = Os.dataDir(mapOf("LOCALAPPDATA" to "C:\\L"), { if (it == "java.io.tmpdir") "/tmp" else null }, false)
         assertEquals(File("/tmp", "LocalPocket-desktop-dev").path, dev.path)

@@ -83,7 +83,8 @@ class RealCoreIntegrationTest {
         val first = reader.readLine() ?: error("lp serve exited: " + p.errorStream.bufferedReader().readText())
         Thread { runCatching { while (reader.readLine() != null) {} } }.apply { isDaemon = true; start() }
         Thread { runCatching { p.errorStream.bufferedReader().readText() } }.apply { isDaemon = true; start() }
-        return Regex("\"listening\":(\\d+)").find(first)!!.groupValues[1].toInt()
+        val port = Regex("\"listening\":(\\d+)").find(first) ?: error("lp serve: the first line is not the listening line: $first")
+        return port.groupValues[1].toInt()
     }
 
     private fun ids(json: String): Set<String> = Regex("\"id\":\"([0-9a-f]+)\"").findAll(json).map { it.groupValues[1] }.toSet()

@@ -181,17 +181,22 @@ async fn password_join_new_people_android_windows_into_apple_team() {
             .map(|d| d.node.group_state().unwrap().my_person)
             .collect();
         assert_eq!(persons.len(), 3);
-        let g = f.node.group_state().unwrap();
+        // A new person names itself after the join; the name reaches the founder by sync.
         let pn = |dev: &Dev| {
-            g.members
+            f.node
+                .group_state()
+                .unwrap()
+                .members
                 .iter()
                 .find(|m| m.device == dev.node.device_id())
                 .unwrap()
                 .person_name
                 .clone()
         };
-        assert_eq!(pn(&and).as_deref(), Some("Ben"));
-        assert_eq!(pn(&win).as_deref(), Some("Cleo"));
+        wait_until(10, "names reach the founder", || {
+            pn(&and).as_deref() == Some("Ben") && pn(&win).as_deref() == Some("Cleo")
+        })
+        .await;
         for d in [&f, &and, &win] {
             d.node.shutdown().await;
         }

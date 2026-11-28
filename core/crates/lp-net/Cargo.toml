@@ -13,5 +13,8 @@ rand = { workspace = true }
 socket2 = { version = "0.5", features = ["all"] }
 futures-core = "0.3"
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Networking_WinSock", "Win32_System_IO"] }
+
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util"] }
