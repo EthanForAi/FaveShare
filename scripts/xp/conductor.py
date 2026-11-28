@@ -105,6 +105,12 @@ class Dev:
     # how others reach this device / how this device reaches others
     def addr_for(self, other):
         """Endpoint (host, port) at which `other` dials self."""
+        if not self.port:
+            # The iPhone core listens only once the network is allowed and (in the simulator) a group exists.
+            st = wait_for(lambda: (lambda s: s if s["port"] else None)(self.cmd("state")), 15)
+            if not st:
+                raise AgentError(f"{self.name}: not listening (port 0)")
+            self.port = st["port"]
         if other.key == "A":
             return ("10.0.2.2", self.port)
         return ("127.0.0.1", self.port)
@@ -152,7 +158,7 @@ class IosDev(Dev):
         self.fresh_dir()
         subprocess.run(["xcrun", "simctl", "terminate", SIM, "com.localpocket.ios"], capture_output=True)
         subprocess.run(["xcrun", "simctl", "launch", SIM, "com.localpocket.ios", "-LPFreshData", "YES",
-                        "-LPXPDir", self.dir, "-LPNoClipboardCheck", "YES", "-AppleLanguages", "(en)"],
+                        "-LPXPDir", self.dir, "-LPNoClipboardCheck", "YES", "-LPSubscription", "active", "-AppleLanguages", "(en)"],
                        check=True, capture_output=True)
         return self.wait_ready()
 
@@ -169,11 +175,12 @@ class AndroidDev(Dev):
         return subprocess.run([ADB, "-s", EMU, *a], input=inp, capture_output=True, text=True)
 
     def put(self, name, text):
-        self.adb("exec-in", "run-as", PKG, "sh", "-c", f"cat > files/xp/.{name}.tmp && mv files/xp/.{name}.tmp files/xp/{name}", inp=text)
+        self.adb("exec-in", f"run-as {PKG} sh -c 'cat > files/xp/{name}'", inp=text)
 
     def get(self, name):
         r = self.adb("exec-out", "run-as", PKG, "cat", f"files/xp/{name}")
-        return r.stdout if r.returncode == 0 and r.stdout.strip() else None
+        out = r.stdout
+        return out if r.returncode == 0 and out.strip().startswith("{") else None
 
     def rm(self, name):
         self.adb("exec-out", "run-as", PKG, "rm", "-f", f"files/xp/{name}")
@@ -183,7 +190,7 @@ class AndroidDev(Dev):
         self.adb("exec-out", "run-as", PKG, "rm", "-rf", "files/xp")
         self.adb("forward", f"tcp:{self.PORT}", f"tcp:{self.PORT}")
         self.adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity", "--ez", "lp.fresh", "true", "--ez", "lp.xp", "true",
-                 "--ez", "lp.noClipboard", "true", "--ei", "lp.port", str(self.PORT), "--es", "lp.name", self.name)
+                 "--ez", "lp.noClipboard", "true", "--es", "lp.subscription", "active", "--ei", "lp.port", str(self.PORT), "--es", "lp.name", f"'{self.name}'")
         st = self.wait_ready(90)
         self.port = self.PORT
         return st
