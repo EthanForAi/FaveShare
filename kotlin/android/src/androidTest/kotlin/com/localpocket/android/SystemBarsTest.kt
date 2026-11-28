@@ -11,6 +11,22 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.localpocket.android.ui.SystemBarIcons
+import android.content.res.Configuration
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalConfiguration
+import com.localpocket.android.l10n.Tr
+import com.localpocket.android.model.AppModel
+import com.localpocket.android.ui.FaveRoot
+import com.localpocket.core.DeviceKind
+import com.localpocket.shared.fake.FakeCore
+import com.localpocket.shared.state.SubscriptionState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
+import java.util.Locale
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -44,18 +60,40 @@ class SystemBarsTest {
         assertTrue(controller(view).isAppearanceLightStatusBars)
     }
 
-    @Test fun appRootSetsDarkIconsInLightMode() {
-        // Case: the whole app (FaveRoot with the sample library) in the emulator's light mode.
-        // Expected: the status bar has dark icons (the screenshot showed white ones before).
-        com.localpocket.android.l10n.Tr.install(java.util.Locale.ENGLISH)
-        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
-        val core = com.localpocket.shared.fake.FakeCore("Pixel 9", com.localpocket.core.DeviceKind.ANDROID)
-        val model = com.localpocket.android.model.AppModel(core, scope, FakeSync(true), com.localpocket.shared.state.SubscriptionState(true), toastMs = 60_000)
-        kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main) { model.start() }
+    @Test fun appRootFollowsLightAndDarkMode() {
+        // Case: the whole app (FaveRoot with the sample library) with the system in light mode,
+        // then switched to dark mode, then back (uiMode of the configuration the app reads).
+        // Expected: light → dark icons (light-appearance status and navigation bars) and the light
+        // palette; dark → light icons and the dark palette; back to light → dark icons again.
+        Tr.install(Locale.ENGLISH)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        val core = FakeCore("Pixel 9", DeviceKind.ANDROID)
+        val model = AppModel(core, scope, FakeSync(true), SubscriptionState(true), toastMs = 60_000)
+        runBlocking(Dispatchers.Main) { model.start() }
+        var night by mutableStateOf(false)
+        var paletteDark: Boolean? = null
         lateinit var view: View
-        rule.setContent { view = LocalView.current; com.localpocket.android.ui.FaveRoot(model, FakePlatform()) }
+        rule.setContent {
+            view = LocalView.current
+            val base = LocalConfiguration.current
+            val cfg = Configuration(base).apply {
+                uiMode = (base.uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                    (if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO)
+            }
+            CompositionLocalProvider(LocalConfiguration provides cfg) {
+                FaveRoot(model, FakePlatform())
+                paletteDark = isSystemInDarkTheme()
+            }
+        }
         rule.waitForIdle()
-        val night = (view.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-        assertTrue(controller(view).isAppearanceLightStatusBars == !night)
+        assertEquals(false, paletteDark)
+        assertTrue(controller(view).isAppearanceLightStatusBars)
+        assertTrue(controller(view).isAppearanceLightNavigationBars)
+        night = true; rule.waitForIdle()
+        assertEquals(true, paletteDark)
+        assertFalse(controller(view).isAppearanceLightStatusBars)
+        assertFalse(controller(view).isAppearanceLightNavigationBars)
+        night = false; rule.waitForIdle()
+        assertTrue(controller(view).isAppearanceLightStatusBars)
     }
 }

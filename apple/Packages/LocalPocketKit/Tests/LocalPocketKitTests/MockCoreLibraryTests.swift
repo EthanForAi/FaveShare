@@ -153,9 +153,9 @@ final class MockCoreLibraryTests: XCTestCase {
         // Case: two words that both occur in the price list but not next to each other / in another order,
         // and a pair where one word occurs nowhere.
         // Expected: every word must match somewhere in the favorite (the real core ANDs the terms):
-        // "price q4" → 2; "2026 price" → 2; "price zzz" → nothing; "orders email" → 5.
+        // "price q4" → 2; "2026 price" → 2; "price zzz" → nothing; "cooling bake" → 5 (the pie recipe, words in the other order).
         let core = seeded()
-        let table: [(String, [Int])] = [("price q4", [2]), ("2026 price", [2]), ("price zzz", []), ("orders email", [5]),
+        let table: [(String, [Int])] = [("price q4", [2]), ("2026 price", [2]), ("price zzz", []), ("cooling bake", [5]),
                                         ("  price   q4  ", [2])]
         for (query, expected) in table {
             let got = try await ids(core, FavoriteQuery(text: query))

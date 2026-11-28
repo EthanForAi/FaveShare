@@ -158,7 +158,9 @@ fun ToastLayer(model: AppModel) {
 /** Shown when the library can't be opened. */
 @Composable
 fun StartupErrorView(message: String, retry: () -> Unit) {
-    FaveTheme {
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    SystemBarIcons(dark)
+    FaveTheme(dark = dark) {
         Column(Modifier.fillMaxSize().background(Fave.colors.bg).padding(28.dp), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally) {
             LogoMark(64.dp)

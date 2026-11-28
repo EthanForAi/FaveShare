@@ -3,8 +3,8 @@ import XCTest
 
 /// MockCore's clipboard history (never synced) and the files-on-this-device calls.
 ///
-/// Seeded Mac history, newest first: link "https://example.com/recipes/lemon-drizzle" · text "Thanks for
-/// reaching out! …" · image "Screenshot 10.42.png" · video "Kids at the lake.mov" · code "ping 10.0.0.1" ·
+/// Seeded Mac history, newest first: link "https://example.com/recipes/lemon-drizzle" · text "Happy
+/// birthday, Grandpa! …" · image "Screenshot 10.42.png" · video "Kids at the lake.mov" · code "ping 10.0.0.1" ·
 /// file "Boarding passes.pdf" (source missing). A seeded iPhone has one text clip.
 final class MockCoreHistoryTests: XCTestCase {
     private var tmp: URL!
@@ -27,7 +27,7 @@ final class MockCoreHistoryTests: XCTestCase {
         XCTAssertEqual(clips.map(\.text), ["https://example.com/recipes/lemon-drizzle",
                                            "Happy birthday, Grandpa! We all miss you and can't wait to see you this summer.",
                                            "Screenshot 10.42.png", "Kids at the lake.mov", "ping 10.0.0.1", "Boarding passes.pdf"])
-        XCTAssertEqual(clips.map(\.sourceApp), ["Safari", "Mail", "Screenshot", "Finder", "Terminal", "Finder"])
+        XCTAssertEqual(clips.map(\.sourceApp), ["Safari", "Messages", "Screenshot", "Finder", "Terminal", "Finder"])
         XCTAssertEqual(clips.map(\.byteSize), [41, 79, 1_200_000, 1_300_000_000, 13, nil])
         XCTAssertEqual(clips.map(\.storedAs), ["Text · 41 bytes", "Text · 79 characters",
                                                "Temporary copy · \(sizeText(1_200_000)) · cleared after 7 days",
@@ -290,7 +290,7 @@ final class MockCoreHistoryTests: XCTestCase {
         let clips = try await core.history(search: "")
         let table: [(Int, FavoriteKind, String)] = [
             (0, .link, "https://example.com/recipes/lemon-drizzl…"),   // 41 characters: cut at 40
-            (1, .text, "Happy birthday, Grandpa! Our team will…"),
+            (1, .text, "Happy birthday, Grandpa! We all miss you…"),
             (4, .code, "ping 10.0.0.1"),
         ]
         for (index, kind, title) in table {
