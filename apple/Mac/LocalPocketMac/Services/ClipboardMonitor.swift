@@ -28,6 +28,8 @@ final class ClipboardMonitor {
     private(set) var access: Access = .stopped
 
     @ObservationIgnored private let pasteboard: NSPasteboard
+    /// The watched pasteboard's name (the cross-platform agent checks it is not the general one).
+    var pasteboardName: String { pasteboard.name.rawValue }
     @ObservationIgnored private let record: @MainActor (NewClip) async -> Void
     @ObservationIgnored private var settings: () -> Settings
     @ObservationIgnored private var timer: Timer?

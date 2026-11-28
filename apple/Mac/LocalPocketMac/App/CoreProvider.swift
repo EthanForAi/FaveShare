@@ -99,6 +99,18 @@ enum LaunchOptions {
         return CoreProvider.thisMacName
     }()
 
+    /// The pasteboard the app watches and writes. Debug `-LPPrivatePasteboard YES` (implied by the
+    /// cross-platform agent role `-LPSelfTestRole xp`) uses a private named pasteboard, so a test
+    /// instance never reads or changes the user's clipboard.
+    static let pasteboard: NSPasteboard = {
+        #if DEBUG
+        if defaults.bool(forKey: "LPPrivatePasteboard") || defaults.string(forKey: "LPSelfTestRole") == "xp" {
+            return NSPasteboard(name: NSPasteboard.Name("com.localpocket.test.\(ProcessInfo.processInfo.processIdentifier)"))
+        }
+        #endif
+        return .general
+    }()
+
     /// `-LPDataDir`, or nil.
     static let explicitDataDirectory: URL? = defaults.string(forKey: "LPDataDir").map {
         URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true)

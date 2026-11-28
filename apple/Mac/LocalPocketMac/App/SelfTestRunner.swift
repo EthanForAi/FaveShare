@@ -74,7 +74,7 @@ final class SelfTestRunner {
         try? FileManager.default.removeItem(at: out.appendingPathComponent("selftest.log"))
         let runner = SelfTestRunner(out: out, env: env)
         // A watchdog on another queue, in case the main thread ever blocks (e.g. a system prompt).
-        let limit: Double = runner.role == "solo" || runner.role == "reopen" ? 120 : (runner.role == "e2e" ? 1800 : 300)
+        let limit: Double = runner.role == "solo" || runner.role == "reopen" ? 120 : (runner.role == "e2e" ? 1800 : (runner.role == "xp" ? 3600 : 300))
         let logURL = out.appendingPathComponent("selftest.log")
         DispatchQueue.global().asyncAfter(deadline: .now() + limit) {
             if let h = try? FileHandle(forWritingTo: logURL) {
@@ -136,6 +136,14 @@ final class SelfTestRunner {
             }
         }
         await pause(1.5)
+        if role == "xp" {
+            // Cross-platform agent: no window (nothing takes focus from the user), no checks here.
+            await xpAgent()
+            log("RESULT: PASS (agent stopped)")
+            eventTask?.cancel()
+            NSApp.terminate(nil)
+            return
+        }
         env.openMainWindow()
         if let w = mainWindow {
             w.setContentSize(NSSize(width: 1180, height: 740))
@@ -152,6 +160,40 @@ final class SelfTestRunner {
         log("RESULT: \(failures == 0 ? "PASS" : "FAIL") (\(checks) checks, \(failures) failed)")
         eventTask?.cancel()
         if !defaults.bool(forKey: "LPStayOpen") { NSApp.terminate(nil) }
+    }
+
+    /// `-LPSelfTestRole xp -LPXPDir <folder>`: runs `XPAgent` (LocalPocketKit) on this app's core and
+    /// models until the conductor sends `quit` (scripts/xp/, docs/agents/cross-platform-qa.md).
+    private func xpAgent() async {
+        let dir = URL(fileURLWithPath: defaults.string(forKey: "LPXPDir") ?? out.appendingPathComponent("xp").path, isDirectory: true)
+        final class Flag { var quit = false }
+        let flag = Flag()
+        let env = self.env
+        let agent = XPAgent(dir: dir, core: core, platform: "mac", onChange: {
+            await env.refreshAll()
+            await env.library.reload()
+        }, extra: { op, _ in
+            switch op {
+            case "kinds":
+                // How the Mac app shows each member's kind (Devices rows): name, SF Symbol, symbol exists.
+                await env.refreshAll()
+                return env.status.group.members.map { m in
+                    ["id": m.id, "kind": m.kind.rawValue, "kindName": m.kind.displayName, "symbol": m.kind.symbol,
+                     "symbolExists": NSImage(systemSymbolName: m.kind.symbol, accessibilityDescription: nil) != nil,
+                     "line": Fmt.memberLine(m)] as [String: Any]
+                }
+            case "pasteboard":
+                return ["name": env.clipboard.pasteboardName, "general": env.clipboard.pasteboardName == NSPasteboard.general.name.rawValue]
+            default:
+                return nil
+            }
+        })
+        agent.onQuit = { flag.quit = true }
+        agent.start()
+        info("xp agent on \(dir.path)")
+        while !flag.quit { await pause(0.3) }
+        await pause(0.5)
+        agent.stop()
     }
 
     private var mainWindow: NSWindow? { NSApp.windows.first { $0.identifier?.rawValue == WindowID.main } }

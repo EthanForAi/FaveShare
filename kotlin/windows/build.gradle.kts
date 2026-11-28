@@ -98,3 +98,16 @@ tasks.register<JavaExec>("appIcon") {
     mainClass.set("com.localpocket.windows.IconExport")
     args(project.file("packaging/FaveShare.ico").path)
 }
+
+// Cross-platform test (scripts/xp/run.sh): writes the classpath of XpDesktopAgent (test source set:
+// the Windows app's AppEnv with fake services and the real core) so the script can start and stop
+// it as a plain `java` process.
+tasks.register("xpClasspath") {
+    group = "verification"
+    description = "Writes build/xp-classpath.txt for scripts/xp/run.sh."
+    dependsOn("testClasses")
+    val out = layout.buildDirectory.file("xp-classpath.txt")
+    val cp = sourceSets["test"].runtimeClasspath
+    outputs.file(out)
+    doLast { out.get().asFile.writeText(cp.files.joinToString(File.pathSeparator)) }
+}

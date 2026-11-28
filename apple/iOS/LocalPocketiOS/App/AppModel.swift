@@ -43,6 +43,8 @@ final class AppModel {
     #if LP_DEMO
     /// Debug: remote control for the cross-device end-to-end test (`-LPE2EDir`).
     @ObservationIgnored private var e2eAgent: E2EAgent?
+    /// Debug: cross-platform test agent (`-LPXPDir`, scripts/xp/).
+    @ObservationIgnored private var xpAgent: XPAgent?
     #endif
 
     // Observed state
@@ -168,6 +170,15 @@ final class AppModel {
         applyLaunchScreen()
         #if LP_DEMO
         e2eAgent = E2EAgent.startIfRequested(model: self)
+        if let path = UserDefaults.standard.string(forKey: "LPXPDir"), !path.isEmpty {
+            let agent = XPAgent(dir: URL(fileURLWithPath: path, isDirectory: true), core: core, platform: "iphone",
+                                onChange: { [weak self] in
+                                    await self?.reloadAll()
+                                    self?.libraryVersion += 1
+                                }, extra: { [weak self] op, a in try await self?.xpExtra(op, a) })
+            agent.start()
+            xpAgent = agent
+        }
         #endif
     }
 
@@ -687,3 +698,29 @@ final class DemoMac {
         try? await core.removeMember(deviceId: phoneId)
     }
 }
+
+#if LP_DEMO
+extension AppModel {
+    /// iPhone-only cross-platform agent ops: how Devices shows each member's kind, and moving the UI
+    /// to a tab for a screenshot.
+    fileprivate func xpExtra(_ op: String, _ a: [String: Any]) async throws -> Any? {
+        switch op {
+        case "kinds":
+            await reloadAll()
+            return (groupState?.members ?? []).map { m in
+                ["id": m.id, "kind": m.kind.rawValue, "kindName": m.kind.displayName, "symbol": m.kind.symbol,
+                 "symbolExists": UIImage(systemName: m.kind.symbol) != nil, "line": Fmt.memberLine(m)] as [String: Any]
+            }
+        case "ui":
+            if let tab = a["tab"] as? String, let t = AppTab(rawValue: tab) {
+                favoritesPath = []
+                self.tab = t
+            }
+            try? await Task.sleep(for: .milliseconds(900))
+            return [:] as [String: Any]
+        default:
+            return nil
+        }
+    }
+}
+#endif
