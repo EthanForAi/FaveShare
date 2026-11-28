@@ -52,6 +52,8 @@ RUST_FN = re.compile(r"^\s*(?:pub\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)")
 RUST_IGNORE = re.compile(r'^\s*#\[ignore(?:\s*=\s*"(.*)")?\]')
 SWIFT_FN = re.compile(r"^\s*(?:@MainActor\s+)?(?:override\s+)?func\s+(test[A-Za-z0-9_]*)\s*\(")
 KOTLIN_ANN = re.compile(r"^\s*@(?:kotlin\.test\.|org\.junit\.(?:jupiter\.api\.)?)?Test\b")
+# `@Test fun name()` on one line (the annotation and the function together).
+KOTLIN_INLINE_FN = re.compile(r"^\s*@Test\b[^/]*?\bfun\s+(`[^`]+`|[A-Za-z0-9_]+)\s*\(")
 KOTLIN_FN = re.compile(r"^\s*(?:(?:public|internal|override|suspend|open)\s+)*fun\s+(`[^`]+`|[A-Za-z0-9_]+)\s*\(")
 TAG = re.compile(r"^\s*///?\s*(Case|Expected)\s*:\s*(.*)$", re.I)
 COMMENT = re.compile(r"^\s*///?\s?(.*)$")
@@ -135,6 +137,11 @@ def parse_file(path: Path) -> list[dict]:
         if kotlin:
             if KOTLIN_ANN.match(lines[i]):
                 k = comment_block_start(lines, i)
+                inline = KOTLIN_INLINE_FN.match(lines[i])
+                if inline:
+                    starts.append((k, i, inline.group(1).strip("`"), None))
+                    i += 1
+                    continue
                 j = i + 1
                 while j < len(lines) and not KOTLIN_FN.match(lines[j]):
                     j += 1
