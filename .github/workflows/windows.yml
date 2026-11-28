@@ -59,11 +59,28 @@ jobs:
             cargo-windows-${{ hashFiles('core/Cargo.lock') }}-
             cargo-windows-
 
+      # One crate at a time with a time limit, so a test that hangs on Windows names its crate
+      # instead of running into the job timeout with no log.
       - name: Core tests (cargo test)
         working-directory: core
-        run: cargo test --workspace --no-fail-fast --target "$TARGET" -- --test-threads=4
+        run: |
+          cargo test --workspace --no-run --target "$TARGET"
+          set +e   # GitHub's bash runs with -e: keep going after a failing crate
+          failed=""
+          for c in lp-model lp-store lp-crypto lp-sync lp-net lp-ffi lp-cli lp-node; do
+            echo "::group::cargo test -p $c"
+            start=$(date +%s)
+            timeout 900 cargo test -p "$c" --no-fail-fast --target "$TARGET" -- --test-threads=4
+            code=$?
+            echo "::endgroup::"
+            echo "$c: exit $code after $(( $(date +%s) - start )) s"
+            [ "$code" = 0 ] || failed="$failed $c(exit $code)"
+          done
+          cargo test -p lp-sync --features testkit --no-fail-fast --target "$TARGET" -- --test-threads=4 || failed="$failed lp-sync-testkit"
+          if [ -n "$failed" ]; then echo "::error::core tests failed:$failed (124 = timed out)"; exit 1; fi
 
       - name: Build lp_ffi.dll, the Kotlin bindings and the lp test peer
+        if: ${{ !cancelled() }}
         working-directory: core
         run: |
           # Static C runtime: the DLL must not need the Visual C++ Redistributable on a user's PC.
@@ -76,19 +93,23 @@ jobs:
           cp "$(find stage -name '*.kt' | head -1)" ../kotlin/core/build/generated/uniffi/com/localpocket/core/ffi/lp_ffi.kt
           ls -la ../kotlin/core/build/generated/jna/win32-x86-64 target/debug/lp.exe
 
-      - uses: actions/setup-java@v4
+      - if: ${{ !cancelled() }}
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - if: ${{ !cancelled() }}
+        uses: gradle/actions/setup-gradle@v4
 
       # The core and the bindings were built above: skip the macOS/mingw build steps.
       - name: Windows app tests (JVM, on Windows)
+        if: ${{ !cancelled() }}
         working-directory: kotlin
         run: ./gradlew --no-daemon :core:jvmTest :shared:jvmTest :windows:test -x :core:buildCoreHost -PlpSkipCoreBuild=true
 
       - name: Package the MSI and the setup EXE
+        if: ${{ !cancelled() }}
         working-directory: kotlin
         run: ./gradlew --no-daemon :windows:packageMsi :windows:packageExe -x :core:buildCoreHost -PlpSkipCoreBuild=true
 
@@ -106,6 +127,7 @@ jobs:
             kotlin/shared/build/test-results
 
       - name: Upload the installer
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: FaveShare-msi
@@ -113,6 +135,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload the setup EXE
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: FaveShare-exe
