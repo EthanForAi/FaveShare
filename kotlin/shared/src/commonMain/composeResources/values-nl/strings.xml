@@ -3,7 +3,8 @@
 <resources>
     <string name="x_favorites"> · Favorieten: %1$d</string>
     <string name="x_a2a4da_mac">#%1$s</string>
-    <string name="x_away">%1$s is niet in de buurt</string>
+    <string name="x_away">%1$s niet in de buurt</string>
+    <string name="x_away_mac">%1$s is niet in de buurt</string>
     <string name="x_by_x">%1$s door %2$s</string>
     <string name="x_couldn_t_be_added_try_again">%1$s kon niet worden toegevoegd. Probeer het opnieuw.</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s nodigt je uit voor de gedeelde groep</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">Apparaatcode %1$s</string>
     <string name="devices">Apparaten</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">Apparaten die al in de groep zitten, blijven verbonden. Nieuwe apparaten en apparaten die je hebt verwijderd, hebben het nieuwe wachtwoord nodig.</string>
+    <string name="devices_away">Apparaten niet in de buurt</string>
     <string name="direct_download">Directe download</string>
     <string name="don_t_record_copies_from">Bewaar geen kopieën van</string>
     <string name="done">Gereed</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">Nodig iemand uit om teamcollecties met je te delen. Die persoon tikt op Accepteer op het eigen apparaat.</string>
     <string name="invite_to_shared_group">Nodig uit voor gedeelde groep</string>
     <string name="it_is_in_recently_deleted_for_30_days">Het staat 30 dagen in Onlangs verwijderd.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">Het verdwijnt van al je apparaten. Je kunt het 30 dagen terugzetten.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">Het verdwijnt van je Mac en je %1$s. Je kunt het 30 dagen herstellen vanuit Onlangs verwijderd.</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">Het verdwijnt van je iPhone en je %1$s. Je kunt het 30 dagen terugzetten.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">Het verdwijnt van je iPhone en je Mac. Je kunt het 30 dagen herstellen.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Het wordt naar Onlangs verwijderd verplaatst. Je kunt het 30 dagen herstellen.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Hij begint als Alleen ik. Houd hem ingedrukt om hem met je team te delen.</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Deze Mac heeft de groep verlaten. De favorieten blijven hier.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Deze Mac synchroniseert niet meer. De favorieten blijven hier.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Deze Mac stopt met synchroniseren en houdt zijn favorieten. Je andere apparaten blijven in de groep.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">Deze Mac stopt met synchroniseren met je iPhones en met je team. Favorieten die er al op staan, blijven. Neem deel met een code van een van je apparaten of accepteer een uitnodiging om weer te synchroniseren.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">Deze Mac stopt met synchroniseren met je iPhones en je team. Favorieten die er al op staan blijven. Om weer te synchroniseren, doe je mee met een code van een van je apparaten.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">Deze Mac stopt met synchroniseren met je andere apparaten en met je team. Favorieten die er al op staan, blijven. Neem deel met een code van een van je apparaten of accepteer een uitnodiging om weer te synchroniseren.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">Deze Mac stopt met synchroniseren met je andere apparaten en je team en houdt zijn favorieten. Je andere apparaten blijven onderling synchroniseren.</string>
     <string name="this_mac_was_removed">Deze Mac is verwijderd</string>
     <string name="this_mac_was_removed_from_its_sync_group">Deze Mac is uit de synchronisatiegroep verwijderd</string>

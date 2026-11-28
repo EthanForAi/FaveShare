@@ -4,6 +4,7 @@
     <string name="x_favorites"> · Preferiti: %1$d</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s non nelle vicinanze</string>
+    <string name="x_away_mac">%1$s non nelle vicinanze</string>
     <string name="x_by_x">%1$s da %2$s</string>
     <string name="x_couldn_t_be_added_try_again">Impossibile aggiungere %1$s. Riprova.</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s ti invita a unirti al suo gruppo condiviso</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">Codice dispositivo %1$s</string>
     <string name="devices">Dispositivi</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">I dispositivi già nel gruppo restano uniti. I nuovi dispositivi e quelli che hai rimosso hanno bisogno della nuova password.</string>
+    <string name="devices_away">Dispositivi non nelle vicinanze</string>
     <string name="direct_download">Download diretto</string>
     <string name="don_t_record_copies_from">Non registrare le copie da</string>
     <string name="done">Fine</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">Invita qualcuno a condividere con te le raccolte del team. L’altra persona tocca Accetta sul suo dispositivo.</string>
     <string name="invite_to_shared_group">Invita nel gruppo condiviso</string>
     <string name="it_is_in_recently_deleted_for_30_days">Resta in Eliminati di recente per 30 giorni.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">Verrà rimosso da tutti i tuoi dispositivi. Puoi ripristinarlo per 30 giorni.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">Viene rimosso dal tuo Mac e dal tuo %1$s. Puoi ripristinarlo da Eliminati di recente per 30 giorni.</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">Verrà rimosso dal tuo iPhone e dal tuo %1$s. Puoi ripristinarlo per 30 giorni.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">Viene rimosso dal tuo iPhone e dal tuo Mac. Puoi ripristinarlo per 30 giorni.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Viene spostato in Eliminati di recente. Puoi ripristinarlo per 30 giorni.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">All'inizio è Solo io. Tienila premuta per condividerla con il tuo team.</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Questo Mac è uscito dal gruppo. I suoi preferiti restano qui.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Questo Mac non si sincronizza più. I suoi preferiti restano qui.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Questo Mac smette di sincronizzarsi e mantiene i suoi preferiti. Gli altri tuoi dispositivi restano nel gruppo.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">Questo Mac smette di sincronizzarsi con i tuoi iPhone e con il tuo team. I preferiti già presenti restano. Per sincronizzare di nuovo, unisciti con un codice da uno dei tuoi dispositivi o accetta un invito.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">Questo Mac smette di sincronizzarsi con i tuoi iPhone e con il team. I preferiti già presenti restano. Per sincronizzare di nuovo, unisciti con un codice da uno dei tuoi dispositivi.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">Questo Mac smette di sincronizzarsi con gli altri tuoi dispositivi e con il tuo team. I preferiti già presenti restano. Per sincronizzare di nuovo, unisciti con un codice da uno dei tuoi dispositivi o accetta un invito.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">Questo Mac smette di sincronizzarsi con gli altri tuoi dispositivi e con il team, e mantiene i suoi preferiti. Gli altri dispositivi continuano a sincronizzarsi tra loro.</string>
     <string name="this_mac_was_removed">Questo Mac è stato rimosso</string>
     <string name="this_mac_was_removed_from_its_sync_group">Questo Mac è stato rimosso dal suo gruppo di sincronizzazione</string>

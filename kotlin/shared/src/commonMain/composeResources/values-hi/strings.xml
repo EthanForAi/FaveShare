@@ -4,6 +4,7 @@
     <string name="x_favorites"> · %1$d पसंदीदा</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s दूर है</string>
+    <string name="x_away_mac">%1$s दूर है</string>
     <string name="x_by_x">%1$s को %2$s ने</string>
     <string name="x_couldn_t_be_added_try_again">%1$s को जोड़ा नहीं जा सका। फिर कोशिश करें।</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s ने आपको अपने साझा समूह में आमंत्रित किया है</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">डिवाइस कोड %1$s</string>
     <string name="devices">डिवाइस</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">समूह में पहले से शामिल डिवाइस जुड़े रहेंगे। नए डिवाइस और आपके हटाए हुए किसी भी डिवाइस को नया पासवर्ड चाहिए।</string>
+    <string name="devices_away">डिवाइस दूर हैं</string>
     <string name="direct_download">सीधा डाउनलोड</string>
     <string name="don_t_record_copies_from">इनसे की गई कॉपी रिकॉर्ड न करें</string>
     <string name="done">पूर्ण</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">किसी को अपने साथ टीम संग्रह शेयर करने के लिए आमंत्रित करें। वे अपने डिवाइस पर स्वीकार करें पर टैप करते हैं।</string>
     <string name="invite_to_shared_group">साझा समूह में आमंत्रित करें</string>
     <string name="it_is_in_recently_deleted_for_30_days">यह 30 दिन तक हाल ही में हटाए गए में रहता है।</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">यह आपके सभी डिवाइस से हट जाएगा। आप इसे 30 दिनों तक वापस ला सकते हैं।</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">यह आपके Mac और आपके %1$s से हट जाता है। आप इसे 30 दिन तक हाल ही में हटाए गए से पुनर्स्थापित कर सकते हैं।</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">यह आपके iPhone और आपके %1$s से हट जाएगा। आप इसे 30 दिनों तक वापस ला सकते हैं।</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">यह आपके iPhone और आपके Mac से हट जाता है। आप इसे 30 दिन तक पुनर्स्थापित कर सकते हैं।</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">यह हाल ही में हटाए गए में चला जाता है। आप इसे 30 दिन तक पुनर्स्थापित कर सकते हैं।</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">यह सिर्फ़ मैं के रूप में शुरू होता है। इसे अपनी टीम के साथ साझा करने के लिए दबाकर रखें।</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">इस Mac ने समूह छोड़ दिया। इसके पसंदीदा यहीं रहते हैं।</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">इस Mac ने सिंक करना बंद कर दिया। इसके पसंदीदा यहीं रहते हैं।</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">यह Mac सिंक करना बंद कर देता है और अपने पसंदीदा रखता है। आपके दूसरे डिवाइस समूह में रहते हैं।</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">यह Mac आपके iPhone और आपकी टीम के साथ सिंक करना बंद कर देता है। इस पर पहले से मौजूद पसंदीदा बने रहते हैं। फिर से सिंक करने के लिए अपने किसी डिवाइस के कोड से जुड़ें या कोई आमंत्रण स्वीकार करें।</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">यह Mac आपके iPhone और आपकी टीम के साथ सिंक करना बंद कर देता है। इस पर पहले से मौजूद पसंदीदा रहते हैं। फिर से सिंक करने के लिए अपने किसी डिवाइस के कोड से जुड़ें।</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">यह Mac आपके अन्य डिवाइस और आपकी टीम के साथ सिंक करना बंद कर देता है। इस पर पहले से मौजूद पसंदीदा बने रहते हैं। फिर से सिंक करने के लिए अपने किसी डिवाइस के कोड से जुड़ें या कोई आमंत्रण स्वीकार करें।</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">यह Mac आपके दूसरे डिवाइस और टीम के साथ सिंक करना बंद कर देता है और अपने पसंदीदा रखता है। आपके दूसरे डिवाइस आपस में सिंक करते रहते हैं।</string>
     <string name="this_mac_was_removed">इस Mac को हटा दिया गया</string>
     <string name="this_mac_was_removed_from_its_sync_group">इस Mac को उसके सिंक समूह से हटा दिया गया</string>

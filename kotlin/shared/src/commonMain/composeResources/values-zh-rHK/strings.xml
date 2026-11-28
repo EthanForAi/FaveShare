@@ -4,6 +4,7 @@
     <string name="x_favorites"> · %1$d 個收藏</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s 不在附近</string>
+    <string name="x_away_mac">%1$s 不在附近</string>
     <string name="x_by_x">%2$s 於 %1$s 加入</string>
     <string name="x_couldn_t_be_added_try_again">無法加入 %1$s，請再試一次。</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s 邀請你加入共享群組</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">裝置代碼 %1$s</string>
     <string name="devices">裝置</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">已在組內的裝置保持加入狀態。新裝置和被移除的裝置需要使用新密碼。</string>
+    <string name="devices_away">裝置不在附近</string>
     <string name="direct_download">官網下載版</string>
     <string name="don_t_record_copies_from">不記錄以下 App 的複製</string>
     <string name="done">完成</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">邀請他人與你共享團隊收藏夾。對方在自己的裝置上點一下「接受」即可。</string>
     <string name="invite_to_shared_group">邀請加入共享群組</string>
     <string name="it_is_in_recently_deleted_for_30_days">它會在「最近刪除」中保留 30 天。</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">它會從你的所有裝置上移除。30 天內可以復原。</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">它會從你的 Mac 和 %1$s 上移除。30 天內可在「最近刪除」中恢復。</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">它會從你的 iPhone 和 %1$s 上移除。30 天內可以復原。</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">它會從你的 iPhone 和 Mac 上移除。30 天內可以恢復。</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">它會移到「最近刪除」，30 天內可以恢復。</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">新建時為「僅自己」。長按即可與團隊共享。</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">這部 Mac 已退出群組。其收藏仍保留在這裡。</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">此 Mac 已停止同步。其收藏仍保留在這裡。</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">這部 Mac 會停止同步並保留其收藏。你的其他裝置仍留在群組中。</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">這台 Mac 將停止與你的 iPhone 以及你的團隊同步。已在上面的收藏會保留。若要重新同步，請使用你某台裝置上的代碼加入，或接受邀請。</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">此 Mac 將停止與你的 iPhone 以及團隊同步。已有的收藏會保留。要重新同步，請用你某部裝置上的代碼加入。</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">這台 Mac 將停止與你的其他裝置以及你的團隊同步。已在上面的收藏會保留。若要重新同步，請使用你某台裝置上的代碼加入，或接受邀請。</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">此 Mac 將停止與你的其他裝置和團隊同步，並保留其收藏。你的其他裝置之間會繼續同步。</string>
     <string name="this_mac_was_removed">這台 Mac 已被移除</string>
     <string name="this_mac_was_removed_from_its_sync_group">這台 Mac 已被移出同步群組</string>

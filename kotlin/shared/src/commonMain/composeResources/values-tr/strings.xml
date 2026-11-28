@@ -4,6 +4,7 @@
     <string name="x_favorites"> · %1$d favori</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s uzakta</string>
+    <string name="x_away_mac">%1$s uzakta</string>
     <string name="x_by_x">%1$s, %2$s tarafından</string>
     <string name="x_couldn_t_be_added_try_again">%1$s eklenemedi. Yeniden deneyin.</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s sizi paylaşılan grubuna davet ediyor</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">Cihaz kodu %1$s</string>
     <string name="devices">Aygıtlar</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">Gruptaki aygıtlar katılmış olarak kalır. Yeni aygıtların ve çıkardığınız aygıtların yeni parolaya ihtiyacı vardır.</string>
+    <string name="devices_away">Aygıtlar uzakta</string>
     <string name="direct_download">Doğrudan indirme</string>
     <string name="don_t_record_copies_from">Şu uygulamalardaki kopyaları kaydetme</string>
     <string name="done">Bitti</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">Ekip koleksiyonlarını sizinle paylaşması için birini davet edin. Kendi aygıtında Kabul Et'e dokunur.</string>
     <string name="invite_to_shared_group">Paylaşılan gruba davet et</string>
     <string name="it_is_in_recently_deleted_for_30_days">30 gün boyunca Yakınlarda Silinenler'de kalır.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">Tüm aygıtlarınızdan kaldırılır. 30 gün boyunca geri yükleyebilirsiniz.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">Mac'inizden ve %1$s aygıtınızdan kaldırılır. 30 gün boyunca Yakınlarda Silinenler'den geri yükleyebilirsiniz.</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">iPhone'unuzdan ve %1$s aygıtınızdan kaldırılır. 30 gün boyunca geri yükleyebilirsiniz.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">iPhone'unuzdan ve Mac'inizden kaldırılır. 30 gün boyunca geri yükleyebilirsiniz.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Yakınlarda Silinenler'e taşınır. 30 gün boyunca geri yükleyebilirsiniz.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Önce Yalnızca ben olarak başlar. Ekibinizle paylaşmak için basılı tutun.</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Bu Mac gruptan ayrıldı. Favorileri burada kalır.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Bu Mac eşzamanlamayı durdurdu. Favorileri burada kalır.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Bu Mac eşzamanlamayı durdurur ve favorilerini saklar. Diğer cihazlarınız grupta kalır.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">Bu Mac, iPhone'larınızla ve ekibinizle eşitlemeyi durdurur. Üzerindeki favoriler kalır. Yeniden eşitlemek için aygıtlarınızdan birindeki kodla katılın veya bir daveti kabul edin.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">Bu Mac iPhone'larınızla ve ekibinizle eşzamanlamayı durdurur. Üzerindeki favoriler kalır. Yeniden eşzamanlamak için cihazlarınızdan birinin koduyla katılın.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">Bu Mac, diğer aygıtlarınızla ve ekibinizle eşitlemeyi durdurur. Üzerindeki favoriler kalır. Yeniden eşitlemek için aygıtlarınızdan birindeki kodla katılın veya bir daveti kabul edin.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">Bu Mac diğer cihazlarınızla ve ekibinizle eşzamanlamayı durdurur ve favorilerini saklar. Diğer cihazlarınız birbirleriyle eşzamanlamaya devam eder.</string>
     <string name="this_mac_was_removed">Bu Mac çıkarıldı</string>
     <string name="this_mac_was_removed_from_its_sync_group">Bu Mac eşitleme grubundan çıkarıldı</string>

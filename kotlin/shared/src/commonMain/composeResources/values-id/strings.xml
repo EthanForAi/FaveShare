@@ -4,6 +4,7 @@
     <string name="x_favorites"> · %1$d favorit</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s jauh</string>
+    <string name="x_away_mac">%1$s jauh</string>
     <string name="x_by_x">%1$s oleh %2$s</string>
     <string name="x_couldn_t_be_added_try_again">%1$s tidak dapat ditambahkan. Coba lagi.</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s mengundang Anda bergabung ke grup bersamanya</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">Kode perangkat %1$s</string>
     <string name="devices">Perangkat</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">Perangkat yang sudah ada di grup tetap tergabung. Perangkat baru, dan perangkat yang pernah Anda keluarkan, memerlukan kata sandi baru.</string>
+    <string name="devices_away">Perangkat jauh</string>
     <string name="direct_download">Unduhan langsung</string>
     <string name="don_t_record_copies_from">Jangan rekam salinan dari</string>
     <string name="done">Selesai</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">Undang seseorang untuk berbagi koleksi Tim dengan Anda. Mereka mengetuk Terima di perangkatnya.</string>
     <string name="invite_to_shared_group">Undang ke grup bersama</string>
     <string name="it_is_in_recently_deleted_for_30_days">Item ini ada di Baru Dihapus selama 30 hari.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">Item akan dihapus dari semua perangkat Anda. Anda dapat memulihkannya selama 30 hari.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">Item ini hilang dari Mac dan %1$s Anda. Anda dapat memulihkannya dari Baru Dihapus selama 30 hari.</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">Item akan dihapus dari iPhone dan %1$s Anda. Anda dapat memulihkannya selama 30 hari.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">Item ini hilang dari iPhone dan Mac Anda. Anda dapat memulihkannya selama 30 hari.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Item ini dipindahkan ke Baru Dihapus. Anda dapat memulihkannya selama 30 hari.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Awalnya Hanya saya. Tekan lama untuk membagikannya dengan tim Anda.</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Mac ini keluar dari grup. Favoritnya tetap di sini.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Mac ini berhenti sinkron. Favoritnya tetap di sini.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Mac ini berhenti sinkron dan menyimpan favoritnya. Perangkat Anda yang lain tetap di grup.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">Mac ini berhenti sinkron dengan iPhone Anda dan dengan tim Anda. Favorit yang sudah ada tetap tersimpan. Untuk sinkron lagi, bergabunglah dengan kode dari salah satu perangkat Anda atau terima undangan.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">Mac ini berhenti sinkron dengan iPhone Anda dan tim Anda. Favorit yang sudah ada tetap tersimpan. Untuk sinkron lagi, bergabung dengan kode dari salah satu perangkat Anda.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">Mac ini berhenti sinkron dengan perangkat Anda yang lain dan dengan tim Anda. Favorit yang sudah ada tetap tersimpan. Untuk sinkron lagi, bergabunglah dengan kode dari salah satu perangkat Anda atau terima undangan.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">Mac ini berhenti sinkron dengan perangkat Anda yang lain dan tim Anda, serta menyimpan favoritnya. Perangkat Anda yang lain tetap sinkron satu sama lain.</string>
     <string name="this_mac_was_removed">Mac ini dikeluarkan</string>
     <string name="this_mac_was_removed_from_its_sync_group">Mac ini dikeluarkan dari grup sinkronisasinya</string>

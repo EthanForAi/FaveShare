@@ -4,6 +4,7 @@
     <string name="x_favorites"> · %1$d kegemaran</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s tiada berdekatan</string>
+    <string name="x_away_mac">%1$s tiada berdekatan</string>
     <string name="x_by_x">%1$s oleh %2$s</string>
     <string name="x_couldn_t_be_added_try_again">%1$s tidak dapat ditambah. Cuba lagi.</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s menjemput anda menyertai kumpulan dikongsinya</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">Kod peranti %1$s</string>
     <string name="devices">Peranti</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">Peranti yang sudah dalam kumpulan kekal bergabung. Peranti baharu, dan mana-mana peranti yang anda keluarkan, memerlukan kata laluan baharu.</string>
+    <string name="devices_away">Peranti tiada berdekatan</string>
     <string name="direct_download">Muat turun terus</string>
     <string name="don_t_record_copies_from">Jangan rekod salinan daripada</string>
     <string name="done">Selesai</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">Jemput seseorang untuk berkongsi koleksi Pasukan dengan anda. Mereka ketik Terima pada peranti mereka.</string>
     <string name="invite_to_shared_group">Jemput ke kumpulan dikongsi</string>
     <string name="it_is_in_recently_deleted_for_30_days">Ia berada dalam Baru-baru Ini Dipadam selama 30 hari.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">Ia akan dialih keluar daripada semua peranti anda. Anda boleh memulihkannya selama 30 hari.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">Ia akan keluar daripada Mac dan %1$s anda. Anda boleh memulihkannya daripada Baru-baru ini dipadam dalam tempoh 30 hari.</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">Ia akan dialih keluar daripada iPhone dan %1$s anda. Anda boleh memulihkannya selama 30 hari.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">Ia akan keluar daripada iPhone dan Mac anda. Anda boleh memulihkannya dalam tempoh 30 hari.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Ia dialihkan ke Baru-baru ini dipadam. Anda boleh memulihkannya dalam tempoh 30 hari.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Ia bermula sebagai Saya sahaja. Tekan lama untuk berkongsi dengan pasukan anda.</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Mac ini telah keluar kumpulan. Kegemarannya kekal di sini.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Mac ini berhenti menyegerak. Kegemarannya kekal di sini.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Mac ini berhenti menyegerak dan menyimpan kegemarannya. Peranti anda yang lain kekal dalam kumpulan.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">Mac ini berhenti menyegerak dengan iPhone anda dan dengan pasukan anda. Kegemaran yang sudah ada padanya kekal. Untuk menyegerak semula, sertai dengan kod daripada salah satu peranti anda atau terima jemputan.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">Mac ini berhenti menyegerak dengan iPhone anda dan pasukan anda. Kegemaran yang sudah ada kekal. Untuk menyegerak semula, sertai dengan kod daripada salah satu peranti anda.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">Mac ini berhenti menyegerak dengan peranti anda yang lain dan dengan pasukan anda. Kegemaran yang sudah ada padanya kekal. Untuk menyegerak semula, sertai dengan kod daripada salah satu peranti anda atau terima jemputan.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">Mac ini berhenti menyegerak dengan peranti anda yang lain dan pasukan anda, serta menyimpan kegemarannya. Peranti anda yang lain terus menyegerak sesama sendiri.</string>
     <string name="this_mac_was_removed">Mac ini telah dikeluarkan</string>
     <string name="this_mac_was_removed_from_its_sync_group">Mac ini telah dikeluarkan daripada kumpulan segeraknya</string>

@@ -5,6 +5,7 @@
     <string name="x_a2a4da">#%1$s</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s away</string>
+    <string name="x_away_mac">%1$s away</string>
     <string name="x_by_x">%1$s by %2$s</string>
     <string name="x_couldn_t_be_added_try_again">%1$s couldn't be added. Try again.</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s invites you to join their shared group</string>
@@ -247,6 +248,7 @@
     <string name="device_code_x">Device code %1$s</string>
     <string name="devices">Devices</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">Devices already in the group stay joined. New devices, and any device you removed, need the new password.</string>
+    <string name="devices_away">Devices away</string>
     <string name="direct_download">Direct download</string>
     <string name="don_t_record_copies_from">Don't record copies from</string>
     <string name="done">Done</string>
@@ -399,7 +401,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">Invite someone to share Team collections with you. They tap Accept on their device.</string>
     <string name="invite_to_shared_group">Invite to shared group</string>
     <string name="it_is_in_recently_deleted_for_30_days">It is in Recently Deleted for 30 days.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">It leaves all your devices. You can restore it for 30 days.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">It leaves your Mac and your %1$s. You can restore it from Recently deleted for 30 days.</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">It leaves your iPhone and your %1$s. You can restore it for 30 days.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">It leaves your iPhone and your Mac. You can restore it for 30 days.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">It moves to Recently deleted. You can restore it for 30 days.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">It starts as Only me. Press and hold it to share it with your team.</string>
@@ -870,8 +874,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">This Mac left the group. Its favorites stay here.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">This Mac stopped syncing. Its favorites stay here.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">This Mac stops syncing and keeps its favorites. Your other devices stay in the group.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices or accept an invitation.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">This Mac stops syncing with your other devices and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices or accept an invitation.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">This Mac stops syncing with your other devices and your team, and keeps its favorites. Your other devices keep syncing with each other.</string>
     <string name="this_mac_was_removed">This Mac was removed</string>
     <string name="this_mac_was_removed_from_its_sync_group">This Mac was removed from its sync group</string>
