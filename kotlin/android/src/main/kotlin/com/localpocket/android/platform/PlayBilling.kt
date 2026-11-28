@@ -64,7 +64,9 @@ class PlayBilling(context: Context) : SubscriptionState.Billing {
     /** Opens Play's purchase sheet. False when Play is not available. */
     suspend fun buy(activity: Activity): Boolean {
         val d = product() ?: return false
-        val offer = d.subscriptionOfferDetails?.firstOrNull()?.offerToken ?: return false
+        val offer = chooseOffer(d.subscriptionOfferDetails.orEmpty().map { o ->
+            OfferChoice(o.offerToken, o.offerId, o.pricingPhases.pricingPhaseList.map { it.priceAmountMicros })
+        }) ?: return false
         val params = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(
             BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d).setOfferToken(offer).build(),
         )).build()
@@ -77,3 +79,16 @@ class PlayBilling(context: Context) : SubscriptionState.Billing {
         }
     }
 }
+
+/** One subscription offer Play lists for this user: its token, its id (null for the plain base plan) and the price of each phase. */
+internal data class OfferChoice(val token: String, val offerId: String?, val phasePriceMicros: List<Long>)
+
+/**
+ * The offer to buy with. Play lists only the offers this user is eligible for, in no promised order, so the first
+ * one may be the plain base plan even when the free month is available. Prefer an offer that starts free (the free
+ * month), then the base plan, then anything else.
+ */
+internal fun chooseOffer(offers: List<OfferChoice>): String? =
+    (offers.firstOrNull { o -> o.phasePriceMicros.any { it == 0L } }
+        ?: offers.firstOrNull { it.offerId == null }
+        ?: offers.firstOrNull())?.token
