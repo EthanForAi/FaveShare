@@ -12,10 +12,10 @@ Every agent appends to this file when it finishes a step: what was done, what wa
 | 2 | Foundation: core portability, cdylib, build-core-kotlin.sh, Gradle project, :core bindings + wrapper, :shared models/state/theme/strings | android-windows | done 2026-11-28 |
 | 3 | Cross-platform test plan (test-plan-cross-platform.md, 273 cases) + 13 core cross-platform tests | aw-tests | done 2026-11-28 (47d8437, not merged yet) |
 | 4a | Android app (:android) | aw-android | done 2026-11-28 (c4c41f2, not merged; log android-app.md; JVM 28, UI 15, device 4, emulator↔Mac 2 pass) |
-| 4b | Windows app (:windows) | aw-windows | in progress since 2026-11-28 07:20 (log: windows-app.md on aw-windows) |
+| 4b | Windows app (:windows) | aw-windows | done 2026-11-28 (29b933b; 106 tests pass on the Mac JVM; Windows-only services compile-checked only) |
 | 4c | Apple apps show Android/Windows devices | aw-apple | done 2026-11-28 (6d386a6, not merged yet; user approved the 3 wording changes) |
-| 5 | Automated cross-platform tests (emulator ↔ Mac ↔ desktop ↔ simulator) | — | pending |
-| 6 | Full test run, bug fixes, regression | — | pending |
+| 5 | Automated cross-platform tests (emulator ↔ Mac ↔ desktop ↔ simulator) | aw-xp | in progress since 2026-11-28 08:30 (log: cross-platform-qa.md) |
+| 6 | Full test run, bug fixes, regression | aw-fix | in progress since 2026-11-28 08:30 (log: regression-fix.md) |
 
 ## Log
 
@@ -60,3 +60,4 @@ python3 scripts/test_catalog.py --results kotlin/*/build/test-results/*/*.xml
 ### 2026-11-28 — coordinator notes
 - Full `cargo test --workspace` on android-windows after the foundation: 1,789 pass, 0 fail, 3 ignored (the foundation agent's 10 failures came from another session's stray untracked test files, since removed).
 - Android open items for the test/fix pass: status-bar icons are light on the light background in screenshots (edge-to-edge without light/dark system-bar appearance — check `1-favorites.png`); Play Billing untested against a Play Console product; NSD between two physical phones untested; release signing/minify.
+- 2026-11-28 08:30: aw-tests, aw-apple, aw-android, aw-windows merged into android-windows (8b3d648, no conflicts). Steps 5 and 6 started from it.
