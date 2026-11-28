@@ -74,3 +74,9 @@ python3 scripts/test_catalog.py --results kotlin/*/build/test-results/*/*.xml
 - Release-build agent: Apple build 12 upload (iOS + Mac App Store), Developer ID DMG, Android upload key (~/.faveshare-keys, password in Keychain "faveshare-android-upload"), signed AAB versionCode 12, Play listing text + images in release/google-play/. Log: docs/agents/release-1.1.md.
 - Play Console: app FaveShare created (Lynavo account, app ID 4974558773557480183). Coordinator fills listing/app content, uploads the AAB, creates the subscription, submits.
 - Windows MSI only builds on GitHub's windows-latest runner: needs a push (asked the user).
+
+### 2026-11-28 ~14:45 — release submitted (coordinator)
+- App Store: iOS + macOS 1.1.0 (12) Waiting for Review (iOS auto-release, Mac manual release).
+- Google Play: FaveShare (Lynavo account) production 14 (1.1.0) in review; en-US listing only so far; subscription com.localpocket.faveshare.monthly ($0.99, free first month) active; reviewer code until 2027-01-31; all countries except France; managed publishing off.
+- Website live with four platforms (Android/Windows "Coming soon"); privacy covers all apps. Windows installers being built on GitHub by session "Comprehensive multi-device test suite" (run 46113623460).
+- Release work lives on branch release-1.1 (worktree aw-join): build 12/13/14 changes, reviewer code, Play listing kit. Not merged into android-windows yet.
