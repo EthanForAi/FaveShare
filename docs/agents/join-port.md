@@ -80,3 +80,13 @@ Apple implementation in the four-device-tests worktree (read only).
   canAskToJoin, FfiPeer.joinRequests. Both apps publish the core's TXT map as is, so j=1 needs
   no app change. RealCoreTest: pairing by "Add my device" invitation and by Ask to join
   (decline, mute, withdraw, accept, teammate removeMember refused, removePerson) — pass.
+- Sheet-scope bug (the Mac lesson), found in both Kotlin apps: Accept on the join-request
+  (and invitation) prompt ran in the sheet's own coroutine scope; the core emits
+  JoinRequestClosed / InviteClosed while the answer is still working, which removes the sheet
+  and cancelled the rest (no reload, no "<name> joined your shared group" toast). Fixed: prompt
+  answers and Cancel invitation / Cancel request run in the app scope (AppModel.scope /
+  AppEnv.scope); Windows cancelOutgoingJoin takes the shown request. Remove-person / remove
+  dialogs already pass the captured value (checked). Tests with a SlowCore (answer returns 300
+  ms after the close): Android JoinScreensTest.acceptSurvivesTheSheetClosingUnderIt and Windows
+  ScreensUiTest.acceptSurvivesTheSheetClosingUnderIt — both fail with the old code, pass now;
+  plus Android cancelRequestWithdrawsIt.

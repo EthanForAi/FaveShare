@@ -339,7 +339,7 @@ fun InvitingSheet(model: AppModel, state: Outgoing) {
                 Txt(tf("Waiting for %@…", state.model), Ty.title3)
                 NumberBadge(state.invite.numberText)
                 Txt(tf("Check that %@ shows the same number. If it doesn't, cancel.", state.model), Ty.sub, Fave.colors.muted)
-                BigButton(t("Cancel invitation"), { scope.launch { model.cancelOutgoing(state) } }, kind = BigKind.GHOST, tag = "inviting.cancel")
+                BigButton(t("Cancel invitation"), { model.scope.launch { model.cancelOutgoing(state) } }, kind = BigKind.GHOST, tag = "inviting.cancel")
             }
         }
     }
@@ -355,7 +355,7 @@ fun InvitePromptSheet(model: AppModel, invite: IncomingInvite) {
     fun answer(accept: Boolean) {
         if (accept && !model.requirePaid()) return
         working = true
-        scope.launch { model.answerInvite(invite, accept, name); working = false }
+        model.scope.launch { model.answerInvite(invite, accept, name); working = false }
     }
     FaveSheet({ }, full = true, dismissable = false) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -424,13 +424,17 @@ fun AskingToJoinSheet(model: AppModel, state: OutgoingJoin) {
                 Txt(tf("Waiting for someone on %@…", state.model), Ty.title3)
                 NumberBadge(state.request.numberText)
                 Txt(tf("Check that %@ shows the same number. If it doesn't, cancel.", state.model), Ty.sub, Fave.colors.muted)
-                BigButton(t("Cancel request"), { scope.launch { model.cancelOutgoingJoin(state) } }, kind = BigKind.GHOST, tag = "asking.cancel")
+                BigButton(t("Cancel request"), { model.scope.launch { model.cancelOutgoingJoin(state) } }, kind = BigKind.GHOST, tag = "asking.cancel")
             }
         }
     }
 }
 
-/** The member's side: who asks, the number, Accept or Decline. */
+/**
+ * The member's side: who asks, the number, Accept or Decline. Sheet actions run in the app's
+ * scope: the core closes the request (JoinRequestClosed) while Accept is still working, which
+ * removes this sheet; work in the sheet's own scope would be cancelled with it.
+ */
 @Composable
 fun JoinRequestPromptSheet(model: AppModel, request: IncomingJoinRequest) {
     val c = Fave.colors
@@ -438,7 +442,7 @@ fun JoinRequestPromptSheet(model: AppModel, request: IncomingJoinRequest) {
     var working by remember(request.id) { mutableStateOf(false) }
     fun answer(accept: Boolean) {
         working = true
-        scope.launch { model.answerJoinRequest(request, accept); working = false }
+        model.scope.launch { model.answerJoinRequest(request, accept); working = false }
     }
     FaveSheet({ }, full = true, dismissable = false) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {

@@ -266,7 +266,7 @@ fun InvitingSheet(env: AppEnv, o: DevicesModel.Outgoing) {
                 Txt(f("Waiting for %@…", o.model), 15f, FontWeight.SemiBold)
                 NumberBadge(o.invite.numberText)
                 Txt(f("Check that %@ shows the same number. If it doesn't, cancel.", o.model), 13f, color = c.muted)
-                Pill(t("Cancel invitation"), tag = "inviting.cancel") { scope.launch { env.devices.cancelOutgoing() } }
+                Pill(t("Cancel invitation"), tag = "inviting.cancel") { env.scope.launch { env.devices.cancelOutgoing() } }
             }
         }
     }
@@ -279,7 +279,7 @@ fun InvitePromptSheet(env: AppEnv, inv: IncomingInvite) {
     val scope = rememberCoroutineScope()
     var name by remember { mutableStateOf(env.devices.group.myPersonName ?: "") }
     var working by remember { mutableStateOf(false) }
-    fun answer(accept: Boolean) { working = true; scope.launch { env.devices.answerInvite(inv, accept, name); working = false } }
+    fun answer(accept: Boolean) { working = true; env.scope.launch { env.devices.answerInvite(inv, accept, name); working = false } }
     Sheet({ answer(false) }, 420, tag = "invitePrompt", dismissible = !working) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Ic(inv.fromKind.icon(), c.primary, 30.dp)
@@ -385,19 +385,23 @@ fun AskingToJoinSheet(env: AppEnv, o: DevicesModel.OutgoingJoin) {
                 Txt(f("Waiting for someone on %@…", o.model), 15f, FontWeight.SemiBold)
                 NumberBadge(o.request.numberText)
                 Txt(f("Check that %@ shows the same number. If it doesn't, cancel.", o.model), 13f, color = c.muted)
-                Pill(t("Cancel request"), tag = "asking.cancel") { scope.launch { env.devices.cancelOutgoingJoin() } }
+                Pill(t("Cancel request"), tag = "asking.cancel") { env.scope.launch { env.devices.cancelOutgoingJoin(o) } }
             }
         }
     }
 }
 
-/** The member's side: who asks, the number, Accept or Decline. */
+/**
+ * The member's side: who asks, the number, Accept or Decline. Actions run in the app's scope: the
+ * core closes the request while Accept is still working, which removes this sheet and would
+ * cancel work started in the sheet's own scope.
+ */
 @Composable
 fun JoinRequestPromptSheet(env: AppEnv, req: IncomingJoinRequest) {
     val c = Fave.colors
     val scope = rememberCoroutineScope()
     var working by remember(req.id) { mutableStateOf(false) }
-    fun answer(accept: Boolean) { working = true; scope.launch { env.devices.answerJoinRequest(req, accept); working = false } }
+    fun answer(accept: Boolean) { working = true; env.scope.launch { env.devices.answerJoinRequest(req, accept); working = false } }
     Sheet({ answer(false) }, 420, tag = "joinRequest", dismissible = !working) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Ic(req.fromKind.icon(), c.primary, 30.dp)

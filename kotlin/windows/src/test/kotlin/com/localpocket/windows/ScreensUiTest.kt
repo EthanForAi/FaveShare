@@ -478,6 +478,20 @@ class ScreensUiTest {
         waitFor { core.outgoingJoinId == null }
     }
 
+    @Test fun acceptSurvivesTheSheetClosingUnderIt() = runComposeUiTest {
+        // Case: like the real core, the request closes (JoinRequestClosed removes the sheet) while
+        // Accept is still working (the core call returns 300 ms later).
+        // Expected: the accept still finishes: toast "Cy joined your shared group" and Cy listed
+        // (work in the sheet's own scope would be cancelled with the sheet).
+        val fake = FakeCore("Ann's PC", DeviceKind.WINDOWS)
+        val app = TestApp(SlowCore(fake)); show(app)
+        fake.simulateIncomingJoinRequest("Cy", DeviceKind.ANDROID)
+        waitForTag("joinRequest")
+        onNodeWithTag("joinRequest.accept").performClick()
+        waitToast(app, "Cy joined your shared group")
+        waitFor { app.env.devices.group.people.any { !it.isMe && it.name == "Cy" } }
+    }
+
     @Test fun joinRequestPromptAcceptAndDecline() = runComposeUiTest {
         // Case: Anna asks to join this PC's shared group; Decline. Ben asks; Accept.
         // Expected: the prompt "Anna wants to join your shared group" with the number; decline closes it; accepting Ben toasts
@@ -733,4 +747,10 @@ class ScreensUiTest {
         onNodeWithTag("sidebar").assertExists()
         assertNotNull(onRoot().captureToImage())
     }
+}
+
+/** FakeCore whose answers return only after the request or invitation closed (as the real core does). */
+class SlowCore(private val f: FakeCore) : com.localpocket.core.FaveCore by f {
+    override suspend fun answerJoinRequest(id: ULong, accept: Boolean) { f.answerJoinRequest(id, accept); kotlinx.coroutines.delay(300) }
+    override suspend fun answerInvite(id: ULong, accept: Boolean, name: String?) { f.answerInvite(id, accept, name); kotlinx.coroutines.delay(300) }
 }

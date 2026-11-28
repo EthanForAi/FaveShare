@@ -224,10 +224,11 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
         }
     }
 
-    suspend fun cancelOutgoingJoin() {
-        val o = outgoingJoin
+    /** [shown]: the request the sheet showed (the model's copy may be gone or newer by the time this runs). */
+    suspend fun cancelOutgoingJoin(shown: OutgoingJoin? = null) {
+        val o = shown ?: outgoingJoin
         if (o != null && o.outcome == null) runCatching { core.cancelJoinRequest(o.id) }
-        outgoingJoin = null
+        if (shown == null || outgoingJoin?.id == shown.id) outgoingJoin = null
     }
 
     /** The answer to this PC's request (CoreEvent.JoinRequestAnswered). Returns true when it joined. */

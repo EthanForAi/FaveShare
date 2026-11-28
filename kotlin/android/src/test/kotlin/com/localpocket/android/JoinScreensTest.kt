@@ -107,6 +107,34 @@ class JoinScreensTest {
         rule.waitUntil(5000) { h.model.groupState?.members?.size == 1 }
     }
 
+    @Test fun acceptSurvivesTheSheetClosingUnderIt() {
+        // Case: like the real core, the request closes (JoinRequestClosed, which removes the sheet)
+        // while Accept is still working (the core call returns 300 ms later). Then the same for an
+        // invitation, and Cancel request on the asking sheet.
+        // Expected: the accept still finishes: "Cy joined your shared group" and Cy in the list (a
+        // sheet-scoped coroutine would be cancelled with the sheet and drop both); Cancel request
+        // withdraws the request in the core.
+        val h = rule.launch(wrap = { SlowCore(it) })
+        h.core.simulateIncomingJoinRequest("Cy", DeviceKind.ANDROID)
+        rule.waitText("Cy wants to join your shared group")
+        rule.onNodeWithTag("joinRequest.accept").tap()
+        rule.waitToast("Cy joined your shared group")
+        rule.waitUntil(5000) { h.model.groupState?.people?.any { !it.isMe && it.name == "Cy" } == true }
+    }
+
+    @Test fun cancelRequestWithdrawsIt() {
+        // Case: a fresh phone asks the MacBook to join, then taps Cancel request.
+        // Expected: the sheet closes and the core has no request waiting.
+        val h = rule.launch(FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false, hasGroup = false))
+        rule.onNodeWithTag("onboarding.askToJoin").tap()
+        rule.onNodeWithTag("askJoin.ask.demo-mac").tap()
+        rule.waitText("Waiting for someone on MacBook Air…")
+        assertNotNull(h.core.outgoingJoinId)
+        rule.onNodeWithTag("asking.cancel").assertIsEnabled().performClick()
+        // Robolectric's paused main looper runs the launched coroutine only when idled.
+        rule.waitUntil(5000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); h.model.outgoingJoin == null && h.core.outgoingJoinId == null }
+    }
+
     @Test fun joinRequestPromptAccept() {
         // Case: Anna asks to join this phone's group; Accept.
         // Expected: the prompt shows "Anna wants to join your shared group" and 58; after Accept the toast and Anna in the list.
@@ -158,11 +186,12 @@ class Harness(val core: FakeCore, val model: AppModel, val platform: FakePlatfor
 fun ComposeContentTestRule.launch(
     core: FakeCore = FakeCore("Pixel 9", com.localpocket.core.DeviceKind.ANDROID),
     sub: SubscriptionState = SubscriptionState(true), allowed: Boolean = true,
+    wrap: (FakeCore) -> com.localpocket.core.FaveCore = { it },
 ): Harness {
     Tr.install(Locale.ENGLISH)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     val sync = FakeSync(allowed)
-    val model = AppModel(core, scope, sync, sub, toastMs = 60_000)
+    val model = AppModel(wrap(core), scope, sync, sub, toastMs = 60_000)
     // Robolectric runs the test on the main thread: start without blocking it, then let the looper run.
     scope.launch { model.start() }
     val p = FakePlatform()
@@ -184,3 +213,9 @@ fun ComposeContentTestRule.waitToast(expected: String, timeout: Long = 5000) { w
 
 /** Click through the semantics action (works in sheets and dialogs, which are separate windows). */
 fun SemanticsNodeInteraction.tap(): SemanticsNodeInteraction = performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+
+/** FakeCore whose answer to a request returns only after the request closed (as the real core does). */
+class SlowCore(private val f: FakeCore) : com.localpocket.core.FaveCore by f {
+    override suspend fun answerJoinRequest(id: ULong, accept: Boolean) { f.answerJoinRequest(id, accept); kotlinx.coroutines.delay(300) }
+    override suspend fun answerInvite(id: ULong, accept: Boolean, name: String?) { f.answerInvite(id, accept, name); kotlinx.coroutines.delay(300) }
+}
