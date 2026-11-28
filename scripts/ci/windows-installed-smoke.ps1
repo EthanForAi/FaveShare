@@ -55,7 +55,11 @@ $appDir = Split-Path $exe
 if ($isMsi) {
   $p = Start-Process msiexec.exe -ArgumentList @('/x', "`"$Installer`"", '/qn', '/norestart', '/l*v', "`"$Out\uninstall.log`"") -PassThru
 } else {
-  $p = Start-Process $Installer -ArgumentList @('/uninstall', '/quiet', '/norestart') -PassThru
+  # The jpackage EXE has no silent uninstall (/uninstall waits on UI): remove the MSI product it installed.
+  $key = Get-ChildItem 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+    Where-Object { (Get-ItemProperty $_.PSPath).DisplayName -eq 'FaveShare' } | Select-Object -First 1
+  if (-not $key) { throw 'FaveShare not in the Uninstall registry' }
+  $p = Start-Process msiexec.exe -ArgumentList @('/x', $key.PSChildName, '/qn', '/norestart', '/l*v', "`"$Out\uninstall.log`"") -PassThru
 }
 $code = Wait-Proc $p 300 'uninstall'
 if ($code -ne 0) { throw "uninstall exited $code" }

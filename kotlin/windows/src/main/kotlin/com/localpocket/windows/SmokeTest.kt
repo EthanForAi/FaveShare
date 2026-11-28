@@ -117,7 +117,7 @@ object SmokeTest {
         val core = r.step("start the core") {
             RustFaveCore.start(appDir, "Smoke PC", DeviceKind.WINDOWS, platformSecretStore(appDir),
                 options = RustFaveCore.Options(networkAllowed = true, modelName = Os.modelName())).also(started)
-        }
+        }.also { r.steps.last().let { m -> (m as MutableMap<String, Any?>)["detail"] = "device ${it.deviceId}" } }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
         val env = AppEnv(core, Services.fakes(), AppPrefs(null), scope, appDir)
         env.start(startSync = false)

@@ -122,10 +122,9 @@ jobs:
           $msi = Get-ChildItem kotlin/windows/build/compose/binaries/main/msi/*.msi | Select-Object -First 1
           ./scripts/ci/windows-installed-smoke.ps1 -Installer $msi.FullName -Lp core/target/debug/lp.exe -Out smoke/msi
 
-      # The jpackage setup EXE wraps the same MSI; try its silent flags. Not required to pass (see windows-ci.md).
-      - name: Installed-app smoke test (setup EXE, best effort)
+      # The jpackage setup EXE wraps the same MSI: silent install with /quiet, uninstall via msiexec /x <product code>.
+      - name: Installed-app smoke test (setup EXE)
         if: ${{ !cancelled() }}
-        continue-on-error: true
         timeout-minutes: 10
         shell: pwsh
         run: |
