@@ -4,6 +4,7 @@
 use lp_model::{AssetHash, CoreEvent, EventSink, PauseReason};
 use lp_sync::SessionControl;
 use std::collections::{BTreeSet, HashMap};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 
@@ -26,9 +27,13 @@ pub(crate) struct SessionWakers {
 /// * `MembersChanged` (a removal, rename, password change, or entries learned from a peer)
 ///   makes every session push the membership log and group configuration again, so a removed
 ///   member is told at once and the others learn it without reconnecting.
+/// * `RemovedFromGroup` reaches the app once per removal: every session to a member that
+///   knows the removal reports it (three peers, three reports), the app shows it once.
 pub(crate) struct Hub {
     user: Arc<dyn EventSink>,
     sessions: Mutex<HashMap<u64, SessionWakers>>,
+    /// `RemovedFromGroup` was passed on and this device has not been in a group since.
+    removed_told: AtomicBool,
 }
 
 impl Hub {
@@ -36,7 +41,15 @@ impl Hub {
         Arc::new(Hub {
             user,
             sessions: Mutex::new(HashMap::new()),
+            removed_told: AtomicBool::new(false),
         })
+    }
+
+    /// `false`: this device is in a group again (`Inner::set_removed(false)`), its next removal
+    /// is reported. `true` (at start, a device that already knows it is removed): not told
+    /// again.
+    pub fn set_removed(&self, removed: bool) {
+        self.removed_told.store(removed, Ordering::SeqCst);
     }
 
     pub fn register(&self, conn: u64, w: SessionWakers) {
@@ -86,6 +99,11 @@ impl EventSink for Hub {
             CoreEvent::HistoryChanged => {
                 for w in self.all() {
                     w.control.clips_changed.notify_one();
+                }
+            }
+            CoreEvent::RemovedFromGroup => {
+                if self.removed_told.swap(true, Ordering::SeqCst) {
+                    return;
                 }
             }
             _ => {}
@@ -391,6 +409,38 @@ mod tests {
         assert!(!t.is_finished(), "emit waits for the app's callback");
         release_tx.send(()).unwrap();
         t.join().unwrap();
+    }
+
+    // Case: RemovedFromGroup three times (three sessions report one removal), with other
+    // events between; then the device is in a group again (set_removed(false)) and is removed
+    // again (twice); then a hub that starts knowing it is removed (set_removed(true)) gets it.
+    // Expected: the app gets RemovedFromGroup once for the first removal, once for the second,
+    // never on the hub that already knew; every other event passes unchanged.
+    #[test]
+    fn removed_from_group_reaches_the_app_once_per_removal() {
+        let user = Arc::new(Rec::default());
+        let hub = Hub::new(user.clone());
+        hub.emit(CoreEvent::RemovedFromGroup);
+        hub.emit(CoreEvent::MembersChanged);
+        hub.emit(CoreEvent::RemovedFromGroup);
+        hub.emit(CoreEvent::RemovedFromGroup);
+        hub.set_removed(true);
+        hub.emit(CoreEvent::RemovedFromGroup);
+        assert_eq!(
+            user.take(),
+            vec![CoreEvent::RemovedFromGroup, CoreEvent::MembersChanged]
+        );
+        hub.set_removed(false);
+        hub.emit(CoreEvent::RemovedFromGroup);
+        hub.emit(CoreEvent::RemovedFromGroup);
+        assert_eq!(user.take(), vec![CoreEvent::RemovedFromGroup]);
+
+        let user = Arc::new(Rec::default());
+        let hub = Hub::new(user.clone());
+        hub.set_removed(true);
+        hub.emit(CoreEvent::RemovedFromGroup);
+        hub.emit(CoreEvent::LibraryChanged);
+        assert_eq!(user.take(), vec![CoreEvent::LibraryChanged]);
     }
 
     // Case: events from four threads at once, 250 each.

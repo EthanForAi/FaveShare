@@ -8,7 +8,9 @@ pub const SERVICE_TYPE: &str = "_localpocket._tcp";
 
 /// What to advertise over Bonjour (architecture §8.5). TXT keys match the apps'
 /// `DiscoveryTXT`: `v` protocol version, `k` device kind, `n` generic display name ("Mac"),
-/// `c` short code, `g` rotating group tag (absent without a group).
+/// `c` short code, `g` rotating group tag (absent without a group), `s` the shared group's tag,
+/// `i=1` accepts nearby invites, `j=1` takes "Ask to join" requests (1.2; only while in a group
+/// and sync is allowed; older builds ignore it).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiscoveryInfo {
     pub service_type: String,
@@ -39,6 +41,8 @@ pub struct DiscoveredPeer {
     pub model: Option<String>,
     /// TXT `i=1`: accepts nearby invites.
     pub invites: bool,
+    /// TXT `j=1`: takes "Ask to join" requests (in a group, sync allowed).
+    pub join_requests: bool,
 }
 
 /// A device on this network that can be invited (not in this device's group).
@@ -53,6 +57,27 @@ pub struct NearbyDevice {
     pub short_code: Option<String>,
     /// It is in some other group (it would leave it to join).
     pub in_other_group: bool,
+    /// It is in a group and takes "Ask to join" requests ([`crate::Node::ask_to_join`]).
+    pub can_ask_to_join: bool,
+}
+
+/// An "Ask to join" request this device sent (see `Node::ask_to_join`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OutgoingJoinRequest {
+    pub id: u64,
+    /// The two digits both screens show.
+    pub number: u8,
+}
+
+/// Someone nearby asks to join this device's shared group (see `Node::answer_join_request`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IncomingJoinRequest {
+    pub id: u64,
+    /// The name its user typed, else its device model ("iPhone 17"); never its device name
+    /// unless typed.
+    pub from_name: String,
+    pub from_kind: DeviceKind,
+    pub number: u8,
 }
 
 /// An invitation this device just sent (see `Node::invite`).

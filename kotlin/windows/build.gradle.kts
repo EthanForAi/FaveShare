@@ -22,7 +22,6 @@ dependencies {
     implementation(compose.desktop.windows_x64)
     implementation(compose.material3)
     implementation(compose.materialIconsExtended)
-    implementation("io.nayuki:qrcodegen:1.8.0")
     implementation(libs.kotlinx.coroutines.swing)
     implementation("net.java.dev.jna:jna-platform:${libs.versions.jna.get()}")
     implementation("org.jmdns:jmdns:3.6.1")

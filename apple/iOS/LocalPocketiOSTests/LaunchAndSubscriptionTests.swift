@@ -232,25 +232,19 @@ final class SubscriptionGateTests: XCTestCase {
         XCTAssertNil(m.transfers[video.id])
     }
 
-    func testOpeningAQRInviteWithoutSubscriptionOpensPaywall() async {
-        // Case: no group, subscription inactive, faveshare://join?... opened from the Camera app.
-        // Expected: before: onboarding .welcome, no paywall, no group. After: showPaywall true; no
-        // pending invite; onboarding still exactly .welcome; still no group (in the model and in the
-        // core); no toast.
+    func testAskToJoinWithoutSubscriptionOpensPaywall() async {
+        // Case: no group, subscription inactive; Ask to join next to the nearby MacBook Air.
+        // Expected: showPaywall true; no request sent (no waiting sheet); onboarding still .welcome; still no group.
         let core = MockCore(deviceName: "iPhone", kind: .iphone, hasGroup: false)
         let m = AppTest.model(core, launch: AppTest.launch { $0.subscription = "inactive" })
         await m.start()
         XCTAssertEqual(m.onboarding, .welcome)
-        XCTAssertFalse(m.showPaywall)
-        XCTAssertEqual(m.groupState?.hasGroup, false)
-        m.openInviteURL(URL(string: "faveshare://join?h=192.168.1.20&p=47600&c=K7Q2M9XD&k=mine")!)
+        await m.askToJoin(NearbyDevice(id: "demo-mac", model: "MacBook Air", kind: .mac, shortCode: nil, inOtherGroup: true, canAskToJoin: true))
         XCTAssertTrue(m.showPaywall)
-        XCTAssertNil(m.pendingInvite)
+        XCTAssertNil(m.outgoingJoin)
         XCTAssertEqual(m.onboarding, .welcome)
-        XCTAssertEqual(m.groupState?.hasGroup, false)
         let coreGroup = try? await core.groupState()
         XCTAssertEqual(coreGroup?.hasGroup, false)
-        XCTAssertNil(m.toast)
     }
 
     /// Open question from the lead: a forced state is replaced by StoreKit's answer as soon as

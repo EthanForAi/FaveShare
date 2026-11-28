@@ -98,38 +98,15 @@ enum TextClassifier {
     }
 }
 
-/// Group password strength (architecture §8.2: at least 10 characters; the UI shows strength).
-enum PasswordStrength: Int, Comparable {
-    case tooShort, weak, fair, strong
-
-    static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
-
-    static func evaluate(_ pw: String) -> PasswordStrength {
-        guard pw.count >= 10 else { return .tooShort }
-        var classes = 0
-        if pw.rangeOfCharacter(from: .lowercaseLetters) != nil { classes += 1 }
-        if pw.rangeOfCharacter(from: .uppercaseLetters) != nil { classes += 1 }
-        if pw.rangeOfCharacter(from: .decimalDigits) != nil { classes += 1 }
-        if pw.rangeOfCharacter(from: CharacterSet.alphanumerics.inverted) != nil { classes += 1 }
-        let unique = Set(pw).count
-        if unique < 5 { return .weak }
-        let score = pw.count + classes * 3 + min(unique, 12)
-        if score >= 32 { return .strong }
-        if score >= 24 { return .fair }
-        return .weak
+/// The group password the core still needs internally. Nobody types or sees it: devices join
+/// only through invitations and "Ask to join".
+enum GroupSecret {
+    /// 32 random characters (about 190 bits).
+    static func random() -> String {
+        let chars = Array("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789")
+        var rng = SystemRandomNumberGenerator()
+        return String((0..<32).map { _ in chars.randomElement(using: &rng)! })
     }
-
-    var label: LocalizedStringKey {
-        switch self {
-        case .tooShort: return "Use at least 10 characters"
-        case .weak: return "Weak"
-        case .fair: return "Good"
-        case .strong: return "Strong"
-        }
-    }
-
-    var fraction: Double { [0.12, 0.38, 0.7, 1][rawValue] }
-    var tint: Color { [LP.danger, LP.tang, LP.sky, LP.mint][rawValue] }
 }
 
 /// Presents the system share sheet from the top-most view controller.

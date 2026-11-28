@@ -1,7 +1,6 @@
 package com.localpocket.android
 
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -23,8 +22,6 @@ import com.localpocket.android.ui.StartupErrorView
 import com.localpocket.shared.Strings
 import kotlinx.coroutines.launch
 import java.io.File
-import java.net.Inet4Address
-import java.net.NetworkInterface
 import java.util.UUID
 
 /** The one window: onboarding or the tabs. The core lives in [FaveApp]. */
@@ -50,7 +47,6 @@ class MainActivity : ComponentActivity() {
         intent?.let { applyTestExtras(app, it) }
         Inbox.cleanOld(this)
         render(app)
-        handleLink(intent)
     }
 
     private fun render(app: FaveApp) {
@@ -64,16 +60,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        handleLink(intent)
-    }
-
-    private fun handleLink(intent: Intent?) {
-        val data = intent?.data ?: return
-        if (data.scheme == "faveshare") (application as FaveApp).holder?.model?.openInviteLink(data.toString())
     }
 
     /** Instrumentation / screenshot launches: `--ez lp.fresh true`, `--es lp.subscription inactive`, ... */
@@ -125,18 +111,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         override val languageTag: String get() = LanguagePrefs.current(ctx)
-        override val lanAddress: String? get() = lanIPv4()
         override val versionName: String get() = BuildConfig.VERSION_NAME
-        override val cameraSupported: Boolean get() = packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
     }
 }
-
-/** This phone's address on the Wi-Fi (for the QR invite link), or null. */
-fun lanIPv4(): String? = runCatching {
-    NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
-        .sortedBy { if (it.name.startsWith("wlan")) 0 else if (it.name.startsWith("eth")) 1 else 2 }
-        .flatMap { it.inetAddresses.toList() }.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }?.hostAddress
-}.getOrNull()
 
 /** Streams shared / picked content into the app's cache (never whole in memory), keeping the original name. */
 object Inbox {

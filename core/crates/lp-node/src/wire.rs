@@ -3,7 +3,8 @@
 //! Every TCP connection starts with one plain lp-net frame of exactly 16 bytes:
 //!
 //! ```text
-//! "LPv1" (4) | kind (1): 'J' join, 'S' sync, 'I' invite | 3 zero bytes | nonce (8, big-endian)
+//! "LPv1" (4) | kind (1): 'J' join, 'S'/'T' sync, 'I' invite, 'A' ask to join | 3 zero bytes |
+//! nonce (8, big-endian)
 //! ```
 //!
 //! * **Join** (`J`, nonce 0): the joiner runs `lp_crypto::join`, the member `lp_crypto::admit`
@@ -13,6 +14,10 @@
 //!   breaks ties when two connections between the same pair exist (see `conn.rs`).
 //! * **Invite** (`I`, nonce 0): a nearby invite (`lp_crypto::InviteChannel`, see `invite.rs`).
 //!   Only devices that advertise TXT `i=1` are sent one.
+//! * **Ask to join** (`A`, nonce 0): a request to join the member's shared group
+//!   (`lp_crypto::JoinRequestChannel`, see `ask.rs`). Only devices that advertise TXT `j=1` are
+//!   sent one; an older build closes the connection at once (unknown kind), and the asking
+//!   device's `ask_to_join` fails.
 //!
 //! Anything else is closed without an answer.
 
@@ -30,6 +35,8 @@ pub(crate) enum Preamble {
     /// A sync session in the shared group (`T`); `Sync` is My devices.
     SyncShared { nonce: u64 },
     Invite,
+    /// "Ask to join" (`A`).
+    AskJoin,
 }
 
 impl Preamble {
@@ -39,6 +46,7 @@ impl Preamble {
             Preamble::Sync { nonce } => (b'S', nonce),
             Preamble::SyncShared { nonce } => (b'T', nonce),
             Preamble::Invite => (b'I', 0),
+            Preamble::AskJoin => (b'A', 0),
         };
         let mut v = Vec::with_capacity(PREAMBLE_LEN);
         v.extend_from_slice(MAGIC);
@@ -62,6 +70,7 @@ impl Preamble {
             b'S' => Ok(Preamble::Sync { nonce }),
             b'T' => Ok(Preamble::SyncShared { nonce }),
             b'I' => Ok(Preamble::Invite),
+            b'A' => Ok(Preamble::AskJoin),
             _ => Err(CoreError::Protocol("unknown connection kind".into())),
         }
     }

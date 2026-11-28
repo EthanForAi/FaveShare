@@ -280,11 +280,25 @@ data class PeerEndpoint(
     val instanceName: String? = null,
     val acceptsInvites: Boolean = false,
     val sharedTag: String? = null,
+    /** TXT `j=1`: this device is in a group and takes "Ask to join" requests (1.2 and later). */
+    val acceptsJoinRequests: Boolean = false,
 ) {
     val id: String get() = "$host:$port"
 }
 
-data class NearbyDevice(val id: String, val model: String, val kind: DeviceKind, val shortCode: String?, val inOtherGroup: Boolean)
+/** `canAskToJoin`: it is in a group and takes "Ask to join" requests. */
+data class NearbyDevice(val id: String, val model: String, val kind: DeviceKind, val shortCode: String?, val inOtherGroup: Boolean, val canAskToJoin: Boolean = false)
+
+/** An "Ask to join" request this device sent; the answer arrives as [CoreEvent.JoinRequestAnswered]. */
+data class OutgoingJoinRequest(val id: ULong, val number: Int) {
+    /** 0–99; both screens show it as two digits. */
+    val numberText: String get() = number.toString().padStart(2, '0')
+}
+
+/** Someone nearby asks to join this device's shared group. `fromName`: the name they typed, else their device model. */
+data class IncomingJoinRequest(val id: ULong, val fromName: String, val fromKind: DeviceKind, val number: Int) {
+    val numberText: String get() = number.toString().padStart(2, '0')
+}
 
 data class OutgoingInvite(val id: ULong, val number: Int) {
     val numberText: String get() = number.toString().padStart(2, '0')
@@ -356,6 +370,12 @@ sealed interface CoreEvent {
     data class InviteReceived(val invite: IncomingInvite) : CoreEvent
     data class InviteClosed(val id: ULong) : CoreEvent
     data class InviteAnswered(val id: ULong, val outcome: InviteOutcome, val name: String) : CoreEvent
+    /** Someone nearby asks to join this device's shared group: answer with [FaveCore.answerJoinRequest]. */
+    data class JoinRequestReceived(val request: IncomingJoinRequest) : CoreEvent
+    /** A request shown here was answered elsewhere, withdrawn or timed out. */
+    data class JoinRequestClosed(val id: ULong) : CoreEvent
+    /** How an "Ask to join" request this device sent ended (invitation outcomes reused). */
+    data class JoinRequestAnswered(val id: ULong, val outcome: InviteOutcome) : CoreEvent
 }
 
 sealed interface TransferPauseReason {

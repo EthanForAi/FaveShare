@@ -950,6 +950,8 @@ pub struct FfiPeer {
     pub model: Option<String>,
     /// TXT `i == "1"`: accepts nearby invites.
     pub invites: bool,
+    /// TXT `j == "1"`: takes "Ask to join" requests (in a group). Older builds never send it.
+    pub join_requests: bool,
 }
 
 impl From<FfiPeer> for node::DiscoveredPeer {
@@ -964,6 +966,7 @@ impl From<FfiPeer> for node::DiscoveredPeer {
             kind: p.kind,
             model: p.model,
             invites: p.invites,
+            join_requests: p.join_requests,
         }
     }
 }
@@ -982,6 +985,8 @@ pub struct FfiNearbyDevice {
     pub short_code: Option<String>,
     /// It is in another group (it leaves that one if it accepts).
     pub in_other_group: bool,
+    /// It is in a group and takes "Ask to join" requests (`ask_to_join`).
+    pub can_ask_to_join: bool,
 }
 
 impl From<node::NearbyDevice> for FfiNearbyDevice {
@@ -992,6 +997,38 @@ impl From<node::NearbyDevice> for FfiNearbyDevice {
             kind: d.kind.into(),
             short_code: d.short_code,
             in_other_group: d.in_other_group,
+            can_ask_to_join: d.can_ask_to_join,
+        }
+    }
+}
+
+/// An "Ask to join" request this device sent; the answer arrives as
+/// `FfiEvent::JoinRequestAnswered`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiOutgoingJoinRequest {
+    pub id: u64,
+    /// Two digits (0–99) the other device shows too. Show with two digits ("07").
+    pub number: u8,
+}
+
+/// Someone nearby asks to join this device's shared group.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiIncomingJoinRequest {
+    pub id: u64,
+    /// The name they typed, else their device model ("iPhone 17").
+    pub from_name: String,
+    pub from_kind: FfiDeviceKind,
+    /// Must match the number on the asking device.
+    pub number: u8,
+}
+
+impl From<node::IncomingJoinRequest> for FfiIncomingJoinRequest {
+    fn from(r: node::IncomingJoinRequest) -> Self {
+        FfiIncomingJoinRequest {
+            id: r.id,
+            from_name: r.from_name,
+            from_kind: r.from_kind.into(),
+            number: r.number,
         }
     }
 }
@@ -2516,7 +2553,7 @@ mod conversion_tests {
     }
 
     // Case: sync status, discovery info (TXT pairs → map) and a Bonjour result (FFI → core),
-    // with and without the optional fields (shared tag, kind, model, invites included).
+    // with and without the optional fields (shared tag, kind, model, invites, join requests).
     // Expected: field-for-field copies; TXT pairs become a map with the same keys and values.
     #[test]
     fn sync_status_discovery_and_peer_conversions() {
@@ -2581,6 +2618,7 @@ mod conversion_tests {
                 kind: Some("iphone".into()),
                 model: Some("iPhone 17".into()),
                 invites: true,
+                join_requests: true,
             }),
             node::DiscoveredPeer {
                 host: "Studio.local.".into(),
@@ -2592,6 +2630,7 @@ mod conversion_tests {
                 kind: Some("iphone".into()),
                 model: Some("iPhone 17".into()),
                 invites: true,
+                join_requests: true,
             }
         );
         assert_eq!(
@@ -2605,6 +2644,7 @@ mod conversion_tests {
                 kind: None,
                 model: None,
                 invites: false,
+                join_requests: false,
             }),
             node::DiscoveredPeer {
                 host: "10.0.0.2".into(),
@@ -2616,6 +2656,7 @@ mod conversion_tests {
                 kind: None,
                 model: None,
                 invites: false,
+                join_requests: false,
             }
         );
     }
@@ -2639,6 +2680,7 @@ mod conversion_tests {
         for (i, (k, fk)) in kinds.into_iter().enumerate() {
             let code = (i % 2 == 0).then(|| format!("00{i:02}"));
             let other = i % 3 == 0;
+            let ask = i % 2 == 1;
             assert_eq!(
                 FfiNearbyDevice::from(node::NearbyDevice {
                     id: format!("lp-{i}"),
@@ -2646,6 +2688,7 @@ mod conversion_tests {
                     kind: k,
                     short_code: code.clone(),
                     in_other_group: other,
+                    can_ask_to_join: ask,
                 }),
                 FfiNearbyDevice {
                     id: format!("lp-{i}"),
@@ -2653,6 +2696,7 @@ mod conversion_tests {
                     kind: fk,
                     short_code: code,
                     in_other_group: other,
+                    can_ask_to_join: ask,
                 },
                 "{k:?}"
             );
@@ -2707,6 +2751,42 @@ mod conversion_tests {
             (O::Failed, FfiInviteOutcome::Failed),
         ] {
             assert_eq!(FfiInviteOutcome::from(o), f, "{o:?}");
+        }
+    }
+
+    // Case: incoming "Ask to join" requests of every kind, with a typed CJK/emoji name and an
+    // empty one, at the number extremes.
+    // Expected: field-for-field copies; the kind maps to the FFI kind of the same name.
+    #[test]
+    fn join_request_conversions() {
+        for (i, (k, fk)) in [
+            (DeviceKind::Mac, FfiDeviceKind::Mac),
+            (DeviceKind::Iphone, FfiDeviceKind::Iphone),
+            (DeviceKind::Ipad, FfiDeviceKind::Ipad),
+            (DeviceKind::Windows, FfiDeviceKind::Windows),
+            (DeviceKind::Android, FfiDeviceKind::Android),
+            (DeviceKind::Other, FfiDeviceKind::Other),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let name = if i == 0 { String::new() } else { format!("安娜 😀 {i}") };
+            let number = if i % 2 == 0 { 0 } else { 99 };
+            assert_eq!(
+                FfiIncomingJoinRequest::from(node::IncomingJoinRequest {
+                    id: i as u64 * 1000,
+                    from_name: name.clone(),
+                    from_kind: k,
+                    number,
+                }),
+                FfiIncomingJoinRequest {
+                    id: i as u64 * 1000,
+                    from_name: name,
+                    from_kind: fk,
+                    number,
+                },
+                "{k:?}"
+            );
         }
     }
 

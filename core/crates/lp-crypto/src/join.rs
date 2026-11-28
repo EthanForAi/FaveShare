@@ -783,7 +783,8 @@ pub async fn admit<S: FrameSender, R: FrameReceiver>(
                     .map(|e| Hlc(e.hlc.0 + 1))
                     .max()
                     .map_or(ctx.now, |h| h.max(ctx.now));
-                checked_add(slog, ctx.identity, now, None, &info, Some(&np))
+                // `ctx.log` is my My devices: only my own devices may join as my person.
+                checked_add(slog, ctx.identity, now, None, &info, Some(&np), Some(ctx.log))
             }
         }
     }
@@ -860,7 +861,51 @@ fn admit_checked(
     if !verify_signature(&info.sign_pub, &pop_message(th), &info.pop) {
         return Err(CoreError::Invalid("joiner key proof failed".into()));
     }
-    checked_add(ctx.log, ctx.identity, ctx.now, ctx.device_code, info, invite)
+    checked_add(ctx.log, ctx.identity, ctx.now, ctx.device_code, info, invite, None)
+}
+
+/// The person a joiner that becomes "a new person" (shared-group code, password or nearby
+/// invitation) is added as. It says which person it is (`JoinerInfo::person`: its own My
+/// devices' person, so all of its devices end up as one person); the admitter checks the claim
+/// instead of signing it as given, because it signs with its own authority:
+/// - the joiner's own device id, or an id no current member uses, as person or as device: a
+///   new person (a device whose My devices were founded by another of its devices);
+/// - the admitter's own person: only when the joiner really is one of the admitter's devices,
+///   a current member of `own_devices` (the admitter's My devices log) with that person there.
+///   Anyone else claiming it would show as the admitter's device and could rename them;
+/// - anything else (another member's person or device id): refused.
+pub(crate) fn claimed_person(
+    st: &membership::MembershipState,
+    admitter: &DeviceId,
+    info: &JoinerInfo,
+    own_devices: Option<&[MemberEntry]>,
+) -> Result<DeviceId> {
+    let Some(claimed) = info.person else {
+        return Ok(info.device);
+    };
+    if claimed == info.device {
+        return Ok(claimed);
+    }
+    let current = || st.members.iter().filter(|m| !m.removed);
+    if st.person_of(admitter) == Some(claimed) {
+        let verified = own_devices.is_some_and(|log| {
+            let p = membership::derive(log);
+            p.member(&info.device)
+                .is_some_and(|m| !m.removed && p.person_of(admitter) == Some(m.person) && m.person == claimed)
+        });
+        if verified {
+            return Ok(claimed);
+        }
+        return Err(CoreError::Invalid(
+            "joiner claims to be one of this person's devices".into(),
+        ));
+    }
+    if current().any(|m| m.person == claimed || m.device == claimed) {
+        return Err(CoreError::Invalid(
+            "joiner claims a person that is already in the group".into(),
+        ));
+    }
+    Ok(claimed)
 }
 
 /// The `Add` entry for a joiner whose key proof was checked: refuses when this device is not
@@ -872,6 +917,7 @@ pub(crate) fn checked_add(
     device_code: Option<DeviceCodeFn<'_>>,
     info: &JoinerInfo,
     invite: Option<&InviteSecret>,
+    own_devices: Option<&[MemberEntry]>,
 ) -> Result<(MemberEntry, Member)> {
     let st = membership::derive(log);
     if !st.is_member(&identity.device()) {
@@ -902,7 +948,7 @@ pub(crate) fn checked_add(
         (Some(i), _) if i.my_device => st
             .person_of(&identity.device())
             .ok_or(CoreError::NotMember)?,
-        (Some(_), _) => info.person.unwrap_or(info.device),
+        (Some(_), _) => claimed_person(&st, &identity.device(), info, own_devices)?,
         (None, Some(JoinAs::MyDevice { code })) => {
             let ok = device_code.is_some_and(|check| check(code.trim()));
             if !ok {

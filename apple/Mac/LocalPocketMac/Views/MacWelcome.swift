@@ -9,7 +9,7 @@ struct MacWelcome: View {
     @State private var mode: Mode = .home
     @State private var appeared = false
 
-    enum Mode { case home, addMine, invite, code, create }
+    enum Mode { case home, addMine, invite, askToJoin, create }
 
     var body: some View {
         let dev = env.devices
@@ -23,7 +23,7 @@ struct MacWelcome: View {
             case .home: home
             case .addMine: step { NearbyCard(intro: true, mine: true) }
             case .invite: step { NearbyCard(intro: true) }
-            case .code: step { JoinGroupCard() }
+            case .askToJoin: step { AskToJoinCard() }
             case .create: step { CreateGroupCard() }
             }
         }
@@ -52,7 +52,7 @@ struct MacWelcome: View {
             VStack(spacing: 8) {
                 choice("Add my device", "laptopcomputer.and.iphone", prominent: true, id: "welcome.addMine") { go(.addMine) }
                 choice("Invite to shared group", "person.badge.plus", id: "welcome.invite") { go(.invite) }
-                choice("Type a code", "keyboard", id: "welcome.code") { go(.code) }
+                choice("Ask to join", "hand.wave", id: "welcome.askToJoin") { go(.askToJoin) }
             }
             .padding(.top, 4)
             Button("This is my first device") { mode = .create }

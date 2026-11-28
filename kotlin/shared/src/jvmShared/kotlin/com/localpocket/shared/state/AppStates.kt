@@ -80,8 +80,10 @@ class HistoryState(
 
 /**
  * Devices screen: people and their devices (status lines from MemberStatusCode), sync status,
- * nearby devices and invitations, and the member / password actions. Reloads on
- * MembersChanged, SyncStatusChanged and NearbyChanged; tracks invitation events.
+ * nearby devices, invitations and "Ask to join", and the member actions. Devices join only by
+ * invitation ("Add my device", "Invite to shared group") or "Ask to join"; a teammate's devices
+ * are removed only as a whole person. Reloads on MembersChanged, SyncStatusChanged and
+ * NearbyChanged; tracks invitation and join-request events.
  */
 class DevicesState(core: FaveCore, scope: CoroutineScope) : StateHolder(core, scope) {
     data class Ui(
@@ -94,8 +96,20 @@ class DevicesState(core: FaveCore, scope: CoroutineScope) : StateHolder(core, sc
         /** The invitation this device sent and its answer once it arrives. */
         val outgoing: OutgoingInvite? = null,
         val outgoingAnswer: InviteOutcome? = null,
+        /** Someone nearby asks to join this device's shared group. */
+        val incomingJoin: IncomingJoinRequest? = null,
+        /** The "Ask to join" request this device sent, and its answer once it arrives. */
+        val outgoingJoin: OutgoingJoinRequest? = null,
+        val outgoingJoinAnswer: InviteOutcome? = null,
         val removedFromGroup: Boolean = false,
-    )
+        /** Internal: the id an answer arrived for before [askToJoin] returned. */
+        val earlyJoinAnswer: ULong? = null,
+    ) {
+        /** Nearby devices whose shared group this device can ask to join. */
+        val joinable: List<NearbyDevice> get() = nearby.filter { it.canAskToJoin }
+        /** An invitation or a request is on its way: one at a time. */
+        val busy: Boolean get() = (outgoing != null && outgoingAnswer == null) || (outgoingJoin != null && outgoingJoinAnswer == null)
+    }
 
     private val _ui = MutableStateFlow(Ui())
     val ui: StateFlow<Ui> = _ui.asStateFlow()
@@ -108,6 +122,12 @@ class DevicesState(core: FaveCore, scope: CoroutineScope) : StateHolder(core, sc
                     is CoreEvent.InviteReceived -> _ui.update { it.copy(incoming = e.invite) }
                     is CoreEvent.InviteClosed -> _ui.update { if (it.incoming?.id == e.id) it.copy(incoming = null) else it }
                     is CoreEvent.InviteAnswered -> _ui.update { if (it.outgoing?.id == e.id) it.copy(outgoingAnswer = e.outcome) else it }
+                    is CoreEvent.JoinRequestReceived -> _ui.update { it.copy(incomingJoin = e.request) }
+                    is CoreEvent.JoinRequestClosed -> _ui.update { if (it.incomingJoin?.id == e.id) it.copy(incomingJoin = null) else it }
+                    is CoreEvent.JoinRequestAnswered -> {
+                        // The answer can come before askToJoin returns: keep it for the id.
+                        _ui.update { if (it.outgoingJoin == null || it.outgoingJoin.id == e.id) it.copy(outgoingJoinAnswer = e.outcome, earlyJoinAnswer = e.id) else it }
+                    }
                     is CoreEvent.RemovedFromGroup -> _ui.update { it.copy(removedFromGroup = true) }
                     else -> {}
                 }
@@ -120,23 +140,32 @@ class DevicesState(core: FaveCore, scope: CoroutineScope) : StateHolder(core, sc
         val s = core.syncStatus()
         val n = core.nearbyDevices()
         val inv = core.pendingInvite()
-        _ui.update { it.copy(group = g, people = g.people, sync = s, nearby = n, incoming = inv ?: it.incoming?.takeIf { false }, removedFromGroup = g.removedFromGroup) }
+        val join = core.pendingJoinRequest()
+        _ui.update { it.copy(group = g, people = g.people, sync = s, nearby = n, incoming = inv, incomingJoin = join, removedFromGroup = g.removedFromGroup) }
     }
 
     fun renameThisDevice(name: String) = action { core.renameThisDevice(name) }
     fun setPersonName(name: String) = action { core.setPersonName(name) }
-    fun removeMember(deviceId: String) = action { core.removeMember(deviceId) }
+
+    /** One of my own devices (no person id counts as mine). */
+    fun isMine(d: DeviceInfo): Boolean = isMine(d, _ui.value.group)
+
+    /** Removes another of MY devices. A teammate's device is refused here: remove the whole person. */
+    fun removeMember(deviceId: String) {
+        val d = _ui.value.group?.members?.firstOrNull { it.id == deviceId }
+        if (d != null && !isMine(d)) return
+        action { core.removeMember(deviceId) }
+    }
+
+    /** "Remove <person>": every device of a teammate. */
     fun removePerson(personId: String) = action { core.removePerson(personId) }
-    fun changePassword(newPassword: String) = action { core.changePassword(newPassword) }
-    suspend fun revealPassword(): String? = attempt { core.revealPassword() }
     fun leaveGroup() = action { core.leaveGroup() }
     fun leaveSharedGroup() = action { core.leaveSharedGroup() }
-    suspend fun newDeviceCode(): String? = attempt { core.newDeviceCode() }
-    suspend fun newInvite(myDevice: Boolean): Invite? = attempt { core.newInvite(myDevice) }
     fun addPeer(host: String, port: Int) = action { core.addPeer(host, port) }
 
     /** Invites a nearby device; the answer arrives in [Ui.outgoingAnswer]. */
     suspend fun invite(nearbyId: String, mine: Boolean): OutgoingInvite? {
+        if (_ui.value.busy) return null
         _ui.update { it.copy(outgoing = null, outgoingAnswer = null) }
         val o = attempt { core.invite(nearbyId, mine) } ?: return null
         _ui.update { it.copy(outgoing = o, outgoingAnswer = it.outgoingAnswer) }
@@ -154,6 +183,60 @@ class DevicesState(core: FaveCore, scope: CoroutineScope) : StateHolder(core, sc
         action {
             core.answerInvite(i.id, accept, name)
             _ui.update { it.copy(incoming = null) }
+        }
+    }
+
+    // Ask to join
+
+    /**
+     * Asks a nearby device ([NearbyDevice.canAskToJoin]) to let this person join its shared
+     * group, as [name] (else my name in the team). The answer arrives in [Ui.outgoingJoinAnswer].
+     */
+    suspend fun askToJoin(nearbyId: String, name: String? = null): OutgoingJoinRequest? {
+        if (_ui.value.busy) return null
+        val n = name?.trim()?.takeIf { it.isNotEmpty() } ?: _ui.value.group?.myPersonName
+        _ui.update { it.copy(outgoingJoin = null, outgoingJoinAnswer = null, earlyJoinAnswer = null) }
+        val r = attempt { core.askToJoin(nearbyId, n) } ?: return null
+        _ui.update { if (it.earlyJoinAnswer == r.id) it.copy(outgoingJoin = r) else it.copy(outgoingJoin = r, outgoingJoinAnswer = null) }
+        return r
+    }
+
+    /** Withdraws the request (if still waiting) and closes it. */
+    fun cancelJoinRequest() {
+        val r = _ui.value.outgoingJoin ?: return
+        val waiting = _ui.value.outgoingJoinAnswer == null
+        _ui.update { it.copy(outgoingJoin = null, outgoingJoinAnswer = null) }
+        if (waiting) action { core.cancelJoinRequest(r.id) }
+    }
+
+    /** Accept (they join as a new teammate) or decline the request on screen. */
+    fun answerJoinRequest(accept: Boolean) {
+        val r = _ui.value.incomingJoin ?: return
+        action {
+            try {
+                core.answerJoinRequest(r.id, accept)
+            } finally {
+                _ui.update { if (it.incomingJoin?.id == r.id) it.copy(incomingJoin = null) else it }
+            }
+            if (accept) reload()
+        }
+    }
+
+    companion object {
+        /** One of my own devices (no person id counts as mine); a teammate's go only with "Remove <person>". */
+        fun isMine(d: DeviceInfo, g: GroupState?): Boolean {
+            val me = g?.myPersonId ?: ""
+            return (d.personId ?: me) == me
+        }
+
+        /** What the asking screen says when the answer came (as on Apple). */
+        fun joinOutcomeText(o: InviteOutcome, model: String): String = when (o) {
+            InviteOutcome.JOINED -> CoreText.f("You joined the shared group on %@", model)
+            InviteOutcome.DECLINED -> CoreText.f("%@ said no this time", model)
+            InviteOutcome.BUSY -> CoreText.f("%@ is answering someone else. Try again in a moment.", model)
+            InviteOutcome.ALREADY_MEMBER -> CoreText.l("You're already in this group")
+            InviteOutcome.NO_ANSWER -> CoreText.f("No answer from %@. Make sure FaveShare is open on it, then try again.", model)
+            InviteOutcome.FAILED -> CoreText.f("Couldn't join through %@. Try again.", model)
         }
     }
 }
@@ -210,22 +293,14 @@ class SettingsState(core: FaveCore, scope: CoroutineScope) : StateHolder(core, s
 }
 
 /**
- * Onboarding: create a group (password ≥ 10, optional person name) or join one (pick a device
- * or scan / type an invite, then the password, then "I'm new to this team" with a name or "Add
- * my device" with the code the other device shows). Mirrors the Apple onboarding steps.
+ * Onboarding: "Add my device" / "Invite to shared group" (nearby invitations), "Ask to join" a
+ * shared group nearby, or "This is my first device" (create a group: an optional person name;
+ * no password to pick, the core gets a random one nobody needs). Mirrors the Apple onboarding.
  */
 class OnboardingState(core: FaveCore, scope: CoroutineScope) : StateHolder(core, scope) {
-    enum class Step { WELCOME, CREATE, PICK_DEVICE, PASSWORD, WHO, DEVICE_CODE, INVITE_NAME, WORKING, DONE }
+    enum class Step { WELCOME, CREATE, ADD_MINE, INVITE, ASK_TO_JOIN, WORKING, DONE }
 
-    data class Ui(
-        val step: Step = Step.WELCOME,
-        val endpoint: PeerEndpoint? = null,
-        val invite: ScannedInvite? = null,
-        val password: String = "",
-        val attemptsLeft: Int? = null,
-        /** Seconds to wait after too many wrong passwords. */
-        val retryAfterSeconds: Int? = null,
-    )
+    data class Ui(val step: Step = Step.WELCOME, val created: Boolean = false)
 
     private val _ui = MutableStateFlow(Ui())
     val ui: StateFlow<Ui> = _ui.asStateFlow()
@@ -233,80 +308,28 @@ class OnboardingState(core: FaveCore, scope: CoroutineScope) : StateHolder(core,
     private fun go(step: Step) = _ui.update { it.copy(step = step) }
 
     fun startCreate() = go(Step.CREATE)
-    fun startJoin() = go(Step.PICK_DEVICE)
+    fun startAddMine() = go(Step.ADD_MINE)
+    fun startInvite() = go(Step.INVITE)
+    fun startAskToJoin() = go(Step.ASK_TO_JOIN)
 
     /** Back one step (system back on Android). */
     fun back() = _ui.update {
         it.copy(step = when (it.step) {
-            Step.CREATE, Step.PICK_DEVICE -> Step.WELCOME
-            Step.PASSWORD, Step.INVITE_NAME -> Step.PICK_DEVICE
-            Step.WHO -> Step.PASSWORD
-            Step.DEVICE_CODE -> Step.WHO
+            Step.CREATE, Step.ADD_MINE, Step.INVITE, Step.ASK_TO_JOIN -> Step.WELCOME
             else -> it.step
         })
     }
 
-    /** Creates the group; DONE on success, stays on CREATE with [error] otherwise. */
-    suspend fun create(password: String, personName: String?) {
-        if (password.length < 10) { fail(CoreText.l("Use at least 10 characters.")); return }
+    /** Creates the group with a random internal password; DONE on success, stays on CREATE with [error] otherwise. */
+    suspend fun create(personName: String?) {
         clearError()
         go(Step.WORKING)
-        val ok = attempt { core.createGroup(password, personName?.takeIf { it.isNotBlank() }) } != null
-        go(if (ok) Step.DONE else Step.CREATE)
+        val ok = attempt { core.createGroup(GroupSecret.random(), personName?.trim()?.takeIf { it.isNotEmpty() }) } != null
+        _ui.update { it.copy(step = if (ok) Step.DONE else Step.CREATE, created = ok) }
     }
 
-    /** A device from the nearby list or typed by address. */
-    fun pickDevice(endpoint: PeerEndpoint) = _ui.update { it.copy(endpoint = endpoint, invite = null, step = Step.PASSWORD) }
-
-    /** A scanned or typed invite link: joins without the password. False when the link is not an invite. */
-    fun useInvite(link: String): Boolean {
-        val inv = ScannedInvite.parse(link.trim()) ?: run { fail(CoreText.l("That isn't a FaveShare code.")); return false }
-        clearError()
-        _ui.update { it.copy(invite = inv, endpoint = inv.endpoint, step = if (inv.myDevice) Step.WORKING else Step.INVITE_NAME) }
-        if (inv.myDevice) scope.launch { joinWithInvite(null) }
-        return true
-    }
-
-    suspend fun joinWithInvite(name: String?) {
-        val inv = _ui.value.invite ?: return
-        go(Step.WORKING)
-        val ok = attempt { core.joinWithInvite(inv.endpoint, inv.code, name?.takeIf { it.isNotBlank() }) } != null
-        go(if (ok) Step.DONE else if (inv.myDevice) Step.PICK_DEVICE else Step.INVITE_NAME)
-    }
-
-    fun enterPassword(password: String) {
-        _ui.update { it.copy(password = password, step = Step.WHO) }
-    }
-
-    fun chooseMyDevice() = go(Step.DEVICE_CODE)
-
-    /** "I'm new to this team" with my name. */
-    suspend fun joinAsNewPerson(name: String?) = join(JoinAs.NewPerson(name?.takeIf { it.isNotBlank() }), Step.WHO)
-
-    /** "Add my device" with the code my other device shows. */
-    suspend fun joinAsMyDevice(code: String) = join(JoinAs.MyDevice(code.trim()), Step.DEVICE_CODE)
-
-    private suspend fun join(joinAs: JoinAs, from: Step) {
-        val ep = _ui.value.endpoint ?: return
-        clearError()
-        go(Step.WORKING)
-        try {
-            core.join(ep, _ui.value.password, joinAs)
-            _ui.update { it.copy(step = Step.DONE, attemptsLeft = null, retryAfterSeconds = null) }
-        } catch (e: CoreError.WrongPassword) {
-            fail(e.message)
-            _ui.update { it.copy(step = Step.PASSWORD, attemptsLeft = e.attemptsLeft) }
-        } catch (e: CoreError.TooManyAttempts) {
-            fail(e.message)
-            _ui.update { it.copy(step = Step.PASSWORD, retryAfterSeconds = e.retryAfterSeconds) }
-        } catch (e: CoreError.WrongDeviceCode) {
-            fail(e.message)
-            go(Step.DEVICE_CODE)
-        } catch (e: CoreError) {
-            fail(e.message)
-            go(from)
-        }
-    }
+    /** An invitation was accepted or a join request answered with Joined: onboarding is over. */
+    fun joined() = _ui.update { it.copy(step = Step.DONE, created = false) }
 }
 
 /**

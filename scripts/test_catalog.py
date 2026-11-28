@@ -55,7 +55,7 @@ KOTLIN_ANN = re.compile(r"^\s*@(?:kotlin\.test\.|org\.junit\.(?:jupiter\.api\.)?
 # `@Test fun name()` on one line (the annotation and the function together).
 KOTLIN_INLINE_FN = re.compile(r"^\s*@Test\b[^/]*?\bfun\s+(`[^`]+`|[A-Za-z0-9_]+)\s*\(")
 KOTLIN_FN = re.compile(r"^\s*(?:(?:public|internal|override|suspend|open)\s+)*fun\s+(`[^`]+`|[A-Za-z0-9_]+)\s*\(")
-TAG = re.compile(r"^\s*///?\s*(Case|Expected)\s*:\s*(.*)$", re.I)
+TAG = re.compile(r"^\s*///?\s*(Case|Expected)\s*(\([^)]*\))?\s*:\s*(.*)$", re.I)
 COMMENT = re.compile(r"^\s*///?\s?(.*)$")
 
 
@@ -79,7 +79,8 @@ def read_tags(lines: list[str], start: int, stop: int) -> tuple[str, str, int]:
         m = TAG.match(lines[i])
         if m:
             cur = cases if m.group(1).lower() == "case" else expected
-            cur.append(m.group(2).strip())
+            note = f" {m.group(2)}" if m.group(2) else ""   # "Expected (why): …" keeps the why
+            cur.append((m.group(3).strip() + note).strip())
             continue
         c = COMMENT.match(lines[i])
         if c and cur is not None and c.group(1).strip() and not lines[i].strip().startswith("// MARK"):

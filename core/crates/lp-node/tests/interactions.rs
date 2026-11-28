@@ -214,7 +214,8 @@ async fn clips_stop_for_a_device_that_left_or_was_removed_and_resume_after_a_cod
 // device (same person), in A's My devices made for the code with a random password
 // (auto_password, password not known); since 1.1 the join itself lists A and C (My devices)
 // and the shared group with B reaches C right after over My devices: C is then in it and
-// lists exactly A, B and C. (1.0 had one group of 3 at once.)
+// lists exactly A, B and C. (1.0 had one group of 3 at once.) Right after the join C lists
+// exactly A and C, or exactly A, B and C if the shared group has already arrived (in_shared).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn code_joins_into_a_group_made_by_a_nearby_invite() {
     let root = tmp();
@@ -252,13 +253,18 @@ async fn code_joins_into_a_group_made_by_a_nearby_invite() {
         v.sort();
         v
     };
-    assert_eq!(ids(&c), ac);
+    let mut abc = vec![a.node.device_id(), b.node.device_id(), c.node.device_id()];
+    abc.sort();
+    // One snapshot: the shared group may already have come over My devices (it follows the
+    // join at once; on a loaded machine the join's own reply can be the later of the two).
+    let snap = c.node.group_state().unwrap();
+    let mut listed: Vec<_> = snap.members.iter().map(|m| m.device).collect();
+    listed.sort();
+    assert_eq!(listed, if snap.in_shared { abc.clone() } else { ac });
     wait_until(10, "C gets the shared group", || {
         c.node.group_state().unwrap().in_shared
     })
     .await;
-    let mut abc = vec![a.node.device_id(), b.node.device_id(), c.node.device_id()];
-    abc.sort();
     wait_until(10, "C lists B", || ids(&c) == abc).await;
     assert!(c
         .node
@@ -732,8 +738,9 @@ async fn my_device_invitation_into_a_team_group() {
     assert!(!x.has(&private));
 }
 
-// Case: X removes A (a new person in X's shared group) from X's password Team; A then invites
-// B as its device.
+// Case: X removes A (a new person in X's shared group, one device) from X's password Team —
+// as a whole person: removing A's device alone is refused (Invalid) since 28 Nov 2026; A then
+// invites B as its device.
 // Expected: since 1.1 being removed from a shared group is not "this device was removed"
 // (that is about My devices; 1.0 showed the start screen: in_group true, removed true, phase
 // RemovedFromGroup, one RemovedFromGroup event): A simply forgets the shared group — in no
@@ -759,7 +766,13 @@ async fn a_removed_device_invites_its_own_new_device() {
         .await
         .unwrap();
     wait_until(10, "connected", || x.online() == 1).await;
-    x.node.remove_member(&a.node.device_id()).unwrap();
+    // Teammates are removed as a whole person (A is a person of one device).
+    let ann = a.node.group_state().unwrap().my_person;
+    assert!(matches!(
+        x.node.remove_member(&a.node.device_id()),
+        Err(lp_model::CoreError::Invalid(_))
+    ));
+    assert_eq!(x.node.remove_person(&ann).unwrap(), 1);
     wait_until(10, "A out of X's shared group", || {
         !a.node.group_state().unwrap().in_shared
     })

@@ -32,6 +32,11 @@ data class Toast(val message: String, val tone: ToastTone = ToastTone.OK, val ac
     private companion object { var next = 1L }
 }
 
+/** The "Ask to join" request this phone sent, while it waits and once it was answered. `model`: what the Nearby list called the device. */
+data class OutgoingJoin(val request: OutgoingJoinRequest, val model: String, val outcome: InviteOutcome? = null) {
+    val id: ULong get() = request.id
+}
+
 /** The invitation this phone sent, while it waits and once it was answered. */
 data class Outgoing(val invite: OutgoingInvite, val model: String, val mine: Boolean = false, val outcome: InviteOutcome? = null, val answeredName: String? = null)
 
@@ -76,10 +81,13 @@ class AppModel(
     var showAddSheet by mutableStateOf(false)
     var showPaywall by mutableStateOf(false)
     var onboarding by mutableStateOf<OnboardingEntry?>(null)
-    var pendingInvite by mutableStateOf<ScannedInvite?>(null)
     var nearby by mutableStateOf<List<NearbyDevice>>(emptyList())
     var incomingInvite by mutableStateOf<IncomingInvite?>(null)
     var outgoing by mutableStateOf<Outgoing?>(null)
+    /** Someone nearby asks to join this phone's shared group (a sheet over everything). */
+    var incomingJoin by mutableStateOf<IncomingJoinRequest?>(null)
+    /** The "Ask to join" request this phone sent. */
+    var outgoingJoin by mutableStateOf<OutgoingJoin?>(null)
     var started by mutableStateOf(false)
 
     val networkAllowed: Boolean get() = sync.networkAllowed.value
@@ -113,6 +121,7 @@ class AppModel(
     suspend fun didBecomeActive() {
         start()
         if (incomingInvite == null) incomingInvite = core.pendingInvite()
+        if (incomingJoin == null) incomingJoin = runCatching { core.pendingJoinRequest() }.getOrNull()
         reloadNearby()
         if (onboarding == null) checkClipboardOnOpen()
     }
@@ -172,8 +181,24 @@ class AppModel(
                     }
                 }
             }
+            is CoreEvent.JoinRequestReceived -> incomingJoin = e.request
+            is CoreEvent.JoinRequestClosed -> if (incomingJoin?.id == e.id) incomingJoin = null
+            is CoreEvent.JoinRequestAnswered -> {
+                val o = outgoingJoin
+                if (o != null && o.id == e.id) {
+                    outgoingJoin = o.copy(outcome = e.outcome)
+                    if (e.outcome == InviteOutcome.JOINED) {
+                        scope.launch { reloadAll(); reloadNearby() }
+                        // Asked from the welcome screen: this phone is in the shared group now.
+                        if (onboarding != null) onboarding = null
+                    }
+                } else if (o == null) earlyJoinAnswer = e.id to e.outcome
+            }
         }
     }
+
+    /** An answer that arrived before askToJoin returned (fast "busy" / "declined"). */
+    private var earlyJoinAnswer: Pair<ULong, InviteOutcome>? = null
 
     // Nearby invites
 
@@ -183,7 +208,7 @@ class AppModel(
     }
 
     suspend fun invite(d: NearbyDevice, mine: Boolean = false) {
-        if (!requirePaid()) return
+        if (!requirePaid() || busy) return
         try {
             outgoing = Outgoing(core.invite(d.id, mine), d.model, mine)
         } catch (e: CoreError) { showError(e); reloadNearby() }
@@ -212,6 +237,66 @@ class AppModel(
             false
         }
     }
+
+    // Ask to join
+
+    /** Nearby devices whose shared group this phone can ask to join. */
+    val joinable: List<NearbyDevice> get() = nearby.filter { it.canAskToJoin }
+
+    /** An invitation or a request is on its way: one at a time. */
+    val busy: Boolean get() = outgoing != null || outgoingJoin != null
+
+    /** Ask a nearby member to let this person join its shared group, as [name] (else my name in the team). */
+    suspend fun askToJoin(d: NearbyDevice, name: String? = null) {
+        if (!requirePaid() || busy) return
+        val n = name?.trim()?.takeIf { it.isNotEmpty() } ?: groupState?.myPersonName
+        earlyJoinAnswer = null
+        try {
+            val r = core.askToJoin(d.id, n)
+            val early = earlyJoinAnswer?.takeIf { it.first == r.id }?.second
+            earlyJoinAnswer = null
+            outgoingJoin = OutgoingJoin(r, d.model, early)
+        } catch (e: CoreError) { showError(e); reloadNearby() }
+    }
+
+    /** [shown]: the request the sheet showed (closing the sheet may already have cleared [outgoingJoin]). */
+    suspend fun cancelOutgoingJoin(shown: OutgoingJoin? = null) {
+        val o = shown ?: outgoingJoin
+        if (o != null && o.outcome == null) runCatching { core.cancelJoinRequest(o.id) }
+        if (shown == null || outgoingJoin?.id == shown.id) outgoingJoin = null
+    }
+
+    /** Accept (they join as a new person) or decline the request on screen. True when handled. */
+    suspend fun answerJoinRequest(req: IncomingJoinRequest, accept: Boolean): Boolean {
+        if (accept && !requirePaid()) return false
+        return try {
+            core.answerJoinRequest(req.id, accept)
+            if (incomingJoin?.id == req.id) incomingJoin = null
+            if (accept) { reloadGroup(); show(tf("%@ joined your shared group", req.fromName)) }
+            true
+        } catch (e: CoreError) {
+            if (incomingJoin?.id == req.id) incomingJoin = null
+            showError(e)
+            false
+        }
+    }
+
+    /** What the asking screen says when the answer came. */
+    fun joinOutcomeText(o: InviteOutcome, model: String): String = when (o) {
+        InviteOutcome.JOINED -> tf("You joined the shared group on %@", model)
+        InviteOutcome.DECLINED -> tf("%@ said no this time", model)
+        InviteOutcome.BUSY -> tf("%@ is answering someone else. Try again in a moment.", model)
+        InviteOutcome.ALREADY_MEMBER -> t("You're already in this group")
+        InviteOutcome.NO_ANSWER -> tf("No answer from %@. Make sure FaveShare is open on it, then try again.", model)
+        InviteOutcome.FAILED -> tf("Couldn't join through %@. Try again.", model)
+    }
+
+    /** Creates the group: no password to pick (the core gets a random one nobody needs). Returns an error message, or null. */
+    suspend fun createGroup(personName: String?): String? = try {
+        core.createGroup(GroupSecret.random(), personName?.trim()?.takeIf { it.isNotEmpty() })
+        reloadGroup()
+        null
+    } catch (e: CoreError) { e.message?.takeIf { it.isNotBlank() } ?: t("Something went wrong. Try again.") }
 
     fun outcomeText(o: InviteOutcome, name: String, mine: Boolean = false): String = when (o) {
         InviteOutcome.JOINED -> if (mine) tf("%@ is now one of your devices", name) else tf("%@ joined your shared group", name)
@@ -257,8 +342,18 @@ class AppModel(
 
     // Commands
 
+    /** Devices › one of my devices › Remove from group. A teammate's devices go only with "Remove <person>". */
     suspend fun removeDevice(d: DeviceInfo) {
+        if (!isMine(d, groupState)) return
         try { core.removeMember(d.id); show(tf("%@ removed from your sync group", d.name), ToastTone.ERROR) } catch (e: CoreError) { showError(e) }
+    }
+
+    /** Devices › "Remove <person>…": every device of a teammate. */
+    suspend fun removePerson(p: PersonGroup) {
+        try {
+            core.removePerson(p.id)
+            reloadGroup()
+        } catch (e: CoreError) { showError(e) }
     }
 
     suspend fun setCollectionTeam(c: CollectionInfo, team: Boolean) {
@@ -267,18 +362,6 @@ class AppModel(
             reloadCollections()
             show(if (team) tf("“%@” is shared with your team", c.name) else tf("“%@” is Only me now", c.name))
         } catch (e: CoreError) { showError(e) }
-    }
-
-    /** `faveshare://join?...` opened from a QR code scanned with the camera app. */
-    fun openInviteLink(link: String) {
-        val inv = ScannedInvite.parse(link) ?: return
-        if (groupState?.hasGroup == true) {
-            show(t("This iPhone already syncs with other devices. To join different ones, first tap Stop syncing this iPhone under Devices."), ToastTone.WARN)
-            return
-        }
-        if (!requirePaid()) return
-        pendingInvite = inv
-        if (onboarding == null) onboarding = OnboardingEntry.WELCOME
     }
 
     suspend fun renameThisDevice(raw: String) {
@@ -443,4 +526,12 @@ class AppModel(
     }
 
     fun showError(e: Throwable) = show(e.message?.takeIf { it.isNotBlank() } ?: t("Something went wrong. Try again."), ToastTone.ERROR)
+
+    companion object {
+        /** One of my own devices (no person id counts as mine). A teammate's devices go only with "Remove <person>". */
+        fun isMine(d: DeviceInfo, g: GroupState?): Boolean {
+            val me = g?.myPersonId ?: ""
+            return (d.personId ?: me) == me
+        }
+    }
 }

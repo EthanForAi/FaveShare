@@ -442,7 +442,7 @@ async fn accepting_moves_my_whole_person_to_the_new_group() {
 /// INV-14, INV-15: removing a device in a group made by an invite changes the password by
 /// itself (the removed device's configuration no longer matches); the removed device can be
 /// invited again.
-// Case: in a group made by invitation, A removes B, then invites B again.
+// Case: in a group made by invitation, A removes B (B's person, one device), then invites B again.
 // Expected: A's epoch rises by itself and password_change_recommended is false; B sees removed; B with its old tag
 // is invitable (1 nearby); the re-invite is Joined, B is in the group, not removed, at A's epoch.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -467,7 +467,9 @@ async fn removal_changes_the_secret_and_the_removed_device_can_be_invited_again(
         .unwrap()
         .1;
 
-    a.node.remove_member(&b.node.device_id()).unwrap();
+    // A teammate goes as a whole person (B is one device).
+    let bp = b.node.group_state().unwrap().my_person;
+    assert_eq!(a.node.remove_person(&bp).unwrap(), 1);
     wait_until(10, "INV-14: password changed by itself", || {
         a.node.group_state().unwrap().shared_epoch.unwrap() > epoch
     })
@@ -644,7 +646,7 @@ async fn offline_device_cannot_be_invited() {
 /// device without Wi-Fi is not reachable either.
 // Case: A's network is not allowed and A invites B; then A is allowed but B's network is not.
 // Expected: first invite fails with exactly CoreError::NetworkNotAllowed; the second fails with
-// CoreError::Io("Connection refused …") (B's listener is closed); B advertises nothing
+// a connection error (Io "Connection refused …" / "Invalid argument …", or Closed, while B's listener closes); B advertises nothing
 // (discovery_info None); no invitation reaches B (no pending invite, no InviteReceived) and A
 // gets no InviteAnswered.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -662,9 +664,14 @@ async fn no_network_no_invites() {
     a.node.set_network_allowed(true);
     a.port().await;
     b.node.set_network_allowed(false);
+    // B's port was just closed: macOS answers the connect with "Connection refused", or with
+    // "Invalid argument" (EINVAL) while the closed socket is still being torn down, or the
+    // connection opens and is closed at once (Closed) when B's listener stops right then.
+    // Either way the invitation fails at once with a connection error.
     let err = a.node.invite(&id).await.unwrap_err();
     assert!(
-        matches!(&err, CoreError::Io(m) if m.contains("Connection refused")),
+        matches!(&err, CoreError::Io(m) if m.contains("Connection refused") || m.contains("Invalid argument"))
+            || err == CoreError::Closed,
         "{err:?}"
     );
     assert!(
@@ -728,7 +735,7 @@ async fn too_many_invitations_are_refused() {
 // "Expected result" is what the assertions below check).
 /// INV-20: a member invites a third device into an existing (password) group: it joins as a
 /// new person and the group keeps its typed password (no automatic changes there).
-// Case: Mine (A's own second device, in a typed-password team) invites B; B accepts as "Anna"; later A removes B.
+// Case: Mine (A's own second device, in a typed-password team) invites B; B accepts as "Anna"; later A removes B's person (one device: teammates go as a whole person).
 // Expected: B's invite shows person "Wen" and people ["Wen"]; outcome Joined; group has auto_password false and password_known true;
 // after removal the epoch is unchanged and password_change_recommended is true.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -772,7 +779,8 @@ async fn invite_into_a_password_group() {
     })
     .await;
     let (epoch, sepoch) = (ga.epoch, ga.shared_epoch);
-    a.node.remove_member(&b.node.device_id()).unwrap();
+    let bp = b.node.group_state().unwrap().my_person;
+    assert_eq!(a.node.remove_person(&bp).unwrap(), 1, "B's person: one device");
     wait_until(10, "the shared group's secret changes by itself", || {
         a.node.group_state().unwrap().shared_epoch > sepoch
     })
@@ -1099,7 +1107,8 @@ async fn the_inviter_removed_while_its_invitation_shows() {
     assert_eq!(people, vec!["Ann".to_string(), "Xu".to_string()]);
     assert_eq!(inv.people[0], "Ann", "the inviter's person first");
 
-    x.node.remove_member(&a.node.device_id()).unwrap();
+    let ap = a.node.group_state().unwrap().my_person;
+    assert_eq!(x.node.remove_person(&ap).unwrap(), 1, "A's person: one device");
     wait_until(10, "A out of X's shared group", || {
         !a.node.group_state().unwrap().in_shared
     })

@@ -2,7 +2,7 @@ import SwiftUI
 import LocalPocketKit
 import LocalPocketUI
 
-/// Devices: create the group, members with status, remove, password, add a device.
+/// Devices: create the group, members with status, invite, ask to join, remove.
 struct DevicesScreen: View {
     @Environment(AppEnvironment.self) private var env
 
@@ -43,8 +43,7 @@ struct DevicesScreen: View {
                         if dev.group.inShared { LeaveSharedRow() }
                         NearbyCard(intro: false)
                         YourNameCard()
-                        if !dev.group.autoPassword { PasswordCard() }
-                        AddDeviceCard()
+                        ConnectByAddressCard()
                         LeaveGroupCard()
                     }
                     NoteBanner(symbol: "wifi", tint: LP.sky,
@@ -58,16 +57,15 @@ struct DevicesScreen: View {
         }
         .alert(Text(removeTitle), isPresented: Binding(get: { dev.memberToRemove != nil }, set: { if !$0 { dev.memberToRemove = nil } })) {
             Button("Cancel", role: .cancel) { dev.memberToRemove = nil }
-            Button("Remove", role: .destructive) { Task { await dev.confirmRemove() } }
+            Button("Remove", role: .destructive) { let d = dev.memberToRemove; Task { await dev.confirmRemove(d) } }
         } message: {
-            Text("Sync stops right away. Favorites already on the \(dev.memberToRemove?.kind.displayName ?? "") stay there and cannot be erased from here. Change the group password next so it cannot rejoin.")
+            Text("Sync stops right away. Favorites already on the \(dev.memberToRemove?.kind.displayName ?? "") stay there and cannot be erased from here.")
         }
-        .sheet(isPresented: $dev.showChangePassword) { ChangePasswordSheet() }
         .alert(Text(removePersonTitle), isPresented: Binding(get: { dev.personToRemove != nil }, set: { if !$0 { dev.personToRemove = nil } })) {
             Button("Cancel", role: .cancel) { dev.personToRemove = nil }
-            Button("Remove", role: .destructive) { Task { await dev.confirmRemovePerson() } }
+            Button("Remove", role: .destructive) { let p = dev.personToRemove; Task { await dev.confirmRemovePerson(p) } }
         } message: {
-            Text("All of their devices stop syncing with the group. What they already have stays on their devices. Change the group password next so they cannot rejoin with it.")
+            Text("All of their devices stop syncing with the group. What they already have stays on their devices.")
         }
         .task { await dev.refresh() }
     }
@@ -109,12 +107,6 @@ struct DevicesScreen: View {
                 Button("OK") { dev.versionMismatchDevice = nil }.buttonStyle(.ghostPill)
             }
         }
-        if dev.group.passwordChangeRecommended && dev.group.hasGroup {
-            NoteBanner(symbol: "exclamationmark.triangle.fill", tint: LP.tang,
-                       text: Text("A device was removed. Change the password so it cannot rejoin.")) {
-                Button("Change it") { dev.showChangePassword = true }.buttonStyle(.primaryPill)
-            }
-        }
     }
 }
 
@@ -152,22 +144,26 @@ struct PersonHeader: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: person.isMe ? "person.fill" : "person")
-                .font(.system(size: 12, weight: .semibold))
-                .accessibilityHidden(true)
-            Text(title).font(.system(size: 13, weight: .semibold))
-            Text(String(localized: "· \(person.devices.count) devices")).font(.system(size: 12)).foregroundStyle(LP.muted)
+            // Only the title reads as one header; the Remove button stays its own element so
+            // VoiceOver (and UI tests) can reach it — combining the whole row swallowed it.
+            HStack(spacing: 6) {
+                Image(systemName: person.isMe ? "person.fill" : "person")
+                    .font(.system(size: 12, weight: .semibold))
+                    .accessibilityHidden(true)
+                Text(title).font(.system(size: 13, weight: .semibold))
+                Text(String(localized: "· \(person.devices.count) devices")).font(.system(size: 12)).foregroundStyle(LP.muted)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
             Spacer()
             if Self.canRemove(person) {
-                Button("Remove person…") { env.devices.personToRemove = person }
+                Button(String(localized: "Remove \(title)…")) { env.devices.personToRemove = person }
                     .buttonStyle(.textPill)
-                    .accessibilityLabel(Text("Remove \(title)"))
+                    .accessibilityIdentifier("devices.removePerson.\(person.id)")
             }
         }
         .foregroundStyle(person.isMe ? LP.primary : LP.ink)
         .padding(.top, 6)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
     }
 
     private var title: String { Self.title(person) }
@@ -180,7 +176,7 @@ struct PersonHeader: View {
         return person.name ?? String(localized: "Teammate")
     }
 
-    /// "Remove person…" shows for a teammate with at least one device other than this Mac.
+    /// "Remove <person>…" shows for a teammate with at least one device other than this Mac.
     static func canRemove(_ person: PersonGroup) -> Bool {
         !person.isMe && person.devices.contains(where: { !$0.isThisDevice })
     }
@@ -255,7 +251,7 @@ private struct LeaveGroupCard: View {
         .confirmationDialog(Text("Stop syncing this Mac?"), isPresented: $confirm, titleVisibility: .visible) {
             Button("Stop syncing", role: .destructive) { Task { await env.devices.leaveGroup() } }
         } message: {
-            Text("This Mac stops syncing with your other devices and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices or accept an invitation.")
+            Text("This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, accept an invitation or ask to join.")
         }
     }
 }
@@ -291,8 +287,12 @@ private struct MemberCard: View {
                 StatusPill(String(localized: "Here"), tint: LP.primary)
             } else {
                 StatusPill(member.online ? String(localized: "Online") : String(localized: "Away"), tint: member.online ? LP.mint : LP.tang)
-                Button("Remove") { env.devices.memberToRemove = member }.buttonStyle(.ghostPill)
-                    .accessibilityLabel(Text("Remove \(member.name)"))
+                // A teammate's device goes only with its person ("Remove <person>…" above it).
+                if !shared {
+                    Button("Remove") { env.devices.memberToRemove = member }.buttonStyle(.ghostPill)
+                        .accessibilityLabel(Text("Remove \(member.name)"))
+                        .accessibilityIdentifier("devices.removeDevice.\(member.id)")
+                }
             }
         }
         .padding(12)
@@ -312,166 +312,10 @@ private struct MemberCard: View {
     }
 }
 
-private struct PasswordCard: View {
-    @Environment(AppEnvironment.self) private var env
-
-    var body: some View {
-        let dev = env.devices
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Group password").font(.system(size: 15, weight: .semibold))
-                Text("Type it once on each new device. Anyone on your network who knows it can join.")
-                    .font(.system(size: 13)).foregroundStyle(LP.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            Text(dev.revealedPassword ?? "•••••••••••••••")
-                .font(.system(size: 13, design: .monospaced))
-                .tracking(0.6)
-                .textSelection(.enabled)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(LP.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
-                .accessibilityLabel(dev.revealedPassword == nil ? Text("Password hidden") : Text(dev.revealedPassword ?? ""))
-            Button(dev.revealedPassword == nil ? "Show" : "Hide") { Task { await dev.toggleReveal() } }.buttonStyle(.ghostPill)
-            Button("Change…") { dev.showChangePassword = true }.buttonStyle(.ghostPill)
-        }
-        .padding(14)
-        .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
-    }
-}
-
-/// How a joining Mac proves it may join.
-enum JoinMethod: Hashable {
-    case code, password
-}
-
-/// Join the group another device already has: pick it from the Bonjour list (or type its
-/// address), then type the code it shows (no password) or the group password.
-struct JoinGroupCard: View {
-    @Environment(AppEnvironment.self) private var env
-    @State private var picked: PeerEndpoint?
-    @State private var address = ""
-    @State private var password = ""
-    @State private var error: String?
-    @State private var busy = false
-    @State private var method: JoinMethod = .code
-    @State private var code = ""
-    @State private var name = ""
-
-    var body: some View {
-        let dev = env.devices
-        Card(padding: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Or join a group you already have").font(LP.display(15, .semibold))
-                Text("On a device in the group, open Devices › Add a device and show a code. Pick that device here and type the code, or use the group password.")
-                    .font(.system(size: 13)).foregroundStyle(LP.muted)
-            }
-            if dev.nearby.isEmpty {
-                HStack(spacing: 8) {
-                    if dev.sync != nil, !dev.localNetworkDenied { ProgressView().controlSize(.small) }
-                    Text(dev.localNetworkDenied ? "Local Network access is off, so nearby devices can't be found. Enter the address instead."
-                                                : "Looking for FaveShare on this network…")
-                        .font(.system(size: 12)).foregroundStyle(LP.muted)
-                }
-            } else {
-                VStack(spacing: 6) {
-                    ForEach(dev.nearby) { p in
-                        Button { picked = p; address = "" } label: {
-                            HStack(spacing: 10) {
-                                Image(systemName: p.kind.symbol).frame(width: 18)
-                                Text(p.name).font(.system(size: 13, weight: .semibold))
-                                Spacer()
-                                if let c = p.shortCode {
-                                    Text(c).font(.system(size: 13, weight: .bold, design: .monospaced)).tracking(1.5)
-                                }
-                                Image(systemName: picked == p ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(picked == p ? LP.primary : LP.muted)
-                            }
-                            .padding(8)
-                            .background(LP.surface2, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text("\(p.name), code \(p.shortCode ?? "")"))
-                    }
-                }
-            }
-            HStack(spacing: 8) {
-                Text("Address").font(.system(size: 12, weight: .semibold)).foregroundStyle(LP.muted)
-                TextField("192.168.1.20:52011", text: $address)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 13, design: .monospaced))
-                    .onChange(of: address) { _, a in if !a.isEmpty { picked = nil } }
-            }
-            Picker("How do you join?", selection: $method) {
-                Text("Code from that device").tag(JoinMethod.code)
-                Text("Group password").tag(JoinMethod.password)
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("join.method")
-            switch method {
-            case .code:
-                TextField("Code, like K7Q2-M9XD", text: $code)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 13, design: .monospaced))
-                    .onSubmit(join)
-                    .accessibilityIdentifier("join.inviteCode")
-                TextField("Your name (if it's a family invite)", text: $name)
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("join.personName")
-                Text("Add my device codes make this Mac yours, with all your favorites. Invite family codes make you a new person who sees Team collections.")
-                    .font(.system(size: 12)).foregroundStyle(LP.muted)
-            case .password:
-                SecureField("Group password", text: $password)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit(join)
-                TextField("Your name, as others in the group will see it", text: $name)
-                    .textFieldStyle(.roundedBorder)
-                Text("With the password you join as a new person: you see only Team collections. To make this Mac one of your devices, use a code from your other device.")
-                    .font(.system(size: 12)).foregroundStyle(LP.muted)
-            }
-            if let error { Text(error).font(.system(size: 13, weight: .semibold)).foregroundStyle(LP.danger) }
-            HStack {
-                Spacer()
-                if busy { ProgressView().controlSize(.small) }
-                Button("Join group", action: join)
-                    .buttonStyle(.primaryPill)
-                    .disabled(busy || (method == .code ? code.trimmingCharacters(in: .whitespaces).count < 8 : password.isEmpty)
-                              || (picked == nil && address.trimmingCharacters(in: .whitespaces).isEmpty))
-            }
-        }
-    }
-
-    private func join() {
-        let target = picked, typed = address
-        guard !busy, target != nil || !typed.isEmpty else { return }
-        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let personName: String? = n.isEmpty ? nil : n
-        busy = true
-        error = nil
-        let m = method, pw = password, c = code
-        Task {
-            let endpoint = target ?? LocalAddress.parse(typed).map { PeerEndpoint(host: $0.host, port: $0.port, name: $0.host, kind: .other, shortCode: nil, groupTag: nil) }
-            if let endpoint {
-                error = m == .code
-                    ? await env.devices.joinWithCode(endpoint, code: c, name: personName)
-                    : await env.devices.join(endpoint, password: pw, as: .newPerson(name: personName))
-            } else {
-                error = String(localized: "Type the address as shown on the other device, like 192.168.1.20:52011.")
-            }
-            busy = false
-            if error == nil { password = ""; code = "" }
-        }
-    }
-}
-
-/// Create the sync group with a password (≥ 10 characters, strength meter).
+/// Create the sync group: just a name (optional); no password to pick.
 struct CreateGroupCard: View {
     @Environment(AppEnvironment.self) private var env
     @State private var name = ""
-    @State private var password = ""
     @State private var error: String?
     @State private var busy = false
 
@@ -481,14 +325,14 @@ struct CreateGroupCard: View {
                 PocketMark(size: 40)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Create your sync group").font(LP.display(17, .semibold))
-                    Text("Pick a group password. You type it once on each device you add.")
+                    Text("Then add your other devices and invite family from Devices.")
                         .font(.system(size: 13)).foregroundStyle(LP.muted)
                 }
             }
             TextField("Your name (optional, for a team)", text: $name)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("create.personName")
-            PasswordEntry(password: $password, onSubmit: create)
+                .onSubmit(create)
             if let error { Text(error).font(.system(size: 13, weight: .semibold)).foregroundStyle(LP.danger) }
             HStack {
                 Text("Your favorites go to all your devices. Teammates only see collections you share with the team.")
@@ -499,128 +343,20 @@ struct CreateGroupCard: View {
                 }
                 Button("Create group", action: create)
                     .buttonStyle(.primaryPill)
-                    .disabled(PasswordStrength.evaluate(password) == .tooShort || busy)
+                    .disabled(busy)
+                    .accessibilityIdentifier("create.submit")
             }
         }
     }
 
     private func create() {
+        guard !busy else { return }
         busy = true
-        let pw = password, n = name
+        let n = name
         Task {
-            error = await env.devices.createGroup(password: pw, personName: n)
+            error = await env.devices.createGroup(personName: n)
             busy = false
-            if error == nil { password = "" }
         }
-    }
-}
-
-/// Password field with show/hide, a suggestion and the strength meter.
-struct PasswordEntry: View {
-    @Binding var password: String
-    var onSubmit: () -> Void
-    @State private var visible = false
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        let strength = PasswordStrength.evaluate(password)
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Group {
-                    if visible {
-                        TextField("Group password", text: $password)
-                    } else {
-                        SecureField("Group password", text: $password)
-                    }
-                }
-                .textFieldStyle(.plain)
-                .font(.system(size: 14, design: .monospaced))
-                .focused($focused)
-                .onSubmit(onSubmit)
-                Button { visible.toggle() } label: { Image(systemName: visible ? "eye.slash" : "eye") }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(LP.muted)
-                    .help(visible ? Text("Hide password") : Text("Show password"))
-                    .accessibilityLabel(visible ? Text("Hide password") : Text("Show password"))
-            }
-            .padding(10)
-            .background(LP.surface2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(focused ? LP.primary : LP.line, lineWidth: 1.5))
-            HStack(spacing: 10) {
-                StrengthMeter(strength: strength, empty: password.isEmpty)
-                Spacer()
-                Button("Suggest one") {
-                    password = PasswordStrength.suggestion()
-                    visible = true
-                }
-                .buttonStyle(.textPill)
-            }
-        }
-    }
-}
-
-struct StrengthMeter: View {
-    let strength: PasswordStrength
-    var empty = false
-
-    var body: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 4) {
-                ForEach(1...4, id: \.self) { i in
-                    Capsule()
-                        .fill(i <= strength.rawValue ? color : LP.line)
-                        .frame(width: 34, height: 6)
-                }
-            }
-            Text(empty ? String(localized: "At least 10 characters") : strength.label)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(empty ? LP.muted : (strength == .tooShort ? LP.tang : color))
-        }
-        .animation(LP.spring, value: strength)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Password strength: \(strength.label)"))
-    }
-
-    private var color: Color {
-        switch strength {
-        case .tooShort, .weak: return LP.coral
-        case .fair: return LP.tang
-        case .good: return LP.mint
-        case .strong: return LP.mint
-        }
-    }
-}
-
-struct ChangePasswordSheet: View {
-    @Environment(AppEnvironment.self) private var env
-    @Environment(\.dismiss) private var dismiss
-    @State private var password = ""
-    @State private var error: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Change group password").font(LP.display(17, .semibold))
-            Text("Devices already in the group stay joined. New devices, and any device you removed, need the new password.")
-                .font(.system(size: 13)).foregroundStyle(LP.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            PasswordEntry(password: $password, onSubmit: save)
-            if let error { Text(error).font(.system(size: 13, weight: .semibold)).foregroundStyle(LP.danger) }
-            HStack {
-                Spacer()
-                Button("Cancel") { dismiss() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
-                Button("Change password", action: save)
-                    .buttonStyle(.primaryPill)
-                    .disabled(PasswordStrength.evaluate(password) == .tooShort)
-            }
-        }
-        .padding(20)
-        .frame(width: 460)
-        .background(LP.surface)
-    }
-
-    private func save() {
-        let pw = password
-        Task { error = await env.devices.changePassword(pw) }
     }
 }
 

@@ -20,7 +20,6 @@ SIM = os.environ.get("XP_SIM", "XP iPhone")
 ADB = os.path.expanduser("~/Library/Android/sdk/platform-tools/adb")
 EMU = "emulator-5580"
 PKG = "com.localpocket.android"
-PW = "correct horse battery"
 NAMES = {"M": "QA Mac", "I": "QA iPhone", "A": "QA Android", "W": "QA PC"}
 PLAT = {"M": "mac", "I": "iphone", "A": "android", "W": "windows"}
 RESULTS = []
@@ -250,46 +249,82 @@ def find_title(dev, title):
 
 
 # suites ---------------------------------------------------------------------
-def join_pair(c, j, how, cid):
-    """Creator c makes a group; j joins by `how` (D code, P password new person, C invite, X wrong then right)."""
-    t0 = time.time()
-    c.cmd("createGroup", password=PW, person="Anna")
-    h, p = c.addr_for(j)
-    if how == "D":
-        code = c.cmd("deviceCode")["code"]
-        j.cmd("join", host=h, port=p, password=PW, code=code, timeout=40)
-    elif how == "P":
-        j.cmd("join", host=h, port=p, password=PW, person="Ben", timeout=40)
-    elif how == "C":
-        inv = c.cmd("invite", mine=False)
-        j.cmd("joinInvite", host=h, port=p, code=inv["code"], name="Ben", timeout=40)
-    elif how == "X":
+def show(viewer, target, flag=None):
+    """`viewer` "discovers" `target` (static DNS-SD record: no multicast between simulator/emulator/JVM).
+    `flag`: wait until the record says so ("i" takes invitations, "j" takes join requests) — a just
+    launched app advertises before it is ready."""
+    info = wait_for(lambda: (lambda i: i if i and (flag is None or i["txt"].get(flag) == "1") else None)(target.cmd("info")), 20)
+    if not info:
+        raise AgentError(f"{target.name}: not advertising")
+    h, p = target.addr_for(viewer)
+    viewer.cmd("see", host=h, port=p, instance=info["instance"], txt=info["txt"])
+    return info["instance"]
+
+
+def retry_seen(see, viewer, target, act, ask=False, tries=4):
+    """The Mac and iPhone apps also run real Bonjour, whose results replace the static record
+    (peersChanged is the whole list), so a device seen a moment ago can be gone when the
+    invitation or request is sent. Show it again and retry; the last error is raised."""
+    last = None
+    for _ in range(tries):
+        inst = see()
+        if not wait_for(lambda: any(d["id"] == inst and (d["canAskToJoin"] or not ask) for d in viewer.cmd("nearby")), 10):
+            last = AgentError(f"{viewer.name} does not see {target.name} nearby"); continue
         try:
-            j.cmd("join", host=h, port=p, password="wrong horse", person="Ben", timeout=40)
-            return record(cid, "wrong password refused, then right one joins", "wrong password accepted", False)
+            return act(inst)
         except AgentError as e:
-            wrong = str(e)
-        if j.cmd("state")["hasGroup"]:
-            return record(cid, "wrong password refused, no group", "has group after wrong password", False)
-        j.cmd("join", host=h, port=p, password=PW, person="Ben", timeout=40)
+            last = e
+            time.sleep(1)
+    raise last
+
+
+def admit(c, j, how, name=None):
+    """Join `j` to `c`'s group (decision of 28 Nov 2026: invitations and Ask to join only).
+    D: c invites j as "Add my device"; N: c invites j to the shared group; J: j asks c to join. Returns (number on c, number on j)."""
+    if how in "DN":
+        out = retry_seen(lambda: show(c, j, "i"), c, j, lambda inst: c.cmd("inviteNearby", id=inst, mine=(how == "D"), timeout=40))
+        inv = wait_for(lambda: j.cmd("pendingInvite"), 20)
+        if not inv:
+            raise AgentError(f"{j.name}: no invitation shown")
+        j.cmd("answerInvite", id=inv["id"], accept=True, name=None if how == "D" else name, timeout=40)
+        o = wait_for(lambda: c.cmd("inviteOutcome", id=out["id"])["outcome"], 20)
+        if o != "joined":
+            raise AgentError(f"invitation outcome {o}")
+        return out["number"], inv["number"]
+    out = retry_seen(lambda: show(j, c, "j"), j, c, lambda inst: j.cmd("askToJoin", id=inst, name=name, timeout=40), ask=True)
+    req = wait_for(lambda: c.cmd("pendingJoin"), 20)
+    if not req:
+        raise AgentError(f"{c.name}: no join request shown")
+    c.cmd("answerJoin", id=req["id"], accept=True, timeout=40)
+    o = wait_for(lambda: j.cmd("joinOutcome", id=out["id"])["outcome"], 25)
+    if o != "joined":
+        raise AgentError(f"ask-to-join outcome {o}")
+    return req["number"], out["number"]
+
+
+def join_pair(c, j, how, cid):
+    """Creator c makes a group; j joins by `how`: D "Add my device", N "Invite to shared group", J "Ask to join"."""
+    t0 = time.time()
+    c.cmd("createGroup", person="Anna")
+    nc, nj = admit(c, j, how, name="Ben")
     took = time.time() - t0
     link(c, j)
     sc = wait_for(lambda: members_ok(c, 2), 20)
     sj = wait_for(lambda: members_ok(j, 2), 20)
-    ok = bool(sc and sj)
-    detail = f"join {took:.1f}s; creator sees {len(c.cmd('state')['members'])}, joiner sees {len(j.cmd('state')['members'])}"
+    ok = bool(sc and sj) and nc == nj
+    detail = f"join {took:.1f}s; numbers {nc}/{nj}; creator sees {len(c.cmd('state')['members'])}, joiner sees {len(j.cmd('state')['members'])}"
     if ok:
         kinds_c = sorted(m["kind"] for m in sc["members"])
-        want = sorted([PLAT[c.key] if PLAT[c.key] != "windows" else "windows", PLAT[j.key]])
         same_person = (sj["personId"] == sc["personId"])
         if how == "D" and not same_person:
             ok, detail = False, detail + "; joined as another person"
-        if how in "PCX" and same_person:
+        if how in "NJ" and same_person:
             ok, detail = False, detail + "; joined as the same person (expected new person)"
-        if how in "PCX" and not sc["isTeam"]:
-            ok, detail = False, detail + "; creator not a team"
+        if how in "NJ" and not (sc["isTeam"] and sj["isTeam"]):
+            ok, detail = False, detail + "; not a team on both"
+        if how in "NJ" and sj["personName"] != "Ben":
+            ok, detail = False, detail + f"; joiner person name {sj['personName']!r}"
         detail += f"; kinds {kinds_c}"
-        # a text both ways
         t1, t2 = f"x {cid} 1 {uuid.uuid4().hex[:6]}", f"x {cid} 2 {uuid.uuid4().hex[:6]}"
         if how == "D":
             c.cmd("createText", body=t1, title=t1); j.cmd("createText", body=t2, title=t2)
@@ -298,20 +333,19 @@ def join_pair(c, j, how, cid):
                 ok, detail = False, detail + "; texts did not sync both ways"
             else:
                 detail += "; texts synced both ways"
-    if took > 5:
-        detail += " (join slower than 5 s)"
-    exp = {"D": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
-           "P": "join ≤ 5 s as new person, team of 2",
-           "C": "invite join as new person, team of 2",
-           "X": "wrong password refused with no group; right password joins"}[how]
+    if took > 10:
+        detail += " (join slower than 10 s)"
+    exp = {"D": "Add my device: same number on both, both see 2 devices of one person, texts sync both ways",
+           "N": "Invite to shared group: same number, joiner is a new person \"Ben\", team of 2",
+           "J": "Ask to join: same number, joiner is a new person \"Ben\", team of 2"}[how]
     record(cid, exp, detail, ok)
 
 
 def suite_pair(keys):
-    for how, tag in (("D", "D"), ("P", "PW"), ("X", "X"), ("C", "C")):
+    for how in "DNJ":
         for c in keys:
             for j in keys:
-                cid = f"XP-PAIR-{tag}-{c}→{j}"
+                cid = f"XP-PAIR-{how}-{c}→{j}"
                 if c == j and c in "IA":
                     record(cid, "", "", None, "needs a second simulator/emulator"); continue
                 a, b = make(c), make(j, 1 if c == j else 0)
@@ -325,19 +359,17 @@ def suite_pair(keys):
 
 
 def group4(team=False):
-    """M + I + A + W, one person (or a team: M creates, others join as new people)."""
+    """M + I + A + W, one person (M invites the others as "Add my device"), or a team (each asks M to join as a new person)."""
     devs = {k: make(k) for k in "MIAW"}
     for d in devs.values():
         d.start()
     m = devs["M"]
-    m.cmd("createGroup", password=PW, person="Anna")
+    m.cmd("createGroup", person="Anna")
     for k in "IAW":
-        d = devs[k]
-        h, p = m.addr_for(d)
         if team:
-            d.cmd("join", host=h, port=p, password=PW, person={"I": "Ben", "A": "Cleo", "W": "Dan"}[k], timeout=40)
+            admit(m, devs[k], "J", name={"I": "Ben", "A": "Cleo", "W": "Dan"}[k])
         else:
-            d.cmd("join", host=h, port=p, password=PW, code=m.cmd("deviceCode")["code"], timeout=40)
+            admit(m, devs[k], "D")
     for x in "MIAW":
         for y in "MIAW":
             if x < y:
@@ -541,24 +573,45 @@ def suite_dev_rename(devs):
 
 
 def suite_remove():
-    # removing a whole person (teammate) — one device per person, M + I + A + W, each removes another once
+    # one person (G4): removing one of my own devices; no password prompt anywhere any more
     order = [("M", "A"), ("A", "W"), ("W", "I"), ("I", "M"), ("M", "I"), ("I", "A"), ("A", "M"), ("W", "M"),
              ("M", "W"), ("I", "W"), ("A", "I"), ("W", "A")]
     for remover, victim in order:
         cid = f"XP-DEV-RM-{remover}-{victim}"
         devs = None
         try:
-            devs = group4(team=False)   # plan: G4, one person — removing one of my own devices
+            devs = group4(team=False)
             vid = devs[victim].cmd("state")["deviceId"]
             devs[remover].cmd("removeMember", deviceId=vid)
             told = wait_for(lambda: devs[victim].cmd("state")["removed"], 30)
             others = all(wait_for(lambda o=o: members_ok(devs[o], 3), 15) for o in "MIAW" if o != victim)
-            pw = {o: devs[o].cmd("state")["passwordChangeRecommended"] for o in "MIAW" if o != victim}
-            pw_ok = pw[remover] and not any(v for o, v in pw.items() if o != remover)
-            record(cid, "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
-                   f"victim removed: {bool(told)}; others 3: {others}; password prompt {pw}", bool(told) and others and pw_ok)
+            record(cid, "victim shows removed; the other three list 3 devices ≤ 15 s",
+                   f"victim removed: {bool(told)}; others 3: {others}", bool(told) and others)
         except Exception as e:
             record(cid, "remove", f"error: {e}", False)
+        finally:
+            if devs:
+                stop_all(devs)
+    # a team (T, one device per person): a teammate's device goes only with the whole person
+    for remover, victim in (("M", "A"), ("A", "W"), ("W", "I")):
+        cid = f"XP-DEV-RM-T-{remover}-{victim}"
+        devs = None
+        try:
+            devs = group4(team=True)
+            st = devs[victim].cmd("state")
+            try:
+                devs[remover].cmd("removeMember", deviceId=st["deviceId"])
+                refused = False
+            except AgentError:
+                refused = True
+            devs[remover].cmd("removePerson", personId=st["personId"])
+            # The removed person leaves the shared group (and keeps My devices, here just itself).
+            told = wait_for(lambda: (lambda v: v["removed"] or len(v["members"]) == 1)(devs[victim].cmd("state")), 30)
+            others = all(wait_for(lambda o=o: members_ok(devs[o], 3), 20) for o in "MIAW" if o != victim)
+            record(cid, "removeMember of a teammate's device refused; Remove <person> removes them everywhere",
+                   f"single device refused: {refused}; victim out of the shared group: {bool(told)}; others 3: {others}", refused and bool(told) and others)
+        except Exception as e:
+            record(cid, "remove person", f"error: {e}", False)
         finally:
             if devs:
                 stop_all(devs)

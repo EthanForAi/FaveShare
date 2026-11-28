@@ -186,15 +186,18 @@ internal object Map {
 
     fun peer(p: PeerEndpoint): FfiPeer = FfiPeer(
         host = p.host, port = p.port.toUShort(), shortCode = p.shortCode, groupTag = p.groupTag, sharedTag = p.sharedTag,
-        instanceName = p.instanceName, kind = p.kind.wireName, model = p.name, invites = p.acceptsInvites,
+        instanceName = p.instanceName, kind = p.kind.wireName, model = p.name, invites = p.acceptsInvites, joinRequests = p.acceptsJoinRequests,
     )
 
     // Nearby invites
 
-    fun nearby(d: FfiNearbyDevice): NearbyDevice = NearbyDevice(d.id, d.model, deviceKind(d.kind), d.shortCode, d.inOtherGroup)
+    fun nearby(d: FfiNearbyDevice): NearbyDevice = NearbyDevice(d.id, d.model, deviceKind(d.kind), d.shortCode, d.inOtherGroup, d.canAskToJoin)
 
     fun incoming(i: FfiIncomingInvite): IncomingInvite =
         IncomingInvite(i.id, i.fromName, deviceKind(i.fromKind), i.personName, i.people, i.number.toInt(), i.mine)
+
+    fun incomingJoin(r: FfiIncomingJoinRequest): IncomingJoinRequest =
+        IncomingJoinRequest(r.id, r.fromName, deviceKind(r.fromKind), r.number.toInt())
 
     fun outcome(o: FfiInviteOutcome): InviteOutcome = InviteOutcome.valueOf(o.name)
 
@@ -258,6 +261,15 @@ internal object Map {
             if (out == InviteOutcome.JOINED) listOf(
                 CoreEvent.InviteAnswered(e.id, out, e.name), CoreEvent.MembersChanged, CoreEvent.SyncStatusChanged, CoreEvent.NearbyChanged,
             ) else listOf(CoreEvent.InviteAnswered(e.id, out, e.name))
+        }
+        is FfiEvent.JoinRequestReceived -> listOf(CoreEvent.JoinRequestReceived(incomingJoin(e.request)))
+        // Closed after an Accept too: the asker is in the shared group now.
+        is FfiEvent.JoinRequestClosed -> listOf(CoreEvent.JoinRequestClosed(e.id), CoreEvent.MembersChanged, CoreEvent.SyncStatusChanged)
+        is FfiEvent.JoinRequestAnswered -> {
+            val out = outcome(e.outcome)
+            if (out == InviteOutcome.JOINED) listOf(
+                CoreEvent.JoinRequestAnswered(e.id, out), CoreEvent.MembersChanged, CoreEvent.SyncStatusChanged, CoreEvent.LibraryChanged, CoreEvent.NearbyChanged,
+            ) else listOf(CoreEvent.JoinRequestAnswered(e.id, out))
         }
     }
 

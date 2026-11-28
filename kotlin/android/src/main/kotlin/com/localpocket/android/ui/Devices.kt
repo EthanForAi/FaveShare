@@ -36,14 +36,14 @@ import com.localpocket.android.model.AppModel
 import com.localpocket.android.model.DeviceNames
 import com.localpocket.android.model.Fmt
 import com.localpocket.android.model.Outgoing
-import com.localpocket.android.model.PasswordStrength
+import com.localpocket.android.model.OutgoingJoin
 import com.localpocket.android.model.ToastTone
 import com.localpocket.core.*
 import com.localpocket.shared.theme.Fave
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** Devices tab: network/group status, Sync now, people and devices, add a device, password nudge. */
+/** Devices tab: network/group status, Sync now, people and devices, invite nearby devices, ask to join. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DevicesScreen(model: AppModel) {
@@ -51,9 +51,7 @@ fun DevicesScreen(model: AppModel) {
     val scope = rememberCoroutineScope()
     val g = model.groupState
     var naming by remember { mutableStateOf<String?>(null) }
-    var showAdd by remember { mutableStateOf(false) }
     var showAddMine by remember { mutableStateOf(false) }
-    var showChangePassword by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<DeviceInfo?>(null) }
     var removingPerson by remember { mutableStateOf<PersonGroup?>(null) }
     var leaving by remember { mutableStateOf(false) }
@@ -66,9 +64,6 @@ fun DevicesScreen(model: AppModel) {
         Column(Modifier.fillMaxSize().background(c.bg).verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp).testTag("devices.list"),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ScreenHeader(t("Devices"))
-            if (g?.hasGroup == true && g.passwordChangeRecommended) NoteBanner(Icons.Filled.GppMaybe, t("A device was removed. Change the password so it cannot rejoin."), c.tang) {
-                PillButton(t("Change it"), { showChangePassword = true }, prominent = true)
-            }
             if (!paid) NoteBanner(Icons.Filled.PauseCircle, t("Sync is paused. Subscribe to keep your Mac and iPhone in sync."), c.tang, Modifier.testTag("devices.subscribe")) {
                 PillButton(t("Subscribe"), { model.showPaywall = true }, prominent = true)
             } else StatusCard(model)
@@ -86,7 +81,7 @@ fun DevicesScreen(model: AppModel) {
                 if (others.isEmpty()) Txt(t("No one else yet. Invite someone below under Invite to shared group."), Ty.sub, c.muted)
                 others.forEach { p ->
                     PersonHeader(p) { removingPerson = p }
-                    p.devices.forEach { m -> MemberCard(m, true, {}) { removing = m } }
+                    p.devices.forEach { m -> MemberCard(m, true, {}) {} }
                 }
                 if (g.inShared) PillButton(t("Leave shared group"), { leavingShared = true }, icon = Icons.AutoMirrored.Filled.Logout, danger = true, tag = "devices.leaveShared")
             }
@@ -95,9 +90,9 @@ fun DevicesScreen(model: AppModel) {
                 NearbySection(model)
             }
             if (g?.hasGroup == true) YourNameRow(model)
+            // Not in a group: ask to join one or create one (the welcome screen).
             if (g?.hasGroup == false) BigButton(t("Join or create a group"), { if (model.requirePaid()) model.onboarding = com.localpocket.android.model.OnboardingEntry.WELCOME },
-                icon = Icons.Outlined.QrCodeScanner, tag = "devices.joinOrCreate")
-            else BigButton(t("Add a device"), { if (model.requirePaid()) showAdd = true }, kind = BigKind.GHOST, icon = Icons.Filled.AddCircle, tag = "devices.add")
+                icon = Icons.Outlined.GroupAdd, tag = "devices.joinOrCreate")
             if (g?.hasGroup == true) {
                 LinkButton(t("Not connecting? Enter the Mac's address"), { if (model.requirePaid()) showAddress = true }, tag = "devices.address")
                 LinkButton(t("Stop syncing this iPhone"), { leaving = true }, color = c.danger, tag = "devices.leave")
@@ -109,21 +104,19 @@ fun DevicesScreen(model: AppModel) {
         }
     }
 
-    if (showAdd) AddDeviceSheet(model) { showAdd = false }
-    if (showAddMine) AddMineSheet(model, { showAddMine = false; showAdd = true }) { showAddMine = false }
-    if (showChangePassword) ChangePasswordSheet(model) { showChangePassword = false }
+    if (showAddMine) AddMineSheet(model) { showAddMine = false }
     if (showAddress) ManualAddressSheet({ showAddress = false }) { e -> scope.launch { model.connect(e) } }
     naming?.let { cur ->
         PromptDialog(t("Name this iPhone"), t("Your other devices and your team see this name."), cur, t("Save"), { scope.launch { model.renameThisDevice(it) } }, { naming = null }, "devices.deviceName")
     }
     removing?.let { d ->
-        ConfirmDialog(tf("Remove %@?", d.name), t("Sync stops right away. Favorites already on that device stay there and cannot be erased from here. Change the group password next so it cannot rejoin."),
+        ConfirmDialog(tf("Remove %@?", d.name), t("Sync stops right away. Favorites already on that device stay there and cannot be erased from here."),
             t("Remove"), { scope.launch { model.removeDevice(d) } }, { removing = null })
     }
     removingPerson?.let { p ->
         ConfirmDialog(tf("Remove %@ and all their devices?", p.name ?: t("this person")),
-            t("All of their devices stop syncing with the group. What they already have stays on their devices. Change the group password next so they cannot rejoin with it."),
-            t("Remove"), { scope.launch { try { model.core.removePerson(p.id); model.reloadGroup() } catch (e: CoreError) { model.showError(e) } } }, { removingPerson = null })
+            t("All of their devices stop syncing with the group. What they already have stays on their devices."),
+            t("Remove"), { scope.launch { model.removePerson(p) } }, { removingPerson = null })
     }
     if (leavingShared) ConfirmDialog(t("Leave the shared group?"), t("All your devices leave together and stay linked to each other. The others keep what they already have."),
         t("Leave shared group"), {
@@ -132,7 +125,7 @@ fun DevicesScreen(model: AppModel) {
             }
         }, { leavingShared = false })
     if (leaving) ConfirmDialog(t("Stop syncing this iPhone?"),
-        t("This iPhone stops syncing with your other devices, like your Mac, and with your team. Favorites already on it stay. To sync again, scan a code from your Mac or accept an invitation."),
+        t("This iPhone stops syncing with your other devices, like your Mac, and with your team. Favorites already on it stay. To sync again, accept an invitation or ask to join."),
         t("Stop syncing"), {
             scope.launch {
                 try { model.core.leaveGroup(); model.reloadGroup(); model.show(t("This iPhone stopped syncing. Its favorites stay here.")) } catch (e: CoreError) { model.showError(e) }
@@ -179,17 +172,12 @@ private fun SectionHeader(icon: ImageVector, tint: Color, title: String, subtitl
 @Composable
 private fun PersonHeader(p: PersonGroup, onRemove: () -> Unit) {
     val title = if (p.isMe) (p.name?.let { tf("You (%@)", it) } ?: t("You")) else (p.name ?: t("Teammate"))
-    var menu by remember { mutableStateOf(false) }
     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(if (p.isMe) Icons.Filled.Person else Icons.Outlined.Person, null, Modifier.size(17.dp), tint = Fave.colors.ink)
         Spacer(Modifier.width(6.dp))
         Txt(title, Ty.subSemi, modifier = Modifier.weight(1f).semantics { heading() })
-        if (!p.isMe) Box {
-            IconButton({ menu = true }, Modifier.semantics { contentDescription = tf("Options for %@", title) }) { Icon(Icons.Filled.MoreHoriz, null, tint = Fave.colors.muted) }
-            DropdownMenu(menu, { menu = false }, containerColor = Fave.colors.surface) {
-                DropdownMenuItem({ Text(tf("Remove %@ and their devices", title), color = Fave.colors.danger) }, { menu = false; onRemove() })
-            }
-        }
+        // A teammate's devices go together: there is no per-device Remove for them.
+        if (!p.isMe && p.devices.any { !it.isThisDevice }) LinkButton(tf("Remove %@…", title), onRemove, color = Fave.colors.danger, tag = "devices.removePerson.${p.id}")
     }
 }
 
@@ -213,7 +201,7 @@ private fun MemberCard(m: DeviceInfo, shared: Boolean, onRename: () -> Unit, onR
             }
         }
         if (m.isThisDevice) IconButton(onRename, Modifier.testTag("devices.rename")) { Icon(Icons.Outlined.Edit, t("Rename this iPhone"), tint = c.muted) }
-        else Box {
+        else if (!shared) Box {
             IconButton({ menu = true }, Modifier.testTag("member.menu.${m.name}")) { Icon(Icons.Filled.MoreHoriz, tf("Options for %@", m.name), tint = c.muted) }
             DropdownMenu(menu, { menu = false }, containerColor = c.surface) {
                 DropdownMenuItem({ Text(t("Remove from group"), color = c.danger) }, { menu = false; onRemove() }, Modifier.testTag("member.remove"))
@@ -248,114 +236,11 @@ fun YourNameRow(model: AppModel) {
     }
 }
 
-/** "Add a device": steps, the group password (revealed on demand) and the invite code / QR. */
+/** "Add my device": the nearby list in "my device" mode. */
 @Composable
-fun AddDeviceSheet(model: AppModel, onDismiss: () -> Unit) {
-    val c = Fave.colors
-    var password by remember { mutableStateOf<String?>(null) }
-    var loaded by remember { mutableStateOf(false) }
-    var revealed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { password = runCatching { model.core.revealPassword() }.getOrNull(); loaded = true }
-    FaveSheet(onDismiss, full = true) {
-        Txt(t("Add a device"), Ty.title3)
-        if (model.groupState?.autoPassword == true) {
-            Step(1, t("Install FaveShare on your other device and open it on the same Wi-Fi."))
-            Step(2, t("Show a code here and scan it there. It becomes one of your devices."))
-            DeviceCode(model)
-            NoteBanner(Icons.Outlined.PersonAdd, t("To add someone else, close this and tap Invite next to their device under Invite to shared group."), c.sky)
-        } else {
-            Step(1, t("Install FaveShare on the other device."))
-            Step(2, t("Open it on the same Wi-Fi and choose to join."))
-            Step(3, t("Enter your group password there:"))
-            val pw = password
-            if (pw != null) Row(Modifier.fillMaxWidth().background(c.surface2, Radius).border(1.dp, c.line, Radius).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                SelectionContainer(Modifier.weight(1f)) {
-                    Txt(if (revealed) pw else "•".repeat(maxOf(10, pw.length)), Ty.title3.copy(fontFamily = FontFamily.Monospace), modifier = Modifier.testTag("password.value"))
-                }
-                PillButton(if (revealed) t("Hide") else t("Show"), { revealed = !revealed }, tag = "password.reveal")
-            } else if (loaded) NoteBanner(Icons.Outlined.KeyOff, t("The password isn't stored on this iPhone. Look it up on the device where you created the group."), c.tang)
-            Txt(t("The password is used only to join. It never leaves your devices."), Ty.foot, c.muted)
-            Step(4, t("Or skip the password: show a code here and scan it on the new device."))
-            DeviceCode(model)
-        }
-        BigButton(t("Done"), onDismiss)
-    }
-}
-
-@Composable
-private fun DeviceCode(model: AppModel) {
-    val c = Fave.colors
-    val platform = LocalPlatform.current
-    val scope = rememberCoroutineScope()
-    var invite by remember { mutableStateOf<Invite?>(null) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    val members = model.groupState?.members?.map { it.id }.orEmpty()
-    var known by remember { mutableStateOf(members) }
-    LaunchedEffect(members) {
-        if (invite != null && known.isNotEmpty() && members.any { it !in known }) invite = null
-        known = members
-    }
-    LaunchedEffect(invite) { while (invite != null) { now = System.currentTimeMillis(); delay(1000) } }
-    fun make(mine: Boolean) = scope.launch { try { invite = model.core.newInvite(mine) } catch (e: CoreError) { model.showError(e) } }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        PillButton(t("Add my device"), { make(true) }, prominent = invite?.myDevice != false, icon = Icons.Outlined.AddToHomeScreen, tag = "devices.inviteMine")
-        PillButton(t("Invite family"), { make(false) }, prominent = invite?.myDevice == false, icon = Icons.Outlined.PersonAdd, tag = "devices.inviteFamily")
-    }
-    val inv = invite ?: return
-    if (inv.expiresAtMs > now) {
-        val left = ((inv.expiresAtMs - now) / 1000).toInt()
-        Column(Modifier.fillMaxWidth().background(c.surface2, RadiusL).border(1.dp, c.line, RadiusL).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val host = platform.lanAddress
-            val url = host?.let { inv.url(it) }
-            if (url != null) {
-                val qr = remember(url) { com.localpocket.android.platform.QrCodes.bitmap(url, 360) }
-                Image(qr, t("QR code"), Modifier.size(196.dp).background(Color.White, RoundedCornerShape(14.dp)).padding(8.dp).testTag("devices.qr"), filterQuality = FilterQuality.None)
-            }
-            SelectionContainer { Text(inv.code, Modifier.testTag("devices.deviceCode"), style = Ty.title2.copy(fontFamily = FontFamily.Monospace, letterSpacing = 3.sp), color = c.ink) }
-            Txt(tf("Valid for %lld:%@", left / 60, "%02d".format(left % 60)), Ty.foot, c.muted)
-            Txt(if (inv.myDevice) t("Scan it with your new device, or pick this iPhone there and type the code. It gets all your favorites, including Only me ones.")
-                else t("Scan it with their iPhone, or they pick this iPhone and type the code. They join as a new person and see only Team collections."), Ty.foot, c.muted)
-            Txt(t("Keep FaveShare open here until they have joined."), Ty.footSemi, c.tang)
-        }
-    } else Txt(t("The code expired. Show a new one when you're ready."), Ty.foot, c.muted)
-}
-
-@Composable
-private fun Step(n: Int, text: String) {
-    val c = Fave.colors
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(26.dp).background(c.primarySoft, CircleShape).border(1.dp, c.primary.copy(alpha = 0.3f), CircleShape), Alignment.Center) { Txt("$n", Ty.subSemi, c.primary) }
-        Txt(text, Ty.body, modifier = Modifier.weight(1f).padding(top = 2.dp))
-    }
-}
-
-/** New group password with a strength meter. */
-@Composable
-fun ChangePasswordSheet(model: AppModel, onDismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    FaveSheet(onDismiss) {
-        Txt(t("New group password"), Ty.title3)
-        Txt(t("Your other devices learn it automatically. A removed device can't use the old one to rejoin."), Ty.sub, Fave.colors.muted)
-        PasswordField(password, { password = it })
-        StrengthMeter(password)
-        error?.let { ErrorLine(it) }
-        BigButton(t("Change password"), {
-            scope.launch {
-                try { model.core.changePassword(password); onDismiss(); model.show(t("Password changed on all your devices")) } catch (e: CoreError) { error = e.message }
-            }
-        }, enabled = PasswordStrength.evaluate(password) != PasswordStrength.TOO_SHORT, tag = "password.change")
-    }
-}
-
-/** "Add my device": nearby list in "my device" mode, with the QR code as a fallback. */
-@Composable
-fun AddMineSheet(model: AppModel, showCode: () -> Unit, onDismiss: () -> Unit) {
+fun AddMineSheet(model: AppModel, onDismiss: () -> Unit) {
     FaveSheet(onDismiss) {
         NearbySection(model, mine = true)
-        LinkButton(t("Not listed? Show a QR code instead"), showCode, tag = "addMine.qr")
         BigButton(t("Done"), onDismiss)
     }
 }
@@ -426,8 +311,12 @@ fun NearbySection(model: AppModel, mine: Boolean = false, showsHeader: Boolean =
                         Txt(d.model, Ty.body.copy(fontWeight = FontWeight.SemiBold))
                         Txt(listOfNotNull(d.shortCode?.let { tf("Code %@", it) }, if (d.inOtherGroup) t("In another group") else null).joinToString(" · "), Ty.sub, c.muted)
                     }
-                    PillButton(if (mine) t("Add") else t("Invite"), { scope.launch { model.invite(d, mine) } }, prominent = true, enabled = model.outgoing == null,
-                        tag = if (mine) "nearby.add.${d.id}" else "nearby.invite.${d.id}")
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PillButton(if (mine) t("Add") else t("Invite"), { scope.launch { model.invite(d, mine) } }, prominent = true, enabled = !model.busy,
+                            tag = if (mine) "nearby.add.${d.id}" else "nearby.invite.${d.id}")
+                        // It is in another shared group: this person can ask to join that one instead.
+                        if (!mine && d.canAskToJoin) PillButton(t("Ask to join"), { scope.launch { model.askToJoin(d) } }, enabled = !model.busy, tag = "nearby.askToJoin.${d.id}")
+                    }
                 }
             }
         }
@@ -450,7 +339,7 @@ fun InvitingSheet(model: AppModel, state: Outgoing) {
                 Txt(tf("Waiting for %@…", state.model), Ty.title3)
                 NumberBadge(state.invite.numberText)
                 Txt(tf("Check that %@ shows the same number. If it doesn't, cancel.", state.model), Ty.sub, Fave.colors.muted)
-                BigButton(t("Cancel invitation"), { scope.launch { model.cancelOutgoing(state) } }, kind = BigKind.GHOST, tag = "inviting.cancel")
+                BigButton(t("Cancel invitation"), { model.scope.launch { model.cancelOutgoing(state) } }, kind = BigKind.GHOST, tag = "inviting.cancel")
             }
         }
     }
@@ -466,7 +355,7 @@ fun InvitePromptSheet(model: AppModel, invite: IncomingInvite) {
     fun answer(accept: Boolean) {
         if (accept && !model.requirePaid()) return
         working = true
-        scope.launch { model.answerInvite(invite, accept, name); working = false }
+        model.scope.launch { model.answerInvite(invite, accept, name); working = false }
     }
     FaveSheet({ }, full = true, dismissable = false) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -486,6 +375,84 @@ fun InvitePromptSheet(model: AppModel, invite: IncomingInvite) {
             }
             BigButton(t("Accept"), { answer(true) }, enabled = !working, busy = working, tag = "invite.accept")
             LinkButton(t("Decline"), { answer(false) }, enabled = !working, tag = "invite.decline")
+        }
+    }
+}
+
+/** Nearby devices in a shared group, each with "Ask to join" (first run). Someone there taps Accept and this person joins as a new person, with all of their devices. */
+@Composable
+fun AskToJoinList(model: AppModel, name: String) {
+    val c = Fave.colors
+    val scope = rememberCoroutineScope()
+    val allowed by model.sync.networkAllowed.collectAsState()
+    LaunchedEffect(Unit) { model.reloadNearby() }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        when {
+            !allowed -> Txt(t("Connect to Wi-Fi to see devices nearby."), Ty.sub, c.muted)
+            model.joinable.isEmpty() -> Row(Modifier.testTag("askJoin.empty"), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(16.dp), color = c.muted, strokeWidth = 2.dp)
+                Txt(t("Looking for a shared group… Open FaveShare on a device in it, on the same Wi-Fi."), Ty.sub, c.muted)
+            }
+            else -> model.joinable.forEach { d ->
+                Row(Modifier.fillMaxWidth().background(c.surface, RadiusL).border(1.dp, c.line, RadiusL).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DeviceTile(d.kind, c.ink)
+                    Column(Modifier.weight(1f)) {
+                        Txt(d.model, Ty.body.copy(fontWeight = FontWeight.SemiBold))
+                        d.shortCode?.let { Txt(tf("Code %@", it), Ty.sub, c.muted) }
+                    }
+                    PillButton(t("Ask to join"), { scope.launch { model.askToJoin(d, name) } }, prominent = true, enabled = !model.busy, tag = "askJoin.ask.${d.id}")
+                }
+            }
+        }
+    }
+}
+
+/** The asking side: the number to compare, then the answer. */
+@Composable
+fun AskingToJoinSheet(model: AppModel, state: OutgoingJoin) {
+    val scope = rememberCoroutineScope()
+    FaveSheet({ if (state.outcome != null) model.outgoingJoin = null }, dismissable = state.outcome != null) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            val o = state.outcome
+            if (o != null) {
+                Icon(if (o == InviteOutcome.JOINED) Icons.Filled.CheckCircle else Icons.Filled.Info, null, Modifier.size(48.dp), tint = if (o == InviteOutcome.JOINED) Fave.colors.mint else Fave.colors.tang)
+                Txt(model.joinOutcomeText(o, state.model), Ty.title3, modifier = Modifier.testTag("asking.result"))
+                BigButton(t("Done"), { model.outgoingJoin = null }, tag = "asking.done")
+            } else {
+                Radar(Icons.Filled.SettingsInputAntenna, Fave.colors.primary, true, 58.dp)
+                Txt(tf("Waiting for someone on %@…", state.model), Ty.title3)
+                NumberBadge(state.request.numberText)
+                Txt(tf("Check that %@ shows the same number. If it doesn't, cancel.", state.model), Ty.sub, Fave.colors.muted)
+                BigButton(t("Cancel request"), { model.scope.launch { model.cancelOutgoingJoin(state) } }, kind = BigKind.GHOST, tag = "asking.cancel")
+            }
+        }
+    }
+}
+
+/**
+ * The member's side: who asks, the number, Accept or Decline. Sheet actions run in the app's
+ * scope: the core closes the request (JoinRequestClosed) while Accept is still working, which
+ * removes this sheet; work in the sheet's own scope would be cancelled with it.
+ */
+@Composable
+fun JoinRequestPromptSheet(model: AppModel, request: IncomingJoinRequest) {
+    val c = Fave.colors
+    val scope = rememberCoroutineScope()
+    var working by remember(request.id) { mutableStateOf(false) }
+    fun answer(accept: Boolean) {
+        working = true
+        model.scope.launch { model.answerJoinRequest(request, accept); working = false }
+    }
+    FaveSheet({ }, full = true, dismissable = false) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            DeviceTile(request.fromKind, c.primary)
+            Txt(tf("%@ wants to join your shared group", request.fromName), Ty.title3, modifier = Modifier.testTag("joinRequest.title"))
+            NumberBadge(request.numberText)
+            Txt(t("Check that their device shows the same number. Accept only if it does."), Ty.sub, c.muted)
+            NoteBanner(Icons.Filled.Lock, t("They'll see only Team collections, never your Only me favorites."), c.mint)
+            BigButton(t("Accept"), { answer(true) }, enabled = !working, busy = working, tag = "joinRequest.accept")
+            LinkButton(t("Decline"), { answer(false) }, enabled = !working, tag = "joinRequest.decline")
         }
     }
 }

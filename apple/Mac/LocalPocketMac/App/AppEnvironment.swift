@@ -252,6 +252,16 @@ final class AppEnvironment {
         case .inviteAnswered(let id, let outcome, let name):
             devices.inviteAnswered(id: id, outcome: outcome, name: name)
             if outcome == .joined { Task { await status.refresh() } }
+        case .joinRequestReceived(let req):
+            devices.incomingJoin = req
+            // A request lasts two minutes, like an invitation: bring the window forward.
+            openMainWindow()
+            if !AppRuntime.isTesting { NSApp.requestUserAttention(.informationalRequest) }
+        case .joinRequestClosed(let id):
+            if devices.incomingJoin?.id == id { devices.incomingJoin = nil }
+        case .joinRequestAnswered(let id, let outcome):
+            devices.joinRequestAnswered(id: id, outcome: outcome)
+            if outcome == .joined { Task { await status.refresh() } }
         }
     }
 

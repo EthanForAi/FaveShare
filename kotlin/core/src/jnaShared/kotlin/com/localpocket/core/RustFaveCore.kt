@@ -383,6 +383,29 @@ class RustFaveCore private constructor(
         emit(CoreEvent.MembersChanged, CoreEvent.SyncStatusChanged, CoreEvent.NearbyChanged)
     }
 
+    // Ask to join (1.2)
+
+    override suspend fun askToJoin(nearbyId: String, name: String?): OutgoingJoinRequest = try {
+        val o = io { node.askToJoin(nearbyId, name) }
+        OutgoingJoinRequest(o.id, o.number.toInt())
+    } catch (e: FfiException) {
+        throw when (e) {
+            // Gone, unreachable, or an older FaveShare that does not know the request.
+            is FfiException.Io, is FfiException.Closed, is FfiException.Timeout, is FfiException.NotFound, is FfiException.Protocol, is FfiException.Invalid ->
+                CoreError.Other(CoreText.l("Couldn't reach that device. Make sure FaveShare is open on it and it is on the same Wi-Fi."))
+            else -> Map.error(e)
+        }
+    }
+
+    override suspend fun cancelJoinRequest(id: ULong) = io { node.cancelJoinRequest(id) }
+    override suspend fun pendingJoinRequest(): IncomingJoinRequest? = io { node.pendingJoinRequest()?.let(Map::incomingJoin) }
+
+    override suspend fun answerJoinRequest(id: ULong, accept: Boolean) {
+        // NotFound (withdrawn or timed out) maps to CoreError.NotFound, as FakeCore throws.
+        ffi { node.answerJoinRequest(id, accept) }
+        if (accept) emit(CoreEvent.MembersChanged, CoreEvent.SyncStatusChanged, CoreEvent.NearbyChanged)
+    }
+
     // Settings and storage
 
     override suspend fun settings(): Settings = io { runCatching { io { node.settings() } }.getOrNull()?.let(Map::settings) ?: Settings() }

@@ -31,6 +31,9 @@ class XpAgent(
 ) {
     private val done = HashSet<Long>()
     private val arrivedAt = ConcurrentHashMap<String, Long>()
+    /** Outcomes of invitations / join requests this device sent, by id. */
+    private val inviteOutcomes = ConcurrentHashMap<ULong, String>()
+    private val joinOutcomes = ConcurrentHashMap<ULong, String>()
     private var loop: Job? = null
     private var events: Job? = null
     /** Called after a `quit` command. */
@@ -42,7 +45,14 @@ class XpAgent(
         // Commands from an earlier run must not run again (the done-set starts empty).
         dir.listFiles()?.filter { it.name.startsWith("cmd-") || it.name.startsWith("res-") }?.forEach { it.delete() }
         events = scope.launch {
-            core.events().collect { e -> if (e is CoreEvent.ItemArrived) arrivedAt[e.id] = now() }
+            core.events().collect { e ->
+                when (e) {
+                    is CoreEvent.ItemArrived -> arrivedAt[e.id] = now()
+                    is CoreEvent.InviteAnswered -> inviteOutcomes[e.id] = camel(e.outcome.name)
+                    is CoreEvent.JoinRequestAnswered -> joinOutcomes[e.id] = camel(e.outcome.name)
+                    else -> {}
+                }
+            }
         }
         write("ready.json", mapOf("t" to now(), "device" to core.deviceName, "platform" to platform))
         loop = scope.launch {
@@ -92,6 +102,8 @@ class XpAgent(
     private fun bool(a: Map<String, Any?>, k: String, def: Boolean): Boolean = a[k] as? Boolean ?: def
     @Suppress("UNCHECKED_CAST")
     private fun ids(a: Map<String, Any?>): List<String> = (a["ids"] as? List<String>) ?: listOf(str(a, "id"))
+    private fun uid(a: Map<String, Any?>): ULong = ((a["id"] as? Number)?.toLong() ?: -1L).toULong()
+
     private fun endpoint(a: Map<String, Any?>) = PeerEndpoint(str(a, "host"), int(a, "port"), a["name"] as? String ?: "", DeviceKind.OTHER, null, null)
 
     // Commands (same names, arguments and answers as XPAgent.swift)
@@ -116,7 +128,8 @@ class XpAgent(
                 "all" to (counts?.all ?: -1), "trash" to (counts?.trash ?: -1), "history" to (counts?.history ?: -1),
             )
         }
-        "createGroup" -> { core.createGroup(str(a, "password"), a["person"] as? String); onChange(); null }
+        // No password in the apps since 28 Nov 2026: a random internal one unless the conductor gives one.
+        "createGroup" -> { core.createGroup(a["password"] as? String ?: GroupSecret.random(), a["person"] as? String); onChange(); null }
         "deviceCode" -> mapOf("code" to core.newDeviceCode())
         "invite" -> core.newInvite(bool(a, "mine", false)).let { mapOf("code" to it.code, "port" to (it.port ?: 0)) }
         "join" -> {
@@ -128,6 +141,25 @@ class XpAgent(
         "addPeer" -> { core.addPeer(str(a, "host"), int(a, "port")); null }
         "syncNow" -> { core.syncNow(); null }
         "network" -> { core.setNetworkAllowed(bool(a, "allowed", true)); null }
+        // Joining by invitation and "Ask to join" (same names and answers as XPAgent.swift).
+        "info" -> core.discoveryInfo()?.let { mapOf("port" to it.port, "instance" to it.instanceName, "txt" to it.txt) }
+        "see" -> {
+            @Suppress("UNCHECKED_CAST") val t = (a["txt"] as? Map<String, Any?>)?.mapValues { it.value.toString() } ?: emptyMap()
+            core.peersChanged(listOf(PeerEndpoint(str(a, "host"), int(a, "port"), t["n"] ?: "", DeviceKind.entries.firstOrNull { it.wireName == t["k"] } ?: DeviceKind.OTHER,
+                t["c"], t["g"], a["instance"] as? String, t["i"] == "1", t["s"], t["j"] == "1")))
+            null
+        }
+        "nearby" -> core.nearbyDevices().map { mapOf("id" to it.id, "model" to it.model, "kind" to it.kind.wireName, "inOtherGroup" to it.inOtherGroup, "canAskToJoin" to it.canAskToJoin) }
+        "inviteNearby" -> core.invite(str(a, "id"), bool(a, "mine", false)).let { mapOf("id" to it.id.toLong(), "number" to it.number) }
+        "inviteOutcome" -> mapOf("outcome" to inviteOutcomes[uid(a)])
+        "pendingInvite" -> core.pendingInvite()?.let { mapOf("id" to it.id.toLong(), "number" to it.number, "mine" to it.mine, "fromName" to it.fromName) }
+        "answerInvite" -> { core.answerInvite(uid(a), bool(a, "accept", true), a["name"] as? String); onChange(); null }
+        "askToJoin" -> core.askToJoin(str(a, "id"), a["name"] as? String).let { mapOf("id" to it.id.toLong(), "number" to it.number) }
+        "joinOutcome" -> mapOf("outcome" to joinOutcomes[uid(a)])
+        "cancelJoin" -> { core.cancelJoinRequest(uid(a)); null }
+        "pendingJoin" -> core.pendingJoinRequest()?.let { mapOf("id" to it.id.toLong(), "number" to it.number, "fromName" to it.fromName) }
+        "answerJoin" -> { core.answerJoinRequest(uid(a), bool(a, "accept", true)); onChange(); null }
+        "removePerson" -> { core.removePerson(str(a, "personId")); onChange(); null }
         "removeMember" -> { core.removeMember(str(a, "deviceId")); onChange(); null }
         "setPersonName" -> { core.setPersonName(str(a, "name")); null }
         "createText" -> {
