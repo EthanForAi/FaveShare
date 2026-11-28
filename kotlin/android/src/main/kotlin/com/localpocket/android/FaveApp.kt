@@ -69,7 +69,7 @@ class FaveApp : Application() {
         holder?.let { return it }
         return try {
             val model = Build.MODEL ?: "Android"
-            val name = DeviceNames.initial(runCatching { SysSettings.Global.getString(contentResolver, SysSettings.Global.DEVICE_NAME) }.getOrNull(), model)
+            val name = options.deviceName ?: DeviceNames.initial(runCatching { SysSettings.Global.getString(contentResolver, SysSettings.Global.DEVICE_NAME) }.getOrNull(), model)
             if (options.freshData) libraryDir.deleteRecursively()
             val secrets = if (options.freshData) MemorySecretStore() else KeystoreSecretStore(File(noBackupFilesDir, "secrets"))
             val core = RustFaveCore.start(libraryDir, name, DeviceKind.ANDROID, secrets, RustFaveCore.Profile.PHONE,
@@ -92,6 +92,10 @@ class FaveApp : Application() {
             }
             thumbs.backfill()
             for ((h, p) in options.staticPeers) scope.launch { runCatching { core.addPeer(h, p) } }
+            if (BuildConfig.DEBUG && options.xpAgent) {
+                // Cross-platform test agent (scripts/xp/): commands arrive in files/xp via `adb exec-in run-as`.
+                com.localpocket.shared.xp.XpAgent(File(filesDir, "xp"), core, "android", scope, onChange = { app.reloadAll() }).start()
+            }
             AppHolder(core, coordinator, app, thumbs, billing, clipboard).also { holder = it; startError = null }
         } catch (e: CoreError) {
             startError = e.message; null
@@ -120,4 +124,8 @@ data class LaunchOptions(
     val subscription: String? = null,
     val listenPort: Int? = null,
     val staticPeers: List<Pair<String, Int>> = emptyList(),
+    /** Debug: run the cross-platform test agent on `files/xp` (`--ez lp.xp true`). */
+    val xpAgent: Boolean = false,
+    /** Debug: device name instead of the system one (`--es lp.name ...`). */
+    val deviceName: String? = null,
 )

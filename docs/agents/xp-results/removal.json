@@ -1,0 +1,86 @@
+[
+ {
+  "id": "XP-DEV-RM-M-A",
+  "expected": "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+  "actual": "victim removed: True; others 3: True; password prompt {'M': True, 'I': False, 'W': False}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-RM-A-W",
+  "expected": "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+  "actual": "victim removed: True; others 3: True; password prompt {'M': False, 'I': False, 'A': True}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-RM-W-I",
+  "expected": "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+  "actual": "victim removed: True; others 3: True; password prompt {'M': False, 'A': False, 'W': True}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-RM-I-M",
+  "expected": "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+  "actual": "victim removed: True; others 3: True; password prompt {'I': True, 'A': False, 'W': False}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-RM-M-I",
+  "expected": "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+  "actual": "victim removed: True; others 3: True; password prompt {'M': True, 'A': False, 'W': False}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-RM-I-A",
+  "expected": "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+  "actual": "victim removed: True; others 3: True; password prompt {'M': False, 'I': True, 'W': False}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-RM-A-M",
+  "expected": "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+  "actual": "victim removed: True; others 3: True; password prompt {'I': False, 'A': True, 'W': False}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-RM-W-M",
+  "expected": "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+  "actual": "victim removed: True; others 3: True; password prompt {'I': False, 'A': False, 'W': True}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-RM-M-W",
+  "expected": "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+  "actual": "victim removed: True; others 3: True; password prompt {'M': True, 'I': False, 'A': False}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-RM-I-W",
+  "expected": "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+  "actual": "victim removed: True; others 3: True; password prompt {'M': False, 'I': True, 'A': False}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-RM-A-I",
+  "expected": "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+  "actual": "victim removed: True; others 3: True; password prompt {'M': False, 'A': True, 'W': False}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-RM-W-A",
+  "expected": "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+  "actual": "victim removed: True; others 3: True; password prompt {'M': False, 'I': False, 'W': True}",
+  "status": "PASS",
+  "note": ""
+ }
+]

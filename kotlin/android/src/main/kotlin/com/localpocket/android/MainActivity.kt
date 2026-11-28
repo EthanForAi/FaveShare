@@ -79,12 +79,16 @@ class MainActivity : ComponentActivity() {
     /** Instrumentation / screenshot launches: `--ez lp.fresh true`, `--es lp.subscription inactive`, ... */
     private fun applyTestExtras(app: FaveApp, i: Intent) {
         if (!BuildConfig.DEBUG || app.holder != null) return
-        if (!i.hasExtra("lp.fresh") && !i.hasExtra("lp.subscription") && !i.hasExtra("lp.onboarding")) return
+        if (!i.hasExtra("lp.fresh") && !i.hasExtra("lp.subscription") && !i.hasExtra("lp.onboarding") && !i.hasExtra("lp.xp")) return
         app.options = app.options.copy(
             freshData = i.getBooleanExtra("lp.fresh", app.options.freshData),
             forceOnboarding = i.getBooleanExtra("lp.onboarding", false),
             noClipboardCheck = i.getBooleanExtra("lp.noClipboard", false),
             subscription = i.getStringExtra("lp.subscription"),
+            // Cross-platform test (scripts/xp/): `--ez lp.xp true --ei lp.port 47712 --es lp.name "QA Android"`.
+            xpAgent = i.getBooleanExtra("lp.xp", false),
+            listenPort = i.getIntExtra("lp.port", 0).takeIf { it > 0 } ?: app.options.listenPort,
+            deviceName = i.getStringExtra("lp.name") ?: app.options.deviceName,
         )
     }
 

@@ -9,7 +9,7 @@ import LocalPocketRustCore
 @MainActor
 @Observable
 final class AppEnvironment {
-    static let shared = AppEnvironment(core: CoreProvider.makeCore())
+    static let shared = AppEnvironment(core: CoreProvider.makeCore(), pasteboard: LaunchOptions.pasteboard)
 
     @ObservationIgnored let core: any LocalPocketCore
     let toasts: ToastCenter
