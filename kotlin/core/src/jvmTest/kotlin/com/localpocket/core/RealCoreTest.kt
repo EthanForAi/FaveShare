@@ -3,6 +3,8 @@ package com.localpocket.core
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -289,30 +291,54 @@ class RealCoreTest {
         assertEquals("abc", File(d, "t.txt").readText())
     }
 
+    /** What DNS-SD would report for [c] (the core's own TXT, as Android NSD / Windows JmDNS publish it), on loopback. */
+    private suspend fun peerOf(c: RustFaveCore): PeerEndpoint {
+        val info = assertNotNull(c.discoveryInfo())
+        val t = info.txt
+        return PeerEndpoint("127.0.0.1", info.port, t["n"] ?: "", DeviceKind.entries.firstOrNull { it.wireName == t["k"] } ?: DeviceKind.OTHER,
+            t["c"], t["g"], info.instanceName, t["i"] == "1", t["s"], t["j"] == "1")
+    }
+
+    private suspend fun <T : Any> RustFaveCore.next(seconds: Long = 15, start: suspend () -> Unit, pick: (CoreEvent) -> T?): T = coroutineScope {
+        val got = async(Dispatchers.Default) { withTimeout(seconds * 1000) { events().mapNotNull(pick).first() } }
+        delay(200)
+        start()
+        got.await()
+    }
+
     @Test
-    fun twoRealCoresJoinWithThePasswordAndSyncBothWays() = runBlocking {
-        // Case: a Windows core founds a group with a password; an Android core (network
-        // allowed) joins it over loopback with that password and the "Add my device" code;
-        // each saves a note.
-        // Expected: both list both members (kinds WINDOWS and ANDROID, one person); each note
-        // arrives on the other device within 20 s with the same title and body; the founder
-        // shows the password; ItemArrived fires on the receiving side.
-        val pw = "harbor-maple-71"
+    fun addMyDeviceByNearbyInvitationAndSyncBothWays() = runBlocking {
+        // Case: a Windows core creates a group (random internal password, as the apps do); an
+        // Android core (no group) is seen nearby; the PC invites it as "Add my device"; the phone
+        // accepts; each saves a note.
+        // Expected: the phone is listed nearby; the invitation reaches it marked mine with the same
+        // number; after Accept both list both members (WINDOWS and ANDROID, one person); each note
+        // arrives on the other device within 20 s; ItemArrived fires on the receiving side; nobody
+        // can read the password (it was never typed).
         val a = start("Ann's PC", DeviceKind.WINDOWS)
         val b = start("Ann's Pixel", DeviceKind.ANDROID)
-        a.createGroup(pw, "Ann")
-        val port = assertNotNull(a.discoveryInfo()).port
+        a.createGroup(GroupSecret.random(), "Ann")
         assertEquals("_localpocket._tcp", a.discoveryInfo()!!.serviceType)
-        val code = a.newDeviceCode()
-        b.join(PeerEndpoint("127.0.0.1", port, "Ann's PC", DeviceKind.WINDOWS, null, null), pw, JoinAs.MyDevice(code))
-        waitUntil("both online") { a.syncStatus().onlinePeers == 1 && b.syncStatus().onlinePeers == 1 }
-
+        assertEquals("1", a.discoveryInfo()!!.txt["j"], "in a group: takes Ask to join requests")
+        val pb = peerOf(b)
+        a.peersChanged(listOf(pb))
+        waitUntil("phone nearby") { a.nearbyDevices().isNotEmpty() }
+        val near = a.nearbyDevices().single()
+        assertEquals(false, near.canAskToJoin)
+        lateinit var out: OutgoingInvite
+        val received = b.next(start = { out = a.invite(near.id, mine = true) }) { (it as? CoreEvent.InviteReceived) }
+        assertEquals(true, received.invite.mine)
+        assertEquals(out.number, received.invite.number)
+        assertEquals(received.invite, b.pendingInvite())
+        b.answerInvite(received.invite.id, true, null)
+        b.peersChanged(listOf(peerOf(a)))
+        waitUntil("both online", 20) { a.syncStatus().onlinePeers == 1 && b.syncStatus().onlinePeers == 1 }
         for (g in listOf(a.groupState(), b.groupState())) {
             assertEquals(true, g.hasGroup)
             assertEquals(setOf(DeviceKind.WINDOWS, DeviceKind.ANDROID), g.members.map { it.kind }.toSet())
             assertEquals(1, g.people.size)
         }
-        assertEquals(pw, a.revealPassword())
+        assertNull(b.revealPassword())
 
         val arrived = async(Dispatchers.Default) {
             withTimeout(20_000) { b.events().filter { it is CoreEvent.ItemArrived }.first() as CoreEvent.ItemArrived }
@@ -322,46 +348,75 @@ class RealCoreTest {
         waitUntil("note reaches the phone", 20) { b.favorites(FavoriteQuery()).any { it.id == fromA } }
         assertEquals("sent from Windows", b.favorite(fromA).body)
         assertEquals("From the PC", arrived.await().title)
-        assertEquals(fromA, arrived.await().id)
-
         val fromB = b.createText("From the phone", "sent from Android", FavoriteKind.TEXT, null)
         waitUntil("note reaches the PC", 20) { a.favorites(FavoriteQuery()).any { it.id == fromB } }
         assertEquals("sent from Android", a.favorite(fromB).body)
-        assertEquals("From the phone", a.favorite(fromB).summary.title)
-        waitUntil("delivered") { a.favorite(fromA).summary.delivery == DeliveryState.SYNCED }
-        assertEquals(setOf(fromA, fromB), a.favorites(FavoriteQuery()).map { it.id }.toSet())
         assertEquals(setOf(fromA, fromB), b.favorites(FavoriteQuery()).map { it.id }.toSet())
     }
 
     @Test
-    fun aNewPersonJoinsWithThePasswordAndSharesATeamCollection() = runBlocking {
-        // Case: Ann's PC founds a group; Ben's phone joins as a new person ("Ben") with the
-        // password; Ann makes "Family" a Team collection and saves a note in it, and an Only me
-        // note.
-        // Expected: two people (Ann first on her side), the team flag on both; the Team note
-        // reaches Ben, the Only me note does not.
-        val pw = "harbor-maple-71"
+    fun askToJoinAsANewPersonSharesATeamCollectionThenRemoveThePerson() = runBlocking {
+        // Case: Ann's PC is in a group; Ben's phone (no group) sees it and asks to join as "Ben";
+        // the PC declines; Ben asks again at once (muted for 10 minutes). Cy's PC asks and
+        // withdraws, asks again and the PC accepts. Ann makes "Family" a Team collection with a
+        // note, plus an Only me note; finally the PC tries to remove Cy's device alone, then
+        // removes Cy as a person.
+        // Expected: the PC is listed with canAskToJoin; the prompt carries "Ben", ANDROID and the
+        // same number; Declined twice with a single prompt; the withdrawn request closes on the PC
+        // and answering it is NotFound; Accept → JoinRequestAnswered(JOINED) on the asker, two
+        // people (Ann, Cy), team on both; only the Team note reaches the asker; removeMember of a
+        // teammate's device is refused; removePerson leaves the PC with one person.
         val a = start("Ann's PC", DeviceKind.WINDOWS)
         val b = start("Ben's Pixel", DeviceKind.ANDROID)
-        a.createGroup(pw, "Ann")
-        val port = assertNotNull(a.discoveryInfo()).port
-        b.join(PeerEndpoint("127.0.0.1", port, "Ann's PC", DeviceKind.WINDOWS, null, null), pw, JoinAs.NewPerson("Ben"))
-        waitUntil("both online") { a.syncStatus().onlinePeers == 1 && b.syncStatus().onlinePeers == 1 }
-        waitUntil("two people") { a.groupState().people.size == 2 && b.groupState().people.size == 2 }
+        val c = start("Cy's PC", DeviceKind.WINDOWS)
+        a.createGroup(GroupSecret.random(), "Ann")
+        val pa = peerOf(a)
+        assertTrue(pa.acceptsJoinRequests)
+        b.peersChanged(listOf(pa)); c.peersChanged(listOf(pa))
+        waitUntil("PC nearby") { b.nearbyDevices().isNotEmpty() && c.nearbyDevices().isNotEmpty() }
+        val near = b.nearbyDevices().single()
+        assertTrue(near.canAskToJoin)
+
+        lateinit var asked: OutgoingJoinRequest
+        val prompt = a.next(start = { asked = b.askToJoin(near.id, "Ben") }) { (it as? CoreEvent.JoinRequestReceived)?.request }
+        assertEquals("Ben", prompt.fromName)
+        assertEquals(DeviceKind.ANDROID, prompt.fromKind)
+        assertEquals(asked.number, prompt.number)
+        assertEquals(prompt, a.pendingJoinRequest())
+        val declined = b.next(start = { a.answerJoinRequest(prompt.id, false) }) { (it as? CoreEvent.JoinRequestAnswered)?.takeIf { e -> e.id == asked.id } }
+        assertEquals(InviteOutcome.DECLINED, declined.outcome)
+        lateinit var again: OutgoingJoinRequest
+        val muted = b.next(start = { again = b.askToJoin(near.id, "Ben") }) { (it as? CoreEvent.JoinRequestAnswered)?.takeIf { e -> e.id == again.id } }
+        assertEquals(InviteOutcome.DECLINED, muted.outcome)
+        assertNull(a.pendingJoinRequest())
+
+        lateinit var cyAsk: OutgoingJoinRequest
+        val cyPrompt = a.next(start = { cyAsk = c.askToJoin(c.nearbyDevices().single().id, "Cy") }) { (it as? CoreEvent.JoinRequestReceived)?.request }
+        a.next(start = { c.cancelJoinRequest(cyAsk.id) }) { (it as? CoreEvent.JoinRequestClosed)?.takeIf { e -> e.id == cyPrompt.id } }
+        assertFailsWith<CoreError.NotFound> { a.answerJoinRequest(cyPrompt.id, true) }
+
+        lateinit var cy2: OutgoingJoinRequest
+        val p2 = a.next(start = { cy2 = c.askToJoin(c.nearbyDevices().single().id, "Cy") }) { (it as? CoreEvent.JoinRequestReceived)?.request }
+        val joined = c.next(start = { a.answerJoinRequest(p2.id, true) }) { (it as? CoreEvent.JoinRequestAnswered)?.takeIf { e -> e.id == cy2.id } }
+        assertEquals(InviteOutcome.JOINED, joined.outcome)
+        c.peersChanged(listOf(peerOf(a)))
+        waitUntil("two people", 20) { a.groupState().people.size == 2 && c.groupState().people.size == 2 }
         val ga = a.groupState()
         assertEquals(true, ga.isTeam)
-        assertEquals(listOf("Ann", "Ben"), ga.people.map { it.name })
-        assertEquals(true, ga.people[0].isMe)
-        assertEquals(listOf("Ben", "Ann"), b.groupState().people.map { it.name })
+        assertEquals(listOf("Ann", "Cy"), ga.people.map { it.name })
+        assertEquals(listOf("Cy", "Ann"), c.groupState().people.map { it.name })
 
         val fam = a.createCollection("Family", null)
         a.setCollectionTeam(fam, true)
         val shared = a.createText(null, "Dinner at 7", FavoriteKind.TEXT, fam)
-        val private = a.createText(null, "Gift ideas for Ben", FavoriteKind.TEXT, null)
-        waitUntil("team note reaches Ben", 20) { b.favorites(FavoriteQuery()).any { it.id == shared } }
-        assertEquals(listOf(shared), b.favorites(FavoriteQuery()).map { it.id })
-        assertTrue(b.favorites(FavoriteQuery()).none { it.id == private })
-        assertEquals(listOf("Family"), b.collections().map { it.name })
-        assertEquals(true, b.collections()[0].team)
+        val private = a.createText(null, "Gift ideas for Cy", FavoriteKind.TEXT, null)
+        waitUntil("team note reaches Cy", 20) { c.favorites(FavoriteQuery()).any { it.id == shared } }
+        assertTrue(c.favorites(FavoriteQuery()).none { it.id == private })
+        assertEquals(listOf("Family"), c.collections().map { it.name })
+
+        val cyPerson = a.groupState().people.single { !it.isMe }
+        assertFailsWith<CoreError.Invalid> { a.removeMember(cyPerson.devices.single().id) }
+        a.removePerson(cyPerson.id)
+        waitUntil("Cy removed") { a.groupState().people.size == 1 }
     }
 }

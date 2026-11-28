@@ -384,17 +384,27 @@ class RustFaveCore private constructor(
     }
 
     // Ask to join (1.2)
-    // TODO(phase 2): wire to node.askToJoin / cancelJoinRequest / pendingJoinRequest /
-    // answerJoinRequest and map FfiEvent.JoinRequest* once the core with "Ask to join" lands and
-    // the UniFFI bindings are regenerated (scripts/build-core-kotlin.sh debug). Also pass
-    // PeerEndpoint.acceptsJoinRequests as FfiPeer.joinRequests and FfiNearbyDevice.canAskToJoin.
 
-    private fun askToJoinMissing(): Nothing = throw CoreError.Other("Ask to join is not available yet in this build.")
+    override suspend fun askToJoin(nearbyId: String, name: String?): OutgoingJoinRequest = try {
+        val o = io { node.askToJoin(nearbyId, name) }
+        OutgoingJoinRequest(o.id, o.number.toInt())
+    } catch (e: FfiException) {
+        throw when (e) {
+            // Gone, unreachable, or an older FaveShare that does not know the request.
+            is FfiException.Io, is FfiException.Closed, is FfiException.Timeout, is FfiException.NotFound, is FfiException.Protocol, is FfiException.Invalid ->
+                CoreError.Other(CoreText.l("Couldn't reach that device. Make sure FaveShare is open on it and it is on the same Wi-Fi."))
+            else -> Map.error(e)
+        }
+    }
 
-    override suspend fun askToJoin(nearbyId: String, name: String?): OutgoingJoinRequest = askToJoinMissing()
-    override suspend fun cancelJoinRequest(id: ULong) = askToJoinMissing()
-    override suspend fun pendingJoinRequest(): IncomingJoinRequest? = null
-    override suspend fun answerJoinRequest(id: ULong, accept: Boolean) = askToJoinMissing()
+    override suspend fun cancelJoinRequest(id: ULong) = io { node.cancelJoinRequest(id) }
+    override suspend fun pendingJoinRequest(): IncomingJoinRequest? = io { node.pendingJoinRequest()?.let(Map::incomingJoin) }
+
+    override suspend fun answerJoinRequest(id: ULong, accept: Boolean) {
+        // NotFound (withdrawn or timed out) maps to CoreError.NotFound, as FakeCore throws.
+        ffi { node.answerJoinRequest(id, accept) }
+        if (accept) emit(CoreEvent.MembersChanged, CoreEvent.SyncStatusChanged, CoreEvent.NearbyChanged)
+    }
 
     // Settings and storage
 

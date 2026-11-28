@@ -67,3 +67,16 @@ Apple implementation in the four-device-tests worktree (read only).
    / removePerson (match XPAgent.swift if it gains them); scripts/xp/conductor.py: join_pair by
    D (Add my device invite), N, J; drop P/C/X; rerun the four-app harness.
 6. Run instrumented Android tests (ScreensUiTest updated for no password / Ask to join).
+
+## Phase 2 log
+
+- Merged main b53347f (e7e7027). Catalogs: 3-way JSON merge — main's side plus this branch's
+  own changes (Android/PC kinds, wording), no key conflicts; DevicesScreen.swift = main;
+  test_catalog.py = main's `Expected (why)` TAG + our one-line Kotlin `@Test fun`;
+  docs/test-cases.md regenerated. Kotlin strings regenerated; both l10n --checks clean.
+- Bindings regenerated (build-core-kotlin.sh debug). RustFaveCore: askToJoin (unreachable /
+  old peer → "Couldn't reach that device…", as Apple), cancel/pending/answerJoinRequest;
+  Mapping: FfiEvent.JoinRequest* (Closed and Joined also reload members/sync, as Apple),
+  canAskToJoin, FfiPeer.joinRequests. Both apps publish the core's TXT map as is, so j=1 needs
+  no app change. RealCoreTest: pairing by "Add my device" invitation and by Ask to join
+  (decline, mute, withdraw, accept, teammate removeMember refused, removePerson) — pass.
