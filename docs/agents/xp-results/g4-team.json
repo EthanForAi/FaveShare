@@ -1,0 +1,611 @@
+[
+ {
+  "id": "XP-SYNC-R-M→I",
+  "expected": "title, body, notes and tags arrive",
+  "actual": "arrived intact",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-R-M→A",
+  "expected": "title, body, notes and tags arrive",
+  "actual": "arrived intact",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-R-M→W",
+  "expected": "title, body, notes and tags arrive",
+  "actual": "arrived intact",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-DEL-M",
+  "expected": "delete reaches all three others (item in their Trash)",
+  "actual": "gone everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-R-I→M",
+  "expected": "title, body, notes and tags arrive",
+  "actual": "arrived intact",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-R-I→A",
+  "expected": "title, body, notes and tags arrive",
+  "actual": "arrived intact",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-R-I→W",
+  "expected": "title, body, notes and tags arrive",
+  "actual": "arrived intact",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-DEL-I",
+  "expected": "delete reaches all three others (item in their Trash)",
+  "actual": "gone everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-R-A→M",
+  "expected": "title, body, notes and tags arrive",
+  "actual": "arrived intact",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-R-A→I",
+  "expected": "title, body, notes and tags arrive",
+  "actual": "arrived intact",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-R-A→W",
+  "expected": "title, body, notes and tags arrive",
+  "actual": "arrived intact",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-DEL-A",
+  "expected": "delete reaches all three others (item in their Trash)",
+  "actual": "gone everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-R-W→M",
+  "expected": "title, body, notes and tags arrive",
+  "actual": "arrived intact",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-R-W→I",
+  "expected": "title, body, notes and tags arrive",
+  "actual": "arrived intact",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-R-W→A",
+  "expected": "title, body, notes and tags arrive",
+  "actual": "arrived intact",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-DEL-W",
+  "expected": "delete reaches all three others (item in their Trash)",
+  "actual": "gone everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-K-M↔I",
+  "expected": "both devices show the conflict with both texts; resolving on one clears it on both",
+  "actual": "texts ['edit on I', 'edit on M']; resolved same body: True",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-K-M↔I-delete-vs-edit",
+  "expected": "both devices end in the same state (edit wins or both deleted)",
+  "actual": "on M: deleted, on I: deleted",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-K-M↔W",
+  "expected": "both devices show the conflict with both texts; resolving on one clears it on both",
+  "actual": "texts ['edit on M', 'edit on W']; resolved same body: True",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-K-M↔W-delete-vs-edit",
+  "expected": "both devices end in the same state (edit wins or both deleted)",
+  "actual": "on M: deleted, on W: deleted",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-K-A↔M",
+  "expected": "both devices show the conflict with both texts; resolving on one clears it on both",
+  "actual": "texts ['edit on A', 'edit on M']; resolved same body: True",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-K-A↔M-delete-vs-edit",
+  "expected": "both devices end in the same state (edit wins or both deleted)",
+  "actual": "on A: deleted, on M: deleted",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-K-A↔I",
+  "expected": "both devices show the conflict with both texts; resolving on one clears it on both",
+  "actual": "texts ['edit on A', 'edit on I']; resolved same body: True",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-K-A↔I-delete-vs-edit",
+  "expected": "both devices end in the same state (edit wins or both deleted)",
+  "actual": "on A: deleted, on I: deleted",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-K-A↔W",
+  "expected": "both devices show the conflict with both texts; resolving on one clears it on both",
+  "actual": "texts ['edit on A', 'edit on W']; resolved same body: True",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-K-A↔W-delete-vs-edit",
+  "expected": "both devices end in the same state (edit wins or both deleted)",
+  "actual": "on A: deleted, on W: deleted",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-K-W↔I",
+  "expected": "both devices show the conflict with both texts; resolving on one clears it on both",
+  "actual": "texts ['edit on I', 'edit on W']; resolved same body: True",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-SYNC-K-W↔I-delete-vs-edit",
+  "expected": "both devices end in the same state (edit wins or both deleted)",
+  "actual": "on W: deleted, on I: deleted",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-T01",
+  "expected": "text from I arrives byte-identical on the other three",
+  "actual": "identical everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-T02",
+  "expected": "text from A arrives byte-identical on the other three",
+  "actual": "identical everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-T03",
+  "expected": "text from W arrives byte-identical on the other three",
+  "actual": "identical everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-T04",
+  "expected": "text from M arrives byte-identical on the other three",
+  "actual": "identical everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-T05",
+  "expected": "text from I arrives byte-identical on the other three",
+  "actual": "identical everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-T06",
+  "expected": "text from A arrives byte-identical on the other three",
+  "actual": "identical everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-T07",
+  "expected": "text from W arrives byte-identical on the other three",
+  "actual": "identical everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-T08",
+  "expected": "text from M arrives byte-identical on the other three",
+  "actual": "identical everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-T09",
+  "expected": "text from I arrives byte-identical on the other three",
+  "actual": "identical everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-T10",
+  "expected": "text from A arrives byte-identical on the other three",
+  "actual": "identical everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-F01",
+  "expected": "file 'plain.txt' from I: same bytes everywhere, a valid local name",
+  "actual": "M:plain.txt; A:plain.txt; W:plain.txt",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-F02",
+  "expected": "file 'Résumé été.pdf' from A: same bytes everywhere, a valid local name",
+  "actual": "M:Résumé été.pdf; I:Résumé été.pdf; W:Résumé été.pdf",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-F03",
+  "expected": "file '照片 2026.jpg' from W: same bytes everywhere, a valid local name",
+  "actual": "M:照片 2026.jpg; I:照片 2026.jpg; A:照片 2026.jpg",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-F04",
+  "expected": "file 'a:b*c?d.txt' from M: same bytes everywhere, a valid local name",
+  "actual": "I:a-b*c?d.txt; A:a-b-c-d.txt; W:a-b-c-d.txt",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-F05",
+  "expected": "file 'CON.txt' from I: same bytes everywhere, a valid local name",
+  "actual": "M:CON.txt; A:_CON.txt; W:_CON.txt",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-F06",
+  "expected": "file 'trailing dot.' from A: same bytes everywhere, a valid local name",
+  "actual": "M:trailing dot.; I:trailing dot.; W:trailing dot",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-F07",
+  "expected": "file 'longlonglonglonglonglonglonglonglonglong' from W: same bytes everywhere, a valid local name",
+  "actual": "M:longlonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglong.txt; I:longlonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglonglong.txt; A:8b5fc0e9b559acd86a49017943707c53e283f26bb629cb20bce913bac9975c21",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DATA-F08",
+  "expected": "file 'emoji 🎉.png' from M: same bytes everywhere, a valid local name",
+  "actual": "I:emoji 🎉.png; A:emoji 🎉.png; W:emoji 🎉.png",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-K-M",
+  "expected": "Android row uses a phone symbol that exists; Windows row uses pc",
+  "actual": "android smartphone exists=True; windows pc",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-K-I",
+  "expected": "Android row uses a phone symbol that exists; Windows row uses pc",
+  "actual": "android smartphone exists=True; windows pc",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-K-W",
+  "expected": "Windows Devices lists all four kinds",
+  "actual": "kinds ['android', 'iphone', 'mac', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-K-A",
+  "expected": "Android sees all four kinds",
+  "actual": "kinds ['android', 'iphone', 'mac', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-REN-M",
+  "expected": "new person name shows on the other three",
+  "actual": "seen everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-REN-I",
+  "expected": "new person name shows on the other three",
+  "actual": "seen everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-REN-A",
+  "expected": "new person name shows on the other three",
+  "actual": "seen everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-DEV-REN-W",
+  "expected": "new person name shows on the other three",
+  "actual": "seen everywhere",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-CLIP-002-M",
+  "expected": "clip in this device's History and arrives once on each of my other devices",
+  "actual": "local: True; copies elsewhere {'I': 1, 'A': 1, 'W': 1}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-CLIP-002-I",
+  "expected": "clip in this device's History and arrives once on each of my other devices",
+  "actual": "local: True; copies elsewhere {'M': 1, 'A': 1, 'W': 1}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-CLIP-002-A",
+  "expected": "clip in this device's History and arrives once on each of my other devices",
+  "actual": "local: True; copies elsewhere {'M': 1, 'I': 1, 'W': 1}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-CLIP-002-W",
+  "expected": "clip in this device's History and arrives once on each of my other devices",
+  "actual": "local: True; copies elsewhere {'M': 1, 'I': 1, 'A': 1}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-CLIP-SAFE-M",
+  "expected": "test Mac uses a private pasteboard",
+  "actual": "{'general': False, 'name': 'com.localpocket.test.68104'}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-CLIP-SAFE-W",
+  "expected": "desktop agent uses MemoryClipboard",
+  "actual": "{'fake': True, 'watching': False}",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S01-M",
+  "expected": "1 B from M: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "I: ok; A: ok; W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S01-I",
+  "expected": "1 B from I: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; A: ok; W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S01-A",
+  "expected": "1 B from A: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; I: ok; W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S01-W",
+  "expected": "1 B from W: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; I: ok; A: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S02-M",
+  "expected": "65536 B from M: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "I: ok; A: ok; W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S02-I",
+  "expected": "65536 B from I: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; A: ok; W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S02-A",
+  "expected": "65536 B from A: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; I: ok; W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S02-W",
+  "expected": "65536 B from W: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; I: ok; A: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S03-M",
+  "expected": "1048576 B from M: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "I: ok; A: ok; W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S03-I",
+  "expected": "1048576 B from I: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; A: ok; W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S03-A",
+  "expected": "1048576 B from A: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; I: ok; W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S03-W",
+  "expected": "1048576 B from W: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; I: ok; A: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S04-M",
+  "expected": "8388608 B from M: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "I: ok; A: ok; W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S04-I",
+  "expected": "8388608 B from I: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; A: ok; W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S04-A",
+  "expected": "8388608 B from A: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; I: ok; W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S04-W",
+  "expected": "8388608 B from W: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; I: ok; A: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S05-M",
+  "expected": "22020096 B from M: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "I: ok (on demand, was remote); A: ok (on demand, was remote); W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S05-I",
+  "expected": "22020096 B from I: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; A: ok (on demand, was remote); W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S05-A",
+  "expected": "22020096 B from A: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; I: ok (on demand, was remote); W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S05-W",
+  "expected": "22020096 B from W: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; I: ok (on demand, was remote); A: ok (on demand, was remote)",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S06-M",
+  "expected": "62914560 B from M: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "I: ok (on demand, was remote); A: ok (on demand, was remote); W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S06-I",
+  "expected": "62914560 B from I: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; A: ok (on demand, was remote); W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S06-A",
+  "expected": "62914560 B from A: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; I: ok (on demand, was remote); W: ok",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-FILE-S06-W",
+  "expected": "62914560 B from W: same SHA-256 on the others (phones fetch > 20 MB on demand)",
+  "actual": "M: ok; I: ok (on demand, was remote); A: ok (on demand, was remote)",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-TEAM-001",
+  "expected": "teammates see the Team collection's item, not the Only-me one",
+  "actual": "team item everywhere: True; private leaked to: []",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-CLIP-003",
+  "expected": "a clip copied on Anna's Mac never arrives on teammates' devices",
+  "actual": "leaked to []",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-TEAM-002",
+  "expected": "teammate's addition to a Team collection reaches everyone",
+  "actual": "reached all",
+  "status": "PASS",
+  "note": ""
+ }
+]

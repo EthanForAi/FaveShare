@@ -1,0 +1,450 @@
+[
+ {
+  "id": "XP-PAIR-D-M→M",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 1.0s; creator sees 2, joiner sees 2; kinds ['mac', 'mac']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-M→I",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 1.0s; creator sees 2, joiner sees 2; kinds ['iphone', 'mac']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-M→A",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 1.9s; creator sees 2, joiner sees 2; kinds ['android', 'mac']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-M→W",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 1.0s; creator sees 2, joiner sees 2; kinds ['mac', 'windows']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-I→M",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 0.8s; creator sees 2, joiner sees 2; kinds ['iphone', 'mac']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-I→I",
+  "expected": "",
+  "actual": "",
+  "status": "NOT RUN",
+  "note": "needs a second simulator/emulator"
+ },
+ {
+  "id": "XP-PAIR-D-I→A",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 2.2s; creator sees 2, joiner sees 2; kinds ['android', 'iphone']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-I→W",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 1.0s; creator sees 2, joiner sees 2; kinds ['iphone', 'windows']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-A→M",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 1.1s; creator sees 2, joiner sees 2; kinds ['android', 'mac']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-A→I",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 1.1s; creator sees 2, joiner sees 2; kinds ['android', 'iphone']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-A→A",
+  "expected": "",
+  "actual": "",
+  "status": "NOT RUN",
+  "note": "needs a second simulator/emulator"
+ },
+ {
+  "id": "XP-PAIR-D-A→W",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 1.1s; creator sees 2, joiner sees 2; kinds ['android', 'windows']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-W→M",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 0.9s; creator sees 2, joiner sees 2; kinds ['mac', 'windows']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-W→I",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 0.9s; creator sees 2, joiner sees 2; kinds ['iphone', 'windows']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-W→A",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 1.7s; creator sees 2, joiner sees 2; kinds ['android', 'windows']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-D-W→W",
+  "expected": "join ≤ 5 s, both see 2 devices of one person, texts sync both ways",
+  "actual": "join 0.9s; creator sees 2, joiner sees 2; kinds ['windows', 'windows']; texts synced both ways",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-M→M",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.2s; creator sees 2, joiner sees 2; kinds ['mac', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-M→I",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.1s; creator sees 2, joiner sees 2; kinds ['iphone', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-M→A",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.9s; creator sees 2, joiner sees 2; kinds ['android', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-M→W",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.1s; creator sees 2, joiner sees 2; kinds ['mac', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-I→M",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.2s; creator sees 2, joiner sees 2; kinds ['iphone', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-I→I",
+  "expected": "",
+  "actual": "",
+  "status": "NOT RUN",
+  "note": "needs a second simulator/emulator"
+ },
+ {
+  "id": "XP-PAIR-PW-I→A",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.7s; creator sees 2, joiner sees 2; kinds ['android', 'iphone']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-I→W",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.0s; creator sees 2, joiner sees 2; kinds ['iphone', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-A→M",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.2s; creator sees 2, joiner sees 2; kinds ['android', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-A→I",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.1s; creator sees 2, joiner sees 2; kinds ['android', 'iphone']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-A→A",
+  "expected": "",
+  "actual": "",
+  "status": "NOT RUN",
+  "note": "needs a second simulator/emulator"
+ },
+ {
+  "id": "XP-PAIR-PW-A→W",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.0s; creator sees 2, joiner sees 2; kinds ['android', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-W→M",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.1s; creator sees 2, joiner sees 2; kinds ['mac', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-W→I",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 0.9s; creator sees 2, joiner sees 2; kinds ['iphone', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-W→A",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.7s; creator sees 2, joiner sees 2; kinds ['android', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-PW-W→W",
+  "expected": "join ≤ 5 s as new person, team of 2",
+  "actual": "join 1.1s; creator sees 2, joiner sees 2; kinds ['windows', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-M→M",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 1.5s; creator sees 2, joiner sees 2; kinds ['mac', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-M→I",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 1.6s; creator sees 2, joiner sees 2; kinds ['iphone', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-M→A",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 3.3s; creator sees 2, joiner sees 2; kinds ['android', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-M→W",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 1.5s; creator sees 2, joiner sees 2; kinds ['mac', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-I→M",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 1.6s; creator sees 2, joiner sees 2; kinds ['iphone', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-I→I",
+  "expected": "",
+  "actual": "",
+  "status": "NOT RUN",
+  "note": "needs a second simulator/emulator"
+ },
+ {
+  "id": "XP-PAIR-X-I→A",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 2.6s; creator sees 2, joiner sees 2; kinds ['android', 'iphone']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-I→W",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 1.4s; creator sees 2, joiner sees 2; kinds ['iphone', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-A→M",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 1.7s; creator sees 2, joiner sees 2; kinds ['android', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-A→I",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 1.6s; creator sees 2, joiner sees 2; kinds ['android', 'iphone']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-A→A",
+  "expected": "",
+  "actual": "",
+  "status": "NOT RUN",
+  "note": "needs a second simulator/emulator"
+ },
+ {
+  "id": "XP-PAIR-X-A→W",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 1.5s; creator sees 2, joiner sees 2; kinds ['android', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-W→M",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 1.5s; creator sees 2, joiner sees 2; kinds ['mac', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-W→I",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 1.5s; creator sees 2, joiner sees 2; kinds ['iphone', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-W→A",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 3.0s; creator sees 2, joiner sees 2; kinds ['android', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-X-W→W",
+  "expected": "wrong password refused with no group; right password joins",
+  "actual": "join 1.3s; creator sees 2, joiner sees 2; kinds ['windows', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-M→M",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 1.1s; creator sees 2, joiner sees 2; kinds ['mac', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-M→I",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 0.9s; creator sees 2, joiner sees 2; kinds ['iphone', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-M→A",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 1.8s; creator sees 2, joiner sees 2; kinds ['android', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-M→W",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 1.0s; creator sees 2, joiner sees 2; kinds ['mac', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-I→M",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 0.9s; creator sees 2, joiner sees 2; kinds ['iphone', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-I→I",
+  "expected": "",
+  "actual": "",
+  "status": "NOT RUN",
+  "note": "needs a second simulator/emulator"
+ },
+ {
+  "id": "XP-PAIR-C-I→A",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 1.8s; creator sees 2, joiner sees 2; kinds ['android', 'iphone']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-I→W",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 0.9s; creator sees 2, joiner sees 2; kinds ['iphone', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-A→M",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 1.4s; creator sees 2, joiner sees 2; kinds ['android', 'mac']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-A→I",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 1.6s; creator sees 2, joiner sees 2; kinds ['android', 'iphone']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-A→A",
+  "expected": "",
+  "actual": "",
+  "status": "NOT RUN",
+  "note": "needs a second simulator/emulator"
+ },
+ {
+  "id": "XP-PAIR-C-A→W",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 1.1s; creator sees 2, joiner sees 2; kinds ['android', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-W→M",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 1.3s; creator sees 2, joiner sees 2; kinds ['mac', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-W→I",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 1.2s; creator sees 2, joiner sees 2; kinds ['iphone', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-W→A",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 1.9s; creator sees 2, joiner sees 2; kinds ['android', 'windows']",
+  "status": "PASS",
+  "note": ""
+ },
+ {
+  "id": "XP-PAIR-C-W→W",
+  "expected": "invite join as new person, team of 2",
+  "actual": "join 0.7s; creator sees 2, joiner sees 2; kinds ['windows', 'windows']",
+  "status": "PASS",
+  "note": ""
+ }
+]
