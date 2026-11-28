@@ -169,12 +169,49 @@ private fun SubscriptionSection(model: AppModel) {
         NavRow(Icons.Outlined.Restore, if (restoring) t("Restoring…") else t("Restore Purchases"), null, "subscription.restore", chevron = false, enabled = !restoring) {
             scope.launch { restoring = true; sub.restore(); restoring = false }
         }
+        ReviewCodeButton(model)
     }
+}
+
+/** Play reviewers can't buy or start trials: a low-key button for the code built into the release. */
+@Composable
+fun ReviewCodeButton(model: AppModel) {
+    val review = model.subscription.review ?: return
+    val state by model.subscription.state.collectAsState()
+    if (!review.enabled || state is SubscriptionState.State.Active || state is SubscriptionState.State.Review) return
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+        TextButton({ open = true }, Modifier.testTag("review.open")) { Text(t("Have a review code?"), style = Ty.foot, color = Fave.colors.muted) }
+    }
+    if (open) ReviewCodeDialog(model) { open = false }
+}
+
+@Composable
+private fun ReviewCodeDialog(model: AppModel, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var code by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    AlertDialog(onDismiss, containerColor = Fave.colors.surface, title = { Txt(t("Review code"), Ty.headline) },
+        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Field(code, { code = it; error = null }, t("Review code"), tag = "review.field", mono = true, capitalizeChars = true, autoCorrect = false)
+            error?.let { Txt(it, Ty.foot, Fave.colors.danger, Modifier.testTag("review.error")) }
+        } },
+        confirmButton = { TextButton({
+            scope.launch {
+                when (model.subscription.submitReviewCode(code)) {
+                    is com.localpocket.shared.state.ReviewUnlock.Result.Unlocked -> onDismiss()
+                    is com.localpocket.shared.state.ReviewUnlock.Result.LockedOut -> error = t("Too many tries. Try again in a minute.")
+                    else -> error = t("That code didn't work.")
+                }
+            }
+        }, Modifier.testTag("review.ok")) { Text(t("Unlock"), color = Fave.colors.primary, style = Ty.subSemi) } },
+        dismissButton = { TextButton(onDismiss) { Text(t("Cancel"), color = Fave.colors.primary, style = Ty.sub) } })
 }
 
 fun statusText(s: SubscriptionState.State): String = when (s) {
     SubscriptionState.State.Checking -> t("Checking…")
     SubscriptionState.State.Inactive -> t("Not subscribed")
+    is SubscriptionState.State.Review -> tf("Unlocked for review until %@", java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(s.untilMs)))
     is SubscriptionState.State.Active -> {
         val d = s.expiresAtMs?.let { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)) }
         when {
@@ -193,7 +230,7 @@ fun PaywallSheet(model: AppModel, onDismiss: () -> Unit) {
     val platform = LocalPlatform.current
     val scope = rememberCoroutineScope()
     val state by model.subscription.state.collectAsState()
-    LaunchedEffect(state) { if (state is SubscriptionState.State.Active) onDismiss() }
+    LaunchedEffect(state) { if (state is SubscriptionState.State.Active || state is SubscriptionState.State.Review) onDismiss() }
     FaveSheet(onDismiss, full = true) {
         Column(Modifier.fillMaxWidth().testTag("paywall"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Icon(Icons.Filled.Collections, null, Modifier.size(52.dp), tint = c.primary)
@@ -212,6 +249,7 @@ fun PaywallSheet(model: AppModel, onDismiss: () -> Unit) {
             TextButton({ platform.openUrl("https://play.google.com/about/play-terms/") }) { Text(t("Terms of Use"), style = Ty.foot, color = c.muted) }
             TextButton({ platform.openUrl(SubscriptionState.PRIVACY_URL) }) { Text(t("Privacy Policy"), style = Ty.foot, color = c.muted) }
         }
+        ReviewCodeButton(model)
     }
 }
 

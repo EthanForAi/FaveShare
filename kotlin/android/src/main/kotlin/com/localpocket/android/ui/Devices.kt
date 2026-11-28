@@ -3,6 +3,9 @@ package com.localpocket.android.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -177,7 +180,13 @@ private fun PersonHeader(p: PersonGroup, onRemove: () -> Unit) {
         Spacer(Modifier.width(6.dp))
         Txt(title, Ty.subSemi, modifier = Modifier.weight(1f).semantics { heading() })
         // A teammate's devices go together: there is no per-device Remove for them.
-        if (!p.isMe && p.devices.any { !it.isThisDevice }) LinkButton(tf("Remove %@…", title), onRemove, color = Fave.colors.danger, tag = "devices.removePerson.${p.id}")
+        if (!p.isMe && p.devices.any { !it.isThisDevice }) {
+            // Not LinkButton: it fills the width and would squeeze the name to nothing.
+            Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button, onClick = onRemove)
+                .testTag("devices.removePerson.${p.id}").padding(horizontal = 8.dp), Alignment.Center) {
+                Text(tf("Remove %@…", title), style = Ty.subSemi, color = Fave.colors.danger, maxLines = 1)
+            }
+        }
     }
 }
 

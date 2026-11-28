@@ -77,7 +77,8 @@ class FaveApp : Application() {
             val coordinator = SyncCoordinator(core, scope, AndroidNetworkMonitor(this), NsdAdvertiser(this), NsdBrowser(this))
             val unlocked = BuildConfig.LP_UNLOCKED || options.unlocked
             val billing = if (unlocked) null else PlayBilling(this)
-            val sub = SubscriptionState(alwaysUnlocked = unlocked && options.subscription == null, forced = SubscriptionState.forcedState(options.subscription), billing = billing)
+            val sub = SubscriptionState(alwaysUnlocked = unlocked && options.subscription == null, forced = SubscriptionState.forcedState(options.subscription), billing = billing,
+                review = if (unlocked) null else com.localpocket.shared.state.ReviewUnlock(BuildConfig.LP_REVIEW_CODE, BuildConfig.LP_REVIEW_UNTIL, com.localpocket.android.platform.ReviewPrefs(this)))
             val clipboard = ClipboardAccess(this)
             val thumbs = ThumbnailService(core, scope)
             val app = AppModel(core, scope, coordinator, sub,
