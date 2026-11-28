@@ -146,7 +146,8 @@ final class RemindersImportTests: XCTestCase {
     }
 
     func testExistingCollectionIsReusedAndEverythingCanGoIntoOne() async throws {
-        // Case A: "groceries" exists. Expected: reused, no new collection; result points at it.
+        // Case: a collection "groceries" exists; the list "Groceries " with "Milk" is imported.
+        // Expected: no new collection; the result collection is the existing one.
         let existing = try await core.createCollection(name: "groceries", parentId: nil)
         src.list("g", "Groceries ")
         src.add("g", "Milk")
@@ -155,7 +156,8 @@ final class RemindersImportTests: XCTestCase {
         await m.startImport()
         XCTAssertEqual(m.summary.collectionsCreated, 0)
         XCTAssertEqual(m.resultCollectionId, existing)
-        // Case B: lists as collections off → everything into Unsorted.
+        // Case: then list "Work" with "Report", lists as collections off.
+        // Expected: no collection "Work"; "Report" is in no collection (Unsorted).
         src.list("w", "Work"); src.add("w", "Report")
         let m2 = model()
         await ready(m2)
@@ -166,7 +168,8 @@ final class RemindersImportTests: XCTestCase {
         let v3 = try await all().first { $0.title == "Report" }
         let report = try XCTUnwrap(v3)
         XCTAssertNil(report.collectionId)
-        // Case C: into a chosen collection.
+        // Case: then "Laptop charger" into the chosen collection "Kit".
+        // Expected: created 1; the result collection is Kit; "Laptop charger" is in Kit.
         let kit = try await core.createCollection(name: "Kit", parentId: nil)
         src.add("w", "Laptop charger")
         let m3 = model()
@@ -217,6 +220,8 @@ final class RemindersImportTests: XCTestCase {
     }
 
     func testEmptyRemindersAreSkipped() async throws {
+        // Case: Groceries with a blank reminder "  " and "Milk"; import twice.
+        // Expected: first import: empty 1, created 1; second import: unchanged 2, empty 0.
         src.list("g", "Groceries")
         src.add("g", "  "); src.add("g", "Milk")
         let m = model()
@@ -233,6 +238,8 @@ final class RemindersImportTests: XCTestCase {
     }
 
     func testTeamCollectionKeepsSharingNewOnesAreOnlyMe() async throws {
+        // Case: an existing Team collection "Family"; lists Family ("Dentist") and Private ("Diary").
+        // Expected: "Dentist" is Team; "Diary" is not; the new collection Private is Only me.
         let family = try await core.createCollection(name: "Family", parentId: nil)
         try await core.setCollectionTeam(id: family, team: true)
         src.list("f", "Family"); src.list("p", "Private")
@@ -252,8 +259,9 @@ final class RemindersImportTests: XCTestCase {
     }
 
     func testStopKeepsWhatCameInAndTheNextImportContinues() async throws {
-        // Case: Stop while the second list is read. Expected: first list in (3), second not;
-        // done 3 of 5; importing again brings exactly the other 2.
+        // Case: list A with 3 reminders and B with 2; Stop while B is read; then import again.
+        // Expected: phase done, created 3, done 3 of 5; the second import creates 2 and leaves 3
+        // unchanged: 5 favorites.
         src.list("a", "A"); src.list("b", "B")
         for t in ["1", "2", "3"] { src.add("a", "A\(t)") }
         for t in ["1", "2"] { src.add("b", "B\(t)") }
@@ -276,6 +284,8 @@ final class RemindersImportTests: XCTestCase {
     }
 
     func testOneListFailingDoesNotStopTheOthers() async throws {
+        // Case: lists A ("One") and B ("Two"); reading A fails with "List went away.".
+        // Expected: phase done; only "Two" is imported; the last error is "List went away.".
         src.list("a", "A"); src.list("b", "B")
         src.add("a", "One"); src.add("b", "Two")
         src.listErrors["a"] = SomeError()
@@ -289,6 +299,9 @@ final class RemindersImportTests: XCTestCase {
     }
 
     func testPermissionAnswers() async throws {
+        // Case: Reminders access denied, restricted, failed "Nope", then granted but listing fails, then
+        // granted and listing works.
+        // Expected: phases denied, restricted, failed("Nope"), failed("List went away."), then choose.
         let m = model()
         src.access = .denied
         await ready(m)
@@ -309,6 +322,8 @@ final class RemindersImportTests: XCTestCase {
     }
 
     func testNeedsASubscription() async throws {
+        // Case: no subscription; begin, connect and import one reminder.
+        // Expected: begin returns false, the sheet is not shown, and nothing is imported.
         src.list("a", "A"); src.add("a", "One")
         let m = model()
         m.requirePaid = { false }
@@ -321,6 +336,10 @@ final class RemindersImportTests: XCTestCase {
     }
 
     func testSelectionSurvivesReloadAndEmptySelectionDoesNothing() async throws {
+        // Case: lists A ("One"), B ("Two") and an empty list; untick B and reload the lists; select none
+        // and import; then tick only the empty list and import.
+        // Expected: all selected at first; after the reload the ticks are [true, false, true]; none
+        // gives 0 selected and Import stays at choose; only the empty list still gives 0 and stays at choose.
         src.list("a", "A"); src.list("b", "B"); src.list("e", "Empty")
         src.add("a", "One"); src.add("b", "Two")
         let m = model()
@@ -341,6 +360,10 @@ final class RemindersImportTests: XCTestCase {
     }
 
     func testTwoAccountsAreShownAndFinishingRefreshes() async throws {
+        // Case: a "Groceries" list in iCloud ("Milk") and one On My Mac ("Bread"), with an onFinished
+        // handler set.
+        // Expected: accounts are shown; the handler runs once; only one collection, "Groceries"; the
+        // result collection is Groceries.
         src.list("a", "Groceries"); src.list("b", "Groceries", account: "On My Mac")
         src.add("a", "Milk"); src.add("b", "Bread")
         let m = model()

@@ -255,7 +255,8 @@ def main() -> int:
 
     dest = ROOT / args.out
     dest.write_text("\n".join(out), encoding="utf-8")
-    print(f"{dest.relative_to(ROOT)}: {total} test cases, {documented} with a written expected result")
+    shown = dest.relative_to(ROOT) if dest.is_relative_to(ROOT) else dest   # --out may be outside the repo
+    print(f"{shown}: {total} test cases, {documented} with a written expected result")
     return 0
 
 
