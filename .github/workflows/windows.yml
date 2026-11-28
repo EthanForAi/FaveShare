@@ -7,8 +7,26 @@ name: Windows
 on:
   push:
     branches: [main, android-windows, aw-windows]
+    paths:
+      - 'core/**'
+      - 'kotlin/**'
+      - 'scripts/build-core-kotlin.sh'
+      - '.github/workflows/windows.yml'
   pull_request:
+    paths:
+      - 'core/**'
+      - 'kotlin/**'
+      - 'scripts/build-core-kotlin.sh'
+      - '.github/workflows/windows.yml'
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR replaces the run in progress.
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   windows:
@@ -34,7 +52,12 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             core/target
-          key: cargo-windows-${{ hashFiles('core/Cargo.lock') }}
+          # Lock file and sources, so the cache is saved again when the core changes (a key that
+          # only hashed Cargo.lock was never updated after the first save).
+          key: cargo-windows-${{ hashFiles('core/Cargo.lock') }}-${{ hashFiles('core/crates/**/*.rs', 'core/**/Cargo.toml') }}
+          restore-keys: |
+            cargo-windows-${{ hashFiles('core/Cargo.lock') }}-
+            cargo-windows-
 
       - name: Core tests (cargo test)
         working-directory: core
@@ -43,7 +66,8 @@ jobs:
       - name: Build lp_ffi.dll, the Kotlin bindings and the lp test peer
         working-directory: core
         run: |
-          cargo build -p lp-ffi --lib --release --target "$TARGET"
+          # Static C runtime: the DLL must not need the Visual C++ Redistributable on a user's PC.
+          RUSTFLAGS="-C target-feature=+crt-static" cargo build -p lp-ffi --lib --release --target "$TARGET"
           cargo build -p lp-cli
           mkdir -p ../kotlin/core/build/generated/jna/win32-x86-64 ../kotlin/core/build/generated/uniffi/com/localpocket/core/ffi stage
           cp "target/$TARGET/release/lp_ffi.dll" ../kotlin/core/build/generated/jna/win32-x86-64/lp_ffi.dll
@@ -62,7 +86,7 @@ jobs:
       # The core and the bindings were built above: skip the macOS/mingw build steps.
       - name: Windows app tests (JVM, on Windows)
         working-directory: kotlin
-        run: ./gradlew --no-daemon :core:jvmTest :windows:test -x :core:buildCoreHost -PlpSkipCoreBuild=true
+        run: ./gradlew --no-daemon :core:jvmTest :shared:jvmTest :windows:test -x :core:buildCoreHost -PlpSkipCoreBuild=true
 
       - name: Package the MSI
         working-directory: kotlin
@@ -77,9 +101,13 @@ jobs:
             kotlin/windows/build/reports/tests
             kotlin/windows/build/test-results
             kotlin/core/build/reports/tests
+            kotlin/core/build/test-results
+            kotlin/shared/build/reports/tests
+            kotlin/shared/build/test-results
 
       - name: Upload the installer
         uses: actions/upload-artifact@v4
         with:
           name: FaveShare-msi
           path: kotlin/windows/build/compose/binaries/main/msi/*.msi
+          if-no-files-found: error

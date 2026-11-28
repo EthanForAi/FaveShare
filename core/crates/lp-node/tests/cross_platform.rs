@@ -369,8 +369,8 @@ async fn text_round_trips_byte_exact_between_platforms() {
     }
 }
 
-// XP-DATA-020…027 (today's behaviour): file names recorded on one platform arrive unchanged on
-// the others. Windows-safe export names (§3) are pending in the core; see the plan.
+// XP-DATA-020…027: file names recorded on one platform arrive unchanged on the others (the
+// Windows-safe names are applied only on export: `received_files_export_with_safe_names`).
 // Case: the Mac saves files whose recorded names are NFD "Café.pdf", "CON.txt", "a<b>:c?.txt",
 // "trailing dot.", "emoji 🎉.png", "report.PDF" and a 240-character name; Android saves
 // "IMG_2026.webp"; Windows saves "Résumé.docx" (NFC).
@@ -440,6 +440,91 @@ async fn file_names_round_trip_unchanged() {
         assert!(std::fs::read(p).unwrap() == bytes(*seed, 4096));
     }
     for d in [&mac, &and, &win] {
+        d.node.shutdown().await;
+    }
+}
+
+// XP-DATA-F01…F08, XP-FILE-017: files saved on a Mac with names Windows cannot use, received on
+// Windows and exported the way the Kotlin apps do (`export_file_name` for the name, then
+// `link_or_copy` into the target folder, as RustFaveCore.namedFile / Save as).
+// Case: the Mac saves NFD "Café.pdf", "CON.txt", "nul", "a<b>:c?.txt", "trailing dot.",
+// "notes. ", "emoji 🎉.png", "report.PDF", a 240-character name, 200 × "é" + ".txt" (404 UTF-8
+// bytes) and 140 × "🎉" + ".png" (564 bytes, 284 UTF-16 units); Windows receives them all, then
+// exports each into one folder (hard links), and again into a second folder whose volume has
+// no hard links (FAT/exFAT: the link fails, so a copy is made).
+// Expected: exported names "Café.pdf" (NFC), "_CON.txt", "_nul", "a-b--c-.txt", "trailing dot",
+// "notes", "emoji 🎉.png", "report.PDF", the 240-character name unchanged, 125 × "é" + ".txt"
+// and 62 × "🎉" + ".png" (≤ 255 bytes and units, extension kept); every exported file has the
+// sent bytes; the first export is Linked, the second Copied with no temporary files left; the
+// favorites' records still carry the original names.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn received_files_export_with_safe_names() {
+    use lp_store::portable::{export_file_name, link_or_copy, link_or_copy_with, LinkOutcome};
+    let root = tmp();
+    let mac = start_kind("Mac", &root.path().join("m"), DeviceKind::Mac).await;
+    let win = start_kind("Windows", &root.path().join("w"), DeviceKind::Windows).await;
+    mac.node.create_group(PW).await.unwrap();
+    win.join_mine(&mac, PW).await.unwrap();
+    let long = format!("{}.txt", "x".repeat(236));
+    let cases: Vec<(String, String)> = vec![
+        ("Cafe\u{301}.pdf".into(), "Caf\u{e9}.pdf".into()),
+        ("CON.txt".into(), "_CON.txt".into()),
+        ("nul".into(), "_nul".into()),
+        ("a<b>:c?.txt".into(), "a-b--c-.txt".into()),
+        ("trailing dot.".into(), "trailing dot".into()),
+        ("notes. ".into(), "notes".into()),
+        ("emoji 🎉.png".into(), "emoji 🎉.png".into()),
+        ("report.PDF".into(), "report.PDF".into()),
+        (long.clone(), long),
+        (format!("{}.txt", "é".repeat(200)), format!("{}.txt", "é".repeat(125))),
+        (format!("{}.png", "🎉".repeat(140)), format!("{}.png", "🎉".repeat(62))),
+    ];
+    let mut ids = Vec::new();
+    for (i, (name, _)) in cases.iter().enumerate() {
+        let src = root.path().join(format!("src-{i}"));
+        std::fs::write(&src, bytes(300 + i as u64, 4096)).unwrap();
+        let id = mac
+            .node
+            .store()
+            .import_file_with(&src, ImportOptions { filename: Some(name.clone()), ..Default::default() })
+            .unwrap()
+            .favorite_id;
+        ids.push(id);
+    }
+    wait_until(20, "files on Windows", || {
+        ids.iter().all(|id| win.has(id) && win.node.store().local_state(id).unwrap() == LocalState::Local)
+    })
+    .await;
+    let linked = root.path().join("export");
+    let fat = root.path().join("export-fat");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::create_dir_all(&fat).unwrap();
+    for (i, ((name, want), id)) in cases.iter().zip(&ids).enumerate() {
+        let s = win.node.store().favorite(id).unwrap().summary;
+        assert_eq!(s.filename.as_deref(), Some(name.as_str()), "record keeps the name");
+        let exported = export_file_name(s.filename.as_deref().unwrap_or(""), &id.to_hex());
+        assert_eq!(&exported, want, "export name of {name:?}");
+        assert!(exported.len() <= 255 && exported.encode_utf16().count() <= 255);
+        let src = win.node.store().favorite_file_path(id).unwrap().unwrap();
+        let sent = bytes(300 + i as u64, 4096);
+        assert_eq!(link_or_copy(&src, &linked.join(&exported)).unwrap(), LinkOutcome::Linked);
+        assert!(std::fs::read(linked.join(&exported)).unwrap() == sent, "linked bytes {want}");
+        let no_links = |_: &Path, _: &Path| -> std::io::Result<()> {
+            Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "no hard links on this volume"))
+        };
+        assert_eq!(link_or_copy_with(&src, &fat.join(&exported), no_links).unwrap(), LinkOutcome::Copied);
+        assert!(std::fs::read(fat.join(&exported)).unwrap() == sent, "copied bytes {want}");
+        assert!(std::fs::read(&src).unwrap() == sent, "the stored file is untouched");
+    }
+    for dir in [&linked, &fat] {
+        let mut names: Vec<String> =
+            std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        let mut want: Vec<String> = cases.iter().map(|(_, w)| w.clone()).collect();
+        want.sort();
+        assert_eq!(names, want, "only the exported files in {}", dir.display());
+    }
+    for d in [&mac, &win] {
         d.node.shutdown().await;
     }
 }

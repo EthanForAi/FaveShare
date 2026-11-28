@@ -67,16 +67,58 @@ object FileExport {
     fun safeName(name: String, fallback: String = "File"): String =
         runCatching { com.localpocket.core.ffi.exportFileName(name, fallback) }.getOrElse { fallbackSafeName(name, fallback) }
 
-    /** Same rules in Kotlin, used when the native library is not loaded (pure tests). */
+    /**
+     * The core's `export_file_name` (lp-store `portable.rs`) in Kotlin, rule for rule, used when the
+     * native library is not loaded: NFC; `< > : " / \\ | ? *` and control characters → `-`; outer
+     * spaces, leading dots and trailing dots/spaces removed; reserved device names (CON, COM1, …,
+     * any case, with or without an extension) prefixed `_`; at most 255 UTF-8 bytes and 255 UTF-16
+     * units, keeping an extension of up to 16 characters. Empty → [fallback] cleaned the same way,
+     * then "file". `PlatformTest.fallbackNamesMatchTheCore` compares both on the same inputs.
+     */
     fun fallbackSafeName(name: String, fallback: String): String {
-        var s = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFC)
-            .map { if (it in "<>:\"/\\|?*" || it.code < 32) '-' else it }.joinToString("")
-            .trimEnd('.', ' ')
-        if (s.isBlank()) s = fallback
-        val base = s.substringBefore('.').uppercase()
-        val reserved = setOf("CON", "PRN", "AUX", "NUL") + (1..9).flatMap { listOf("COM$it", "LPT$it") }
-        if (base in reserved) s = "_$s"
-        return s
+        val n = cleanName(name)
+        if (n.isNotEmpty()) return n
+        return cleanName(fallback).ifEmpty { "file" }
+    }
+
+    private const val MAX_UNITS = 255
+    private val reservedNames = listOf("CON", "PRN", "AUX", "NUL") + (1..9).map { "COM$it" } + (1..9).map { "LPT$it" }
+
+    private fun cleanName(name: String): String {
+        val mapped = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFC)
+            .map { if (it in "<>:\"/\\|?*" || it.isISOControl()) '-' else it }.joinToString("")
+        var s = mapped.trim(' ').trimStart('.').trimEnd('.', ' ')
+        if (s.isEmpty()) return s
+        val stem = s.substringBefore('.').trimEnd(' ')
+        if (reservedNames.any { asciiEqualsIgnoreCase(it, stem) }) s = "_$s"
+        return shorten(s)
+    }
+
+    private fun asciiEqualsIgnoreCase(a: String, b: String): Boolean =
+        a.length == b.length && a.indices.all { i ->
+            val x = a[i]; val y = b[i]
+            x == y || (x.code < 128 && y.code < 128 && x.lowercaseChar() == y.lowercaseChar())
+        }
+
+    private fun utf8Len(s: String): Int = s.toByteArray(Charsets.UTF_8).size
+
+    private fun fits(s: String): Boolean = utf8Len(s) <= MAX_UNITS && s.length <= MAX_UNITS
+
+    private fun shorten(s: String): String {
+        if (fits(s)) return s
+        val dot = s.lastIndexOf('.')
+        val ext = if (dot > 0 && utf8Len(s.substring(dot)) <= 17) s.substring(dot) else ""
+        val base = s.substring(0, s.length - ext.length)
+        val out = StringBuilder()
+        var i = 0
+        while (i < base.length) {
+            val cp = base.codePointAt(i)
+            val next = String(Character.toChars(cp))
+            if (!fits(out.toString() + next + ext)) break
+            out.append(next)
+            i += Character.charCount(cp)
+        }
+        return out.toString().trimEnd('.', ' ') + ext
     }
 
     /** Copies [source] to [target] through a temp file in the target folder. */

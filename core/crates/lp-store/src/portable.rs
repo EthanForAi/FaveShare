@@ -102,7 +102,10 @@ pub fn link_or_copy(src: &Path, dst: &Path) -> io::Result<LinkOutcome> {
     link_or_copy_with(src, dst, |a, b| fs::hard_link(a, b))
 }
 
-pub(crate) fn link_or_copy_with(
+/// [`link_or_copy`] with the hard-link step supplied by the caller (tests simulate volumes
+/// without hard links with it).
+#[doc(hidden)]
+pub fn link_or_copy_with(
     src: &Path,
     dst: &Path,
     link: impl Fn(&Path, &Path) -> io::Result<()>,
