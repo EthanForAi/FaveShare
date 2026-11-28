@@ -100,6 +100,7 @@ pub(crate) fn free_space(path: &Path) -> Result<u64> {
 }
 
 /// fsync a directory so a rename inside it is durable.
+#[cfg(not(windows))]
 pub(crate) fn fsync_dir(dir: &Path) -> Result<()> {
     match File::open(dir) {
         Ok(f) => {
@@ -108,6 +109,17 @@ pub(crate) fn fsync_dir(dir: &Path) -> Result<()> {
             Ok(())
         }
         Err(e) => Err(io_err(e)),
+    }
+}
+
+/// Windows: `File::open` cannot open a directory ("Access is denied") and NTFS journals
+/// renames itself, so there is nothing to flush; only check that the directory exists.
+#[cfg(windows)]
+pub(crate) fn fsync_dir(dir: &Path) -> Result<()> {
+    if dir.is_dir() {
+        Ok(())
+    } else {
+        Err(CoreError::Io(format!("{} is not a directory", dir.display())))
     }
 }
 

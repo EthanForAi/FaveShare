@@ -61,7 +61,7 @@ jobs:
 
       - name: Core tests (cargo test)
         working-directory: core
-        run: cargo test --workspace --target "$TARGET" -- --test-threads=4
+        run: cargo test --workspace --no-fail-fast --target "$TARGET" -- --test-threads=4
 
       - name: Build lp_ffi.dll, the Kotlin bindings and the lp test peer
         working-directory: core
