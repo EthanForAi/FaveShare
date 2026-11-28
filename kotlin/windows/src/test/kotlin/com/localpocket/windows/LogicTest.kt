@@ -29,6 +29,23 @@ class LogicTest {
 
     // MARK: Strings
 
+    @Test fun byteSizesMatchTheMacInEveryRegion() {
+        // Case: the settings cache label and file sizes (Fmt.bytes) with an English, a German and a
+        // Swiss German format locale installed the way WinText.install does at start.
+        // Expected: like the Mac's ByteCountFormatter: "524.3 MB" (not "524 MB"), "524,3 MB" in
+        // Germany, "524.3 MB" in Switzerland (de_CH uses a point); whole sizes have no separator.
+        try {
+            WinText.installNumberFormat(Locale.US)
+            assertEquals("524.3 MB", Fmt.bytes(524_288_000))
+            WinText.installNumberFormat(Locale.GERMANY)
+            assertEquals("524,3 MB", Fmt.bytes(524_288_000))
+            assertEquals("1,01 GB", Fmt.bytes(1_005_000_000))
+            assertEquals("2 KB", Fmt.bytes(1500))
+            WinText.installNumberFormat(Locale.forLanguageTag("de-CH"))
+            assertEquals("524.3 MB", Fmt.bytes(524_288_000))
+        } finally { com.localpocket.core.CoreText.decimalSeparator = '.' }
+    }
+
     @Test fun macShortcutsBecomeWindows() {
         // Case: Mac help texts with ⌘, ⇧⌘ and ⌘↩.
         // Expected: Ctrl+O, Ctrl+Shift+N, Ctrl+Shift+C, Ctrl+Enter; text without symbols unchanged.

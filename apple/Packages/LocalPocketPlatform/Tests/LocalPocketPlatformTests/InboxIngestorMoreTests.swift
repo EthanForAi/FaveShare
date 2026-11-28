@@ -291,9 +291,9 @@ final class InboxIngestorMoreTests: XCTestCase {
     }
 
     func testSharingIntoACollectionWithTheMockCore() async throws {
-        // Case: with a real (mock) core: one note shared into "Quick replies", one into a collection
+        // Case: with a real (mock) core: one note shared into "Recipes" (sample collection 2), one into a collection
         // that was deleted after the share sheet's snapshot was taken.
-        // Expected: the first lands in Quick replies; the second is saved to Unsorted instead of
+        // Expected: the first lands in Recipes; the second is saved to Unsorted instead of
         // being lost or filed under a collection that does not exist.
         let core = MockCore(deviceName: "iPhone", kind: .iphone)
         try makeItem("1", manifest: InboxManifest(type: .text, title: "Filed", text: "into replies", collectionId: "c0000000000000000000000000000002", createdAt: date(1)))

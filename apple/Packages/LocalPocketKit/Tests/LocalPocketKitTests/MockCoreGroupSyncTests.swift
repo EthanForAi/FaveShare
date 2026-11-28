@@ -173,7 +173,7 @@ final class MockCoreGroupSyncTests: XCTestCase {
         let trash = try await phone.trash().map(\.id)
         XCTAssertEqual(trash, [seedId(8)])
         let collections = try await phone.collections().map(\.name)
-        XCTAssertEqual(collections, ["Product images", "Quick replies", "Sales kit", "Snippets"])
+        XCTAssertEqual(collections, ["Photos", "Recipes", "School", "Tech help"])
         let events = await log.settled(atLeast: 2)
         XCTAssertEqual(events.filter { $0 == .membersChanged || $0 == .libraryChanged }.suffix(2), [.membersChanged, .libraryChanged])
         let members = try await mac.groupState().members.map(\.name)
@@ -549,8 +549,8 @@ final class MockCoreGroupSyncTests: XCTestCase {
 
     func testCollectionChangesReplicate() async throws {
         // Case: on the Mac: create "Recipes", rename it to "Family recipes", share it with the team,
-        // then delete "Snippets" keeping its favorite.
-        // Expected: the iPhone lists "Family recipes" as a Team collection, has no "Snippets", and
+        // then delete "Tech help" keeping its favorite.
+        // Expected: the iPhone lists "Family recipes" as a Team collection, has no "Tech help", and
         // favorite 8 is in Unsorted there.
         let (mac, phone) = pair()
         let id = try await mac.createCollection(name: "Recipes", parentId: nil)
@@ -565,7 +565,7 @@ final class MockCoreGroupSyncTests: XCTestCase {
         let moved = await eventually { (try? await phone.favorite(id: seedId(8)).summary.collectionId) == .some(nil) }
         XCTAssertTrue(moved)
         let names = try await phone.collections().map(\.name)
-        XCTAssertEqual(names, ["Family recipes", "Product images", "Quick replies", "Sales kit"])
+        XCTAssertEqual(names, ["Family recipes", "Photos", "Recipes", "School"])
     }
 
     func testRapidChangesArriveInTheOrderTheyWereMade() async throws {
@@ -604,7 +604,7 @@ final class MockCoreGroupSyncTests: XCTestCase {
         let got = await arrived(id, on: phone)
         XCTAssertTrue(got)
         let phoneHistory = try await phone.history(search: "").map(\.text)
-        XCTAssertEqual(phoneHistory, ["Can you send me the price list?"])
+        XCTAssertEqual(phoneHistory, ["Can you send me the pie recipe?"])
         let macHistory = try await mac.history(search: "").count
         XCTAssertEqual(macHistory, 7)
     }
@@ -646,8 +646,8 @@ final class MockCoreGroupSyncTests: XCTestCase {
         // Case: (TC15) the seeded conflict on favorite 5 is resolved with version a on one core and with b on another.
         // Expected: the body and subtitle become that version's text, the conflict is gone and the
         // state is "synced".
-        let a = "Orders ship within 2 business days. You will get a tracking link by email."
-        let b = "Orders ship within 1–2 business days, and express delivery is available."
+        let a = "Bake at 180 °C for 45 minutes, then leave it on a cooling rack for 20 minutes."
+        let b = "Bake at 175 °C for 50 minutes and cover the edges with foil after half an hour."
         for (choice, text) in [(ConflictChoice.a, a), (ConflictChoice.b, b)] {
             let core = MockCore(deviceName: "MacBook", kind: .mac)
             try await core.resolveConflict(favoriteId: seedId(5), choice: choice)
@@ -663,20 +663,20 @@ final class MockCoreGroupSyncTests: XCTestCase {
 
     func testResolveConflictKeepingBoth() async throws {
         // Case: (TC15) resolve the seeded conflict with "keep both".
-        // Expected: favorite 5 keeps version a; a new text favorite "Reply: shipping times (iPhone version)"
+        // Expected: favorite 5 keeps version a; a new text favorite "Grandma's apple pie (iPhone version)"
         // with version b appears in the same collection; 9 favorites in total; no conflict left.
         let core = MockCore(deviceName: "MacBook", kind: .mac)
         try await core.resolveConflict(favoriteId: seedId(5), choice: .keepBoth)
         let original = try await core.favorite(id: seedId(5))
         XCTAssertNil(original.conflict)
-        XCTAssertEqual(original.body, "Orders ship within 2 business days. You will get a tracking link by email.")
+        XCTAssertEqual(original.body, "Bake at 180 °C for 45 minutes, then leave it on a cooling rack for 20 minutes.")
         let all = try await core.favorites(FavoriteQuery())
         XCTAssertEqual(all.count, 9)
-        let copy = try XCTUnwrap(all.first { $0.title == "Reply: shipping times (iPhone version)" })
+        let copy = try XCTUnwrap(all.first { $0.title == "Grandma's apple pie (iPhone version)" })
         XCTAssertEqual(copy.kind, .text)
         XCTAssertEqual(copy.collectionId, SeedCollection.replies)
         let copyBody = try await core.favorite(id: copy.id).body
-        XCTAssertEqual(copyBody, "Orders ship within 1–2 business days, and express delivery is available.")
+        XCTAssertEqual(copyBody, "Bake at 175 °C for 50 minutes and cover the edges with foil after half an hour.")
     }
 
     func testResolveConflictWithoutAConflictDoesNothing() async throws {
@@ -690,7 +690,7 @@ final class MockCoreGroupSyncTests: XCTestCase {
         let events = await log.settled(atLeast: 1)
         XCTAssertEqual(events, [.libraryChanged], "only the marker")
         let body = try await core.favorite(id: seedId(1)).body
-        XCTAssertTrue(body?.hasPrefix("Northwind Studio designs") ?? false)
+        XCTAssertTrue(body?.hasPrefix("Pickup is at 3:15") ?? false)
         let total = try await core.favorites(FavoriteQuery()).count
         XCTAssertEqual(total, 8)
     }
@@ -704,7 +704,7 @@ final class MockCoreGroupSyncTests: XCTestCase {
         try await mac.resolveConflict(favoriteId: seedId(5), choice: .b)
         let cleared = await eventually {
             guard let d = try? await phone.favorite(id: seedId(5)) else { return false }
-            return d.conflict == nil && d.body == "Orders ship within 1–2 business days, and express delivery is available."
+            return d.conflict == nil && d.body == "Bake at 175 °C for 50 minutes and cover the edges with foil after half an hour."
         }
         XCTAssertTrue(cleared)
     }

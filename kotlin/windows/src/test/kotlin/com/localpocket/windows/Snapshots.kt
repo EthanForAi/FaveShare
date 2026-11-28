@@ -58,9 +58,9 @@ fun main(args: Array<String>) {
     // Favorites with a conflict selected (like apple/Mac/screenshots/favorites-light.png).
     shoot("favorites-light", false, appFactory = { app(linked()) }, setup = { a ->
         runBlocking {
-            val id = a.core.createText("Reply: shipping times", "Orders ship within 2 business days. You will get a tracking link by email.", FavoriteKind.TEXT, null)
-            a.fake.simulateConflict(id, "Ann's iPhone", "Orders ship within 1–2 business days, and express delivery is available.")
-            a.core.setTags(id, listOf("support"))
+            val id = a.core.createText("Grandma's apple pie", "Bake at 180 °C for 45 minutes, then leave it on a cooling rack for 20 minutes.", FavoriteKind.TEXT, null)
+            a.fake.simulateConflict(id, "Ann's iPhone", "Bake at 175 °C for 50 minutes and cover the edges with foil after half an hour.")
+            a.core.setTags(id, listOf("baking"))
             a.env.library.reload()
             a.env.library.selectItems(setOf(id))
         }

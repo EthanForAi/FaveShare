@@ -12,14 +12,14 @@ final class MainFlowUITests: XCTestCase {
     }
 
     /// TC21/TC29/TC30: open a favorite, tap Share, the system share sheet appears.
-    // Case: mock core with a simulated Mac; tap the "Company intro" row, then detail.share.
+    // Case: mock core with a simulated Mac; tap the "School pickup" row, then detail.share.
     // Expected: the row appears within 10 s and the share button within 5 s; the system share sheet
     // (ActivityListView) appears within 8 s; its header shows exactly the favorite's text (the
-    // Northwind Studio intro), and the sheet itself (not the detail screen's own Copy button) offers
+    // school pickup note), and the sheet itself (not the detail screen's own Copy button) offers
     // the system Copy action.
     func testOpenFavoriteAndShare() {
         let app = launch()
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Company intro")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "School pickup")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         let share = app.buttons["detail.share"]
@@ -27,8 +27,8 @@ final class MainFlowUITests: XCTestCase {
         share.tap()
         let sheet = app.otherElements["ActivityListView"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 8), "system share sheet is shown")
-        let intro = "Northwind Studio designs and builds custom furniture for offices and homes. "
-            + "We handle measuring, production and installation, usually within 3–4 weeks."
+        let intro = "Pickup is at 3:15 at the north gate. Grandma has the pickup card on Tuesdays and Thursdays, "
+            + "and Leo has swimming on Fridays."
         let shared = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", intro)).firstMatch
         XCTAssertTrue(shared.waitForExistence(timeout: 5), "the sheet shares the favorite's text")
         let copyAction = sheet.cells.matching(NSPredicate(format: "label == %@", "Copy")).firstMatch
@@ -36,12 +36,12 @@ final class MainFlowUITests: XCTestCase {
     }
 
     /// A remote 486 MB video can't be shared before it is downloaded; the sheet explains why.
-    // Case: open the remote "Product demo" video and tap detail.share.
+    // Case: open the remote "School play" video and tap detail.share.
     // Expected: "Not on this iPhone yet" is shown, and the blocked-share sheet shows its
     // share.blocked.download button.
     func testRemoteVideoShareIsBlockedUntilDownloaded() {
         let app = launch()
-        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Product demo")).firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "School play")).firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         row.tap()
         XCTAssertTrue(app.staticTexts["Not on this iPhone yet"].waitForExistence(timeout: 5))

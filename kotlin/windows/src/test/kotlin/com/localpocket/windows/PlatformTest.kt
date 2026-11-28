@@ -270,6 +270,26 @@ class PlatformTest {
         assertEquals("File", FileExport.fallbackSafeName(" ..", "File"))
     }
 
+    @Test fun fallbackNamesMatchTheCore() {
+        // Case: the Kotlin fallback and the core's export_file_name (real FFI) on the same names:
+        // reserved names in any case and with spaces before the extension, leading dots and spaces,
+        // DEL and C1 control characters, NFD, emoji, names over 255 UTF-8 bytes / UTF-16 units with
+        // short, long and no extensions, empty names with empty and invalid fallbacks.
+        // Expected: identical results for every input (regression: the fallback kept leading dots,
+        // did not shorten long names and missed "con .txt" / DEL).
+        val long = "x".repeat(300)
+        val names = listOf(
+            "a:b|c.txt", "CON.txt", "con", "Con .txt", "COM1.log", "lpt9", "COM10.txt", "nul.tar.gz", "AUX ",
+            ".hidden", "..", " .. ", " lead.txt", "trail. . ", "x\u007fy\u0085z.txt", "tab\tnew\nline",
+            "Cafe\u0301.pdf", "🎉 party.png", "report.PDF", "$long.txt", "$long.verylongextension123",
+            "é".repeat(200) + ".txt", "🎉".repeat(140) + ".png", "$long.", "a".repeat(254) + ". b",
+            "", " ", "?", "<>",
+        )
+        for (n in names) for (fb in listOf("File", "", "CON", "a/b")) {
+            assertEquals(com.localpocket.core.ffi.exportFileName(n, fb), FileExport.fallbackSafeName(n, fb), "name=$n fallback=$fb")
+        }
+    }
+
     @Test fun textFavoritesSavedAsFiles() {
         // Case: "Save as…" for a note and for a link.
         // Expected: note → "<title>.txt" with the body; link → "<title>.url" internet shortcut with CRLF lines.

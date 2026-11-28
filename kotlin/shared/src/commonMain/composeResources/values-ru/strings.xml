@@ -4,6 +4,7 @@
     <string name="x_favorites"> · Избранное: %1$d</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s не рядом</string>
+    <string name="x_away_mac">%1$s не рядом</string>
     <string name="x_by_x">%1$s, автор: %2$s</string>
     <string name="x_couldn_t_be_added_try_again">Не удалось добавить %1$s. Повторите попытку.</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s приглашает вас в свою общую группу</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">Код устройства %1$s</string>
     <string name="devices">Устройства</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">Устройства, уже входящие в группу, остаются в ней. Новым устройствам и всем удалённым устройствам понадобится новый пароль.</string>
+    <string name="devices_away">Устройства не рядом</string>
     <string name="direct_download">Прямая загрузка</string>
     <string name="don_t_record_copies_from">Не записывать копии из</string>
     <string name="done">Готово</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">Пригласите человека, чтобы делиться с ним коллекциями команды. Он нажмёт «Принять» на своём устройстве.</string>
     <string name="invite_to_shared_group">Пригласить в общую группу</string>
     <string name="it_is_in_recently_deleted_for_30_days">Он будет в «Недавно удалённых» 30 дней.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">Объект будет удалён со всех ваших устройств. Его можно восстановить в течение 30 дней.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">Он исчезнет с вашего Mac и вашего %1$s. В течение 30 дней его можно восстановить из «Недавно удалённых».</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">Объект будет удалён с iPhone и с устройства %1$s. Его можно восстановить в течение 30 дней.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">Он исчезнет с вашего iPhone и Mac. В течение 30 дней его можно восстановить.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Он переместится в «Недавно удалённые». В течение 30 дней его можно восстановить.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Сначала она «Только я». Нажмите и удерживайте, чтобы поделиться с командой.</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Этот Mac покинул группу. Его избранное осталось здесь.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Этот Mac больше не синхронизируется. Избранное осталось здесь.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Этот Mac перестанет синхронизироваться и сохранит избранное. Другие ваши устройства останутся в группе.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">Этот Mac перестанет синхронизироваться с вашими iPhone и с командой. Избранное, которое уже на нём, останется. Чтобы снова синхронизироваться, присоединитесь с помощью кода с одного из ваших устройств или примите приглашение.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">Этот Mac перестанет синхронизироваться с вашими iPhone и командой. Избранное на нём останется. Чтобы снова синхронизировать, подключитесь с кодом с одного из ваших устройств.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">Этот Mac перестанет синхронизироваться с другими вашими устройствами и с командой. Избранное, которое уже на нём, останется. Чтобы снова синхронизироваться, присоединитесь с помощью кода с одного из ваших устройств или примите приглашение.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">Этот Mac перестанет синхронизироваться с другими устройствами и командой, избранное сохранится. Остальные устройства продолжат синхронизироваться между собой.</string>
     <string name="this_mac_was_removed">Этот Mac удалён</string>
     <string name="this_mac_was_removed_from_its_sync_group">Этот Mac удалён из группы синхронизации</string>

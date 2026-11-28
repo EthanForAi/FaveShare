@@ -4,6 +4,7 @@
     <string name="x_favorites"> · المفضلة: %1$d</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s بعيد</string>
+    <string name="x_away_mac">%1$s بعيد</string>
     <string name="x_by_x">%1$s بواسطة %2$s</string>
     <string name="x_couldn_t_be_added_try_again">تعذرت إضافة %1$s. حاول مرة أخرى.</string>
     <string name="x_invites_you_to_join_their_shared_group">يدعوك %1$s للانضمام إلى مجموعته المشتركة</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">رمز الجهاز %1$s</string>
     <string name="devices">الأجهزة</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">تبقى الأجهزة المنضمة إلى المجموعة بالفعل منضمة. تحتاج الأجهزة الجديدة وأي جهاز أزلته إلى كلمة السر الجديدة.</string>
+    <string name="devices_away">الأجهزة بعيدة</string>
     <string name="direct_download">تنزيل مباشر</string>
     <string name="don_t_record_copies_from">عدم تسجيل النسخ من</string>
     <string name="done">تم</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">ادعُ شخصًا لمشاركة مجموعات الفريق معك. يضغط على «قبول» على جهازه.</string>
     <string name="invite_to_shared_group">دعوة إلى المجموعة المشتركة</string>
     <string name="it_is_in_recently_deleted_for_30_days">هو في المحذوفة مؤخرًا لمدة 30 يومًا.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">سيُحذف من جميع أجهزتك. يمكنك استعادته خلال 30 يومًا.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">سيغادر هذا الـ Mac و%1$s لديك. يمكنك استعادته من المحذوفة مؤخرًا لمدة 30 يومًا.</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">سيُحذف من iPhone ومن %1$s لديك. يمكنك استعادته خلال 30 يومًا.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">سيغادر iPhone والـ Mac. يمكنك استعادته لمدة 30 يومًا.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">ينتقل إلى المحذوفة مؤخرًا. يمكنك استعادته لمدة 30 يومًا.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">تبدأ بوضع «أنا فقط». اضغط عليها مطولًا لمشاركتها مع فريقك.</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">غادر جهاز Mac هذا المجموعة. تبقى مفضلته هنا.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">توقف جهاز Mac هذا عن المزامنة. تبقى مفضلته هنا.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">يتوقف جهاز Mac هذا عن المزامنة ويحتفظ بمفضلته. تبقى أجهزتك الأخرى في المجموعة.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">يتوقف هذا الـ Mac عن المزامنة مع أجهزة iPhone لديك ومع فريقك. تبقى المفضلة الموجودة عليه. للمزامنة مجددًا، انضم برمز من أحد أجهزتك أو اقبل دعوة.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">يتوقف جهاز Mac هذا عن المزامنة مع أجهزة iPhone وفريقك. تبقى المفضلة الموجودة عليه. للمزامنة مجددًا، انضم برمز من أحد أجهزتك.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">يتوقف هذا الـ Mac عن المزامنة مع أجهزتك الأخرى ومع فريقك. تبقى المفضلة الموجودة عليه. للمزامنة مجددًا، انضم برمز من أحد أجهزتك أو اقبل دعوة.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">يتوقف جهاز Mac هذا عن المزامنة مع أجهزتك الأخرى وفريقك، ويحتفظ بمفضلته. تستمر أجهزتك الأخرى في المزامنة فيما بينها.</string>
     <string name="this_mac_was_removed">تمت إزالة هذا الـ Mac</string>
     <string name="this_mac_was_removed_from_its_sync_group">تمت إزالة هذا الـ Mac من مجموعة المزامنة الخاصة به</string>

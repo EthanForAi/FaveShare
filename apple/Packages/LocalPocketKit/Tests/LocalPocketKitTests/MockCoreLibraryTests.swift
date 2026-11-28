@@ -6,10 +6,10 @@ import XCTest
 /// (core/crates/lp-store), which MockCore has to mirror for app tests and demos.
 ///
 /// Seeded sample library (Mac): 8 favorites f…1–f…8 in 4 collections:
-/// 1 text "Company intro, short" (pinned, Sales kit) · 2 file "Price list 2026 Q4.pdf" (pinned, Sales kit)
-/// 3 video "Product demo.mp4" (Sales kit) · 4 image "Winter promo banner.png" (Product images)
-/// 5 text "Reply: shipping times" (Quick replies, conflict) · 6 text "课程介绍（家长版）" (Quick replies)
-/// 7 link "Pricing page" (Sales kit) · 8 code "Deploy command" (Snippets)
+/// 1 text "School pickup" (pinned, School) · 2 file "Uniform price list 2026 Q4.pdf" (pinned, School)
+/// 3 video "School play.mp4" (School) · 4 image "Birthday banner.png" (Photos)
+/// 5 text "Grandma's apple pie" (Recipes, conflict) · 6 text "红烧肉（外婆版）" (Recipes)
+/// 7 link "Uniform pricing" (School) · 8 code "Restart the router" (Tech help)
 final class MockCoreLibraryTests: XCTestCase {
     private var tmp: URL!
 
@@ -45,7 +45,7 @@ final class MockCoreLibraryTests: XCTestCase {
 
     func testCollectionFilter() async throws {
         // Case: list one collection, an unknown collection, and a collection combined with a type chip.
-        // Expected: Sales kit → 1, 2, 3, 7; unknown id → nothing; Sales kit + files → 2, 3.
+        // Expected: School → 1, 2, 3, 7; unknown id → nothing; School + files → 2, 3.
         let core = seeded()
         let sales = try await ids(core, FavoriteQuery(collectionId: SeedCollection.sales))
         XCTAssertEqual(sales, [1, 2, 3, 7].map(seedId))
@@ -98,11 +98,11 @@ final class MockCoreLibraryTests: XCTestCase {
     func testSearchMatchesTitleBodyTagsFilenameAndNotes() async throws {
         // Case: one-word searches that hit different fields of the seeded favorites.
         // Expected: per row (query → ids): 
-        // "price" title of 2 · "tracking link" body of 5 · "ops" tag of 8 · "banner.png" file name of 4 ·
-        // "northwind.example" body of 7 · "zzz" nothing; after adding a note to 8, "rollback" finds it.
+        // "price" title of 2 · "cooling rack" body of 5 · "wifi" tag of 8 · "banner.png" file name of 4 ·
+        // "uniforms.example" body of 7 · "zzz" nothing; after adding a note to 8, "rollback" finds it.
         let core = seeded()
-        let table: [(String, [Int])] = [("price", [2]), ("tracking link", [5]), ("ops", [8]), ("banner.png", [4]),
-                                        ("northwind.example", [7]), ("zzz", [])]
+        let table: [(String, [Int])] = [("price", [2]), ("cooling rack", [5]), ("wifi", [8]), ("banner.png", [4]),
+                                        ("uniforms.example", [7]), ("zzz", [])]
         for (query, expected) in table {
             let got = try await ids(core, FavoriteQuery(text: query))
             XCTAssertEqual(got, expected.map(seedId), "\"\(query)\"")
@@ -135,10 +135,10 @@ final class MockCoreLibraryTests: XCTestCase {
     func testSearchCJKEmojiAndShortQueries() async throws {
         // Case: Chinese words of two characters, a single Chinese character, a full-width bracket,
         // one Latin letter pair, and an emoji in a new favorite.
-        // Expected: "课程" and "家长" and "课" find favorite 6; "（" finds 6; "q4" finds the price list;
+        // Expected: "红烧" and "外婆" and "红" find favorite 6; "（" finds 6; "q4" finds the price list;
         // "🎉" finds only the new party note.
         let core = seeded()
-        for query in ["课程", "家长", "课", "（"] {
+        for query in ["红烧", "外婆", "红", "（"] {
             let got = try await ids(core, FavoriteQuery(text: query))
             XCTAssertEqual(got, [seedId(6)], query)
         }
@@ -153,9 +153,9 @@ final class MockCoreLibraryTests: XCTestCase {
         // Case: two words that both occur in the price list but not next to each other / in another order,
         // and a pair where one word occurs nowhere.
         // Expected: every word must match somewhere in the favorite (the real core ANDs the terms):
-        // "price q4" → 2; "2026 price" → 2; "price zzz" → nothing; "orders email" → 5.
+        // "price q4" → 2; "2026 price" → 2; "price zzz" → nothing; "cooling bake" → 5 (the pie recipe, words in the other order).
         let core = seeded()
-        let table: [(String, [Int])] = [("price q4", [2]), ("2026 price", [2]), ("price zzz", []), ("orders email", [5]),
+        let table: [(String, [Int])] = [("price q4", [2]), ("2026 price", [2]), ("price zzz", []), ("cooling bake", [5]),
                                         ("  price   q4  ", [2])]
         for (query, expected) in table {
             let got = try await ids(core, FavoriteQuery(text: query))
@@ -164,8 +164,8 @@ final class MockCoreLibraryTests: XCTestCase {
     }
 
     func testSearchCombinesWithKindAndCollectionAndSkipsDeleted() async throws {
-        // Case: "pric" matches the price list (2, file) and the pricing page (7, link), both in Sales kit.
-        // Expected: all → 2 then 7 (2 is pinned); links only → 7; in Quick replies → nothing;
+        // Case: "pric" matches the price list (2, file) and the pricing page (7, link), both in School.
+        // Expected: all → 2 then 7 (2 is pinned); links only → 7; in Recipes → nothing;
         // after deleting 7 → only 2.
         let core = seeded()
         let both = try await ids(core, FavoriteQuery(text: "pric"))
@@ -189,7 +189,7 @@ final class MockCoreLibraryTests: XCTestCase {
         let d = try await core.favorite(id: seedId(2))
         XCTAssertEqual(d.id, seedId(2))
         XCTAssertEqual(d.summary.kind, .file)
-        XCTAssertEqual(d.summary.title, "Price list 2026 Q4.pdf")
+        XCTAssertEqual(d.summary.title, "Uniform price list 2026 Q4.pdf")
         XCTAssertEqual(d.summary.subtitle, "PDF · 6 pages · 2.4 MB")
         XCTAssertEqual(d.summary.collectionId, SeedCollection.sales)
         XCTAssertTrue(d.summary.pinned)
@@ -197,8 +197,8 @@ final class MockCoreLibraryTests: XCTestCase {
         XCTAssertEqual(d.summary.byteSize, 2_400_000)
         XCTAssertNil(d.body)
         XCTAssertEqual(d.notes, "")
-        XCTAssertEqual(d.tags, ["pricing"])
-        XCTAssertEqual(d.filename, "Price list 2026 Q4.pdf")
+        XCTAssertEqual(d.tags, ["uniform"])
+        XCTAssertEqual(d.filename, "Uniform price list 2026 Q4.pdf")
         XCTAssertEqual(d.info, "6 pages")
         XCTAssertFalse(d.keepOffline)
         XCTAssertEqual(d.originDeviceName, "MacBook")
@@ -207,7 +207,7 @@ final class MockCoreLibraryTests: XCTestCase {
         XCTAssertEqual(d.deliveries, [DeviceDelivery(deviceId: core.deviceId, deviceName: "MacBook", deviceKind: .mac, isThisDevice: true,
                                                      status: "Saved here", ok: true, code: .savedHere)])
         let url = try XCTUnwrap(d.fileURL)
-        XCTAssertEqual(url.lastPathComponent, "Price list 2026 Q4.pdf")
+        XCTAssertEqual(url.lastPathComponent, "Uniform price list 2026 Q4.pdf")
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
     }
 
@@ -216,7 +216,7 @@ final class MockCoreLibraryTests: XCTestCase {
         // Expected: body is the URL, no file name, no file URL, local state "none".
         let d = try await seeded().favorite(id: seedId(7))
         XCTAssertEqual(d.summary.kind, .link)
-        XCTAssertEqual(d.body, "https://northwind.example/pricing")
+        XCTAssertEqual(d.body, "https://uniforms.example/pricing")
         XCTAssertNil(d.filename)
         XCTAssertNil(d.fileURL)
         XCTAssertEqual(d.summary.localState, AssetLocalState.none)
@@ -230,9 +230,9 @@ final class MockCoreLibraryTests: XCTestCase {
         let c = try XCTUnwrap(d.conflict)
         XCTAssertEqual(c.field, "body")
         XCTAssertEqual(c.a.deviceName, "MacBook")
-        XCTAssertEqual(c.a.text, "Orders ship within 2 business days. You will get a tracking link by email.")
+        XCTAssertEqual(c.a.text, "Bake at 180 °C for 45 minutes, then leave it on a cooling rack for 20 minutes.")
         XCTAssertEqual(c.b.deviceName, "iPhone")
-        XCTAssertEqual(c.b.text, "Orders ship within 1–2 business days, and express delivery is available.")
+        XCTAssertEqual(c.b.text, "Bake at 175 °C for 50 minutes and cover the edges with foil after half an hour.")
         XCTAssertLessThan(c.a.editedAt, c.b.editedAt)
     }
 
@@ -499,8 +499,8 @@ final class MockCoreLibraryTests: XCTestCase {
 
     func testImportSameFileAgainGivesAlreadySavedHint() async throws {
         // Case: (TC10) import the same file three times: first into Unsorted, then again, then after
-        // moving the first copy into "Sales kit".
-        // Expected: first → no hint; second → a new favorite with the hint "Unsorted"; third → hint "Sales kit".
+        // moving the first copy into "School".
+        // Expected: first → no hint; second → a new favorite with the hint "Unsorted"; third → hint "School".
         // A new favorite is created every time (4 → 8 seeded + 3).
         let core = seeded()
         let url = try makeFile(in: tmp, named: "Brochure.pdf", bytes: 64)
@@ -511,7 +511,7 @@ final class MockCoreLibraryTests: XCTestCase {
         XCTAssertNotEqual(second.favoriteId, first.favoriteId)
         try await core.move(ids: [first.favoriteId, second.favoriteId], toCollection: SeedCollection.sales)
         let third = try await core.importFile(at: url, title: nil, collectionId: nil)
-        XCTAssertEqual(third.alreadyIn, "Sales kit")
+        XCTAssertEqual(third.alreadyIn, "School")
         let total = try await core.favorites(FavoriteQuery()).count
         XCTAssertEqual(total, 11)
     }
@@ -622,13 +622,13 @@ final class MockCoreLibraryTests: XCTestCase {
     }
 
     func testMoveBetweenCollectionsAndToUnsorted() async throws {
-        // Case: move 5 and 6 from Quick replies to Snippets, then 5 to Unsorted (nil), then nothing ([]).
-        // Expected: collection counts follow: Quick replies 2 → 0, Snippets 1 → 3 → 2; 5 ends in Unsorted.
+        // Case: move 5 and 6 from Recipes to Tech help, then 5 to Unsorted (nil), then nothing ([]).
+        // Expected: collection counts follow: Recipes 2 → 0, Tech help 1 → 3 → 2; 5 ends in Unsorted.
         let core = seeded()
         try await core.move(ids: [seedId(5), seedId(6)], toCollection: SeedCollection.snippets)
         var counts = try await core.counts()
         XCTAssertEqual(counts.byCollection[SeedCollection.snippets], 3)
-        XCTAssertNil(counts.byCollection[SeedCollection.replies], "no favorites left in Quick replies")
+        XCTAssertNil(counts.byCollection[SeedCollection.replies], "no favorites left in Recipes")
         try await core.move(ids: [seedId(5)], toCollection: nil)
         try await core.move(ids: [], toCollection: SeedCollection.sales)
         counts = try await core.counts()
@@ -687,14 +687,14 @@ final class MockCoreLibraryTests: XCTestCase {
         XCTAssertEqual(trash.count, 1)
         XCTAssertEqual(trash.first?.id, seedId(3))
         XCTAssertEqual(trash.first?.kind, .video)
-        XCTAssertEqual(trash.first?.title, "Product demo.mp4")
+        XCTAssertEqual(trash.first?.title, "School play.mp4")
         XCTAssertEqual(trash.first?.daysLeft, 30)
         let counts = try await core.counts()
         XCTAssertEqual(counts.all, 7)
         XCTAssertEqual(counts.trash, 1)
         XCTAssertEqual(counts.byCollection[SeedCollection.sales], 3)
         let stillThere = try await core.favorite(id: seedId(3)).summary.title
-        XCTAssertEqual(stillThere, "Product demo.mp4")
+        XCTAssertEqual(stillThere, "School play.mp4")
     }
 
     func testTrashIsNewestDeletionFirst() async throws {
@@ -772,7 +772,7 @@ final class MockCoreLibraryTests: XCTestCase {
         let list = try await ids(core)
         XCTAssertEqual(list.count, 8)
         let title = try await core.favorite(id: seedId(4)).summary.title
-        XCTAssertEqual(title, "Winter promo banner.png")
+        XCTAssertEqual(title, "Birthday banner.png")
     }
 
     func testPurgeOnlyTheDeletedOnesOfABatch() async throws {
@@ -790,14 +790,14 @@ final class MockCoreLibraryTests: XCTestCase {
 
     func testSeededCollections() async throws {
         // Case: list the seeded collections.
-        // Expected: sorted by name with live counts: Product images 1, Quick replies 2, Sales kit 4,
-        // Snippets 1; top level; colours 2, 1, 0, 3; all "Only me".
+        // Expected: sorted by name with live counts: Photos 1, Recipes 2, School 4,
+        // Tech help 1; top level; colours 2, 1, 0, 3; all "Only me".
         let list = try await seeded().collections()
         XCTAssertEqual(list, [
-            CollectionInfo(id: SeedCollection.images, name: "Product images", parentId: nil, colorIndex: 2, count: 1, team: false),
-            CollectionInfo(id: SeedCollection.replies, name: "Quick replies", parentId: nil, colorIndex: 1, count: 2, team: false),
-            CollectionInfo(id: SeedCollection.sales, name: "Sales kit", parentId: nil, colorIndex: 0, count: 4, team: false),
-            CollectionInfo(id: SeedCollection.snippets, name: "Snippets", parentId: nil, colorIndex: 3, count: 1, team: false),
+            CollectionInfo(id: SeedCollection.images, name: "Photos", parentId: nil, colorIndex: 2, count: 1, team: false),
+            CollectionInfo(id: SeedCollection.replies, name: "Recipes", parentId: nil, colorIndex: 1, count: 2, team: false),
+            CollectionInfo(id: SeedCollection.sales, name: "School", parentId: nil, colorIndex: 0, count: 4, team: false),
+            CollectionInfo(id: SeedCollection.snippets, name: "Tech help", parentId: nil, colorIndex: 3, count: 1, team: false),
         ])
     }
 
@@ -834,7 +834,7 @@ final class MockCoreLibraryTests: XCTestCase {
             await assertThrows(.invalid("Give the collection a name."), "rename \"\(name)\"") { try await core.renameCollection(id: SeedCollection.sales, name: name) }
         }
         let list = try await core.collections()
-        XCTAssertEqual(list.map(\.name), ["Product images", "Quick replies", "Sales kit", "Snippets"])
+        XCTAssertEqual(list.map(\.name), ["Photos", "Recipes", "School", "Tech help"])
     }
 
     func testDuplicateCollectionNamesAreAllowed() async throws {
@@ -859,12 +859,12 @@ final class MockCoreLibraryTests: XCTestCase {
     }
 
     func testRenameCollection() async throws {
-        // Case: rename "Snippets" to "  Code  ".
-        // Expected: the name is "Code" (trimmed) and the list is re-sorted: Code, Product images, Quick replies, Sales kit.
+        // Case: rename "Tech help" to "  Code  ".
+        // Expected: the name is "Code" (trimmed) and the list is re-sorted: Code, Photos, Recipes, School.
         let core = seeded()
         try await core.renameCollection(id: SeedCollection.snippets, name: "  Code  ")
         let list = try await core.collections()
-        XCTAssertEqual(list.map(\.name), ["Code", "Product images", "Quick replies", "Sales kit"])
+        XCTAssertEqual(list.map(\.name), ["Code", "Photos", "Recipes", "School"])
         XCTAssertEqual(list.first?.id, SeedCollection.snippets)
     }
 
@@ -882,7 +882,7 @@ final class MockCoreLibraryTests: XCTestCase {
     }
 
     func testCollectionCountIgnoresDeletedItems() async throws {
-        // Case: Sales kit has 4 favorites; one is deleted, then restored.
+        // Case: School has 4 favorites; one is deleted, then restored.
         // Expected: count 3, then 4 again.
         let core = seeded()
         try await core.delete(ids: [seedId(7)])
@@ -894,12 +894,12 @@ final class MockCoreLibraryTests: XCTestCase {
     }
 
     func testDeleteCollectionKeepingItsFavorites() async throws {
-        // Case: delete "Sales kit" (favorites 1, 2, 3, 7) with deleteContents false.
+        // Case: delete "School" (favorites 1, 2, 3, 7) with deleteContents false.
         // Expected: the collection is gone; its 4 favorites are in Unsorted; nothing is in Recently Deleted.
         let core = seeded()
         try await core.deleteCollection(id: SeedCollection.sales, deleteContents: false)
         let names = try await core.collections().map(\.name)
-        XCTAssertEqual(names, ["Product images", "Quick replies", "Snippets"])
+        XCTAssertEqual(names, ["Photos", "Recipes", "Tech help"])
         let unsorted = try await ids(core, FavoriteQuery(unsortedOnly: true))
         XCTAssertEqual(Set(unsorted), Set([1, 2, 3, 7].map(seedId)))
         let counts = try await core.counts()
@@ -907,12 +907,12 @@ final class MockCoreLibraryTests: XCTestCase {
     }
 
     func testDeleteCollectionWithItsFavorites() async throws {
-        // Case: delete "Quick replies" (favorites 5, 6) with deleteContents true.
+        // Case: delete "Recipes" (favorites 5, 6) with deleteContents true.
         // Expected: the collection is gone and both favorites are in Recently Deleted.
         let core = seeded()
         try await core.deleteCollection(id: SeedCollection.replies, deleteContents: true)
         let names = try await core.collections().map(\.name)
-        XCTAssertEqual(names, ["Product images", "Sales kit", "Snippets"])
+        XCTAssertEqual(names, ["Photos", "School", "Tech help"])
         let trash = try await core.trash().map(\.id)
         XCTAssertEqual(Set(trash), Set([5, 6].map(seedId)))
         let counts = try await core.counts()
@@ -920,9 +920,9 @@ final class MockCoreLibraryTests: XCTestCase {
     }
 
     func testDeleteCollectionAlsoRemovesSubCollections() async throws {
-        // Case: Sales kit ▸ "2026" ▸ "Q4", with a note in each sub-collection; delete Sales kit keeping favorites.
+        // Case: School ▸ "2026" ▸ "Q4", with a note in each sub-collection; delete School keeping favorites.
         // Expected: all three collections are gone (no orphaned sub-collections) and the two notes plus
-        // the 4 Sales kit favorites are in Unsorted.
+        // the 4 School favorites are in Unsorted.
         let core = seeded()
         let y2026 = try await core.createCollection(name: "2026", parentId: SeedCollection.sales)
         let q4 = try await core.createCollection(name: "Q4", parentId: y2026)
@@ -930,26 +930,26 @@ final class MockCoreLibraryTests: XCTestCase {
         let n2 = try await note(core, "In Q4", in: q4)
         try await core.deleteCollection(id: SeedCollection.sales, deleteContents: false)
         let names = try await core.collections().map(\.name)
-        XCTAssertEqual(names, ["Product images", "Quick replies", "Snippets"])
+        XCTAssertEqual(names, ["Photos", "Recipes", "Tech help"])
         let unsorted = try await ids(core, FavoriteQuery(unsortedOnly: true))
         XCTAssertEqual(Set(unsorted), Set([seedId(1), seedId(2), seedId(3), seedId(7), n1, n2]))
     }
 
     func testDeleteCollectionWithContentsCoversSubCollections() async throws {
-        // Case: Snippets ▸ "Shell" with one note; delete Snippets with deleteContents true.
+        // Case: Tech help ▸ "Shell" with one note; delete Tech help with deleteContents true.
         // Expected: both collections are gone; favorite 8 and the note are in Recently Deleted.
         let core = seeded()
         let shell = try await core.createCollection(name: "Shell", parentId: SeedCollection.snippets)
         let n = try await note(core, "ls -la", in: shell)
         try await core.deleteCollection(id: SeedCollection.snippets, deleteContents: true)
         let names = try await core.collections().map(\.name)
-        XCTAssertEqual(names, ["Product images", "Quick replies", "Sales kit"])
+        XCTAssertEqual(names, ["Photos", "Recipes", "School"])
         let trash = try await core.trash().map(\.id)
         XCTAssertEqual(Set(trash), Set([seedId(8), n]))
     }
 
     func testDeleteCollectionLeavesAlreadyDeletedFavoritesAlone() async throws {
-        // Case: favorite 5 was deleted earlier; then its collection "Quick replies" is deleted with its contents.
+        // Case: favorite 5 was deleted earlier; then its collection "Recipes" is deleted with its contents.
         // Expected: 5 keeps its original deletion time (it is not deleted a second time); 6 joins it in the trash.
         let core = seeded()
         try await core.delete(ids: [seedId(5)])
@@ -961,7 +961,7 @@ final class MockCoreLibraryTests: XCTestCase {
     }
 
     func testRestoringIntoADeletedCollectionGoesToUnsorted() async throws {
-        // Case: "Quick replies" is deleted with its favorites; favorite 6 is then restored.
+        // Case: "Recipes" is deleted with its favorites; favorite 6 is then restored.
         // Expected: 6 is back in the library in Unsorted (its collection no longer exists).
         let core = seeded()
         try await core.deleteCollection(id: SeedCollection.replies, deleteContents: true)
@@ -975,7 +975,7 @@ final class MockCoreLibraryTests: XCTestCase {
     // MARK: Team / Only me
 
     func testSharingACollectionWithTheTeam() async throws {
-        // Case: share "Sales kit" with the team, then make it "Only me" again.
+        // Case: share "School" with the team, then make it "Only me" again.
         // Expected: the collection's team flag and the `team` flag of its favorites follow; favorites in
         // other collections stay "Only me" throughout.
         let core = seeded()
@@ -987,7 +987,7 @@ final class MockCoreLibraryTests: XCTestCase {
         let elsewhere = try await core.favorite(id: seedId(8)).team
         XCTAssertFalse(elsewhere)
         let teamNames = try await core.collections().filter(\.team).map(\.name)
-        XCTAssertEqual(teamNames, ["Sales kit"])
+        XCTAssertEqual(teamNames, ["School"])
         try await core.setCollectionTeam(id: SeedCollection.sales, team: false)
         sales = try await core.collections().first { $0.id == SeedCollection.sales }
         XCTAssertEqual(sales?.team, false)
@@ -996,9 +996,9 @@ final class MockCoreLibraryTests: XCTestCase {
     }
 
     func testSharingCoversSubCollectionsAndNewOnes() async throws {
-        // Case: Sales kit ▸ "2026" exists with a note; Sales kit is shared; then "Q4" is created under "2026".
+        // Case: School ▸ "2026" exists with a note; School is shared; then "Q4" is created under "2026".
         // Expected: "2026" and its note become Team; the new sub-collection "Q4" starts as Team;
-        // making Sales kit "Only me" turns all three collections and the note back.
+        // making School "Only me" turns all three collections and the note back.
         let core = seeded()
         let y2026 = try await core.createCollection(name: "2026", parentId: SeedCollection.sales)
         let n = try await note(core, "Plan", in: y2026)
@@ -1016,8 +1016,8 @@ final class MockCoreLibraryTests: XCTestCase {
     }
 
     func testMovingAFavoriteInAndOutOfATeamCollection() async throws {
-        // Case: "Snippets" is a Team collection; favorite 6 is moved into it and later to Unsorted.
-        // Expected: 6 is Team while it is in Snippets and "Only me" after it leaves.
+        // Case: "Tech help" is a Team collection; favorite 6 is moved into it and later to Unsorted.
+        // Expected: 6 is Team while it is in Tech help and "Only me" after it leaves.
         let core = seeded()
         try await core.setCollectionTeam(id: SeedCollection.snippets, team: true)
         var team = try await core.favorite(id: seedId(6)).team
@@ -1035,7 +1035,7 @@ final class MockCoreLibraryTests: XCTestCase {
     func testCountsOfTheSeededLibrary() async throws {
         // Case: sidebar counts for the seeded Mac library, then after one delete.
         // Expected: all 8, unsorted 0, per collection 4 / 2 / 1 / 1, history 6, trash 0; after deleting
-        // favorite 5: all 7, Quick replies 1, trash 1.
+        // favorite 5: all 7, Recipes 1, trash 1.
         let core = seeded()
         var counts = try await core.counts()
         XCTAssertEqual(counts, LibraryCounts(all: 8, unsorted: 0,

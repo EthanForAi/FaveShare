@@ -33,7 +33,7 @@ final class HistorySelectionUITests: XCTestCase {
         XCTAssertEqual(count(label), expected, "“\(label)” shown \(count(label))×, expected \(expected)×", file: file, line: line)
     }
 
-    // Case: open History (Cmd-2) in the mock app and click the "Thanks…", "npm run build" and docs link rows in turn,
+    // Case: open History (Cmd-2) in the mock app and click the "Happy birthday…", "ping 10.0.0.1" and recipe link rows in turn,
     // then back to "Thanks…" and two quick clicks to code and link.
     // Expected: each history row appears; with nothing selected "Thanks…" shows once; after each click the
     // clicked text shows twice (row + side panel) and the previously selected one once; finally link 2×, the others 1×.
@@ -41,9 +41,9 @@ final class HistorySelectionUITests: XCTestCase {
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 15))
         app.typeKey("2", modifierFlags: .command)   // View › History
 
-        let thanks = "Thanks for reaching out! Our team will get back to you within one business day."
-        let code = "npm run build"
-        let link = "https://docs.northwind.example/onboarding"
+        let thanks = "Happy birthday, Grandpa! We all miss you and can't wait to see you this summer."
+        let code = "ping 10.0.0.1"
+        let link = "https://example.com/recipes/lemon-drizzle"
         if !row(thanks).waitForExistence(timeout: 10) {
             print("UI-TREE-BEGIN\n" + String(app.debugDescription.prefix(6000)) + "\nUI-TREE-END")
             XCTFail("History rows not found")

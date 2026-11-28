@@ -13,6 +13,21 @@ import java.io.File
 import java.nio.file.Files
 
 class PlatformLogicTest {
+    @Test fun byteSizesMatchTheIphoneInEveryRegion() {
+        // Case: Fmt.bytes after Tr.installNumberFormat with US, German and Swiss German format locales.
+        // Expected: like the iPhone's ByteCountFormatter: "524.3 MB" (not "524 MB"), "524,3 MB" in
+        // Germany, "524.3 MB" in Switzerland; empty for an unknown size.
+        try {
+            com.localpocket.android.l10n.Tr.installNumberFormat(java.util.Locale.US)
+            assertEquals("524.3 MB", com.localpocket.android.model.Fmt.bytes(524_288_000))
+            com.localpocket.android.l10n.Tr.installNumberFormat(java.util.Locale.GERMANY)
+            assertEquals("524,3 MB", com.localpocket.android.model.Fmt.bytes(524_288_000))
+            com.localpocket.android.l10n.Tr.installNumberFormat(java.util.Locale.forLanguageTag("de-CH"))
+            assertEquals("524.3 MB", com.localpocket.android.model.Fmt.bytes(524_288_000))
+            assertEquals("", com.localpocket.android.model.Fmt.bytes(null))
+        } finally { com.localpocket.core.CoreText.decimalSeparator = '.' }
+    }
+
     @Test fun txtRecordMapsToEndpoint() {
         // Case: a resolved NSD service with the core's TXT keys (mixed case, trailing dot host).
         // Expected: kind android, name, code, group tag, invites flag and shared tag carried over; host without the dot.

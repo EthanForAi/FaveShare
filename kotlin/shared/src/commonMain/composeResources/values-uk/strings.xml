@@ -4,6 +4,7 @@
     <string name="x_favorites"> · Вибране: %1$d</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s поза мережею</string>
+    <string name="x_away_mac">%1$s поза мережею</string>
     <string name="x_by_x">%1$s, автор: %2$s</string>
     <string name="x_couldn_t_be_added_try_again">Не вдалося додати %1$s. Спробуйте ще раз.</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s запрошує вас до своєї спільної групи</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">Код пристрою %1$s</string>
     <string name="devices">Пристрої</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">Пристрої, які вже в групі, залишаються приєднаними. Нові пристрої та будь-який вилучений пристрій потребують нового пароля.</string>
+    <string name="devices_away">Пристрої поза мережею</string>
     <string name="direct_download">Пряме завантаження</string>
     <string name="don_t_record_copies_from">Не записувати копії з</string>
     <string name="done">Готово</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">Запросіть людину, щоб ділитися з нею колекціями команди. Вона торкнеться «Прийняти» на своєму пристрої.</string>
     <string name="invite_to_shared_group">Запросити до спільної групи</string>
     <string name="it_is_in_recently_deleted_for_30_days">Він пробуде в «Нещодавно видалених» 30 днів.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">Його буде видалено з усіх ваших пристроїв. Його можна відновити протягом 30 днів.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">Він зникне з вашого Mac і з %1$s. Його можна відновити з «Нещодавно видалених» протягом 30 днів.</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">Його буде видалено з iPhone і з пристрою %1$s. Його можна відновити протягом 30 днів.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">Він зникне з вашого iPhone і Mac. Його можна відновити протягом 30 днів.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Він переміститься до «Нещодавно видалених». Його можна відновити протягом 30 днів.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Спочатку вона «Лише я». Натисніть і утримуйте, щоб поділитися з командою.</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Цей Mac вийшов із групи. Його обране залишилося тут.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Цей Mac більше не синхронізується. Обране залишилося тут.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Цей Mac припинить синхронізацію й збереже обране. Інші ваші пристрої залишаться в групі.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">Цей Mac припинить синхронізацію з вашими iPhone і з командою. Обране, яке вже є на ньому, залишиться. Щоб знову синхронізуватися, приєднайтеся за допомогою коду з одного з ваших пристроїв або прийміть запрошення.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">Цей Mac припинить синхронізацію з вашими iPhone і командою. Обране на ньому залишиться. Щоб знову синхронізувати, приєднайтеся з кодом з одного з ваших пристроїв.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">Цей Mac припинить синхронізацію з іншими вашими пристроями і з командою. Обране, яке вже є на ньому, залишиться. Щоб знову синхронізуватися, приєднайтеся за допомогою коду з одного з ваших пристроїв або прийміть запрошення.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">Цей Mac припинить синхронізацію з іншими пристроями та командою, обране збережеться. Інші пристрої продовжать синхронізуватися між собою.</string>
     <string name="this_mac_was_removed">Цей Mac вилучено</string>
     <string name="this_mac_was_removed_from_its_sync_group">Цей Mac вилучено з його групи синхронізації</string>

@@ -4,6 +4,7 @@
     <string name="x_favorites"> · 즐겨찾기 %1$d개</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s 멀리 있음</string>
+    <string name="x_away_mac">%1$s 멀리 있음</string>
     <string name="x_by_x">%1$s, %2$s 님</string>
     <string name="x_couldn_t_be_added_try_again">%1$s을(를) 추가할 수 없습니다. 다시 시도하세요.</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s이(가) 공유 그룹에 초대했습니다</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">기기 코드 %1$s</string>
     <string name="devices">기기</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">이미 그룹에 있는 기기는 계속 참여한 상태로 유지됩니다. 새 기기와 제거한 기기는 새 암호가 필요합니다.</string>
+    <string name="devices_away">기기 멀리 있음</string>
     <string name="direct_download">직접 다운로드</string>
     <string name="don_t_record_copies_from">다음 앱의 복사는 기록하지 않음</string>
     <string name="done">완료</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">팀 컬렉션을 함께 공유할 사람을 초대하세요. 상대방이 자신의 기기에서 수락을 탭합니다.</string>
     <string name="invite_to_shared_group">공유 그룹에 초대</string>
     <string name="it_is_in_recently_deleted_for_30_days">30일 동안 최근 삭제된 항목에 있습니다.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">모든 기기에서 삭제됩니다. 30일 동안 복원할 수 있습니다.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">이 Mac과 %1$s에서 사라집니다. 30일 동안 최근 삭제된 항목에서 복원할 수 있습니다.</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">iPhone과 %1$s에서 삭제됩니다. 30일 동안 복원할 수 있습니다.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">iPhone과 Mac에서 사라집니다. 30일 동안 복원할 수 있습니다.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">최근 삭제된 항목으로 이동됩니다. 30일 동안 복원할 수 있습니다.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">처음에는 나만 보기입니다. 길게 눌러 팀과 공유하세요.</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">이 Mac이 그룹을 나갔습니다. 즐겨찾기는 여기에 남습니다.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">이 Mac의 동기화를 중지했습니다. 즐겨찾기는 여기에 남습니다.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">이 Mac은 동기화를 멈추고 즐겨찾기를 유지합니다. 다른 기기는 그룹에 남습니다.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">이 Mac은 iPhone 및 팀과의 동기화를 중단합니다. 이미 있는 즐겨찾기는 그대로 남습니다. 다시 동기화하려면 내 기기 중 하나의 코드로 참여하거나 초대를 수락하세요.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">이 Mac은 iPhone 및 팀과의 동기화를 중지합니다. 이미 있는 즐겨찾기는 남습니다. 다시 동기화하려면 내 기기의 코드로 참여하세요.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">이 Mac은 다른 기기 및 팀과의 동기화를 중단합니다. 이미 있는 즐겨찾기는 그대로 남습니다. 다시 동기화하려면 내 기기 중 하나의 코드로 참여하거나 초대를 수락하세요.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">이 Mac은 다른 기기 및 팀과의 동기화를 중지하고 즐겨찾기는 유지합니다. 다른 기기끼리는 계속 동기화됩니다.</string>
     <string name="this_mac_was_removed">이 Mac이 제거됨</string>
     <string name="this_mac_was_removed_from_its_sync_group">이 Mac이 동기화 그룹에서 제거되었습니다</string>

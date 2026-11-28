@@ -4,6 +4,7 @@
     <string name="x_favorites"> · %1$d mục yêu thích</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s ở xa</string>
+    <string name="x_away_mac">%1$s ở xa</string>
     <string name="x_by_x">%1$s bởi %2$s</string>
     <string name="x_couldn_t_be_added_try_again">Không thể thêm %1$s. Hãy thử lại.</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s mời bạn tham gia nhóm chia sẻ của họ</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">Mã thiết bị %1$s</string>
     <string name="devices">Thiết bị</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">Các thiết bị đã có trong nhóm vẫn ở lại nhóm. Thiết bị mới và mọi thiết bị bạn đã gỡ cần mật khẩu mới.</string>
+    <string name="devices_away">Thiết bị ở xa</string>
     <string name="direct_download">Tải xuống trực tiếp</string>
     <string name="don_t_record_copies_from">Không ghi lại nội dung sao chép từ</string>
     <string name="done">Xong</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">Mời ai đó chia sẻ bộ sưu tập Nhóm với bạn. Họ chạm Chấp nhận trên thiết bị của họ.</string>
     <string name="invite_to_shared_group">Mời vào nhóm chia sẻ</string>
     <string name="it_is_in_recently_deleted_for_30_days">Mục này nằm trong Đã xóa gần đây trong 30 ngày.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">Mục này sẽ bị xóa khỏi tất cả thiết bị của bạn. Bạn có thể khôi phục trong 30 ngày.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">Mục này sẽ bị xóa khỏi Mac và %1$s của bạn. Bạn có thể khôi phục từ Đã xóa gần đây trong 30 ngày.</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">Mục này sẽ bị xóa khỏi iPhone và %1$s của bạn. Bạn có thể khôi phục trong 30 ngày.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">Mục này sẽ bị xóa khỏi iPhone và Mac của bạn. Bạn có thể khôi phục trong 30 ngày.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Mục này sẽ chuyển đến Đã xóa gần đây. Bạn có thể khôi phục trong 30 ngày.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Ban đầu là Chỉ mình tôi. Nhấn giữ để chia sẻ với nhóm của bạn.</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Máy Mac này đã rời nhóm. Mục yêu thích vẫn ở đây.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Máy Mac này đã ngừng đồng bộ. Mục yêu thích vẫn ở đây.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Máy Mac này ngừng đồng bộ và giữ mục yêu thích. Thiết bị khác của bạn vẫn ở trong nhóm.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">Mac này sẽ ngừng đồng bộ với các iPhone của bạn và với nhóm của bạn. Mục yêu thích đã có trên máy vẫn được giữ. Để đồng bộ lại, hãy tham gia bằng mã từ một thiết bị của bạn hoặc chấp nhận một lời mời.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">Máy Mac này ngừng đồng bộ với iPhone và nhóm của bạn. Mục yêu thích đã có vẫn còn. Để đồng bộ lại, hãy tham gia bằng mã từ một thiết bị của bạn.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">Mac này sẽ ngừng đồng bộ với các thiết bị khác của bạn và với nhóm của bạn. Mục yêu thích đã có trên máy vẫn được giữ. Để đồng bộ lại, hãy tham gia bằng mã từ một thiết bị của bạn hoặc chấp nhận một lời mời.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">Máy Mac này ngừng đồng bộ với các thiết bị khác và nhóm, và giữ mục yêu thích. Các thiết bị khác vẫn tiếp tục đồng bộ với nhau.</string>
     <string name="this_mac_was_removed">Mac này đã bị gỡ</string>
     <string name="this_mac_was_removed_from_its_sync_group">Mac này đã bị gỡ khỏi nhóm đồng bộ</string>

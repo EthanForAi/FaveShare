@@ -402,7 +402,7 @@ final class Build5UITests: XCTestCase {
     // MARK: -LPScreen
 
     func testLaunchScreens() {
-        // Case: -LPScreen history, settings, add, paywall, detail:<Company intro id>.
+        // Case: -LPScreen history, settings, add, paywall, detail:<School pickup id>.
         // Expected: History's "Only on this iPhone" note; the Settings clipboard toggle; the add sheet; the paywall;
         // the detail screen with Share.
         let intro = "f" + String(repeating: "0", count: 30) + "1"

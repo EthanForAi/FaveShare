@@ -4,6 +4,7 @@
     <string name="x_favorites"> · Favoritos: %1$d</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s fora de alcance</string>
+    <string name="x_away_mac">%1$s fora de alcance</string>
     <string name="x_by_x">%1$s por %2$s</string>
     <string name="x_couldn_t_be_added_try_again">Não foi possível adicionar %1$s. Tente novamente.</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s convida você para entrar no grupo compartilhado</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">Código do dispositivo %1$s</string>
     <string name="devices">Dispositivos</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">Os dispositivos que já estão no grupo continuam conectados. Dispositivos novos e qualquer dispositivo que você removeu precisam da nova senha.</string>
+    <string name="devices_away">Dispositivos fora de alcance</string>
     <string name="direct_download">Download direto</string>
     <string name="don_t_record_copies_from">Não registrar cópias de</string>
     <string name="done">OK</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">Convide alguém para compartilhar coleções da equipe com você. A pessoa toca em Aceitar no dispositivo dela.</string>
     <string name="invite_to_shared_group">Convidar para grupo compartilhado</string>
     <string name="it_is_in_recently_deleted_for_30_days">Ele fica em Apagados Recentemente por 30 dias.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">Ele sai de todos os seus dispositivos. Você pode restaurá-lo por 30 dias.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">Ele sai do seu Mac e do seu %1$s. Você pode restaurá-lo em Apagados recentemente por 30 dias.</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">Ele sai do seu iPhone e do seu %1$s. Você pode restaurá-lo por 30 dias.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">Ele sai do seu iPhone e do seu Mac. Você pode restaurá-lo por 30 dias.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Ele vai para Apagados recentemente. Você pode restaurá-lo por 30 dias.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Começa como Só eu. Toque e segure para compartilhar com sua equipe.</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Este Mac saiu do grupo. Os favoritos continuam aqui.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Este Mac parou de sincronizar. Os favoritos continuam aqui.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Este Mac para de sincronizar e mantém os favoritos. Seus outros dispositivos continuam no grupo.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">Este Mac para de sincronizar com seus iPhones e com sua equipe. Os favoritos que já estão nele continuam. Para sincronizar de novo, entre com um código de um dos seus dispositivos ou aceite um convite.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">Este Mac para de sincronizar com seus iPhones e sua equipe. Os favoritos que já estão nele continuam. Para sincronizar de novo, entre com um código de um dos seus dispositivos.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">Este Mac para de sincronizar com seus outros dispositivos e com sua equipe. Os favoritos que já estão nele continuam. Para sincronizar de novo, entre com um código de um dos seus dispositivos ou aceite um convite.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">Este Mac para de sincronizar com seus outros dispositivos e sua equipe, e mantém os favoritos. Seus outros dispositivos continuam sincronizando entre si.</string>
     <string name="this_mac_was_removed">Este Mac foi removido</string>
     <string name="this_mac_was_removed_from_its_sync_group">Este Mac foi removido do grupo de sincronização</string>

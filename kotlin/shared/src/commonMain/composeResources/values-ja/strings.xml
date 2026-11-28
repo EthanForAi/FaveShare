@@ -4,6 +4,7 @@
     <string name="x_favorites"> · お気に入り%1$d件</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$sが離れています</string>
+    <string name="x_away_mac">%1$sが離れています</string>
     <string name="x_by_x">%1$sに%2$sが追加</string>
     <string name="x_couldn_t_be_added_try_again">%1$sを追加できませんでした。もう一度お試しください。</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$sから共有グループへの招待が届いています</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">デバイスコード %1$s</string>
     <string name="devices">デバイス</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">すでにグループにあるデバイスは参加したままです。新しいデバイスと、削除したデバイスには、新しいパスワードが必要です。</string>
+    <string name="devices_away">デバイスが離れています</string>
     <string name="direct_download">直接ダウンロード</string>
     <string name="don_t_record_copies_from">次のAppのコピーを記録しない</string>
     <string name="done">完了</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">チームのコレクションを一緒に共有する人を招待します。相手は自分のデバイスで「承諾」をタップします。</string>
     <string name="invite_to_shared_group">共有グループに招待</string>
     <string name="it_is_in_recently_deleted_for_30_days">「最近削除した項目」に30日間あります。</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">すべてのデバイスから削除されます。30日間は復元できます。</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">Macと%1$sから削除されます。「最近削除した項目」から30日間は復元できます。</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">iPhoneと%1$sから削除されます。30日間は復元できます。</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">iPhoneとMacから削除されます。30日間は復元できます。</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">「最近削除した項目」に移動します。30日間は復元できます。</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">最初は「自分のみ」です。チームと共有するには長押しします。</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">このMacはグループを退出しました。お気に入りはここに残ります。</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">このMacの同期を停止しました。お気に入りはここに残ります。</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">このMacは同期を停止し、お気に入りを保持します。ほかのデバイスはグループに残ります。</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">このMacは、iPhoneやチームとの同期を停止します。すでにあるお気に入りは残ります。もう一度同期するには、自分のデバイスのコードで参加するか、招待を承諾してください。</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">このMacはiPhoneやチームとの同期を停止します。すでにあるお気に入りは残ります。再び同期するには、自分のデバイスのコードで参加します。</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">このMacは、ほかのデバイスやチームとの同期を停止します。すでにあるお気に入りは残ります。もう一度同期するには、自分のデバイスのコードで参加するか、招待を承諾してください。</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">このMacはほかのデバイスやチームとの同期を停止し、お気に入りは保持します。ほかのデバイス同士は同期を続けます。</string>
     <string name="this_mac_was_removed">このMacは削除されました</string>
     <string name="this_mac_was_removed_from_its_sync_group">このMacは同期グループから削除されました</string>

@@ -4,6 +4,7 @@
     <string name="x_favorites"> · %1$d Favoriten</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s nicht in der Nähe</string>
+    <string name="x_away_mac">%1$s nicht in der Nähe</string>
     <string name="x_by_x">%1$s von %2$s</string>
     <string name="x_couldn_t_be_added_try_again">%1$s konnte nicht hinzugefügt werden. Versuche es erneut.</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s lädt dich in seine gemeinsame Gruppe ein</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">Gerätecode %1$s</string>
     <string name="devices">Geräte</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">Geräte, die bereits in der Gruppe sind, bleiben verbunden. Neue Geräte und alle Geräte, die du entfernt hast, benötigen das neue Passwort.</string>
+    <string name="devices_away">Geräte nicht in der Nähe</string>
     <string name="direct_download">Direkter Download</string>
     <string name="don_t_record_copies_from">Kopien nicht aufzeichnen von</string>
     <string name="done">Fertig</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">Lade jemanden ein, Team-Sammlungen mit dir zu teilen. Die Person tippt auf ihrem Gerät auf „Annehmen“.</string>
     <string name="invite_to_shared_group">In gemeinsame Gruppe einladen</string>
     <string name="it_is_in_recently_deleted_for_30_days">Es bleibt 30 Tage in „Zuletzt gelöscht“.</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">Es wird von allen deinen Geräten entfernt. Du kannst es 30 Tage lang wiederherstellen.</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">Es wird von deinem Mac und deinem %1$s entfernt. Du kannst es 30 Tage lang aus „Zuletzt gelöscht“ wiederherstellen.</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">Es wird von deinem iPhone und deinem %1$s entfernt. Du kannst es 30 Tage lang wiederherstellen.</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">Es wird von deinem iPhone und deinem Mac entfernt. Du kannst es 30 Tage lang wiederherstellen.</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Es wird nach „Zuletzt gelöscht“ verschoben. Du kannst es 30 Tage lang wiederherstellen.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Sie ist zuerst „Nur ich“. Halte sie gedrückt, um sie mit deinem Team zu teilen.</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Dieser Mac hat die Gruppe verlassen. Seine Favoriten bleiben hier.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Dieser Mac synchronisiert nicht mehr. Seine Favoriten bleiben hier.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Dieser Mac synchronisiert nicht mehr und behält seine Favoriten. Deine anderen Geräte bleiben in der Gruppe.</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">Dieser Mac synchronisiert nicht mehr mit deinen iPhones und mit deinem Team. Favoriten, die schon darauf sind, bleiben. Um wieder zu synchronisieren, tritt mit einem Code von einem deiner Geräte bei oder nimm eine Einladung an.</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">Dieser Mac synchronisiert nicht mehr mit deinen iPhones und deinem Team. Favoriten darauf bleiben. Um wieder zu synchronisieren, tritt mit einem Code von einem deiner Geräte bei.</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">Dieser Mac synchronisiert nicht mehr mit deinen anderen Geräten und mit deinem Team. Favoriten, die schon darauf sind, bleiben. Um wieder zu synchronisieren, tritt mit einem Code von einem deiner Geräte bei oder nimm eine Einladung an.</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">Dieser Mac synchronisiert nicht mehr mit deinen anderen Geräten und deinem Team und behält seine Favoriten. Deine anderen Geräte synchronisieren weiter miteinander.</string>
     <string name="this_mac_was_removed">Dieser Mac wurde entfernt</string>
     <string name="this_mac_was_removed_from_its_sync_group">Dieser Mac wurde aus seiner Sync-Gruppe entfernt</string>

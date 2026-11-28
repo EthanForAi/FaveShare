@@ -4,6 +4,7 @@
     <string name="x_favorites"> · รายการโปรด %1$d รายการ</string>
     <string name="x_a2a4da_mac">#%1$s</string>
     <string name="x_away">%1$s ไม่อยู่ใกล้</string>
+    <string name="x_away_mac">%1$s ไม่อยู่ใกล้</string>
     <string name="x_by_x">%1$s โดย %2$s</string>
     <string name="x_couldn_t_be_added_try_again">เพิ่ม %1$s ไม่ได้ ลองอีกครั้ง</string>
     <string name="x_invites_you_to_join_their_shared_group">%1$s เชิญคุณเข้าร่วมกลุ่มที่แชร์</string>
@@ -242,6 +243,7 @@
     <string name="device_code_x">รหัสอุปกรณ์ %1$s</string>
     <string name="devices">อุปกรณ์</string>
     <string name="devices_already_in_the_group_stay_joined_a9abb2">อุปกรณ์ที่อยู่ในกลุ่มแล้วจะยังคงอยู่ อุปกรณ์ใหม่และอุปกรณ์ที่คุณนำออกต้องใช้รหัสผ่านใหม่</string>
+    <string name="devices_away">อุปกรณ์ไม่อยู่ใกล้</string>
     <string name="direct_download">ดาวน์โหลดโดยตรง</string>
     <string name="don_t_record_copies_from">ไม่บันทึกสิ่งที่คัดลอกจาก</string>
     <string name="done">เสร็จสิ้น</string>
@@ -393,7 +395,9 @@
     <string name="invite_someone_to_share_team_collections_7711a3">เชิญใครสักคนมาแชร์คอลเลกชันของทีมกับคุณ เขาจะแตะ ยอมรับ บนอุปกรณ์ของเขา</string>
     <string name="invite_to_shared_group">เชิญเข้ากลุ่มที่แชร์</string>
     <string name="it_is_in_recently_deleted_for_30_days">รายการอยู่ในลบล่าสุดเป็นเวลา 30 วัน</string>
+    <string name="it_leaves_all_your_devices_you_can_50175f">รายการนี้จะถูกลบออกจากอุปกรณ์ทั้งหมดของคุณ คุณกู้คืนได้ภายใน 30 วัน</string>
     <string name="it_leaves_your_mac_and_your_x_you_can_2cf8c0">รายการจะหายไปจาก Mac และ %1$s ของคุณ คุณกู้คืนได้จากลบล่าสุดภายใน 30 วัน</string>
+    <string name="it_leaves_your_iphone_and_your_x_you_can_5edf51">รายการนี้จะถูกลบออกจาก iPhone และ %1$s ของคุณ คุณกู้คืนได้ภายใน 30 วัน</string>
     <string name="it_leaves_your_iphone_and_your_mac_you_3ebd37">รายการจะหายไปจาก iPhone และ Mac ของคุณ คุณกู้คืนได้ภายใน 30 วัน</string>
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">รายการจะย้ายไปที่ลบล่าสุด คุณกู้คืนได้ภายใน 30 วัน</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">เริ่มต้นเป็นแบบเฉพาะฉัน กดค้างเพื่อแชร์กับทีมของคุณ</string>
@@ -864,8 +868,8 @@
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Mac นี้ออกจากกลุ่มแล้ว รายการโปรดยังอยู่ที่นี่</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Mac นี้หยุดซิงค์แล้ว รายการโปรดยังอยู่ที่นี่</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Mac นี้จะหยุดซิงค์และเก็บรายการโปรดไว้ อุปกรณ์อื่นของคุณยังอยู่ในกลุ่ม</string>
-    <string name="this_mac_stops_syncing_with_your_iphones_b0cf8e">Mac เครื่องนี้จะหยุดซิงค์กับ iPhone ของคุณและกับทีมของคุณ รายการโปรดที่อยู่ในเครื่องแล้วจะยังอยู่ หากต้องการซิงค์อีกครั้ง ให้เข้าร่วมด้วยรหัสจากอุปกรณ์เครื่องหนึ่งของคุณหรือยอมรับคำเชิญ</string>
     <string name="this_mac_stops_syncing_with_your_iphones_cf373c">Mac นี้จะหยุดซิงค์กับ iPhone และทีม รายการโปรดที่มีอยู่ยังอยู่ หากต้องการซิงค์อีกครั้ง ให้เข้าร่วมด้วยรหัสจากอุปกรณ์เครื่องหนึ่งของคุณ</string>
+    <string name="this_mac_stops_syncing_with_your_other_d705b0">Mac เครื่องนี้จะหยุดซิงค์กับอุปกรณ์อื่นของคุณและกับทีมของคุณ รายการโปรดที่อยู่ในเครื่องแล้วจะยังอยู่ หากต้องการซิงค์อีกครั้ง ให้เข้าร่วมด้วยรหัสจากอุปกรณ์เครื่องหนึ่งของคุณหรือยอมรับคำเชิญ</string>
     <string name="this_mac_stops_syncing_with_your_other_6561c0">Mac นี้จะหยุดซิงค์กับอุปกรณ์อื่นและทีม และเก็บรายการโปรดไว้ อุปกรณ์อื่นยังซิงค์กันต่อไป</string>
     <string name="this_mac_was_removed">Mac เครื่องนี้ถูกนำออกแล้ว</string>
     <string name="this_mac_was_removed_from_its_sync_group">Mac เครื่องนี้ถูกนำออกจากกลุ่มซิงค์แล้ว</string>

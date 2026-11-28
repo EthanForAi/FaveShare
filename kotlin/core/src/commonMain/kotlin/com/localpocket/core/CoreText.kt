@@ -49,14 +49,44 @@ object CoreText {
         return out.toString()
     }
 
+    /**
+     * Decimal separator of the user's region ("1.5 MB" / "1,5 MB"), as Apple's ByteCountFormatter
+     * uses it. An app installs it at start from the format locale (DecimalFormatSymbols).
+     */
+    @Volatile
+    var decimalSeparator: Char = '.'
+
+    /**
+     * Apple's `ByteCountFormatter` with `.file` (decimal) units, matched value for value on macOS:
+     * "Zero KB"; "1 byte" / "N bytes" below 1,000; KB with no decimals, MB with one, GB…EB with two;
+     * rounded half up; trailing zeros dropped; a value that rounds to 1,000 moves up a unit
+     * (999,500 → "1 MB"); "-" before negatives. Integer arithmetic, so no floating-point drift.
+     */
     fun defaultBytes(n: Long): String {
-        if (n < 1000) return if (n == 1L) "1 byte" else "$n bytes"
-        val units = listOf("KB", "MB", "GB", "TB")
-        var v = n.toDouble()
-        var u = -1
-        while (v >= 1000 && u < units.size - 1) { v /= 1000; u++ }
-        val r = if (v < 10 && u > 0) (kotlin.math.round(v * 10) / 10).toString().removeSuffix(".0") else kotlin.math.round(v).toLong().toString()
-        return "$r ${units[u]}"
+        if (n == 0L) return "Zero KB"
+        if (n < 0) return "-" + unsignedBytes(0uL - n.toULong())
+        return unsignedBytes(n.toULong())
+    }
+
+    private val byteUnits = listOf("KB", "MB", "GB", "TB", "PB", "EB")
+    private val byteDecimals = intArrayOf(0, 1, 2, 2, 2, 2)
+
+    private fun pow10(e: Int): ULong { var r = 1uL; repeat(e) { r *= 10uL }; return r }
+
+    private fun unsignedBytes(n: ULong): String {
+        if (n < 1000uL) return if (n == 1uL) "1 byte" else "$n bytes"
+        var u = 0 // index into byteUnits: the largest unit with n >= 1000^(u+1)
+        while (u < byteUnits.size - 1 && n >= pow10(3 * (u + 2))) u++
+        while (true) {
+            val d = byteDecimals[u]
+            val step = pow10(3 * (u + 1) - d)
+            val q = n / step + (if (n % step >= (step + 1uL) / 2uL) 1uL else 0uL) // half up, no overflow
+            val scale = pow10(d)
+            if (q >= 1000uL * scale && u < byteUnits.size - 1) { u++; continue }
+            val whole = q / scale
+            val frac = if (d == 0) "" else (q % scale).toString().padStart(d, '0').trimEnd('0')
+            return if (frac.isEmpty()) "$whole ${byteUnits[u]}" else "$whole$decimalSeparator$frac ${byteUnits[u]}"
+        }
     }
 
     // Where it lives
