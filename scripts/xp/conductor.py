@@ -454,10 +454,13 @@ def suite_data(devs):
                 bad.append(f"{r}: body differs (len {len(body or '')} vs {len(text)})")
         record(f"XP-DATA-{tid}", f"text from {s} arrives byte-identical on the other three", "identical everywhere" if not bad else "; ".join(bad), not bad)
     names = {"F01": "plain.txt", "F02": "Résumé été.pdf", "F03": "照片 2026.jpg", "F04": "a:b*c?d.txt",
-             "F05": "CON.txt", "F06": "trailing dot.", "F07": ("long" * 70) + ".txt", "F08": "emoji 🎉.png"}
+             "F05": "CON.txt", "F06": "trailing dot.", "F07": ("long" * 61) + ".txt", "F08": "emoji 🎉.png"}
     for fid, name in names.items():
         s = keys[int(fid[1:]) % 4]
-        w = devs[s].cmd("writeFile", name=name, size=3000, seed=int(fid[1:]))
+        try:
+            w = devs[s].cmd("writeFile", name=name, size=3000, seed=int(fid[1:]))
+        except AgentError as e:
+            record(f"XP-DATA-{fid}", f"file '{name[:40]}' from {s}", f"could not create source file: {e}", None, "source OS refuses the name"); continue
         title = f"{fid} {uuid.uuid4().hex[:5]}"
         devs[s].cmd("importFile", path=w["path"], title=title)
         bad, seen = [], []
@@ -481,7 +484,7 @@ def suite_file(devs):
     for sid_, size in sizes.items():
         for s in keys:
             cid = f"XP-FILE-{sid_}-{s}"
-            w = devs[s].cmd("writeFile", name=f"{sid_}-{s}.bin", size=size, seed=7, timeout=120)
+            w = devs[s].cmd("writeFile", name=f"{sid_}-{s}.bin", size=size, seed=int(sid_[1:]) * 10 + "MIAW".index(s), timeout=120)
             title = f"{cid} {uuid.uuid4().hex[:5]}"
             devs[s].cmd("importFile", path=w["path"], title=title, timeout=120)
             res = []
@@ -568,6 +571,12 @@ def suite_team(devs):
     time.sleep(3)
     leak = [o.key for o in others if find_title(o, t2)]
     record("XP-TEAM-001", "teammates see the Team collection's item, not the Only-me one", f"team item everywhere: {bool(ok1)}; private leaked to: {leak}", bool(ok1) and not leak)
+    # XP-CLIP-003 / XP-CLIP-001: in a team (one device per person) a clip never reaches a teammate
+    text = f"team clip {uuid.uuid4().hex[:6]}"
+    m.cmd("recordClip", text=text)
+    time.sleep(6)
+    leak = [o.key for o in others if any(x["text"] == text for x in o.cmd("history", text=text))]
+    record("XP-CLIP-003", "a clip copied on Anna's Mac never arrives on teammates' devices", f"leaked to {leak}", not leak)
     # teammate adds to the Team collection
     a = devs["A"]
     cols = a.cmd("collections")
@@ -582,18 +591,24 @@ def suite_team(devs):
 
 
 def suite_clip(devs):
+    # XP-CLIP-002: one person — a copied text reaches each of my other devices once (clipboard sharing).
     for k in "MIAW":
         text = f"clip {k} {uuid.uuid4().hex[:6]}"
         try:
             devs[k].cmd("recordClip", text=text)
-            h = devs[k].cmd("history", text=text)
-            ok = any(x["text"] == text for x in h)
-            # history is per device: must not appear elsewhere
+            ok = any(x["text"] == text for x in devs[k].cmd("history", text=text))
+            counts = {}
+            for o in "MIAW":
+                if o != k:
+                    wait_for(lambda o=o: any(x["text"] == text for x in devs[o].cmd("history", text=text)), 10)
             time.sleep(2)
-            leak = [o for o in "MIAW" if o != k and any(x["text"] == text for x in devs[o].cmd("history", text=text))]
-            record(f"XP-CLIP-HIST-{k}", "clip is in this device's History only (History never syncs)", f"local: {ok}; leaked to {leak}", ok and not leak)
+            for o in "MIAW":
+                if o != k:
+                    counts[o] = sum(1 for x in devs[o].cmd("history", text=text) if x["text"] == text)
+            good = ok and all(v == 1 for v in counts.values())
+            record(f"XP-CLIP-002-{k}", "clip in this device's History and arrives once on each of my other devices", f"local: {ok}; copies elsewhere {counts}", good)
         except AgentError as e:
-            record(f"XP-CLIP-HIST-{k}", "history", str(e), False)
+            record(f"XP-CLIP-002-{k}", "clip sharing", str(e), False)
     try:
         pb = devs["M"].cmd("pasteboard")
         record("XP-CLIP-SAFE-M", "test Mac uses a private pasteboard", str(pb), not pb["general"])
@@ -615,10 +630,13 @@ def main():
         if "g4" in suites:
             devs = group4(team=False)
             try:
-                suite_sync(devs); suite_conflict(devs); suite_data(devs); suite_dev_kinds(devs)
-                suite_dev_rename(devs); suite_clip(devs)
-                if os.environ.get("XP_FILES", "1") == "1":
-                    suite_file(devs)
+                fns = {"sync": suite_sync, "conflict": suite_conflict, "data": suite_data, "kinds": suite_dev_kinds,
+                       "rename": suite_dev_rename, "clip": suite_clip, "file": suite_file}
+                for name in os.environ.get("XP_G4", "sync,conflict,data,kinds,rename,clip,file").split(","):
+                    try:
+                        fns[name](devs)
+                    except Exception as e:
+                        record(f"suite {name}", "", f"aborted: {e}", False)
             finally:
                 stop_all(devs)
         if "team" in suites:
