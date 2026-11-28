@@ -106,3 +106,4 @@ Apple implementation in the four-device-tests worktree (read only).
   invitations sent by the Mac/iPhone: their real Bonjour results replace the static record
   (peersChanged is the whole list). Conductor now waits for i=1/j=1 and re-shows + retries.
   Final full run was in progress at hand-back (results in scratch xp4).
+- Final full four-app run (pair g4 team remove): 144 pass, 0 fail, 6 not run (I→I / A→A need a second phone). emulator-5580 and XP iPhone shut down.
