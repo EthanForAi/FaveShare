@@ -1,7 +1,5 @@
-// :android — skeleton Android app (com.localpocket.android). Starts the real core in
-// noBackupFilesDir/LocalPocket and shows the favorites count. Screens and platform services
-// (Keystore secrets, NSD discovery, network monitor, Play Billing, share target) are the
-// Android agent's work: see the TODOs in MainActivity and docs/architecture-android-windows.md §4.
+// :android — the FaveShare Android app (com.localpocket.android). Mirrors the iPhone app over the
+// same Rust core. Design: docs/architecture-android-windows.md; progress: docs/agents/android-app.md.
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -27,21 +25,35 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
         versionCode = 1
-        versionName = "0.1.0"
-        // The core is built for these two ABIs only (build-core-kotlin.sh).
+        versionName = "1.1.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Mac-side peer for the cross-device instrumentation test (adb reverse), passed by the runner script.
+        (project.findProperty("lpPeerPort") as String?)?.let { testInstrumentationRunnerArguments["lpPeerPort"] = it }
+        (project.findProperty("lpPeerPassword") as String?)?.let { testInstrumentationRunnerArguments["lpPeerPassword"] = it }
     }
 
-    buildFeatures { compose = true }
+    buildTypes {
+        // LP_UNLOCKED (design D12): debug and sideload builds are unlocked; Play builds ask Play Billing.
+        debug { buildConfigField("boolean", "LP_UNLOCKED", (project.findProperty("lpUnlocked") ?: "true").toString()) }
+        release { buildConfigField("boolean", "LP_UNLOCKED", (project.findProperty("lpUnlocked") ?: "false").toString()) }
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
 
-    packaging {
-        // The debug core is large; keep it uncompressed so it loads straight from the APK.
-        jniLibs { useLegacyPackaging = false }
+    packaging { jniLibs { useLegacyPackaging = false } }
+
+    testOptions {
+        unitTests { isIncludeAndroidResources = true; isReturnDefaultValues = true }
+        animationsDisabled = true
     }
 }
 
@@ -49,4 +61,29 @@ dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.material3)
+    implementation(libs.androidx.material.icons)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(libs.androidx.work)
+    implementation(libs.billing)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
+    implementation(libs.zxing.core)
+
+    testImplementation(libs.junit4)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.work.testing)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.junit)
+    androidTestImplementation(libs.androidx.test.core)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.work.testing)
 }

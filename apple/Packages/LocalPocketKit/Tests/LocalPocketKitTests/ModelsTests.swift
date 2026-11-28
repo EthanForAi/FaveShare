@@ -559,4 +559,26 @@ final class ModelsTests: XCTestCase {
         return FavoriteDetail(summary: s, body: "B", notes: "", tags: [], filename: nil, mime: nil, info: nil, fileURL: nil, keepOffline: false,
                               createdAt: Date(timeIntervalSince1970: 0), originDeviceName: "Mac", deliveries: [], conflict: nil)
     }
+
+    // MARK: Android and Windows device kinds
+
+    func testDeviceKindPhoneAndComputerForEveryKind() {
+        // Case: every DeviceKind, including Android and Windows.
+        // Expected: iPhone, iPad and Android are phones; Mac and Windows are computers; other is neither.
+        let rows: [(DeviceKind, Bool, Bool)] = [(.mac, false, true), (.iphone, true, false), (.ipad, true, false),
+                                                (.windows, false, true), (.android, true, false), (.other, false, false)]
+        for (kind, phone, computer) in rows {
+            XCTAssertEqual(kind.isPhone, phone, "isPhone \(kind)")
+            XCTAssertEqual(kind.isComputer, computer, "isComputer \(kind)")
+        }
+    }
+
+    func testDeviceKindRawValuesOfAndroidAndWindows() {
+        // Case: the raw values Android and Windows devices use on the wire and in JSON.
+        // Expected: "android" and "windows", decoding back to the same kind.
+        XCTAssertEqual(DeviceKind.android.rawValue, "android")
+        XCTAssertEqual(DeviceKind.windows.rawValue, "windows")
+        XCTAssertEqual(DeviceKind(rawValue: "android"), .android)
+        XCTAssertEqual(DeviceKind(rawValue: "windows"), .windows)
+    }
 }

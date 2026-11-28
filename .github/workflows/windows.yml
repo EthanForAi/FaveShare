@@ -1,0 +1,85 @@
+# FaveShare for Windows on a real Windows machine (design docs/architecture-android-windows.md §7):
+# builds the Rust core natively (MSVC), runs the core's Rust tests and the Windows app's JVM tests
+# (unit, Compose UI, real-core integration incl. the lp-cli cross-device run), and packages the
+# MSI as an artifact. Nothing here needs secrets; no server is involved.
+name: Windows
+
+on:
+  push:
+    branches: [main, android-windows, aw-windows]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: always
+      TARGET: x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --target "$TARGET"
+          rustup default stable
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            core/target
+          key: cargo-windows-${{ hashFiles('core/Cargo.lock') }}
+
+      - name: Core tests (cargo test)
+        working-directory: core
+        run: cargo test --workspace --target "$TARGET" -- --test-threads=4
+
+      - name: Build lp_ffi.dll, the Kotlin bindings and the lp test peer
+        working-directory: core
+        run: |
+          cargo build -p lp-ffi --lib --release --target "$TARGET"
+          cargo build -p lp-cli
+          mkdir -p ../kotlin/core/build/generated/jna/win32-x86-64 ../kotlin/core/build/generated/uniffi/com/localpocket/core/ffi stage
+          cp "target/$TARGET/release/lp_ffi.dll" ../kotlin/core/build/generated/jna/win32-x86-64/lp_ffi.dll
+          cargo run -q -p lp-ffi --features bindgen --bin uniffi-bindgen -- \
+            generate --library "target/$TARGET/release/lp_ffi.dll" --language kotlin --out-dir stage --no-format
+          cp "$(find stage -name '*.kt' | head -1)" ../kotlin/core/build/generated/uniffi/com/localpocket/core/ffi/lp_ffi.kt
+          ls -la ../kotlin/core/build/generated/jna/win32-x86-64 target/debug/lp.exe
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # The core and the bindings were built above: skip the macOS/mingw build steps.
+      - name: Windows app tests (JVM, on Windows)
+        working-directory: kotlin
+        run: ./gradlew --no-daemon :core:jvmTest :windows:test -x :core:buildCoreHost -PlpSkipCoreBuild=true
+
+      - name: Package the MSI
+        working-directory: kotlin
+        run: ./gradlew --no-daemon :windows:packageMsi -x :core:buildCoreHost -PlpSkipCoreBuild=true
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-test-reports
+          path: |
+            kotlin/windows/build/reports/tests
+            kotlin/windows/build/test-results
+            kotlin/core/build/reports/tests
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaveShare-msi
+          path: kotlin/windows/build/compose/binaries/main/msi/*.msi

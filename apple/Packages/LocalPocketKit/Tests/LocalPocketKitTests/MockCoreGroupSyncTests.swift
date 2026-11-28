@@ -807,4 +807,51 @@ final class MockCoreGroupSyncTests: XCTestCase {
         let events = await log.settled(atLeast: 30)
         XCTAssertEqual(events, expected)
     }
+
+    // MARK: Android and Windows peers
+
+    func testSyncStatusOfAndroidAndWindowsDevices() async throws {
+        // Case: an Android and a Windows MockCore, each on and off the network.
+        // Expected: online → idle; off the network → Android waits for Wi-Fi (like iPhone), Windows is offline (like Mac).
+        let table: [(String, DeviceKind, Bool, SyncPhase)] = [
+            ("android online", .android, true, .idle), ("android off wifi", .android, false, .waitingForWiFi),
+            ("windows online", .windows, true, .idle), ("windows off network", .windows, false, .offline),
+        ]
+        for (label, kind, network, phase) in table {
+            let core = MockCore(deviceName: "D", kind: kind)
+            await core.setNetworkAllowed(network)
+            let status = await core.syncStatus()
+            XCTAssertEqual(status.phase, phase, label)
+        }
+    }
+
+    func testDiscoveryGateOfAndroidAndWindows() async {
+        // Case: Android and Windows on the network, in the background and then in the foreground.
+        // Expected: Windows advertises in the background (a computer, like Mac); Android only in the foreground (a phone).
+        let win = MockCore(deviceName: "PC", kind: .windows)
+        let android = MockCore(deviceName: "Pixel", kind: .android)
+        await win.setForeground(false); await android.setForeground(false)
+        let winBackground = await win.discoveryInfo() != nil
+        let androidBackground = await android.discoveryInfo() != nil
+        XCTAssertTrue(winBackground)
+        XCTAssertFalse(androidBackground)
+        await android.setForeground(true)
+        let androidForeground = await android.discoveryInfo() != nil
+        XCTAssertTrue(androidForeground)
+    }
+
+    func testMacLinkedWithAndroidAndWindowsListsTheirKinds() async throws {
+        // Case: a Mac linked with an Android phone, and another Mac linked with a Windows PC.
+        // Expected: the Mac's group lists the peer with kind .android / .windows and its name, online.
+        for (kind, name) in [(DeviceKind.android, "Pixel 9"), (.windows, "Desk PC")] {
+            let mac = MockCore(deviceName: "MacBook", kind: .mac, seed: false)
+            let peer = MockCore(deviceName: name, kind: kind, seed: false)
+            await peer.setForeground(true)
+            MockCore.link(mac, peer)
+            let other = try await mac.groupState().members.first { !$0.isThisDevice }
+            XCTAssertEqual(other?.kind, kind, name)
+            XCTAssertEqual(other?.name, name)
+            XCTAssertEqual(other?.online, true, name)
+        }
+    }
 }

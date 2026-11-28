@@ -85,7 +85,7 @@ struct FavoriteDetailView: View {
         }
         .safeAreaInset(edge: .bottom) { actionBar(d) }
         .sheet(isPresented: $showDelete) {
-            DeleteConfirmSheet(title: s.title) {
+            DeleteConfirmSheet(title: s.title, members: model.groupState?.members ?? []) {
                 Task {
                     await model.delete(id: s.id, title: s.title)
                     if model.favoritesPath.last == s.id { model.favoritesPath.removeLast() } else { dismiss() }

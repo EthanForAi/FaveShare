@@ -298,6 +298,18 @@ internal object Map {
     }
 }
 
-/** Runs an FFI call, turning [FfiException] into [CoreError]. */
+/**
+ * Runs an FFI call, turning [FfiException] into [CoreError]. The call runs on Dispatchers.IO so
+ * the UniFFI future callback (a Rust thread attached by JNA) only ever *dispatches* the resume:
+ * a caller on an undispatched context (Unconfined, Compose test effects) would otherwise run its
+ * next FFI call inside that callback, and ART aborts when JNA detaches the thread ("attempting to
+ * detach while still running code"; found by the Android instrumentation tests).
+ */
 internal suspend inline fun <T> ffi(crossinline body: suspend () -> T): T =
-    try { body() } catch (e: FfiException) { throw Map.error(e) }
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try { body() } catch (e: FfiException) { throw Map.error(e) }
+    }
+
+/** A direct FFI call that maps no errors; same dispatching rule as [ffi]. */
+internal suspend inline fun <T> io(crossinline body: suspend () -> T): T =
+    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { body() }

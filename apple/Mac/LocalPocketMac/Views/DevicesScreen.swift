@@ -255,7 +255,7 @@ private struct LeaveGroupCard: View {
         .confirmationDialog(Text("Stop syncing this Mac?"), isPresented: $confirm, titleVisibility: .visible) {
             Button("Stop syncing", role: .destructive) { Task { await env.devices.leaveGroup() } }
         } message: {
-            Text("This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices or accept an invitation.")
+            Text("This Mac stops syncing with your other devices and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices or accept an invitation.")
         }
     }
 }

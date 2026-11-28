@@ -1,0 +1,228 @@
+package com.localpocket.android.ui
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.localpocket.android.l10n.t
+import com.localpocket.android.l10n.tf
+import com.localpocket.android.model.AppModel
+import com.localpocket.android.model.Fmt
+import com.localpocket.android.model.ToastTone
+import com.localpocket.core.*
+import com.localpocket.shared.theme.Fave
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** History tab: captured on app open and with the Paste button. Never synced. */
+@Composable
+fun HistoryScreen(model: AppModel) {
+    val c = Fave.colors
+    val platform = LocalPlatform.current
+    val scope = rememberCoroutineScope()
+    var clips by remember { mutableStateOf<List<HistoryClip>>(emptyList()) }
+    var query by remember { mutableStateOf("") }
+    var confirmClear by remember { mutableStateOf(false) }
+    var freshId by remember { mutableStateOf<String?>(null) }
+    var openWhenDownloaded by remember { mutableStateOf<String?>(null) }
+    var menu by remember { mutableStateOf(false) }
+    val unavailable = t("This copy is no longer available. Star clips you want to keep.")
+
+    fun open(cl: HistoryClip) {
+        val r = cl.receivedFile
+        if (r != null && !r.downloaded) {
+            openWhenDownloaded = cl.id
+            if (!r.requested) scope.launch { runCatching { model.core.downloadClip(cl.id) } }
+            return
+        }
+        scope.launch {
+            val content = runCatching { model.core.clipContent(cl.id) }.getOrNull()
+            if (content is ClipContent.File) { if (!platform.viewFile(content.path, cl.text, cl.mime)) model.show(unavailable, ToastTone.SUN) }
+            else model.show(unavailable, ToastTone.SUN)
+        }
+    }
+
+    LaunchedEffect(query, model.historyVersion) {
+        val r = runCatching { model.core.history(query) }.getOrNull() ?: return@LaunchedEffect
+        val newest = r.firstOrNull()?.id
+        if (newest != null && clips.isNotEmpty() && clips.first().id != newest) freshId = newest
+        clips = r
+        openWhenDownloaded?.let { id ->
+            val cl = r.firstOrNull { it.id == id }
+            if (cl?.receivedFile?.downloaded == true) { openWhenDownloaded = null; open(cl) } else if (cl?.receivedFile == null) openWhenDownloaded = null
+        }
+        if (freshId != null) { delay(1400); freshId = null }
+    }
+
+    LazyColumn(Modifier.fillMaxSize().background(c.bg).testTag("history.list"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+            Column(Modifier.statusBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ScreenHeader(t("History")) {
+                    Box {
+                        IconButton({ menu = true }, Modifier.testTag("history.more")) { Icon(Icons.Filled.MoreHoriz, t("More"), tint = c.primary) }
+                        DropdownMenu(menu, { menu = false }, containerColor = c.surface) {
+                            DropdownMenuItem({ Text(t("Clear history"), color = c.danger) }, { menu = false; confirmClear = true }, Modifier.testTag("history.clear"),
+                                leadingIcon = { Icon(Icons.Outlined.Delete, null, tint = c.danger) })
+                        }
+                    }
+                }
+                SearchField(query, { query = it }, t("Search history"))
+                NoteBanner(Icons.Filled.Lock, t("**Only on this iPhone.** Star to keep and sync."), c.primary)
+                Row(Modifier.fillMaxWidth().background(c.surface, RadiusL).border(1.dp, c.line, RadiusL).padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Txt(t("iPhone lets apps read the clipboard only when you ask. Tap Paste to add your latest copy."), Ty.sub, c.muted, Modifier.weight(1f))
+                    PillButton(t("Paste"), {
+                        val content = platform.readClipboard()
+                        if (content == null) model.show(t("The clipboard is empty."), ToastTone.WARN) else scope.launch { model.recordPasted(content) }
+                    }, prominent = true, icon = Icons.Filled.ContentPaste, tag = "history.paste")
+                }
+            }
+        }
+        if (clips.isEmpty()) item {
+            Column(Modifier.fillMaxWidth().padding(vertical = 30.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Txt(if (query.isEmpty()) t("Nothing here yet") else t("No matches"), Ty.headline)
+                Txt(t("Copy something in another app, then come back or tap Paste."), Ty.sub, c.muted)
+            }
+        }
+        items(clips, key = { it.id }) { cl ->
+            SwipeRowPlain(if (cl.pinned) t("Unpin") else t("Pin"), { scope.launch { runCatching { model.core.setClipPinned(cl.id, !cl.pinned) } } },
+                t("Remove"), { scope.launch { runCatching { model.core.removeClips(listOf(cl.id)) } } }) {
+                HistoryRow(model, cl, cl.id == freshId,
+                    onStar = {
+                        scope.launch {
+                            if (cl.favorited) { model.show(t("Already in Favorites"), ToastTone.SUN); return@launch }
+                            if (cl.sourceMissing) { model.showError(CoreError.SourceMissing()); return@launch }
+                            if (!model.requirePaid()) return@launch
+                            try {
+                                val r = model.core.favoriteFromHistory(cl.id)
+                                model.show(r.alreadyIn?.let { tf("Saved. Also in “%@”.", it) } ?: model.savedMessage(), ToastTone.SUN)
+                            } catch (e: CoreError) { model.showError(e) }
+                        }
+                    },
+                    onCopy = {
+                        scope.launch {
+                            when (val content = runCatching { model.core.clipContent(cl.id) }.getOrElse { model.showError(it); return@launch }) {
+                                is ClipContent.Text -> platform.copyText(content.text)
+                                is ClipContent.File -> platform.copyFile(content.path, cl.text, cl.mime)
+                                ClipContent.Unavailable -> { model.show(unavailable, ToastTone.SUN); return@launch }
+                            }
+                            model.show(t("Copied. Paste it in any app."))
+                        }
+                    },
+                    onDownload = {
+                        scope.launch {
+                            try {
+                                model.core.downloadClip(cl.id)
+                                model.show(tf("Downloading from %@…", cl.fromDevice ?: t("your other device")), ToastTone.INFO)
+                                model.historyVersion++
+                            } catch (e: CoreError) { model.showError(e) }
+                        }
+                    },
+                    onOpen = if (cl.kind.isTextual) null else ({ open(cl) }))
+            }
+        }
+    }
+    if (confirmClear) ConfirmDialog(t("Clear history on this iPhone?"), t("Pinned items stay. Favorites are not affected."), t("Clear history"),
+        { scope.launch { runCatching { model.core.clearHistory() } } }, { confirmClear = false })
+}
+
+@Composable
+fun HistoryRow(model: AppModel, clip: HistoryClip, fresh: Boolean, onStar: () -> Unit, onCopy: () -> Unit, onDownload: () -> Unit, onOpen: (() -> Unit)?) {
+    val c = Fave.colors
+    val bg by animateColorAsState(if (fresh) c.primarySoft else c.surface, label = "bg")
+    Row(Modifier.fillMaxWidth().background(bg, RadiusL).border(1.dp, if (fresh) c.primary.copy(alpha = 0.5f) else c.line, RadiusL)
+        .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp).testTag("history.row.${clip.text.take(40)}"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.weight(1f).then(if (onOpen != null) Modifier.clickable(onClick = onOpen).testTag("history.open") else Modifier),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            ClipThumb(model, clip)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Txt(clip.text, Ty.sub.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 2, modifier = Modifier.weight(1f, fill = false))
+                    if (clip.pinned) Icon(Icons.Filled.PushPin, t("Pinned"), Modifier.size(12.dp), tint = c.muted)
+                }
+                Txt(historyMeta(clip), Ty.caption, if (clip.sourceMissing) c.danger else c.muted, maxLines = 1)
+            }
+        }
+        val r = clip.receivedFile
+        if (r != null && !r.downloaded) {
+            if (r.requested) CircularProgressIndicator(Modifier.size(24.dp).semantics { contentDescription = t("Downloading") }, color = c.primary, strokeWidth = 2.dp)
+            else IconButton(onDownload, Modifier.testTag("history.download")) { Icon(Icons.Outlined.Download, t("Download"), tint = c.primary) }
+        } else {
+            IconButton(onCopy, Modifier.testTag("history.copy")) { Icon(Icons.Outlined.ContentCopy, t("Copy"), tint = c.muted) }
+            StarButton(clip.favorited, clip.sourceMissing, onClick = onStar)
+        }
+    }
+}
+
+fun historyMeta(clip: HistoryClip, now: Long = System.currentTimeMillis()): String {
+    if (clip.sourceMissing) return t("Original file is missing")
+    val parts = mutableListOf(Fmt.relative(clip.copiedAtMs, now))
+    clip.fromDevice?.let { parts.add(tf("From %@", it)) }
+    clip.sourceApp?.let { parts.add(it) }
+    clip.receivedFile?.let { r -> val until = Fmt.time(r.expiresAtMs); parts.add(if (r.downloaded) tf("Here until %@", until) else tf("Download until %@", until)) }
+    return parts.joinToString(" · ")
+}
+
+/** A preview for images, videos and files (sent by the copying device, or drawn from the file here), else the kind icon. */
+@Composable
+fun ClipThumb(model: AppModel, clip: HistoryClip, size: androidx.compose.ui.unit.Dp = 48.dp) {
+    var img by remember(clip.id, clip.receivedFile?.downloaded) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(clip.id, clip.receivedFile?.downloaded) {
+        if (clip.kind.isTextual) return@LaunchedEffect
+        img = withContext(Dispatchers.IO) {
+            model.core.clipThumbnail(clip.id)?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+                ?: (runCatching { model.core.clipContent(clip.id) }.getOrNull() as? ClipContent.File)?.let { f ->
+                    if (clip.kind == FavoriteKind.IMAGE) decodeSmall(f.path, 150) else null
+                }
+        }
+    }
+    Box(Modifier.size(size), Alignment.Center) {
+        val i = img
+        if (i != null) {
+            Image(i, null, Modifier.size(size).clip(RoundedCornerShape(12.dp)).border(1.dp, Fave.colors.line, RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+            if (clip.kind == FavoriteKind.VIDEO) Icon(Icons.Filled.PlayCircle, null, Modifier.size(size * 0.42f), tint = Color.White)
+        } else FaveKindTile(clip.kind, size)
+    }
+}
+
+/** Swipe actions without icons (History rows). */
+@Composable
+fun SwipeRowPlain(leading: String, onLeading: () -> Unit, trailing: String, onTrailing: () -> Unit, content: @Composable () -> Unit) {
+    val c = Fave.colors
+    val state = rememberSwipeToDismissBoxState(confirmValueChange = { v ->
+        if (v == SwipeToDismissBoxValue.StartToEnd) onLeading() else if (v == SwipeToDismissBoxValue.EndToStart) onTrailing()
+        false
+    })
+    SwipeToDismissBox(state, backgroundContent = {
+        val start = state.dismissDirection == SwipeToDismissBoxValue.StartToEnd
+        if (state.dismissDirection != SwipeToDismissBoxValue.Settled) Row(Modifier.fillMaxSize().background(if (start) c.primary else c.danger, RadiusL).padding(horizontal = 20.dp),
+            horizontalArrangement = if (start) Arrangement.Start else Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            Text(if (start) leading else trailing, color = Color.White, style = Ty.subSemi)
+        }
+    }) { content() }
+}

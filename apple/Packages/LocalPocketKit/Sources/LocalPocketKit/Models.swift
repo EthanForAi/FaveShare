@@ -336,6 +336,13 @@ public enum DeviceKind: String, Codable, Sendable {
     case mac, iphone, ipad, windows, android, other
 }
 
+extension DeviceKind {
+    /// Phones and tablets (iPhone, iPad, Android): phone profile, on-demand large files, Wi-Fi only.
+    public var isPhone: Bool { self == .iphone || self == .ipad || self == .android }
+    /// Desktop computers (Mac, Windows PC): desktop profile, full copies.
+    public var isComputer: Bool { self == .mac || self == .windows }
+}
+
 /// Machine-readable state of another member, so the apps can word (and localize) the member line.
 public enum MemberStatusCode: String, Codable, Sendable {
     case thisDevice

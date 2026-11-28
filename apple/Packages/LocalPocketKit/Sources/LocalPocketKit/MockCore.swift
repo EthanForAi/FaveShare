@@ -127,7 +127,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     private func receive(_ f: Fav, fromName: String, announce: Bool) {
         var copy = f
         copy.s.delivery = .synced
-        if deviceKind == .iphone || deviceKind == .ipad, let size = f.s.byteSize, size > Int64(max(_settings.phoneAutoDownloadMB, 0)) * 1_048_576, _settings.phoneAutoDownloadMB >= 0, !f.s.kind.isTextual {
+        if deviceKind.isPhone, let size = f.s.byteSize, size > Int64(max(_settings.phoneAutoDownloadMB, 0)) * 1_048_576, _settings.phoneAutoDownloadMB >= 0, !f.s.kind.isTextual {
             copy.s.localState = .remote
         }
         lock.withLock { favs[f.s.id] = copy }
@@ -759,7 +759,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         let pendingCount = lock.withLock { pending.count }
         if !hasGroup || removed { return SyncStatus(phase: .noGroup, onlinePeers: 0, totalPeers: 0, pendingChanges: 0) }
         if _settings.syncPaused { return SyncStatus(phase: .paused, onlinePeers: 0, totalPeers: 1, pendingChanges: pendingCount) }
-        if !networkAllowed { return SyncStatus(phase: deviceKind == .mac ? .offline : .waitingForWiFi, onlinePeers: 0, totalPeers: 1, pendingChanges: pendingCount) }
+        if !networkAllowed { return SyncStatus(phase: deviceKind.isComputer ? .offline : .waitingForWiFi, onlinePeers: 0, totalPeers: 1, pendingChanges: pendingCount) }
         let online = canSend ? 1 : 0
         return SyncStatus(phase: pendingCount > 0 ? .syncing : .idle, onlinePeers: online, totalPeers: 1, pendingChanges: pendingCount)
     }
@@ -779,7 +779,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     }
     /// The core's network gate: allowed network, not paused, not removed, and a phone only in
     /// the foreground. Advertising and sending invitations need it.
-    private var gateOpen: Bool { networkAllowed && !_settings.syncPaused && !removed && (deviceKind == .mac || foreground) }
+    private var gateOpen: Bool { networkAllowed && !_settings.syncPaused && !removed && (deviceKind.isComputer || foreground) }
     public func peersChanged(_ endpoints: [PeerEndpoint]) async {}
     public func setForeground(_ fg: Bool) async { foreground = fg }
 
@@ -923,7 +923,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         for (i, (id, name)) in [(sales, "Sales kit"), (replies, "Quick replies"), (images, "Product images"), (code, "Snippets")].enumerated() {
             colls[id] = CollectionInfo(id: id, name: name, parentId: nil, colorIndex: i, count: 0)
         }
-        let isPhone = deviceKind == .iphone || deviceKind == .ipad
+        let isPhone = deviceKind.isPhone
         func f(_ n: Int, _ kind: FavoriteKind, _ title: String, _ sub: String, _ coll: String?, body: String? = nil, size: Int64? = nil,
                file: String? = nil, info: String? = nil, pinned: Bool = false, tags: [String] = [], origin: String = "MacBook", ageDays: Double) {
             let id = String(format: "f%031d", n)

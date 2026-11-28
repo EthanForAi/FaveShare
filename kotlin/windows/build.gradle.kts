@@ -1,7 +1,8 @@
-// :windows — skeleton Windows desktop app (Compose for Desktop). Starts the real core in
-// %LOCALAPPDATA%\LocalPocket on Windows (a scratch folder elsewhere) and shows the favorites count.
-// Screens and Windows services (DPAPI secrets, DNS-SD, clipboard watcher, tray, quick panel,
-// hotkey, installer) are the Windows agent's work: see Main.kt and design §4.
+// :windows — FaveShare for Windows (Compose for Desktop, design D8). Mirrors the Mac app:
+// sidebar · list · detail, History, Recently deleted, Devices, Settings window, quick panel with a
+// global hotkey, tray menu, start at login. Windows-only services (DPAPI, DNS-SD, clipboard,
+// RegisterHotKey, HKCU Run, Shell thumbnails) sit behind interfaces with macOS/dev
+// implementations, so the app and its tests run on the Mac too. Progress: docs/agents/windows-app.md.
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 plugins {
@@ -12,26 +13,88 @@ plugins {
 
 kotlin { jvmToolchain(21) }
 
+val repoRoot = rootDir.parentFile
+
 dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
+    // The Windows installer needs the Windows Skiko natives whatever OS builds it.
+    implementation(compose.desktop.windows_x64)
+    implementation(compose.material3)
+    implementation(compose.materialIconsExtended)
+    implementation("io.nayuki:qrcodegen:1.8.0")
     implementation(libs.kotlinx.coroutines.swing)
+    implementation("net.java.dev.jna:jna-platform:${libs.versions.jna.get()}")
+    implementation("org.jmdns:jmdns:3.6.1")
     testImplementation(kotlin("test-junit5"))
+    testImplementation(libs.kotlinx.coroutines.test)
+    @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+    testImplementation(compose.uiTest)
+}
+
+// The Windows DLL (x86_64-pc-windows-gnu) for the installer, cross-built on the Mac or built
+// natively on the windows-latest CI runner (which passes -PlpSkipCoreBuild=true after its own build).
+val buildCoreWindows by tasks.registering(Exec::class) {
+    group = "build"
+    description = "Builds lp_ffi.dll for the Windows installer (if needed)."
+    workingDir = repoRoot
+    onlyIf { !project.hasProperty("lpSkipCoreBuild") }
+    commandLine("bash", "scripts/build-core-kotlin.sh", "debug", "--if-needed", "--targets", "x86_64-pc-windows-gnu")
 }
 
 compose.desktop {
     application {
         mainClass = "com.localpocket.windows.MainKt"
+        jvmArgs += listOf("-Dfile.encoding=UTF-8", "-Dsun.java2d.d3d=true")
         nativeDistributions {
-            targetFormats(TargetFormat.Msi)
+            targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "FaveShare"
-            packageVersion = "0.1.0"
+            packageVersion = "1.1.0"
+            description = "Save and share favorites across your family's devices"
+            vendor = "WiseEngage"
+            copyright = "© 2026 WiseEngage"
+            modules("java.naming", "jdk.crypto.ec", "java.net.http")
             windows {
                 upgradeUuid = "6f0d3c1e-4a0b-4d6e-9b2a-7c5e1f3a9d42"
                 menuGroup = "FaveShare"
+                menu = true
+                shortcut = true
+                perUserInstall = true
+                dirChooser = false
+                iconFile.set(project.file("packaging/FaveShare.ico"))
             }
         }
     }
 }
 
-tasks.withType<Test>().configureEach { useJUnitPlatform() }
+tasks.matching { it.name.startsWith("package") || it.name.startsWith("createDistributable") }.configureEach {
+    dependsOn(buildCoreWindows)
+}
+
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    // Never the user's data: every test uses temp dirs; headless where possible.
+    systemProperty("jna.nosys", "true")
+    systemProperty("lp.test", "true")
+    systemProperty("lp.repoRoot", repoRoot.path)
+    maxHeapSize = "2g"
+    testLogging { events("failed"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
+}
+
+// Renders the main screens into kotlin/windows/screenshots (like the Mac's -LPSnapshotDir).
+tasks.register<JavaExec>("snapshots") {
+    group = "verification"
+    description = "Renders the main screens against FakeCore into screenshots/."
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.localpocket.windows.SnapshotsKt")
+    args(project.file("screenshots").path)
+    systemProperty("lp.test", "true")
+}
+
+// Regenerates packaging/FaveShare.ico from the app's pocket mark (Main.kt appIcon).
+tasks.register<JavaExec>("appIcon") {
+    group = "build"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.localpocket.windows.IconExport")
+    args(project.file("packaging/FaveShare.ico").path)
+}
