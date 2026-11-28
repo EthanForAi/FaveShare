@@ -1,0 +1,4 @@
+FaveShareがAndroidに登場。
+• 家族の写真、ファイル、定型文をひとつの場所に
+• チームのコレクションで家族と共有
+• 自宅のWi-FiでMac、iPhone、Windows PCと同期

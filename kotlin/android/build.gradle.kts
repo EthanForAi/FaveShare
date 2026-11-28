@@ -24,7 +24,7 @@ android {
         applicationId = "com.localpocket.android"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
-        versionCode = 1
+        versionCode = 12   // lines up with the Apple build number (1.1.0 build 12)
         versionName = "1.1.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -33,10 +33,30 @@ android {
         (project.findProperty("lpPeerPassword") as String?)?.let { testInstrumentationRunnerArguments["lpPeerPassword"] = it }
     }
 
+    // Play upload key (outside the repo). Path and password come from the environment or
+    // ~/.gradle/gradle.properties; scripts/build-android-release.sh reads the password from the
+    // macOS Keychain. Without them the release build is unsigned.
+    fun setting(name: String): String? = System.getenv(name) ?: (project.findProperty(name) as String?)
+    val uploadStore = setting("LP_UPLOAD_STORE_FILE")
+    val uploadPassword = setting("LP_UPLOAD_STORE_PASSWORD")
+    signingConfigs {
+        if (uploadStore != null && uploadPassword != null) create("upload") {
+            storeFile = file(uploadStore)
+            storePassword = uploadPassword
+            keyAlias = setting("LP_UPLOAD_KEY_ALIAS") ?: "faveshare-upload"
+            keyPassword = setting("LP_UPLOAD_KEY_PASSWORD") ?: uploadPassword
+        }
+    }
+
     buildTypes {
         // LP_UNLOCKED (design D12): debug and sideload builds are unlocked; Play builds ask Play Billing.
         debug { buildConfigField("boolean", "LP_UNLOCKED", (project.findProperty("lpUnlocked") ?: "true").toString()) }
-        release { buildConfigField("boolean", "LP_UNLOCKED", (project.findProperty("lpUnlocked") ?: "false").toString()) }
+        release {
+            buildConfigField("boolean", "LP_UNLOCKED", (project.findProperty("lpUnlocked") ?: "false").toString())
+            // No R8 for the first Play release: JNA/UniFFI need keep rules that are not written yet.
+            isMinifyEnabled = false
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
+        }
     }
 
     buildFeatures {
@@ -67,6 +87,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.work)
     implementation(libs.billing)
+    implementation(libs.androidx.fragment)
 
     testImplementation(libs.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
