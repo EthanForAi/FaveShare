@@ -90,3 +90,10 @@ Apple implementation in the four-device-tests worktree (read only).
   ms after the close): Android JoinScreensTest.acceptSurvivesTheSheetClosingUnderIt and Windows
   ScreensUiTest.acceptSurvivesTheSheetClosingUnderIt — both fail with the old code, pass now;
   plus Android cancelRequestWithdrawsIt.
+- Real-core app tests: Windows RealCoreIntegrationTest pairs two desktop cores by "Add my
+  device" invitation through DevicesModel (the lp-CLI peer test keeps the core-level password
+  path: `lp` has no invitation commands). Android: androidpeer gains INFO / NEARBY / INVITE /
+  ANSWER / ACCEPTJOIN / DECLINEJOIN; CrossDeviceTest pairs by invitation (mine) and by Ask to
+  join (teammate); RealCoreDeviceTest uses a random secret. connectedDebugAndroidTest on
+  emulator-5554 (wavumi35, already running — another session's, left running): 24 pass, the 2
+  CrossDeviceTest cases skip by assumption there; scripts/android-cross-device.sh: both OK.

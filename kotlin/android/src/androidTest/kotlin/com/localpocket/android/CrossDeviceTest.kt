@@ -21,7 +21,6 @@ import java.net.Socket
 @RunWith(AndroidJUnit4::class)
 class CrossDeviceTest {
     private val args = InstrumentationRegistry.getArguments()
-    private val password = "harbor-maple-71"
 
     private class Peer(port: Int) : AutoCloseable {
         private val s = Socket("127.0.0.1", port).apply { soTimeout = 30_000 }
@@ -42,20 +41,38 @@ class CrossDeviceTest {
             RustFaveCore.Options(networkAllowed = true, listenPort = 47620, testMode = true, modelName = "Pixel 9"))
     }
 
+    /** Tells the Mac peer this phone's DNS-SD record (multicast does not cross the emulator NAT). */
+    private suspend fun showPhoneTo(mac: Peer, phone: RustFaveCore) {
+        val i = phone.discoveryInfo()!!
+        mac.ask("NEARBY 127.0.0.1\t47620\t${i.instanceName}\t" + i.txt.entries.joinToString(";") { (k, v) -> "$k=$v" })
+    }
+
+    /** The Mac peer's record, reached through `adb reverse` on 127.0.0.1:47611. */
+    private fun macEndpoint(mac: Peer): PeerEndpoint {
+        val (_, inst, txtLine) = mac.ask("INFO").split('\t', limit = 3)
+        val t = txtLine.split(';').filter { '=' in it }.associate { it.substringBefore('=') to it.substringAfter('=') }
+        return PeerEndpoint("127.0.0.1", 47611, t["n"] ?: "Test Mac", DeviceKind.MAC, t["c"], t["g"], inst, t["i"] == "1", t["s"], t["j"] == "1")
+    }
+
     @Test fun myDeviceSyncsNotesFilesAndDeletes() = runBlocking {
-        // Case: the Mac creates a group; the phone joins as another of my devices (password + "Add my device" code) over adb;
+        // Case: the Mac creates a group; it sees the phone nearby and invites it as "Add my device"; the phone accepts (over adb);
         // notes and files go both ways; the Mac deletes a note and restores it.
         // Expected: each item reaches the other side with the same body / bytes (the phone downloads the Mac's file on request);
         // the deleted note leaves the phone and comes back after restore.
         val control = (args.getString("lpPeerPort") ?: "").toIntOrNull()
         assumeTrue("needs the Mac peer (scripts/android-cross-device.sh)", control != null)
         Peer(control!!).use { mac ->
-            mac.ask("GROUP $password")
-            val code = mac.ask("DEVICECODE")
+            mac.ask("GROUP")
             val phone = start("mine")
             try {
+                showPhoneTo(mac, phone)
+                val number = mac.ask("INVITE mine").toInt()
+                waitUntil("invitation on the phone") { phone.pendingInvite() != null }
+                val inv = phone.pendingInvite()!!
+                assertTrue(inv.mine); assertEquals(number, inv.number)
+                phone.answerInvite(inv.id, true, null)
+                assertEquals("JOINED", mac.ask("ANSWER"))
                 mac.ask("PEER 127.0.0.1 47620")
-                phone.join(PeerEndpoint("127.0.0.1", 47611, "Test Mac", DeviceKind.MAC, null, null), password, JoinAs.MyDevice(code))
                 phone.addPeer("127.0.0.1", 47611)
                 waitUntil("online") { phone.syncStatus().onlinePeers == 1 }
                 // note Mac → phone
@@ -91,18 +108,23 @@ class CrossDeviceTest {
     }
 
     @Test fun teammateSeesOnlyTeamCollections() = runBlocking {
-        // Case: the Mac (Wen) has a Team collection note and an Only me note; the phone joins with the password as a new person "Ann".
+        // Case: the Mac (Wen) has a Team collection note and an Only me note; the phone asks to join as "Ann" and the Mac accepts.
         // Expected: two people; Ann's phone gets the Team note and never the Only me one; Ann's note in the Team collection reaches the Mac.
         val control = (args.getString("lpPeerPort") ?: "").toIntOrNull()
         assumeTrue("needs the Mac peer (scripts/android-cross-device.sh)", control != null)
         Peer(control!!).use { mac ->
-            mac.ask("GROUP $password")   // ERR if already in a group is fine only on a fresh peer; the script starts one per test class
+            mac.ask("GROUP")   // the script starts a fresh peer per test
             mac.ask("TEAMNOTE Recipes\tLemon cake\tZest two lemons")
             mac.ask("ONLYME Private\tBank PIN hint\tsecret")
             val phone = start("team")
             try {
+                phone.peersChanged(listOf(macEndpoint(mac)))
+                waitUntil("Mac nearby") { phone.nearbyDevices().any { it.canAskToJoin } }
+                val asked = phone.askToJoin(phone.nearbyDevices().first { it.canAskToJoin }.id, "Ann")
+                assertTrue(asked.number in 0..99)
+                assertEquals("Ann", mac.ask("ACCEPTJOIN"))
+                waitUntil("joined") { phone.groupState().inShared }
                 mac.ask("PEER 127.0.0.1 47620")
-                phone.join(PeerEndpoint("127.0.0.1", 47611, "Test Mac", DeviceKind.MAC, null, null), password, JoinAs.NewPerson("Ann"))
                 phone.addPeer("127.0.0.1", 47611)
                 waitUntil("two people") { mac.ask("PEOPLE") == "2" && phone.groupState().people.size == 2 }
                 waitUntil("team note on phone") { phone.favorites(FavoriteQuery()).any { it.title == "Lemon cake" } }

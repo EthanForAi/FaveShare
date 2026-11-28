@@ -49,14 +49,15 @@ class RealCoreDeviceTest {
             RustFaveCore.Options(networkAllowed = false, testMode = true))
         val a = start()
         val id = a.deviceId
-        a.createGroup("harbor-maple-71", "Wen")
+        val secret = GroupSecret.random()
+        a.createGroup(secret, "Wen")
         val note = a.createText("Door", "Code 4821", FavoriteKind.TEXT, null)
         a.shutdown()
         val b = start()
         assertEquals(id, b.deviceId)
         assertTrue(b.groupState().hasGroup); assertEquals("Wen", b.groupState().myPersonName)
         assertEquals("Code 4821", b.favorite(note).body)
-        assertEquals("harbor-maple-71", b.revealPassword())
+        assertEquals(secret, b.revealPassword()) // the internal password survives in the Keystore store
         b.shutdown()
     }
 
