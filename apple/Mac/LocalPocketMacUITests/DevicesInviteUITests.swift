@@ -87,14 +87,16 @@ final class DevicesInviteUITests: XCTestCase {
     }
 
     func testCancelInvitationBeforeAnswer() {
-        // Case: Invite (default 2 s answer delay), then Cancel invitation at once.
-        // Expected: the sheet closes and no answer appears afterwards.
-        launch([])
+        // Case: Invite (the simulated phone would accept 6 s later), then Cancel invitation while waiting.
+        // Expected: the sheet closes and no answer appears, including past the moment it would have arrived;
+        // the invitation was really withdrawn: the phone did not join, so it is still offered nearby.
+        launch(["-LPInviteOutcome", "joined", "-LPAnswerDelayMs", "6000"])
         reveal(app.buttons["nearby.invite.demo-iphone"]).click()
         let cancel = app.buttons["inviting.cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         cancel.click()
-        XCTAssertFalse(app.staticTexts["inviting.result"].waitForExistence(timeout: 4))
+        XCTAssertFalse(app.staticTexts["inviting.result"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["nearby.invite.demo-iphone"].exists)
     }
 
     // MARK: Receiving
@@ -128,12 +130,12 @@ final class DevicesInviteUITests: XCTestCase {
 
     func testIncomingInviteDeclinedKeepsStartScreen() {
         // Case: the invitation is declined.
-        // Expected: the prompt closes; the start screen (Create / join cards) stays.
+        // Expected: the prompt closes; the start screen (with Ask to join) stays.
         launch(["-LPMockNoGroup", "YES", "-LPIncomingInvite", "team"])
         XCTAssertTrue(app.buttons["invite.decline"].waitForExistence(timeout: 10))
         app.buttons["invite.decline"].click()
         XCTAssertFalse(app.staticTexts["invite.title"].waitForExistence(timeout: 2))
-        XCTAssertTrue(text("Or join a group you already have").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["welcome.askToJoin"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["devices.leave"].exists)
     }
 
@@ -141,7 +143,7 @@ final class DevicesInviteUITests: XCTestCase {
 
     func testStopSyncingShowsStartScreen() {
         // Case: Stop syncing… then confirm.
-        // Expected: the start screen with "Or join a group you already have" and no Stop syncing button.
+        // Expected: the start screen with Ask to join and no Stop syncing button.
         launch([])
         let leave = app.buttons["devices.leave"]
         XCTAssertTrue(leave.waitForExistence(timeout: 10))
@@ -151,8 +153,93 @@ final class DevicesInviteUITests: XCTestCase {
         let confirm = app.sheets.buttons["Stop syncing"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.click()
-        XCTAssertTrue(text("Or join a group you already have").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["welcome.askToJoin"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["devices.leave"].exists)
+    }
+
+    // MARK: Ask to join
+
+    private func askResult() -> String {
+        let r = app.staticTexts["asking.result"]
+        XCTAssertTrue(r.waitForExistence(timeout: 10), "request answered")
+        return (r.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? r.label
+    }
+
+    func testWelcomeAskToJoinAccepted() {
+        // Case: a Mac without a group: Ask to join on the start page, type "Lin", Ask to join next to "MacBook Air"; accepted.
+        // Expected: no "Type a code" choice; the waiting sheet shows the number; then "You joined the shared group on
+        // MacBook Air"; after Done the group screen shows (Stop syncing…).
+        launch(["-LPMockNoGroup", "YES", "-LPJoinOutcome", "joined"])
+        XCTAssertTrue(app.buttons["welcome.askToJoin"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["welcome.code"].exists)
+        app.buttons["welcome.askToJoin"].click()
+        let name = app.textFields["askJoin.name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.click()
+        name.typeText("Lin")
+        let ask = app.buttons["askJoin.ask.demo-mac"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["askJoin.ask.demo-iphone"].exists, "a device in no group takes no requests")
+        ask.click()
+        XCTAssertTrue(app.staticTexts["invite.number"].waitForExistence(timeout: 5))
+        XCTAssertEqual(askResult(), "You joined the shared group on MacBook Air")
+        app.buttons["asking.done"].click()
+        XCTAssertTrue(app.buttons["devices.leave"].waitForExistence(timeout: 10))
+    }
+
+    func testAskToJoinDeclinedAndBusy() {
+        // Case: Ask to join from Devices next to "MacBook Air"; the simulated member declines (then, relaunched, is busy).
+        // Expected: "MacBook Air said no this time"; then "MacBook Air is answering someone else. Try again in a moment."
+        launch(["-LPJoinOutcome", "declined"])
+        reveal(app.buttons["nearby.askToJoin.demo-mac"]).click()
+        XCTAssertEqual(askResult(), "MacBook Air said no this time")
+        app.terminate()
+        launch(["-LPJoinOutcome", "busy"])
+        reveal(app.buttons["nearby.askToJoin.demo-mac"]).click()
+        XCTAssertEqual(askResult(), "MacBook Air is answering someone else. Try again in a moment.")
+    }
+
+    func testCancelAskToJoinBeforeAnswer() {
+        // Case: Ask to join (the simulated member would accept 6 s later), then Cancel request while waiting.
+        // Expected: the sheet closes, no answer appears (including past the moment it would have arrived)
+        // and this Mac did not join: Ask to join is still offered.
+        launch(["-LPJoinOutcome", "joined", "-LPAnswerDelayMs", "6000"])
+        reveal(app.buttons["nearby.askToJoin.demo-mac"]).click()
+        let cancel = app.buttons["asking.cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.click()
+        XCTAssertFalse(app.staticTexts["asking.result"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["nearby.askToJoin.demo-mac"].exists)
+    }
+
+    func testIncomingJoinRequestAcceptedAndDeclined() {
+        // Case: "Anna wants to join your shared group" arrives (-LPIncomingJoin); Accept. Relaunched: Decline.
+        // Expected: the prompt shows the title and number; Accept closes it with "Anna joined your shared group";
+        // Decline closes it without that toast.
+        launch(["-LPIncomingJoin", "YES"])
+        XCTAssertTrue(app.staticTexts["joinRequest.title"].waitForExistence(timeout: 10))
+        XCTAssertTrue(text("Anna wants to join your shared group").exists)
+        XCTAssertTrue(app.staticTexts["invite.number"].exists)
+        app.buttons["joinRequest.accept"].click()
+        XCTAssertTrue(text("Anna joined your shared group").waitForExistence(timeout: 5))
+        app.terminate()
+        launch(["-LPIncomingJoin", "YES"])
+        XCTAssertTrue(app.buttons["joinRequest.decline"].waitForExistence(timeout: 10))
+        app.buttons["joinRequest.decline"].click()
+        XCTAssertFalse(app.staticTexts["joinRequest.title"].waitForExistence(timeout: 2))
+        XCTAssertFalse(text("Anna joined your shared group").exists)
+    }
+
+    func testCreateGroupAsksNoPassword() {
+        // Case: a Mac without a group: This is my first device › Create group.
+        // Expected: no password field; Create group works right away and the group screen shows.
+        launch(["-LPMockNoGroup", "YES"])
+        XCTAssertTrue(app.buttons["welcome.firstDevice"].waitForExistence(timeout: 10))
+        app.buttons["welcome.firstDevice"].click()
+        XCTAssertTrue(app.buttons["create.submit"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.secureTextFields.count, 0)
+        app.buttons["create.submit"].click()
+        XCTAssertTrue(app.buttons["devices.leave"].waitForExistence(timeout: 10))
     }
 
     // MARK: Subscription gate
@@ -168,5 +255,24 @@ final class DevicesInviteUITests: XCTestCase {
         XCTAssertTrue(app.groups["Subscription Store View Container"].waitForExistence(timeout: 10),
                       "the paywall opens instead of the invitation")
         XCTAssertFalse(app.staticTexts["invite.number"].exists)
+    }
+
+    // MARK: Teammates
+
+    func testTeammateRowsOfferOnlyRemovePerson() {
+        // Case: the demo group has Anna (two devices) in the shared group (-LPMockTeam).
+        // Expected: "Remove Anna…" shows above her devices; neither of her devices has its own Remove button;
+        // confirming removes both devices.
+        launch(["-LPMockTeam", "YES"])
+        let removeAnna = app.buttons["devices.removePerson.p-anna"]
+        XCTAssertTrue(removeAnna.waitForExistence(timeout: 10))
+        XCTAssertEqual(removeAnna.label, "Remove Anna…")
+        XCTAssertFalse(app.buttons["devices.removeDevice.demo-anna-iphone"].exists)
+        XCTAssertFalse(app.buttons["devices.removeDevice.demo-anna-mac"].exists)
+        reveal(removeAnna).click()
+        let confirm = app.sheets.buttons["Remove"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.click()
+        XCTAssertFalse(removeAnna.waitForExistence(timeout: 3))
     }
 }

@@ -194,6 +194,44 @@ A -> B  Welcome { config, log } | Refused
 - A removed device keeps listening and advertising (without `g`) so it can be invited again; it
   neither dials nor accepts sync or join connections.
 
+### 3.6 Ask to join (1.2)
+
+The reverse of §3.5: a device (J) asks a nearby member (M) to admit J's person into M's shared
+group; M's user accepts. Only devices that advertise TXT `j=1` are asked. Implemented in
+`lp-crypto::ask` and `lp-node::ask`.
+
+```
+J -> M  preamble 'A'
+J <-> M Noise_XX_25519_ChaChaPoly_BLAKE2s, prologue "faveshare-askjoin-v1", each side's own static key
+J -> M  Ask { v: 1, name, kind, device, person }
+M       checks; shows the request and number N; waits ≤ 120 s for the user
+M -> J  Busy | AlreadyMember | Declined | Refused | Accepted
+J -> M  Info { info: JoinerInfo }                                     (after Accepted)
+M -> J  Welcome { name, config, log } | Refused
+```
+
+- **Number.** `N = u16_be(SHA-256("lp-askjoin-v1 number" ‖ h)[0..2]) mod 100`.
+- **Proof of possession.** `th = SHA-256("lp-askjoin-v1 transcript" ‖ h)`; `info.pop` signs
+  `"lp-join-v1 pop" ‖ th`; `info.dh_pub` must be J's Noise static key, and `info.device` /
+  `info.person` must be what `Ask` said (else `Invalid`, `Refused`).
+- **Before the prompt** M answers `Refused` when it is in no group, for another `v`, or when
+  `(device, person)` could not be a new person (`check_new_person`: M's person or device id, a
+  current member's person or device id); `AlreadyMember` when J's device with that key is a
+  current member; `Busy` when a request or an invitation is on screen or J's key asked 3 times in
+  10 minutes; `Declined` without a prompt for 10 minutes after M declined J. At most 10 requests
+  per 10 minutes reach the handshake (more are closed at once).
+- **Admission** as §3.5 with `mine = false` and no own-devices log: M (making its shared group
+  first if it has none) signs `Add{…, person: info.person}` after `claimed_person`, stores it,
+  then sends the configuration, the valid log and M's device name. J verifies the log (§5), that
+  it lists J with its keys as a current member of the person it asked as, and the device at the
+  other end as a current member of another person; then J's whole person moves there (§3.5 "one
+  group at a time").
+- **Disclosure.** Before M's user answers, M learns what J's screen shows as J's name (typed, or
+  the model), its kind and two random ids; J learns nothing about M beyond the answer. J's device
+  name and keys travel after Accept; M's device name in the welcome.
+- **Older builds** close an `A` connection without an answer (unknown connection kind, `lp-node/src/wire.rs`): J's
+  `ask_to_join` fails with the handshake error.
+
 #### Automatic password change (groups with `auto = true`)
 
 Nobody knows the random password, so it is never typed or shown and the "change the password"
@@ -291,7 +329,8 @@ only for the same `group_id` and only if its epoch is strictly newer (newest epo
 ## 6. Discovery tag
 
 TXT keys: `v` protocol version, `k` kind, `n` model ("iPhone 17", never the device name), `c`
-short code, `i=1` accepts nearby invites (1.1), `g` the tag below (members only).
+short code, `i=1` accepts nearby invites (1.1), `j=1` takes "Ask to join" requests (1.2; only
+while a current member of a group), `g` the tag below (members only).
 
 
 `tag(day) = hex(HMAC-SHA-256(group_secret, "tag" || u64_be(day))[0..8])` (16 hex chars),

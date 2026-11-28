@@ -75,6 +75,23 @@ final class DiscoveryTXTTests: XCTestCase {
         XCTAssertFalse(odd.acceptsInvites)
     }
 
+    /// 1.2: TXT `j=1` marks devices in a group that take "Ask to join" requests; older ones lack it.
+    // Case: TXT with "j" = "1" (and "i" = "1"); TXT with "i" only (1.1, or in no group); TXT with
+    // "J" = "1" (keys are case-insensitive); TXT with "j" = "0".
+    // Expected: acceptsJoinRequests is true, false, true, false; acceptsInvites is unaffected.
+    func testJoinRequestFlag() {
+        let member = DiscoveryTXT.endpoint(host: "mac.local", port: 1, txt: ["k": "mac", "i": "1", "j": "1"])
+        XCTAssertTrue(member.acceptsJoinRequests)
+        XCTAssertTrue(member.acceptsInvites)
+        let older = DiscoveryTXT.endpoint(host: "mac.local", port: 1, txt: ["k": "mac", "i": "1"])
+        XCTAssertFalse(older.acceptsJoinRequests)
+        XCTAssertTrue(older.acceptsInvites)
+        let upper = DiscoveryTXT.endpoint(host: "mac.local", port: 1, txt: ["J": "1"])
+        XCTAssertTrue(upper.acceptsJoinRequests)
+        let off = DiscoveryTXT.endpoint(host: "mac.local", port: 1, txt: ["j": "0"])
+        XCTAssertFalse(off.acceptsJoinRequests)
+    }
+
     // Case: endpoint built with instanceName "lp-7f3a9c".
     // Expected: instanceName "lp-7f3a9c"; id stays "m.local:1" (host:port).
     func testEndpointCarriesInstanceName() {

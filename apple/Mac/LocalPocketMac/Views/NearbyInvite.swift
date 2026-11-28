@@ -15,9 +15,9 @@ struct NearbyCard: View {
         let dev = env.devices
         Card(title: mine ? "Add my device" : "Invite to shared group", padding: 14) {
             Text(mine
-                 ? "Link another of your own devices on this network. Click Add, then tap Accept on that device. Everything syncs, including Only me. No password needed."
+                 ? "Link another of your own devices on this network. Click Add, then tap Accept on that device. Everything syncs, including Only me."
                  : intro
-                 ? "Open FaveShare on their iPhone or Mac, on the same network, and click Invite. They tap Accept there. No password needed."
+                 ? "Open FaveShare on their iPhone or Mac, on the same network, and click Invite. They tap Accept there."
                  : "Share Team collections with someone on this network. Click Invite; they tap Accept on their device.")
                 .font(.system(size: 13)).foregroundStyle(LP.muted)
                 .fixedSize(horizontal: false, vertical: true)
@@ -50,14 +50,23 @@ struct NearbyCard: View {
                 Text(detail(d)).font(.system(size: 12)).foregroundStyle(LP.muted)
             }
             Spacer()
+            if !mine && d.canAskToJoin {
+                // It is in another shared group: this person can ask to join that one instead.
+                Button("Ask to join") { Task { await env.devices.askToJoin(d) } }
+                    .buttonStyle(.ghostPill)
+                    .disabled(busy)
+                    .accessibilityIdentifier("nearby.askToJoin.\(d.id)")
+            }
             Button(mine ? "Add" : "Invite") { Task { await env.devices.invite(d, mine: mine) } }
                 .buttonStyle(.primaryPill)
-                .disabled(env.devices.outgoing != nil)
+                .disabled(busy)
                 .accessibilityIdentifier(mine ? "nearby.add.\(d.id)" : "nearby.invite.\(d.id)")
         }
         .padding(10)
         .background(LP.surface2.opacity(0.5), in: RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous))
     }
+
+    private var busy: Bool { env.devices.outgoing != nil || env.devices.outgoingJoin != nil }
 
     private func detail(_ d: NearbyDevice) -> String {
         let code = d.shortCode.map { String(localized: "Code \($0)") }
@@ -93,7 +102,7 @@ struct InvitingSheet: View {
                     .font(.system(size: 13)).foregroundStyle(LP.muted).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Cancel invitation") {
-                    Task { await env.devices.cancelOutgoing() }
+                    Task { await env.devices.cancelOutgoing(state) }
                     dismiss()
                 }
                 .buttonStyle(.ghostPill)
@@ -178,6 +187,157 @@ struct InvitePromptSheet: View {
         working = true
         Task {
             _ = await env.devices.answerInvite(invite, accept: accept, name: name)
+            working = false
+            dismiss()
+        }
+    }
+}
+
+/// First run: nearby devices in a shared group, each with "Ask to join". Someone there taps
+/// Accept and this person joins as a new person (all of their devices with it).
+struct AskToJoinCard: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var name = ""
+
+    var body: some View {
+        let dev = env.devices
+        Card(title: "Ask to join", padding: 14) {
+            Text("Join someone's shared group on this network. Click Ask to join; they tap Accept on their device.")
+                .font(.system(size: 13)).foregroundStyle(LP.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Your name in the team").font(.system(size: 12, weight: .semibold))
+                TextField("Your name", text: $name).textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("askJoin.name")
+            }
+            if dev.networkUnavailable {
+                Text("Connect to Wi-Fi or Ethernet to see devices nearby.").font(.system(size: 12)).foregroundStyle(LP.muted)
+            } else if dev.joinable.isEmpty {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Looking for a shared group… Open FaveShare on a device in it, on the same network.")
+                        .font(.system(size: 12)).foregroundStyle(LP.muted)
+                }
+                .accessibilityIdentifier("askJoin.empty")
+            } else {
+                ForEach(dev.joinable) { d in row(d) }
+            }
+        }
+        .task { await dev.reloadNearby() }
+        .onAppear { if name.isEmpty { name = dev.group.myPersonName ?? "" } }
+    }
+
+    private func row(_ d: NearbyDevice) -> some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(LP.surface2)
+                .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+                .overlay(Image(systemName: d.kind.symbol).font(.system(size: 16)).foregroundStyle(LP.ink))
+                .frame(width: 38, height: 38)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(d.model).font(.system(size: 13.5, weight: .semibold))
+                if let c = d.shortCode { Text(String(localized: "Code \(c)")).font(.system(size: 12)).foregroundStyle(LP.muted) }
+            }
+            Spacer()
+            let n = name
+            Button("Ask to join") { Task { await env.devices.askToJoin(d, name: n) } }
+                .buttonStyle(.primaryPill)
+                .disabled(env.devices.outgoingJoin != nil || env.devices.outgoing != nil)
+                .accessibilityIdentifier("askJoin.ask.\(d.id)")
+        }
+        .padding(10)
+        .background(LP.surface2.opacity(0.5), in: RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous))
+    }
+}
+
+/// The asking side: the number to compare, then the answer.
+struct AskingToJoinSheet: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.dismiss) private var dismiss
+    let state: DevicesModel.OutgoingJoin
+
+    var body: some View {
+        VStack(spacing: 14) {
+            if let outcome = state.outcome {
+                let ok = outcome == .joined
+                Image(systemName: ok ? "checkmark.circle.fill" : "info.circle.fill")
+                    .font(.system(size: 40)).foregroundStyle(ok ? LP.mint : LP.tang)
+                    .accessibilityHidden(true)
+                Text(env.devices.joinOutcomeText(outcome, model: state.model))
+                    .font(.system(size: 15, weight: .semibold)).multilineTextAlignment(.center)
+                    .accessibilityIdentifier("asking.result")
+                Button("Done") { env.devices.outgoingJoin = nil; dismiss() }
+                    .buttonStyle(.primaryPill)
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("asking.done")
+            } else {
+                ProgressView().controlSize(.regular)
+                Text("Waiting for someone on \(state.model)…").font(.system(size: 15, weight: .semibold))
+                    .multilineTextAlignment(.center)
+                NumberBadge(text: state.request.numberText)
+                Text("Check that \(state.model) shows the same number. If it doesn't, cancel.")
+                    .font(.system(size: 13)).foregroundStyle(LP.muted).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Cancel request") {
+                    Task { await env.devices.cancelOutgoingJoin(state) }
+                    dismiss()
+                }
+                .buttonStyle(.ghostPill)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("asking.cancel")
+            }
+        }
+        .padding(24)
+        .frame(width: 380)
+        .interactiveDismissDisabled(state.outcome == nil)
+    }
+}
+
+/// The member's side: who asks, the number, Accept or Decline.
+struct JoinRequestPromptSheet: View {
+    @Environment(AppEnvironment.self) private var env
+    @Environment(\.dismiss) private var dismiss
+    let request: IncomingJoinRequest
+    @State private var working = false
+
+    var body: some View {
+        VStack(alignment: .center, spacing: 12) {
+            Image(systemName: request.fromKind.symbol).font(.system(size: 30)).foregroundStyle(LP.primary)
+                .accessibilityHidden(true)
+            Text("\(request.fromName) wants to join your shared group")
+                .font(.system(size: 16, weight: .semibold)).multilineTextAlignment(.center)
+                .accessibilityIdentifier("joinRequest.title")
+            NumberBadge(text: request.numberText)
+            Text("Check that their device shows the same number. Accept only if it does.")
+                .font(.system(size: 13)).foregroundStyle(LP.muted).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            NoteBanner(symbol: "lock.fill", tint: LP.mint,
+                       text: Text("They'll see only Team collections, never your Only me favorites."))
+            HStack {
+                Button("Decline") { answer(false) }
+                    .buttonStyle(.ghostPill)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("joinRequest.decline")
+                Spacer()
+                Button { answer(true) } label: {
+                    if working { ProgressView().controlSize(.small) } else { Text("Accept") }
+                }
+                .buttonStyle(.primaryPill)
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("joinRequest.accept")
+            }
+            .disabled(working)
+        }
+        .padding(24)
+        .frame(width: 420)
+        .interactiveDismissDisabled(working)
+    }
+
+    private func answer(_ accept: Bool) {
+        working = true
+        Task {
+            await env.devices.answerJoinRequest(request, accept: accept)
             working = false
             dismiss()
         }

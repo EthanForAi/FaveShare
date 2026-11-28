@@ -916,17 +916,34 @@ async fn partial_file_that_vanishes_mid_download_fails_the_download() {
 }
 
 #[tokio::test(start_paused = true)]
-async fn unavailable_file_is_not_asked_for_again_until_something_changes() {
-    // Case: the sender answers asset_unavailable.
-    // Expected: listed as unavailable; not requested again while nothing changes.
+async fn unavailable_file_is_asked_for_again_later_and_when_something_changes() {
+    // Case: the sender answers asset_unavailable every time, nothing else changes (a relay
+    //       that is still fetching the file itself, or a peer that never gets it).
+    // Expected: the file is asked for again (offset 0) after exactly 1 s, then 2, 4, 8, 16,
+    //           32 s, then every 60 s (60, 60): no other asset_want in between.
     let data = bytes(30, 2_500);
     let (b, mut d, hash) = downloader(&data).await;
+    let mut waits = Vec::new();
+    for _ in 0..8 {
+        d.peer.send(Message::AssetUnavailable { hash }).await;
+        let sent = tokio::time::Instant::now();
+        let (offset, skipped) = d
+            .peer
+            .until(|m| match m {
+                Message::AssetWant { hash: h, offset } if *h == hash => Some(*offset),
+                _ => None,
+            })
+            .await;
+        assert_eq!(offset, 0);
+        assert!(!skipped.iter().any(|m| matches!(m, Message::AssetWant { .. })), "{skipped:?}");
+        waits.push(sent.elapsed().as_secs());
+    }
+    assert_eq!(waits, vec![1, 2, 4, 8, 16, 32, 60, 60]);
     d.peer.send(Message::AssetUnavailable { hash }).await;
-    let got = d.peer.until_quiet().await;
-    assert!(!got.iter().any(|m| matches!(m, Message::AssetWant { .. })), "{got:?}");
 
-    // Case: a new record arrives from the peer (the peer may now have the file).
-    // Expected: the file is requested again.
+    // Case: a new record arrives from the peer (the peer may now have the file) well before
+    //       the next 60 s retry.
+    // Expected: the file is requested again at once (no time passes).
     let f = lp_model::FavoriteRecord::new(
         lp_model::RecordId([5; 16]),
         lp_model::FavoriteKind::Text,
@@ -937,6 +954,7 @@ async fn unavailable_file_is_not_asked_for_again_until_something_changes() {
         None,
         None,
     );
+    let sent = tokio::time::Instant::now();
     d.peer
         .send(Message::Records {
             records: vec![lp_model::SyncRecord::Favorite(f)],
@@ -952,19 +970,38 @@ async fn unavailable_file_is_not_asked_for_again_until_something_changes() {
         })
         .await;
     assert_eq!(offset, 0);
+    assert_eq!(sent.elapsed().as_secs(), 0);
     d.peer.send(Message::AssetUnavailable { hash }).await;
-    d.peer.until_quiet().await;
+    // The next retry is 60 s away: nothing until the session's ping (20 s of quiet).
+    let got = d.peer.until_quiet().await;
+    assert!(!got.iter().any(|m| matches!(m, Message::AssetWant { .. })), "{got:?}");
 
     // Case: the user asks for the file explicitly (asset_requests notify).
-    // Expected: requested again.
+    // Expected: requested again at once; after that answer the retries start over at 1 s.
+    let sent = tokio::time::Instant::now();
     b.asset_req.notify_one();
     d.peer
         .until(|m| matches!(m, Message::AssetWant { hash: h, .. } if *h == hash).then_some(()))
         .await;
+    assert_eq!(sent.elapsed().as_secs(), 0);
+    d.peer.send(Message::AssetUnavailable { hash }).await;
+    let sent = tokio::time::Instant::now();
+    d.peer
+        .until(|m| matches!(m, Message::AssetWant { hash: h, .. } if *h == hash).then_some(()))
+        .await;
+    assert_eq!(sent.elapsed().as_secs(), 1);
+
+    // Case: this time the sender has it (sends the whole file).
+    // Expected: received; the outcome lists the 11 unavailable answers and the file.
+    d.peer.send(chunk(hash, &data, 0, 2_500)).await;
+    d.peer.send(Message::AssetDone { hash }).await;
+    d.peer
+        .until(|m| matches!(m, Message::AssetAck { offset: 2_500, .. }).then_some(()))
+        .await;
     d.peer.send(Message::Bye).await;
     let out = d.session.await.unwrap().unwrap();
-    assert_eq!(out.assets_unavailable, vec![hash, hash]);
-    assert_eq!(out.assets_received, vec![]);
+    assert_eq!(out.assets_unavailable, vec![hash; 11]);
+    assert_eq!(out.assets_received, vec![hash]);
 }
 
 #[tokio::test(start_paused = true)]

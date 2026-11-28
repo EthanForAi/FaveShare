@@ -467,10 +467,13 @@ public struct PeerEndpoint: Identifiable, Hashable, Sendable {
     public var sharedTag: String?
     /// TXT `i=1`: this device accepts nearby invites (FaveShare 1.1 and later).
     public var acceptsInvites: Bool
+    /// TXT `j=1`: this device is in a group and takes "Ask to join" requests (1.2 and later).
+    public var acceptsJoinRequests: Bool
     public init(host: String, port: UInt16, name: String, kind: DeviceKind, shortCode: String?, groupTag: String?, instanceName: String? = nil,
-                acceptsInvites: Bool = false, sharedTag: String? = nil) {
+                acceptsInvites: Bool = false, sharedTag: String? = nil, acceptsJoinRequests: Bool = false) {
         self.host = host; self.port = port; self.name = name; self.kind = kind; self.shortCode = shortCode; self.groupTag = groupTag
         self.instanceName = instanceName; self.acceptsInvites = acceptsInvites; self.sharedTag = sharedTag
+        self.acceptsJoinRequests = acceptsJoinRequests
     }
 }
 
@@ -485,9 +488,35 @@ public struct NearbyDevice: Identifiable, Hashable, Sendable {
     public var shortCode: String?
     /// It is in another group (it would leave that one to join).
     public var inOtherGroup: Bool
-    public init(id: String, model: String, kind: DeviceKind, shortCode: String?, inOtherGroup: Bool) {
+    /// It is in a group and takes "Ask to join" requests.
+    public var canAskToJoin: Bool
+    public init(id: String, model: String, kind: DeviceKind, shortCode: String?, inOtherGroup: Bool, canAskToJoin: Bool = false) {
         self.id = id; self.model = model; self.kind = kind; self.shortCode = shortCode; self.inOtherGroup = inOtherGroup
+        self.canAskToJoin = canAskToJoin
     }
+}
+
+/// An "Ask to join" request this device sent; the answer arrives as `CoreEvent.joinRequestAnswered`.
+public struct OutgoingJoinRequest: Hashable, Sendable {
+    public var id: UInt64
+    /// 0–99; both screens show it as two digits.
+    public var number: Int
+    public init(id: UInt64, number: Int) { self.id = id; self.number = number }
+    public var numberText: String { String(format: "%02d", number) }
+}
+
+/// Someone nearby asks to join this device's shared group.
+public struct IncomingJoinRequest: Identifiable, Hashable, Sendable {
+    public var id: UInt64
+    /// The name they typed, else their device model ("iPhone 17").
+    public var fromName: String
+    public var fromKind: DeviceKind
+    /// Must match the number on the asking device (0–99, shown as two digits).
+    public var number: Int
+    public init(id: UInt64, fromName: String, fromKind: DeviceKind, number: Int) {
+        self.id = id; self.fromName = fromName; self.fromKind = fromKind; self.number = number
+    }
+    public var numberText: String { String(format: "%02d", number) }
 }
 
 /// An invitation this device sent; the answer arrives as `CoreEvent.inviteAnswered`.
@@ -618,6 +647,12 @@ public enum CoreEvent: Sendable, Equatable {
     case inviteClosed(id: UInt64)
     /// An invitation this device sent was answered. `name`: the device's name if it joined.
     case inviteAnswered(id: UInt64, outcome: InviteOutcome, name: String)
+    /// Someone nearby asks to join this device's shared group: answer with `answerJoinRequest`.
+    case joinRequestReceived(IncomingJoinRequest)
+    /// A request shown here was withdrawn or timed out.
+    case joinRequestClosed(id: UInt64)
+    /// How an "Ask to join" request this device sent ended.
+    case joinRequestAnswered(id: UInt64, outcome: InviteOutcome)
 }
 
 public enum TransferPauseReason: Sendable, Equatable {

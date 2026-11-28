@@ -15,6 +15,7 @@
 //!
 //! The FFI layer wraps one `Node`; the CLI (`lp serve`) runs one per process.
 
+mod ask;
 mod config;
 mod conn;
 mod hub;
@@ -26,6 +27,7 @@ mod status;
 mod types;
 mod wire;
 
+pub use ask::{MAX_JOIN_REQUESTS_PER_WINDOW, MAX_REQUESTS_PER_DEVICE};
 pub use config::{FrameTap, NodeConfig, Tuning};
 pub use node::{kind_code, Invite, JoinChoice, Node, DEVICE_CODE_TTL};
 pub use types::*;

@@ -19,6 +19,7 @@ fn peer_of(n: &LocalPocketNode) -> FfiPeer {
         kind: info.txt.get("k").cloned(),
         model: info.txt.get("n").cloned(),
         invites: info.txt.get("i").map(String::as_str) == Some("1"),
+        join_requests: info.txt.get("j").map(String::as_str) == Some("1"),
     }
 }
 
@@ -306,6 +307,7 @@ fn nearby_invites_and_their_events_through_the_ffi() {
                 kind: FfiDeviceKind::Mac,
                 short_code: Some(b.short_code()),
                 in_other_group: false,
+                can_ask_to_join: false,
             }]
         );
         let out = a.invite(inst.clone(), false).await.unwrap();
@@ -380,6 +382,113 @@ fn nearby_invites_and_their_events_through_the_ffi() {
             0,
             "a withdrawn invitation has no answer event"
         );
+        for n in [&a, &b, &c] {
+            n.shutdown().await;
+        }
+    });
+}
+
+// Case: A ("Studio", My devices of one, person "Wen") and B ("Anna's iPhone", no group) see
+// each other; B asks A to join as "Anna"; A declines; B's next request (muted) is declined
+// without a prompt; C asks A, withdraws it, then asks again and A accepts; A then tries to
+// remove C's device alone, and finally C's person.
+// Expected: B lists A with can_ask_to_join; A gets JoinRequestReceived {from "Anna", kind
+// Mac (the FFI test nodes are Macs), B's number} and pending_join_request is the same; declining gives B
+// JoinRequestAnswered {Declined}, twice, and A had one prompt; C's withdrawn request closes on
+// A (JoinRequestClosed) and answering it is NotFound; the accepted one returns Ok, C gets
+// JoinRequestAnswered {Joined}, A gets JoinRequestClosed, both are in A's shared group and C is
+// a new person; remove_member(C) is Invalid; remove_person(C's person) returns 1.
+#[test]
+fn ask_to_join_and_its_events_through_the_ffi() {
+    let root = tempfile::tempdir().unwrap();
+    let a = start(&root.path().join("a"), "Studio");
+    let b = start(&root.path().join("b"), "Anna's iPhone");
+    let c = start(&root.path().join("c"), "Other");
+    block(async {
+        a.create_group("correct horse battery".into(), Some("Wen".into()))
+            .await
+            .unwrap();
+        let pa = peer_of(&a);
+        assert!(pa.join_requests, "A advertises j=1");
+        b.peers_changed(vec![pa.clone()]);
+        c.peers_changed(vec![pa.clone()]);
+        let inst = pa.instance_name.clone().unwrap();
+        let near = b.nearby_devices();
+        assert_eq!(near.len(), 1);
+        assert!(near[0].can_ask_to_join && near[0].in_other_group);
+
+        let out = b.ask_to_join(inst.clone(), Some("Anna".into())).await.unwrap();
+        a.events.wait(10, "JoinRequestReceived", |e| {
+            matches!(e, FfiEvent::JoinRequestReceived { .. })
+        });
+        let shown = a.pending_join_request().unwrap();
+        assert_eq!(
+            shown,
+            FfiIncomingJoinRequest {
+                id: shown.id,
+                from_name: "Anna".into(),
+                from_kind: FfiDeviceKind::Mac,
+                number: out.number,
+            }
+        );
+        assert!(a.events.any(|e| *e
+            == FfiEvent::JoinRequestReceived {
+                request: shown.clone()
+            }));
+        a.answer_join_request(shown.id, false).await.unwrap();
+        let declined = |id: u64| {
+            move |e: &FfiEvent| {
+                *e == FfiEvent::JoinRequestAnswered {
+                    id,
+                    outcome: FfiInviteOutcome::Declined,
+                }
+            }
+        };
+        b.events.wait(10, "declined", declined(out.id));
+        let again = b.ask_to_join(inst.clone(), None).await.unwrap();
+        b.events.wait(10, "declined again", declined(again.id));
+        assert_eq!(
+            a.events
+                .count(|e| matches!(e, FfiEvent::JoinRequestReceived { .. })),
+            1
+        );
+
+        let first = c.ask_to_join(inst.clone(), None).await.unwrap();
+        a.events.wait(10, "C's request", |e| {
+            matches!(e, FfiEvent::JoinRequestReceived { .. }) && a.pending_join_request().is_some()
+        });
+        let p = a.pending_join_request().unwrap();
+        c.cancel_join_request(first.id);
+        a.events.wait(10, "withdrawn", |e| {
+            *e == FfiEvent::JoinRequestClosed { id: p.id }
+        });
+        assert_eq!(
+            a.answer_join_request(p.id, true).await,
+            Err(not_found("join request"))
+        );
+        let second = c.ask_to_join(inst.clone(), None).await.unwrap();
+        a.events.wait(10, "C asks again", |e| {
+            matches!(e, FfiEvent::JoinRequestReceived { request } if request.number == second.number)
+        });
+        let p = a.pending_join_request().unwrap();
+        a.answer_join_request(p.id, true).await.unwrap();
+        c.events.wait(10, "joined", |e| {
+            *e == FfiEvent::JoinRequestAnswered {
+                id: second.id,
+                outcome: FfiInviteOutcome::Joined,
+            }
+        });
+        a.events.wait(10, "closed after accept", |e| {
+            *e == FfiEvent::JoinRequestClosed { id: p.id }
+        });
+        let (ga, gc) = (a.group_state().await.unwrap(), c.group_state().await.unwrap());
+        assert!(ga.in_shared && gc.in_shared && gc.is_team);
+        assert_ne!(ga.my_person_id, gc.my_person_id);
+        assert!(matches!(
+            a.remove_member(gc.this_device_id.clone()).await,
+            Err(FfiError::Invalid { .. })
+        ));
+        assert_eq!(a.remove_person(gc.my_person_id.clone()).await.unwrap(), 1);
         for n in [&a, &b, &c] {
             n.shutdown().await;
         }

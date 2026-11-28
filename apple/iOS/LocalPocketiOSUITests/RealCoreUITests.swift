@@ -6,9 +6,9 @@ import XCTest
 final class RealCoreUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    // Case: fresh real-core install; tap "This is my first device", create a group with a password,
+    // Case: fresh real-core install; tap "This is my first device", create a group (no password asked),
     // open the app, add a note "Saved on the real core." through the composer.
-    // Expected: onboarding appears unforced, the device code is shown, the empty library shows "No
+    // Expected: onboarding appears unforced, "Your group is ready" shows, the empty library shows "No
     // favorites here", the saved note's row appears; the chips read exactly "All, 1" (selected) and
     // "Unsorted, 1"; exactly one favorite row is listed and it is the saved note.
     func testFreshInstallCreatesGroupAndSavesANote() {
@@ -20,12 +20,11 @@ final class RealCoreUITests: XCTestCase {
         let first = app.buttons["onboarding.firstDevice"]
         XCTAssertTrue(first.waitForExistence(timeout: 15))
         first.tap()
-        let field = app.textFields["password.field"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.tap()
-        field.typeText("harbor-maple-71")
-        app.buttons["Create group"].tap()
-        XCTAssertTrue(app.staticTexts["onboarding.code"].waitForExistence(timeout: 10), "this iPhone's code is shown for the Mac")
+        let create = app.buttons["onboarding.create"]
+        XCTAssertTrue(create.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.textFields["password.field"].exists)
+        create.tap()
+        XCTAssertTrue(app.staticTexts["Your group is ready"].waitForExistence(timeout: 10))
         app.buttons["onboarding.open"].tap()
 
         let fab = app.buttons["fab.add"]

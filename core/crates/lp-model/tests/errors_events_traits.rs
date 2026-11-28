@@ -190,7 +190,7 @@ fn null_sink_accepts_every_event() {
     // Expected: nothing happens (no panic), from any thread (the trait is Send + Sync).
     let sink: Arc<dyn EventSink> = Arc::new(NullSink);
     let events = all_events();
-    assert_eq!(events.len(), 16, "one sample per variant");
+    assert_eq!(events.len(), 19, "one sample per variant");
     let s = sink.clone();
     std::thread::spawn(move || {
         for e in events {
@@ -253,6 +253,17 @@ fn all_events() -> Vec<CoreEvent> {
             outcome: InviteOutcome::Joined,
             name: "Anna's iPhone".into(),
         },
+        CoreEvent::JoinRequestReceived {
+            id: 9,
+            from_name: "Anna".into(),
+            from_kind: DeviceKind::Iphone,
+            number: 58,
+        },
+        CoreEvent::JoinRequestClosed { id: 9 },
+        CoreEvent::JoinRequestAnswered {
+            id: 10,
+            outcome: InviteOutcome::Busy,
+        },
     ]
 }
 
@@ -276,16 +287,19 @@ fn variant(e: &CoreEvent) -> &'static str {
         CoreEvent::InviteReceived { .. } => "InviteReceived",
         CoreEvent::InviteClosed { .. } => "InviteClosed",
         CoreEvent::InviteAnswered { .. } => "InviteAnswered",
+        CoreEvent::JoinRequestReceived { .. } => "JoinRequestReceived",
+        CoreEvent::JoinRequestClosed { .. } => "JoinRequestClosed",
+        CoreEvent::JoinRequestAnswered { .. } => "JoinRequestAnswered",
     }
 }
 
 #[test]
 fn the_samples_cover_every_event_variant_once() {
     // Case: the variant names of all_events().
-    // Expected: 16 distinct names (one sample per variant).
+    // Expected: 19 distinct names (one sample per variant).
     let names: std::collections::BTreeSet<&str> = all_events().iter().map(variant).collect();
-    assert_eq!(names.len(), 16);
-    assert_eq!(all_events().len(), 16);
+    assert_eq!(names.len(), 19);
+    assert_eq!(all_events().len(), 19);
 }
 
 #[test]
@@ -400,8 +414,8 @@ fn invite_outcomes_are_distinct_and_copy() {
 
 #[test]
 fn a_sink_receives_events_in_order_and_unchanged() {
-    // Case: emit all 16 sample events into a recording sink.
-    // Expected: the sink holds the same 16 events in the same order.
+    // Case: emit all 19 sample events into a recording sink.
+    // Expected: the sink holds the same 19 events in the same order.
     let rec = Recorder(Mutex::new(Vec::new()));
     for e in all_events() {
         rec.emit(e);

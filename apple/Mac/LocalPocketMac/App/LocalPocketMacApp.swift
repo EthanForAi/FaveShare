@@ -46,6 +46,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     mock.simulateIncomingInvite(from: "Wen's iPhone", person: "Wen", mine: kind == "mine")
                 }
             }
+            if LaunchOptions.mockIncomingJoin, let mock = AppEnvironment.shared.core as? MockCore {
+                // UI tests: someone nearby asks to join this Mac's shared group.
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1))
+                    mock.simulateIncomingJoinRequest(from: "Anna", kind: .iphone)
+                }
+            }
             if let dir = AppRuntime.snapshotDirectory {
                 SnapshotRunner.run(into: dir, env: AppEnvironment.shared)
             } else if let dir = AppRuntime.selfTestDirectory {

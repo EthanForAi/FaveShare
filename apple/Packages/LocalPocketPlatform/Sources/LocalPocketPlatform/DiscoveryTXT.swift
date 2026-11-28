@@ -12,11 +12,12 @@ import LocalPocketKit
 /// | `g` | rotating group tag (hex), only when the device is in a group |
 /// | `i` | `1`: accepts nearby invites (1.1 and later) |
 /// | `s` | rotating shared-group tag (hex), only when the device is in a shared group |
+/// | `j` | `1`: in a group and takes "Ask to join" requests (1.2 and later) |
 ///
 /// Long-form aliases (`kind`, `name`, `code`, `tag`) are accepted when parsing.
 public enum DiscoveryTXT {
     public static let serviceType = "_localpocket._tcp"
-    public static let versionKey = "v", kindKey = "k", nameKey = "n", codeKey = "c", groupTagKey = "g", invitesKey = "i", sharedTagKey = "s"
+    public static let versionKey = "v", kindKey = "k", nameKey = "n", codeKey = "c", groupTagKey = "g", invitesKey = "i", sharedTagKey = "s", joinRequestsKey = "j"
 
     // MARK: Wire format (RFC 6763 §6)
 
@@ -73,7 +74,8 @@ public enum DiscoveryTXT {
         let tag = sanitize(t[groupTagKey] ?? t["tag"], maxLength: 64)
         return PeerEndpoint(host: normalizedHost(host), port: port, name: name, kind: kind, shortCode: code, groupTag: tag,
                             instanceName: instanceName, acceptsInvites: t[invitesKey] == "1",
-                            sharedTag: sanitize(t[sharedTagKey], maxLength: 64))
+                            sharedTag: sanitize(t[sharedTagKey], maxLength: 64),
+                            acceptsJoinRequests: t[joinRequestsKey] == "1")
     }
 
     /// "MacBook.local." → "MacBook.local"

@@ -173,6 +173,24 @@ final class SelfTestRunner {
 
     // MARK: Solo: one Mac, every feature on the real core
 
+    /// The apps no longer ask for a password; the self-test sets a known one through the core so
+    /// the two-process run can join with it.
+    private func createGroupForTest() async -> String? {
+        do {
+            try await core.createGroup(password: password, personName: nil)
+            await env.devices.refresh()
+            return nil
+        } catch { return (error as? LocalizedError)?.errorDescription ?? "\(error)" }
+    }
+
+    private func joinForTest(_ endpoint: PeerEndpoint, password: String, as joinAs: JoinAs) async -> String? {
+        do {
+            try await core.join(endpoint: endpoint, password: password, as: joinAs)
+            await env.devices.refresh()
+            return nil
+        } catch { return (error as? LocalizedError)?.errorDescription ?? "\(error)" }
+    }
+
     private func solo() async {
         // Fresh library: no group yet, the Devices screen offers "Create your sync group".
         let fresh = try? await core.groupState()
@@ -183,7 +201,7 @@ final class SelfTestRunner {
         await snap("01-devices-fresh", .devices)
 
         // Group
-        let err = await env.devices.createGroup(password: password)
+        let err = await createGroupForTest()
         check("create group", err == nil, err ?? "")
         let g = try? await core.groupState()
         check("group exists with a short code", g?.hasGroup == true && !(g?.shortCode ?? "").isEmpty, "code \(g?.shortCode ?? "nil")")
@@ -585,7 +603,7 @@ final class SelfTestRunner {
     }
 
     private func host() async {
-        let err = await env.devices.createGroup(password: password)
+        let err = await createGroupForTest()
         check("host: create group", err == nil, err ?? "")
         let disc = await core.discoveryInfo()
         let g = try? await core.groupState()
@@ -653,10 +671,10 @@ final class SelfTestRunner {
         if let e = endpoint { check("join: Bonjour shows the host's short code", e.shortCode == hostCode, "\(e.shortCode ?? "nil") vs \(hostCode ?? "nil")") }
         let target = endpoint ?? PeerEndpoint(host: "127.0.0.1", port: UInt16(port), name: "127.0.0.1", kind: .mac, shortCode: nil, groupTag: nil)
         info("joining \(target.host):\(target.port)")
-        let wrong = await env.devices.join(target, password: "definitely-not-the-password", as: .myDevice(code: deviceCode))
+        let wrong = await joinForTest(target, password: "definitely-not-the-password", as: .myDevice(code: deviceCode))
         // Language-independent: the wording comes from the catalog (e.g. "4 tries left", "还能再试 4 次").
         check("join: wrong password is refused with tries left", wrong?.contains("tries left") == true || wrong?.contains(where: \.isNumber) == true, wrong ?? "nil")
-        let err = await env.devices.join(target, password: password, as: .myDevice(code: deviceCode))
+        let err = await joinForTest(target, password: password, as: .myDevice(code: deviceCode))
         check("join: right password joins", err == nil, err ?? "")
         let g = try? await core.groupState()
         check("join: in the group with 2 members", g?.hasGroup == true && g?.members.count == 2, g?.members.map(\.name).joined(separator: ", ") ?? "")
@@ -771,7 +789,7 @@ final class SelfTestRunner {
         try? FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
 
         // 1. Group on the Mac; the code the iPhone must show for this Mac.
-        let err = await env.devices.createGroup(password: password)
+        let err = await createGroupForTest()
         check("e2e 1: create the group on the Mac", err == nil, err ?? "")
         let g0 = try? await core.groupState()
         let macCode = g0?.shortCode ?? ""

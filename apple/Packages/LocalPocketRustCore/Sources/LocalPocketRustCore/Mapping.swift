@@ -264,13 +264,18 @@ enum Map {
 
     static func peer(_ p: PeerEndpoint) -> FfiPeer {
         FfiPeer(host: p.host, port: p.port, shortCode: p.shortCode, groupTag: p.groupTag, sharedTag: p.sharedTag, instanceName: p.instanceName,
-                kind: p.kind.rawValue, model: p.name, invites: p.acceptsInvites)
+                kind: p.kind.rawValue, model: p.name, invites: p.acceptsInvites, joinRequests: p.acceptsJoinRequests)
     }
 
     // MARK: Nearby invites
 
     static func nearby(_ d: FfiNearbyDevice) -> NearbyDevice {
-        NearbyDevice(id: d.id, model: d.model, kind: deviceKind(d.kind), shortCode: d.shortCode, inOtherGroup: d.inOtherGroup)
+        NearbyDevice(id: d.id, model: d.model, kind: deviceKind(d.kind), shortCode: d.shortCode, inOtherGroup: d.inOtherGroup,
+                     canAskToJoin: d.canAskToJoin)
+    }
+
+    static func incomingJoin(_ r: FfiIncomingJoinRequest) -> IncomingJoinRequest {
+        IncomingJoinRequest(id: r.id, fromName: r.fromName, fromKind: deviceKind(r.fromKind), number: Int(r.number))
     }
 
     static func incoming(_ i: FfiIncomingInvite) -> IncomingInvite {
@@ -346,6 +351,14 @@ enum Map {
             let out = outcome(o)
             return out == .joined ? [.inviteAnswered(id: id, outcome: out, name: name), .membersChanged, .syncStatusChanged, .nearbyChanged]
                                   : [.inviteAnswered(id: id, outcome: out, name: name)]
+        case .joinRequestReceived(let r): return [.joinRequestReceived(incomingJoin(r))]
+        case .joinRequestClosed(let id):
+            // Closed after an Accept too: the asker is in the shared group now.
+            return [.joinRequestClosed(id: id), .membersChanged, .syncStatusChanged]
+        case .joinRequestAnswered(let id, let o):
+            let out = outcome(o)
+            return out == .joined ? [.joinRequestAnswered(id: id, outcome: out), .membersChanged, .syncStatusChanged, .libraryChanged, .nearbyChanged]
+                                  : [.joinRequestAnswered(id: id, outcome: out)]
         }
     }
 }

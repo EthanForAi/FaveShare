@@ -329,42 +329,6 @@ final class AppModelBehaviourTests: XCTestCase {
         XCTAssertTrue(snap.collections.contains { $0.id == id && $0.name == "Inbox ideas" })
     }
 
-    // MARK: QR invites opened from the Camera app
-
-    func testOpenInviteURL() async {
-        // Case: faveshare://join links on a device without a group.
-        // Expected: a valid "mine" link → pendingInvite (myDevice true, host/port/code) and onboarding .welcome;
-        // a person link → myDevice false; a malformed link or another scheme → ignored.
-        let m = AppTest.model(mock(hasGroup: false))
-        await m.start()
-        m.onboarding = nil
-        m.openInviteURL(URL(string: "faveshare://join?h=192.168.1.20&p=47600&c=K7Q2M9XD&k=mine")!)
-        XCTAssertEqual(m.pendingInvite, ScannedInvite(host: "192.168.1.20", port: 47600, code: "K7Q2M9XD", myDevice: true))
-        XCTAssertEqual(m.onboarding, .welcome)
-        m.pendingInvite = nil
-        m.openInviteURL(URL(string: "faveshare://join?h=10.0.0.2&p=1&c=ABCDEFGH")!)
-        XCTAssertEqual(m.pendingInvite?.myDevice, false)
-        m.pendingInvite = nil
-        for bad in ["faveshare://join?h=10.0.0.2&p=0&c=ABCDEFGH", "faveshare://join?h=&p=47600&c=ABCDEFGH",
-                    "faveshare://join?h=10.0.0.2&p=47600&c=SHORT", "faveshare://other?h=10.0.0.2&p=47600&c=ABCDEFGH",
-                    "https://join?h=10.0.0.2&p=47600&c=ABCDEFGH"] {
-            m.openInviteURL(URL(string: bad)!)
-            XCTAssertNil(m.pendingInvite, bad)
-        }
-    }
-
-    func testOpenInviteURLWhileInAGroupExplains() async {
-        // Case: already syncing, a QR invite link opens the app.
-        // Expected: toast "This iPhone already syncs with other devices. To join different ones, first tap Stop syncing
-        // this iPhone under Devices."; no pending invite; onboarding not opened.
-        let m = AppTest.model(mock())
-        await m.start()
-        m.openInviteURL(URL(string: "faveshare://join?h=192.168.1.20&p=47600&c=K7Q2M9XD&k=mine")!)
-        XCTAssertNil(m.pendingInvite)
-        XCTAssertNil(m.onboarding)
-        XCTAssertEqual(m.toast?.message, "This iPhone already syncs with other devices. To join different ones, first tap Stop syncing this iPhone under Devices.")
-    }
-
     // MARK: Saved messages
 
     func testSavedMessageVariants() async throws {

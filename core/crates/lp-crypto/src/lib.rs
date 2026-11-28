@@ -7,10 +7,12 @@
 //! - [`membership`]: signing, verifying and deriving the membership log.
 //! - [`join`]: SPAKE2-based join protocol ([`join()`](join::join) / [`admit`]) with attempt limits ([`ratelimit`]).
 //! - [`invite`]: nearby invites (a device invites another on the same network; its user accepts).
+//! - [`ask`]: "Ask to join" (a device asks a nearby member to admit its person; the member's user accepts).
 //! - [`channel`]: Noise XX sessions between members ([`secure_initiate`] / [`secure_respond`]).
 //!
 //! The wire formats are specified in `docs/protocol.md`.
 
+pub mod ask;
 pub mod channel;
 pub mod group;
 pub mod identity;
@@ -21,6 +23,10 @@ pub mod membership;
 pub mod ratelimit;
 pub mod secret_store;
 
+pub use ask::{
+    check_new_person, join_request_number, JoinRequest, JoinRequestAnswer, JoinRequestChannel,
+    JOIN_REQUEST_PROLOGUE, JOIN_REQUEST_VERSION,
+};
 pub use channel::{
     secure_initiate, secure_respond, session_prologue, SecureReceiver, SecureSender,
 };

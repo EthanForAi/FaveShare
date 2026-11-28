@@ -61,6 +61,10 @@ pub(crate) struct State {
     /// Between `sign_out` and `forget_group` (leaving on purpose): a session that ends with
     /// "removed" in that window reports our own leave, not a removal.
     pub leaving: bool,
+    /// Another of my devices said my person left the shared group, and this device is still
+    /// signing that leave there (`depart_shared`): what it tells my devices is "no group" from
+    /// now on (else a device that already forgot the group could take it back from here).
+    pub departing_shared: bool,
     pub shut: bool,
     /// One running session per peer.
     pub sessions: HashMap<DeviceId, SessionSlot>,
@@ -132,6 +136,9 @@ pub(crate) struct DeviceCode {
     pub my_device: bool,
     pub expires: std::time::Instant,
     pub wrong_tries: u32,
+    /// An invite join with this code is running (see [`Inner::claim_invite`]): a one-time
+    /// code admits one device, so other joins with it are refused meanwhile.
+    pub claimed: bool,
 }
 
 /// A one-time invite as the apps show it.
@@ -203,7 +210,7 @@ pub fn kind_code(k: DeviceKind) -> &'static str {
 /// Generic display name for TXT `n` (never the user's device name, §8.5).
 /// TXT `n`: the model the platform reported ("iPhone 17") if it looks like one, else the
 /// generic kind name. A model is not personal; the user's device name never goes on the network.
-fn advertised_name(k: DeviceKind, model: Option<&str>) -> String {
+pub(crate) fn advertised_name(k: DeviceKind, model: Option<&str>) -> String {
     let generic = generic_name(k);
     match model.map(str::trim) {
         // "iMac" is the one Mac model that doesn't start with "Mac".
@@ -262,7 +269,16 @@ impl Node {
         };
         let dir = cfg.data_dir.clone();
         let store = Arc::new(blocking_on(move || Store::open(dir, opts)).await?);
-        store.set_people_source(Arc::new(membership::people_both));
+        // A shared group this device is no current member of names nobody here: between the
+        // `Remove` arriving (a session stores it) and the group being forgotten when that
+        // session ends, its people (my own person name there too) must not show up as mine
+        // (`in_shared` is already false then).
+        store.set_people_source(Arc::new(|personal, shared, me| {
+            if !shared.is_empty() && !membership::is_member(shared, &me) {
+                return membership::people_both(personal, &[], me);
+            }
+            membership::people_both(personal, shared, me)
+        }));
         let device = store.device_id();
         let secrets = cfg.secrets.clone();
         let identity = Arc::new(DeviceIdentity::load_or_create(secrets.as_ref(), device)?);
@@ -295,6 +311,7 @@ impl Node {
             .unwrap_or(false);
         let removed = group.config()?.is_some()
             && (removed_flag || (!log.is_empty() && !membership::is_member(&log, &device)));
+        hub.set_removed(removed);
 
         let listen = SocketAddr::new(
             cfg.listen_addr.unwrap_or_else(default_listen_addr),
@@ -334,6 +351,7 @@ impl Node {
                 paused: settings.sync_paused,
                 removed,
                 leaving: false,
+                departing_shared: false,
                 shut: false,
                 sessions: HashMap::new(),
                 dialers: HashMap::new(),
@@ -418,7 +436,7 @@ impl Node {
                 loop {
                     tokio::time::sleep(every).await;
                     let Some(inner) = weak.upgrade() else { return };
-                    if let Err(e) = inner.sync_person_in_shared() {
+                    if let Err(e) = inner.keep_person_in_shared() {
                         tracing::warn!(error = %e, "keeping my devices in the shared group failed");
                     }
                     for layer in [crate::layer::Layer::Personal, crate::layer::Layer::Shared] {
@@ -461,6 +479,13 @@ impl Node {
     pub async fn shutdown(&self) {
         let i = &self.inner;
         lock(&i.state).shut = true;
+        // Invitations sent from here are withdrawn: nobody is admitted once this device is off.
+        let outgoing: Vec<_> = lock(&i.invites).outgoing.drain().map(|(_, c)| c).collect();
+        for c in outgoing {
+            c.cancel();
+        }
+        // "Ask to join" requests too, both ways: nothing is admitted once this device is off.
+        i.end_join_requests();
         i.recompute_gate();
         // Sessions end on the closed gate; wait for them (bounded).
         let mut gen = i.sessions_gen.subscribe();
@@ -554,6 +579,10 @@ impl Node {
             // Accepts nearby invites (`Preamble::Invite`).
             ("i".to_string(), "1".to_string()),
         ];
+        // Takes "Ask to join" requests (`Preamble::AskJoin`): only while in a group.
+        if i.takes_join_requests() {
+            txt.push(("j".to_string(), "1".to_string()));
+        }
         if !lock(&i.state).removed {
             if let Ok(Some(tag)) = i.group.discovery_tag(day_number(wall_ms())) {
                 txt.push(("g".to_string(), tag));
@@ -977,7 +1006,13 @@ impl Node {
         }
         // Someone's device now (or 1.0 admitter): leave my own groups first.
         if i.group.config()?.is_some() && !removed {
-            i.leave_shared_device().await?;
+            // From here on this device is leaving (as in `leave_group`): my person's shared
+            // group must not come back from my other devices, nor be told "my person left".
+            lock(&i.state).leaving = true;
+            if let Err(e) = i.leave_shared_device().await {
+                lock(&i.state).leaving = false;
+                return Err(e);
+            }
             i.sign_out().await?;
             i.forget_group()?;
         }
@@ -1021,9 +1056,11 @@ impl Node {
         })
     }
 
-    /// Remove another member (signed `Remove` entry). Connected members learn it at once
-    /// (the running sessions push the log); the removed device is told and stops syncing; it
-    /// keeps its data. Afterwards a password change is recommended (TC18, TC26, TC33).
+    /// Remove another of my devices (signed `Remove` entry in My devices and the shared group).
+    /// Connected members learn it at once (the running sessions push the log); the removed
+    /// device is told and stops syncing; it keeps its data. Afterwards a password change is
+    /// recommended (TC18, TC26, TC33). A teammate's device is refused (`Invalid`): teammates
+    /// are removed only as a whole person ([`Node::remove_person`]).
     pub fn remove_member(&self, device: &DeviceId) -> Result<()> {
         use crate::layer::Layer;
         let i = &self.inner;
@@ -1044,6 +1081,16 @@ impl Node {
                 return Err(CoreError::NotMember);
             }
             return Err(CoreError::NotFound(format!("member {device}")));
+        }
+        // Teammates are removed only as a whole person (`remove_person`, owner 28 Nov 2026):
+        // a device of another person in the shared group is never removed on its own.
+        if in_s && !in_p {
+            let st = membership::derive(&i.store.shared_log()?);
+            if st.person_of(device).is_some_and(|p| p != i.my_person_id()) {
+                return Err(CoreError::Invalid(
+                    "a teammate's device: remove the whole person".into(),
+                ));
+            }
         }
         // One of my devices leaves My devices, and with it the shared group.
         if in_p {
@@ -1126,9 +1173,9 @@ impl Node {
         self.inner.leave_shared_person().await
     }
 
-    /// Remove every device of a teammate (person id from [`MemberInfo::person`]). To take
-    /// this device out, use [`Node::leave_group`]; another of your own devices can be removed
-    /// one by one with [`Node::remove_member`].
+    /// Remove every device of a teammate (person id from [`MemberInfo::person`]); the only way
+    /// to remove a teammate. To take this device out, use [`Node::leave_group`]; another of
+    /// your own devices can be removed one by one with [`Node::remove_member`].
     pub fn remove_person(&self, person: &DeviceId) -> Result<usize> {
         let i = &self.inner;
         if *person == i.my_person_id() {
@@ -1235,6 +1282,7 @@ impl Node {
             my_device,
             expires: std::time::Instant::now() + DEVICE_CODE_TTL,
             wrong_tries: 0,
+            claimed: false,
         });
         Ok(Invite {
             code: format!("{}-{}", &raw[..4], &raw[4..]),
@@ -1383,6 +1431,10 @@ impl Inner {
             *g = None;
             return false;
         }
+        // An invite join with this code is running: it is that join's (not a wrong try).
+        if dc.claimed {
+            return false;
+        }
         let ok: bool = subtle_eq(normalize_code(presented).as_bytes(), dc.code.as_bytes());
         if ok {
             *g = None;
@@ -1395,13 +1447,31 @@ impl Inner {
         false
     }
 
-    /// The invite this device shows right now, for an admission.
+    /// The invite this device shows right now (claimed or not).
+    #[cfg(test)]
     pub(crate) fn current_invite(&self) -> Option<lp_crypto::InviteSecret> {
+        self.shown_invite(false)
+    }
+
+    /// The invite this device shows right now, claimed for one invite join: until that join
+    /// ends ([`Inner::invite_result`], [`Inner::release_invite`]) every other join with the
+    /// code is refused, so a one-time code admits one device even when two try it at once.
+    pub(crate) fn claim_invite(&self) -> Option<lp_crypto::InviteSecret> {
+        self.shown_invite(true)
+    }
+
+    fn shown_invite(&self, claim: bool) -> Option<lp_crypto::InviteSecret> {
         let mut g = lock(&self.device_code);
-        let dc = g.as_ref()?;
+        let dc = g.as_mut()?;
         if std::time::Instant::now() >= dc.expires {
             *g = None;
             return None;
+        }
+        if claim {
+            if dc.claimed {
+                return None;
+            }
+            dc.claimed = true;
         }
         Some(lp_crypto::InviteSecret {
             code: dc.code.clone(),
@@ -1415,9 +1485,20 @@ impl Inner {
         if ok {
             *g = None;
         } else if let Some(dc) = g.as_mut() {
+            dc.claimed = false;
             dc.wrong_tries += 1;
             if dc.wrong_tries >= DEVICE_CODE_MAX_TRIES {
                 *g = None;
+            }
+        }
+    }
+
+    /// An invite join that claimed `code` ended without using it up (it went away, timed out,
+    /// failed): the code works again, unless a new one replaced it.
+    pub(crate) fn release_invite(&self, code: &str) {
+        if let Some(dc) = lock(&self.device_code).as_mut() {
+            if dc.code == code {
+                dc.claimed = false;
             }
         }
     }
@@ -1498,6 +1579,11 @@ impl Inner {
 
     pub(crate) fn set_removed(&self, removed: bool) -> Result<()> {
         lock(&self.state).removed = removed;
+        // In a group again: its next removal is reported. Not on `true`: a session may learn
+        // the removal (and mark it here) before the one that stored it reports it.
+        if !removed {
+            self.hub.set_removed(false);
+        }
         self.store
             .set_setting(SETTING_REMOVED, &serde_json::Value::from(removed))?;
         self.recompute_gate();
@@ -1514,8 +1600,30 @@ impl Inner {
         if lock(&self.state).leaving {
             return;
         }
+        // A session ends a little after it learned the removal (it waits for the peer to
+        // close, see `lp_sync::CLOSE_LINGER`): this device may have joined again meanwhile.
+        if self
+            .store
+            .membership_log()
+            .is_ok_and(|l| membership::is_member(&l, &self.device))
+        {
+            return;
+        }
         if let Err(e) = self.set_removed(true) {
             tracing::warn!(error = %e, "cannot persist the removed state");
+        }
+        // A join may have stored this device's new admission between the check above and
+        // `set_removed(true)` (it stores the log, then clears "removed", then adds its dialer):
+        // look again, so a device that just joined again is never left marked removed.
+        if self
+            .store
+            .membership_log()
+            .is_ok_and(|l| membership::is_member(&l, &self.device))
+        {
+            if let Err(e) = self.set_removed(false) {
+                tracing::warn!(error = %e, "cannot persist the removed state");
+            }
+            return;
         }
         // Nothing to dial any more (the device stays reachable for invites).
         let dialers = std::mem::take(&mut lock(&self.state).dialers);
@@ -2249,12 +2357,55 @@ mod tests {
         n.shutdown().await;
     }
 
+    // Case: claims on one "Add my device" invite: claim it; claim again; the password path
+    // presents the code; the join ends with a wrong code; claim again and release it; claim,
+    // a new invite replaces it, release the old one.
+    // Expected: the first claim gives the code, a second one None (one join at a time); the
+    // password path is refused without a wrong try; a wrong code unclaims it and counts 1
+    // wrong try; after a release it can be claimed again; releasing a replaced code leaves the
+    // new one unclaimed and claimable, and the new one is not counted.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn an_invite_is_claimed_by_one_join_at_a_time() {
+        let dir = tempfile::tempdir().unwrap();
+        let n = founder(dir.path()).await;
+        let inv = n.new_invite(true).unwrap();
+        let raw = inv.code.replace('-', "");
+        let c = n.inner.claim_invite().expect("claimed");
+        assert_eq!((c.code.as_str(), c.my_device), (raw.as_str(), true));
+        assert!(n.inner.claim_invite().is_none(), "claimed by the first join");
+        assert!(!n.inner.check_device_code(&inv.code), "the claiming join's code");
+        assert_eq!(lock(&n.inner.device_code).as_ref().unwrap().wrong_tries, 0);
+        n.inner.invite_result(false);
+        {
+            let g = lock(&n.inner.device_code);
+            let dc = g.as_ref().unwrap();
+            assert_eq!((dc.claimed, dc.wrong_tries), (false, 1));
+        }
+        assert!(n.inner.claim_invite().is_some());
+        n.inner.release_invite(&raw);
+        assert!(n.inner.claim_invite().is_some(), "released");
+        let newer = n.new_invite(false).unwrap();
+        n.inner.release_invite(&raw);
+        {
+            let g = lock(&n.inner.device_code);
+            let dc = g.as_ref().unwrap();
+            assert_eq!(
+                (dc.code.as_str(), dc.claimed, dc.wrong_tries),
+                (newer.code.replace('-', "").as_str(), false, 0)
+            );
+        }
+        assert!(n.inner.claim_invite().is_some());
+        n.shutdown().await;
+    }
+
     // ---------------------------------------------------------------- removal after leaving
 
-    // Case: on_removed (a session reports this device removed) on a node in a group, and on a
-    // node in no group (e.g. after leave_group, a late session end).
-    // Expected: in a group → removed = true; in no group → nothing changes (removed stays
-    // false, so the device can create or join again).
+    // Case: on_removed (a session reports this device removed) on a node in no group (e.g.
+    // after leave_group, a late session end); on a node in a group whose log still lists it as
+    // a current member (a late session end after it joined again); then after its `Remove` is
+    // in the log.
+    // Expected: no group → nothing changes (removed stays false, so the device can create or
+    // join again); still listed → nothing changes either; removed in the log → removed = true.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn on_removed_is_ignored_outside_a_group() {
         let dir = tempfile::tempdir().unwrap();
@@ -2265,6 +2416,15 @@ mod tests {
         loner.shutdown().await;
 
         let member = founder(&dir.path().join("member")).await;
+        member.inner.on_removed();
+        assert!(!lock(&member.inner.state).removed, "still a current member");
+        let i = &member.inner;
+        let e = lp_crypto::sign_entry(
+            &i.identity,
+            lp_model::MemberOp::Remove { device: i.device },
+            i.store.now_hlc(),
+        );
+        i.store.append_members(&[e]).unwrap();
         member.inner.on_removed();
         assert!(lock(&member.inner.state).removed);
         member.shutdown().await;

@@ -45,7 +45,7 @@ RUST_ATTR = re.compile(r"^\s*#\[(?:tokio::)?test\b")
 RUST_FN = re.compile(r"^\s*(?:pub\s+)?(?:async\s+)?fn\s+([A-Za-z0-9_]+)")
 RUST_IGNORE = re.compile(r'^\s*#\[ignore(?:\s*=\s*"(.*)")?\]')
 SWIFT_FN = re.compile(r"^\s*(?:@MainActor\s+)?(?:override\s+)?func\s+(test[A-Za-z0-9_]*)\s*\(")
-TAG = re.compile(r"^\s*///?\s*(Case|Expected)\s*:\s*(.*)$", re.I)
+TAG = re.compile(r"^\s*///?\s*(Case|Expected)\s*(\([^)]*\))?\s*:\s*(.*)$", re.I)
 COMMENT = re.compile(r"^\s*///?\s?(.*)$")
 
 
@@ -65,7 +65,8 @@ def read_tags(lines: list[str], start: int, stop: int) -> tuple[str, str, int]:
         m = TAG.match(lines[i])
         if m:
             cur = cases if m.group(1).lower() == "case" else expected
-            cur.append(m.group(2).strip())
+            note = f" {m.group(2)}" if m.group(2) else ""   # "Expected (why): …" keeps the why
+            cur.append((m.group(3).strip() + note).strip())
             continue
         c = COMMENT.match(lines[i])
         if c and cur is not None and c.group(1).strip() and not lines[i].strip().startswith("// MARK"):

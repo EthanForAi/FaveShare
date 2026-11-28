@@ -177,25 +177,6 @@ final class AddressAndPasswordTests: XCTestCase {
         }
     }
 
-    func test_password_length_boundary_and_classes() {
-        // Case: 9 and 10 characters; repeated characters; common words; mixed classes.
-        // Expected: 9 → tooShort, 10 → evaluated; "abababababab" weak (≤3 unique); "LocalPocket2026!" weak (common word);
-        // "Maple-71-kite" strong (4 classes); "maplekitefern" weak (1 class); "maple-kite-fern" good (2 classes + 14 chars);
-        // "maple-kite" fair (2 classes); labels exact.
-        XCTAssertEqual(PasswordStrength.evaluate("abcdefgh1"), .tooShort)
-        XCTAssertNotEqual(PasswordStrength.evaluate("abcdefgh12"), .tooShort)
-        XCTAssertEqual(PasswordStrength.evaluate("abababababab"), .weak)
-        XCTAssertEqual(PasswordStrength.evaluate("LocalPocket2026!"), .weak)
-        XCTAssertEqual(PasswordStrength.evaluate("Maple-71-kite"), .strong)
-        XCTAssertEqual(PasswordStrength.evaluate("maplekitefern"), .weak)
-        XCTAssertEqual(PasswordStrength.evaluate("maple-kite-fern"), .good)
-        XCTAssertEqual(PasswordStrength.evaluate("maple-kite"), .fair)
-        XCTAssertEqual([PasswordStrength.tooShort, .weak, .fair, .good, .strong].map(\.label),
-                       ["Use at least 10 characters", "Weak", "Fair", "Good", "Strong"])
-        let s = PasswordStrength.suggestion()
-        XCTAssertEqual(s.split(separator: "-").count, 3, s)
-    }
-
     func test_file_secret_store_sanitizes_key_names() throws {
         // Case: a key with a slash, spaces and a colon.
         // Expected: stored as one file "lp_identity_sign_key_1" inside the folder (never a subfolder), read back.

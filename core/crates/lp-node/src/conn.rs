@@ -82,6 +82,7 @@ impl Inner {
         match pre {
             Preamble::Join => self.clone().admit_conn(tx, rx, ip).await,
             Preamble::Invite => self.inbound_invite(tx, rx, ip).await,
+            Preamble::AskJoin => self.inbound_join_request(tx, rx).await,
             Preamble::Sync { nonce } | Preamble::SyncShared { nonce } => {
                 let layer = if matches!(pre, Preamble::SyncShared { .. }) {
                     Layer::Shared
@@ -106,7 +107,8 @@ impl Inner {
     }
 
     /// Admit a joining device (plain frames). Wrong passwords are counted and reported.
-    async fn admit_conn<S: FrameSender, R: FrameReceiver>(self: Arc<Self>, tx: S, rx: R, ip: IpAddr) {
+    async fn admit_conn<S: FrameSender, R: FrameReceiver>(self: Arc<Self>, tx: S, mut rx: R, ip: IpAddr) {
+        let deadline = Instant::now() + self.tuning.join_timeout;
         // The challenge comes from My devices, or from the shared group on a device without them.
         let personal = self.group.config().ok().flatten().filter(|_| !lock(&self.state).removed);
         let (cfg, log) = match personal {
@@ -119,6 +121,41 @@ impl Inner {
         if !membership::is_member(&log, &self.device) {
             return;
         }
+        // The joiner's first message says whether it joins with an invite code. Such a join
+        // claims the invite now, before anything else: a one-time code admits one device, and
+        // a second device joining with it at the same moment is refused (WrongDeviceCode).
+        let Ok(Ok(Some(hello))) = tokio::time::timeout_at(deadline, rx.recv()).await else {
+            return;
+        };
+        let invite = if hello_is_invite(&hello) {
+            self.claim_invite()
+        } else {
+            None
+        };
+        let rx = Replay {
+            first: Some(hello),
+            inner: rx,
+        };
+        let code = invite.as_ref().map(|i| i.code.clone());
+        self.clone()
+            .admit_claimed(tx, rx, ip, (cfg, log), invite, deadline)
+            .await;
+        // Not used up and not a wrong code (the joiner went away, a timeout, a failure after
+        // the code was right): it works again.
+        if let Some(c) = code {
+            self.release_invite(&c);
+        }
+    }
+
+    async fn admit_claimed<S: FrameSender, R: FrameReceiver>(
+        self: Arc<Self>,
+        tx: S,
+        rx: R,
+        ip: IpAddr,
+        (cfg, log): (lp_crypto::GroupConfig, Vec<MemberEntry>),
+        invite: Option<lp_crypto::InviteSecret>,
+        deadline: Instant,
+    ) {
         // A joiner that becomes a new person goes to the shared group (1.1), made if needed.
         let me = self.clone();
         let shared_fn = move || -> lp_model::Result<(lp_crypto::GroupConfig, Vec<MemberEntry>)> {
@@ -145,7 +182,6 @@ impl Inner {
         let store = self.store.clone();
         let persist = move |e: &MemberEntry| store.append_members(std::slice::from_ref(e));
         let device_code = |c: &str| self.check_device_code(c);
-        let invite = self.current_invite();
         let on_invite = |ok: bool| self.invite_result(ok);
         let ctx = AdmitContext {
             shared: Some(&shared_fn),
@@ -163,10 +199,10 @@ impl Inner {
             invite: invite.as_ref(),
             on_invite: Some(&on_invite),
         };
-        match tokio::time::timeout(self.tuning.join_timeout, admit(&mut tx, &mut rx, &ctx)).await {
+        match tokio::time::timeout_at(deadline, admit(&mut tx, &mut rx, &ctx)).await {
             Ok(Ok(_)) => {
                 // A new device of mine joins my shared group too.
-                if let Err(e) = self.sync_person_in_shared() {
+                if let Err(e) = self.keep_person_in_shared() {
                     tracing::warn!(error = %e, "cannot add the new device to the shared group");
                 }
             }
@@ -530,6 +566,11 @@ impl Inner {
             Layer::Personal => events,
             Layer::Shared => Arc::new(crate::layer::SharedEvents(events)),
         };
+        let events: Arc<dyn EventSink> = Arc::new(RemovalEvents {
+            inner: self.self_ref.clone(),
+            layer,
+            next: events,
+        });
         let authority: Arc<dyn GroupAuthority> = Arc::new(LayerAuthority {
             inner: self.self_ref.clone(),
             layer,
@@ -549,5 +590,60 @@ impl Inner {
             clips: Some(self.store.clone()),
         };
         (ctx, wakers)
+    }
+}
+
+/// Whether a joiner's first message (`lp_crypto` join `Hello`) asks to join with an invite
+/// code. Anything else is not an invite join here (`admit` then refuses what it cannot read).
+fn hello_is_invite(frame: &[u8]) -> bool {
+    #[derive(serde::Deserialize)]
+    enum Hello {
+        Hello {
+            #[serde(default)]
+            invite: bool,
+        },
+    }
+    matches!(
+        lp_model::bytes::from_cbor::<Hello>(frame),
+        Ok(Hello::Hello { invite: true })
+    )
+}
+
+/// A receiver that hands out a frame already read first.
+struct Replay<R> {
+    first: Option<Vec<u8>>,
+    inner: R,
+}
+
+impl<R: FrameReceiver> FrameReceiver for Replay<R> {
+    async fn recv(&mut self) -> Result<Option<Vec<u8>>> {
+        match self.first.take() {
+            Some(f) => Ok(Some(f)),
+            None => self.inner.recv().await,
+        }
+    }
+}
+
+/// A session's events: the moment it learns this device was removed, the node acts on it
+/// (removed state, or the shared group forgotten) before the app hears of it. The session
+/// itself ends a little later (it waits for the peer to close, `lp_sync::CLOSE_LINGER`); its
+/// end calls the same handlers again, which then do nothing.
+struct RemovalEvents {
+    inner: std::sync::Weak<Inner>,
+    layer: Layer,
+    next: Arc<dyn EventSink>,
+}
+
+impl EventSink for RemovalEvents {
+    fn emit(&self, event: CoreEvent) {
+        if matches!(event, CoreEvent::RemovedFromGroup) {
+            if let Some(i) = self.inner.upgrade() {
+                match self.layer {
+                    Layer::Personal => i.on_removed(),
+                    Layer::Shared => i.on_removed_from_shared(),
+                }
+            }
+        }
+        self.next.emit(event);
     }
 }

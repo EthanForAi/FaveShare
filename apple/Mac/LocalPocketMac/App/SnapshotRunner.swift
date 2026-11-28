@@ -63,6 +63,15 @@ enum SnapshotRunner {
                             env.devices.incomingInvite = IncomingInvite(id: 2, fromName: "Wen's iPhone", fromKind: .iphone, personName: "Wen",
                                                                         people: ["Wen", "Anna"], number: 47)
                         }),
+                        ("askjoin-waiting", {
+                            env.devices.incomingInvite = nil
+                            env.devices.outgoingJoin = .init(request: OutgoingJoinRequest(id: 5, number: 58), model: "MacBook Air")
+                        }),
+                        ("askjoin-joined", { env.devices.outgoingJoin?.outcome = .joined }),
+                        ("askjoin-prompt", {
+                            env.devices.outgoingJoin = nil
+                            env.devices.incomingJoin = IncomingJoinRequest(id: 6, fromName: "Anna", fromKind: .iphone, number: 58)
+                        }),
                     ]
                     for (name, setUp) in sheets {
                         setUp()
@@ -72,6 +81,7 @@ enum SnapshotRunner {
                         }
                     }
                     env.devices.incomingInvite = nil
+                    env.devices.incomingJoin = nil
                     try? await Task.sleep(for: .milliseconds(600))
                     // Import from Apple Notes (demo folders): intro, folder choice, result.
                     let notesSteps: [(String, () async -> Void)] = [
@@ -115,13 +125,6 @@ enum SnapshotRunner {
                 try? await Task.sleep(for: .seconds(1))
                 captureQuickPanel(to: out.appendingPathComponent("quickpanel-\(suffix).png"))
                 env.quickPanel?.hide()
-                if mock {
-                    // Sheets and popovers are separate windows: render their content on its own.
-                    await env.devices.makeInvite(myDevice: false)
-                    await capture(InviteSheet().environment(env), appearance: NSApp.effectiveAppearance,
-                                  to: out.appendingPathComponent("invite-\(suffix).png"))
-                    env.devices.invite = nil
-                }
             }
             NSApp.terminate(nil)
         }

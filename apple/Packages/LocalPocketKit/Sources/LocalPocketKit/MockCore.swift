@@ -566,8 +566,18 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
                                       status: CoreText.member(online ? .upToDate : .waitingForNetwork, online: online), favoriteCount: nil,
                                       statusCode: online ? .upToDate : .waitingForNetwork))
         }
+        let teammates = demoTeammates && hasGroup && !removed
+        if teammates {
+            // Demo: Anna, another person in the shared group, with two devices.
+            for (id, name, kind) in [("demo-anna-iphone", "Anna's iPhone", DeviceKind.iphone), ("demo-anna-mac", "Anna's MacBook", .mac)] {
+                members.append(DeviceInfo(id: id, name: name, kind: kind, isThisDevice: false, online: true,
+                                          status: CoreText.member(.upToDate, online: true), favoriteCount: nil, statusCode: .upToDate,
+                                          personId: Self.demoTeammateId, personName: "Anna"))
+            }
+        }
+        let shared = demoShared || teammates
         return GroupState(hasGroup: (hasGroup && !removed) || demoShared, members: members, passwordChangeRecommended: pwNudge, removedFromGroup: removed,
-                          myPersonName: personName, isTeam: demoShared, autoPassword: autoPassword, inShared: demoShared)
+                          myPersonName: personName, isTeam: shared, autoPassword: autoPassword, inShared: shared)
     }
 
     public func createGroup(password: String, personName: String?) async throws {
@@ -610,7 +620,16 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         emit(.membersChanged)
     }
 
+    /// Demo: Anna (two devices) is another person in this group (UI tests of teammate rows).
+    public var demoTeammates = false
+    public static let demoTeammateId = "p-anna"
+
     public func removePerson(personId: String) async throws {
+        if demoTeammates, personId == Self.demoTeammateId {
+            demoTeammates = false
+            emit(.membersChanged)
+            return
+        }
         // Every mock member is this person's device (no teammates), so like the core: this
         // person is refused, anyone else is not found.
         if personId.isEmpty || personId == deviceId { throw CoreError.invalid("that is you: remove your devices one by one or leave") }
@@ -788,7 +807,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     /// Devices the Nearby list shows (demo mode, previews, screenshots).
     public var demoNearby: [NearbyDevice] = [
         NearbyDevice(id: "demo-iphone", model: "iPhone 17", kind: .iphone, shortCode: "4821", inOtherGroup: false),
-        NearbyDevice(id: "demo-mac", model: "MacBook Air", kind: .mac, shortCode: "0937", inOtherGroup: true),
+        NearbyDevice(id: "demo-mac", model: "MacBook Air", kind: .mac, shortCode: "0937", inOtherGroup: true, canAskToJoin: true),
     ]
     /// How a simulated invitation ends, and after how long.
     public var demoInviteOutcome: InviteOutcome = .joined
@@ -869,6 +888,74 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
                                  people: mine ? [person].compactMap { $0 } : [person, "Anna"].compactMap { $0 }, number: 47, mine: mine)
         demoIncoming = inv
         emit(.inviteReceived(inv))
+    }
+
+    // MARK: Ask to join (simulated)
+
+    /// How a simulated "Ask to join" ends, and after how long.
+    public var demoJoinOutcome: InviteOutcome = .joined
+    public var demoJoinDelay: Duration = .seconds(2)
+    /// A request to show on this device (demo mode, screenshots of the prompt).
+    public var demoIncomingJoin: IncomingJoinRequest?
+    /// Requests sent and not answered or withdrawn yet.
+    private var outgoingJoins: Set<UInt64> = []
+
+    public func askToJoin(nearbyId: String, name: String?) async throws -> OutgoingJoinRequest {
+        guard gateOpen else { throw CoreError.networkNotAllowed }
+        guard lock.withLock({ demoNearby.contains { $0.id == nearbyId && $0.canAskToJoin } }) else { throw CoreError.notFound }
+        let out = OutgoingJoinRequest(id: UInt64.random(in: 1...1_000_000), number: 58)
+        let outcome = demoJoinOutcome, delay = demoJoinDelay
+        let cleanName = name.flatMap { Self.hasVisible($0) ? Self.sanitizedName($0) : nil }
+        lock.withLock { _ = outgoingJoins.insert(out.id) }
+        Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard let self else { return }
+            // Like the core: a withdrawn request ends without an answer.
+            guard self.lock.withLock({ self.outgoingJoins.remove(out.id) }) != nil else { return }
+            if outcome == .joined {
+                self.hasGroup = true
+                self.removed = false
+                self.demoShared = true
+                self.password = nil
+                self.autoPassword = false
+                self.pwNudge = false
+                if let cleanName { self.personName = cleanName }
+                self.lock.withLock { self.demoNearby.removeAll { $0.id == nearbyId } }
+                self.emit(.membersChanged)
+                self.emit(.nearbyChanged)
+            }
+            self.emit(.joinRequestAnswered(id: out.id, outcome: outcome))
+        }
+        return out
+    }
+
+    public func cancelJoinRequest(id: UInt64) async { _ = lock.withLock { outgoingJoins.remove(id) } }
+
+    public func pendingJoinRequest() async -> IncomingJoinRequest? { demoIncomingJoin }
+
+    public func answerJoinRequest(id: UInt64, accept: Bool) async throws {
+        guard demoIncomingJoin?.id == id else { throw CoreError.notFound }
+        demoIncomingJoin = nil
+        emit(.joinRequestClosed(id: id))
+        guard accept else { return }
+        // They join as a new person: this group becomes a shared one.
+        hasGroup = true
+        demoShared = true
+        emit(.membersChanged)
+    }
+
+    /// Show an "Ask to join" request here as if a nearby device sent one (demo mode).
+    public func simulateIncomingJoinRequest(from name: String = "Anna", kind: DeviceKind = .iphone) {
+        let req = IncomingJoinRequest(id: UInt64.random(in: 1...1_000_000), fromName: name, fromKind: kind, number: 58)
+        demoIncomingJoin = req
+        emit(.joinRequestReceived(req))
+    }
+
+    /// The asking side withdrew or the request timed out (demo mode).
+    public func simulateJoinRequestClosed() {
+        guard let id = demoIncomingJoin?.id else { return }
+        demoIncomingJoin = nil
+        emit(.joinRequestClosed(id: id))
     }
 
     // MARK: Settings

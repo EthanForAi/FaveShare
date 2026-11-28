@@ -205,17 +205,44 @@ pub async fn run_session<S: FrameSender, R: FrameReceiver>(
     let reader = reader_loop(rx, in_tx);
     tokio::pin!(reader);
     let joined = async { tokio::join!(main, writer) };
-    tokio::select! {
+    tokio::pin!(joined);
+    let mut reader_done = false;
+    let (m, w) = tokio::select! {
         biased;
-        (m, w) = joined => {
-            if let Err(e) = &w {
-                tracing::debug!(error = %e, "sync writer ended with error");
-            }
-            m
+        r = &mut joined => r,
+        // The reader ends only once the engine is gone and the peer closed: the writer is
+        // finishing.
+        _ = &mut reader => {
+            reader_done = true;
+            joined.await
         }
-        _ = &mut reader => Err(CoreError::Closed),
+    };
+    if let Err(e) = &w {
+        tracing::debug!(error = %e, "sync writer ended with error");
     }
+    // This side ended the session (it sent `Bye`; the writer has flushed it and closed its
+    // half): keep reading what the peer still sends until it closes too. Closing a socket
+    // with unread data resets the connection, and the peer then drops what it had not read
+    // yet: the last `Members` (our own leave) and the `Bye` (TCP reset on close, macOS and
+    // Linux alike).
+    // The same when the peer is no longer a member (`NotMember`, after `Bye`): it must read the
+    // log with its removal before the connection goes.
+    if !reader_done
+        && matches!(
+            &m,
+            Ok(SessionOutcome {
+                reason: EndReason::Cancelled | EndReason::Idle | EndReason::RemovedFromGroup,
+                ..
+            }) | Err(CoreError::NotMember)
+        )
+    {
+        let _ = tokio::time::timeout(CLOSE_LINGER, &mut reader).await;
+    }
+    m
 }
+
+/// How long a session that ended on this side waits for the peer to close after `Bye`.
+pub const CLOSE_LINGER: Duration = Duration::from_secs(2);
 
 /// Sends frames, control frames first. Ends when the engine drops its control sender.
 async fn writer_loop<S: FrameSender>(
@@ -258,7 +285,15 @@ async fn reader_loop<R: FrameReceiver>(mut rx: R, tx: mpsc::Sender<Incoming>) {
             Err(e) => Incoming::Err(e),
         };
         let terminal = !matches!(item, Incoming::Msg(_));
-        if tx.send(item).await.is_err() || terminal {
+        if tx.send(item).await.is_err() {
+            // The engine is gone (the session ended on this side): read and drop what the
+            // peer still sends until it closes, then end (see `CLOSE_LINGER`).
+            if !terminal {
+                while let Ok(Some(_)) = rx.recv().await {}
+            }
+            return;
+        }
+        if terminal {
             break;
         }
     }
@@ -273,6 +308,7 @@ enum Wake {
     Local,
     AssetReq,
     ClaimReleased,
+    RetryUnavailable,
     Flush,
     Ping,
     Timeout,
@@ -311,6 +347,12 @@ const MAX_INDEX_ENTRIES: usize = 10_000_000;
 const INDEX_ENTRIES_PER_FRAME: usize = 8_192;
 const IDS_PER_REQUEST: usize = 4_096;
 const FRAME_MARGIN: usize = 4_096;
+/// A file the peer said it does not have is asked for again after this long, then after twice
+/// as long each time, up to [`UNAVAILABLE_RETRY_MAX`]. Nothing tells us when the peer gets it:
+/// a relay (my Mac between a teammate's Mac and my iPhone) says "unavailable" while it is still
+/// fetching the file itself and has it a moment later.
+const UNAVAILABLE_RETRY_FIRST: Duration = Duration::from_secs(1);
+const UNAVAILABLE_RETRY_MAX: Duration = Duration::from_secs(60);
 
 fn fingerprint(r: &SyncRecord) -> Option<u64> {
     use std::hash::{Hash, Hasher};
@@ -362,6 +404,8 @@ struct Engine {
     // downloads
     dl: Option<Download>,
     excluded: BTreeMap<AssetHash, Excl>,
+    /// Files the peer said it does not have: when to ask again and the wait before that.
+    unavailable: BTreeMap<AssetHash, (Instant, Duration)>,
     retried: BTreeSet<AssetHash>,
     assets_dirty: bool,
     downloads_idle: bool,
@@ -419,6 +463,7 @@ impl Engine {
             peer_idle: false,
             dl: None,
             excluded: BTreeMap::new(),
+            unavailable: BTreeMap::new(),
             retried: BTreeSet::new(),
             assets_dirty: true,
             downloads_idle: false,
@@ -538,6 +583,7 @@ impl Engine {
         let flush_at = self.flush_at;
         let ping_at = self.last_sent + self.ctx.config.idle_ping;
         let timeout_at = self.ctx.config.idle_timeout.map(|t| self.last_recv + t);
+        let retry_at = self.next_unavailable_retry();
         let ctrl = self.ctrl.clone();
         let control = self.ctx.control.clone();
         tokio::select! {
@@ -550,6 +596,7 @@ impl Engine {
             _ = ar.notified() => Wake::AssetReq,
             _ = claims.released(), if watch_claims => Wake::ClaimReleased,
             _ = sleep_until_opt(flush_at) => Wake::Flush,
+            _ = sleep_until_opt(retry_at) => Wake::RetryUnavailable,
             _ = tokio::time::sleep_until(ping_at) => Wake::Ping,
             _ = sleep_until_opt(timeout_at) => Wake::Timeout,
             _ = ctrl.closed() => Wake::Closed,
@@ -583,8 +630,19 @@ impl Engine {
                 self.assets_dirty = true;
                 Ok(None)
             }
+            Wake::RetryUnavailable => {
+                let now = Instant::now();
+                for (h, (at, _)) in &self.unavailable {
+                    if *at <= now && self.excluded.get(h) == Some(&Excl::Unavailable) {
+                        self.excluded.remove(h);
+                    }
+                }
+                self.assets_dirty = true;
+                Ok(None)
+            }
             Wake::AssetReq => {
                 self.excluded.clear();
+                self.unavailable.clear();
                 self.retried.clear();
                 self.assets_dirty = true;
                 Ok(None)
@@ -945,6 +1003,11 @@ impl Engine {
                 if self.dl.as_ref().is_some_and(|d| d.hash == hash) {
                     self.dl = None;
                     self.excluded.insert(hash, Excl::Unavailable);
+                    let wait = self
+                        .unavailable
+                        .get(&hash)
+                        .map_or(UNAVAILABLE_RETRY_FIRST, |(_, w)| (*w * 2).min(UNAVAILABLE_RETRY_MAX));
+                    self.unavailable.insert(hash, (Instant::now() + wait, wait));
                     self.out.assets_unavailable.push(hash);
                     self.assets_dirty = true;
                 }
@@ -1359,6 +1422,18 @@ impl Engine {
         self.assets_dirty = true;
     }
 
+    /// When a file the peer did not have is due to be asked for again (`None`: none is).
+    fn next_unavailable_retry(&self) -> Option<Instant> {
+        if !self.ctx.config.download_assets {
+            return None;
+        }
+        self.unavailable
+            .iter()
+            .filter(|(h, _)| self.excluded.get(*h) == Some(&Excl::Unavailable))
+            .map(|(_, (at, _))| *at)
+            .min()
+    }
+
     async fn pump_downloads(&mut self) -> Result<()> {
         if !self.ctx.config.download_assets {
             self.downloads_idle = true;
@@ -1520,6 +1595,7 @@ impl Engine {
         let r = self.at(move |a| a.finish(&hash, size)).await;
         match r {
             Ok(true) => {
+                self.unavailable.remove(&hash);
                 self.out.assets_received.push(hash);
                 self.emit(CoreEvent::TransferFinished {
                     hash,

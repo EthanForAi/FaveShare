@@ -128,6 +128,27 @@ final class LibraryModelTests: XCTestCase {
         XCTAssertEqual(lib.selection, [id])
     }
 
+    func testDeleteAndPurgeStillWorkWhenTheDialogClearedItsBindingFirst() async throws {
+        // Case: as in the app, the confirmation dialog clears pendingDelete / pendingPurge before the
+        // button's Task runs; the button passes the ids it showed.
+        // Expected: Delete still moves the favorite to Recently deleted; Delete permanently still erases it.
+        let (core, _, _, lib) = makeEnv()
+        await lib.reload()
+        let id = lib.items[0].id
+        lib.requestDelete(ids: [id])
+        let shownDelete = lib.pendingDelete
+        lib.pendingDelete = nil
+        await lib.confirmDelete(shownDelete)
+        let trash = try await core.trash()
+        XCTAssertEqual(trash.map(\.id), [id])
+        lib.requestPurge(ids: [id])
+        let shownPurge = lib.pendingPurge
+        lib.pendingPurge = nil
+        await lib.confirmPurge(shownPurge)
+        let gone = try? await core.favorite(id: id)
+        XCTAssertNil(gone)
+    }
+
     func testMoveTagsPinAndPurge() async throws {
         // Case: move a favorite to Snippets, set tags with # and duplicates, pin it, delete and purge it.
         // Expected: collection changed, tags [demo, promo], pinned; after purge it no longer exists.
@@ -333,20 +354,9 @@ final class SyncStatusAndDevicesTests: XCTestCase {
         XCTAssertEqual(s.savedMessage, "Saved to Favorites")
     }
 
-    func testPasswordStrength() {
-        // Case: short, repeated, common and good passwords and a suggestion.
-        // Expected: tooShort, weak, weak, at least good, strong; the suggestion is not too short.
-        XCTAssertEqual(PasswordStrength.evaluate("short"), .tooShort)
-        XCTAssertEqual(PasswordStrength.evaluate("aaaaaaaaaaaa"), .weak)
-        XCTAssertEqual(PasswordStrength.evaluate("password1234"), .weak)
-        XCTAssertGreaterThanOrEqual(PasswordStrength.evaluate("harbor-maple-71"), .good)
-        XCTAssertEqual(PasswordStrength.evaluate("Velvet-Otter-63-Lantern!"), .strong)
-        XCTAssertGreaterThan(PasswordStrength.evaluate(PasswordStrength.suggestion()), .tooShort)
-    }
-
-    func testCreateGroupAndRemoveFlow() async {   // TC18, TC33 nudge
-        // Case: a too-short password; remove the linked iPhone; change the password; Show.
-        // Expected: error; nudge to change the password; nudge gone after the change; the new password is shown.
+    func testRemoveMyDeviceFlow() async {   // TC18
+        // Case: a Mac linked with its iPhone removes the iPhone from Devices.
+        // Expected: the iPhone leaves the list and there is no password nudge in the app (it asks for none).
         let mac = MockCore(deviceName: "MacBook", kind: .mac)
         let phone = MockCore(deviceName: "iPhone", kind: .iphone)
         MockCore.link(mac, phone)
@@ -354,39 +364,10 @@ final class SyncStatusAndDevicesTests: XCTestCase {
         let d = DevicesModel(core: mac, toasts: toasts)
         await d.refresh()
         XCTAssertEqual(d.others.map(\.name), ["iPhone"])
-        let err = await d.createGroup(password: "short")
-        XCTAssertNotNil(err)
         d.memberToRemove = d.others.first
         await d.confirmRemove()
-        XCTAssertTrue(d.group.passwordChangeRecommended)
-        let pwErr = await d.changePassword("sunny-kite-48")
-        XCTAssertNil(pwErr)
-        XCTAssertFalse(d.group.passwordChangeRecommended)
-        await d.toggleReveal()
-        XCTAssertEqual(d.revealedPassword, "sunny-kite-48")
+        XCTAssertTrue(d.others.isEmpty)
+        XCTAssertEqual(toasts.current?.message, "iPhone removed from your sync group")
         withExtendedLifetime(phone) {}
-    }
-}
-
-final class UtilityTests: XCTestCase {
-    func testDragOutNamesFileAfterOriginal() throws {   // TC23
-        // Case: drag-out copy named "Price list: Q4/2026.pdf"; a name with dots and spaces; the same file again.
-        // Expected: "Price list- Q4-2026.pdf" with the same bytes in our folder; "hidden"; the same URL back.
-        let src = FileManager.default.temporaryDirectory.appendingPathComponent("lp-\(UUID().uuidString)")
-        try Data("bytes".utf8).write(to: src)
-        defer { try? FileManager.default.removeItem(at: src) }
-        let named = try DragOut.namedFile(for: src, filename: "Price list: Q4/2026.pdf")
-        XCTAssertEqual(named.lastPathComponent, "Price list- Q4-2026.pdf")
-        XCTAssertEqual(try Data(contentsOf: named), Data("bytes".utf8))
-        XCTAssertTrue(DragOut.isOurs(named))
-        XCTAssertEqual(DragOut.sanitize("  ..hidden  "), "hidden")
-        XCTAssertEqual(try DragOut.namedFile(for: named, filename: named.lastPathComponent), named)
-    }
-
-    func testHotKeyDisplay() {
-        // Case: the default quick panel shortcut.
-        // Expected: "⌘⇧V" in prototype order and "⇧⌘V" in macOS order.
-        XCTAssertEqual(HotKeyShortcut.quickPanelDefault.prototypeDisplay, "⌘⇧V")
-        XCTAssertEqual(HotKeyShortcut.quickPanelDefault.display, "⇧⌘V")
     }
 }

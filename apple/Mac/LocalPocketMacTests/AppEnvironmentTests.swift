@@ -89,8 +89,8 @@ final class AppEnvironmentTests: XCTestCase {
         XCTAssertNil(env.devices.outgoing)
         XCTAssertTrue(env.showPaywall); env.showPaywall = false
 
-        await env.devices.makeInvite(myDevice: true)
-        XCTAssertNil(env.devices.invite)
+        await env.devices.askToJoin(NearbyDevice(id: "demo-mac", model: "MacBook Air", kind: .mac, shortCode: nil, inOtherGroup: true, canAskToJoin: true))
+        XCTAssertNil(env.devices.outgoingJoin)
         XCTAssertTrue(env.showPaywall)
 
         let count = try await core.favorites(FavoriteQuery()).count

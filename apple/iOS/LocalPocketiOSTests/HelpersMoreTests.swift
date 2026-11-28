@@ -153,19 +153,15 @@ final class HelpersMoreTests: XCTestCase {
         XCTAssertNil(ClipboardReader.readIfChanged(pb, defaults: defaults))
     }
 
-    // MARK: Password strength
+    // MARK: Group secret
 
-    func testPasswordStrengthBoundaries() {
-        // Case: lengths and character classes around the thresholds (10 chars; score 24 / 32; < 5 unique).
-        // Expected: the level in each row.
-        let rows: [(String, PasswordStrength)] = [
-            ("", .tooShort), ("abcdefghi", .tooShort), ("家家家家家家家家家", .tooShort),
-            ("abcdefghij", .weak), ("abcdaaaaaa", .weak), ("家家家家家家家家家家", .weak),
-            ("abcdefghija", .fair), ("abcdefghi1", .fair), ("Abcdefghij1", .fair),
-            ("Abcdefgh1!", .strong), ("Abcdefghi1!", .strong),
-        ]
-        for (pw, expected) in rows { XCTAssertEqual(PasswordStrength.evaluate(pw), expected, pw) }
-        XCTAssertEqual(PasswordStrength.allLevels.map(\.fraction), [0.12, 0.38, 0.7, 1])
+    func testGroupSecretIsRandomAndLong() {
+        // Case: two random group passwords (made when creating a group; nobody types or sees them).
+        // Expected: 32 letters/digits each, and they differ.
+        let a = GroupSecret.random(), b = GroupSecret.random()
+        XCTAssertEqual(a.count, 32)
+        XCTAssertTrue(a.allSatisfy { $0.isLetter || $0.isNumber })
+        XCTAssertNotEqual(a, b)
     }
 
     // MARK: Manual address
@@ -314,6 +310,3 @@ final class HelpersMoreTests: XCTestCase {
     }
 }
 
-private extension PasswordStrength {
-    static var allLevels: [PasswordStrength] { [.tooShort, .weak, .fair, .strong] }
-}

@@ -938,7 +938,58 @@ impl LocalPocketNode {
         }))
     }
 
-    /// Removes another member; it is told at once if connected and keeps its data.
+    // ------------------------------------------------------------------ ask to join
+
+    /// Asks a nearby device (`can_ask_to_join`) to let this person join its shared group as a
+    /// new person; `name`: what its screen shows and teammates see (else this device's model
+    /// is shown). Returns once the request is on its way with the number both screens show;
+    /// the answer arrives as `FfiEvent::JoinRequestAnswered`. Joining moves all of my devices.
+    pub async fn ask_to_join(
+        &self,
+        nearby_id: String,
+        name: Option<String>,
+    ) -> Result<FfiOutgoingJoinRequest, FfiError> {
+        self.check_open()?;
+        let node = self.node.clone();
+        let o = self
+            .rt
+            .run(async move { Ok(node.ask_to_join(&nearby_id, name).await?) })
+            .await?;
+        Ok(FfiOutgoingJoinRequest {
+            id: o.id,
+            number: o.number,
+        })
+    }
+
+    /// Withdraws a request this device sent.
+    pub fn cancel_join_request(&self, id: u64) {
+        if self.check_open().is_err() {
+            return;
+        }
+        self.node.cancel_join_request(id);
+    }
+
+    /// The request waiting for an answer here, if any.
+    pub fn pending_join_request(&self) -> Option<FfiIncomingJoinRequest> {
+        if self.check_open().is_err() {
+            return None;
+        }
+        self.node.pending_join_request().map(Into::into)
+    }
+
+    /// Answers the request `id`. Accept: the asker's person joins this device's shared group
+    /// as a new person (one is made if there is none); returns once it is admitted.
+    /// `NotFound` if it was withdrawn or timed out.
+    pub async fn answer_join_request(&self, id: u64, accept: bool) -> Result<(), FfiError> {
+        self.check_open()?;
+        let node = self.node.clone();
+        self.rt
+            .run(async move { Ok(node.answer_join_request(id, accept).await?) })
+            .await
+    }
+
+    /// Removes another of my devices; it is told at once if connected and keeps its data. A
+    /// teammate's device is refused (`Invalid`): remove the whole person (`remove_person`).
     pub async fn remove_member(&self, device_id: String) -> Result<(), FfiError> {
         self.blocking(move |n| Ok(n.remove_member(&did(&device_id)?)?))
             .await

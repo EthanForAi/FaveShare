@@ -25,11 +25,11 @@ final class MockCoreNearbyInviteTests: XCTestCase {
     func testNearbyListFollowsTheNetwork() async {
         // Case: the demo nearby list on the network, off it, and on it again.
         // Expected: the two demo devices (iPhone 17 "4821" not in a group, MacBook Air "0937" in
-        // another group) while allowed; empty off the network.
+        // another group, takes "Ask to join") while allowed; empty off the network.
         let mac = inviter()
         let expected = [
             NearbyDevice(id: "demo-iphone", model: "iPhone 17", kind: .iphone, shortCode: "4821", inOtherGroup: false),
-            NearbyDevice(id: "demo-mac", model: "MacBook Air", kind: .mac, shortCode: "0937", inOtherGroup: true),
+            NearbyDevice(id: "demo-mac", model: "MacBook Air", kind: .mac, shortCode: "0937", inOtherGroup: true, canAskToJoin: true),
         ]
         let on = await mac.nearbyDevices()
         XCTAssertEqual(on, expected)
