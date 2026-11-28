@@ -27,8 +27,8 @@ final class MainFlowUITests: XCTestCase {
         share.tap()
         let sheet = app.otherElements["ActivityListView"]
         XCTAssertTrue(sheet.waitForExistence(timeout: 8), "system share sheet is shown")
-        let intro = "Pickup is at 3:15 at the north gate. "
-            + "We handle measuring, production and installation, usually within 3–4 weeks."
+        let intro = "Pickup is at 3:15 at the north gate. Grandma has the pickup card on Tuesdays and Thursdays, "
+            + "and Leo has swimming on Fridays."
         let shared = sheet.descendants(matching: .any).matching(NSPredicate(format: "label == %@", intro)).firstMatch
         XCTAssertTrue(shared.waitForExistence(timeout: 5), "the sheet shares the favorite's text")
         let copyAction = sheet.cells.matching(NSPredicate(format: "label == %@", "Copy")).firstMatch

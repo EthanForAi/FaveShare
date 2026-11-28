@@ -33,7 +33,7 @@ final class HistorySelectionUITests: XCTestCase {
         XCTAssertEqual(count(label), expected, "“\(label)” shown \(count(label))×, expected \(expected)×", file: file, line: line)
     }
 
-    // Case: open History (Cmd-2) in the mock app and click the "Thanks…", "ping 10.0.0.1" and docs link rows in turn,
+    // Case: open History (Cmd-2) in the mock app and click the "Happy birthday…", "ping 10.0.0.1" and recipe link rows in turn,
     // then back to "Thanks…" and two quick clicks to code and link.
     // Expected: each history row appears; with nothing selected "Thanks…" shows once; after each click the
     // clicked text shows twice (row + side panel) and the previously selected one once; finally link 2×, the others 1×.
