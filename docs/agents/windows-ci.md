@@ -34,7 +34,24 @@ lp-node / lp-ffi).
 | Kotlin `askToJoinAsANewPersonSharesATeamCollectionThenRemoveThePerson` (lateinit `again`) | the muted request is declined at once; the answer event can arrive before `askToJoin` returns (race, not Windows-specific) | the event filter awaits a `CompletableDeferred` with the request |
 | workflow: `:shared` / `:windows` tests never ran after a `:core` failure | Gradle stops at the first failing task | `--continue` |
 
+### Batch 2 (run 46122339118 = batch 1: every core crate green on Windows, lp-net in 22 s; `:core` / `:shared` green)
+
+| Failure | Root cause | Fix |
+|---|---|---|
+| lp-node `members_sync_directly_when_the_middle_is_away` (failed in both earlier runs) | not reproduced after batch 1 — passed with the dial / SO_REUSEADDR fixes | — |
+| `:windows` `PlatformTest.dataDirRules` (expected `/x/y`, was `\\x\\y`) | test compared with a Unix path string | compare with `File("/x/y").path` |
+| `:windows` `RealCoreIntegrationTest.crossDeviceWithLpCliPeer` (NPE reading the port) | `lp serve` dialed `--peer` before printing its `listening` line; the app core answered at once and an event line came first | `lp serve` validates peers first (usage error, no listening line, as before) and dials them after printing the line; the test names the line it got if it is not the listening line |
+
+### Batch 3 (run 46125815977 = batch 2: the JVM tests all green on Windows, MSI + EXE uploaded; one lp-node failure)
+
+| Failure | Root cause | Fix |
+|---|---|---|
+| lp-node `lost_secrets_with_a_surviving_library_start_outside_the_group` (`discovery_info()` None right after a restart; passed in the run before) | the listener binds in the background after `Node::start`; on Windows the bind landed after the assertion (test race) | the lp-node test harness's `boot` waits for `wait_listening` — a started test device is reachable |
+| (Mac, 1 in 7 local runs) lp-node `password_join_new_people_android_windows_into_apple_team` | a new person names itself after the join and the name reaches the founder by sync; the test checked right after the member count | waits until the founder has both names |
+
 ## Runs
 
 - 46117166214 (android-windows, before 6bce9e2) — baseline failures above.
-- 46121118643 (android-windows, 6bce9e2) — pending.
+- 46121118643 (android-windows, 6bce9e2) — lp-store and lp-ffi now green (the finish() fix); still lp-net (timeout), lp-cli, lp-node (`offline_device_cannot_be_invited`, `members_sync_directly_when_the_middle_is_away`), Kotlin `importFile…`.
+- 46122339118 (aw-windows, batch 1) — all core crates and `:core` / `:shared` green; 2 `:windows` failures (batch 2); MSI + EXE packaged.
+- 46125815977 (aw-windows, batch 2) — `:core` / `:shared` / `:windows` JVM tests green (113 Windows tests), MSI + EXE uploaded; lp-node 1 failure (batch 3).

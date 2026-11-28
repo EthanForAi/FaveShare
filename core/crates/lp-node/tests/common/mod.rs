@@ -213,7 +213,13 @@ async fn boot(
     events: Arc<Recorder>,
 ) -> Node {
     let cfg = node_config(name, dir, profile, tuning, secrets, events);
-    Node::start(cfg).await.expect("node starts")
+    let node = Node::start(cfg).await.expect("node starts");
+    // The listener binds in the background; a started test device is one that can be reached
+    // and advertised (on Windows the bind regularly lands after the first assertions).
+    node.wait_listening(Duration::from_secs(5))
+        .await
+        .expect("listening");
+    node
 }
 
 /// The configuration every test node starts with (loopback, any free port, network allowed).
