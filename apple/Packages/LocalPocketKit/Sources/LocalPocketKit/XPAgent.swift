@@ -20,6 +20,9 @@ public final class XPAgent {
     private let extra: Extra?
     private var done: Set<Int> = []
     private var arrivedAt: [String: Int64] = [:]
+    /// Outcomes of invitations / join requests this device sent, by id (InviteAnswered, JoinRequestAnswered).
+    private var inviteOutcomes: [UInt64: String] = [:]
+    private var joinOutcomes: [UInt64: String] = [:]
     private var loop: Task<Void, Never>?
     private var events: Task<Void, Never>?
     /// Called after a `quit` command (the Mac app terminates; the iPhone app ignores it).
@@ -44,7 +47,12 @@ public final class XPAgent {
         let stream = core.events()
         events = Task { [weak self] in
             for await e in stream {
-                if case .itemArrived(let id, _, _) = e { self?.arrivedAt[id] = Self.now() }
+                switch e {
+                case .itemArrived(let id, _, _): self?.arrivedAt[id] = Self.now()
+                case .inviteAnswered(let id, let o, _): self?.inviteOutcomes[id] = o.rawValue
+                case .joinRequestAnswered(let id, let o): self?.joinOutcomes[id] = o.rawValue
+                default: break
+                }
             }
         }
         write("ready.json", ["t": Self.now(), "device": core.deviceName, "platform": platform])
@@ -140,7 +148,9 @@ public final class XPAgent {
                 "all": counts?.all ?? -1, "trash": counts?.trash ?? -1, "history": counts?.history ?? -1,
             ] as [String: Any]
         case "createGroup":
-            try await core.createGroup(password: try str(a, "password"), personName: a["person"] as? String)
+            // No password in the apps since 28 Nov 2026: a random internal one unless the conductor gives one.
+            let pw = a["password"] as? String ?? (UUID().uuidString + UUID().uuidString)
+            try await core.createGroup(password: pw, personName: a["person"] as? String)
             await onChange()
             return nil
         case "deviceCode":
@@ -165,6 +175,51 @@ public final class XPAgent {
             return nil
         case "network":
             await core.setNetworkAllowed(a["allowed"] as? Bool ?? true)
+            return nil
+        // Joining by invitation and "Ask to join" (same names and answers as XpAgent.kt).
+        case "info":
+            guard let i = await core.discoveryInfo() else { return NSNull() }
+            return ["port": Int(i.port), "instance": i.instanceName, "txt": i.txt] as [String: Any]
+        case "see":
+            // What DNS-SD would report for another agent's `info` (static, for loopback runs).
+            let t = a["txt"] as? [String: String] ?? [:]
+            let e = PeerEndpoint(host: try str(a, "host"), port: try port(a), name: t["n"] ?? "", kind: DeviceKind(rawValue: t["k"] ?? "") ?? .other,
+                                 shortCode: t["c"], groupTag: t["g"], instanceName: a["instance"] as? String,
+                                 acceptsInvites: t["i"] == "1", sharedTag: t["s"], acceptsJoinRequests: t["j"] == "1")
+            await core.peersChanged([e])
+            return nil
+        case "nearby":
+            return await core.nearbyDevices().map { ["id": $0.id, "model": $0.model, "kind": $0.kind.rawValue, "inOtherGroup": $0.inOtherGroup, "canAskToJoin": $0.canAskToJoin] as [String: Any] }
+        case "inviteNearby":
+            let o = try await core.invite(nearbyId: try str(a, "id"), mine: a["mine"] as? Bool ?? false)
+            return ["id": Int(o.id), "number": o.number]
+        case "inviteOutcome":
+            return ["outcome": Self.nul(inviteOutcomes[UInt64(a["id"] as? Int ?? -1)])]
+        case "pendingInvite":
+            guard let i = await core.pendingInvite() else { return NSNull() }
+            return ["id": Int(i.id), "number": i.number, "mine": i.mine, "fromName": i.fromName] as [String: Any]
+        case "answerInvite":
+            try await core.answerInvite(id: UInt64(a["id"] as? Int ?? -1), accept: a["accept"] as? Bool ?? true, name: a["name"] as? String)
+            await onChange()
+            return nil
+        case "askToJoin":
+            let o = try await core.askToJoin(nearbyId: try str(a, "id"), name: a["name"] as? String)
+            return ["id": Int(o.id), "number": o.number]
+        case "joinOutcome":
+            return ["outcome": Self.nul(joinOutcomes[UInt64(a["id"] as? Int ?? -1)])]
+        case "cancelJoin":
+            await core.cancelJoinRequest(id: UInt64(a["id"] as? Int ?? -1))
+            return nil
+        case "pendingJoin":
+            guard let r = await core.pendingJoinRequest() else { return NSNull() }
+            return ["id": Int(r.id), "number": r.number, "fromName": r.fromName] as [String: Any]
+        case "answerJoin":
+            try await core.answerJoinRequest(id: UInt64(a["id"] as? Int ?? -1), accept: a["accept"] as? Bool ?? true)
+            await onChange()
+            return nil
+        case "removePerson":
+            try await core.removePerson(personId: try str(a, "personId"))
+            await onChange()
             return nil
         case "removeMember":
             try await core.removeMember(deviceId: try str(a, "deviceId"))
