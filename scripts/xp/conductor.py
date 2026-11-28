@@ -500,7 +500,9 @@ def suite_file(devs):
                     st = it["localState"]
                     devs[r].cmd("ensureLocal", id=it["id"], timeout=60)
                 f = wait_for(lambda: (lambda x: x if x.get("present") else None)(devs[r].cmd("file", id=it["id"])), 120, 1) or {}
-                if f.get("sha256") == w["sha256"]:
+                if size > (20 << 20) and phone and st != "remote":
+                    ok = False; res.append(f"{r}: was {st} before it was opened (expected remote)")
+                elif f.get("sha256") == w["sha256"]:
                     res.append(f"{r}: ok" + (f" (on demand, was {st})" if size > (20 << 20) and phone else ""))
                 else:
                     ok = False; res.append(f"{r}: bytes missing/differ")
@@ -546,12 +548,15 @@ def suite_remove():
         cid = f"XP-DEV-RM-{remover}-{victim}"
         devs = None
         try:
-            devs = group4(team=True)
+            devs = group4(team=False)   # plan: G4, one person — removing one of my own devices
             vid = devs[victim].cmd("state")["deviceId"]
             devs[remover].cmd("removeMember", deviceId=vid)
-            told = wait_for(lambda: devs[victim].cmd("state")["removed"] or not devs[victim].cmd("state")["hasGroup"], 30)
-            others = all(wait_for(lambda o=o: members_ok(devs[o], 3), 30) for o in "MIAW" if o != victim)
-            record(cid, "removed device is told it was removed; the other three list 3 devices", f"removed seen: {bool(told)}; others 3: {others}", bool(told) and others)
+            told = wait_for(lambda: devs[victim].cmd("state")["removed"], 30)
+            others = all(wait_for(lambda o=o: members_ok(devs[o], 3), 15) for o in "MIAW" if o != victim)
+            pw = {o: devs[o].cmd("state")["passwordChangeRecommended"] for o in "MIAW" if o != victim}
+            pw_ok = pw[remover] and not any(v for o, v in pw.items() if o != remover)
+            record(cid, "victim shows removed; the other three list 3 devices ≤ 15 s; only the remover is asked to change the password",
+                   f"victim removed: {bool(told)}; others 3: {others}; password prompt {pw}", bool(told) and others and pw_ok)
         except Exception as e:
             record(cid, "remove", f"error: {e}", False)
         finally:
