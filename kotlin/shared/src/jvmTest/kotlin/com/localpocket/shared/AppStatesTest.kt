@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
@@ -116,33 +117,59 @@ class DevicesStateTest {
     }
 
     @Test
-    fun removingThePhoneNudgesThePasswordAndTellsThePhone() = runTest {
-        // Case: the PC removes the phone.
-        // Expected: the PC shows one member and passwordChangeRecommended; the phone's holder sees
-        // removedFromGroup.
+    fun removingMyPhoneTellsThePhone() = runTest {
+        // Case: the PC removes the phone (one of my own devices).
+        // Expected: the PC shows one member; the phone's holder sees removedFromGroup.
         val pc = FakeCore("PC", DeviceKind.WINDOWS, seed = false, now = TickClock())
         val phone = FakeCore("Pixel", DeviceKind.ANDROID, seed = false, now = TickClock())
         FakeCore.link(pc, phone)
         val s = DevicesState(pc, uiScope())
         val p = DevicesState(phone, uiScope()); advanceUntilIdle()
+        assertEquals(true, s.isMine(s.ui.value.group!!.members.first { it.id == phone.deviceId }))
         s.removeMember(phone.deviceId); advanceUntilIdle()
         assertEquals(1, s.ui.value.group?.members?.size)
-        assertEquals(true, s.ui.value.group?.passwordChangeRecommended)
         assertEquals(true, p.ui.value.removedFromGroup)
     }
 
     @Test
-    fun renamePasswordAndErrors() = runTest {
-        // Case: rename this device, change the password to a short one then a long one, reveal it.
-        // Expected: the new name in the member list; "Use at least 10 characters."; the new password.
+    fun teammatesGoOnlyAsAWholePerson() = runTest {
+        // Case: a group with teammate Anna (iPhone + MacBook). Try to remove Anna's iPhone alone
+        // through the holder, then directly through the core; then "Remove Anna".
+        // Expected: two people (me, Anna with 2 devices, not mine); the holder ignores the single
+        // device; the core refuses it (Invalid); removing the person drops both her devices and the
+        // group is no longer a team.
+        val core = emptyFake(group = true)
+        val anna = core.addTeammate("Anna", "Anna's iPhone" to DeviceKind.IPHONE, "Anna's MacBook" to DeviceKind.MAC)
+        val s = DevicesState(core, uiScope()); advanceUntilIdle()
+        val people = s.ui.value.people
+        assertEquals(listOf(true, false), people.map { it.isMe })
+        assertEquals("Anna", people[1].name)
+        assertEquals(listOf("Anna's iPhone", "Anna's MacBook"), people[1].devices.map { it.name })
+        assertEquals(true, s.ui.value.group?.inShared)
+        val iphone = people[1].devices[0]
+        assertEquals(false, s.isMine(iphone))
+        s.removeMember(iphone.id); advanceUntilIdle()
+        assertEquals(3, s.ui.value.group?.members?.size)
+        assertFailsWith<CoreError.Invalid> { core.removeMember(iphone.id) }
+        s.removePerson(anna.personId); advanceUntilIdle()
+        assertEquals(1, s.ui.value.group?.members?.size)
+        assertEquals(false, s.ui.value.group?.inShared)
+        s.removePerson(anna.personId); advanceUntilIdle()
+        assertEquals("This item no longer exists.", s.error.value)
+    }
+
+    @Test
+    fun renameAndPersonName() = runTest {
+        // Case: rename this device; set my person name; set a blank one.
+        // Expected: the new name in the member list and as my person name; an error for blank.
         val core = emptyFake(group = true)
         val s = DevicesState(core, uiScope()); advanceUntilIdle()
         s.renameThisDevice("Kitchen tablet"); advanceUntilIdle()
         assertEquals("Kitchen tablet", s.ui.value.group?.members?.first()?.name)
-        s.changePassword("short"); advanceUntilIdle()
-        assertEquals("Use at least 10 characters.", s.error.value)
-        s.changePassword("a much longer one"); advanceUntilIdle()
-        assertEquals("a much longer one", s.revealPassword())
+        s.setPersonName("Wen"); advanceUntilIdle()
+        assertEquals("Wen", s.ui.value.group?.myPersonName)
+        s.setPersonName("   "); advanceUntilIdle()
+        assertNotNull(s.error.value)
     }
 
     @Test
@@ -163,6 +190,193 @@ class DevicesStateTest {
         assertEquals("Wen's Mac", s.ui.value.incoming?.fromName)
         s.answer(accept = false); advanceUntilIdle()
         assertNull(s.ui.value.incoming)
+    }
+
+    @Test
+    fun askToJoinOnlyWhereAllowedAndOneAtATime() = runTest {
+        // Case: nearby are the iPhone (not in a group) and the MacBook (in a group, j=1). Ask the
+        // iPhone; ask the MacBook (stays waiting); ask again and invite while it waits; cancel.
+        // Expected: joinable = [MacBook]; asking the iPhone fails (not found); the MacBook request
+        // shows number 58 and makes the holder busy; a second ask and an invite are ignored while
+        // busy; cancel clears it and the core no longer has an outgoing request.
+        val core = emptyFake()
+        val s = DevicesState(core, uiScope()); advanceUntilIdle()
+        assertEquals(listOf("MacBook Air"), s.ui.value.joinable.map { it.model })
+        assertNull(s.askToJoin("demo-iphone", "Ben"))
+        assertEquals("This item no longer exists.", s.error.value)
+        val r = assertNotNull(s.askToJoin("demo-mac", "Ben"))
+        assertEquals("58", r.numberText)
+        assertEquals(true, s.ui.value.busy)
+        assertNull(s.askToJoin("demo-mac", "Ben"))
+        assertNull(s.invite("demo-iphone", mine = false))
+        assertEquals(r.id, core.outgoingJoinId)
+        s.cancelJoinRequest(); advanceUntilIdle()
+        assertNull(s.ui.value.outgoingJoin)
+        assertEquals(false, s.ui.value.busy)
+        assertNull(core.outgoingJoinId)
+    }
+
+    @Test
+    fun askToJoinAnswers() = runTest {
+        // Case: every answer a request can get (declined, busy, already a member, no answer,
+        // failed), then joined.
+        // Expected: each outcome lands in outgoingJoinAnswer with the Apple wording; Joined puts
+        // this device in a shared group and drops the MacBook from the nearby list.
+        val core = emptyFake()
+        val s = DevicesState(core, uiScope()); advanceUntilIdle()
+        val texts = mapOf(
+            InviteOutcome.DECLINED to "MacBook Air said no this time",
+            InviteOutcome.BUSY to "MacBook Air is answering someone else. Try again in a moment.",
+            InviteOutcome.ALREADY_MEMBER to "You're already in this group",
+            InviteOutcome.NO_ANSWER to "No answer from MacBook Air. Make sure FaveShare is open on it, then try again.",
+            InviteOutcome.FAILED to "Couldn't join through MacBook Air. Try again.",
+        )
+        for ((o, text) in texts) {
+            assertNotNull(s.askToJoin("demo-mac", null))
+            core.simulateJoinAnswer(o); advanceUntilIdle()
+            assertEquals(o, s.ui.value.outgoingJoinAnswer, "$o")
+            assertEquals(text, DevicesState.joinOutcomeText(o, "MacBook Air"))
+            assertEquals(false, s.ui.value.busy)
+            s.cancelJoinRequest()
+        }
+        assertEquals(false, core.groupState().hasGroup)
+        assertNotNull(s.askToJoin("demo-mac", "Ben"))
+        core.simulateJoinAnswer(InviteOutcome.JOINED); advanceUntilIdle()
+        assertEquals(InviteOutcome.JOINED, s.ui.value.outgoingJoinAnswer)
+        assertEquals("You joined the shared group on MacBook Air", DevicesState.joinOutcomeText(InviteOutcome.JOINED, "MacBook Air"))
+        assertEquals(true, s.ui.value.group?.hasGroup)
+        assertEquals(true, s.ui.value.group?.inShared)
+        assertEquals("Ben", s.ui.value.group?.myPersonName)
+        assertEquals(emptyList(), s.ui.value.joinable)
+    }
+
+    @Test
+    fun answerArrivingBeforeAskReturnsIsKept() = runTest {
+        // Case: the fake answers Declined at once (inside askToJoin).
+        // Expected: the holder still shows the request with its Declined answer.
+        val core = emptyFake()
+        core.demoJoinOutcome = InviteOutcome.DECLINED
+        val s = DevicesState(core, uiScope()); advanceUntilIdle()
+        val r = assertNotNull(s.askToJoin("demo-mac", null)); advanceUntilIdle()
+        assertEquals(r, s.ui.value.outgoingJoin)
+        assertEquals(InviteOutcome.DECLINED, s.ui.value.outgoingJoinAnswer)
+    }
+
+    @Test
+    fun askToJoinNeedsTheNetwork() = runTest {
+        // Case: Wi-Fi off, then ask.
+        // Expected: no nearby devices and the network message.
+        val core = emptyFake()
+        core.setNetworkAllowed(false)
+        val s = DevicesState(core, uiScope()); advanceUntilIdle()
+        assertEquals(emptyList(), s.ui.value.joinable)
+        assertNull(s.askToJoin("demo-mac", null))
+        assertEquals("Sync waits for Wi-Fi. Nothing uses mobile data.", s.error.value)
+    }
+
+    @Test
+    fun memberSideAcceptDeclineBusyMuteExpiry() = runTest {
+        // Case (member's device, in a group): Anna asks; Ben asks while Anna's prompt shows;
+        // decline Anna; Anna asks again within 10 minutes and after; let that one expire; Cy asks
+        // and is accepted; answering a closed request.
+        // Expected: Anna's request shows (holder incomingJoin, pendingJoinRequest); Ben is busy (no
+        // prompt); declined → prompt gone; Anna muted (no prompt) until 10 minutes pass; the expired
+        // prompt closes; accepting Cy adds person "Cy" as a teammate (shared group); a closed
+        // request is "not found".
+        var t = 1_800_000_000_000L
+        val core = FakeCore("Studio PC", DeviceKind.WINDOWS, seed = false, now = { t })
+        val s = DevicesState(core, uiScope()); advanceUntilIdle()
+        core.simulateIncomingJoinRequest("Anna"); advanceUntilIdle()
+        val anna = assertNotNull(s.ui.value.incomingJoin)
+        assertEquals("Anna", anna.fromName)
+        assertEquals("58", anna.numberText)
+        assertEquals(anna, core.pendingJoinRequest())
+        assertNull(core.receiveJoinRequest("Ben", DeviceKind.ANDROID))
+        assertEquals(anna, s.ui.value.incomingJoin)
+        s.answerJoinRequest(accept = false); advanceUntilIdle()
+        assertNull(s.ui.value.incomingJoin)
+        assertNull(core.receiveJoinRequest("Anna", DeviceKind.IPHONE))
+        t += FakeCore.DECLINE_MUTE_MS - 1
+        assertNull(core.receiveJoinRequest("Anna", DeviceKind.IPHONE))
+        t += 2
+        assertNotNull(core.receiveJoinRequest("Anna", DeviceKind.IPHONE)); advanceUntilIdle()
+        assertNotNull(s.ui.value.incomingJoin)
+        t += core.joinAnswerTimeoutMs
+        assertNull(core.pendingJoinRequest()); advanceUntilIdle()
+        assertNull(s.ui.value.incomingJoin)
+        core.simulateIncomingJoinRequest("Cy", DeviceKind.ANDROID); advanceUntilIdle()
+        val cy = assertNotNull(s.ui.value.incomingJoin)
+        s.answerJoinRequest(accept = true); advanceUntilIdle()
+        assertNull(s.ui.value.incomingJoin)
+        val other = s.ui.value.people.single { !it.isMe }
+        assertEquals("Cy", other.name)
+        assertEquals(true, s.ui.value.group?.inShared)
+        assertFailsWith<CoreError.NotFound> { core.answerJoinRequest(cy.id, true) }
+    }
+
+    @Test
+    fun twoFakesAskAcceptAndRemoveAsAPerson() = runTest {
+        // Case: Ben's phone (no group, linked to nothing) asks Wen's PC (in a group with Wen's
+        // phone) to join; the PC shows the prompt and accepts; then the PC removes Ben.
+        // Expected: the phone's request and the PC's prompt show the same number; after Accept the
+        // phone hears JOINED and is in a shared group as "Ben" with Wen as a teammate; the PC lists
+        // Ben as another person; removing Ben's person leaves the PC with only Wen's devices.
+        val pc = FakeCore("Wen's PC", DeviceKind.WINDOWS, seed = false, now = TickClock())
+        val wenPhone = FakeCore("Wen's Pixel", DeviceKind.ANDROID, seed = false, now = TickClock())
+        FakeCore.link(pc, wenPhone)
+        pc.setPersonName("Wen")
+        val ben = emptyFake("Ben's Pixel")
+        ben.joinTarget = pc
+        val b = DevicesState(ben, uiScope())
+        val w = DevicesState(pc, uiScope()); advanceUntilIdle()
+        val r = assertNotNull(b.askToJoin("demo-mac", "Ben")); advanceUntilIdle()
+        val prompt = assertNotNull(w.ui.value.incomingJoin)
+        assertEquals("Ben", prompt.fromName)
+        assertEquals(r.numberText, prompt.numberText)
+        w.answerJoinRequest(accept = true); advanceUntilIdle()
+        assertEquals(InviteOutcome.JOINED, b.ui.value.outgoingJoinAnswer)
+        assertEquals("Ben", b.ui.value.group?.myPersonName)
+        assertEquals(true, b.ui.value.group?.inShared)
+        assertEquals("Wen", b.ui.value.people.single { !it.isMe }.name)
+        val benPerson = w.ui.value.people.single { !it.isMe }
+        assertEquals("Ben", benPerson.name)
+        assertEquals(listOf("Ben's Pixel"), benPerson.devices.map { it.name })
+        w.removePerson(benPerson.id); advanceUntilIdle()
+        assertEquals(listOf("Wen's PC", "Wen's Pixel"), w.ui.value.group?.members?.map { it.name })
+    }
+
+    @Test
+    fun twoFakesDeclineCancelAndTimeout() = runTest {
+        // Case: the phone asks the PC; the PC declines; the phone asks again at once; then (after
+        // the mute) asks and cancels; then asks and the PC's prompt times out.
+        // Expected: DECLINED; the second ask is DECLINED without any prompt on the PC; cancel
+        // removes the PC's prompt; the timeout tells the phone NO_ANSWER and closes the prompt.
+        var t = 1_800_000_000_000L
+        val pc = FakeCore("PC", DeviceKind.WINDOWS, seed = false, now = { t })
+        val phone = FakeCore("Pixel", DeviceKind.ANDROID, seed = false, hasGroup = false, now = { t })
+        phone.joinTarget = pc
+        val p = DevicesState(phone, uiScope())
+        val w = DevicesState(pc, uiScope()); advanceUntilIdle()
+        p.askToJoin("demo-mac", "Ben"); advanceUntilIdle()
+        w.answerJoinRequest(accept = false); advanceUntilIdle()
+        assertEquals(InviteOutcome.DECLINED, p.ui.value.outgoingJoinAnswer)
+        p.cancelJoinRequest()
+        p.askToJoin("demo-mac", "Ben"); advanceUntilIdle()
+        assertEquals(InviteOutcome.DECLINED, p.ui.value.outgoingJoinAnswer)
+        assertNull(w.ui.value.incomingJoin)
+        p.cancelJoinRequest()
+        t += FakeCore.DECLINE_MUTE_MS
+        p.askToJoin("demo-mac", "Ben"); advanceUntilIdle()
+        assertNotNull(w.ui.value.incomingJoin)
+        p.cancelJoinRequest(); advanceUntilIdle()
+        assertNull(w.ui.value.incomingJoin)
+        p.askToJoin("demo-mac", "Ben"); advanceUntilIdle()
+        assertNotNull(w.ui.value.incomingJoin)
+        t += pc.joinAnswerTimeoutMs
+        pc.expireJoinRequests(); advanceUntilIdle()
+        assertNull(w.ui.value.incomingJoin)
+        assertEquals(InviteOutcome.NO_ANSWER, p.ui.value.outgoingJoinAnswer)
+        assertEquals(false, phone.groupState().hasGroup)
     }
 }
 
@@ -211,88 +425,54 @@ class SettingsStateTest {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class OnboardingStateTest {
-    private val ep = PeerEndpoint("192.168.1.5", 47600, "Ann's Mac", DeviceKind.MAC, "4821", null)
-
     @Test
-    fun createAGroup() = runTest {
-        // Case: Welcome → Create; a 5-character password; then a good one with a person name.
-        // Expected: stays on CREATE with "Use at least 10 characters."; then DONE and the core has a
-        // group with that person name.
+    fun createAGroupNeedsNoPassword() = runTest {
+        // Case: Welcome → Create with person name "Ann" (no password to type).
+        // Expected: DONE (created); the core has a group with person "Ann" and a random 32-character
+        // internal password nobody sees.
         val core = emptyFake()
         val s = OnboardingState(core, uiScope())
         assertEquals(OnboardingState.Step.WELCOME, s.ui.value.step)
         s.startCreate()
-        s.create("short", "Ann")
-        assertEquals(OnboardingState.Step.CREATE, s.ui.value.step)
-        assertEquals("Use at least 10 characters.", s.error.value)
-        s.create("harbor-maple-71", "Ann")
+        s.create("  Ann ")
         assertEquals(OnboardingState.Step.DONE, s.ui.value.step)
+        assertEquals(true, s.ui.value.created)
         assertEquals(true, core.groupState().hasGroup)
         assertEquals("Ann", core.groupState().myPersonName)
+        assertEquals(32, core.revealPassword()?.length)
+        // A second create fails (already in a group) and stays on CREATE.
+        s.startCreate(); s.create(null)
+        assertEquals(OnboardingState.Step.CREATE, s.ui.value.step)
+        assertEquals("This device is already in a sync group.", s.error.value)
     }
 
     @Test
-    fun joinAsNewPersonWithAWrongThenRightPassword() = runTest {
-        // Case: Join → pick a device → wrong password → "I'm new" → back on PASSWORD with 4 tries
-        // left; right password → "I'm new" named "Ben".
-        // Expected: the wrong-password message with 4 tries; then DONE, in a group, person "Ben".
-        val core = emptyFake()
-        val s = OnboardingState(core, uiScope())
-        s.startJoin()
-        assertEquals(OnboardingState.Step.PICK_DEVICE, s.ui.value.step)
-        s.pickDevice(ep)
-        assertEquals(OnboardingState.Step.PASSWORD, s.ui.value.step)
-        s.enterPassword("wrong password")
-        assertEquals(OnboardingState.Step.WHO, s.ui.value.step)
-        s.joinAsNewPerson("Ben")
-        assertEquals(OnboardingState.Step.PASSWORD, s.ui.value.step)
-        assertEquals(4, s.ui.value.attemptsLeft)
-        assertEquals("That password didn't work. 4 tries left before a short wait.", s.error.value)
-        s.enterPassword(FakeCore.DEMO_PASSWORD)
-        s.joinAsNewPerson("Ben")
+    fun stepsAndBack() = runTest {
+        // Case: each welcome choice, then back; "joined".
+        // Expected: ADD_MINE / INVITE / ASK_TO_JOIN / CREATE, each back to WELCOME; joined → DONE.
+        val s = OnboardingState(emptyFake(), uiScope())
+        for ((go, step) in listOf<Pair<() -> Unit, OnboardingState.Step>>(
+            s::startAddMine to OnboardingState.Step.ADD_MINE, s::startInvite to OnboardingState.Step.INVITE,
+            s::startAskToJoin to OnboardingState.Step.ASK_TO_JOIN, s::startCreate to OnboardingState.Step.CREATE,
+        )) {
+            go(); assertEquals(step, s.ui.value.step)
+            s.back(); assertEquals(OnboardingState.Step.WELCOME, s.ui.value.step)
+        }
+        s.joined()
         assertEquals(OnboardingState.Step.DONE, s.ui.value.step)
-        assertNull(s.error.value)
-        assertEquals("Ben", core.groupState().myPersonName)
+        assertEquals(false, s.ui.value.created)
     }
 
     @Test
-    fun addMyDeviceNeedsTheRightCode() = runTest {
-        // Case: join with the right password as "Add my device" with a wrong code, then the right one
-        // typed in lower case without the dash.
-        // Expected: back on DEVICE_CODE with the code message; then DONE.
-        val core = emptyFake()
-        val s = OnboardingState(core, uiScope())
-        s.startJoin(); s.pickDevice(ep); s.enterPassword(FakeCore.DEMO_PASSWORD); s.chooseMyDevice()
-        assertEquals(OnboardingState.Step.DEVICE_CODE, s.ui.value.step)
-        s.joinAsMyDevice("AAAA-BBBB")
-        assertEquals(OnboardingState.Step.DEVICE_CODE, s.ui.value.step)
-        assertEquals(
-            "That code didn't match. On your other device, open Devices, tap Add my device and type the code it shows.",
-            s.error.value,
-        )
-        s.joinAsMyDevice("k7q2m9xd")
-        assertEquals(OnboardingState.Step.DONE, s.ui.value.step)
-    }
-
-    @Test
-    fun inviteLinksAndBack() = runTest {
-        // Case: a non-invite text; a family invite link then a name; and back from PASSWORD.
-        // Expected: false with "That isn't a FaveShare code."; INVITE_NAME then DONE with person "Cy";
-        // back from PASSWORD goes to PICK_DEVICE, from there to WELCOME.
-        val core = emptyFake()
-        val s = OnboardingState(core, uiScope())
-        assertEquals(false, s.useInvite("hello"))
-        assertEquals("That isn't a FaveShare code.", s.error.value)
-        assertEquals(true, s.useInvite("faveshare://join?h=10.0.0.2&p=47600&c=K7Q2M9XD&k=family"))
-        assertEquals(OnboardingState.Step.INVITE_NAME, s.ui.value.step)
-        s.joinWithInvite("Cy")
-        assertEquals(OnboardingState.Step.DONE, s.ui.value.step)
-        assertEquals("Cy", core.groupState().myPersonName)
-        val t = OnboardingState(emptyFake(), uiScope())
-        t.startJoin(); t.pickDevice(ep); t.back()
-        assertEquals(OnboardingState.Step.PICK_DEVICE, t.ui.value.step)
-        t.back()
-        assertEquals(OnboardingState.Step.WELCOME, t.ui.value.step)
+    fun groupSecretIsRandomAndLong() {
+        // Case: two random secrets, and one from a fixed generator.
+        // Expected: 32 characters from the unambiguous alphabet; different each time; the fixed
+        // generator gives 32 × the first letter.
+        val a = GroupSecret.random(); val b = GroupSecret.random()
+        assertEquals(32, a.length)
+        assert(a != b)
+        assert(a.all { it.isLetterOrDigit() && it !in "lIO01" })
+        assertEquals("a".repeat(32), GroupSecret.random { 0 })
     }
 }
 

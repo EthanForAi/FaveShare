@@ -55,7 +55,7 @@ class FakeCore(
     var demoShared = false
     var demoNearby: List<NearbyDevice> = listOf(
         NearbyDevice("demo-iphone", "iPhone 17", DeviceKind.IPHONE, "4821", false),
-        NearbyDevice("demo-mac", "MacBook Air", DeviceKind.MAC, "0937", true),
+        NearbyDevice("demo-mac", "MacBook Air", DeviceKind.MAC, "0937", true, canAskToJoin = true),
     )
     var demoInviteOutcome: InviteOutcome = InviteOutcome.JOINED
     var demoIncoming: IncomingInvite? = null
@@ -84,6 +84,8 @@ class FakeCore(
         const val DEMO_PASSWORD = "harbor-maple-71"
         /** The code a linked peer shows (fixed, so tests can type it). */
         const val DEMO_DEVICE_CODE = "K7Q2-M9XD"
+        /** A declined asker hears Declined without a prompt for this long (lp-node DECLINE_MUTE). */
+        const val DECLINE_MUTE_MS = 600_000L
 
         fun newId(): String = UUID.randomUUID().toString().replace("-", "")
 
@@ -572,10 +574,16 @@ class FakeCore(
             val code = if (online) MemberStatusCode.UP_TO_DATE else MemberStatusCode.WAITING_FOR_NETWORK
             members.add(DeviceInfo(p.deviceId, p.deviceName, p.deviceKind, false, online, CoreText.member(code, online), null, code, personId = deviceId, personName = personName))
         }
+        val mates = synchronized(lock) { teammates.toList() }
+        if ((hasGroup && !removed) || demoShared) for (t in mates) for (d in t.devices) {
+            members.add(DeviceInfo(d.id, d.name, d.kind, false, true, CoreText.member(MemberStatusCode.UP_TO_DATE, true), null, MemberStatusCode.UP_TO_DATE,
+                personId = t.personId, personName = t.personName))
+        }
+        val shared = demoShared || mates.isNotEmpty()
         return GroupState(
             hasGroup = (hasGroup && !removed) || demoShared, members = members, passwordChangeRecommended = pwNudge,
             removedFromGroup = removed, shortCode = deviceId.take(4), myPersonId = deviceId, myPersonName = personName,
-            isTeam = demoShared, autoPassword = autoPassword, inShared = demoShared,
+            isTeam = shared, autoPassword = autoPassword, inShared = shared,
         )
     }
 
@@ -649,7 +657,10 @@ class FakeCore(
 
     override suspend fun removePerson(personId: String) {
         if (personId.isEmpty() || personId == deviceId) throw CoreError.Invalid("that is you: remove your devices one by one or leave")
-        throw CoreError.NotFound()
+        val gone = synchronized(lock) { teammates.removeAll { it.personId == personId } }
+        if (!gone) throw CoreError.NotFound()
+        emit(CoreEvent.MembersChanged)
+        emit(CoreEvent.SyncStatusChanged)
     }
 
     override suspend fun newInvite(myDevice: Boolean): Invite {
@@ -672,6 +683,10 @@ class FakeCore(
         if (deviceId == this.deviceId) return
         if (!hasGroup) throw CoreError.NoGroup()
         if (removed) throw CoreError.NotMember()
+        // Like the core: a teammate's device goes only with its whole person (removePerson).
+        if (synchronized(lock) { teammates.any { t -> t.devices.any { it.id == deviceId } } }) {
+            throw CoreError.Invalid("that is a teammate's device: remove the whole person")
+        }
         val p = peer
         if (p == null || p.deviceId != deviceId || !linked) throw CoreError.NotFound()
         pwNudge = true
@@ -778,7 +793,177 @@ class FakeCore(
 
     override suspend fun leaveSharedGroup() {
         demoShared = false
+        synchronized(lock) { teammates.clear() }
         emit(CoreEvent.MembersChanged)
+    }
+
+    // Teammates (other people in the shared group)
+
+    data class TeammateDevice(val id: String, val name: String, val kind: DeviceKind)
+    data class Teammate(val personId: String, val personName: String?, val devices: List<TeammateDevice>)
+
+    private val teammates = ArrayList<Teammate>()
+
+    /** Adds another person (with their devices) to this device's shared group (tests, demo). */
+    fun addTeammate(personName: String?, vararg devices: Pair<String, DeviceKind>, personId: String = newId()): Teammate {
+        val t = Teammate(personId, personName, devices.map { (n, k) -> TeammateDevice(newId(), n, k) })
+        synchronized(lock) { teammates.add(t) }
+        emit(CoreEvent.MembersChanged)
+        return t
+    }
+
+    // Ask to join (simulated; the rules of lp-node ask.rs)
+
+    /**
+     * The asking side. With [joinTarget] set, a request to [joinTargetNearbyId] reaches that
+     * fake (it shows the prompt and its answer comes back here); otherwise [demoJoinOutcome]
+     * answers at once, or with null the request waits for [simulateJoinAnswer].
+     */
+    var joinTarget: FakeCore? = null
+    var joinTargetNearbyId: String = "demo-mac"
+    var demoJoinOutcome: InviteOutcome? = null
+    /** How long a request shown here waits for an answer before it times out (the core's invitation timeout). */
+    var joinAnswerTimeoutMs: Long = 120_000
+
+    private data class AskOut(val id: ULong, val nearbyId: String, val name: String?)
+    private var askOut: AskOut? = null
+    private var nextJoin = 1uL
+
+    /** A request shown here: who asks (their fake, when linked) and when it expires. */
+    private data class AskIn(val request: IncomingJoinRequest, val from: FakeCore?, val fromOutId: ULong?, val personId: String, val expiresAt: Long)
+    private var askIn: AskIn? = null
+    /** Asker key (device id or name) → muted until (declined: no new prompt for 10 minutes). */
+    private val declineMute = HashMap<String, Long>()
+
+    /** The request this device sent and is waiting on (tests). */
+    val outgoingJoinId: ULong? get() = synchronized(lock) { askOut?.id }
+
+    override suspend fun askToJoin(nearbyId: String, name: String?): OutgoingJoinRequest {
+        if (!gateOpen) throw CoreError.NetworkNotAllowed()
+        if (demoNearby.none { it.id == nearbyId && it.canAskToJoin }) throw CoreError.NotFound()
+        val clean = name?.takeIf(::hasVisible)?.let(::sanitizedName)
+        val id = synchronized(lock) {
+            if (askOut != null) throw CoreError.Invalid("a request is already waiting for an answer")
+            (nextJoin++).also { askOut = AskOut(it, nearbyId, clean) }
+        }
+        val target = joinTarget?.takeIf { nearbyId == joinTargetNearbyId }
+        if (target != null) {
+            val number = target.receiveJoinRequest(clean ?: deviceName, deviceKind, from = this, fromOutId = id, personId = deviceId)
+            if (number == null) return OutgoingJoinRequest(id, (id % 100uL).toInt()) // answered already (busy / muted)
+            return OutgoingJoinRequest(id, number)
+        }
+        val o = demoJoinOutcome
+        if (o != null) finishAsk(id, o)
+        return OutgoingJoinRequest(id, 58)
+    }
+
+    override suspend fun cancelJoinRequest(id: ULong) {
+        val out = synchronized(lock) { askOut?.takeIf { it.id == id }?.also { askOut = null } } ?: return
+        joinTarget?.takeIf { out.nearbyId == joinTargetNearbyId }?.withdrawJoinRequest(this, id)
+    }
+
+    override suspend fun pendingJoinRequest(): IncomingJoinRequest? {
+        expireJoinRequests()
+        return synchronized(lock) { askIn?.request }
+    }
+
+    override suspend fun answerJoinRequest(id: ULong, accept: Boolean) {
+        expireJoinRequests()
+        val r = synchronized(lock) { askIn?.takeIf { it.request.id == id }?.also { askIn = null } } ?: throw CoreError.NotFound()
+        emit(CoreEvent.JoinRequestClosed(id))
+        val key = r.from?.deviceId ?: r.request.fromName
+        if (!accept) {
+            synchronized(lock) { declineMute[key] = now() + DECLINE_MUTE_MS }
+            r.from?.finishAsk(r.fromOutId!!, InviteOutcome.DECLINED)
+            return
+        }
+        // They join as a new person, with all of their devices; this group becomes a shared one.
+        hasGroup = true
+        removed = false
+        demoShared = true
+        val asker = r.from
+        // The asker's whole person: its own linked device comes along.
+        val devices = if (asker != null) listOfNotNull(TeammateDevice(asker.deviceId, asker.deviceName, asker.deviceKind),
+            asker.peer?.takeIf { asker.linked }?.let { TeammateDevice(it.deviceId, it.deviceName, it.deviceKind) }) else listOf(TeammateDevice(newId(), r.request.fromName, r.request.fromKind))
+        synchronized(lock) { teammates.add(Teammate(r.personId, r.request.fromName, devices)) }
+        emit(CoreEvent.MembersChanged)
+        emit(CoreEvent.SyncStatusChanged)
+        asker?.finishAsk(r.fromOutId!!, InviteOutcome.JOINED, joinedVia = this)
+    }
+
+    /**
+     * The member's side of a request (also the demo "someone asks"): returns the number shown,
+     * or null when it was answered at once — Busy while another prompt is shown, Declined
+     * without a prompt while the asker is muted, AlreadyMember for a teammate.
+     */
+    fun receiveJoinRequest(fromName: String, kind: DeviceKind, from: FakeCore? = null, fromOutId: ULong? = null, personId: String = newId()): Int? {
+        expireJoinRequests()
+        val key = from?.deviceId ?: fromName
+        val immediate: InviteOutcome? = synchronized(lock) {
+            when {
+                askIn != null || demoIncoming != null -> InviteOutcome.BUSY
+                (declineMute[key] ?: 0) > now() -> InviteOutcome.DECLINED
+                teammates.any { it.personId == personId } -> InviteOutcome.ALREADY_MEMBER
+                else -> null
+            }
+        }
+        if (immediate != null) { if (from != null && fromOutId != null) from.finishAsk(fromOutId, immediate); return null }
+        val req = IncomingJoinRequest(synchronized(lock) { nextJoin++ } + 1000uL, fromName, kind, 58)
+        synchronized(lock) { askIn = AskIn(req, from, fromOutId, personId, now() + joinAnswerTimeoutMs) }
+        emit(CoreEvent.JoinRequestReceived(req))
+        return req.number
+    }
+
+    /** Shows a request here as if a nearby device sent one (demo mode, previews, tests). */
+    fun simulateIncomingJoinRequest(from: String = "Anna", kind: DeviceKind = DeviceKind.IPHONE): IncomingJoinRequest? {
+        receiveJoinRequest(from, kind)
+        return synchronized(lock) { askIn?.request }
+    }
+
+    /** The asker withdrew (or the request timed out) — demo. */
+    fun simulateJoinRequestClosed() {
+        val id = synchronized(lock) { askIn?.request?.id.also { askIn = null } } ?: return
+        emit(CoreEvent.JoinRequestClosed(id))
+    }
+
+    /** Answers this device's own outgoing request (when no [joinTarget] answers it). */
+    fun simulateJoinAnswer(outcome: InviteOutcome) {
+        val id = synchronized(lock) { askOut?.id } ?: return
+        finishAsk(id, outcome)
+    }
+
+    /** Times out a request shown here once [joinAnswerTimeoutMs] passed: the asker hears No answer. */
+    fun expireJoinRequests() {
+        val r = synchronized(lock) { askIn?.takeIf { now() >= it.expiresAt }?.also { askIn = null } } ?: return
+        emit(CoreEvent.JoinRequestClosed(r.request.id))
+        if (r.from != null && r.fromOutId != null) r.from.finishAsk(r.fromOutId, InviteOutcome.NO_ANSWER)
+    }
+
+    private fun withdrawJoinRequest(from: FakeCore, outId: ULong) {
+        val r = synchronized(lock) { askIn?.takeIf { it.from === from && it.fromOutId == outId }?.also { askIn = null } } ?: return
+        emit(CoreEvent.JoinRequestClosed(r.request.id))
+    }
+
+    private fun finishAsk(id: ULong, outcome: InviteOutcome, joinedVia: FakeCore? = null) {
+        val out = synchronized(lock) { askOut?.takeIf { it.id == id }?.also { askOut = null } } ?: return
+        if (outcome == InviteOutcome.JOINED) {
+            hasGroup = true
+            removed = false
+            demoShared = true
+            password = null
+            autoPassword = true
+            out.name?.let { personName = it }
+            if (joinedVia != null) {
+                // The member's person shows up as a teammate here.
+                val members = listOf(TeammateDevice(joinedVia.deviceId, joinedVia.deviceName, joinedVia.deviceKind))
+                synchronized(lock) { teammates.add(Teammate(joinedVia.deviceId, joinedVia.personName, members)) }
+            }
+            demoNearby = demoNearby.filterNot { it.id == out.nearbyId }
+            emit(CoreEvent.MembersChanged)
+            emit(CoreEvent.SyncStatusChanged)
+            emit(CoreEvent.NearbyChanged)
+        }
+        emit(CoreEvent.JoinRequestAnswered(id, outcome))
     }
 
     // Settings and storage

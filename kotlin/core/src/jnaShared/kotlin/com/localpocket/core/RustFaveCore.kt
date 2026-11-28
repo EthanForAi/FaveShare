@@ -383,6 +383,19 @@ class RustFaveCore private constructor(
         emit(CoreEvent.MembersChanged, CoreEvent.SyncStatusChanged, CoreEvent.NearbyChanged)
     }
 
+    // Ask to join (1.2)
+    // TODO(phase 2): wire to node.askToJoin / cancelJoinRequest / pendingJoinRequest /
+    // answerJoinRequest and map FfiEvent.JoinRequest* once the core with "Ask to join" lands and
+    // the UniFFI bindings are regenerated (scripts/build-core-kotlin.sh debug). Also pass
+    // PeerEndpoint.acceptsJoinRequests as FfiPeer.joinRequests and FfiNearbyDevice.canAskToJoin.
+
+    private fun askToJoinMissing(): Nothing = throw CoreError.Other("Ask to join is not available yet in this build.")
+
+    override suspend fun askToJoin(nearbyId: String, name: String?): OutgoingJoinRequest = askToJoinMissing()
+    override suspend fun cancelJoinRequest(id: ULong) = askToJoinMissing()
+    override suspend fun pendingJoinRequest(): IncomingJoinRequest? = null
+    override suspend fun answerJoinRequest(id: ULong, accept: Boolean) = askToJoinMissing()
+
     // Settings and storage
 
     override suspend fun settings(): Settings = io { runCatching { io { node.settings() } }.getOrNull()?.let(Map::settings) ?: Settings() }

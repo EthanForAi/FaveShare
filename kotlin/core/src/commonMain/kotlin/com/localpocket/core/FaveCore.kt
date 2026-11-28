@@ -71,7 +71,10 @@ interface FaveCore {
 
     // Group and sync
     suspend fun groupState(): GroupState
-    /** `personName`: what teammates will see for this person. */
+    /**
+     * `personName`: what teammates will see for this person. The apps pass a random [password]
+     * ([GroupSecret.random]); nobody types or sees it (joining is by invitation or Ask to join).
+     */
     suspend fun createGroup(password: String, personName: String? = null)
     /** Join as a new person, or as another of my devices with the code my other device shows. */
     suspend fun join(endpoint: PeerEndpoint, password: String, joinAs: JoinAs)
@@ -91,6 +94,7 @@ interface FaveCore {
     /** Stores a small JPEG preview (≤ 24 KB) of an image, video or file clip. */
     suspend fun setClipThumbnail(id: String, jpeg: ByteArray)
     suspend fun clipThumbnail(id: String): ByteArray?
+    /** Remove another of MY devices. A teammate's device is refused: use [removePerson]. */
     suspend fun removeMember(deviceId: String)
     suspend fun changePassword(newPassword: String)
     /** The plain password, only on devices where it was typed. */
@@ -129,6 +133,20 @@ interface FaveCore {
     suspend fun answerInvite(id: ULong, accept: Boolean, name: String?)
     /** Leave the shared group with all of my devices; they stay linked (My devices). */
     suspend fun leaveSharedGroup()
+
+    // Ask to join (1.2)
+    /**
+     * Ask a nearby device ([NearbyDevice.canAskToJoin]) to let this person join its shared group
+     * as a new person named [name]. Returns once it shows the request; the answer arrives as
+     * [CoreEvent.JoinRequestAnswered]. Joining moves my whole person (all my devices).
+     */
+    suspend fun askToJoin(nearbyId: String, name: String?): OutgoingJoinRequest
+    /** Withdraw a request this device sent. */
+    suspend fun cancelJoinRequest(id: ULong)
+    /** The request waiting here for an answer, if any. */
+    suspend fun pendingJoinRequest(): IncomingJoinRequest?
+    /** Accept (admit the asker's person as a new teammate) or decline. NotFound if it is gone. */
+    suspend fun answerJoinRequest(id: ULong, accept: Boolean)
 }
 
 /**
@@ -145,3 +163,4 @@ interface SecretStore {
     fun set(key: String, value: ByteArray)
     fun delete(key: String)
 }
+
