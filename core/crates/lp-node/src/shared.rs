@@ -493,8 +493,12 @@ impl Inner {
             }
             ok
         };
-        if !ok.is_empty() && self.has_sessions(Layer::Shared) {
-            tokio::time::sleep(LEAVE_PUSH_GRACE).await;
+        if !ok.is_empty() {
+            // Wake every session so each pushes the removals now.
+            self.hub.emit(CoreEvent::MembersChanged);
+            if self.has_sessions(Layer::Shared) {
+                tokio::time::sleep(LEAVE_PUSH_GRACE).await;
+            }
         }
         Ok(())
     }

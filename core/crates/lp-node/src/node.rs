@@ -65,6 +65,8 @@ pub(crate) struct State {
     /// signing that leave there (`depart_shared`): what it tells my devices is "no group" from
     /// now on (else a device that already forgot the group could take it back from here).
     pub departing_shared: bool,
+    /// Sessions that ended after pushing our own Remove while leaving (`sign_out` waits for one).
+    pub left_pushed: u32,
     pub shut: bool,
     /// One running session per peer.
     pub sessions: HashMap<DeviceId, SessionSlot>,
@@ -352,6 +354,7 @@ impl Node {
                 removed,
                 leaving: false,
                 departing_shared: false,
+                left_pushed: 0,
                 shut: false,
                 sessions: HashMap::new(),
                 dialers: HashMap::new(),

@@ -377,7 +377,11 @@ impl Inner {
         if peer == self.device {
             return SessionEnd::SelfConnection;
         }
-        if !st.is_member(&self.device) {
+        // Not a member any more. Leaving My devices on purpose: still run the session, so it
+        // pushes our own Remove and says Bye (a session that comes up after the Remove was
+        // stored, e.g. one reconnecting, would otherwise never deliver it). Otherwise we were
+        // removed.
+        if !st.is_member(&self.device) && !(layer == Layer::Personal && lock(&self.state).leaving) {
             match layer {
                 Layer::Personal => self.on_removed(),
                 Layer::Shared => self.on_removed_from_shared(),
@@ -524,6 +528,12 @@ impl Inner {
         sink.finish(reason);
         if let Ok(o) = &result {
             if o.reason == lp_sync::EndReason::RemovedFromGroup {
+                if layer == Layer::Personal {
+                    let mut st = lock(&self.state);
+                    if st.leaving {
+                        st.left_pushed += 1;
+                    }
+                }
                 match layer {
                     Layer::Personal => self.on_removed(),
                     Layer::Shared => self.on_removed_from_shared(),
