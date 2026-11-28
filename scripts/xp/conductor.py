@@ -249,9 +249,11 @@ def find_title(dev, title):
 
 
 # suites ---------------------------------------------------------------------
-def show(viewer, target):
-    """`viewer` "discovers" `target` (static DNS-SD record: no multicast between simulator/emulator/JVM)."""
-    info = wait_for(lambda: target.cmd("info"), 15)
+def show(viewer, target, flag=None):
+    """`viewer` "discovers" `target` (static DNS-SD record: no multicast between simulator/emulator/JVM).
+    `flag`: wait until the record says so ("i" takes invitations, "j" takes join requests) — a just
+    launched app advertises before it is ready."""
+    info = wait_for(lambda: (lambda i: i if i and (flag is None or i["txt"].get(flag) == "1") else None)(target.cmd("info")), 20)
     if not info:
         raise AgentError(f"{target.name}: not advertising")
     h, p = target.addr_for(viewer)
@@ -259,14 +261,28 @@ def show(viewer, target):
     return info["instance"]
 
 
+def retry_seen(see, viewer, target, act, ask=False, tries=4):
+    """The Mac and iPhone apps also run real Bonjour, whose results replace the static record
+    (peersChanged is the whole list), so a device seen a moment ago can be gone when the
+    invitation or request is sent. Show it again and retry; the last error is raised."""
+    last = None
+    for _ in range(tries):
+        inst = see()
+        if not wait_for(lambda: any(d["id"] == inst and (d["canAskToJoin"] or not ask) for d in viewer.cmd("nearby")), 10):
+            last = AgentError(f"{viewer.name} does not see {target.name} nearby"); continue
+        try:
+            return act(inst)
+        except AgentError as e:
+            last = e
+            time.sleep(1)
+    raise last
+
+
 def admit(c, j, how, name=None):
     """Join `j` to `c`'s group (decision of 28 Nov 2026: invitations and Ask to join only).
     D: c invites j as "Add my device"; N: c invites j to the shared group; J: j asks c to join. Returns (number on c, number on j)."""
     if how in "DN":
-        inst = show(c, j)
-        if not wait_for(lambda: any(d["id"] == inst for d in c.cmd("nearby")), 20):
-            raise AgentError(f"{c.name} does not see {j.name} nearby")
-        out = c.cmd("inviteNearby", id=inst, mine=(how == "D"), timeout=40)
+        out = retry_seen(lambda: show(c, j, "i"), c, j, lambda inst: c.cmd("inviteNearby", id=inst, mine=(how == "D"), timeout=40))
         inv = wait_for(lambda: j.cmd("pendingInvite"), 20)
         if not inv:
             raise AgentError(f"{j.name}: no invitation shown")
@@ -275,10 +291,7 @@ def admit(c, j, how, name=None):
         if o != "joined":
             raise AgentError(f"invitation outcome {o}")
         return out["number"], inv["number"]
-    inst = show(j, c)
-    if not wait_for(lambda: any(d["id"] == inst and d["canAskToJoin"] for d in j.cmd("nearby")), 20):
-        raise AgentError(f"{j.name} does not see {c.name} as a group to ask")
-    out = j.cmd("askToJoin", id=inst, name=name, timeout=40)
+    out = retry_seen(lambda: show(j, c, "j"), j, c, lambda inst: j.cmd("askToJoin", id=inst, name=name, timeout=40), ask=True)
     req = wait_for(lambda: c.cmd("pendingJoin"), 20)
     if not req:
         raise AgentError(f"{c.name}: no join request shown")

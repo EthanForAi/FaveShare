@@ -97,3 +97,12 @@ Apple implementation in the four-device-tests worktree (read only).
   join (teammate); RealCoreDeviceTest uses a random secret. connectedDebugAndroidTest on
   emulator-5554 (wavumi35, already running — another session's, left running): 24 pass, the 2
   CrossDeviceTest cases skip by assumption there; scripts/android-cross-device.sh: both OK.
+- Gate so far: cargo test --workspace + lp-sync testkit green; build-core.sh / build-core-kotlin.sh
+  debug; Swift packages (Kit 316, Platform 169, RustCore 235) green; Mac unit 241 green; iOS unit
+  170 + UI 32 with 1 failure (Build5UITests.testAcceptWithoutSubscription… — first UI test on a
+  fresh simulator, passed 2/2 on rerun: launch timing); Gradle core/shared/android/windows green;
+  connectedDebugAndroidTest + android-cross-device.sh green; l10n checks clean.
+- XP harness: Mac+Windows pair 12/12. Full four-app run hit flaky "Couldn't reach" on
+  invitations sent by the Mac/iPhone: their real Bonjour results replace the static record
+  (peersChanged is the whole list). Conductor now waits for i=1/j=1 and re-shows + retries.
+  Final full run was in progress at hand-back (results in scratch xp4).
