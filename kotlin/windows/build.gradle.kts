@@ -63,7 +63,6 @@ compose.desktop {
                 dirChooser = false
                 iconFile.set(project.file("packaging/FaveShare.ico"))
             }
-            macOS { iconFile.set(project.file("packaging/FaveShare.icns").takeIf { it.exists() }) }
         }
     }
 }
@@ -90,4 +89,12 @@ tasks.register<JavaExec>("snapshots") {
     mainClass.set("com.localpocket.windows.SnapshotsKt")
     args(project.file("screenshots").path)
     systemProperty("lp.test", "true")
+}
+
+// Regenerates packaging/FaveShare.ico from the app's pocket mark (Main.kt appIcon).
+tasks.register<JavaExec>("appIcon") {
+    group = "build"
+    classpath = sourceSets["test"].runtimeClasspath
+    mainClass.set("com.localpocket.windows.IconExport")
+    args(project.file("packaging/FaveShare.ico").path)
 }

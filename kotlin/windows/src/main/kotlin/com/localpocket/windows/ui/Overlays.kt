@@ -18,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -166,7 +167,7 @@ fun Toggle(on: Boolean, enabled: Boolean = true, tag: String? = null, onChange: 
     FaveMaterial {
         androidx.compose.material3.Switch(
             on, onChange, enabled = enabled,
-            modifier = Modifier.then(if (tag != null) Modifier.testTag(tag) else Modifier).height(22.dp),
+            modifier = Modifier.then(if (tag != null) Modifier.testTag(tag) else Modifier).scale(0.72f).height(28.dp),
             colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = c.primary, checkedThumbColor = c.onPrimary, uncheckedTrackColor = c.line, uncheckedThumbColor = c.surface, uncheckedBorderColor = c.line),
         )
     }

@@ -58,7 +58,8 @@ fun DevicesScreen(env: AppEnv) {
         ScreenHeader(t("Devices"), trailing = {
             if (dev.group.hasGroup) Pill(t("Sync now"), icon = Icons.Outlined.Sync, enabled = !env.status.isPaused, tag = "devices.syncNow") { scope.launch { env.core.syncNow() } }
         })
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 18.dp).widthIn(max = 720.dp),
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.widthIn(max = 760.dp).padding(start = 20.dp, end = 20.dp, bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Banners(env)
             if (dev.showsStartScreen) Welcome(env)
@@ -85,6 +86,7 @@ fun DevicesScreen(env: AppEnv) {
             }
             NoteBanner(Icons.Outlined.Wifi, c.sky, t("Sync runs only on your own network, encrypted device to device. Your iPhone syncs on Wi-Fi, never on mobile data."))
             Box(Modifier.padding(top = 2.dp, start = 4.dp)) { TrustFootnote() }
+        }
         }
     }
 }

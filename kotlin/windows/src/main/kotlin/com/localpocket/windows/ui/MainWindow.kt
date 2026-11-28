@@ -144,7 +144,7 @@ fun Sidebar(env: AppEnv, modifier: Modifier = Modifier) {
                 }
             }
             Divider()
-            Box(Modifier.padding(horizontal = 6.dp)) { TrustFootnote() }
+            Box(Modifier.padding(horizontal = 2.dp)) { TrustFootnote() }
         }
     }
 }

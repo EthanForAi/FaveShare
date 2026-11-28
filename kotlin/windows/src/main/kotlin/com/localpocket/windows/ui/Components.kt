@@ -386,7 +386,7 @@ fun TrustFootnote() {
     val c = Fave.colors
     Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         Ic(Icons.Outlined.Shield, c.muted, 12.dp)
-        Txt(t("End-to-end encrypted · No server"), 11f, FontWeight.Medium, c.muted)
+        Txt(t("End-to-end encrypted · No server"), 10.5f, FontWeight.Medium, c.muted, maxLines = 1)
     }
 }
 

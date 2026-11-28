@@ -45,7 +45,8 @@ fun SettingsScreen(env: AppEnv, embedded: Boolean) {
     val s = m.settings
     Column(Modifier.fillMaxSize().background(if (embedded) c.surface else c.bg).testTag("settings")) {
         if (embedded) ScreenHeader(t("Settings"))
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = if (embedded) 4.dp else 20.dp, bottom = 20.dp).widthIn(max = 720.dp),
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.widthIn(max = 760.dp).padding(start = 20.dp, end = 20.dp, top = if (embedded) 4.dp else 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)) {
             Group(t("Clipboard History")) {
                 SRow(t("Record clipboard History"), t("History is never shared with others in your group.")) {
@@ -100,6 +101,7 @@ fun SettingsScreen(env: AppEnv, embedded: Boolean) {
             }
             Storage(env)
             Box(Modifier.padding(horizontal = 4.dp)) { TrustFootnote() }
+        }
         }
     }
 }

@@ -58,7 +58,7 @@ class RealCoreIntegrationTest {
 
     private val repo = File(System.getProperty("lp.repoRoot") ?: "../..").canonicalFile
     private val lpBin: File by lazy {
-        val bin = File(repo, "core/target/debug/lp")
+        val bin = File(repo, if (Os.isWindows) "core/target/debug/lp.exe" else "core/target/debug/lp")
         if (!bin.isFile) {
             val p = ProcessBuilder("bash", "-lc", "source scripts/env.sh && cd core && cargo build -p lp-cli").directory(repo).inheritIO().start()
             check(p.waitFor(600, TimeUnit.SECONDS) && p.exitValue() == 0) { "cargo build -p lp-cli failed" }

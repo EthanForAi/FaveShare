@@ -25,6 +25,14 @@ cd kotlin && ./gradlew :windows:compileKotlin          # (macOS has no `timeout`
 
 ## Status
 
+### 2026-11-28 — built, tested, screenshots, packaging config, CI workflow
+- `:windows:test`: 106 tests, all pass on the Mac (PlatformTest 27, ClipboardTest 23, LogicTest 22, ScreensUiTest 31 Compose UI, RealCoreIntegrationTest 3 incl. the lp-cli cross-device run: notes + files both ways, conflict, delete/restore, Only me vs Team with a second person, clipboard to own devices only).
+- Screenshots: `./gradlew :windows:snapshots` → `kotlin/windows/screenshots/` (favorites/history/devices/welcome/trash/settings/quick panel); compared with `apple/Mac/screenshots/`, fixed: Devices/Settings max width, sidebar footnote wrapping, switch size.
+- Packaging: MSI/EXE config with `packaging/FaveShare.ico` (`:windows:appIcon`); `packageMsi` only on Windows (Android Studio JBR has no jpackage on this Mac). `.github/workflows/windows.yml`: MSVC core build + `cargo test`, bindings, lp-cli, `:core:jvmTest :windows:test`, MSI artifact (runs once pushed).
+- Shared modules: NOT changed (`:core`, `:shared`, settings, libs.versions.toml untouched). The Android agent changed Mapping.kt/RustFaveCore.kt (FFI on Dispatchers.IO) on aw-android; `:windows` only uses the public API plus `RustFaveCore.node.thumbnailJobs/setThumbnail` (called from Dispatchers.IO), so the merge should be clean.
+- Only compile-checked (needs Windows): DPAPI, RegisterHotKey thread, HKCU Run, JNA clipboard, DNS-SD, Shell thumbnails, Send-to shortcut, MSI.
+- Parity gaps: Apple Notes/Reminders import (Apple-only); system share sheet (Save as… / copy / drag out instead; DataTransferManager needs WinRT); Quick Look → "Open" in the default app; video plays in the default app; no paywall (D12); dates use Windows-only short relative strings.
+
 ### 2026-11-28 — app code written, compiles on the Mac
 - Everything above compiles (`:windows:compileKotlin`). No shared-module (`:core`, `:shared`) changes so far: thumbnail jobs use the public `RustFaveCore.node` directly.
 - Next: tests (unit, Compose UI, real-core integration, lp-cli cross-device), Windows-only strings + translations, screenshots, packaging (icon, MSI), `.github/workflows/windows.yml`.
