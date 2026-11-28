@@ -110,3 +110,14 @@ tasks.register("xpClasspath") {
     outputs.file(out)
     doLast { out.get().asFile.writeText(cp.files.joinToString(File.pathSeparator)) }
 }
+
+// Runs the hidden smoke-test mode (SmokeTest.kt) from the build on this machine; CI runs it on the
+// installed FaveShare.exe instead. -PsmokeOut=<dir> -PsmokeLp=<lp binary>.
+tasks.register<JavaExec>("smokeRun") {
+    group = "verification"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.localpocket.windows.MainKt")
+    val out = providers.gradleProperty("smokeOut").orElse(layout.buildDirectory.dir("smoke").get().asFile.path)
+    val lp = providers.gradleProperty("smokeLp").orElse(File(repoRoot, "core/target/debug/lp").path)
+    args("--smoke-test", out.get(), "--smoke-lp", lp.get())
+}

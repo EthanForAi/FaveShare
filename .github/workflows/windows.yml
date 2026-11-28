@@ -113,6 +113,33 @@ jobs:
         working-directory: kotlin
         run: ./gradlew --no-daemon :windows:packageMsi :windows:packageExe -x :core:buildCoreHost -PlpSkipCoreBuild=true
 
+      # The REAL installed app: install the MSI, run the installed FaveShare.exe in its hidden smoke-test
+      # mode against the lp peer (group, join, a favorite each way, main window shown), uninstall.
+      - name: Installed-app smoke test (MSI)
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem kotlin/windows/build/compose/binaries/main/msi/*.msi | Select-Object -First 1
+          ./scripts/ci/windows-installed-smoke.ps1 -Installer $msi.FullName -Lp core/target/debug/lp.exe -Out smoke/msi
+
+      # The jpackage setup EXE wraps the same MSI; try its silent flags. Not required to pass (see windows-ci.md).
+      - name: Installed-app smoke test (setup EXE, best effort)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem kotlin/windows/build/compose/binaries/main/exe/*.exe | Select-Object -First 1
+          ./scripts/ci/windows-installed-smoke.ps1 -Installer $exe.FullName -Lp core/target/debug/lp.exe -Out smoke/exe
+
+      - name: Upload the smoke-test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installed-smoke
+          path: smoke
+          if-no-files-found: warn
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
