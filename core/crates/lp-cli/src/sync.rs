@@ -135,10 +135,11 @@ pub async fn serve(
     until_stdin_closes: bool,
     issue_device_code: bool,
 ) -> Result<()> {
-    let node = start(o).await?;
+    // A malformed peer is a usage error before anything starts (no "listening" line).
     for p in peers {
-        node.add_static_peer(p)?;
+        p.parse::<lp_net::Endpoint>()?;
     }
+    let node = start(o).await?;
     let port = node
         .wait_listening(Duration::from_secs(10))
         .await
@@ -163,6 +164,11 @@ pub async fn serve(
         if let Some(c) = &device_code {
             println!("add-my-device code: {c} (valid 10 minutes)");
         }
+    }
+    // Dial only now: the "listening" line must be the first line (scripts and tests read the port
+    // from it), and a peer that answers at once would otherwise print its events before it.
+    for p in peers {
+        node.add_static_peer(p)?;
     }
     let poll = {
         let node = node.clone();
