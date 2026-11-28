@@ -57,3 +57,8 @@ lp-node / lp-ffi).
 - 46125815977 (aw-windows, batch 2) — `:core` / `:shared` / `:windows` JVM tests green (113 Windows tests), MSI + EXE uploaded; lp-node 1 failure (batch 3).
 - 46128322958 — cancelled by the next push (harness fix for paused nodes: a node restarted with sync paused does not listen, so `boot` only waits when the phase is not Paused).
 - 46128665158 (aw-windows) — every core crate green, MSI + EXE uploaded; `crossDeviceWithLpCliPeer` still saw an event before the listening line (fixed above).
+- **46132400744 (aw-windows, c3594fd) — green**: all 8 core crates + lp-sync testkit, `:core` / `:shared` / `:windows` JVM tests, MSI (FaveShare-msi) and setup EXE (FaveShare-exe) uploaded. https://github.com/EthanForAi/FaveShare/actions/runs/46132400744
+
+## Status
+
+2026-11-28: Windows workflow green on `aw-windows`. No test marked Windows-only. macOS `cargo test --workspace`, `cargo test -p lp-sync --features testkit` and the Kotlin `:core` / `:shared` / `:windows` JVM tests green on the Mac. Not root-caused: `members_sync_directly_when_the_middle_is_away` failed in the two runs before batch 1 and has passed in every run since (the dial / refused-connect / SO_REUSEADDR changes); keep an eye on it.
