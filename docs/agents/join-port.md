@@ -42,3 +42,28 @@ Apple implementation in the four-device-tests worktree (read only).
   WinText pcKeys follow the catalog. Tests: ScreensUiTest 40 (new: teammate removal, ask from
   Devices, cancel, prompt accept/decline, onboarding ask, two fakes ask/accept), LogicTest.
   RealCoreIntegrationTest still pairs by the core's (now internal) password: TODO phase 2.
+- Step 5 (docs): test-plan-cross-platform.md v0.2 — no password precondition; matrix D/N/J;
+  XP-PAIR-D rows = "Add my device" nearby invitation; XP-PAIR-PW → XP-PAIR-J (Ask to join);
+  XP-PAIR-X, -100 (lock-out), -116/-117 (device codes), XP-DEV-031/-035 retired; new
+  XP-PAIR-J-100…106 (busy, decline mute, timeout, cancel, j=1 listing, whole person, claimed
+  person) and XP-DEV-RM-T-* (teammates only as a person); counts 66 PAIR / 28 DEV / 262 total.
+- Gate: `./gradlew :core:check :shared:check :android:testDebugUnitTest :windows:test` green
+  (core 23, shared 47, android 38, windows 112 tests); l10n --check for both exports clean;
+  `:android:compileDebugAndroidTestKotlin` compiles (instrumented tests not run).
+
+## Phase 2 (needs the core "Ask to join" commit)
+
+1. Merge the core commit; `scripts/build-core-kotlin.sh debug` to regenerate the UniFFI bindings.
+2. RustFaveCore: askToJoin / cancelJoinRequest / pendingJoinRequest / answerJoinRequest to the
+   node; map FfiEvent.JoinRequestReceived/Closed/Answered (Mapping.kt); FfiNearbyDevice.canAskToJoin
+   in Map.nearby; PeerEndpoint.acceptsJoinRequests → FfiPeer.joinRequests in Map.peer; error
+   wording for ask failures (as for invite: unreachable → "Couldn't reach that device…";
+   answer NotFound → closed). removeMember now refuses a teammate's device (Invalid).
+3. Discovery advertising: the core's discoveryInfo TXT gains j=1 (nothing to do in the apps
+   if they publish the core's TXT map as is — check Android NSD and Windows JmDNS).
+4. Tests on the real core: RealCoreTest / RealCoreIntegrationTest / RealCoreDeviceTest /
+   CrossDeviceTest pair by invitation or Ask to join instead of password + device code.
+5. XpAgent: commands for askToJoin / pendingJoinRequest / answerJoinRequest / cancelJoinRequest
+   / removePerson (match XPAgent.swift if it gains them); scripts/xp/conductor.py: join_pair by
+   D (Add my device invite), N, J; drop P/C/X; rerun the four-app harness.
+6. Run instrumented Android tests (ScreensUiTest updated for no password / Ask to join).
