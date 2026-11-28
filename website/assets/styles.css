@@ -666,3 +666,4 @@ h1 { font-weight: 700; } h2 { font-weight: 700; } h3 { font-weight: 600; letter-
 .phone-shots { display: flex; justify-content: center; gap: clamp(12px, 3vw, 28px); flex-wrap: wrap; }
 .phone-shots .phone-frame { max-width: 260px; }
 @media (max-width: 640px) { .phone-shots .phone-frame { max-width: 46%; } }
+.btn[data-store] { white-space: normal; padding-top: 8px; padding-bottom: 8px; column-gap: 8px; row-gap: 0; max-width: 100%; text-align: center; flex-wrap: wrap; justify-content: center; }

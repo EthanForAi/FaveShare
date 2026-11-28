@@ -14,7 +14,7 @@
 <link rel="alternate" hreflang="en" href="../how-it-works.html">
 <link rel="alternate" hreflang="zh-Hans" href="how-it-works.html">
 <link rel="alternate" hreflang="zh-Hant" href="../zh-hant/how-it-works.html">
-<link rel="stylesheet" href="../assets/styles.css?v=20261127">
+<link rel="stylesheet" href="../assets/styles.css?v=20261128">
 </head>
 <body>
 <a class="skip" href="#main">跳到正文</a>
@@ -348,7 +348,7 @@
 <g opacity="0"><rect x="255" y="139" width="48" height="24" rx="8" fill="none" style="stroke:var(--primary);stroke-width:2.2"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.50;0.53;0.64;0.66;1" dur="6s" repeatCount="indefinite"/></g>
 <g opacity="0"><circle cx="256" cy="96" r="22" class="mt"/><path d="M245 96 l7 7 l14 -15" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.66;0.69;0.97;0.99;1" dur="6s" repeatCount="indefinite"/></g></svg></div>
         <h3>添加自己的设备</h3>
-        <p>这边点“添加”，那边点“接受”。不用密码。</p>
+        <p>这边点“添加”，那边点“接受”。什么都不用输入。</p>
       </article>
       <article class="scene reveal">
         <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="陈梅在同一 Wi-Fi 下轻点王伟 iPhone 旁的“邀请”，两边都显示 47，王伟轻点“接受”加入共享群组。"><defs><marker id="ah-hinv" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="6" y="14" width="164" height="164" rx="12" class="sf ln"/>
@@ -538,14 +538,14 @@
       <div class="reveal">
         <span class="eyebrow">添加设备和家人</span>
         <h2>同一 Wi-Fi，同一个数字，什么都不用输。</h2>
-        <p class="lede">第一台设备选择<b>这是我的第一台设备</b>即可开始。要添加你自己的另一台设备，在“在附近”里它的旁边点按<b>添加</b>，再在那台设备上轻点<b>接受</b>。要添加家人，在<b>邀请加入共享群组</b>下点按<b>邀请</b>；两边屏幕会显示同一个两位数字，对方轻点<b>接受</b>。如果设备没有出现在附近，用一次性代码或二维码也能完成同样的事。</p>
+        <p class="lede">第一台设备选择<b>这是我的第一台设备</b>即可开始。要添加你自己的另一台设备，在“在附近”里它的旁边点按<b>添加</b>，再在那台设备上轻点<b>接受</b>。要添加家人，在<b>邀请加入共享群组</b>下点按<b>邀请</b>；两边屏幕会显示同一个两位数字，对方轻点<b>接受</b>。要加入别人的家庭？在 TA 的某台设备旁边轻点<b>申请加入</b>；TA 看到同一个数字后轻点<b>接受</b>。</p>
         <ul class="checks">
           <li><span><b>可以核对的数字。</b>邀请在加密的 <span class="tech">Noise XX</span> 握手中进行，两边屏幕显示的两位数字就取自这次握手。中间人得到的是另一次握手——100 次里有 99 次数字会不同。数字一致才接受。</span></li>
           <li><span><b>不留“信箱”。</b>两台设备必须同时在同一网络上。邀请 2 分钟内无人回应就会失效，不会存下来等以后。</span></li>
           <li><span><b>不怕骚扰。</b>一台设备同一时间只显示一个邀请，每 10 分钟最多接受 10 次邀请连接。点“拒绝”后，10 分钟内不再理会那台设备。</span></li>
           <li><span><b>你先看到对方。</b>回应之前，你能看到发出邀请的设备名称和对方群组里的人名。在你点“接受”之前，对方对你的设备一无所知。</span></li>
-          <li><span><b>代码作为备用。</b><b>添加我的设备</b>和<b>邀请家人</b>的代码共 8 个字符，10 分钟内有效，只能用一次，通过口令认证密钥交换（<span class="tech">SPAKE2</span>）来核对。即使有人录下你的 Wi-Fi 流量，也得不到任何可用的信息；输错 5 次代码就会作废。</span></li>
-          <li><span><b>不用记密码。</b>通过邀请建立的群组使用谁也不必输入的随机密码，有人被移除时会自动更换。早期版本中你自己设的群组密码仍可作为最后的备用方式。</span></li>
+          <li><span><b>安全地申请加入。</b>申请在独立的加密握手中进行，同样显示两位数字。成员只看到新来者输入的名字；设备名称和密钥要在接受之后才传送。申请加入只会让你作为新成员加入共享群组——绝不会成为对方自己的设备。</span></li>
+          <li><span><b>只在屏幕上，只凭“接受”。</b>每一种加入方式都需要身边有人点“接受”。群组密钥是随机生成的，谁也不用输入，有人被移除时会自动更换。</span></li>
         </ul>
       </div>
       <ol class="steps reveal">
@@ -563,10 +563,10 @@
       <p class="lede">组内设备之间直接通信。中间没有任何服务器，也就没有需要信任的中间方。</p>
     </div>
     <div class="grid c3">
-      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></div><h3>设备密钥</h3><p>每台设备首次启动时生成自己的签名密钥和加密密钥，只保存在本机的钥匙串中，从不同步到 iCloud。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></div><h3>设备密钥</h3><p>每台设备首次启动时生成自己的签名密钥和加密密钥，只保存在本机系统的安全存储中——钥匙串（从不同步到 iCloud）、Android Keystore 或 Windows 数据保护。</p></div>
       <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></div><h3>加密会话</h3><p>同步在 <span class="tech">Noise XX</span> 会话中进行（X25519、ChaCha20-Poly1305、BLAKE2s）。双方都要证明自己的身份，其他群组的设备无法完成握手。</p></div>
-      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></div><h3>只走局域网</h3><p>同步通过你的 Wi-Fi 或以太网进行，不联网也能用。iPhone 只在 Wi-Fi 下同步，从不使用移动数据。</p></div>
-      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></div><h3>低调的发现</h3><p>Bonjour 广播只包含连接所需的信息：设备型号（比如“iPhone 17”，从不包含设备名称）、一个短配对码，以及每天更换的组标识。绝不包含收藏，也绝不包含历史记录。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></div><h3>只走局域网</h3><p>同步通过你的 Wi-Fi 或以太网进行，不联网也能用。手机只在 Wi-Fi 下同步，从不使用移动数据。</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></div><h3>低调的发现</h3><p>Bonjour 广播只包含连接所需的信息：设备型号（比如“iPhone 17”，从不包含设备名称）、一个简短的设备代码，以及每天更换的组标识。绝不包含收藏，也绝不包含历史记录。</p></div>
       <div class="card mini reveal"><div class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-cloudoff"/></svg></div><h3>没有账号，没有数据分析</h3><p>FaveShare 没有可供登录的服务器，也不会向我们回传任何信息。日志里从不记录你复制或保存的内容文字。</p></div>
       <div class="card mini reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></div><h3>收到即检查</h3><p>每台设备都会检查收到内容的类型、大小和路径，任何成员都无法把文件写到 FaveShare 自己的文件夹之外。</p></div>
     </div>
@@ -576,11 +576,11 @@
       <div class="reveal">
         <span class="eyebrow">谁在群组里</span>
         <h2>签名的成员列表，移除就是移除。</h2>
-        <p class="lede">你的设备是一份签名列表（我的设备），共享群组是另一份。列表里每个人同样被信任，没有角色之分。任何成员接纳的设备，所有成员都信任；任何成员移除的设备，在所有设备上都被移除。</p>
+        <p class="lede">你的设备是一份签名列表（我的设备），共享群组是另一份。列表里每个人同样被信任，没有角色之分。任何成员接纳的设备，所有成员都信任；任何成员做出的移除，在所有设备上都生效。</p>
         <ul class="checks">
           <li><span><b>没人能替别人加设备。</b>成员只能添加自己的设备或新的人——不能替别人添加设备，所以谁也拿不到别人“仅自己”的收藏。</span></li>
-          <li><span><b>全组移除。</b>在任意成员上移除一台设备。在线的成员立即生效，离线的成员在重新连上组内任意设备时生效。把一个人移出共享群组，TA 的所有设备都会离开群组——但它们彼此仍保持关联。</span></li>
-          <li><span><b>密钥随之更换。</b>通过邀请建立的群组，移除设备后群组密钥会自动更换。如果群组密码是你自己设的，FaveShare 会提示你修改。无论哪种，被移除的设备都无法用旧的重新进入。</span></li>
+          <li><span><b>全组移除。</b>移除你自己的某台设备，或把一位队友作为整个人移除（<b>移除 Anna</b>）——TA 的所有设备一起离开共享群组，但彼此仍保持关联。在线的成员立即生效，离线的成员在重新连上组内任意设备时生效。</span></li>
+          <li><span><b>密钥随之更换。</b>移除之后群组密钥会自动更换，被移除的设备无法用旧的重新进入。</span></li>
           <li><span><b>被移除的设备回不来。</b>群组得知移除之后，被移除设备再发来的修改都会被拒绝，即使它试图伪造更早的时间。</span></li>
         </ul>
       </div>
@@ -588,7 +588,7 @@
         <div class="callout" style="--c:var(--tang)">
           <svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>
           <div>
-            <p><b>移除做不到的事。</b>没有远程擦除。被移除的设备会停止同步，但会保留它已经收到的收藏。如果设备丢失或被盗，请移除它并修改密码，同时把上面的内容视为已泄露。</p>
+            <p><b>移除做不到的事。</b>没有远程擦除。被移除的设备会停止同步，但会保留它已经收到的收藏。如果设备丢失或被盗，请移除它，并把上面的内容视为已泄露。</p>
           </div>
         </div>
         <figure class="sp-top">
@@ -627,20 +627,20 @@
     <div class="section-head">
       <span class="eyebrow">技术架构</span>
       <h2>原生 App，共用一个经过测试的核心。</h2>
-      <p class="lede">Mac 和 iPhone App 都是原生 SwiftUI。所有必须在每台设备上表现一致的部分——存储、搜索、同步和加密——都在一个两款 App 共用的 Rust 库里。</p>
+      <p class="lede">Mac 和 iPhone App 是原生 SwiftUI；Android 和 Windows App 用 Kotlin 和 Compose 编写。所有必须在每台设备上表现一致的部分——存储、搜索、同步和加密——都在一个四款 App 共用的 Rust 库里。</p>
     </div>
     <div class="arch reveal">
       <div class="arch-layer">
-        <b>App<small>Swift · SwiftUI · AppKit</small></b>
-        <div class="mods"><span>Mac：资料库窗口、历史记录、快速面板、菜单栏</span><span>iPhone：标签页、详情、开始页面</span><span>备忘录和提醒事项导入</span><span>分享扩展</span></div>
+        <b>App<small>Swift · SwiftUI · AppKit — Kotlin · Compose</small></b>
+        <div class="mods"><span>Mac：资料库窗口、历史记录、快速面板、菜单栏</span><span>iPhone 和 Android：标签页、详情、开始页面</span><span>Windows：资料库窗口、历史记录、快速面板、系统托盘</span><span>备忘录和提醒事项导入</span><span>分享扩展</span></div>
       </div>
       <div class="arch-layer">
-        <b>平台服务<small>Swift</small></b>
-        <div class="mods"><span>剪贴板监听</span><span>Bonjour 发现与邀请</span><span>钥匙串</span><span>网络监测</span><span>缩略图</span><span>文件书签</span><span>后台任务</span></div>
+        <b>平台服务<small>Swift · Kotlin</small></b>
+        <div class="mods"><span>剪贴板监听</span><span>Bonjour / DNS-SD 发现与邀请</span><span>钥匙串、Android Keystore、Windows DPAPI</span><span>网络监测</span><span>缩略图</span><span>文件书签</span><span>后台任务</span></div>
       </div>
-      <p class="arch-arrow">自动生成的 Swift 绑定（UniFFI）</p>
+      <p class="arch-arrow">自动生成的 Swift 和 Kotlin 绑定（UniFFI）</p>
       <div class="arch-layer core">
-        <b>FaveShare 核心<small>Rust · 两端同一套代码</small></b>
+        <b>FaveShare 核心<small>Rust · 四端同一套代码</small></b>
         <div class="mods">
           <span><code>lp-model</code> 记录、时钟、版本向量</span>
           <span><code>lp-store</code> SQLite、文件、搜索</span>
@@ -654,12 +654,12 @@
     </div>
 
     <div class="grid c3 decisions sp-top">
-      <div class="card mini reveal"><h3>同步引擎只写一次</h3><p>同步引擎是最难做对的部分。用 Rust 只写一次，意味着 Mac、iPhone，以及未来的 Windows 和 Android App，运行的都是完全相同的逻辑。</p></div>
+      <div class="card mini reveal"><h3>同步引擎只写一次</h3><p>同步引擎是最难做对的部分。用 Rust 只写一次，意味着 iPhone、Mac、Android 和 Windows 运行的都是完全相同的逻辑。</p></div>
       <div class="card mini reveal"><h3>两个数据库</h3><p>收藏资料库和历史记录是两个独立的文件。同步引擎只能打开资料库，所以历史记录不可能混进同步。</p></div>
       <div class="card mini reveal"><h3>基于状态的同步</h3><p>设备之间交换的是已变更记录的当前状态，而不是操作日志。所以同一修改收到两次也无妨，任何设备都能转交其他设备的修改。</p></div>
       <div class="card mini reveal"><h3>按内容寻址的文件</h3><p>文件以 SHA-256 为名只存一份。这带来了去重、完整性校验和断点续传，也让手机可以只保存收藏的信息而不保存文件本身。</p></div>
-      <div class="card mini reveal"><h3>iPhone 以前台为主</h3><p>iOS 不允许手机一直运行网络服务。iPhone 在 FaveShare 打开时同步，并清楚地告诉你哪些内容在手机上、哪些不在。</p></div>
-      <div class="card mini reveal"><h3>没有主设备</h3><p>任意两个成员都能同步。Mac 与 iPhone 同步之后，iPhone 可以把这些修改再转给另一台 Mac——即使第一台已经关机。</p></div>
+      <div class="card mini reveal"><h3>手机以前台为主</h3><p>手机不允许 App 一直运行网络服务。iPhone 和 Android 在 FaveShare 打开时同步（Android 在后台也会短暂补同步），并清楚地告诉你哪些内容在手机上、哪些不在。</p></div>
+      <div class="card mini reveal"><h3>没有主设备</h3><p>任意两个成员都能同步。Mac 与 iPhone 同步之后，iPhone 可以把这些修改再转给一台 Windows 电脑——即使 Mac 已经关机。</p></div>
     </div>
   
 
@@ -668,10 +668,10 @@
       <h2>测试，用数字说话。</h2>
     </div>
     <div class="stats">
-      <div class="stat reveal"><b>3,033</b><span>项自动化测试，覆盖 Rust 核心和两个 App</span></div>
+      <div class="stat reveal"><b>3,033</b><span>项自动化测试，覆盖 Rust 核心和 Apple App</span></div>
       <div class="stat reveal"><b>1,089,233</b><span>次随机步骤，在确定性多设备同步模拟器中运行——没有分歧，没有丢失任何记录</span></div>
       <div class="stat reveal"><b>45</b><span>个产品需求验收场景，从传输中断到设备移除</span></div>
-      <div class="stat reveal"><b>9 / 9</b><span>个 Mac + iPhone 完整场景步骤全部通过：加入、同步、文件、删除与恢复、冲突、移除</span></div>
+      <div class="stat reveal"><b>144 / 144</b><span>项四端联测（iPhone、Mac、Android、Windows）全部通过：邀请、申请加入、同步、文件、团队与仅自己、移除</span></div>
       <div class="stat reveal"><b>0</b><span>条历史记录出现在同步流量中——逐条检查所有消息的结果</span></div>
     </div>
 
@@ -694,24 +694,25 @@
 <section class="section" id="platforms">
   <div class="wrap">
     <div class="section-head center">
-      <span class="eyebrow">Mac 和 iPhone</span>
-      <h2>同一个收藏库，两种形态。</h2>
+      <span class="eyebrow">iPhone、Mac、Android、Windows</span>
+      <h2>同一个收藏库，四种形态。</h2>
     </div>
 <div class="table-wrap reveal">
       <table>
-        <thead><tr><th scope="col">功能</th><th scope="col">Mac</th><th scope="col">iPhone</th></tr></thead>
+        <thead><tr><th scope="col">功能</th><th scope="col">Mac</th><th scope="col">Windows</th><th scope="col">iPhone</th><th scope="col">Android</th></tr></thead>
         <tbody>
-          <tr><td>剪贴板历史记录</td><td class="y">自动</td><td class="p">打开 App 时 + “粘贴”按钮</td></tr>
-          <tr><td>收藏、收藏夹、搜索、离线使用</td><td class="y">支持</td><td class="y">支持</td></tr>
-          <tr><td>同步网络</td><td class="y">Wi-Fi 或以太网</td><td class="y">仅 Wi-Fi</td></tr>
-          <tr><td>后台同步</td><td class="y">运行时持续同步</td><td class="p">App 打开时</td></tr>
-          <tr><td>设备上的文件</td><td class="y">全部完整保存</td><td class="p">20 MB 以内自动下载</td></tr>
-          <tr><td>存入方式</td><td class="y">复制、星标、拖入、文件选择器、新建</td><td class="y">分享扩展、粘贴、照片、文件、新建</td></tr>
-          <tr><td>发出方式</td><td class="y">复制、拖出、“共享”菜单、快速面板</td><td class="y">分享菜单、复制</td></tr>
-          <tr><td>全局快捷键</td><td class="y">支持，可自定义</td><td class="n">不需要</td></tr>
-          <tr><td>导入</td><td class="y">备忘录、提醒事项</td><td class="y">提醒事项</td></tr>
-          <tr><td>添加设备和家人</td><td class="y">附近邀请、代码</td><td class="y">附近邀请、代码、二维码</td></tr>
-          <tr><td>语言</td><td class="y">21 种语言</td><td class="y">21 种语言</td></tr>
+          <tr><td>剪贴板历史记录</td><td class="y">自动</td><td class="y">自动</td><td class="p">打开 App 时 + “粘贴”按钮</td><td class="p">打开 App 时 + “粘贴”按钮</td></tr>
+          <tr><td>收藏、收藏夹、搜索、离线使用</td><td class="y">支持</td><td class="y">支持</td><td class="y">支持</td><td class="y">支持</td></tr>
+          <tr><td>同步网络</td><td class="y">Wi-Fi 或以太网</td><td class="y">Wi-Fi 或以太网</td><td class="y">仅 Wi-Fi</td><td class="y">仅 Wi-Fi</td></tr>
+          <tr><td>后台同步</td><td class="y">运行时持续同步</td><td class="y">在系统托盘中持续同步</td><td class="p">App 打开时</td><td class="p">打开时，外加短暂补同步</td></tr>
+          <tr><td>设备上的文件</td><td class="y">全部完整保存</td><td class="y">全部完整保存</td><td class="p">20 MB 以内自动下载</td><td class="p">20 MB 以内自动下载</td></tr>
+          <tr><td>存入方式</td><td class="y">复制、星标、拖入、文件选择器、新建</td><td class="y">复制、星标、拖入、文件选择器、新建</td><td class="y">分享扩展、粘贴、照片、文件、新建</td><td class="y">“分享 › FaveShare”、粘贴、照片、文件、新建</td></tr>
+          <tr><td>发出方式</td><td class="y">复制、拖出、“共享”菜单、快速面板</td><td class="y">复制、拖出、另存为、快速面板</td><td class="y">分享菜单、复制</td><td class="y">分享菜单、复制</td></tr>
+          <tr><td>全局快捷键</td><td class="y">支持，可自定义</td><td class="y">支持，可自定义</td><td class="n">不需要</td><td class="n">不需要</td></tr>
+          <tr><td>导入</td><td class="y">备忘录、提醒事项</td><td class="n">—</td><td class="y">提醒事项</td><td class="n">—</td></tr>
+          <tr><td>添加设备和家人</td><td class="y">添加我的设备、邀请、申请加入</td><td class="y">添加我的设备、邀请、申请加入</td><td class="y">添加我的设备、邀请、申请加入</td><td class="y">添加我的设备、邀请、申请加入</td></tr>
+          <tr><td>价格</td><td class="y">免费下载，或 App Store 订阅</td><td class="y">免费</td><td class="p">App Store 订阅</td><td class="p">Google Play 订阅</td></tr>
+          <tr><td>语言</td><td class="y">21 种语言</td><td class="y">21 种语言</td><td class="y">21 种语言</td><td class="y">21 种语言</td></tr>
         </tbody>
       </table>
     </div>
@@ -722,7 +723,7 @@
   <div class="cta reveal">
     <div>
       <h2>保存一次，随处分享。</h2>
-      <p>Mac 和 iPhone，不用账号，也不用密码。</p>
+      <p>iPhone、Mac、Android 和 Windows，不用账号，不经云端。</p>
       <div class="btn-row sp-top">
         <a class="btn sun" href="download.html">获取 FaveShare</a>
         <a class="btn ghost" href="how-it-works.html#privacy">如何保护隐私</a>
@@ -739,15 +740,15 @@
     <div class="foot-grid">
       <div>
         <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>FaveShare</a>
-        <p>把反复发送的内容保存一次，在 Mac 或 iPhone 上两下就能分享。不用账号，不经云端。</p>
+        <p>把反复发送的内容保存一次，在手机或电脑上两下就能分享。不用账号，不经云端。</p>
       </div>
-      <div><h4>产品</h4><ul><li><a href="use-cases.html">使用场景</a></li><li><a href="how-it-works.html">工作原理</a></li><li><a href="apps.html#mac">Mac 版</a></li><li><a href="apps.html#iphone">iPhone 版</a></li><li><a href="download.html">下载</a></li></ul></div>
+      <div><h4>产品</h4><ul><li><a href="use-cases.html">使用场景</a></li><li><a href="how-it-works.html">工作原理</a></li><li><a href="apps.html#iphone">iPhone 版</a></li><li><a href="apps.html#mac">Mac 版</a></li><li><a href="apps.html#android">Android 版</a></li><li><a href="apps.html#windows">Windows 版</a></li><li><a href="download.html">下载</a></li></ul></div>
       <div><h4>信任</h4><ul><li><a href="how-it-works.html#privacy">隐私与安全</a></li><li><a href="how-it-works.html#architecture">技术架构</a></li><li><a href="privacy.html">隐私政策</a></li></ul></div>
       <div><h4>帮助</h4><ul><li><a href="support.html">支持与常见问题</a></li><li><a href="support.html#troubleshooting">同步故障排查</a></li><li><a href="download.html#requirements">系统要求</a></li></ul></div>
     </div>
     <div class="foot-base"><span>© 2026 FaveShare</span><span class="foot-langs"><a href="../how-it-works.html" lang="en">English</a> · <a href="how-it-works.html" lang="zh-Hans" aria-current="true">简体中文</a> · <a href="../zh-hant/how-it-works.html" lang="zh-Hant">繁體中文</a></span><span>你的收藏只留在你的设备上。</span></div>
   </div>
 </footer>
-<script src="../assets/site.js?v=20261127"></script>
+<script src="../assets/site.js?v=20261128"></script>
 </body>
 </html>
