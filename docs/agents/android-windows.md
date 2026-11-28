@@ -14,7 +14,7 @@ Every agent appends to this file when it finishes a step: what was done, what wa
 | 4a | Android app (:android) | aw-android | done 2026-11-28 (c4c41f2, not merged; log android-app.md; JVM 28, UI 15, device 4, emulator↔Mac 2 pass) |
 | 4b | Windows app (:windows) | aw-windows | done 2026-11-28 (29b933b; 106 tests pass on the Mac JVM; Windows-only services compile-checked only) |
 | 4c | Apple apps show Android/Windows devices | aw-apple | done 2026-11-28 (6d386a6, not merged yet; user approved the 3 wording changes) |
-| 5 | Automated cross-platform tests (emulator ↔ Mac ↔ desktop ↔ simulator) | aw-xp | in progress since 2026-11-28 08:30, replacement agent 08:48 (log: cross-platform-qa.md) |
+| 5 | Automated cross-platform tests (emulator ↔ Mac ↔ desktop ↔ simulator) | aw-xp | done 2026-11-28 (c5f8102, merged as 76e7afe): 163 of 273 automated, 155 pass, 0 fail, 8 not run; 110 manual/not automatable (log: cross-platform-qa.md) |
 | 6 | Full test run, bug fixes, regression | aw-fix | done 2026-11-28 (2c6db92, merged as 0e592c4; all runnable suites green; Mac UI tests and Windows CI not run here; log: regression-fix.md) |
 | 7 | Release, only after steps 5 and 6 are fully green and merged: App Store (iPhone + Mac, new version, build 12+) and Google Play (Android: release signing, Play Billing product, store listing) submitted for review and release | release branch from android-windows | waiting on 5 and 6; Google Play: user is creating an organization developer account (OPENIM CORPORATION LIMITED), chosen 2026-11-28 |
 | 8 | Website: update faveshare.wiseengage.ai for everything shipped (Android, Windows, all features), then redeploy (see website-deployment notes: rsync with --exclude /downloads/) | website | after 7 |
@@ -63,3 +63,7 @@ python3 scripts/test_catalog.py --results kotlin/*/build/test-results/*/*.xml
 - Full `cargo test --workspace` on android-windows after the foundation: 1,789 pass, 0 fail, 3 ignored (the foundation agent's 10 failures came from another session's stray untracked test files, since removed).
 - Android open items for the test/fix pass: status-bar icons are light on the light background in screenshots (edge-to-edge without light/dark system-bar appearance — check `1-favorites.png`); Play Billing untested against a Play Console product; NSD between two physical phones untested; release signing/minify.
 - 2026-11-28 08:30: aw-tests, aw-apple, aw-android, aw-windows merged into android-windows (8b3d648, no conflicts). Steps 5 and 6 started from it.
+
+### 2026-11-28 ~10:00 — before release (coordinator)
+- Blocker: the Android and Windows apps still offer password join, Change password and QR joining, which the user removed on 2026-11-28 (join-and-removal decisions: only invitations, Add my device and Ask to join; teammates removable only as a whole person). The Apple side of that change is uncommitted in worktree four-device-tests (another session, stopped ~09:53). android-windows also lacks main's bf7f94f and 0e09ac3.
+- Open observation from aw-xp: a removed teammate is not told (`lp-node/src/shared.rs::on_removed_from_shared`); check against the other session's removal work.
