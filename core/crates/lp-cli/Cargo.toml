@@ -14,7 +14,6 @@ path = "src/main.rs"
 lp-model = { workspace = true }
 lp-store = { workspace = true }
 lp-node = { workspace = true }
-lp-net = { workspace = true }
 tokio = { workspace = true, features = ["signal"] }
 clap = { version = "4.5", features = ["derive", "env"] }
 serde_json = "1"

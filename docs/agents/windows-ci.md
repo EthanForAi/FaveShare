@@ -40,7 +40,7 @@ lp-node / lp-ffi).
 |---|---|---|
 | lp-node `members_sync_directly_when_the_middle_is_away` (failed in both earlier runs) | not reproduced after batch 1 — passed with the dial / SO_REUSEADDR fixes | — |
 | `:windows` `PlatformTest.dataDirRules` (expected `/x/y`, was `\\x\\y`) | test compared with a Unix path string | compare with `File("/x/y").path` |
-| `:windows` `RealCoreIntegrationTest.crossDeviceWithLpCliPeer` (NPE reading the port) | `lp serve` dialed `--peer` before printing its `listening` line; the app core answered at once and an event line came first | `lp serve` validates peers first (usage error, no listening line, as before) and dials them after printing the line; the test names the line it got if it is not the listening line |
+| `:windows` `RealCoreIntegrationTest.crossDeviceWithLpCliPeer` (NPE reading the port) | `lp serve` dialed `--peer` before printing its `listening` line; the app core answered at once and an event line came first | first try (dial `--peer` after the line) was not enough — run 46128665158 showed `{"event":"peer_status",…}` first: the node also dials the member it joined through at start. Now `lp serve` holds its event lines until the listening line is printed, then flushes them in order; the test names the line it got if it is not the listening line |
 
 ### Batch 3 (run 46125815977 = batch 2: the JVM tests all green on Windows, MSI + EXE uploaded; one lp-node failure)
 
@@ -55,3 +55,5 @@ lp-node / lp-ffi).
 - 46121118643 (android-windows, 6bce9e2) — lp-store and lp-ffi now green (the finish() fix); still lp-net (timeout), lp-cli, lp-node (`offline_device_cannot_be_invited`, `members_sync_directly_when_the_middle_is_away`), Kotlin `importFile…`.
 - 46122339118 (aw-windows, batch 1) — all core crates and `:core` / `:shared` green; 2 `:windows` failures (batch 2); MSI + EXE packaged.
 - 46125815977 (aw-windows, batch 2) — `:core` / `:shared` / `:windows` JVM tests green (113 Windows tests), MSI + EXE uploaded; lp-node 1 failure (batch 3).
+- 46128322958 — cancelled by the next push (harness fix for paused nodes: a node restarted with sync paused does not listen, so `boot` only waits when the phase is not Paused).
+- 46128665158 (aw-windows) — every core crate green, MSI + EXE uploaded; `crossDeviceWithLpCliPeer` still saw an event before the listening line (fixed above).

@@ -861,7 +861,6 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "lp-model",
- "lp-net",
  "lp-node",
  "lp-store",
  "serde_json",
