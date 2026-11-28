@@ -215,10 +215,13 @@ async fn boot(
     let cfg = node_config(name, dir, profile, tuning, secrets, events);
     let node = Node::start(cfg).await.expect("node starts");
     // The listener binds in the background; a started test device is one that can be reached
-    // and advertised (on Windows the bind regularly lands after the first assertions).
-    node.wait_listening(Duration::from_secs(5))
-        .await
-        .expect("listening");
+    // and advertised (on Windows the bind regularly lands after the first assertions) — unless
+    // its sync was paused before the restart.
+    if node.sync_status().unwrap().phase != lp_node::SyncPhase::Paused {
+        node.wait_listening(Duration::from_secs(5))
+            .await
+            .expect("listening");
+    }
     node
 }
 
