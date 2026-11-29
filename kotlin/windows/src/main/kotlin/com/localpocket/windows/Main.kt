@@ -39,6 +39,8 @@ import kotlin.system.exitProcess
  * panel come and go. `--background` (the start-at-login entry) starts without the window.
  */
 fun main(args: Array<String>) {
+    // Hidden CI mode for the installed app (SmokeTest.kt): temp data, fake services, then exit.
+    SmokeTest.parse(args.toList())?.let { exitProcess(SmokeTest.run(it)) }
     val request = LaunchRequest.parse(args.toList())
     val dir = Os.dataDir()
     val instance = SingleInstance.acquire(dir)

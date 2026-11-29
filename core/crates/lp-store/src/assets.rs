@@ -918,7 +918,10 @@ impl AssetStore for Store {
             let _ = fs::remove_file(&partial);
             return Ok(false);
         }
-        File::open(&partial)
+        // Write access: Windows refuses to flush a read-only handle ("Access is denied").
+        OpenOptions::new()
+            .write(true)
+            .open(&partial)
             .and_then(|f| f.sync_all())
             .map_err(io_err)?;
         {

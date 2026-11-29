@@ -62,11 +62,32 @@ impl EventSink for PrintSink {
             return; // noisy in text mode
         }
         let v = event_json(&e);
-        if self.json {
-            println!("{v}");
+        let line = if self.json {
+            v.to_string()
         } else {
-            println!("event: {}", v["event"].as_str().unwrap_or("?"));
+            format!("event: {}", v["event"].as_str().unwrap_or("?"))
+        };
+        match HELD_EVENTS
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_mut()
+        {
+            Some(held) => held.push(line),
+            None => println!("{line}"),
         }
+    }
+}
+
+/// Events that happened before `serve` printed its "listening" line: the node starts dialing
+/// the members it knows (the one it joined through) at once, and a peer that answers quickly
+/// must not push its events in front of that line (scripts and tests read the port from it).
+static HELD_EVENTS: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new(Some(Vec::new()));
+
+/// Prints the held events and prints later ones as they come.
+fn release_events() {
+    let mut held = HELD_EVENTS.lock().unwrap_or_else(|e| e.into_inner());
+    for line in held.take().unwrap_or_default() {
+        println!("{line}");
     }
 }
 
@@ -164,6 +185,7 @@ pub async fn serve(
             println!("add-my-device code: {c} (valid 10 minutes)");
         }
     }
+    release_events();
     let poll = {
         let node = node.clone();
         async move {

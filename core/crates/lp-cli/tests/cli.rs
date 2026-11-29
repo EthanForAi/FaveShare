@@ -12,10 +12,12 @@ fn lp(dir: &Path, args: &[&str]) -> (bool, String) {
         .args(args)
         .output()
         .unwrap();
-    (
-        out.status.success(),
-        String::from_utf8_lossy(&out.stdout).trim().to_string(),
-    )
+    let stdout = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if !out.status.success() {
+        // Shown in the failure message of the caller's assert, so a CI log says why.
+        eprintln!("lp {args:?} stderr: {}", String::from_utf8_lossy(&out.stderr).trim());
+    }
+    (out.status.success(), stdout)
 }
 
 fn ok(dir: &Path, args: &[&str]) -> Value {

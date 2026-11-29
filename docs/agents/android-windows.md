@@ -68,3 +68,15 @@ python3 scripts/test_catalog.py --results kotlin/*/build/test-results/*/*.xml
 ### 2026-11-28 ~10:00 — before release (coordinator)
 - Blocker: the Android and Windows apps still offer password join, Change password and QR joining, which the user removed on 2026-11-28 (join-and-removal decisions: only invitations, Add my device and Ask to join; teammates removable only as a whole person). The Apple side of that change is uncommitted in worktree four-device-tests (another session, stopped ~09:53). android-windows also lacks main's bf7f94f and 0e09ac3.
 - Open observation from aw-xp: a removed teammate is not told (`lp-node/src/shared.rs::on_removed_from_shared`); check against the other session's removal work.
+
+### 2026-11-28 ~12:40 — release started (coordinator)
+- App Store: 1.1.0 (11) is still Waiting for Review on iOS and macOS. Plan: replace it with 1.1.0 build 12 from branch release-1.1 (worktree aw-join, from android-windows 9940304): withdraw, pick build 12, re-add FaveShare Monthly + group to the iOS draft, rewrite review notes (no password/QR; invitations, Add my device, Ask to join; Android/Windows devices), resubmit.
+- Release-build agent: Apple build 12 upload (iOS + Mac App Store), Developer ID DMG, Android upload key (~/.faveshare-keys, password in Keychain "faveshare-android-upload"), signed AAB versionCode 12, Play listing text + images in release/google-play/. Log: docs/agents/release-1.1.md.
+- Play Console: app FaveShare created (Lynavo account, app ID 4974558773557480183). Coordinator fills listing/app content, uploads the AAB, creates the subscription, submits.
+- Windows MSI only builds on GitHub's windows-latest runner: needs a push (asked the user).
+
+### 2026-11-28 ~14:45 — release submitted (coordinator)
+- App Store: iOS + macOS 1.1.0 (12) Waiting for Review (iOS auto-release, Mac manual release).
+- Google Play: FaveShare (Lynavo account) production 14 (1.1.0) in review; en-US listing only so far; subscription com.localpocket.faveshare.monthly ($0.99, free first month) active; reviewer code until 2027-01-31; all countries except France; managed publishing off.
+- Website live with four platforms (Android/Windows "Coming soon"); privacy covers all apps. Windows installers being built on GitHub by session "Comprehensive multi-device test suite" (run 46113623460).
+- Release work lives on branch release-1.1 (worktree aw-join): build 12/13/14 changes, reviewer code, Play listing kit. Not merged into android-windows yet.

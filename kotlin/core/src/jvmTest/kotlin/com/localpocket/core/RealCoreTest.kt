@@ -1,5 +1,6 @@
 package com.localpocket.core
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -15,6 +16,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.Paths
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -150,7 +152,8 @@ class RealCoreTest {
         assertEquals(AssetLocalState.LOCAL, s.localState)
         assertEquals("PDF · 5 KB", s.subtitle)
         val path = assertNotNull(c.filePath(r.favoriteId))
-        assertTrue(path.endsWith("named/${r.favoriteId}/Report 2026.pdf"), path)
+        // Compared by path components: the core uses the platform separator (\ on Windows).
+        assertTrue(Paths.get(path).endsWith(Paths.get("named", r.favoriteId, "Report 2026.pdf")), path)
         assertTrue(bytes.contentEquals(File(path).readBytes()))
         assertEquals(path, c.favorite(r.favoriteId).filePath)
         val again = c.importFile(src.path, null, null)
@@ -299,7 +302,7 @@ class RealCoreTest {
             t["c"], t["g"], info.instanceName, t["i"] == "1", t["s"], t["j"] == "1")
     }
 
-    private suspend fun <T : Any> RustFaveCore.next(seconds: Long = 15, start: suspend () -> Unit, pick: (CoreEvent) -> T?): T = coroutineScope {
+    private suspend fun <T : Any> RustFaveCore.next(seconds: Long = 15, start: suspend () -> Unit, pick: suspend (CoreEvent) -> T?): T = coroutineScope {
         val got = async(Dispatchers.Default) { withTimeout(seconds * 1000) { events().mapNotNull(pick).first() } }
         delay(200)
         start()
@@ -385,8 +388,10 @@ class RealCoreTest {
         assertEquals(prompt, a.pendingJoinRequest())
         val declined = b.next(start = { a.answerJoinRequest(prompt.id, false) }) { (it as? CoreEvent.JoinRequestAnswered)?.takeIf { e -> e.id == asked.id } }
         assertEquals(InviteOutcome.DECLINED, declined.outcome)
-        lateinit var again: OutgoingJoinRequest
-        val muted = b.next(start = { again = b.askToJoin(near.id, "Ben") }) { (it as? CoreEvent.JoinRequestAnswered)?.takeIf { e -> e.id == again.id } }
+        // The muted request is declined at once: the answer can arrive before askToJoin returns,
+        // so the event waits for the request's id instead of reading an unset variable.
+        val again = CompletableDeferred<OutgoingJoinRequest>()
+        val muted = b.next(start = { again.complete(b.askToJoin(near.id, "Ben")) }) { (it as? CoreEvent.JoinRequestAnswered)?.takeIf { e -> e.id == again.await().id } }
         assertEquals(InviteOutcome.DECLINED, muted.outcome)
         assertNull(a.pendingJoinRequest())
 
