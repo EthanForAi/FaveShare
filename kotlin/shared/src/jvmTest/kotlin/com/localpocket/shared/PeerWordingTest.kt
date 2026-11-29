@@ -100,8 +100,8 @@ class PeerWordingTest {
 
     @Test fun everyKeyIsExported() {
         // Case: each catalog key PeerWording uses.
-        // Expected: all 9 are exported Compose string keys (so they are translated in every language).
-        assertEquals(9, PeerWording.keys.size)
+        // Expected: all 12 are exported Compose string keys (so they are translated in every language).
+        assertEquals(12, PeerWording.keys.size)
         for (k in PeerWording.keys) assertTrue(Strings.keyFor(k) != null, "not exported: $k")
     }
 
@@ -115,6 +115,37 @@ class PeerWordingTest {
             assertEquals("Android-Telefon nicht in der Nähe", PeerWording.awayLabel(listOf(me, dev("Pixel 8", DeviceKind.ANDROID))))
             assertEquals("Mac nicht in der Nähe", PeerWording.awayLabel(listOf(me, dev("MacBook", DeviceKind.MAC))))
             assertEquals("Geräte nicht in der Nähe", PeerWording.awayLabel(listOf(me, dev("MacBook", DeviceKind.MAC), dev("PC", DeviceKind.WINDOWS))))
+        } finally { Locale.setDefault(old) }
+    }
+
+    private val r30 = "You can restore it for 30 days."
+
+    @Test fun deleteMessageEveryBranch() {
+        // Case: delete confirmation body for: no members; only this phone; one other Mac; one PC; one iPhone; one Android phone; two Macs; mixed Mac + PC.
+        // Expected: the iPhone catalog wording (Android overrides "your iPhone" to "this phone" on top):
+        // Mac wording with no other device, all Macs or a single Mac; "your PC" / "your iPhone" / "your Android phone"; "all your devices" when mixed.
+        val mac = "It leaves your iPhone and your Mac. $r30"
+        assertEquals(mac, PeerWording.deleteMessage(emptyList()))
+        assertEquals(mac, PeerWording.deleteMessage(listOf(me)))
+        assertEquals(mac, PeerWording.deleteMessage(listOf(me, dev("MacBook", DeviceKind.MAC))))
+        assertEquals("It leaves your iPhone and your PC. $r30", PeerWording.deleteMessage(listOf(me, dev("Desk PC", DeviceKind.WINDOWS))))
+        assertEquals("It leaves your iPhone and your iPhone. $r30", PeerWording.deleteMessage(listOf(me, dev("Wen's iPhone", DeviceKind.IPHONE))))
+        assertEquals("It leaves your iPhone and your Android phone. $r30", PeerWording.deleteMessage(listOf(me, dev("Pixel 8", DeviceKind.ANDROID))))
+        assertEquals(mac, PeerWording.deleteMessage(listOf(me, dev("MacBook", DeviceKind.MAC), dev("iMac", DeviceKind.MAC))))
+        assertEquals("It leaves all your devices. $r30", PeerWording.deleteMessage(listOf(me, dev("MacBook", DeviceKind.MAC), dev("Desk PC", DeviceKind.WINDOWS))))
+    }
+
+    @Test fun deleteMessageChinese() = runBlocking {
+        // Case: JVM locale zh-Hans with the core translations installed: no other device, PC-only, Android-only, mixed.
+        // Expected: the iPhone's zh-Hans wording with the kind name translated.
+        val old = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.SIMPLIFIED_CHINESE)
+            Strings.installCoreTranslations()
+            assertEquals("它会从你的 iPhone 和 Mac 上移除。30 天内可以恢复。", PeerWording.deleteMessage(listOf(me)))
+            assertEquals("它会从你的 iPhone 和 PC 上移除。30 天内可以恢复。", PeerWording.deleteMessage(listOf(me, dev("Desk PC", DeviceKind.WINDOWS))))
+            assertEquals("它会从你的 iPhone 和 Android 手机 上移除。30 天内可以恢复。", PeerWording.deleteMessage(listOf(me, dev("Pixel 8", DeviceKind.ANDROID))))
+            assertEquals("它会从你的所有设备上移除。30 天内可以恢复。", PeerWording.deleteMessage(listOf(me, dev("MacBook", DeviceKind.MAC), dev("PC", DeviceKind.WINDOWS))))
         } finally { Locale.setDefault(old) }
     }
 }

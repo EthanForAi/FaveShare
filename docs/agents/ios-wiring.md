@@ -44,7 +44,7 @@ screenshots and the demo tools.
   the detail screen; `transferPaused` toasts only for requested downloads.
 - `setKeepOffline(_:keep:isRemote:)`: turning it on for a remote file also starts the download (on
   Wi-Fi) so progress shows.
-- `connect(to:)` → `core.addPeer(host:port:)` + `syncNow()` (Devices > "Not connecting? Enter the Mac's address").
+- `connect(to:)` → `core.addPeer(host:port:)` + `syncNow()` (Devices > "Not connecting? Enter the device's address").
 - `backgroundRefresh()`: the phone core makes no new connections in the background, so the refresh
   opens the gate (`setForeground(true)`), runs `syncNow`, waits until idle with nothing pending
   (≤ 20 s), then closes it again unless the app came forward meanwhile.

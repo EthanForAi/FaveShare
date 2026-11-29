@@ -167,7 +167,7 @@ class ShareActivity : ComponentActivity() {
                         model.collections.forEach { col -> Chip(col.name, collection == col.id, c.collectionColor(col.colorIndex)) { collection = col.id } }
                     }
                     BigButton(if (phase == "saving") t("Saving…") else t("Save to FaveShare"), ::save, enabled = phase == "ready", tag = "share.save")
-                    Txt(t("It syncs to your Mac the next time FaveShare is open on Wi-Fi."), Ty.foot, c.muted)
+                    Txt(t("It syncs to your other devices the next time FaveShare is open on Wi-Fi."), Ty.foot, c.muted)
                 }
             }
         }

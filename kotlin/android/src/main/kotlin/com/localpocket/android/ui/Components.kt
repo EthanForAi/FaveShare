@@ -422,10 +422,10 @@ fun PromptDialog(title: String, message: String, initial: String, confirm: Strin
 
 /** Bottom sheet that confirms a delete that affects every group device. */
 @Composable
-fun DeleteConfirmSheet(title: String, onDelete: () -> Unit, onDismiss: () -> Unit) {
+fun DeleteConfirmSheet(title: String, members: List<com.localpocket.core.DeviceInfo>, onDelete: () -> Unit, onDismiss: () -> Unit) {
     FaveSheet(onDismiss) {
         Txt(com.localpocket.android.l10n.tf("Delete “%@”?", title), Ty.title3, maxLines = 2)
-        Txt(t("It leaves your iPhone and your Mac. You can restore it for 30 days."), Ty.sub, Fave.colors.muted)
+        Txt(com.localpocket.shared.state.PeerWording.deleteMessage(members), Ty.sub, Fave.colors.muted, Modifier.testTag("delete.message"))
         BigButton(t("Delete on both"), { onDismiss(); onDelete() }, kind = BigKind.DANGER, tag = "delete.confirm")
         BigButton(t("Cancel"), onDismiss, kind = BigKind.GHOST)
     }

@@ -274,7 +274,7 @@
     <string name="empty_reminders_skipped_x">Lembretes vazios ignorados: %1$d</string>
     <string name="end_to_end_encrypted_no_server">Criptografia de ponta a ponta · Sem servidor</string>
     <string name="enter">Enter</string>
-    <string name="enter_the_mac_s_address">Digite o endereço do Mac</string>
+    <string name="enter_the_device_s_address">Digite o endereço do dispositivo</string>
     <string name="every_file_downloads_automatically_on_wi_e096ed">Todos os arquivos são baixados automaticamente por Wi-Fi.</string>
     <string name="everyone_in_your_team_sees_this_c5ca91">Todos na sua equipe veem esta coleção e podem adicionar itens.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Tudo o que você copia fica aqui por %1$s. Arquivos grandes são guardados como referência, então um vídeo de 1,3 GB ocupa 0 byte.</string>
@@ -476,7 +476,7 @@
     <string name="no_other_device_yet_add_your_mac_to_7358e1">Nenhum outro dispositivo ainda. Adicione seu Mac para começar a sincronizar.</string>
     <string name="no_other_devices_yet">Nenhum outro dispositivo ainda</string>
     <string name="not_asked_yet">Ainda não solicitado</string>
-    <string name="not_connecting_enter_the_mac_s_address">Não conecta? Digite o endereço do Mac</string>
+    <string name="not_connecting_enter_the_device_s_ca6262">Não conecta? Digite o endereço do dispositivo</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Não há espaço livre suficiente. Libere %1$s e tente novamente.</string>
     <string name="not_enough_space_on_this_mac_free_up_x_db5a20">Não há espaço suficiente neste Mac. Libere %1$s e continua.</string>
     <string name="not_nearby">Fora de alcance</string>

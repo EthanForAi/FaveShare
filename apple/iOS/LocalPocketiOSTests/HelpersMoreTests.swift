@@ -167,7 +167,7 @@ final class HelpersMoreTests: XCTestCase {
     // MARK: Manual address
 
     func testManualAddressParsing() {
-        // Case: addresses typed in "Enter the Mac's address" with the default port field (47600).
+        // Case: addresses typed in "Enter the device's address" with the default port field (47600).
         // Expected: the host and port in each row, or nil.
         let sheet = ManualAddressSheet { _ in }
         let rows: [(String, String?, UInt16?)] = [

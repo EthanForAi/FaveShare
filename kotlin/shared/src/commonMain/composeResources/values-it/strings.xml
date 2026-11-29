@@ -274,7 +274,7 @@
     <string name="empty_reminders_skipped_x">Promemoria vuoti saltati: %1$d</string>
     <string name="end_to_end_encrypted_no_server">Crittografia end-to-end · Nessun server</string>
     <string name="enter">Invio</string>
-    <string name="enter_the_mac_s_address">Inserisci l’indirizzo del Mac</string>
+    <string name="enter_the_device_s_address">Inserisci l’indirizzo del dispositivo</string>
     <string name="every_file_downloads_automatically_on_wi_e096ed">Ogni file si scarica automaticamente via Wi-Fi.</string>
     <string name="everyone_in_your_team_sees_this_c5ca91">Tutto il tuo team vede questa raccolta e può aggiungere contenuti.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Tutto ciò che copi resta qui per %1$s. I file grandi vengono conservati come riferimento, quindi un video da 1,3 GB occupa 0 byte.</string>
@@ -476,7 +476,7 @@
     <string name="no_other_device_yet_add_your_mac_to_7358e1">Ancora nessun altro dispositivo. Aggiungi il tuo Mac per iniziare a sincronizzare.</string>
     <string name="no_other_devices_yet">Ancora nessun altro dispositivo</string>
     <string name="not_asked_yet">Non ancora richiesto</string>
-    <string name="not_connecting_enter_the_mac_s_address">Non si connette? Inserisci l’indirizzo del Mac</string>
+    <string name="not_connecting_enter_the_device_s_ca6262">Non si connette? Inserisci l’indirizzo del dispositivo</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Spazio libero insufficiente. Libera %1$s e riprova.</string>
     <string name="not_enough_space_on_this_mac_free_up_x_db5a20">Spazio insufficiente su questo Mac. Libera %1$s e il download continua.</string>
     <string name="not_nearby">Non nelle vicinanze</string>

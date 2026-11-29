@@ -274,7 +274,7 @@
     <string name="empty_reminders_skipped_x">已跳过空白提醒事项：%1$d</string>
     <string name="end_to_end_encrypted_no_server">端到端加密 · 不经过服务器</string>
     <string name="enter">回车</string>
-    <string name="enter_the_mac_s_address">输入 Mac 的地址</string>
+    <string name="enter_the_device_s_address">输入设备的地址</string>
     <string name="every_file_downloads_automatically_on_wi_e096ed">所有文件都会在 Wi-Fi 下自动下载。</string>
     <string name="everyone_in_your_team_sees_this_c5ca91">团队中的每个人都能看到这个收藏夹，并可以往里添加。</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">你复制的内容会在这里保留 %1$s。大文件只保存引用，1.3 GB 的视频也只占 0 字节。</string>
@@ -476,7 +476,7 @@
     <string name="no_other_device_yet_add_your_mac_to_7358e1">还没有其他设备。添加你的 Mac 开始同步。</string>
     <string name="no_other_devices_yet">还没有其他设备</string>
     <string name="not_asked_yet">尚未询问</string>
-    <string name="not_connecting_enter_the_mac_s_address">连不上？输入 Mac 的地址</string>
+    <string name="not_connecting_enter_the_device_s_ca6262">连不上？输入设备的地址</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">可用空间不足。请腾出 %1$s 后重试。</string>
     <string name="not_enough_space_on_this_mac_free_up_x_db5a20">这台 Mac 空间不足。腾出 %1$s 后会继续。</string>
     <string name="not_nearby">不在附近</string>

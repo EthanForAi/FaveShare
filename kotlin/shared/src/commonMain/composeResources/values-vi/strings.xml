@@ -274,7 +274,7 @@
     <string name="empty_reminders_skipped_x">Đã bỏ qua lời nhắc trống: %1$d</string>
     <string name="end_to_end_encrypted_no_server">Mã hóa đầu cuối · Không máy chủ</string>
     <string name="enter">Enter</string>
-    <string name="enter_the_mac_s_address">Nhập địa chỉ của Mac</string>
+    <string name="enter_the_device_s_address">Nhập địa chỉ của thiết bị</string>
     <string name="every_file_downloads_automatically_on_wi_e096ed">Mọi tệp được tải xuống tự động qua Wi-Fi.</string>
     <string name="everyone_in_your_team_sees_this_c5ca91">Mọi người trong nhóm đều thấy bộ sưu tập này và có thể thêm vào.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Mọi thứ bạn sao chép sẽ nằm ở đây trong %1$s. Các tệp lớn được giữ dưới dạng tham chiếu, nên một video 1,3 GB chỉ tốn 0 byte.</string>
@@ -476,7 +476,7 @@
     <string name="no_other_device_yet_add_your_mac_to_7358e1">Chưa có thiết bị khác. Hãy thêm Mac của bạn để bắt đầu đồng bộ.</string>
     <string name="no_other_devices_yet">Chưa có thiết bị khác</string>
     <string name="not_asked_yet">Chưa được hỏi</string>
-    <string name="not_connecting_enter_the_mac_s_address">Không kết nối được? Hãy nhập địa chỉ của Mac</string>
+    <string name="not_connecting_enter_the_device_s_ca6262">Không kết nối được? Hãy nhập địa chỉ của thiết bị</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Không đủ dung lượng trống. Hãy giải phóng %1$s rồi thử lại.</string>
     <string name="not_enough_space_on_this_mac_free_up_x_db5a20">Không đủ dung lượng trên Mac này. Hãy giải phóng %1$s và quá trình sẽ tiếp tục.</string>
     <string name="not_nearby">Ở xa</string>

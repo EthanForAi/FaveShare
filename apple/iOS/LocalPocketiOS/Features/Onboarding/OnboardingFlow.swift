@@ -198,7 +198,7 @@ struct ManualAddressSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Enter the Mac's address").font(.lpDisplay(.title3, weight: .semibold))
+            Text("Enter the device's address").font(.lpDisplay(.title3, weight: .semibold))
             Text("On your Mac, open FaveShare > Devices. The address looks like 192.168.1.20:47600.")
                 .font(.subheadline).foregroundStyle(LP.muted)
             HStack(spacing: 10) {

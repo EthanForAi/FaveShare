@@ -87,7 +87,7 @@ struct ShareComposeView: View {
                         .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(LP.primary))
                 }
                 .disabled(model.phase != .ready)
-                Text("It syncs to your Mac the next time FaveShare is open on Wi-Fi.")
+                Text("It syncs to your other devices the next time FaveShare is open on Wi-Fi.")
                     .font(.footnote).foregroundStyle(LP.muted)
             }
             .padding(16)

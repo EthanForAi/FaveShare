@@ -85,7 +85,7 @@ struct DevicesView: View {
                             .accessibilityIdentifier("devices.joinOrCreate")
                     }
                     if model.groupState?.hasGroup == true {
-                        Button("Not connecting? Enter the Mac's address") { if model.requirePaid() { showAddress = true } }
+                        Button("Not connecting? Enter the device's address") { if model.requirePaid() { showAddress = true } }
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .accessibilityIdentifier("devices.address")

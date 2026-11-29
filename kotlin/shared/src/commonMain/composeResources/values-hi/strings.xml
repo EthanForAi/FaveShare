@@ -274,7 +274,7 @@
     <string name="empty_reminders_skipped_x">छोड़े गए खाली रिमाइंडर: %1$d</string>
     <string name="end_to_end_encrypted_no_server">एंड-टू-एंड एन्क्रिप्टेड · कोई सर्वर नहीं</string>
     <string name="enter">Enter</string>
-    <string name="enter_the_mac_s_address">Mac का पता दर्ज करें</string>
+    <string name="enter_the_device_s_address">डिवाइस का पता दर्ज करें</string>
     <string name="every_file_downloads_automatically_on_wi_e096ed">हर फ़ाइल Wi-Fi पर अपने आप डाउनलोड होती है।</string>
     <string name="everyone_in_your_team_sees_this_c5ca91">आपकी टीम के सभी लोग यह संग्रह देखते हैं और इसमें जोड़ सकते हैं।</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">आप जो कुछ कॉपी करते हैं वह %1$s तक यहाँ रहता है। बड़ी फ़ाइलें केवल संदर्भ के रूप में रखी जाती हैं, इसलिए 1.3 GB का वीडियो 0 बाइट लेता है।</string>
@@ -476,7 +476,7 @@
     <string name="no_other_device_yet_add_your_mac_to_7358e1">अभी कोई अन्य डिवाइस नहीं। सिंक शुरू करने के लिए अपना Mac जोड़ें।</string>
     <string name="no_other_devices_yet">अभी कोई अन्य डिवाइस नहीं</string>
     <string name="not_asked_yet">अभी पूछा नहीं गया</string>
-    <string name="not_connecting_enter_the_mac_s_address">कनेक्ट नहीं हो रहा? Mac का पता दर्ज करें</string>
+    <string name="not_connecting_enter_the_device_s_ca6262">कनेक्ट नहीं हो रहा? डिवाइस का पता दर्ज करें</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">पर्याप्त खाली जगह नहीं है। %1$s खाली करें और फिर कोशिश करें।</string>
     <string name="not_enough_space_on_this_mac_free_up_x_db5a20">इस Mac पर पर्याप्त जगह नहीं है। %1$s खाली करें और यह जारी रहेगा।</string>
     <string name="not_nearby">पास में नहीं</string>

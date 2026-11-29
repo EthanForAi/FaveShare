@@ -223,7 +223,7 @@ final class Build5UITests: XCTestCase {
     }
 
     func testManualAddressValidation() {
-        // Case: Devices › "Not connecting? Enter the Mac's address" (for a member Bonjour can't find): "my mac" →
+        // Case: Devices › "Not connecting? Enter the device's address" (for a member Bonjour can't find): "my mac" →
         // Continue; then "127.0.0.1:47700".
         // Expected: "Check the address and port." for the first; the second closes the sheet with the toast
         // "Connecting to 127.0.0.1:47700…".

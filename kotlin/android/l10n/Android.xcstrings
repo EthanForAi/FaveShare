@@ -1046,127 +1046,127 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It leaves this phone and your other devices. You can restore it for 30 days."
+            "value": "It leaves this phone and your Mac. You can restore it for 30 days."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "سيغادر هذا الهاتف وأجهزتك الأخرى. يمكنك استعادته لمدة 30 يومًا."
+            "value": "سيُحذف من هذا الهاتف ومن الـ Mac لديك. يمكنك استعادته خلال 30 يومًا."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Es wird von diesem Smartphone und deinen anderen Geräten entfernt. Du kannst es 30 Tage lang wiederherstellen."
+            "value": "Es wird von diesem Smartphone und deinem Mac entfernt. Du kannst es 30 Tage lang wiederherstellen."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desaparece de este teléfono y de tus otros dispositivos. Puedes recuperarlo durante 30 días."
+            "value": "Se quitará de este teléfono y de tu Mac. Puedes restaurarlo durante 30 días."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il quitte ce téléphone et vos autres appareils. Vous pouvez le restaurer pendant 30 jours."
+            "value": "Il sera retiré de ce téléphone et de votre Mac. Vous pouvez le restaurer pendant 30 jours."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "यह इस फ़ोन और आपके दूसरे डिवाइस से हट जाता है। आप इसे 30 दिन तक पुनर्स्थापित कर सकते हैं।"
+            "value": "यह इस फ़ोन और आपके Mac से हट जाएगा। आप इसे 30 दिनों तक वापस ला सकते हैं।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Item ini hilang dari ponsel ini dan perangkat Anda yang lain. Anda dapat memulihkannya selama 30 hari."
+            "value": "Item akan dihapus dari ponsel ini dan Mac Anda. Anda dapat memulihkannya selama 30 hari."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Viene rimosso da questo telefono e dagli altri tuoi dispositivi. Puoi ripristinarlo per 30 giorni."
+            "value": "Verrà rimosso da questo telefono e dal tuo Mac. Puoi ripristinarlo per 30 giorni."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このスマートフォンとほかのデバイスから削除されます。30日間は復元できます。"
+            "value": "このスマートフォンとMacから削除されます。30日間は復元できます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 휴대폰과 다른 기기에서 사라집니다. 30일 동안 복원할 수 있습니다."
+            "value": "이 휴대폰과 Mac에서 삭제됩니다. 30일 동안 복원할 수 있습니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ia akan keluar daripada telefon ini dan peranti anda yang lain. Anda boleh memulihkannya dalam tempoh 30 hari."
+            "value": "Ia akan dialih keluar daripada telefon ini dan Mac anda. Anda boleh memulihkannya selama 30 hari."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Het verdwijnt van deze telefoon en je andere apparaten. Je kunt het 30 dagen herstellen."
+            "value": "Het verdwijnt van deze telefoon en je Mac. Je kunt het 30 dagen terugzetten."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zniknie z tego telefonu i z innych Twoich urządzeń. Możesz je przywrócić w ciągu 30 dni."
+            "value": "Zniknie z tego telefonu i z Twojego Maca. Możesz je przywrócić przez 30 dni."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ele sai deste celular e dos seus outros dispositivos. Você pode restaurá-lo por 30 dias."
+            "value": "Ele sai deste celular e do seu Mac. Você pode restaurá-lo por 30 dias."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Он исчезнет с этого телефона и других ваших устройств. В течение 30 дней его можно восстановить."
+            "value": "Объект будет удалён с этого телефона и с Mac. Его можно восстановить в течение 30 дней."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "รายการจะหายไปจากโทรศัพท์เครื่องนี้และอุปกรณ์อื่นของคุณ คุณกู้คืนได้ภายใน 30 วัน"
+            "value": "รายการนี้จะถูกลบออกจากโทรศัพท์เครื่องนี้และ Mac ของคุณ คุณกู้คืนได้ภายใน 30 วัน"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu telefondan ve diğer aygıtlarınızdan kaldırılır. 30 gün boyunca geri yükleyebilirsiniz."
+            "value": "Bu telefondan ve Mac'inizden kaldırılır. 30 gün boyunca geri yükleyebilirsiniz."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Він зникне з цього телефона й інших ваших пристроїв. Його можна відновити протягом 30 днів."
+            "value": "Його буде видалено з цього телефона і з Mac. Його можна відновити протягом 30 днів."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mục này sẽ bị xóa khỏi điện thoại này và các thiết bị khác của bạn. Bạn có thể khôi phục trong 30 ngày."
+            "value": "Mục này sẽ bị xóa khỏi điện thoại này và Mac của bạn. Bạn có thể khôi phục trong 30 ngày."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它会从这台手机和你的其他设备上移除。30 天内可以恢复。"
+            "value": "它会从这台手机和你的 Mac 上移除。30 天内可以恢复。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "它會從這支手機和你的其他裝置上移除。30 天內可以恢復。"
+            "value": "它會從這支手機和你的 Mac 上移除。30 天內可以復原。"
           }
         }
       }
@@ -6371,136 +6371,6 @@
         }
       }
     },
-    "It syncs to your Mac the next time FaveShare is open on Wi-Fi.": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "It syncs to your Mac the next time FaveShare is open on Wi-Fi."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تتم مزامنته مع الـ Mac في المرة التالية التي يُفتح فيها FaveShare على Wi-Fi."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Es wird mit deinem Mac synchronisiert, sobald FaveShare das nächste Mal im WLAN geöffnet ist."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se sincronizará con tu Mac la próxima vez que FaveShare esté abierto con Wi-Fi."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il se synchronise avec votre Mac à la prochaine ouverture de FaveShare en Wi-Fi."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अगली बार Wi-Fi पर FaveShare खुलने पर यह आपके Mac पर सिंक हो जाएगा।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Akan disinkronkan ke Mac Anda saat FaveShare dibuka berikutnya lewat Wi-Fi."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Si sincronizza con il tuo Mac la prossima volta che FaveShare è aperto su Wi-Fi."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "次にWi-FiでFaveShareを開いたときに、Macに同期されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다음에 Wi-Fi에서 FaveShare를 열면 Mac으로 동기화됩니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ia disegerak ke Mac anda pada kali seterusnya FaveShare dibuka pada Wi-Fi."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Het wordt met je Mac gesynchroniseerd zodra FaveShare de volgende keer via wifi open is."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zsynchronizuje się z Makiem przy następnym otwarciu FaveShare w Wi-Fi."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Será sincronizado com seu Mac na próxima vez que o FaveShare estiver aberto no Wi-Fi."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Синхронизируется с Mac, когда FaveShare в следующий раз будет открыт в сети Wi-Fi."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "รายการจะซิงค์ไปยัง Mac ของคุณเมื่อเปิด FaveShare บน Wi-Fi ครั้งถัดไป"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "FaveShare Wi-Fi'de bir sonraki açıldığında Mac'inizle eşitlenir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Воно синхронізується з Mac, коли наступного разу FaveShare буде відкрито в Wi-Fi."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mục này sẽ được đồng bộ đến Mac của bạn lần tới khi FaveShare mở trên Wi-Fi."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下次在 Wi-Fi 下打开 FaveShare 时会同步到你的 Mac。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下次在 Wi-Fi 下開啟 FaveShare 時會同步到你的 Mac。"
-          }
-        }
-      }
-    },
     "Link": {
       "localizations": {
         "en": {
@@ -9487,6 +9357,266 @@
           "stringUnit": {
             "state": "translated",
             "value": "已為審核解鎖，至 %@"
+          }
+        }
+      }
+    },
+    "It syncs to your other devices the next time FaveShare is open on Wi-Fi.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It syncs to your other devices the next time FaveShare is open on Wi-Fi."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تتم مزامنته مع أجهزتك الأخرى في المرة التالية التي يُفتح فيها FaveShare على Wi-Fi."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es wird mit deinen anderen Geräten synchronisiert, sobald FaveShare das nächste Mal im WLAN geöffnet ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se sincronizará con tus otros dispositivos la próxima vez que FaveShare esté abierto con Wi-Fi."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il se synchronise avec vos autres appareils à la prochaine ouverture de FaveShare en Wi-Fi."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अगली बार Wi-Fi पर FaveShare खुलने पर यह आपके दूसरे डिवाइस पर सिंक हो जाएगा।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akan disinkronkan ke perangkat Anda yang lain saat FaveShare dibuka berikutnya lewat Wi-Fi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si sincronizza con gli altri tuoi dispositivi la prossima volta che FaveShare è aperto su Wi-Fi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次にWi-FiでFaveShareを開いたときに、ほかのデバイスに同期されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음에 Wi-Fi에서 FaveShare를 열면 다른 기기로 동기화됩니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ia disegerak ke peranti anda yang lain pada kali seterusnya FaveShare dibuka pada Wi-Fi."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het wordt met je andere apparaten gesynchroniseerd zodra FaveShare de volgende keer via wifi open is."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zsynchronizuje się z innymi Twoimi urządzeniami przy następnym otwarciu FaveShare w Wi-Fi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Será sincronizado com seus outros dispositivos na próxima vez que o FaveShare estiver aberto no Wi-Fi."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизируется с другими вашими устройствами, когда FaveShare в следующий раз будет открыт в сети Wi-Fi."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รายการจะซิงค์ไปยังอุปกรณ์อื่นของคุณเมื่อเปิด FaveShare บน Wi-Fi ครั้งถัดไป"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare Wi-Fi'de bir sonraki açıldığında diğer aygıtlarınızla eşitlenir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Воно синхронізується з іншими вашими пристроями, коли наступного разу FaveShare буде відкрито в Wi-Fi."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mục này sẽ được đồng bộ đến các thiết bị khác của bạn lần tới khi FaveShare mở trên Wi-Fi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次在 Wi-Fi 下打开 FaveShare 时会同步到你的其他设备。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次在 Wi-Fi 下開啟 FaveShare 時會同步到你的其他裝置。"
+          }
+        }
+      }
+    },
+    "It leaves your iPhone and your %@. You can restore it for 30 days.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It leaves this phone and your %@. You can restore it for 30 days."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيُحذف من هذا الهاتف ومن %@ لديك. يمكنك استعادته خلال 30 يومًا."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es wird von diesem Smartphone und deinem %@ entfernt. Du kannst es 30 Tage lang wiederherstellen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se quitará de este teléfono y de tu %@. Puedes restaurarlo durante 30 días."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il sera retiré de ce téléphone et de votre %@. Vous pouvez le restaurer pendant 30 jours."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "यह इस फ़ोन और आपके %@ से हट जाएगा। आप इसे 30 दिनों तक वापस ला सकते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Item akan dihapus dari ponsel ini dan %@ Anda. Anda dapat memulihkannya selama 30 hari."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verrà rimosso da questo telefono e dal tuo %@. Puoi ripristinarlo per 30 giorni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスマートフォンと%@から削除されます。30日間は復元できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 휴대폰과 %@에서 삭제됩니다. 30일 동안 복원할 수 있습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ia akan dialih keluar daripada telefon ini dan %@ anda. Anda boleh memulihkannya selama 30 hari."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het verdwijnt van deze telefoon en je %@. Je kunt het 30 dagen terugzetten."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zniknie z tego telefonu i z urządzenia %@. Możesz je przywrócić przez 30 dni."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ele sai deste celular e do seu %@. Você pode restaurá-lo por 30 dias."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Объект будет удалён с этого телефона и с устройства %@. Его можно восстановить в течение 30 дней."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รายการนี้จะถูกลบออกจากโทรศัพท์เครื่องนี้และ %@ ของคุณ คุณกู้คืนได้ภายใน 30 วัน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu telefondan ve %@ aygıtınızdan kaldırılır. 30 gün boyunca geri yükleyebilirsiniz."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Його буде видалено з цього телефона і з пристрою %@. Його можна відновити протягом 30 днів."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mục này sẽ bị xóa khỏi điện thoại này và %@ của bạn. Bạn có thể khôi phục trong 30 ngày."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它会从这台手机和你的 %@ 上移除。30 天内可以恢复。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它會從這支手機和你的 %@ 上移除。30 天內可以復原。"
           }
         }
       }

@@ -274,7 +274,7 @@
     <string name="empty_reminders_skipped_x">Pominięte puste przypomnienia: %1$d</string>
     <string name="end_to_end_encrypted_no_server">Szyfrowanie end-to-end · Bez serwera</string>
     <string name="enter">Enter</string>
-    <string name="enter_the_mac_s_address">Wpisz adres Maca</string>
+    <string name="enter_the_device_s_address">Wpisz adres urządzenia</string>
     <string name="every_file_downloads_automatically_on_wi_e096ed">Każdy plik pobiera się automatycznie przez Wi-Fi.</string>
     <string name="everyone_in_your_team_sees_this_c5ca91">Wszyscy w Twoim zespole widzą tę kolekcję i mogą do niej dodawać.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Wszystko, co skopiujesz, trafia tutaj. Czas przechowywania: %1$s. Duże pliki są zapisywane jako odwołanie, więc film o rozmiarze 1,3 GB zajmuje 0 bajtów.</string>
@@ -476,7 +476,7 @@
     <string name="no_other_device_yet_add_your_mac_to_7358e1">Brak innych urządzeń. Dodaj Maca, aby rozpocząć synchronizację.</string>
     <string name="no_other_devices_yet">Brak innych urządzeń</string>
     <string name="not_asked_yet">Jeszcze nie zapytano</string>
-    <string name="not_connecting_enter_the_mac_s_address">Nie łączy się? Wpisz adres Maca</string>
+    <string name="not_connecting_enter_the_device_s_ca6262">Nie łączy się? Wpisz adres urządzenia</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Za mało wolnego miejsca. Zwolnij %1$s i spróbuj ponownie.</string>
     <string name="not_enough_space_on_this_mac_free_up_x_db5a20">Za mało miejsca na tym Macu. Zwolnij %1$s, a pobieranie będzie kontynuowane.</string>
     <string name="not_nearby">Poza zasięgiem</string>

@@ -274,7 +274,7 @@
     <string name="empty_reminders_skipped_x">Lege herinneringen overgeslagen: %1$d</string>
     <string name="end_to_end_encrypted_no_server">End-to-end versleuteld · Geen server</string>
     <string name="enter">Enter</string>
-    <string name="enter_the_mac_s_address">Voer het adres van de Mac in</string>
+    <string name="enter_the_device_s_address">Voer het adres van het apparaat in</string>
     <string name="every_file_downloads_automatically_on_wi_e096ed">Elk bestand wordt automatisch via wifi gedownload.</string>
     <string name="everyone_in_your_team_sees_this_c5ca91">Iedereen in je team ziet deze collectie en kan er iets aan toevoegen.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Alles wat je kopieert, komt hier terecht voor %1$s. Grote bestanden worden bewaard als verwijzing, dus een video van 1,3 GB kost 0 bytes.</string>
@@ -476,7 +476,7 @@
     <string name="no_other_device_yet_add_your_mac_to_7358e1">Nog geen ander apparaat. Voeg je Mac toe om te beginnen met synchroniseren.</string>
     <string name="no_other_devices_yet">Nog geen andere apparaten</string>
     <string name="not_asked_yet">Nog niet gevraagd</string>
-    <string name="not_connecting_enter_the_mac_s_address">Lukt het niet? Voer het adres van de Mac in</string>
+    <string name="not_connecting_enter_the_device_s_ca6262">Lukt het niet? Voer het adres van het apparaat in</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Onvoldoende vrije ruimte. Maak %1$s vrij en probeer het opnieuw.</string>
     <string name="not_enough_space_on_this_mac_free_up_x_db5a20">Onvoldoende ruimte op deze Mac. Maak %1$s vrij en het gaat verder.</string>
     <string name="not_nearby">Niet in de buurt</string>

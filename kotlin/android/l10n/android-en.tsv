@@ -8,7 +8,8 @@ Favorites on this iPhone	Favorites on this phone
 Files on this iPhone	Files on this phone
 iPhone asks once to let FaveShare find devices on your network. Choose Allow. Nothing goes to the internet.	FaveShare finds your devices on this Wi-Fi only. Nothing goes to the internet.
 iPhone lets apps read the clipboard only when you ask. Tap Paste to add your latest copy.	Android lets apps read the clipboard only while they are open. Tap Paste to add your latest copy.
-It leaves your iPhone and your Mac. You can restore it for 30 days.	It leaves this phone and your other devices. You can restore it for 30 days.
+It leaves your iPhone and your Mac. You can restore it for 30 days.	It leaves this phone and your Mac. You can restore it for 30 days.
+It leaves your iPhone and your %@. You can restore it for 30 days.	It leaves this phone and your %@. You can restore it for 30 days.
 FaveShare reads your latest copy once each time you open it, so iPhone may ask to allow paste. The Paste button in History never asks.	FaveShare reads your latest copy once each time you open it. Android may show that FaveShare read the clipboard. The Paste button in History works anytime.
 Not on this iPhone yet	Not on this phone yet
 Stays on this iPhone even when space runs low.	Stays on this phone even when space runs low.

@@ -621,130 +621,6 @@
         }
       }
     },
-    "It syncs to your Mac the next time FaveShare is open on Wi-Fi.": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تتم مزامنته مع الـ Mac في المرة التالية التي يُفتح فيها FaveShare على Wi-Fi."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Es wird mit deinem Mac synchronisiert, sobald FaveShare das nächste Mal im WLAN geöffnet ist."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se sincronizará con tu Mac la próxima vez que FaveShare esté abierto con Wi-Fi."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il se synchronise avec votre Mac à la prochaine ouverture de FaveShare en Wi-Fi."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अगली बार Wi-Fi पर FaveShare खुलने पर यह आपके Mac पर सिंक हो जाएगा।"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Akan disinkronkan ke Mac Anda saat FaveShare dibuka berikutnya lewat Wi-Fi."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Si sincronizza con il tuo Mac la prossima volta che FaveShare è aperto su Wi-Fi."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "次にWi-FiでFaveShareを開いたときに、Macに同期されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다음에 Wi-Fi에서 FaveShare를 열면 Mac으로 동기화됩니다."
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ia disegerak ke Mac anda pada kali seterusnya FaveShare dibuka pada Wi-Fi."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Het wordt met je Mac gesynchroniseerd zodra FaveShare de volgende keer via wifi open is."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zsynchronizuje się z Makiem przy następnym otwarciu FaveShare w Wi-Fi."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Será sincronizado com seu Mac na próxima vez que o FaveShare estiver aberto no Wi-Fi."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Синхронизируется с Mac, когда FaveShare в следующий раз будет открыт в сети Wi-Fi."
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "รายการจะซิงค์ไปยัง Mac ของคุณเมื่อเปิด FaveShare บน Wi-Fi ครั้งถัดไป"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "FaveShare Wi-Fi'de bir sonraki açıldığında Mac'inizle eşitlenir."
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Воно синхронізується з Mac, коли наступного разу FaveShare буде відкрито в Wi-Fi."
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mục này sẽ được đồng bộ đến Mac của bạn lần tới khi FaveShare mở trên Wi-Fi."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下次在 Wi-Fi 下打开 FaveShare 时会同步到你的 Mac。"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "下次在 Wi-Fi 下開啟 FaveShare 時會同步到你的 Mac。"
-          }
-        }
-      }
-    },
     "Link": {
       "localizations": {
         "ar": {
@@ -2603,6 +2479,130 @@
           "stringUnit": {
             "state": "translated",
             "value": "儲存需要 FaveShare 訂閱。打開 FaveShare 即可開始免費月。"
+          }
+        }
+      }
+    },
+    "It syncs to your other devices the next time FaveShare is open on Wi-Fi.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تتم مزامنته مع أجهزتك الأخرى في المرة التالية التي يُفتح فيها FaveShare على Wi-Fi."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es wird mit deinen anderen Geräten synchronisiert, sobald FaveShare das nächste Mal im WLAN geöffnet ist."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se sincronizará con tus otros dispositivos la próxima vez que FaveShare esté abierto con Wi-Fi."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il se synchronise avec vos autres appareils à la prochaine ouverture de FaveShare en Wi-Fi."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "अगली बार Wi-Fi पर FaveShare खुलने पर यह आपके दूसरे डिवाइस पर सिंक हो जाएगा।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akan disinkronkan ke perangkat Anda yang lain saat FaveShare dibuka berikutnya lewat Wi-Fi."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si sincronizza con gli altri tuoi dispositivi la prossima volta che FaveShare è aperto su Wi-Fi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次にWi-FiでFaveShareを開いたときに、ほかのデバイスに同期されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음에 Wi-Fi에서 FaveShare를 열면 다른 기기로 동기화됩니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ia disegerak ke peranti anda yang lain pada kali seterusnya FaveShare dibuka pada Wi-Fi."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het wordt met je andere apparaten gesynchroniseerd zodra FaveShare de volgende keer via wifi open is."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zsynchronizuje się z innymi Twoimi urządzeniami przy następnym otwarciu FaveShare w Wi-Fi."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Será sincronizado com seus outros dispositivos na próxima vez que o FaveShare estiver aberto no Wi-Fi."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизируется с другими вашими устройствами, когда FaveShare в следующий раз будет открыт в сети Wi-Fi."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "รายการจะซิงค์ไปยังอุปกรณ์อื่นของคุณเมื่อเปิด FaveShare บน Wi-Fi ครั้งถัดไป"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare Wi-Fi'de bir sonraki açıldığında diğer aygıtlarınızla eşitlenir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Воно синхронізується з іншими вашими пристроями, коли наступного разу FaveShare буде відкрито в Wi-Fi."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mục này sẽ được đồng bộ đến các thiết bị khác của bạn lần tới khi FaveShare mở trên Wi-Fi."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次在 Wi-Fi 下打开 FaveShare 时会同步到你的其他设备。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次在 Wi-Fi 下開啟 FaveShare 時會同步到你的其他裝置。"
           }
         }
       }

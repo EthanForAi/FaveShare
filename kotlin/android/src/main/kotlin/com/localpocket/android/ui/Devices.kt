@@ -97,7 +97,7 @@ fun DevicesScreen(model: AppModel) {
             if (g?.hasGroup == false) BigButton(t("Join or create a group"), { if (model.requirePaid()) model.onboarding = com.localpocket.android.model.OnboardingEntry.WELCOME },
                 icon = Icons.Outlined.GroupAdd, tag = "devices.joinOrCreate")
             if (g?.hasGroup == true) {
-                LinkButton(t("Not connecting? Enter the Mac's address"), { if (model.requirePaid()) showAddress = true }, tag = "devices.address")
+                LinkButton(t("Not connecting? Enter the device's address"), { if (model.requirePaid()) showAddress = true }, tag = "devices.address")
                 LinkButton(t("Stop syncing this iPhone"), { leaving = true }, color = c.danger, tag = "devices.leave")
             }
             val mb = model.settings.phoneAutoDownloadMB
@@ -261,7 +261,7 @@ fun ManualAddressSheet(onDismiss: () -> Unit, onDone: (PeerEndpoint) -> Unit) {
     var port by remember { mutableStateOf("47600") }
     var error by remember { mutableStateOf<String?>(null) }
     FaveSheet(onDismiss) {
-        Txt(t("Enter the Mac's address"), Ty.title3)
+        Txt(t("Enter the device's address"), Ty.title3)
         Txt(t("On your Mac, open FaveShare > Devices. The address looks like 192.168.1.20:47600."), Ty.sub, Fave.colors.muted)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(host, { host = it }, "192.168.1.20", Modifier.weight(1f), tag = "address.host", keyboard = KeyboardType.Uri, autoCorrect = false)

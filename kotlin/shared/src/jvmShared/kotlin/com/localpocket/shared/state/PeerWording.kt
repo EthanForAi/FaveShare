@@ -32,6 +32,17 @@ object PeerWording {
         return CoreText.f("%@ away", displayName(kind))
     }
 
+    /** Body of the delete confirmation (the iPhone's `PeerWording.deleteMessage`). */
+    fun deleteMessage(members: List<DeviceInfo>): String {
+        if (members.none { !it.isThisDevice }) return CoreText.l("It leaves your iPhone and your Mac. You can restore it for 30 days.")
+        val kind = sharedKind(members) ?: return CoreText.l("It leaves all your devices. You can restore it for 30 days.")
+        if (kind == DeviceKind.MAC) return CoreText.l("It leaves your iPhone and your Mac. You can restore it for 30 days.")
+        return CoreText.f("It leaves your iPhone and your %@. You can restore it for 30 days.", displayName(kind))
+    }
+
     /** The catalog keys this object uses (tests check each one is exported). */
-    val keys = listOf("Mac", "iPhone", "iPad", "PC", "Android phone", "device", "Mac away", "Devices away", "%@ away")
+    val keys = listOf("Mac", "iPhone", "iPad", "PC", "Android phone", "device", "Mac away", "Devices away", "%@ away",
+        "It leaves your iPhone and your Mac. You can restore it for 30 days.",
+        "It leaves all your devices. You can restore it for 30 days.",
+        "It leaves your iPhone and your %@. You can restore it for 30 days.")
 }

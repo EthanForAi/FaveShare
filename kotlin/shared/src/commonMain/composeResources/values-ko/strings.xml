@@ -274,7 +274,7 @@
     <string name="empty_reminders_skipped_x">건너뛴 빈 미리 알림: %1$d</string>
     <string name="end_to_end_encrypted_no_server">종단간 암호화 · 서버 없음</string>
     <string name="enter">입력</string>
-    <string name="enter_the_mac_s_address">Mac의 주소 입력</string>
+    <string name="enter_the_device_s_address">기기의 주소 입력</string>
     <string name="every_file_downloads_automatically_on_wi_e096ed">모든 파일이 Wi-Fi에서 자동으로 다운로드됩니다.</string>
     <string name="everyone_in_your_team_sees_this_c5ca91">팀의 모든 사람이 이 컬렉션을 보고 항목을 추가할 수 있습니다.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">복사한 모든 항목이 %1$s 동안 여기에 저장됩니다. 큰 파일은 포인터로만 보관되므로 1.3GB 동영상도 0바이트만 사용합니다.</string>
@@ -476,7 +476,7 @@
     <string name="no_other_device_yet_add_your_mac_to_7358e1">아직 다른 기기가 없습니다. 동기화를 시작하려면 Mac을 추가하세요.</string>
     <string name="no_other_devices_yet">아직 다른 기기가 없음</string>
     <string name="not_asked_yet">아직 묻지 않음</string>
-    <string name="not_connecting_enter_the_mac_s_address">연결되지 않나요? Mac의 주소 입력</string>
+    <string name="not_connecting_enter_the_device_s_ca6262">연결되지 않나요? 기기의 주소 입력</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">여유 공간이 부족합니다. %1$s의 공간을 확보한 후 다시 시도하세요.</string>
     <string name="not_enough_space_on_this_mac_free_up_x_db5a20">이 Mac의 공간이 부족합니다. %1$s의 공간을 확보하면 계속됩니다.</string>
     <string name="not_nearby">근처에 없음</string>
