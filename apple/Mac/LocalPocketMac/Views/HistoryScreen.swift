@@ -229,7 +229,7 @@ struct HistoryThumb: View {
             }
         }
         .accessibilityLabel(Text(clip.kind.localizedName))
-        .task(id: "\(clip.id)|\(clip.sourceMissing)") {
+        .task(id: HistoryThumbnails.taskKey(clip)) {
             image = await HistoryThumbnails.shared.thumbnail(for: clip, core: env.core, maxPixel: HistoryThumbnails.rowPixels)
         }
     }
@@ -354,7 +354,7 @@ private struct HistoryClipContent: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(Text(clip.kind.localizedName))
             } else {
-                // No picture (name-only reference, missing original, not downloaded yet).
+                // No picture (name-only reference, missing original, not downloaded and no preview).
                 VStack(spacing: 10) {
                     KindTile(clip.kind, size: 56)
                     Text(clip.storedAs).font(.system(size: 12)).foregroundStyle(LP.muted).multilineTextAlignment(.center)
@@ -365,7 +365,7 @@ private struct HistoryClipContent: View {
                 .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: LP.hairline))
             }
         }
-        .task(id: "\(clip.id)|\(clip.sourceMissing)|\(clip.receivedFile?.downloaded ?? true)") {
+        .task(id: HistoryThumbnails.taskKey(clip)) {
             guard HistoryThumbnails.applies(to: clip) else { image = nil; return }
             image = await HistoryThumbnails.shared.thumbnail(for: clip, core: env.core, maxPixel: HistoryThumbnails.previewPixels)
         }

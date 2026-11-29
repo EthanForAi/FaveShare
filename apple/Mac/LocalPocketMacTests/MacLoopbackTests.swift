@@ -119,6 +119,42 @@ final class MacLoopbackTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: url), png)
     }
 
+    func test_copied_photo_shows_its_picture_on_my_other_mac_before_and_after_download() async throws {
+        // Case: a 1600×1200 photo copied on the Studio Mac (as from an iPhone: a large image, download on click).
+        // Expected: on the MacBook Air, before downloading, the History row and the large view show the Studio Mac's
+        // preview (longest side ≤ 240 px), not the plain picture icon; after Download the large view is drawn from the
+        // file (1200×900) and the row still has a picture.
+        let (a, b) = try await myTwoMacs()
+        await a.history.record(NewClip(content: .imageData(pngData(1600, 1200), mime: "image/png"), sourceApp: "Photos"))
+        var got: HistoryClip?
+        await waitUntil("photo offer on the other Mac", timeout: 10) {
+            await b.history.refresh()
+            got = b.history.clips.first { $0.fromDevice == "Studio Mac" && $0.kind == .image }
+            return got != nil
+        }
+        var c = try XCTUnwrap(got)
+        XCTAssertEqual(c.receivedFile?.downloaded, false)
+        await waitUntil("preview arrived", timeout: 10) { await b.core.clipThumbnail(id: c.id) != nil }
+        let thumbs = HistoryThumbnails()
+        let row = await thumbs.thumbnail(for: c, core: b.core, maxPixel: HistoryThumbnails.rowPixels)
+        let rowSize = try XCTUnwrap(row, "row has a picture before download").size
+        XCTAssertLessThanOrEqual(max(rowSize.width, rowSize.height), 240)
+        XCTAssertEqual(rowSize.width / rowSize.height, 4.0 / 3.0, accuracy: 0.05)
+        let early = await thumbs.thumbnail(for: c, core: b.core, maxPixel: HistoryThumbnails.previewPixels)
+        XCTAssertEqual(early?.size, rowSize, "large view shows the same preview before download")
+
+        await b.history.download(c)
+        await waitUntil("downloaded", timeout: 10) {
+            await b.history.refresh()
+            c = b.history.clips.first { $0.id == c.id } ?? c
+            return c.receivedFile?.downloaded == true
+        }
+        let late = await thumbs.thumbnail(for: c, core: b.core, maxPixel: HistoryThumbnails.previewPixels)
+        XCTAssertEqual(late?.size, NSSize(width: 1200, height: 900), "large view from the downloaded file")
+        let lateRow = await thumbs.thumbnail(for: c, core: b.core, maxPixel: HistoryThumbnails.rowPixels)
+        XCTAssertNotNil(lateRow)
+    }
+
     func test_clip_not_sent_to_teammate_who_joined_with_the_password() async throws {
         // Case: my two Macs plus Lin's Mac (joined with the password as a new person); text copied on the Studio Mac.
         // Expected: it reaches my MacBook Air; Lin's Mac's History never gets it; Lin's Mac is in a Team.
