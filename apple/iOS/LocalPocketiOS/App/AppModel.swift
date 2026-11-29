@@ -139,6 +139,22 @@ final class AppModel {
         }
     }
 
+    /// Tells the Share Extension whether saving is allowed (it reads `entitlement.json` in the
+    /// App Group). Skipped while StoreKit is still checking.
+    func shareEntitlement() {
+        let entitlement: SharedEntitlement
+        if subscription.alwaysUnlocked {
+            entitlement = SharedEntitlement(allowed: true, until: nil)
+        } else {
+            switch subscription.state {
+            case .checking: return
+            case .active(let expires, _): entitlement = SharedEntitlement(allowed: true, until: expires)
+            case .inactive: entitlement = SharedEntitlement(allowed: false, until: nil)
+            }
+        }
+        try? group.writeEntitlement(entitlement)
+    }
+
     /// True when paid features may be used; otherwise opens the subscription screen.
     @discardableResult
     func requirePaid() -> Bool {
@@ -168,9 +184,13 @@ final class AppModel {
         if launch.simulateMac, let phone = core as? MockCore { demoMac = DemoMac(phone: phone) }
         if launch.offWiFi { coordinator.networkOverride = false }
         #endif
-        subscription.onChange = { [weak self] allowed in self?.coordinator.syncEntitled = allowed }
+        subscription.onChange = { [weak self] allowed in
+            self?.coordinator.syncEntitled = allowed
+            self?.shareEntitlement()
+        }
         coordinator.syncEntitled = subscription.allowsPaidFeatures
         subscription.start()
+        shareEntitlement()
         coordinator.start()
         inboxObserver = InboxSignal.Observer { [weak self] in
             Task { @MainActor in await self?.ingestInbox() }

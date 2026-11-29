@@ -153,10 +153,8 @@ final class ShareModel {
     func save() async {
         guard phase == .ready else { return }
         phase = .saving
-        // Saving needs the subscription (the free month counts). StoreKit reads it on device.
-        let subscription = Subscription(alwaysUnlocked: false)
-        await subscription.refresh()
-        guard subscription.allowsPaidFeatures else {
+        // Saving needs the subscription (the free month counts).
+        guard await Self.savingAllowed(group: .shared()) else {
             phase = .failed(String(localized: "Saving needs a FaveShare subscription. Open FaveShare to start your free month."))
             return
         }
@@ -178,6 +176,20 @@ final class ShareModel {
         phase = .done
         try? await Task.sleep(for: .milliseconds(900))
         context?.completeRequest(returningItems: [], completionHandler: nil)
+    }
+
+    /// Personal installs (`LP_UNLOCKED`) are always unlocked, like the app. Otherwise StoreKit's
+    /// answer here, or the app's last answer in the App Group (StoreKit can come back empty
+    /// inside an extension even when the app sees the subscription).
+    static func savingAllowed(group: AppGroup) async -> Bool {
+        #if LP_UNLOCKED
+        return true
+        #else
+        let subscription = Subscription(alwaysUnlocked: false)
+        await subscription.refresh()
+        if subscription.allowsPaidFeatures { return true }
+        return group.readEntitlement()?.allows() ?? false
+        #endif
     }
 
     func cancel() {

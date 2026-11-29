@@ -218,6 +218,29 @@ final class SubscriptionGateTests: XCTestCase {
         XCTAssertTrue(m.coordinator.networkAllowed)
     }
 
+    func testShareExtensionGetsTheAppsAnswer() async {
+        // Case: the app starts with each forced state, and with demo data unlocked (no forced state).
+        // Expected: entitlement.json in the App Group says allowed for active, trial and unlocked
+        // (no end date), not allowed for inactive — what the Share Extension checks before saving.
+        let rows: [(String?, Bool)] = [("active", true), ("trial", true), ("inactive", false), (nil, true)]
+        for (arg, allowed) in rows {
+            let m = AppTest.model(MockCore(deviceName: "iPhone", kind: .iphone), launch: AppTest.launch { $0.subscription = arg })
+            XCTAssertNil(m.group.readEntitlement(), "nothing before start, \(arg ?? "unlocked")")
+            await m.start()
+            XCTAssertEqual(m.group.readEntitlement(), SharedEntitlement(allowed: allowed, until: nil), arg ?? "unlocked")
+            XCTAssertEqual(m.group.readEntitlement()?.allows(), allowed, arg ?? "unlocked")
+        }
+    }
+
+    func testStillCheckingWritesNothing() async {
+        // Case: -LPSubscription store (StoreKit asked for real, still .checking right after start).
+        // Expected: no entitlement.json yet, so the extension relies on StoreKit and never sees a guess.
+        let m = AppTest.model(MockCore(deviceName: "iPhone", kind: .iphone), launch: AppTest.launch { $0.subscription = "store" })
+        m.shareEntitlement()
+        XCTAssertEqual(m.subscription.state, .checking)
+        XCTAssertNil(m.group.readEntitlement())
+    }
+
     func testDownloadWithoutSubscriptionOpensPaywall() async throws {
         // Case: subscription inactive, on Wi-Fi, Download a remote video.
         // Expected: the paywall opens (sync is what is paused), not "Downloads wait for Wi-Fi."; nothing starts.

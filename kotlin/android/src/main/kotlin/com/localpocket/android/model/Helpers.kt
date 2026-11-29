@@ -4,6 +4,7 @@ import com.localpocket.android.l10n.t
 import com.localpocket.android.l10n.tf
 import com.localpocket.core.CoreText
 import com.localpocket.core.DeviceInfo
+import com.localpocket.core.FavoriteKind
 import com.localpocket.core.MemberStatusCode
 import java.net.URI
 import java.text.DateFormat
@@ -25,6 +26,54 @@ object TextClassifier {
             if (v?.host?.contains('.') == true) return "https://$s"
         }
         return null
+    }
+
+    /** What a share-in text becomes: a link (body = the URL) or text/code (body = the text as shared). */
+    data class Shared(val body: String, val title: String?, val kind: FavoriteKind)
+
+    private val webUrl = Regex("""https?://[^\s<>"]+""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Share-in text (EXTRA_TEXT) and its EXTRA_SUBJECT → what to save. The iPhone share extension
+     * keeps the link when an app shares a URL with its text (it drops the text and titles the link
+     * with the share's own text). Android apps put both in one string ("Title https://…"), so:
+     * - a bare link → Link, titled with the subject;
+     * - code (a shell line with a clone URL) → Code, as before;
+     * - exactly one http(s) URL and the rest on one line → Link, titled with the subject, else the rest;
+     * - several URLs, a rest over several lines (a message), or no URL → Text, titled with the subject.
+     * Null for blank text.
+     */
+    fun shared(text: String, subject: String?): Shared? {
+        val s = text.trim()
+        if (s.isEmpty()) return null
+        val title = subject?.trim()?.takeIf { it.isNotEmpty() }
+        link(s)?.let { return Shared(it, title, FavoriteKind.LINK) }
+        if (looksLikeCode(text)) return Shared(text, title, FavoriteKind.CODE)
+        val urls = webUrl.findAll(s).map { trimUrl(it.value) to it.range.first }.filter { link(it.first) != null }.toList()
+        if (urls.size == 1) {
+            val (url, start) = urls[0]
+            val rest = (s.substring(0, start) + " " + s.substring(start + url.length)).trim()
+            if (!rest.contains('\n')) {
+                val line = rest.replace(Regex("""\(\s*\)|\[\s*\]"""), " ").replace(Regex("\\s+"), " ").trim(' ', '.', ',', ';', ':', '-', '–', '—', '|', '·', '•')
+                return Shared(url, title ?: line.ifEmpty { null }, FavoriteKind.LINK)
+            }
+        }
+        return Shared(text, title, FavoriteKind.TEXT)
+    }
+
+    /** Drops sentence punctuation after a URL ("see https://x.com/a." → "https://x.com/a"), and an unmatched closing bracket. */
+    private fun trimUrl(u: String): String {
+        var s = u
+        while (s.isNotEmpty()) {
+            val last = s.last()
+            val pair = mapOf(')' to '(', ']' to '[', '}' to '{')[last]
+            s = when {
+                last in ".,;:!?'" -> s.dropLast(1)
+                pair != null && s.count { it == last } > s.count { it == pair } -> s.dropLast(1)
+                else -> return s
+            }
+        }
+        return s
     }
 
     fun looksLikeCode(s: String): Boolean {

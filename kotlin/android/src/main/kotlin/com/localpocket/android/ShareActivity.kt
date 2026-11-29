@@ -60,8 +60,13 @@ data class SharedItem(val text: String? = null, val uri: Uri? = null, val name: 
             }
             if (streams.isEmpty()) intent.clipData?.let { cd -> for (i in 0 until cd.itemCount) cd.getItemAt(i).uri?.let { streams.add(it) } }
             if (streams.isNotEmpty()) return streams.map { SharedItem(uri = it, name = nameOf(it), mime = intent.type?.takeIf { t -> !t.endsWith("/*") }) }
-            val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.takeIf { it.isNotBlank() } ?: return emptyList()
-            return listOf(SharedItem(text = text, name = intent.getStringExtra(Intent.EXTRA_SUBJECT)))
+            return fromText(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(), intent.getStringExtra(Intent.EXTRA_SUBJECT))
+        }
+
+        /** EXTRA_TEXT + EXTRA_SUBJECT → one item: a link keeps just the URL (see [TextClassifier.shared]). */
+        fun fromText(text: String?, subject: String?): List<SharedItem> {
+            val r = text?.let { TextClassifier.shared(it, subject) } ?: return emptyList()
+            return listOf(SharedItem(text = r.body, name = r.title))
         }
     }
 }

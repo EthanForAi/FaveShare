@@ -14,6 +14,7 @@ import com.localpocket.shared.fake.FakeCore
 import com.localpocket.shared.theme.FaveTheme
 import com.localpocket.windows.platform.AppPrefs
 import com.localpocket.windows.platform.MemoryClipboard
+import com.localpocket.windows.platform.RecordingAttention
 import com.localpocket.windows.platform.RecordingDesktopActions
 import com.localpocket.windows.ui.MainContent
 import kotlinx.coroutines.CoroutineScope
@@ -27,10 +28,11 @@ class TestApp(
     val core: FaveCore = FakeCore("Ann's PC", DeviceKind.WINDOWS),
     val clipboard: MemoryClipboard = MemoryClipboard(),
     val desktop: RecordingDesktopActions = RecordingDesktopActions(),
+    val attention: RecordingAttention = RecordingAttention(),
 ) {
     val scope = CoroutineScope(SupervisorJob() + kotlinx.coroutines.Dispatchers.Swing)
     val dataDir = Files.createTempDirectory("fs-ui").toFile()
-    val env = AppEnv(core, Services.fakes(clipboard, desktop), AppPrefs(java.io.File(dataDir, "p.properties")), scope, dataDir)
+    val env = AppEnv(core, Services.fakes(clipboard, desktop, attention = attention), AppPrefs(java.io.File(dataDir, "p.properties")), scope, dataDir)
     val fake: FakeCore get() = core as FakeCore
 
     init {

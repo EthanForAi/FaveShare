@@ -4,6 +4,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -22,6 +23,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
@@ -35,6 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.localpocket.core.AssetLocalState
 import com.localpocket.core.ConflictChoice
 import com.localpocket.core.ConflictInfo
 import com.localpocket.core.ConflictVersion
@@ -46,12 +49,13 @@ import com.localpocket.shared.theme.FaveShape
 import com.localpocket.windows.AppEnv
 import com.localpocket.windows.f
 import com.localpocket.windows.model.Fmt
+import com.localpocket.windows.model.LibraryModel
 import com.localpocket.windows.t
 import kotlinx.coroutines.launch
 import java.net.URI
 
 /** Right column: title, actions, preview, transfer, conflict, properties, "Where it lives". */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
     val lib = env.library
@@ -84,7 +88,10 @@ fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
         }
         Divider()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Preview(env, d)
+            // The preview drags out like the list row (the Mac's .onDrag): the file once it is on this PC.
+            // Text, code and link previews keep their text selectable instead.
+            if (s.kind.isTextual) Preview(env, d)
+            else Box(Modifier.fillMaxWidth().dragAndDropSource { _ -> dragData(detailDragTransferable(lib, d)) }.testTag("detail.preview")) { Preview(env, d) }
             val p = lib.transfers[s.id]
             val paused = lib.pausedTransfers[s.id]
             if (p != null) Card(t("Receiving the file")) {
@@ -147,6 +154,13 @@ fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
             }
         }
     }
+}
+
+/** What dragging the detail preview offers: the favorite's file, only once it is downloaded here. */
+fun detailDragTransferable(lib: LibraryModel, d: FavoriteDetail): java.awt.datatransfer.Transferable? {
+    val s = d.summary
+    val local = if (s.localState == AssetLocalState.LOCAL) lib.cachedFilePath(s.id) ?: d.filePath else null
+    return favoriteDragTransferable(lib, s, local)
 }
 
 @Composable

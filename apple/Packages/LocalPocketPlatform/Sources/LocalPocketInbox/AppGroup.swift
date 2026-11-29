@@ -36,3 +36,43 @@ public struct AppGroup: Sendable {
     public var inboxURL: URL { root.appendingPathComponent("inbox", isDirectory: true) }
     public var collectionsSnapshotURL: URL { root.appendingPathComponent("collections.json") }
 }
+
+// MARK: Subscription answer for the Share Extension
+
+/// The iPhone app's last subscription answer, written to the App Group so the Share Extension
+/// can trust it. StoreKit isn't reliable inside an extension, and personal installs are unlocked
+/// by the app only, so the extension accepts either StoreKit's answer or this one.
+public struct SharedEntitlement: Codable, Equatable, Sendable {
+    /// Paid features were allowed when the app last checked.
+    public var allowed: Bool
+    /// When that ends (the subscription's expiry); nil means no end date.
+    public var until: Date?
+
+    public init(allowed: Bool, until: Date?) {
+        self.allowed = allowed
+        self.until = until
+    }
+
+    /// True while saving is allowed: allowed, and not past `until`.
+    public func allows(at now: Date = Date()) -> Bool {
+        guard allowed else { return false }
+        if let until { return until > now }
+        return true
+    }
+}
+
+extension AppGroup {
+    public var entitlementURL: URL { root.appendingPathComponent("entitlement.json") }
+
+    /// Written by the app whenever its subscription answer changes.
+    public func writeEntitlement(_ entitlement: SharedEntitlement) throws {
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try JSONEncoder().encode(entitlement).write(to: entitlementURL, options: .atomic)
+    }
+
+    /// The app's last answer, or nil if it never wrote one.
+    public func readEntitlement() -> SharedEntitlement? {
+        guard let data = try? Data(contentsOf: entitlementURL) else { return nil }
+        return try? JSONDecoder().decode(SharedEntitlement.self, from: data)
+    }
+}

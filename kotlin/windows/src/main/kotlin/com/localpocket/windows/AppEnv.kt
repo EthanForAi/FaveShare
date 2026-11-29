@@ -38,6 +38,8 @@ class Services(
     val executable: String?,
     /** Watch the clipboard for History. */
     val watchClipboard: Boolean,
+    /** Taskbar flash for an incoming invitation or join request (the Mac's Dock bounce). */
+    val attention: AttentionRequester = NoAttention(),
 ) {
     companion object {
         /** Real services on Windows; on the Mac: AWT clipboard (watcher off unless -Dlp.clipboard=on), no hotkey, in-memory Run key, JmDNS. */
@@ -46,7 +48,7 @@ class Services(
             if (Os.isWindows && !Os.isTest) {
                 val clip = WindowsClipboard()
                 return Services(clip, clip, WindowsHotKeyService(), WindowsRunKey(), SystemDesktopActions(), InterfaceNetworkWatcher(scope),
-                    adv, browser, PlatformThumbnails(), StartAtLogin.currentExecutable(), watchClipboard = true)
+                    adv, browser, PlatformThumbnails(), StartAtLogin.currentExecutable(), watchClipboard = true, attention = TaskbarFlash())
             }
             val clip = AwtClipboard()
             return Services(clip, clip, NoHotKeyService(), MemoryRunKey(), SystemDesktopActions(), InterfaceNetworkWatcher(scope),
@@ -54,8 +56,9 @@ class Services(
         }
 
         /** Everything in memory: UI tests, snapshots, integration tests. */
-        fun fakes(clipboard: MemoryClipboard = MemoryClipboard(), desktop: DesktopActions = RecordingDesktopActions(), network: NetworkWatcher = FixedNetworkWatcher(true)) =
-            Services(clipboard, clipboard, NoHotKeyService(), MemoryRunKey(), desktop, network, NoAdvertiser(), NoBrowser(), ImageIoThumbnails(), null, watchClipboard = false)
+        fun fakes(clipboard: MemoryClipboard = MemoryClipboard(), desktop: DesktopActions = RecordingDesktopActions(), network: NetworkWatcher = FixedNetworkWatcher(true),
+                  attention: AttentionRequester = NoAttention()) =
+            Services(clipboard, clipboard, NoHotKeyService(), MemoryRunKey(), desktop, network, NoAdvertiser(), NoBrowser(), ImageIoThumbnails(), null, watchClipboard = false, attention = attention)
     }
 }
 
@@ -179,14 +182,16 @@ class AppEnv(
                 scope.launch { devices.refresh(); status.refresh() }
             }
             CoreEvent.NearbyChanged -> scope.launch { devices.reloadNearby() }
-            is CoreEvent.InviteReceived -> { devices.incomingInvite = e.invite; openMainWindow() }
+            // An invitation lasts two minutes: bring the window forward and flash the taskbar button
+            // (Windows often keeps a background app from taking the focus).
+            is CoreEvent.InviteReceived -> { devices.incomingInvite = e.invite; openMainWindow(); services.attention.request() }
             is CoreEvent.InviteClosed -> if (devices.incomingInvite?.id == e.id) devices.incomingInvite = null
             is CoreEvent.InviteAnswered -> {
                 devices.inviteAnswered(e.id, e.outcome, e.name)
                 if (e.outcome == com.localpocket.core.InviteOutcome.JOINED) scope.launch { status.refresh(); devices.refresh(); devices.reloadNearby() }
             }
-            // A request lasts two minutes, like an invitation: bring the window forward.
-            is CoreEvent.JoinRequestReceived -> { devices.incomingJoin = e.request; openMainWindow() }
+            // A request lasts two minutes, like an invitation: bring the window forward and flash.
+            is CoreEvent.JoinRequestReceived -> { devices.incomingJoin = e.request; openMainWindow(); services.attention.request() }
             is CoreEvent.JoinRequestClosed -> if (devices.incomingJoin?.id == e.id) devices.incomingJoin = null
             is CoreEvent.JoinRequestAnswered -> {
                 if (devices.joinRequestAnswered(e.id, e.outcome)) scope.launch { status.refresh(); devices.refresh(); devices.reloadNearby() }

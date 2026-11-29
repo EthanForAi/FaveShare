@@ -56,6 +56,7 @@ import com.localpocket.shared.theme.FaveShape
 import com.localpocket.windows.AppEnv
 import com.localpocket.windows.f
 import com.localpocket.windows.model.Fmt
+import com.localpocket.windows.model.LibraryModel
 import com.localpocket.windows.platform.AppPrefs
 import com.localpocket.windows.t
 import kotlinx.coroutines.launch
@@ -197,6 +198,20 @@ fun dragTransferable(text: String?, path: String?): Transferable? {
     return text?.let { StringSelection(it) }
 }
 
+/**
+ * What dragging a favorite out offers (a list row, the detail preview — the Mac's dragProvider):
+ * its text, or its file once it is on this PC ([localPath]: the list's prefetched path by default).
+ * Null (no drag) for a file that isn't here yet.
+ */
+fun favoriteDragTransferable(lib: LibraryModel, item: FavoriteSummary, localPath: String? = lib.cachedFilePath(item.id)): Transferable? =
+    dragTransferable(if (item.kind.isTextual) (lib.detail?.takeIf { it.id == item.id }?.body ?: item.subtitle) else null,
+        if (!item.kind.isTextual) localPath else null)
+
+/** A drag-and-drop source's data for [tr] (copy only); null starts no drag. */
+@OptIn(ExperimentalComposeUiApi::class)
+fun dragData(tr: Transferable?): DragAndDropTransferData? =
+    tr?.let { DragAndDropTransferData(DragAndDropTransferable(it), supportedActions = listOf(DragAndDropTransferAction.Copy)) }
+
 @OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun FavoritesList(env: AppEnv) {
@@ -259,11 +274,7 @@ private fun FavoritesList(env: AppEnv) {
                                 runCatching { listFocus.requestFocus() }
                             }
                         }
-                        .dragAndDropSource { _ ->
-                            val tr = dragTransferable(if (item.kind.isTextual) (lib.detail?.takeIf { it.id == item.id }?.body ?: item.subtitle) else null,
-                                if (!item.kind.isTextual) lib.cachedFilePath(item.id) else null) ?: return@dragAndDropSource null
-                            DragAndDropTransferData(DragAndDropTransferable(tr), supportedActions = listOf(DragAndDropTransferAction.Copy))
-                        }
+                        .dragAndDropSource { _ -> dragData(favoriteDragTransferable(lib, item)) }
                         .semantics { this.selected = selected; contentDescription = item.title }
                         .testTag("row.${item.title}"),
                 ) {

@@ -146,6 +146,7 @@ fun ApplicationScope.FaveShareApp(env: AppEnv) {
         onKeyEvent = { e -> shortcuts(env, e) },
     ) {
         window.minimumSize = java.awt.Dimension(820, 520)
+        LaunchedEffect(window) { env.services.attention.attach(TaskbarFlash.target(window)) }
         LaunchedEffect(env.focusRequests) { if (env.focusRequests > 0) { window.isVisible = true; window.toFront(); window.requestFocus() } }
         FaveTheme {
             var dropTargeted by remember { mutableStateOf(false) }
@@ -208,14 +209,18 @@ fun shortcuts(env: AppEnv, e: KeyEvent): Boolean {
     if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed) return false
     val lib = env.library
     return when {
-        e.key == Key.N && e.isShiftPressed -> { lib.beginCreateCollection(); true }
+        e.key == Key.N && e.isShiftPressed -> { lib.select(SidebarItem.All); lib.beginCreateCollection(); true }
         e.key == Key.N -> { if (!lib.sidebar.showsFavorites) lib.select(SidebarItem.All); lib.showNewFavorite = true; true }
         e.key == Key.O -> { env.scope.launch { lib.importWithPicker() }; true }
         e.key == Key.Comma -> { env.openSettings(); true }
+        // Go menu, as on the Mac: 1 All Favorites, 2 History, 3 Recently deleted, 4 Devices.
         e.key == Key.One -> { lib.select(SidebarItem.All); true }
         e.key == Key.Two -> { lib.select(SidebarItem.History); true }
-        e.key == Key.Three -> { lib.select(SidebarItem.Devices); true }
+        e.key == Key.Three -> { lib.select(SidebarItem.Trash); true }
+        e.key == Key.Four -> { lib.select(SidebarItem.Devices); true }
         e.key == Key.Q -> { env.quit(); true }
+        // "Save Clipboard to Favorites" (the Mac's ⇧⌘S), from any screen.
+        e.key == Key.S && e.isShiftPressed -> { env.scope.launch { lib.saveClipboard(env.services.clipboardSource.snapshot()) }; true }
         e.key == Key.V && !e.isShiftPressed && lib.sidebar.showsFavorites -> {
             env.scope.launch { lib.saveClipboard(env.services.clipboardSource.snapshot()) }; true
         }

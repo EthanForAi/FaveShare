@@ -34,6 +34,7 @@ import com.localpocket.android.model.AppModel
 import com.localpocket.core.*
 import com.localpocket.shared.components.DeliveryBadge
 import com.localpocket.shared.components.StatusPill
+import com.localpocket.shared.state.PeerWording
 import com.localpocket.shared.theme.Fave
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -223,7 +224,7 @@ fun SyncPill(model: AppModel) {
         s.phase == SyncPhase.PAUSED -> t("Paused") to c.muted
         s.phase == SyncPhase.OFFLINE || s.phase == SyncPhase.WAITING_FOR_WIFI -> t("Off Wi-Fi") to c.tang
         s.phase == SyncPhase.SYNCING -> t("Syncing…") to c.primary
-        s.totalPeers > 0 && s.onlinePeers == 0 -> t("Mac away") to c.muted
+        s.totalPeers > 0 && s.onlinePeers == 0 -> PeerWording.awayLabel(model.groupState?.members.orEmpty()) to c.muted
         else -> t("Synced") to c.mint
     }
     Box(Modifier.testTag("sync.pill").semantics { contentDescription = tf("Sync status: %@", text) }) { StatusPill(text, tint) }
