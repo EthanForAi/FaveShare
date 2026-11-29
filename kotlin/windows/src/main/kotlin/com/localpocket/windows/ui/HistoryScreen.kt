@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.localpocket.core.FavoriteKind
 import com.localpocket.core.HistoryClip
 import com.localpocket.core.KindFilter
+import com.localpocket.shared.state.ClipPictures
 import com.localpocket.shared.theme.Fave
 import com.localpocket.shared.theme.FaveShape
 import com.localpocket.windows.AppEnv
@@ -56,6 +58,7 @@ import com.localpocket.windows.f
 import com.localpocket.windows.model.Fmt
 import com.localpocket.windows.model.HistoryModel
 import com.localpocket.windows.platform.AppPrefs
+import com.localpocket.windows.platform.ImageScale
 import com.localpocket.windows.t
 import kotlinx.coroutines.launch
 import java.awt.datatransfer.StringSelection
@@ -197,18 +200,13 @@ private fun HistoryRow(env: AppEnv, clip: HistoryClip, burst: Boolean) {
 
 /** A clip's picture: its stored preview, or the file itself; the type tile otherwise. */
 @Composable
-fun HistoryThumb(env: AppEnv, clip: HistoryClip, size: Dp, max: Int = 160) {
+fun HistoryThumb(env: AppEnv, clip: HistoryClip, size: Dp, max: Int = HistoryPictures.ROW_PX) {
     val c = Fave.colors
-    var img by remember(clip.id, clip.sourceMissing) { mutableStateOf<ImageBitmap?>(null) }
-    val applies = !clip.kind.isTextual && !clip.sourceMissing
-    LaunchedEffect(clip.id, clip.sourceMissing, clip.receivedFile?.downloaded) {
-        if (!applies) return@LaunchedEffect
-        val bytes = runCatching { env.core.clipThumbnail(clip.id) }.getOrNull()
-        img = bytes?.let { ImageCache.fromBytes("clip:${clip.id}:$max", it, max) }
-        if (img == null && (clip.kind == FavoriteKind.IMAGE)) {
-            val p = runCatching { env.core.clipContent(clip.id) }.getOrNull() as? com.localpocket.core.ClipContent.File
-            if (p != null) img = ImageCache.load(p.path, max)
-        }
+    val pictures = HistoryPictures.shared
+    var img by remember(clip.id) { mutableStateOf(pictures.cached(clip, max, ClipPictures.Use.ROW)) }
+    // Loads again when the file arrives or goes missing, and after each refresh while there is no picture (a late preview).
+    LaunchedEffect(ClipPictures.reloadKey(clip, env.history.refreshes, img != null), max) {
+        img = pictures.load(env.core, clip, max, ClipPictures.Use.ROW)
     }
     val shape = RoundedCornerShape(size * 0.24f)
     val b = img
@@ -259,7 +257,7 @@ private fun HistoryInfoPanel(env: AppEnv) {
                 }
                 if (!shown) Column(Modifier.fillMaxWidth().background(c.surface, shape).border(1.dp, c.line, shape).padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Tile(clip.kind, 56.dp)
-                    Txt(clip.storedAs, 12f, color = c.muted)
+                    Txt(HistoryModel.storedLine(clip), 12f, color = c.muted)
                 }
             }
         }
@@ -269,13 +267,24 @@ private fun HistoryInfoPanel(env: AppEnv) {
 @Composable
 private fun HistoryBigPreview(env: AppEnv, clip: HistoryClip, hasImage: (Boolean) -> Unit) {
     val c = Fave.colors
-    var img by remember(clip.id) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(clip.id, clip.receivedFile?.downloaded) {
-        if (clip.sourceMissing) { hasImage(false); return@LaunchedEffect }
-        val file = runCatching { env.core.clipContent(clip.id) }.getOrNull() as? com.localpocket.core.ClipContent.File
-        img = if (file != null && clip.kind == FavoriteKind.IMAGE) ImageCache.load(file.path, 1200) else null
-        if (img == null) img = runCatching { env.core.clipThumbnail(clip.id) }.getOrNull()?.let { ImageCache.fromBytes("clipbig:${clip.id}", it, 600) }
+    val pictures = HistoryPictures.shared
+    var img by remember(clip.id) { mutableStateOf(pictures.cached(clip, HistoryPictures.LARGE_PX, ClipPictures.Use.LARGE)) }
+    LaunchedEffect(ClipPictures.reloadKey(clip, env.history.refreshes, img != null)) {
+        img = pictures.load(env.core, clip, HistoryPictures.LARGE_PX, ClipPictures.Use.LARGE)
         hasImage(img != null)
     }
     img?.let { Image(it, Fmt.kindName(clip.kind), Modifier.fillMaxWidth().heightIn(max = 520.dp).clip(RoundedCornerShape(FaveShape.radiusL)).border(1.dp, c.line, RoundedCornerShape(FaveShape.radiusL)), contentScale = ContentScale.Fit) }
+}
+
+/** History pictures on Windows: preview JPEGs and image files read with ImageIO, scaled to fit. */
+object HistoryPictures {
+    const val ROW_PX = 160
+    const val LARGE_PX = 1200
+    fun decodePreview(bytes: ByteArray, maxPx: Int): ImageBitmap? =
+        javax.imageio.ImageIO.read(java.io.ByteArrayInputStream(bytes))?.let { ImageScale.fit(it, maxPx).toComposeImageBitmap() }
+    /** Null for formats ImageIO can't read (HEIC, WebP): the preview is used instead. */
+    fun decodeFile(path: String, maxPx: Int): ImageBitmap? =
+        javax.imageio.ImageIO.read(java.io.File(path))?.let { ImageScale.fit(it, maxPx).toComposeImageBitmap() }
+    fun create(): ClipPictures<ImageBitmap> = ClipPictures(::decodePreview, ::decodeFile)
+    val shared: ClipPictures<ImageBitmap> by lazy { create() }
 }

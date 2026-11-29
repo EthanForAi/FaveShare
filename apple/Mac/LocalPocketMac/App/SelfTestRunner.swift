@@ -1026,25 +1026,68 @@ final class SelfTestRunner {
         check("e2e 7: resolved on the Mac → cleared on both, same text", clearedMac && clearedPhone && macBody == phoneEdit, "Mac \"\(macBody)\" / iPhone \"\(phoneBody)\"")
         await phone("ui", ["tab": "favorites"])
 
-        // 8. History clips stay on their device.
+        // 8. Clipboard between my devices (the iPhone joined as one of my devices, sharing on by default):
+        // text both ways; a photo copied on the iPhone reaches the Mac's History with its preview, shows its
+        // picture before it is downloaded, and downloads with the same bytes.
         env.clipboard.assumeConsent = true
         env.clipboard.updateAccess()
-        let macClip = "Mac clipboard \(tag) private"
-        let phoneClip = "iPhone clipboard \(tag) private"
+        let macClip = "Mac clipboard \(tag)"
+        let phoneClip = "iPhone clipboard \(tag)"
         DebugPasteboard.putText(macClip)
-        let macRecorded = await wait(5) { ((try? await self.core.history(search: macClip)) ?? []).count == 1 }
+        let macRecorded = await wait(5) { ((try? await self.core.history(search: macClip)) ?? []).contains { $0.fromDevice == nil } }
         await phone("recordClip", ["text": phoneClip])
-        let phoneRecorded = ((await phoneDict("history", ["text": phoneClip]))["count"] as? Int) == 1
+        let phoneRecorded = ((await phoneDict("history", ["text": phoneClip]))["count"] as? Int ?? 0) >= 1
         check("e2e 8: History clip recorded on each device", macRecorded && phoneRecorded)
-        // A note after the clips proves a sync round ran since.
-        let marker = await env.library.createText(title: "After clips \(tag)", body: "sync round marker", collectionId: nil)
-        let markerOnPhone = await waitPhoneItem("After clips \(tag)", 15) { _ in true }
-        await core.syncNow()
+        let macGotPhone = await wait(15) { ((try? await self.core.history(search: phoneClip)) ?? []).contains { $0.fromDevice != nil } }
+        check("e2e 8: text copied on the iPhone shows in the Mac's History, from the iPhone", macGotPhone)
+        var phoneGotMac = false
+        for _ in 0..<30 where !phoneGotMac {
+            phoneGotMac = ((await phoneDict("history", ["text": macClip]))["fromOthers"] as? Int ?? 0) >= 1
+            if !phoneGotMac { await pause(0.5) }
+        }
+        check("e2e 8: text copied on the Mac shows in the iPhone's History, from the Mac", phoneGotMac)
+
+        let tStart = Date().addingTimeInterval(-2)
+        let clipPhoto = e2eDir.appendingPathComponent("clip-photo-\(tag).png")
+        _ = Self.writeTestPNG(to: clipPhoto, width: 1600, height: 1200)
+        await phone("recordFile", ["path": clipPhoto.path])
+        var arrived: HistoryClip?
+        let gotPhoto = await wait(20) {
+            arrived = ((try? await self.core.history(search: "")) ?? []).first { $0.fromDevice != nil && $0.kind == .image && $0.copiedAt > tStart }
+            guard let a = arrived else { return false }
+            return await self.core.clipThumbnail(id: a.id) != nil
+        }
+        check("e2e 8: photo copied on the iPhone in the Mac's History with its preview, not downloaded",
+              gotPhoto && arrived?.receivedFile?.downloaded == false, arrived.map { HistoryModel.subtitle($0) } ?? "nil")
+        if var a = arrived {
+            let row = await HistoryThumbnails.shared.thumbnail(for: a, core: core, maxPixel: HistoryThumbnails.rowPixels)
+            check("e2e 8: Mac History row shows the photo before download", row != nil,
+                  row.map { "\(Int($0.size.width))×\(Int($0.size.height))" } ?? "kind icon")
+            await env.history.download(a)
+            let downloaded = await wait(20) {
+                a = ((try? await self.core.history(search: "")) ?? []).first { $0.id == a.id } ?? a
+                return a.receivedFile?.downloaded == true
+            }
+            var same = false
+            if downloaded, case .file(let u)? = try? await core.clipContent(id: a.id) { same = Self.sha256(of: u) == Self.sha256(of: clipPhoto) }
+            check("e2e 8: Download on the Mac: the photo is here with the same bytes", downloaded && same)
+            let big = await HistoryThumbnails.shared.thumbnail(for: a, core: core, maxPixel: HistoryThumbnails.previewPixels)
+            check("e2e 8: Mac large view drawn from the downloaded file", (big?.size.width ?? 0) > 240,
+                  big.map { "\(Int($0.size.width))×\(Int($0.size.height))" } ?? "nil")
+        }
+
+        // With clipboard sharing off on the Mac, History stays on its device (TC09/TC27).
+        await env.settings.update { $0.clipboardSync = false }
+        let privateClip = "Mac clipboard \(tag) private"
+        DebugPasteboard.putText(privateClip)
+        _ = await wait(5) { ((try? await self.core.history(search: privateClip)) ?? []).count == 1 }
+        let marker = await env.library.createText(title: "After private clip \(tag)", body: "sync round marker", collectionId: nil)
+        let markerOnPhone = await waitPhoneItem("After private clip \(tag)", 15) { _ in true }
         await pause(2)
-        let macSeesPhoneClip = ((try? await core.history(search: phoneClip)) ?? []).count + ((try? await core.favorites(FavoriteQuery(text: phoneClip, limit: 5))) ?? []).count
-        let phoneSeesMacClip = (((await phoneDict("history", ["text": macClip]))["count"] as? Int) ?? -1) + (await phoneFind(macClip)).count
-        check("e2e 8: History never crosses (TC09/TC27)", marker != nil && markerOnPhone != nil && macSeesPhoneClip == 0 && phoneSeesMacClip == 0,
-              "Mac sees iPhone clip \(macSeesPhoneClip)×, iPhone sees Mac clip \(phoneSeesMacClip)×")
+        let phoneSeesPrivate = (((await phoneDict("history", ["text": privateClip]))["count"] as? Int) ?? -1) + (await phoneFind(privateClip)).count
+        check("e2e 8: sharing off → a Mac clip never reaches the iPhone (TC09/TC27)", marker != nil && markerOnPhone != nil && phoneSeesPrivate == 0,
+              "iPhone sees it \(phoneSeesPrivate)×")
+        await env.settings.update { $0.clipboardSync = true }
 
         // 9. The Mac removes the iPhone.
         env.devices.memberToRemove = phoneMember

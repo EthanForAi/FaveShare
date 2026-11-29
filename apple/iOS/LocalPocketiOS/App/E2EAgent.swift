@@ -182,9 +182,13 @@ final class E2EAgent {
         case "recordClip":
             await model.recordPasted(.text(try str(a, "text")))
             return [:] as [String: Any]
+        case "recordFile":
+            // As the Paste button does for an image or file: recorded, then its preview attached.
+            await model.recordPasted(.file(URL(fileURLWithPath: try str(a, "path"))))
+            return [:] as [String: Any]
         case "history":
             let clips = try await core.history(search: try str(a, "text"))
-            return ["count": clips.count]
+            return ["count": clips.count, "fromOthers": clips.filter { $0.fromDevice != nil }.count]
         case "ui":
             if let tab = a["tab"] as? String, let t = AppTab(rawValue: tab) {
                 model.favoritesPath = []

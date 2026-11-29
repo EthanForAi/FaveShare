@@ -1,6 +1,7 @@
 package com.localpocket.windows.model
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.localpocket.core.ClipContent
@@ -43,6 +44,8 @@ class HistoryModel(
     var freshIds by mutableStateOf<Set<String>>(emptySet()); private set
     var justStarred by mutableStateOf<Set<String>>(emptySet()); private set
     var confirmClear by mutableStateOf(false)
+    /** How many times the list was loaded (rows without a picture look again: a preview may come after its clip). */
+    var refreshes by mutableIntStateOf(0); private set
     private var knownIds: Set<String>? = null
     private var searchJob: Job? = null
 
@@ -70,6 +73,7 @@ class HistoryModel(
         if (known != null && q.isEmpty()) for (id in ids - known) markFresh(id)
         if (q.isEmpty()) knownIds = ids
         clips = list
+        refreshes++
         ensureSelection()
     }
 
@@ -206,13 +210,21 @@ class HistoryModel(
             parts.add(Fmt.relative(c.copiedAtMs, nowMs))
             c.fromDevice?.let { parts.add(f("From %@", it)) }
             c.sourceApp?.takeIf { it.isNotEmpty() }?.let { parts.add(it) }
-            val r = c.receivedFile
-            if (r != null) {
-                val until = Fmt.time(r.expiresAtMs)
+            if (c.receivedFile != null) {
                 c.byteSize?.let { parts.add(Fmt.bytes(it)) }
-                parts.add(if (r.downloaded) f("Here until %@", until) else f("Download until %@", until))
+                parts.add(storedLine(c))
             } else if (!c.kind.isTextual) parts.add(c.storedAs)
             return parts.joinToString(" · ")
+        }
+
+        /**
+         * How the clip is kept here. A clip from my other devices says until when it can be downloaded or stays
+         * (the core reports "Temporary copy expired" for every received clip: its file lives in the asset store).
+         */
+        fun storedLine(c: HistoryClip): String {
+            val r = c.receivedFile ?: return c.storedAs
+            val until = Fmt.time(r.expiresAtMs)
+            return if (r.downloaded) f("Here until %@", until) else f("Download until %@", until)
         }
     }
 }

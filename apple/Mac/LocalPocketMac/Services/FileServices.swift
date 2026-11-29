@@ -151,7 +151,12 @@ final class ImageLoader {
         if let hit = cache.object(forKey: k) { return hit }
         if missing.contains(k as String) { return nil }
         let cg = await Task.detached(priority: .userInitiated) { Self.decode(url, maxPixel: maxPixel) }.value
-        guard let cg else { missing.insert(k as String); return nil }
+        guard let cg else {
+            // Remember "not an image" only for a file that is there: one still being written (or not
+            // downloaded yet) is looked at again next time.
+            if FileManager.default.fileExists(atPath: url.path) { missing.insert(k as String) }
+            return nil
+        }
         let img = NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
         cache.setObject(img, forKey: k)
         return img

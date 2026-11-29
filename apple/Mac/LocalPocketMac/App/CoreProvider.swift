@@ -33,6 +33,8 @@ enum CoreProvider {
             // UI tests: how a nearby invitation this Mac sends ends.
             if let o = LaunchOptions.mockInviteOutcome { mock.demoInviteOutcome = o; mock.demoInviteDelay = .milliseconds(2500) }   // long enough to see the waiting sheet
             if LaunchOptions.mockTeam { mock.demoTeammates = true }
+            // Screen snapshots show History's photos from the iPhone too (not downloaded / downloaded).
+            if AppRuntime.snapshotDirectory != nil { mock.seedReceivedSamples() }
             if let o = LaunchOptions.mockJoinOutcome { mock.demoJoinOutcome = o; mock.demoJoinDelay = .milliseconds(2500) }
             // `-LPAnswerDelayMs <n>`: a slower simulated answer, for tests that must act before it arrives.
             if let ms = LaunchOptions.mockAnswerDelayMs {

@@ -4,6 +4,7 @@ import LocalPocketKit
 import LocalPocketInbox
 import LocalPocketPlatform
 import LocalPocketRustCore
+import LocalPocketUI
 @testable import LocalPocketiOS
 
 /// Clipboard between my own devices on the real core, seen from the iPhone app: a Mac's copy shows
@@ -99,6 +100,46 @@ final class RustCoreClipboardTests: XCTestCase {
         }
         let content = try await phone.clipContent(id: offered.id)
         guard case .file(let url) = content else { return XCTFail("file expected") }
+        XCTAssertEqual(try Data(contentsOf: url), png)
+    }
+
+    func testMacPhotoShowsItsPreviewOnThePhoneBeforeAndAfterDownload() async throws {
+        // Case: the Mac copies a 1600×1200 PNG and attaches its preview the way the Mac app does (ClipThumbnails.attach,
+        // right after recording); the phone's History row draws its picture; then the phone downloads it.
+        // Expected: before download the row's picture is the Mac's preview (longest side ≤ 240, 4:3); after download the
+        // row still has a picture and the file is the same bytes.
+        let (mac, phone, _, _) = try await ownPair()
+        let png = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 1600, height: 1200), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { ctx in
+            UIColor.systemOrange.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 1600, height: 1200))
+        }.pngData())
+        if let id = try await mac.recordClip(NewClip(content: .imageData(png, mime: "image/png"), sourceApp: nil)) {
+            await ClipThumbnails.attach(clipId: id, core: mac)
+        }
+        var offered: HistoryClip?
+        await AppTest.eventually("photo with its preview on the phone", timeout: 15) {
+            offered = try await self.clipsFromOthers(phone).first { $0.kind == .image }
+            if let o = offered { return await phone.clipThumbnail(id: o.id) != nil }
+            return false
+        }
+        var c = try XCTUnwrap(offered)
+        func row() async -> UIImage? {
+            let id = c.id
+            return await ClipThumb.picture(for: c, preview: { await phone.clipThumbnail(id: id) },
+                                           file: { if case .file(let u) = (try? await phone.clipContent(id: id)) ?? .unavailable { return u }; return nil },
+                                           render: { url in await ClipThumbnails.cgImage(for: url, pixels: 144).map { UIImage(cgImage: $0) } })
+        }
+        let beforeImage = await row()
+        let before = try XCTUnwrap(beforeImage, "picture before download")
+        XCTAssertLessThanOrEqual(max(before.size.width * before.scale, before.size.height * before.scale), 240)
+        XCTAssertEqual(before.size.width / before.size.height, 4.0 / 3.0, accuracy: 0.05)
+        try await phone.downloadClip(id: c.id)
+        await AppTest.eventually("downloaded", timeout: 15) {
+            c = try await self.clipsFromOthers(phone).first { $0.id == c.id } ?? c
+            return c.receivedFile?.downloaded == true
+        }
+        let after = await row()
+        XCTAssertNotNil(after)
+        guard case .file(let url) = try await phone.clipContent(id: c.id) else { return XCTFail("file expected") }
         XCTAssertEqual(try Data(contentsOf: url), png)
     }
 

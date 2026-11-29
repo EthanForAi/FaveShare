@@ -486,15 +486,6 @@ object ImageCache {
         synchronized(cache) { cache["$path@$max"] = img }
         return img
     }
-
-    suspend fun fromBytes(key: String, bytes: ByteArray, max: Int): ImageBitmap? {
-        synchronized(cache) { cache[key] }?.let { return it }
-        val img = withContext(Dispatchers.IO) {
-            runCatching { ImageIO.read(java.io.ByteArrayInputStream(bytes))?.let { com.localpocket.windows.platform.ImageScale.fit(it, max).toComposeImageBitmap() } }.getOrNull()
-        } ?: return null
-        synchronized(cache) { cache[key] = img }
-        return img
-    }
 }
 
 @Composable

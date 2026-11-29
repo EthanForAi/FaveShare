@@ -70,22 +70,36 @@ struct ClipThumb: View {
             }
         }
         .frame(width: size, height: size)
-        .task(id: key) { await load() }
+        .task(id: Self.taskKey(clip, historyVersion: model.historyVersion, hasImage: image != nil)) { await load() }
         .accessibilityHidden(true)
     }
 
-    private var hereLocally: Bool { clip.receivedFile.map(\.downloaded) ?? true }
-    private var key: String { "\(clip.id)|\(hereLocally)" }
+    static func hereLocally(_ clip: HistoryClip) -> Bool { clip.receivedFile.map(\.downloaded) ?? true }
+    /// Cache key: the clip, and whether its file is here (a download draws it again from the file if needed).
+    static func cacheKey(_ clip: HistoryClip) -> String { "\(clip.id)|\(hereLocally(clip))" }
+    /// Identity of the loading task: the cache key, plus History's version while there is no picture
+    /// yet, so a preview that reaches this iPhone after its clip is picked up on the next change.
+    static func taskKey(_ clip: HistoryClip, historyVersion: Int, hasImage: Bool) -> String {
+        hasImage ? cacheKey(clip) : "\(cacheKey(clip))|v\(historyVersion)"
+    }
+
+    /// The picture from the given sources: the sender's preview first, then the file if it is here.
+    static func picture(for clip: HistoryClip, preview: () async -> Data?, file: () async -> URL?,
+                        render: (URL) async -> UIImage?) async -> UIImage? {
+        guard !clip.kind.isTextual else { return nil }
+        if let d = await preview(), let img = UIImage(data: d) { return img }
+        guard hereLocally(clip), let url = await file() else { return nil }
+        return await render(ClipFiles.named(url, clip: clip))
+    }
 
     private func load() async {
-        guard !clip.kind.isTextual else { return }
+        let key = Self.cacheKey(clip)
         if let cached = ClipThumbCache.get(key) { image = cached; return }
-        var img: UIImage?
-        if let d = await model.core.clipThumbnail(id: clip.id) { img = UIImage(data: d) }
-        if img == nil, hereLocally, case .file(let url) = (try? await model.core.clipContent(id: clip.id)) ?? .unavailable,
-           let cg = await ClipThumbnails.cgImage(for: ClipFiles.named(url, clip: clip), pixels: size * 3) {
-            img = UIImage(cgImage: cg)
-        }
+        let core = model.core, id = clip.id, px = size * 3
+        let img = await Self.picture(for: clip,
+                                     preview: { await core.clipThumbnail(id: id) },
+                                     file: { if case .file(let u) = (try? await core.clipContent(id: id)) ?? .unavailable { return u }; return nil },
+                                     render: { url in await ClipThumbnails.cgImage(for: url, pixels: px).map { UIImage(cgImage: $0) } })
         guard let img else { return }
         ClipThumbCache.set(img, key)
         withAnimation(.easeOut(duration: 0.2)) { image = img }

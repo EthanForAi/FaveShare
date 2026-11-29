@@ -1,4 +1,7 @@
 import Foundation
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
 
 /// In-memory `LocalPocketCore` for UI work, previews and UI tests.
 ///
@@ -664,9 +667,120 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     }
 
     public func downloadClip(id: String) async throws {
-        guard lock.withLock({ clips.contains { $0.id == id } }) else { throw CoreError.notFound }
+        guard let c = lock.withLock({ clips.first { $0.id == id } }) else { throw CoreError.notFound }
+        // Like the core: a copy from another device downloads on request, unless it has expired.
+        if let r = c.receivedFile, !r.downloaded {
+            if c.copiedAt.addingTimeInterval(clipFileTTL) < Date() { throw CoreError.notFound }
+            updateClip(id) { $0.receivedFile?.requested = true }
+            emit(.historyChanged)
+            if finishClipDownloads { simulateClipDownloadFinished(id: id) }
+            return
+        }
         emit(.historyChanged)
     }
+
+    // MARK: Clips from my other devices (simulated like the core)
+
+    /// The bytes of clips copied on another device, until downloaded.
+    private var receivedFiles: [String: Data] = [:]
+    /// `downloadClip` finishes at once; false leaves it downloading until `simulateClipDownloadFinished`.
+    public var finishClipDownloads = true
+    /// How long a received file is kept: the clipboard file setting, like the core.
+    private var clipFileTTL: TimeInterval { TimeInterval(lock.withLock { _settings.clipFileMinutes }) * 60 }
+
+    private func updateClip(_ id: String, _ change: (inout HistoryClip) -> Void) {
+        lock.withLock { if let i = clips.firstIndex(where: { $0.id == id }) { change(&clips[i]) } }
+    }
+
+    /// An image, video or file copied on `device` arrives in History, as the core shows it: not
+    /// downloaded, "Download until" copy time + the clipboard file setting, with the sender's
+    /// preview if it came with the offer (pass nil and use `simulateClipPreviewArrived` for one that
+    /// comes later). Text copied elsewhere arrives as plain text.
+    @discardableResult
+    public func simulateReceivedClip(kind: FavoriteKind = .image, text: String? = nil, data: Data, mime: String? = nil,
+                                     from device: String = "iPhone 17", preview: Data? = nil, copiedAt: Date = Date()) -> String {
+        let id = Self.newId()
+        let textual = kind.isTextual
+        let c = HistoryClip(id: id, kind: kind, text: text ?? (textual ? String(decoding: data, as: UTF8.self) : CoreText.kindWord(kind)),
+                            sourceApp: nil, copiedAt: copiedAt, byteSize: Int64(data.count),
+                            // Like the core: a received file lives in the shared file store, not the History
+                            // cache, so the core reports it as an expired temporary copy (apps show the
+                            // "Download until / Here until" wording instead).
+                            storedAs: textual ? CoreText.storedTextCharacters(data.count) : CoreText.storedExpired,
+                            pinned: false, sourceMissing: false, favorited: false, fromDevice: device,
+                            receivedFile: textual ? nil : ReceivedFile(requested: false, downloaded: false, expiresAt: copiedAt.addingTimeInterval(clipFileTTL)),
+                            mime: mime)
+        lock.withLock {
+            clips.insert(c, at: 0)
+            clips.sort { $0.copiedAt > $1.copiedAt }
+            if !textual { receivedFiles[id] = data }
+            if let preview, !textual { clipThumbs[id] = preview }
+        }
+        emit(.historyChanged)
+        return id
+    }
+
+    /// Sample photos copied on "iPhone 17" for the app's mock mode and screen snapshots: one not
+    /// downloaded (its preview came along) and one downloaded, older than the other sample clips.
+    /// Not part of the default sample, whose exact History the tests rely on.
+    public func seedReceivedSamples() {
+        let now = Date()
+        simulateReceivedClip(kind: .image, data: Self.sampleJPEG(width: 1600, height: 1200), mime: "image/jpeg",
+                             preview: Self.sampleJPEG(width: 240, height: 180), copiedAt: now.addingTimeInterval(-1000))
+        let here = simulateReceivedClip(kind: .image, data: Self.sampleJPEG(width: 1200, height: 1600), mime: "image/jpeg",
+                                        preview: Self.sampleJPEG(width: 180, height: 240), copiedAt: now.addingTimeInterval(-1500))
+        simulateClipDownloadFinished(id: here)
+    }
+
+    /// The sender's preview reaches this device after the clip (the core emits a History change).
+    public func simulateClipPreviewArrived(id: String, jpeg: Data) {
+        lock.withLock { if clips.contains(where: { $0.id == id }) { clipThumbs[id] = jpeg } }
+        emit(.historyChanged)
+    }
+
+    /// A requested download completes: the file is here, kept for the clipboard file setting from now.
+    public func simulateClipDownloadFinished(id: String) {
+        let ttl = clipFileTTL
+        guard let data = lock.withLock({ receivedFiles[id] }) else { return }
+        try? data.write(to: receivedFileURL(id))
+        updateClip(id) {
+            $0.receivedFile?.requested = true
+            $0.receivedFile?.downloaded = true
+            $0.receivedFile?.expiresAt = Date().addingTimeInterval(ttl)
+        }
+        emit(.historyChanged)
+    }
+
+    /// The core's cleanup: received files past their time leave History (pinned ones stay).
+    public func simulateClipFilesExpired(now: Date = Date()) {
+        let gone: [String] = lock.withLock {
+            let ids = clips.filter { !$0.pinned && ($0.receivedFile.map { $0.expiresAt < now } ?? false) }.map(\.id)
+            clips.removeAll { ids.contains($0.id) }
+            ids.forEach { receivedFiles[$0] = nil; clipThumbs[$0] = nil }
+            return ids
+        }
+        gone.forEach { try? FileManager.default.removeItem(at: receivedFileURL($0)) }
+        if !gone.isEmpty { emit(.historyChanged) }
+    }
+
+    /// A JPEG of the given size (a soft gradient), for sample photos and previews.
+    public static func sampleJPEG(width: Int, height: Int) -> Data {
+        let cs = CGColorSpaceCreateDeviceRGB()
+        guard let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: cs,
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return Data() }
+        let colors = [CGColor(red: 0.98, green: 0.78, blue: 0.55, alpha: 1), CGColor(red: 0.45, green: 0.62, blue: 0.92, alpha: 1)] as CFArray
+        if let g = CGGradient(colorsSpace: cs, colors: colors, locations: [0, 1]) {
+            ctx.drawLinearGradient(g, start: .zero, end: CGPoint(x: width, y: height), options: [])
+        }
+        let out = NSMutableData()
+        guard let img = ctx.makeImage(),
+              let dest = CGImageDestinationCreateWithData(out, UTType.jpeg.identifier as CFString, 1, nil) else { return Data() }
+        CGImageDestinationAddImage(dest, img, [kCGImageDestinationLossyCompressionQuality: 0.6] as CFDictionary)
+        return CGImageDestinationFinalize(dest) ? out as Data : Data()
+    }
+
+    /// Like the core's asset store: named by id, no extension.
+    private func receivedFileURL(_ id: String) -> URL { filesDir.appendingPathComponent("received-\(id)") }
     private var clipThumbs: [String: Data] = [:]
     /// Same limit as the core: 1 byte to 24 KB; a clip that is not (or no longer) here is ignored.
     public func setClipThumbnail(id: String, jpeg: Data) async throws {
@@ -979,6 +1093,11 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         guard let c = lock.withLock({ clips.first { $0.id == id } }) else { throw CoreError.notFound }
         if c.kind.isTextual { return .text(c.text) }
         if c.sourceMissing || c.nameOnly { return .unavailable }
+        if let r = c.receivedFile {
+            // Like the core: a copy from another device is a file only once downloaded.
+            let url = receivedFileURL(c.id)
+            return r.downloaded && FileManager.default.fileExists(atPath: url.path) ? .file(url) : .unavailable
+        }
         let url = filesDir.appendingPathComponent(c.text)
         if !FileManager.default.fileExists(atPath: url.path) { try? Data("FaveShare sample clip".utf8).write(to: url) }
         return .file(url)

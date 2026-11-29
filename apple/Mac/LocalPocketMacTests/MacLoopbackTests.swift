@@ -2,6 +2,7 @@ import XCTest
 import AppKit
 import LocalPocketKit
 import LocalPocketRustCore
+import LocalPocketUI
 @testable import LocalPocketMac
 
 /// The Mac's models on two or three real cores (RustCore in temp folders) talking over loopback TCP:
@@ -153,6 +154,90 @@ final class MacLoopbackTests: XCTestCase {
         XCTAssertEqual(late?.size, NSSize(width: 1200, height: 900), "large view from the downloaded file")
         let lateRow = await thumbs.thumbnail(for: c, core: b.core, maxPixel: HistoryThumbnails.rowPixels)
         XCTAssertNotNil(lateRow)
+    }
+
+    // MARK: Contract: the fake core behaves like the real one
+
+    /// What a receiving device can observe about a clip from another device, at each step.
+    private struct ReceivedTrace: Equatable {
+        var kind: FavoriteKind, text: String, byteSize: Int64?, fromDevice: String?, mime: String?, storedAs: String
+        var requested: Bool?, downloaded: Bool?, deadlineMinutes: Int?
+        var content: String          // "unavailable", "text:<…>", "file:<bytes>:<ext>"
+        var hasPreview: Bool
+    }
+
+    private func trace(_ c: HistoryClip, _ core: any LocalPocketCore) async -> ReceivedTrace {
+        let content: String
+        switch try? await core.clipContent(id: c.id) {
+        case .text(let t)?: content = "text:\(t)"
+        case .file(let u)?: content = "file:\((try? Data(contentsOf: u))?.count ?? -1):\(u.pathExtension)"
+        default: content = "unavailable"
+        }
+        let deadline = c.receivedFile.map { Int((($0.expiresAt.timeIntervalSince(c.receivedFile!.downloaded ? Date() : c.copiedAt)) / 60).rounded()) }
+        return ReceivedTrace(kind: c.kind, text: c.text, byteSize: c.byteSize, fromDevice: c.fromDevice, mime: c.mime, storedAs: c.storedAs,
+                             requested: c.receivedFile?.requested, downloaded: c.receivedFile?.downloaded, deadlineMinutes: deadline,
+                             content: content, hasPreview: await core.clipThumbnail(id: c.id) != nil)
+    }
+
+    func test_contract_fake_core_matches_real_core_for_clips_from_my_other_devices() async throws {
+        // Case: the same scenario on two real cores (Studio Mac → MacBook Air) and on the fake core (simulated from
+        // "Studio Mac"): a 1600×1200 PNG copied with its preview, then downloaded; and a text copied.
+        // Expected: the receiving side observes identical traces at each step: on arrival (image, "Image", size,
+        // device, mime, not requested/downloaded, deadline 30 min after the copy, content unavailable, preview present),
+        // after download (requested and downloaded, deadline 30 min from now, the same bytes in a file with no extension),
+        // and for text (no file, content is the text).
+        let png = pngData(1600, 1200)
+        // Real cores.
+        let (a, b) = try await myTwoMacs()
+        await a.history.record(NewClip(content: .imageData(png, mime: "image/png"), sourceApp: nil))
+        var real: HistoryClip?
+        await waitUntil("image on the other Mac", timeout: 10) {
+            await b.history.refresh()
+            real = b.history.clips.first { $0.fromDevice == "Studio Mac" && $0.kind == .image }
+            if let r = real { return await b.core.clipThumbnail(id: r.id) != nil }
+            return false
+        }
+        var r = try XCTUnwrap(real)
+        let realArrival = await trace(r, b.core)
+        await b.history.download(r)
+        await waitUntil("downloaded", timeout: 10) {
+            await b.history.refresh()
+            r = b.history.clips.first { $0.id == r.id } ?? r
+            return r.receivedFile?.downloaded == true
+        }
+        let realDownloaded = await trace(r, b.core)
+        await a.history.record(NewClip(content: .text("pickup code 4471"), sourceApp: nil))
+        var realText: HistoryClip?
+        await waitUntil("text on the other Mac", timeout: 10) { realText = await self.receivedOn(b, "pickup code 4471"); return realText != nil }
+        let realTextTrace = await trace(try XCTUnwrap(realText), b.core)
+
+        // Fake core.
+        let fake = MockCore(deviceName: "MacBook Air", kind: .mac, seed: false)
+        let preview = await ClipThumbnails.jpeg(for: { let u = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).png"); try? png.write(to: u); return u }())
+        let fid = fake.simulateReceivedClip(kind: .image, data: png, mime: "image/png", from: "Studio Mac", preview: preview)
+        var fakeList = try await fake.history(search: "")
+        var f = try XCTUnwrap(fakeList.first { $0.id == fid })
+        let fakeArrival = await trace(f, fake)
+        try await fake.downloadClip(id: fid)
+        fakeList = try await fake.history(search: "")
+        f = try XCTUnwrap(fakeList.first { $0.id == fid })
+        let fakeDownloaded = await trace(f, fake)
+        let tid = fake.simulateReceivedClip(kind: .text, data: Data("pickup code 4471".utf8), from: "Studio Mac")
+        fakeList = try await fake.history(search: "")
+        let fakeTextTrace = await trace(try XCTUnwrap(fakeList.first { $0.id == tid }), fake)
+
+        XCTAssertEqual(fakeArrival, realArrival, "on arrival")
+        XCTAssertEqual(fakeDownloaded, realDownloaded, "after download")
+        XCTAssertEqual(fakeTextTrace, realTextTrace, "text")
+        // The traces describe the expected behaviour, not just agreement.
+        XCTAssertEqual(realArrival.content, "unavailable")
+        XCTAssertEqual(realArrival.downloaded, false)
+        XCTAssertTrue(realArrival.hasPreview)
+        XCTAssertEqual(realArrival.deadlineMinutes, 30)
+        XCTAssertEqual(realDownloaded.content, "file:\(png.count):")
+        XCTAssertEqual(realDownloaded.deadlineMinutes, 30)
+        XCTAssertEqual(realTextTrace.content, "text:pickup code 4471")
+        XCTAssertNil(realTextTrace.downloaded)
     }
 
     func test_clip_not_sent_to_teammate_who_joined_with_the_password() async throws {

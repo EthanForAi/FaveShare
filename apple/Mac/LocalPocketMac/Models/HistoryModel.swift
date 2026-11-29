@@ -23,6 +23,10 @@ final class HistoryModel {
     var kindFilter: KindFilter = .all { didSet { if oldValue != kindFilter { ensureSelection() } } }
     var selection: Set<String> = []
     private(set) var freshIds: Set<String> = []
+    /// Counts loads of the list. A row still without a picture loads it again on each one, so a
+    /// preview that reaches this Mac after its clip (the sender attaches it right after
+    /// recording) shows up without waiting for the download.
+    private(set) var generation = 0
     /// Ids whose star just turned on (drives the burst animation).
     private(set) var justStarred: Set<String> = []
     var confirmClear = false
@@ -48,6 +52,7 @@ final class HistoryModel {
         }
         if search.isEmpty { knownIds = ids }
         clips = list
+        generation &+= 1
         ensureSelection()
     }
 
@@ -223,6 +228,15 @@ final class HistoryModel {
             toasts.show(String(localized: "Downloading “\(Fmt.short(clip.text, 26))” from \(clip.fromDevice ?? String(localized: "your other device"))…"))
             await refresh()
         } catch { toasts.show(error: error) }
+    }
+
+    /// How the clip is kept, under the picture tile in the side panel. Files from my other devices
+    /// say until when they can be downloaded or stay here: the core reports them as an expired
+    /// temporary copy (they live in the shared file store, not the History cache).
+    static func storageLine(_ clip: HistoryClip) -> String {
+        guard let r = clip.receivedFile else { return clip.storedAs }
+        let until = r.expiresAt.formatted(date: .omitted, time: .shortened)
+        return r.downloaded ? String(localized: "Here until \(until)") : String(localized: "Download until \(until)")
     }
 
     /// Second line of a row: "2 min ago · Safari · Reference only · 0 bytes copied".

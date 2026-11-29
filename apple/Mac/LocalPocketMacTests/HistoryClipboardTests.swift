@@ -140,6 +140,37 @@ final class HistoryReceivedClipTests: XCTestCase {
         XCTAssertEqual(pb.changeCount, count)
     }
 
+    func test_side_panel_storage_line_for_received_and_local_clips() {
+        // Case: a received image not downloaded and one downloaded (the core reports both as "Temporary copy expired"),
+        // and a local cached copy.
+        // Expected: "Download until <time>", "Here until <time>", and the local clip's own stored-as text — never
+        // "Temporary copy expired" for a file that has not expired.
+        let exp = Date().addingTimeInterval(1800)
+        let until = exp.formatted(date: .omitted, time: .shortened)
+        let notYet = clip(storedAs: "Temporary copy expired", from: "iPhone 17", received: ReceivedFile(requested: false, downloaded: false, expiresAt: exp))
+        let here = clip(storedAs: "Temporary copy expired", from: "iPhone 17", received: ReceivedFile(requested: true, downloaded: true, expiresAt: exp))
+        let local = clip(storedAs: "Temporary copy · 1 MB")
+        XCTAssertEqual(HistoryModel.storageLine(notYet), "Download until \(until)")
+        XCTAssertEqual(HistoryModel.storageLine(here), "Here until \(until)")
+        XCTAssertEqual(HistoryModel.storageLine(local), "Temporary copy · 1 MB")
+    }
+
+    func test_generation_goes_up_on_every_history_load() async {
+        // Case: refresh twice, then a History change from the core (a preview arriving) with the app's events routed.
+        // Expected: +1 per refresh, and at least +1 after the core's change (rows without a picture look again).
+        let core = MockCore(deviceName: "Mac", kind: .mac, seed: false)
+        let env = startedEnv(core)
+        await env.history.refresh()
+        let g0 = env.history.generation
+        await env.history.refresh()
+        XCTAssertEqual(env.history.generation, g0 + 1)
+        let id = core.simulateReceivedClip(data: Data([1]))
+        await waitUntil("listed") { env.history.clips.contains { $0.id == id } }
+        let g1 = env.history.generation
+        core.simulateClipPreviewArrived(id: id, jpeg: Data([0xFF, 0xD8]))
+        await waitUntil("reloaded after the preview") { env.history.generation > g1 }
+    }
+
     func test_download_known_and_unknown_clips() async {
         // Case: Download on a known clip without a device name, then on an id the core no longer has.
         // Expected: "Downloading “Screenshot 10.42.png” from your other device…"; then "This item no longer exists."

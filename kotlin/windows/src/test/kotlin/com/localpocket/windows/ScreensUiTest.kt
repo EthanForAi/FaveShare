@@ -383,6 +383,34 @@ class ScreensUiTest {
         waitFor { app.env.history.visibleClips.map { it.text } == listOf("https://school.example/menu") }
     }
 
+    @Test fun historyPictureFromMyIphoneShowsWhenItsPreviewComesAfterTheClip() = runComposeUiTest {
+        // Case: FakeCore "iPhone 17" (linked, my device) copies a 1600×1200 PNG; the PC shows History; then the iPhone
+        // attaches the 240×180 preview (after the clip, as the apps do); then the PC downloads it.
+        // Expected: first the row shows the kind tile (no image named "IMG_0001.png") and the side panel says
+        // "Download until <time>" (never "Temporary copy expired"); after the preview the row has the picture (one image
+        // named "IMG_0001.png") without any tap; after the download the row still has it.
+        val app = TestApp(FakeCore("Ann's PC", DeviceKind.WINDOWS, seed = false))
+        val phone = FakeCore("iPhone 17", DeviceKind.IPHONE, seed = false)
+        FakeCore.link(phone, app.fake)
+        fun img(w: Int, h: Int, f: String) = java.io.ByteArrayOutputStream().also {
+            javax.imageio.ImageIO.write(java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB), f, it) }.toByteArray()
+        val png = File(app.dataDir, "IMG_0001.png").apply { writeBytes(img(1600, 1200, "png")) }
+        val id = core { phone.recordClip(NewClip(NewClip.Content.File(png.path, false), null)) }!!
+        show(app)
+        app.env.library.select(SidebarItem.History)
+        waitForTag("clip.IMG_0001.png")
+        val exp = core { app.core.history("") }.single().receivedFile!!.expiresAtMs
+        waitForText("Download until ${com.localpocket.windows.model.Fmt.time(exp)}")
+        assertTrue(onAllNodesWithText("Temporary copy expired").fetchSemanticsNodes().isEmpty())
+        assertTrue(onAllNodesWithContentDescription("IMG_0001.png").fetchSemanticsNodes().isEmpty())
+        core { phone.setClipThumbnail(id, img(240, 180, "jpg")) }
+        waitFor { onAllNodesWithContentDescription("IMG_0001.png").fetchSemanticsNodes().size == 1 }
+        core { app.core.downloadClip(id) }
+        waitFor { app.env.history.clips.single().receivedFile?.downloaded == true }
+        waitForIdle()
+        assertEquals(1, onAllNodesWithContentDescription("IMG_0001.png").fetchSemanticsNodes().size)
+    }
+
     // MARK: Recently deleted
 
     @Test fun trashRestoreAndPurge() = runComposeUiTest {

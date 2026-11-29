@@ -31,11 +31,10 @@ import com.localpocket.android.model.AppModel
 import com.localpocket.android.model.Fmt
 import com.localpocket.android.model.ToastTone
 import com.localpocket.core.*
+import com.localpocket.shared.state.ClipPictures
 import com.localpocket.shared.theme.Fave
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** History tab: captured on app open and with the Paste button. Never synced. */
 @Composable
@@ -49,6 +48,7 @@ fun HistoryScreen(model: AppModel) {
     var freshId by remember { mutableStateOf<String?>(null) }
     var openWhenDownloaded by remember { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf(false) }
+    var refreshes by remember { mutableIntStateOf(0) }
     val unavailable = t("This copy is no longer available. Star clips you want to keep.")
 
     fun open(cl: HistoryClip) {
@@ -70,6 +70,7 @@ fun HistoryScreen(model: AppModel) {
         val newest = r.firstOrNull()?.id
         if (newest != null && clips.isNotEmpty() && clips.first().id != newest) freshId = newest
         clips = r
+        refreshes++
         openWhenDownloaded?.let { id ->
             val cl = r.firstOrNull { it.id == id }
             if (cl?.receivedFile?.downloaded == true) { openWhenDownloaded = null; open(cl) } else if (cl?.receivedFile == null) openWhenDownloaded = null
@@ -111,7 +112,7 @@ fun HistoryScreen(model: AppModel) {
         items(clips, key = { it.id }) { cl ->
             SwipeRowPlain(if (cl.pinned) t("Unpin") else t("Pin"), { scope.launch { runCatching { model.core.setClipPinned(cl.id, !cl.pinned) } } },
                 t("Remove"), { scope.launch { runCatching { model.core.removeClips(listOf(cl.id)) } } }) {
-                HistoryRow(model, cl, cl.id == freshId,
+                HistoryRow(model, cl, cl.id == freshId, refreshes,
                     onStar = {
                         scope.launch {
                             if (cl.favorited) { model.show(t("Already in Favorites"), ToastTone.SUN); return@launch }
@@ -151,7 +152,7 @@ fun HistoryScreen(model: AppModel) {
 }
 
 @Composable
-fun HistoryRow(model: AppModel, clip: HistoryClip, fresh: Boolean, onStar: () -> Unit, onCopy: () -> Unit, onDownload: () -> Unit, onOpen: (() -> Unit)?) {
+fun HistoryRow(model: AppModel, clip: HistoryClip, fresh: Boolean, refreshes: Int, onStar: () -> Unit, onCopy: () -> Unit, onDownload: () -> Unit, onOpen: (() -> Unit)?) {
     val c = Fave.colors
     val bg by animateColorAsState(if (fresh) c.primarySoft else c.surface, label = "bg")
     Row(Modifier.fillMaxWidth().background(bg, RadiusL).border(1.dp, if (fresh) c.primary.copy(alpha = 0.5f) else c.line, RadiusL)
@@ -159,7 +160,7 @@ fun HistoryRow(model: AppModel, clip: HistoryClip, fresh: Boolean, onStar: () ->
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.weight(1f).then(if (onOpen != null) Modifier.clickable(onClick = onOpen).testTag("history.open") else Modifier),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ClipThumb(model, clip)
+            ClipThumb(model, clip, refreshes)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Txt(clip.text, Ty.sub.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), maxLines = 2, modifier = Modifier.weight(1f, fill = false))
@@ -190,24 +191,29 @@ fun historyMeta(clip: HistoryClip, now: Long = System.currentTimeMillis()): Stri
 
 /** A preview for images, videos and files (sent by the copying device, or drawn from the file here), else the kind icon. */
 @Composable
-fun ClipThumb(model: AppModel, clip: HistoryClip, size: androidx.compose.ui.unit.Dp = 48.dp) {
-    var img by remember(clip.id, clip.receivedFile?.downloaded) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(clip.id, clip.receivedFile?.downloaded) {
-        if (clip.kind.isTextual) return@LaunchedEffect
-        img = withContext(Dispatchers.IO) {
-            model.core.clipThumbnail(clip.id)?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
-                ?: (runCatching { model.core.clipContent(clip.id) }.getOrNull() as? ClipContent.File)?.let { f ->
-                    if (clip.kind == FavoriteKind.IMAGE) decodeSmall(f.path, 150) else null
-                }
-        }
+fun ClipThumb(model: AppModel, clip: HistoryClip, refreshes: Int = 0, size: androidx.compose.ui.unit.Dp = 48.dp) {
+    val pictures = HistoryPictures.shared
+    var img by remember(clip.id) { mutableStateOf(pictures.cached(clip, HistoryPictures.ROW_PX, ClipPictures.Use.ROW)) }
+    // Loads again when the file arrives or goes missing, and after each refresh while there is no picture (a late preview).
+    LaunchedEffect(ClipPictures.reloadKey(clip, refreshes, img != null)) {
+        img = pictures.load(model.core, clip, HistoryPictures.ROW_PX, ClipPictures.Use.ROW)
     }
     Box(Modifier.size(size), Alignment.Center) {
         val i = img
         if (i != null) {
-            Image(i, null, Modifier.size(size).clip(RoundedCornerShape(12.dp)).border(1.dp, Fave.colors.line, RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
+            Image(i, null, Modifier.size(size).clip(RoundedCornerShape(12.dp)).border(1.dp, Fave.colors.line, RoundedCornerShape(12.dp)).testTag("history.thumb"), contentScale = ContentScale.Crop)
             if (clip.kind == FavoriteKind.VIDEO) Icon(Icons.Filled.PlayCircle, null, Modifier.size(size * 0.42f), tint = Color.White)
         } else FaveKindTile(clip.kind, size)
     }
+}
+
+/** History pictures on Android: the preview JPEG decoded as is, image files decoded small. */
+object HistoryPictures {
+    const val ROW_PX = 150
+    fun decodePreview(bytes: ByteArray, @Suppress("UNUSED_PARAMETER") maxPx: Int): ImageBitmap? =
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+    fun create(): ClipPictures<ImageBitmap> = ClipPictures(::decodePreview, ::decodeSmall)
+    val shared: ClipPictures<ImageBitmap> by lazy { create() }
 }
 
 /** Swipe actions without icons (History rows). */

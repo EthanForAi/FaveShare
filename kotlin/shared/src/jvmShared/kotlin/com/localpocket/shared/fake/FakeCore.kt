@@ -37,6 +37,13 @@ class FakeCore(
     private val deletedCollections = HashSet<String>()
     private val conflicts = HashMap<String, ConflictInfo>()
     private val clipThumbs = HashMap<String, ByteArray>()
+    /** A clip's file here: the original (reference), the cached copy of copied image data, or a downloaded file. */
+    private val clipFiles = HashMap<String, String>()
+    /** Clip files this fake wrote (cached copies, downloads): deleted with the clip. Originals never are. */
+    private val ownClipFiles = HashSet<String>()
+    /** Local clips offered to the peer (a preview attached later follows them). */
+    private val offeredClips = HashSet<String>()
+    private val pendingClips = ArrayList<(FakeCore) -> Unit>()
     private var settings = Settings()
     private var networkAllowed = true
     private var foreground = true
@@ -121,6 +128,16 @@ class FakeCore(
 
         fun hasVisible(name: String): Boolean = name.any { !it.isISOControl() && !it.isWhitespace() }
 
+        fun extensionFor(mime: String): String = when (mime.lowercase()) {
+            "image/jpeg", "image/jpg" -> "jpg"
+            "image/gif" -> "gif"
+            "image/heic" -> "heic"
+            "image/webp" -> "webp"
+            "image/bmp" -> "bmp"
+            "image/tiff" -> "tiff"
+            else -> "png"
+        }
+
         fun kindForExtension(ext: String): FavoriteKind = when (ext.lowercase()) {
             "png", "jpg", "jpeg", "gif", "heic", "webp" -> FavoriteKind.IMAGE
             "mp4", "mov", "m4v" -> FavoriteKind.VIDEO
@@ -156,6 +173,7 @@ class FakeCore(
     private fun flush() {
         val p = peer ?: return
         if (!canSend) return
+        flushClips(p)
         val work = synchronized(lock) { ArrayList(pending).also { pending.clear() } }
         if (work.isEmpty()) return
         for (w in work) w(p)
@@ -484,6 +502,7 @@ class FakeCore(
 
     override suspend fun recordClip(clip: NewClip): String? {
         if (!settings.historyEnabled) return null
+        val id = newId()
         var nameOnly = false
         val (kind, text, size, stored) = when (val c = clip.content) {
             is NewClip.Content.Text -> Quad(FavoriteKind.TEXT, c.text, c.text.encodeToByteArray().size.toLong(), CoreText.storedTextCharacters(c.text.length))
@@ -504,10 +523,96 @@ class FakeCore(
                 null
             } else Unit
         } ?: run { emit(CoreEvent.HistoryChanged); return null }
-        val c = HistoryClip(newId(), kind, text, clip.sourceApp, now(), size, stored, false, false, false, nameOnly)
-        synchronized(lock) { clips.add(0, c) }
+        // Like the real core: image data is kept as a cached copy, a file as a reference to the original.
+        val file = when (val ct = clip.content) {
+            is NewClip.Content.ImageData -> File(filesDir, "clip-$id.${extensionFor(ct.mime)}").also { it.writeBytes(ct.bytes) }.path
+            is NewClip.Content.File -> ct.path.takeIf { !ct.nameOnly }
+            else -> null
+        }
+        val c = HistoryClip(id, kind, text, clip.sourceApp, now(), size, stored, false, false, false, nameOnly)
+        synchronized(lock) {
+            clips.add(0, c)
+            if (file != null) clipFiles[id] = file
+            if (clip.content is NewClip.Content.ImageData && file != null) ownClipFiles.add(file)
+        }
         emit(CoreEvent.HistoryChanged)
+        offerClip(c)
         return c.id
+    }
+
+    // Clipboard sharing with the linked peer (my own other device), like lp-store clips.rs:
+    // text arrives like a local copy; an image or file arrives as name, size and preview only
+    // (clipContent is Unavailable) until downloadClip brings the file. A preview attached after
+    // the clip follows it. Delivered at once while the peer is reachable, queued otherwise.
+
+    private val sharesClips: Boolean get() = settings.clipboardSync && settings.historyEnabled
+    private val clipTtlMs: Long get() = maxOf(1, settings.clipFileMinutes).toLong() * 60_000
+
+    private fun offerClip(c: HistoryClip) {
+        if (!linked || !sharesClips) return
+        if (!c.kind.isTextual && synchronized(lock) { clipFiles[c.id] }?.let { File(it).isFile } != true) return
+        val from = deviceName
+        synchronized(lock) {
+            offeredClips.add(c.id)
+            val thumb = clipThumbs[c.id]
+            pendingClips.add { p -> p.receiveClip(c, from, thumb) }
+        }
+        flush()
+    }
+
+    private fun flushClips(p: FakeCore) {
+        val work = synchronized(lock) { ArrayList(pendingClips).also { pendingClips.clear() } }
+        for (w in work) w(p)
+        // Files I asked for while the peer was away.
+        val wanted = synchronized(lock) { clips.filter { it.receivedFile?.let { r -> r.requested && !r.downloaded } == true }.map { it.id } }
+        for (id in wanted) fetchClip(id, p)
+    }
+
+    private fun receiveClip(o: HistoryClip, fromName: String, thumb: ByteArray?) {
+        if (!sharesClips) return
+        val ttl = clipTtlMs
+        if (!o.kind.isTextual && o.copiedAtMs + ttl < now()) return
+        synchronized(lock) {
+            if (clips.any { it.id == o.id }) return
+            val r = o.copy(sourceApp = null, pinned = false, sourceMissing = false, favorited = false, nameOnly = false, fromDevice = fromName,
+                storedAs = if (o.kind.isTextual) o.storedAs else CoreText.storedExpired,
+                receivedFile = if (o.kind.isTextual) null else ReceivedFile(requested = false, downloaded = false, expiresAtMs = o.copiedAtMs + ttl))
+            val at = clips.indexOfFirst { it.copiedAtMs < r.copiedAtMs }.let { if (it < 0) clips.size else it }
+            clips.add(at, r)
+            if (thumb != null && !o.kind.isTextual) clipThumbs[o.id] = thumb
+        }
+        emit(CoreEvent.HistoryChanged)
+    }
+
+    /** The preview came later than the offer: kept only for a received clip without one. */
+    private fun receiveClipPreview(id: String, jpeg: ByteArray) {
+        val set = synchronized(lock) {
+            val c = clips.firstOrNull { it.id == id }
+            if (c?.fromDevice != null && clipThumbs[id] == null) { clipThumbs[id] = jpeg; true } else false
+        }
+        if (set) emit(CoreEvent.HistoryChanged)
+    }
+
+    /** Brings a wanted file from [p] (the normal file transfer), if it still has it. */
+    private fun fetchClip(id: String, p: FakeCore) {
+        val src = synchronized(p.lock) { p.clipFiles[id] }?.let(::File)?.takeIf { it.isFile } ?: return
+        val dst = File(filesDir, "received-$id-${src.name}")
+        runCatching { src.copyTo(dst, overwrite = true) }.getOrElse { return }
+        synchronized(lock) {
+            val i = clips.indexOfFirst { it.id == id }
+            if (i < 0) { dst.delete(); return }
+            clips[i] = clips[i].copy(receivedFile = ReceivedFile(requested = true, downloaded = true, expiresAtMs = now() + clipTtlMs))
+            clipFiles[id] = dst.path
+            ownClipFiles.add(dst.path)
+        }
+        emit(CoreEvent.HistoryChanged)
+    }
+
+    private fun forgetClipFiles(ids: Collection<String>) {
+        val gone = synchronized(lock) {
+            ids.mapNotNull { id -> clipThumbs.remove(id); offeredClips.remove(id); clipFiles.remove(id)?.takeIf { ownClipFiles.remove(it) } }
+        }
+        for (f in gone) File(f).delete()
     }
 
     private data class Quad(val kind: FavoriteKind, val text: String, val size: Long?, val stored: String)
@@ -537,28 +642,53 @@ class FakeCore(
 
     override suspend fun removeClips(ids: List<String>) {
         synchronized(lock) { clips.removeAll { it.id in ids } }
+        forgetClipFiles(ids)
         emit(CoreEvent.HistoryChanged)
     }
 
     override suspend fun clearHistory() {
-        synchronized(lock) { clips.removeAll { !it.pinned } }
+        val gone = synchronized(lock) { clips.filter { !it.pinned }.map { it.id }.also { ids -> clips.removeAll { it.id in ids } } }
+        forgetClipFiles(gone)
         emit(CoreEvent.HistoryChanged)
     }
 
+    /** Like the real core: text; a received file only once downloaded; else the cached copy or the original if it is still there. */
     override suspend fun clipContent(id: String): ClipContent {
-        val c = synchronized(lock) { clips.firstOrNull { it.id == id } } ?: throw CoreError.NotFound()
-        return if (c.kind.isTextual) ClipContent.Text(c.text) else ClipContent.Unavailable
+        val (c, path) = synchronized(lock) { (clips.firstOrNull { it.id == id } ?: throw CoreError.NotFound()) to clipFiles[id] }
+        if (c.kind.isTextual) return ClipContent.Text(c.text)
+        if (c.fromDevice != null) return if (c.receivedFile?.downloaded == true && path != null && File(path).isFile) ClipContent.File(path) else ClipContent.Unavailable
+        if (c.nameOnly || c.sourceMissing || path == null) return ClipContent.Unavailable
+        if (File(path).exists()) return ClipContent.File(path)
+        val own = synchronized(lock) { path in ownClipFiles }
+        if (!own) {
+            // The original moved or was deleted (RustFaveCore marks the clip).
+            synchronized(lock) { val i = clips.indexOfFirst { it.id == id }; if (i >= 0) clips[i] = clips[i].copy(sourceMissing = true, storedAs = CoreText.storedReferenceMissing) }
+            emit(CoreEvent.HistoryChanged)
+        }
+        return ClipContent.Unavailable
     }
 
+    /** A received file: wanted, then brought from the peer at once if it is reachable (else when it is back). */
     override suspend fun downloadClip(id: String) {
-        if (synchronized(lock) { clips.none { it.id == id } }) throw CoreError.NotFound()
+        val c = synchronized(lock) { clips.firstOrNull { it.id == id } } ?: throw CoreError.NotFound()
+        val r = c.receivedFile ?: throw CoreError.Invalid("not a file from another device")
+        if (!r.downloaded) {
+            if (c.copiedAtMs + clipTtlMs < now()) throw CoreError.NotFound()
+            synchronized(lock) { val i = clips.indexOfFirst { it.id == id }; if (i >= 0) clips[i] = clips[i].copy(receivedFile = r.copy(requested = true)) }
+            val p = peer
+            if (p != null && canSend) fetchClip(id, p)
+        }
         emit(CoreEvent.HistoryChanged)
     }
 
     override suspend fun setClipThumbnail(id: String, jpeg: ByteArray) {
         if (jpeg.isEmpty() || jpeg.size > 24 * 1024) throw CoreError.Invalid("preview too large")
-        synchronized(lock) { if (clips.any { it.id == id }) clipThumbs[id] = jpeg }
+        val follow = synchronized(lock) {
+            if (clips.any { it.id == id }) clipThumbs[id] = jpeg
+            (id in offeredClips).also { if (it) pendingClips.add { p -> p.receiveClipPreview(id, jpeg) } }
+        }
         emit(CoreEvent.HistoryChanged)
+        if (follow) flush()
     }
 
     override suspend fun clipThumbnail(id: String): ByteArray? = synchronized(lock) { if (clips.any { it.id == id }) clipThumbs[id] else null }
