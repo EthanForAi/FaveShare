@@ -35,3 +35,14 @@
 - Test `BackgroundSyncTest` (finish request not expedited). `:shared:check :android:testDebugUnitTest` pass; l10n `--check` pass.
 - versionCode 14. Verified on emulator-5554: launches, review code unlocks, going Home runs FinishSyncWorker + RefreshWorker → SUCCESS, no crash.
 - TODO website-1.1: remove the FOREGROUND_SERVICE lines from `website/privacy.html`.
+
+## 2026-11-29 — 1.1.0 Apple (13), Android (15), Mac DMG + Windows MSI/EXE (branch release-1.1.1)
+
+- Code: release-1.1.1 = mac-history-thumbs (History pictures) + android-windows + the Share Extension entitlement fix (from aw-join, uncommitted there) + parity fixes and approved phone wording (docs/parity/README.md).
+- Tests (all green): Rust workspace 1,955 (3 ignored); Swift packages Kit 325, Platform 176, RustCore 235; Mac unit 265 (Mac UI tests not run: they take over the mouse); iPhone unit 180 + UI 32 (sim "Parity iPhone 17 Pro"); Kotlin core 23, shared 85, android 68, windows 132; Windows CI run 46269421779 green (core on Windows, Windows app tests, MSI + EXE, installed-app smoke tests).
+- Apple: build 13 uploaded (iOS + Mac App Store) and swapped into review via the ASC API (cancel reviewSubmissions → PATCH appStoreVersions/{id}/relationships/build → new reviewSubmission). Mac submitted by API; iPhone draft created by API, then FaveShare Monthly + group added in the web UI and submitted there ("3 Items Submitted"). Both WAITING_FOR_REVIEW; build 13 IN_BETA_TESTING for TestFlight group "FaveShare team".
+- Mac direct: LocalPocketMac-Direct universal (arm64 + x86_64) build 13, Developer ID, notarized (Accepted), stapled → release/downloads/FaveShare-1.1.0.dmg, SHA-256 7bd1c4f0d94d1897319004f67561d5dfd871428cb9afc6aa83bbcd5bc566b2b5.
+- Android: versionCode 15 signed AAB (scripts/build-android-release.sh, reviewer code on) uploaded to a new production release in Play Console (served from localhost to the page), saved, "Restart review" → 15 replaces 14 in review.
+- Windows: MSI c4b864dc7d839bb9d8058fd33d56e7bf91145fcabcff2d0247b3d103da039338, EXE e9f30415f36f52455a099636f7602b43d0050c2b1d3a230a90aa87832880bba2 (unsigned, from the CI run).
+- Website (website-1.1 9c82d94, deployed): new files on robot-43 /datat/faveshare/downloads (build 12 files backed up in /datat/faveshare-backup/1.1.0-build12/), download links ?v=13, assets ?v=20261129, DMG hash added, MSI/EXE hashes replaced.
+- Not verified: upgrading an installed Windows 1.1.0 (build 12 MSI) with the new MSI of the same version; the taskbar flash on a real Windows PC.
