@@ -6,7 +6,7 @@ name: Windows
 
 on:
   push:
-    branches: [main, android-windows, aw-windows]
+    branches: [main, android-windows, aw-windows, release-1.1.1]
     paths:
       - 'core/**'
       - 'kotlin/**'
