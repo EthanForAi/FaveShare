@@ -293,6 +293,12 @@ async fn the_share_extension_sends_with_a_kit() {
     let d = tempfile::tempdir().unwrap();
     let (mac, devs) = my_devices(d.path(), &[("iPhone", DeviceKind::Iphone)]).await;
     let phone = &devs[0];
+    // The phone records the route once its own dial to the Mac has succeeded, which can be a
+    // moment after the Mac counts the connection (what my_devices waits for).
+    wait_until(10, "the phone kept the route to the Mac", || {
+        !kit(phone).targets[0].endpoints.is_empty()
+    })
+    .await;
     let k = kit(phone);
     assert_eq!(k.device, phone.node.device_id());
     assert_eq!(k.name, "iPhone");
