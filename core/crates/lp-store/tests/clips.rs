@@ -924,3 +924,174 @@ fn a_received_clip_file_that_a_reshared_favorite_uses_survives_expiry() {
     assert_eq!(s.expire_clips(wall_ms() + 31 * MIN).unwrap(), 1);
     assert_eq!(std::fs::read(&path).unwrap(), bytes);
 }
+
+// =====================================================================================
+// copying a received file again (clip_file_named)
+// =====================================================================================
+
+fn image_offer(id: u8, bytes: &[u8], name: Option<&str>, mime: &str, at: u64) -> ClipOffer {
+    ClipOffer {
+        id: rid(id),
+        kind: FavoriteKind::Image,
+        text: None,
+        file_name: name.map(str::to_string),
+        mime: Some(mime.into()),
+        size: Some(bytes.len() as u64),
+        hash: Some(sha(bytes)),
+        copied_at_ms: at,
+        origin: OTHER,
+        thumb: None,
+    }
+}
+
+#[test]
+fn a_received_picture_without_a_name_is_copied_as_image_png() {
+    // Case: an iPhone screenshot arrives in History (image/png, no file name) and is
+    //       downloaded; the Mac asks for the file to copy it, twice.
+    // Expected: a file named "Image.png" in named/clip-<id>/ with the same bytes, not the
+    //           asset itself (which has no extension); the asset is still there; the second
+    //           call returns the same path.
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let bytes = b"\x89PNG fake screenshot";
+    s.receive_clips(
+        &OTHER,
+        &[image_offer(1, bytes, None, "image/png", wall_ms() - MIN)],
+    )
+    .unwrap();
+    s.download_clip(&rid(1)).unwrap();
+    download(&s, bytes);
+    let asset = s.clip_file(&rid(1)).unwrap().unwrap();
+    let p = s.clip_file_named(&rid(1)).unwrap().unwrap();
+    assert_eq!(p.file_name().unwrap(), "Image.png");
+    assert_eq!(
+        p.parent().unwrap(),
+        dir.path()
+            .join("named")
+            .join(format!("clip-{}", rid(1).to_hex()))
+    );
+    assert_ne!(p, asset);
+    assert_eq!(std::fs::read(&p).unwrap(), bytes);
+    assert_eq!(std::fs::read(&asset).unwrap(), bytes);
+    assert_eq!(s.clip_file_named(&rid(1)).unwrap().unwrap(), p);
+}
+
+#[test]
+fn a_received_file_keeps_its_own_name_and_gets_an_extension_only_when_missing() {
+    // Case: three received files: "report.pdf" (application/pdf), "photo" (image/jpeg) and
+    //       "a/b:c" (image/png), all downloaded.
+    // Expected: copied as "report.pdf", "photo.jpg" and "a-b-c.png".
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let now = wall_ms() - MIN;
+    let (b1, b2, b3) = (
+        b"pdf bytes".as_slice(),
+        b"jpeg bytes".as_slice(),
+        b"png bytes".as_slice(),
+    );
+    s.receive_clips(
+        &OTHER,
+        &[
+            file_offer(1, b1, now),
+            image_offer(2, b2, Some("photo"), "image/jpeg", now),
+            image_offer(3, b3, Some("a/b:c"), "image/png", now),
+        ],
+    )
+    .unwrap();
+    for (id, b) in [(1, b1), (2, b2), (3, b3)] {
+        s.download_clip(&rid(id)).unwrap();
+        download(&s, b);
+    }
+    let name = |id| {
+        s.clip_file_named(&rid(id))
+            .unwrap()
+            .unwrap()
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned()
+    };
+    assert_eq!(name(1), "report.pdf");
+    assert_eq!(name(2), "photo.jpg");
+    assert_eq!(name(3), "a-b-c.png");
+}
+
+#[test]
+fn a_received_file_that_is_not_here_has_no_named_copy() {
+    // Case: a received picture that was never downloaded.
+    // Expected: clip_file_named is None and no named/clip-<id> folder is created.
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    s.receive_clips(
+        &OTHER,
+        &[image_offer(1, b"later", None, "image/png", wall_ms() - MIN)],
+    )
+    .unwrap();
+    assert_eq!(s.clip_file_named(&rid(1)).unwrap(), None);
+    assert!(!dir
+        .path()
+        .join("named")
+        .join(format!("clip-{}", rid(1).to_hex()))
+        .exists());
+}
+
+#[test]
+fn an_expired_received_file_leaves_no_named_copy_behind() {
+    // Case: a received picture is downloaded and copied (named link made), then expires
+    //       (expire_clips past the 30-minute window).
+    // Expected: the clip leaves History, its asset is deleted and its named folder is
+    //           removed with it, so no link keeps the bytes.
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let bytes = b"short-lived picture";
+    s.receive_clips(
+        &OTHER,
+        &[image_offer(1, bytes, None, "image/png", wall_ms() - MIN)],
+    )
+    .unwrap();
+    s.download_clip(&rid(1)).unwrap();
+    download(&s, bytes);
+    let p = s.clip_file_named(&rid(1)).unwrap().unwrap();
+    assert!(p.is_file());
+    let dl = s.history().get(&rid(1)).unwrap().downloaded_at_ms.unwrap();
+    let asset = s.clip_file(&rid(1)).unwrap().unwrap();
+    assert_eq!(s.expire_clips(dl + 30 * MIN + 1).unwrap(), 1);
+    assert!(matches!(
+        s.history().get(&rid(1)),
+        Err(CoreError::NotFound(_))
+    ));
+    assert!(!asset.exists());
+    assert!(!p.parent().unwrap().exists());
+}
+
+#[test]
+fn old_named_copies_of_other_clips_are_removed_when_a_clip_is_copied() {
+    // Case: named/ holds clip-old (changed two hours ago), clip-new (just now) and a
+    //       favorite's folder "fav1" (two hours old); then a received picture is copied.
+    // Expected: clip-old is removed; clip-new, fav1 (not ours to clean) and the copied
+    //           clip's folder remain.
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let named = dir.path().join("named");
+    let two_hours_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(7200);
+    for d in ["clip-old", "clip-new", "fav1"] {
+        std::fs::create_dir_all(named.join(d)).unwrap();
+    }
+    for d in ["clip-old", "fav1"] {
+        let f = std::fs::File::open(named.join(d)).unwrap();
+        f.set_modified(two_hours_ago).unwrap();
+    }
+    let bytes = b"copy me";
+    s.receive_clips(
+        &OTHER,
+        &[image_offer(1, bytes, None, "image/png", wall_ms() - MIN)],
+    )
+    .unwrap();
+    s.download_clip(&rid(1)).unwrap();
+    download(&s, bytes);
+    let p = s.clip_file_named(&rid(1)).unwrap().unwrap();
+    assert!(!named.join("clip-old").exists());
+    assert!(named.join("clip-new").exists());
+    assert!(named.join("fav1").exists());
+    assert!(p.is_file());
+}

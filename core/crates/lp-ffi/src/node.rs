@@ -664,7 +664,7 @@ impl LocalPocketNode {
             let id = rid(&id)?;
             let c = n.store().history().get(&id)?;
             if c.from_device.is_some() && !c.kind.is_textual() {
-                return Ok(match n.store().clip_file(&id)? {
+                return Ok(match n.store().clip_file_named(&id)? {
                     Some(p) => FfiClipContent::File { path: path_str(&p) },
                     None => FfiClipContent::Unavailable,
                 });

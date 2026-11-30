@@ -11,10 +11,12 @@
 //! * Never to teammates: the sync engine offers clips, and serves clipboard files, only to
 //!   devices of the same person.
 
-use crate::util::{file_len, hash_file, lock};
+use crate::util::{ext_for_mime, file_len, hash_file, lock};
 use crate::Store;
 use lp_model::clips::CLIP_TEXT_OFFER_MS;
-use lp_model::{wall_ms, AssetHash, ClipOffer, ClipSource, CoreError, DeviceId, RecordId, Result};
+use lp_model::{
+    wall_ms, AssetHash, ClipOffer, ClipSource, CoreError, DeviceId, FavoriteKind, RecordId, Result,
+};
 use std::path::PathBuf;
 
 impl Store {
@@ -69,6 +71,39 @@ impl Store {
         })
     }
 
+    /// The downloaded file of a received clip under a real file name, for copying it again or
+    /// opening it in another app: assets are stored by hash without a name or extension, so
+    /// pasting the asset itself gives other apps an unknown file instead of a picture.
+    ///
+    /// Returns a hard link `named/clip-<id>/<name>` to the asset (same volume, no copy), where
+    /// `<name>` is the clip's file name (sanitized) or "Image" / "Video" / "File", with the
+    /// extension of its type added when the name has none. Falls back to the asset path if the
+    /// link can't be made. `None` while the file isn't here.
+    ///
+    /// Other clips' links older than an hour are removed first, so a link never keeps an
+    /// expired file's bytes for long (the apps paste within seconds of asking).
+    pub fn clip_file_named(&self, id: &RecordId) -> Result<Option<PathBuf>> {
+        let named = self.paths.root.join("named");
+        let dir = named.join(format!("clip-{}", id.to_hex()));
+        remove_old_clip_links(&named, &dir, std::time::Duration::from_secs(3600));
+        let Some(asset) = self.clip_file(id)? else {
+            let _ = std::fs::remove_dir_all(&dir);
+            return Ok(None);
+        };
+        let clip = self.history().get(id)?;
+        let name = clip_file_name(&clip.text, clip.kind, clip.mime.as_deref());
+        let target = dir.join(&name);
+        if same_file(&asset, &target) {
+            return Ok(Some(target));
+        }
+        let linked = (|| -> std::io::Result<()> {
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir)?;
+            std::fs::hard_link(&asset, &target)
+        })();
+        Ok(Some(if linked.is_ok() { target } else { asset }))
+    }
+
     /// Delete expired received files. Returns how many clips were removed.
     pub fn expire_clips(&self, now_ms: u64) -> Result<usize> {
         let hashes = self
@@ -79,7 +114,137 @@ impl Store {
         }
         let conn = lock(&self.db);
         self.gc_hashes_locked(&conn, &hashes)?;
+        drop(conn);
+        self.remove_named_links_of_gone_clips();
         Ok(hashes.len())
+    }
+
+    /// Removes `named/clip-<id>` folders whose clip is no longer in History, so a named copy
+    /// never keeps an expired or removed file's bytes.
+    fn remove_named_links_of_gone_clips(&self) {
+        let Ok(entries) = std::fs::read_dir(self.paths.root.join("named")) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let name = e.file_name().to_string_lossy().into_owned();
+            let Some(hex) = name.strip_prefix("clip-") else {
+                continue;
+            };
+            let gone = match RecordId::from_hex(hex) {
+                Some(id) => matches!(self.history().get(&id), Err(CoreError::NotFound(_))),
+                None => true,
+            };
+            if gone {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+    }
+}
+
+/// The file name a received clip is copied under: its own name made safe for a file system
+/// ("/", ":", "\" and control characters replaced, leading dots and spaces dropped, at most
+/// 200 characters), or "Image" / "Video" / "File" when it has none; the extension of its type
+/// is added when the name has no extension.
+pub(crate) fn clip_file_name(name: &str, kind: FavoriteKind, mime: Option<&str>) -> String {
+    let mut n: String = name
+        .chars()
+        .map(|c| match c {
+            '/' | '\\' | ':' => '-',
+            c if c.is_control() => ' ',
+            c => c,
+        })
+        .collect();
+    n = n.trim().trim_start_matches('.').trim().to_string();
+    if n.chars().count() > 200 {
+        n = n
+            .chars()
+            .take(200)
+            .collect::<String>()
+            .trim_end()
+            .to_string();
+    }
+    if n.is_empty() {
+        n = match kind {
+            FavoriteKind::Image => "Image",
+            FavoriteKind::Video => "Video",
+            _ => "File",
+        }
+        .to_string();
+    }
+    let has_ext = std::path::Path::new(&n)
+        .extension()
+        .is_some_and(|e| !e.is_empty());
+    match mime.and_then(ext_for_type) {
+        Some(ext) if !has_ext => format!("{n}.{ext}"),
+        _ => n,
+    }
+}
+
+/// The usual extension for a MIME type, or `None` if unknown.
+fn ext_for_type(mime: &str) -> Option<&'static str> {
+    let mime = mime
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    match ext_for_mime(&mime) {
+        "bin" => match mime.as_str() {
+            "video/mp4" => Some("mp4"),
+            "video/quicktime" => Some("mov"),
+            "application/pdf" => Some("pdf"),
+            "text/plain" => Some("txt"),
+            "application/zip" => Some("zip"),
+            _ => None,
+        },
+        ext => Some(ext),
+    }
+}
+
+/// Removes `named/clip-*` folders last changed more than `age` ago, except `keep`.
+fn remove_old_clip_links(
+    named: &std::path::Path,
+    keep: &std::path::Path,
+    age: std::time::Duration,
+) {
+    let Ok(entries) = std::fs::read_dir(named) else {
+        return;
+    };
+    let now = std::time::SystemTime::now();
+    for e in entries.flatten() {
+        let p = e.path();
+        if p == keep || !e.file_name().to_string_lossy().starts_with("clip-") {
+            continue;
+        }
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .map(|t| now.duration_since(t).unwrap_or_default() > age)
+            .unwrap_or(true);
+        if old {
+            let _ = std::fs::remove_dir_all(&p);
+        }
+    }
+}
+
+/// True when both paths exist and are the same file (a hard link to it).
+fn same_file(a: &std::path::Path, b: &std::path::Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (std::fs::metadata(a), std::fs::metadata(b)) {
+            (Ok(x), Ok(y)) => x.dev() == y.dev() && x.ino() == y.ino(),
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        // No inode numbers here: a link of the same length is taken as current; the asset
+        // never changes (it is stored by hash), and a stale link is replaced on a mismatch.
+        match (std::fs::metadata(a), std::fs::metadata(b)) {
+            (Ok(x), Ok(y)) => x.len() == y.len(),
+            _ => false,
+        }
     }
 }
 
@@ -182,5 +347,42 @@ impl ClipSource for Store {
 
     fn is_clip_file(&self, hash: &AssetHash) -> Result<bool> {
         self.history().holds_hash(hash)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clip_file_name;
+    use lp_model::FavoriteKind::{File, Image, Video};
+
+    #[test]
+    fn clip_file_name_table() {
+        // Case → expected name for copying a received clip.
+        let cases = [
+            ("", Image, Some("image/png"), "Image.png"),
+            ("", Image, Some("image/jpeg"), "Image.jpg"),
+            ("", Image, Some("image/heic"), "Image.heic"),
+            ("", Video, Some("video/quicktime"), "Video.mov"),
+            ("", Video, Some("video/mp4"), "Video.mp4"),
+            ("", File, Some("application/pdf"), "File.pdf"),
+            ("", File, Some("application/x-unknown"), "File"),
+            ("", Image, None, "Image"),
+            ("report.pdf", File, Some("application/pdf"), "report.pdf"),
+            ("photo", Image, Some("image/jpeg"), "photo.jpg"),
+            ("photo.JPG", Image, Some("image/jpeg"), "photo.JPG"),
+            ("a/b:c\\d", Image, Some("image/png"), "a-b-c-d.png"),
+            ("  .hidden ", File, Some("text/plain"), "hidden.txt"),
+            ("...", Image, Some("image/png"), "Image.png"),
+            ("line\nbreak.txt", File, None, "line break.txt"),
+            ("截图", Image, Some("image/PNG; charset=x"), "截图.png"),
+        ];
+        for (name, kind, mime, want) in cases {
+            assert_eq!(clip_file_name(name, kind, mime), want, "{name:?} {mime:?}");
+        }
+        // Longer than 200 characters: cut to 200, then the extension added.
+        let long = "长".repeat(250);
+        let got = clip_file_name(&long, Image, Some("image/png"));
+        assert_eq!(got.chars().count(), 204);
+        assert!(got.ends_with(".png"));
     }
 }
