@@ -978,12 +978,32 @@ async fn removed_phone_rejoins_through_the_other_phone() {
 // Expected: returns 2; Mac2 and Phone2 leave the shared group (in_shared false) and stay linked
 // to each other (each lists the other as current, in_group true, not removed); Mac1 and Phone1
 // list only Mac1 and Phone1 as current, 1 person; Mac2 and Phone2 list only each other.
+// Both removals are signed together (consecutive times in Mac1's shared log): signed apart,
+// Phone2 could hear only Mac2's and put it back as its person's device before its own arrives.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn remove_person_takes_both_of_bobs_devices() {
     let root = tmp();
     let [m1, m2, p1, p2] = two_people(root.path()).await;
     let all = [&m1, &m2, &p1, &p2];
     assert_eq!(m1.node.remove_person(&person(&m2)).unwrap(), 2);
+    let mut removals: Vec<(u64, DeviceId)> = m1
+        .node
+        .store()
+        .shared_log()
+        .unwrap()
+        .iter()
+        .filter_map(|e| match e.op {
+            lp_model::MemberOp::Remove { device } => Some((e.hlc.0, device)),
+            _ => None,
+        })
+        .collect();
+    removals.sort();
+    assert_eq!(removals.len(), 2);
+    assert_eq!(removals[1].0, removals[0].0 + 1, "signed together");
+    assert_eq!(
+        removals.iter().map(|r| r.1).collect::<BTreeSet<_>>(),
+        ids(&[&m2, &p2])
+    );
     let alice = ids(&[&m1, &p1]);
     let bob = ids(&[&m2, &p2]);
     settle(20, "split in two", &all, || {

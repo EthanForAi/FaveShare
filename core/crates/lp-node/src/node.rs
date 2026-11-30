@@ -1197,9 +1197,10 @@ impl Node {
         if devices.is_empty() || !i.in_shared() {
             return Err(CoreError::NotFound(format!("person {person}")));
         }
-        for d in &devices {
-            i.remove_in(crate::layer::Layer::Shared, d)?;
-        }
+        // All of the person's removals in one append: signed one by one, a device of theirs
+        // that hears only the first ones while still a member puts its removed devices back
+        // (it keeps every device of its person in the group), and they stay in.
+        i.remove_all_in(crate::layer::Layer::Shared, &devices)?;
         Ok(devices.len())
     }
 
@@ -1347,17 +1348,28 @@ impl Inner {
         layer: crate::layer::Layer,
         device: &DeviceId,
     ) -> Result<()> {
+        self.remove_all_in(layer, std::slice::from_ref(device))
+    }
+
+    /// Sign `Remove` for each of `devices` that is a current member of `layer` and append them
+    /// together (one change: sessions push them in the same log).
+    pub(crate) fn remove_all_in(
+        self: &Arc<Self>,
+        layer: crate::layer::Layer,
+        devices: &[DeviceId],
+    ) -> Result<()> {
         let log = self.log_of(layer)?;
-        if !membership::is_member(&log, device) {
+        let mut t = self.store.now_hlc();
+        let mut entries = Vec::new();
+        for d in devices.iter().filter(|d| membership::is_member(&log, d)) {
+            entries.push(sign_entry(&self.identity, MemberOp::Remove { device: *d }, t));
+            t = lp_model::Hlc(t.0 + 1);
+        }
+        if entries.is_empty() {
             return Ok(());
         }
-        let entry = sign_entry(
-            &self.identity,
-            MemberOp::Remove { device: *device },
-            self.store.now_hlc(),
-        );
-        let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
-        if ok.is_empty() {
+        let ok = membership::accept_members(&log, &entries);
+        if ok.len() != entries.len() {
             return Err(CoreError::Invalid("removal not accepted".into()));
         }
         let auto = self.mgr(layer).config()?.is_some_and(|c| c.auto);
