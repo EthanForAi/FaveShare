@@ -130,13 +130,12 @@ final class WiringUtilityTests: XCTestCase {
 
     @MainActor
     func testNameOnlyClipNeedsAFilePick() {   // TC44
-        // Case: a name-only image clip in the Direct build.
+        // Case: a name-only image clip (no bookmark could be made when it was copied).
         // Expected: needs a file pick; subtitle ends with the name-only text.
         let core = MockCore(deviceName: "Mac", kind: .mac)
         let h = HistoryModel(core: core, toasts: ToastCenter(), status: SyncStatusModel(core: core))
         let clip = HistoryClip(id: "c", kind: .image, text: "a.png", sourceApp: "Finder", copiedAt: Date(), byteSize: nil,
                                storedAs: "File name only · drag it in to save", pinned: false, sourceMissing: false, favorited: false, nameOnly: true)
-        h.fullFileAccess = true
         XCTAssertTrue(h.needsFilePick(clip))
         XCTAssertTrue(HistoryModel.subtitle(clip).hasSuffix("File name only · drag it in to save"))
     }

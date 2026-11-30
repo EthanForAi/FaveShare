@@ -15,6 +15,21 @@ public enum Bookmarks {
         return try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil)
     }
 
+    /// Keeps the security scope of a resolved bookmark open for the rest of this run, once per
+    /// file, so the sandboxed Mac build can copy, open and reveal it (and hand it to other apps).
+    /// A no-op outside the sandbox and on iOS.
+    public static func keepAccess(_ url: URL) {
+        #if os(macOS)
+        let first = accessLock.withLock { accessed.insert(url.standardizedFileURL.path).inserted }
+        if first { _ = url.startAccessingSecurityScopedResource() }
+        #endif
+    }
+
+    #if os(macOS)
+    private static let accessLock = NSLock()
+    nonisolated(unsafe) private static var accessed: Set<String> = []
+    #endif
+
     /// The file a bookmark points to, if it still resolves to an existing file.
     public static func resolve(_ data: Data) -> URL? {
         #if os(macOS)

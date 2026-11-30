@@ -297,7 +297,7 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         case .text(let t): return .text(t)
         case .file(let p): return .file(URL(fileURLWithPath: p))
         case .reference(let path, let bookmark):
-            if let bookmark, let url = Bookmarks.resolve(bookmark) { return .file(url) }
+            if let bookmark, let url = Bookmarks.resolve(bookmark) { Bookmarks.keepAccess(url); return .file(url) }
             if FileManager.default.fileExists(atPath: path) { return .file(URL(fileURLWithPath: path)) }
             try? await node.markClipSourceMissing(id: id, missing: true)
             return .unavailable

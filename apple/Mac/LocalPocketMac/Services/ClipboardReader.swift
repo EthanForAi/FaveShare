@@ -130,7 +130,10 @@ enum ClipboardReader {
     }
 
     /// Converts a capture into History clips for the core.
-    /// Direct build: file clips carry a bookmark. App Store build: file name only (TC44).
+    /// File clips carry a security-scoped bookmark in both builds: reading a file URL from the
+    /// clipboard gives the sandboxed App Store build access to that file (checked 2026-12-01 with a
+    /// Finder copy), and the bookmark keeps it across launches. The App Store build keeps only the
+    /// name when no bookmark can be made (file gone or unreadable); TC44 is that fallback now.
     /// Image files in temporary/cache/app-private places become temporary copies instead
     /// (`TemporaryImages`); `pasteboardImage` is the image data copied next to a single file URL.
     /// Reads files (≤ 50 MB each), so call it off the main thread.
@@ -144,8 +147,8 @@ enum ClipboardReader {
                     return NewClip(content: .imageData(data, mime: mime), sourceApp: sourceApp)
                 }
                 // Security-scoped where possible; RustCore resolves it when the clip is starred or copied.
-                let bookmark = fullFileAccess ? Bookmarks.make(for: url) : nil
-                return NewClip(content: .file(url: url, bookmark: bookmark, nameOnly: !fullFileAccess), sourceApp: sourceApp)
+                let bookmark = Bookmarks.make(for: url)
+                return NewClip(content: .file(url: url, bookmark: bookmark, nameOnly: !fullFileAccess && bookmark == nil), sourceApp: sourceApp)
             }
         case .image(let data, let mime): return [NewClip(content: .imageData(data, mime: mime), sourceApp: sourceApp)]
         case .link(let s): return [NewClip(content: .link(s), sourceApp: sourceApp)]

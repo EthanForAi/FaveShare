@@ -493,7 +493,7 @@ Every incoming message is size-limited and schema-checked. Asset paths are deriv
 | | Mac App Store | Direct download |
 |---|---|---|
 | Sandbox | On | Off (hardened runtime, notarized) |
-| Copied Finder files in History | File **name only**; favorite by drag-in or file picker (TC44) | Full reference (bookmark), star works directly |
+| Copied Finder files in History | Full reference (security-scoped bookmark): reading a file URL from the clipboard gives the sandbox access (checked 2026-12-01). **Name only** (favorite by drag-in or file picker, TC44) only when no bookmark can be made | Full reference (bookmark), star works directly |
 | Updates | App Store | Sparkle |
 | Entitlements | network client + server, user-selected files, app group | network client + server |
 
@@ -589,7 +589,7 @@ The simulator and the CLI are built early (milestone M1/M5) because they make ev
 | # | Risk or question | Plan |
 |---|---|---|
 | R1 | macOS pasteboard privacy prompts could make automatic History capture annoying or impossible without a user setting | Spike MAC-00 in week 1; onboarding step; worst case History becomes "capture on hotkey" |
-| R2 | A sandboxed (App Store) Mac app may not be able to read copied Finder files | Already designed as name-only (TC44); confirm in MAC-00 |
+| R2 | A sandboxed (App Store) Mac app may not be able to read copied Finder files | Resolved 2026-12-01: a sandboxed app that reads a Finder copy from the clipboard can read the file and make a security-scoped bookmark; the App Store build keeps a bookmark like the Direct build, name only (TC44) is the fallback |
 | R3 | UniFFI async + callbacks + XCFramework build is new plumbing | Spike CORE-00 in week 1 with a real round trip on device |
 | R4 | PAKE and membership design is security-critical and custom | Spike SEC-01, written protocol spec, external review before public release |
 | R5 | Short Chinese queries may miss the 500 ms target at 100,000 items | Measured in M1; bigram side-index as fallback |

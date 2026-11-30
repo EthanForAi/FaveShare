@@ -14,7 +14,6 @@ final class HistoryModel {
     @ObservationIgnored let status: SyncStatusModel
     /// Imports a file the user picks (App Store build: starring a name-only file).
     @ObservationIgnored var importFiles: (([URL]) async -> Void)?
-    @ObservationIgnored var fullFileAccess = BuildFlavor.fullFileAccess
     /// Where "Copy" puts a clip (unit tests use a private pasteboard).
     @ObservationIgnored var pasteboard: NSPasteboard = .general
 
@@ -88,12 +87,10 @@ final class HistoryModel {
     }
 
     /// Whether starring needs the user to pick the file: the clip kept only the file name (App
-    /// Store build, TC44). In the App Store build any Finder file clip needs a pick, since the
-    /// sandbox can't read a path it was not given.
+    /// Store build, TC44: no bookmark could be made when it was copied). Every other file clip
+    /// carries a bookmark the core resolves, in both builds.
     func needsFilePick(_ clip: HistoryClip) -> Bool {
-        if clip.nameOnly { return true }
-        guard !fullFileAccess else { return false }
-        return clip.kind == .file || clip.kind == .video
+        clip.nameOnly
     }
 
     /// Star = save as a favorite (runs the commit flow in the core).

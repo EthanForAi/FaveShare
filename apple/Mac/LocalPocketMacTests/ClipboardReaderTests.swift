@@ -131,18 +131,28 @@ final class ClipboardReaderTests: XCTestCase {
         XCTAssertNotNil(pb.data(forType: .png))
     }
 
-    func testClipsPerBuildFlavor() throws {   // TC44: App Store build keeps only the name
-        // Case: a copied PDF in the App Store and Direct builds.
-        // Expected: App Store: name only, no bookmark; Direct: bookmark, not name only, source app kept.
+    func testClipsPerBuildFlavor() throws {   // TC44: name only only when no bookmark can be made
+        // Case: a copied PDF that exists, in the App Store and Direct builds; then a copied file that is gone.
+        // Expected: the existing PDF has a bookmark and is not name only in both builds (the App Store build
+        // gets access to files read from the clipboard), source app kept; the gone file has no bookmark and
+        // is name only in the App Store build, a plain path reference in the Direct build.
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("lp-\(UUID().uuidString).pdf")
         try Data("pdf".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         let appStore = ClipboardReader.clips(from: .files([url]), sourceApp: "Finder", fullFileAccess: false)
         guard case .file(_, let bm, let nameOnly) = appStore.first?.content else { return XCTFail() }
-        XCTAssertNil(bm); XCTAssertTrue(nameOnly)
+        XCTAssertNotNil(bm); XCTAssertFalse(nameOnly)
+        XCTAssertEqual(appStore.first?.sourceApp, "Finder")
         let direct = ClipboardReader.clips(from: .files([url]), sourceApp: "Finder", fullFileAccess: true)
         guard case .file(_, let bm2, let nameOnly2) = direct.first?.content else { return XCTFail() }
         XCTAssertNotNil(bm2); XCTAssertFalse(nameOnly2)
         XCTAssertEqual(direct.first?.sourceApp, "Finder")
+        let gone = FileManager.default.temporaryDirectory.appendingPathComponent("lp-gone-\(UUID().uuidString).docx")
+        guard case .file(_, let bm3, let nameOnly3) = ClipboardReader.clips(from: .files([gone]), sourceApp: "Finder", fullFileAccess: false).first?.content
+        else { return XCTFail() }
+        XCTAssertNil(bm3); XCTAssertTrue(nameOnly3)
+        guard case .file(_, let bm4, let nameOnly4) = ClipboardReader.clips(from: .files([gone]), sourceApp: "Finder", fullFileAccess: true).first?.content
+        else { return XCTFail() }
+        XCTAssertNil(bm4); XCTAssertFalse(nameOnly4)
     }
 }

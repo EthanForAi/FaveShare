@@ -381,13 +381,9 @@ final class SelfTestRunner {
             return fileClip != nil
         }
         check("History records a Finder file", fileClip != nil)
-        if !BuildFlavor.fullFileAccess, let c = fileClip {
-            // App Store build (TC44): only the name is kept; starring asks for the file.
-            check("App Store: name only", c.nameOnly && env.history.needsFilePick(c), "\(c.storedAs) nameOnly=\(c.nameOnly)")
-            let content = try? await core.clipContent(id: c.id)
-            check("App Store: name-only clip can't be copied again", content == .unavailable, "\(String(describing: content))")
-            info("row subtitle: \(HistoryModel.subtitle(c))")
-        } else if let c = fileClip, let fileURL {
+        // Both builds keep a bookmark (the App Store build gets access to a file read from the
+        // clipboard); name only is the fallback when none can be made (TC44).
+        if let c = fileClip, let fileURL {
             check("stored as a reference", c.storedAs == "Reference only · 0 bytes copied" && !c.nameOnly && HistoryModel.subtitle(c).hasSuffix(CoreText.storedReference),
                   "\(c.storedAs) nameOnly=\(c.nameOnly)")
             info("row subtitle: \(HistoryModel.subtitle(c))")

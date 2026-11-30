@@ -243,18 +243,20 @@ final class HistoryModelTests: XCTestCase {
         XCTAssertEqual(count, 9, "nothing is created for a missing source")
     }
 
-    func testAppStoreBuildNeedsFilePickForFiles() async {   // TC44
-        // Case: needsFilePick for a video and a text clip in the App Store and Direct builds.
-        // Expected: only the App Store video needs a pick.
-        let (_, _, h) = make()
+    func testOnlyNameOnlyClipsNeedAFilePick() async {   // TC44
+        // Case: needsFilePick for a video clip, a text clip and a name-only file clip (in either build:
+        // Finder copies keep a bookmark in the App Store build too).
+        // Expected: only the name-only clip needs a pick; the video and the text are saved directly.
+        let (core, _, h) = make()
         await h.refresh()
         let video = h.clips.first { $0.kind == .video }!
         let text = h.clips.first { $0.kind == .text }!
-        h.fullFileAccess = false
-        XCTAssertTrue(h.needsFilePick(video))
-        XCTAssertFalse(h.needsFilePick(text))
-        h.fullFileAccess = true
         XCTAssertFalse(h.needsFilePick(video))
+        XCTAssertFalse(h.needsFilePick(text))
+        let gone = FileManager.default.temporaryDirectory.appendingPathComponent("gone-\(UUID().uuidString).docx")
+        _ = try? await core.recordClip(NewClip(content: .file(url: gone, bookmark: nil, nameOnly: true), sourceApp: "Finder"))
+        await h.refresh()
+        XCTAssertTrue(h.needsFilePick(try! XCTUnwrap(h.clips.first { $0.nameOnly })))
     }
 
     func testClearKeepsPinnedAndFiltersPinnedFirst() async {
