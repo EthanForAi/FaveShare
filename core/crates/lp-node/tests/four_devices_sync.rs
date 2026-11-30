@@ -65,8 +65,10 @@ async fn link_one_person(devs: &[Dev]) {
     for d in &devs[1..] {
         d.join_mine(&devs[M1], PW).await.unwrap();
     }
+    // Both ends count a connection on their own: wait for Mac 1's three and each device's one,
+    // or a check right after this can still read 0 on the joiner's side.
     wait_until(15, "all three connected to Mac 1", || {
-        devs[M1].online() == 3
+        devs[M1].online() == 3 && devs[1..].iter().all(|d| d.online() >= 1)
     })
     .await;
 }
@@ -346,7 +348,10 @@ async fn two_hop_relay_along_a_chain() {
     m2.join_mine(m1, PW).await.unwrap();
     p1.join_mine(m2, PW).await.unwrap();
     p2.join_mine(m1, PW).await.unwrap();
-    wait_until(10, "chain up", || m1.online() == 2 && m2.online() == 2).await;
+    wait_until(10, "chain up", || {
+        m1.online() == 2 && m2.online() == 2 && p1.online() >= 1 && p2.online() >= 1
+    })
+    .await;
     assert_eq!(p1.online(), 1);
     assert_eq!(p2.online(), 1);
     let a = p1.note("from the end of the chain");
