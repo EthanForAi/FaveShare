@@ -137,6 +137,7 @@ struct FavoriteDetailPanel: View {
             }
             if !s.kind.isTextual, let url = detail.fileURL {
                 IconButton(symbol: "arrow.up.forward.app", label: "Open in its app") { NSWorkspace.shared.open(url) }
+                IconButton(symbol: "folder", label: "Show in Finder") { Task { await lib.showInFinder(ids: [s.id]) } }
             }
             IconButton(symbol: "trash", label: "Delete", tint: LP.danger) { lib.requestDelete(ids: [s.id]) }
             Spacer(minLength: 0)

@@ -241,6 +241,9 @@ struct FavoriteMenu: View {
         if ids.count == 1, let item = lib.items.first(where: { $0.id == ids[0] }) {
             Button(item.pinned ? "Unpin" : "Pin to Top") { Task { await lib.togglePin(id: item.id) } }
         }
+        if ids.contains(where: { id in lib.items.first { $0.id == id }.map { !$0.kind.isTextual && $0.localState == .local } ?? false }) {
+            Button("Show in Finder") { Task { await lib.showInFinder(ids: ids) } }
+        }
         Menu("Move to") {
             Button("Unsorted") { Task { await lib.move(ids: ids, to: nil) } }
             Divider()

@@ -371,3 +371,98 @@ final class SyncStatusAndDevicesTests: XCTestCase {
         withExtendedLifetime(phone) {}
     }
 }
+
+/// "Show in Finder" for favorites (detail panel button and right-click menu).
+@MainActor
+final class FavoriteShowInFinderTests: XCTestCase {
+    private func make(kind: DeviceKind = .mac) -> (MockCore, ToastCenter, LibraryModel, () -> [[URL]]) {
+        let core = MockCore(deviceName: kind == .mac ? "MacBook" : "iPhone", kind: kind)
+        let toasts = ToastCenter()
+        let lib = LibraryModel(core: core, toasts: toasts, status: SyncStatusModel(core: core))
+        var calls: [[URL]] = []
+        lib.revealInFinder = { calls.append($0) }
+        return (core, toasts, lib, { calls })
+    }
+
+    func testRevealsALocalFileUnderItsOwnName() async throws {
+        // Case: one image or file favorite that is on this Mac.
+        // Expected: Finder is asked once, for exactly that file; the file exists and keeps the favorite's
+        // file name; no warning toast.
+        let (core, toasts, lib, calls) = make()
+        await lib.reload()
+        let item = try XCTUnwrap(lib.items.first { !$0.kind.isTextual && $0.localState == .local })
+        await lib.showInFinder(ids: [item.id])
+        XCTAssertEqual(calls().count, 1)
+        let url = try XCTUnwrap(calls().first?.first)
+        XCTAssertEqual(calls().first?.count, 1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
+        let expected = try await core.fileURL(favoriteId: item.id)
+        XCTAssertEqual(url, expected)
+        XCTAssertNil(toasts.current)
+    }
+
+    func testDetailOffersTheButtonOnlyForLocalFiles() async throws {
+        // Case: open the detail of a local file, then of a text favorite.
+        // Expected: the file's detail has a fileURL (so Open and Show in Finder appear); the text's has none.
+        let (_, _, lib, _) = make()
+        await lib.reload()
+        let file = try XCTUnwrap(lib.items.first { !$0.kind.isTextual && $0.localState == .local })
+        let text = try XCTUnwrap(lib.items.first { $0.kind.isTextual })
+        lib.selection = [file.id]; await lib.loadDetail()
+        XCTAssertNotNil(lib.detail?.fileURL)
+        lib.selection = [text.id]; await lib.loadDetail()
+        XCTAssertNil(lib.detail?.fileURL)
+    }
+
+    func testMixedSelectionRevealsOnlyTheFiles() async throws {
+        // Case: right-click a selection of one text favorite and every local file favorite.
+        // Expected: one Finder call selecting all the files, in selection order, and none for the text.
+        let (_, toasts, lib, calls) = make()
+        await lib.reload()
+        let files = lib.items.filter { !$0.kind.isTextual && $0.localState == .local }
+        let text = try XCTUnwrap(lib.items.first { $0.kind.isTextual })
+        XCTAssertGreaterThanOrEqual(files.count, 2, "seed needs two files")
+        await lib.showInFinder(ids: [text.id] + files.map(\.id))
+        XCTAssertEqual(calls().count, 1)
+        XCTAssertEqual(calls().first?.count, files.count)
+        XCTAssertNil(toasts.current)
+    }
+
+    func testTextOnlyOrMissingFileWarnsAndDoesNotOpenFinder() async throws {
+        // Case: (a) only text favorites, (b) an id that no longer exists.
+        // Expected: Finder is never asked; the warning "This file isn't on this Mac yet." is shown.
+        let (_, toasts, lib, calls) = make()
+        await lib.reload()
+        let text = try XCTUnwrap(lib.items.first { $0.kind.isTextual })
+        await lib.showInFinder(ids: [text.id])
+        XCTAssertTrue(calls().isEmpty)
+        XCTAssertEqual(toasts.current?.message, "This file isn't on this Mac yet.")
+        toasts.dismiss()
+        await lib.showInFinder(ids: ["no-such-favorite"])
+        XCTAssertTrue(calls().isEmpty)
+        XCTAssertEqual(toasts.current?.message, "This file isn't on this Mac yet.")
+    }
+
+    func testFileNotDownloadedYetWarns() async throws {
+        // Case: a large file that is only a record on this device (localState .remote, as on a phone).
+        // Expected: no Finder call and the "isn't on this Mac yet" warning, also while it downloads;
+        // once the download finishes, Finder is asked for it.
+        let (core, toasts, lib, calls) = make(kind: .iphone)
+        await lib.reload()
+        let remote = try XCTUnwrap(lib.items.first { $0.localState == .remote }, "seed needs a remote file")
+        await lib.showInFinder(ids: [remote.id])
+        XCTAssertTrue(calls().isEmpty)
+        XCTAssertEqual(toasts.current?.message, "This file isn't on this Mac yet.")
+        try await core.setKeepOffline(favoriteId: remote.id, keep: true)
+        toasts.dismiss()
+        await lib.showInFinder(ids: [remote.id])
+        XCTAssertTrue(calls().isEmpty, "still downloading")
+        XCTAssertEqual(toasts.current?.message, "This file isn't on this Mac yet.")
+        for _ in 0..<50 where (try? await core.favorite(id: remote.id))?.summary.localState != .local {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        await lib.reload()
+        await lib.showInFinder(ids: [remote.id])
+        XCTAssertEqual(calls().count, 1)
+    }
+}
