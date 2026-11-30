@@ -187,6 +187,30 @@ final class OwnDevicesAndRemovalTests: XCTestCase {
         XCTAssertEqual(zh.localizedString(forKey: "Moved to Recently Deleted", value: nil, table: nil), "已移到“最近删除”")
     }
 
+    // MARK: the sync pill says why sync is off
+
+    func testSyncPillTellsSubscriptionOffWiFiAndAwayApart() {
+        // Case: the Favorites sync pill for an iPhone whose Mac is in its group: (1) no subscription
+        // (sync is off, so the network is reported not allowed), (2) subscribed but not on Wi-Fi,
+        // (3) on Wi-Fi with the Mac away (core phase .offline), (4) phase waitingForWiFi, (5) idle
+        // with the Mac connected, (6) idle with the Mac away.
+        // Expected: (1) "Sync paused", never "Off Wi-Fi" (the phone may be on Wi-Fi); (2) "Off Wi-Fi";
+        // (3) "Mac away" (it was "Off Wi-Fi" while on Wi-Fi); (4) "Off Wi-Fi"; (5) "Synced";
+        // (6) "Mac away".
+        let mac = DeviceInfo(id: "m", name: "MacBook", kind: .mac, isThisDevice: false, online: false, status: "", favoriteCount: nil)
+        let me = DeviceInfo(id: "p", name: "iPhone", kind: .iphone, isThisDevice: true, online: true, status: "", favoriteCount: nil)
+        func st(_ p: SyncPhase, online: Int = 0) -> SyncStatus { SyncStatus(phase: p, onlinePeers: online, totalPeers: 1, pendingChanges: 0) }
+        func text(_ s: SyncStatus, net: Bool, entitled: Bool) -> String {
+            SyncPill.state(status: s, networkAllowed: net, entitled: entitled, members: [me, mac]).0
+        }
+        XCTAssertEqual(text(st(.waitingForWiFi), net: false, entitled: false), "Sync paused")
+        XCTAssertEqual(text(st(.idle), net: false, entitled: true), "Off Wi-Fi")
+        XCTAssertEqual(text(st(.offline), net: true, entitled: true), "Mac away")
+        XCTAssertEqual(text(st(.waitingForWiFi), net: true, entitled: true), "Off Wi-Fi")
+        XCTAssertEqual(text(st(.idle, online: 1), net: true, entitled: true), "Synced")
+        XCTAssertEqual(text(st(.idle), net: true, entitled: true), "Mac away")
+    }
+
     // MARK: F4 — the Devices status card never calls a teammate's device "your …"
 
     func testStatusLineForMyDeviceAndForATeammate() {

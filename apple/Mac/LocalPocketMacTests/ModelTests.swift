@@ -1,4 +1,5 @@
 import XCTest
+import LocalPocketPlatform
 import LocalPocketKit
 @testable import LocalPocketMac
 
@@ -334,6 +335,37 @@ final class SyncStatusAndDevicesTests: XCTestCase {
         DeviceInfo(id: name, name: name, kind: kind, isThisDevice: this, online: online, status: "", favoriteCount: nil)
     }
 
+    func testPillTellsSubscriptionOffNetworkAndAwayApart() async {
+        // Case: a Mac in a group with its iPhone away (core phase .offline, which on a Mac also
+        // means "off the network" and "no subscription"), read through a running coordinator:
+        // (1) on Wi-Fi and subscribed, (2) subscription ended, (3) subscribed but Wi-Fi gone.
+        // Expected: (1) pill "iPhone away", menu "Your iPhone is away" (not "Offline" / "Waiting for
+        // Wi-Fi or Ethernet": the Mac is fine); (2) "Sync paused" / "Sync is paused" (no network
+        // wording); (3) "Offline" / "Waiting for Wi-Fi or Ethernet". Without a coordinator (tests,
+        // previews) .offline keeps meaning off the network.
+        let core = MockCore(deviceName: "MacBook", kind: .mac)
+        let s = SyncStatusModel(core: core)
+        s.apply(status: SyncStatus(phase: .offline, onlinePeers: 0, totalPeers: 1, pendingChanges: 0),
+                group: GroupState(hasGroup: true, members: [member("MacBook", .mac, this: true, online: true), member("iPhone", .iphone, this: false, online: false)],
+                                  passwordChangeRecommended: false, removedFromGroup: false))
+        XCTAssertEqual(s.pill.text, "Offline")
+        let net = PillFakeMonitor()
+        let sync = SyncCoordinator(core: CoreAdapter(core), monitor: net, advertiser: PillFakeAdvertiser(), browser: PillFakeBrowser())
+        sync.start()
+        s.sync = sync
+        net.set(true)
+        XCTAssertEqual(s.pill.text, "iPhone away")
+        XCTAssertEqual(s.menuTitle, "Your iPhone is away")
+        sync.syncEntitled = false
+        XCTAssertEqual(s.pill.text, "Sync paused")
+        XCTAssertEqual(s.menuTitle, "Sync is paused")
+        sync.syncEntitled = true
+        net.set(false)
+        XCTAssertEqual(s.pill.text, "Offline")
+        XCTAssertEqual(s.menuTitle, "Waiting for Wi-Fi or Ethernet")
+        sync.shutdown()
+    }
+
     func testPillAndMessages() {
         // Case: an iPhone nearby, then away with 2 changes waiting, then no group.
         // Expected: "iPhone nearby"/"On its way…", "iPhone away"/"…on Wi-Fi."/"2 changes waiting…", "Sync not set up"/"Saved to Favorites".
@@ -465,4 +497,25 @@ final class FavoriteShowInFinderTests: XCTestCase {
         await lib.showInFinder(ids: [remote.id])
         XCTAssertEqual(calls().count, 1)
     }
+}
+
+@MainActor
+private final class PillFakeMonitor: NetworkPathProviding {
+    var isAllowed = false
+    private var onChange: (@MainActor (Bool) -> Void)?
+    func start(onChange: @escaping @MainActor (Bool) -> Void) { self.onChange = onChange; onChange(isAllowed) }
+    func stop() { onChange = nil }
+    func set(_ allowed: Bool) { isAllowed = allowed; onChange?(allowed) }
+}
+
+private final class PillFakeAdvertiser: ServiceAdvertising {
+    func update(_ info: DiscoveryInfo?) {}
+}
+
+@MainActor
+private final class PillFakeBrowser: ServiceBrowsing {
+    var onResults: (([DiscoveredService]) -> Void)?
+    var onStateChange: ((BrowserState) -> Void)?
+    func start(serviceType: String) {}
+    func stop() {}
 }

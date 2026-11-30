@@ -282,15 +282,24 @@ struct SyncPill: View {
     }
 
     private var state: (String, Color) {
-        let s = model.syncStatus
-        if !model.coordinator.networkAllowed { return (String(localized: "Off Wi-Fi"), LP.tang) }
+        Self.state(status: model.syncStatus, networkAllowed: model.coordinator.networkAllowed,
+                   entitled: model.coordinator.syncEntitled, members: model.groupState?.members ?? [])
+    }
+
+    /// The pill's text and tint. Sync is off either for the network or because no subscription
+    /// covers it: the latter is "Sync paused", never "Off Wi-Fi" (the phone may well be on Wi-Fi).
+    /// `.offline` means on the network with every other device away, so it names them as away.
+    static func state(status s: SyncStatus, networkAllowed: Bool, entitled: Bool, members: [DeviceInfo]) -> (String, Color) {
+        if !entitled { return (String(localized: "Sync paused"), LP.muted) }
+        if !networkAllowed { return (String(localized: "Off Wi-Fi"), LP.tang) }
         switch s.phase {
         case .noGroup: return (String(localized: "Not paired"), LP.muted)
         case .paused: return (String(localized: "Paused"), LP.muted)
-        case .offline, .waitingForWiFi: return (String(localized: "Off Wi-Fi"), LP.tang)
+        case .waitingForWiFi: return (String(localized: "Off Wi-Fi"), LP.tang)
+        case .offline: return (PeerWording.awayLabel(members), LP.muted)
         case .syncing: return (String(localized: "Syncing…"), LP.primary)
         case .idle:
-            if s.totalPeers > 0 && s.onlinePeers == 0 { return (PeerWording.awayLabel(model.groupState?.members ?? []), LP.muted) }
+            if s.totalPeers > 0 && s.onlinePeers == 0 { return (PeerWording.awayLabel(members), LP.muted) }
             return (String(localized: "Synced"), LP.mint)
         }
     }

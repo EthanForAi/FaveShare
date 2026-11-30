@@ -2,6 +2,7 @@ import SwiftUI
 import Observation
 import LocalPocketKit
 import LocalPocketUI
+import LocalPocketPlatform
 
 /// Sync state for the toolbar pill, the menu bar and the wording of save/delete messages.
 @MainActor
@@ -12,8 +13,21 @@ final class SyncStatusModel {
     private(set) var status = SyncStatus(phase: .noGroup, onlinePeers: 0, totalPeers: 0, pendingChanges: 0)
     private(set) var group = GroupState(hasGroup: false, members: [], passwordChangeRecommended: false, removedFromGroup: false)
     private(set) var settingsPaused = false
+    /// The running sync coordinator (nil in tests and previews): tells "no subscription" and
+    /// "off the network" apart, which the core's phase does not (both are `.offline` on a Mac,
+    /// as is "every other device is away").
+    var sync: SyncCoordinator?
 
     init(core: any LocalPocketCore) { self.core = core }
+
+    /// Sync is off because no subscription covers it (the network may be fine).
+    var needsSubscription: Bool { sync.map { !$0.syncEntitled } ?? false }
+
+    /// This Mac is off Wi-Fi and Ethernet. Without a coordinator, `.offline` is taken to mean that.
+    var offNetwork: Bool {
+        guard let sync else { return status.phase == .offline || status.phase == .waitingForWiFi }
+        return sync.isStarted && !(sync.networkOverride ?? sync.monitorAllowed)
+    }
 
     func refresh() async {
         let s = await core.syncStatus()
@@ -79,9 +93,10 @@ final class SyncStatusModel {
     var pill: (text: String, tone: Tone) {
         if group.removedFromGroup { return (String(localized: "Removed from group"), .warn) }
         if !group.hasGroup { return (String(localized: "Sync not set up"), .quiet) }
-        if isPaused { return (String(localized: "Sync paused"), .quiet) }
+        if isPaused || needsSubscription { return (String(localized: "Sync paused"), .quiet) }
         switch status.phase {
-        case .offline: return (String(localized: "Offline"), .warn)
+        // On the network with every other device away: named below ("iPhone away").
+        case .offline where offNetwork: return (String(localized: "Offline"), .warn)
         case .waitingForWiFi: return (String(localized: "Waiting for Wi-Fi"), .warn)
         case .noGroup: return (String(localized: "Sync not set up"), .quiet)
         default: break
@@ -114,9 +129,9 @@ final class SyncStatusModel {
     var menuTitle: String {
         if group.removedFromGroup { return String(localized: "This Mac was removed from its sync group") }
         if !group.hasGroup { return String(localized: "Sync is not set up") }
-        if isPaused { return String(localized: "Sync is paused") }
+        if isPaused || needsSubscription { return String(localized: "Sync is paused") }
         switch status.phase {
-        case .offline, .waitingForWiFi:
+        case .offline where offNetwork, .waitingForWiFi:
             return String(localized: "Waiting for Wi-Fi or Ethernet")
         default: break
         }

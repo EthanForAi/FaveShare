@@ -168,6 +168,7 @@ final class AppEnvironment {
         coordinator.start()
         sync = coordinator
         devices.sync = coordinator
+        status.sync = coordinator
         Task {
             await coordinator.enterForeground()
             await status.refresh()
