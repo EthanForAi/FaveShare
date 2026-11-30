@@ -5,8 +5,8 @@ import UniformTypeIdentifiers
 /// Decides whether a copied **image file** should be kept as a temporary copy in History instead of
 /// a 0-byte reference.
 ///
-/// Chat apps (WeChat, ChatGPT, Slack…) put a file URL on the pasteboard that points into their own
-/// temporary, cache or container folders. Those files vanish when the app cleans up, so a reference
+/// Chat apps (WeChat, ChatGPT, Slack, OpenIM…) put a file URL on the pasteboard that points into their own
+/// temporary, cache, container or Application Support folders. Those files vanish when the app cleans up, so a reference
 /// breaks and the user can't see or star the picture later. Images from such places are recorded
 /// as image data (`NewClip.Content.imageData`); the core stores them in `history-cache/` under the
 /// existing 500 MB / 7-day rules. Images in the user's own folders (Desktop, Documents, Downloads,
@@ -46,13 +46,16 @@ enum TemporaryImages {
     }()
 
     /// True for temporary, cache and app-private places: `NSTemporaryDirectory()`, `/private/var/folders/`,
-    /// `/tmp`, any `…/Library/Caches/…`, and any file inside another app's sandbox container
-    /// (`…/Library/Containers/<app>/…`) or group container (`…/Library/Group Containers/…`).
+    /// `/tmp`, any `…/Library/Caches/…`, any `…/Library/Application Support/…` (where non-sandboxed
+    /// and Electron chat apps such as OpenIM keep received pictures), and any file inside another
+    /// app's sandbox container (`…/Library/Containers/<app>/…`) or group container
+    /// (`…/Library/Group Containers/…`).
     static func isTemporary(_ url: URL) -> Bool {
         guard url.isFileURL else { return false }
         let p = normalizedPath(url)
         if p.hasPrefix(temporaryRoot) || p.hasPrefix("/private/var/folders/") || p.hasPrefix("/private/tmp/") { return true }
         if p.contains("/Library/Caches/") { return true }
+        if p.contains("/Library/Application Support/") { return true }
         if p.contains("/Library/Group Containers/") { return true }
         if let range = p.range(of: "/Library/Containers/") {
             // Our own container (App Store build) is not "another app's" storage.

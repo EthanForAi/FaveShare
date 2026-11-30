@@ -192,8 +192,9 @@ final class AddressAndPasswordTests: XCTestCase {
 
 final class TemporaryImagesTests: XCTestCase {
     func test_is_temporary_table() {
-        // Case: file URLs in temp, cache, other apps' containers, our own container, and the user's folders.
-        // Expected: true for temporary/cache/other-app places, false for user folders, own container and non-file URLs.
+        // Case: file URLs in temp, cache, Application Support, other apps' containers, our own container, and the user's folders.
+        // Expected: true for temporary/cache/Application Support/other-app places, false for user folders,
+        // iCloud Drive, own container and non-file URLs.
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let own = Bundle.main.bundleIdentifier ?? "com.localpocket.mac"
         let rows: [(String, URL, Bool)] = [
@@ -203,7 +204,10 @@ final class TemporaryImagesTests: XCTestCase {
             ("Caches", URL(fileURLWithPath: home + "/Library/Caches/com.tencent.xinWeChat/a.png"), true),
             ("other container", URL(fileURLWithPath: home + "/Library/Containers/com.tencent.xinWeChat/Data/a.png"), true),
             ("group container", URL(fileURLWithPath: home + "/Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat/a.png"), true),
+            ("Application Support (OpenIM)", URL(fileURLWithPath: home + "/Library/Application Support/OpenCorp-ER/OpenIMData/2174131105/imageCache/msg_picture_57c0.png"), true),
             ("own container", URL(fileURLWithPath: home + "/Library/Containers/\(own)/Data/a.png"), false),
+            ("iCloud Drive", URL(fileURLWithPath: home + "/Library/Mobile Documents/com~apple~CloudDocs/a.png"), false),
+            ("Pictures", URL(fileURLWithPath: home + "/Pictures/a.png"), false),
             ("Desktop", URL(fileURLWithPath: home + "/Desktop/a.png"), false),
             ("Downloads", URL(fileURLWithPath: home + "/Downloads/a.png"), false),
             ("web URL", URL(string: "https://example.com/a.png")!, false),
@@ -261,6 +265,38 @@ final class TemporaryImagesTests: XCTestCase {
         guard case .cache = TemporaryImages.decide(for: missing, pasteboardImage: (pngData(30, 20), "image/png")) else { return XCTFail("pb") }
         XCTAssertEqual(TemporaryImages.decide(for: missing, pasteboardImage: (pngData(128, 128), "image/png")), .keepReference)
         XCTAssertEqual(TemporaryImages.decide(for: fake, pasteboardImage: nil), .keepReference)
+    }
+
+    func test_app_support_chat_image_becomes_temporary_copy() throws {
+        // Case: an Electron chat app (OpenIM "OpenCorp-ER") copies a picture as a file URL into its
+        // ~/Library/Application Support/…/imageCache folder. (1) App Store build: the file can't be read,
+        // the pasteboard carries the picture. (2) Direct build: the file is readable (simulated with a real
+        // file in an "Application Support" folder under the temp dir). (3) App Store build, nothing else on
+        // the pasteboard. (4) a PDF in the same folder.
+        // Expected: (1) one image clip (temporary copy), not a name-only file; (2) one image clip from the
+        // file's bytes; (3) the name-only file clip as before; (4) a name-only file clip (only images are copied).
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let unreadable = URL(fileURLWithPath: home + "/Library/Application Support/OpenCorp-ER-lp-test-\(UUID().uuidString)/OpenIMData/1/imageCache/msg_picture_57c0.png")
+        let clips1 = ClipboardReader.clips(from: .files([unreadable]), sourceApp: "OpenCorp-ER", fullFileAccess: false,
+                                           pasteboardImage: (pngData(40, 30), "image/png"))
+        XCTAssertEqual(clips1.count, 1)
+        guard case .imageData(_, let mime) = clips1.first?.content else { return XCTFail("expected a temporary copy, got \(String(describing: clips1.first?.content))") }
+        XCTAssertEqual(mime, "image/png"); XCTAssertEqual(clips1.first?.sourceApp, "OpenCorp-ER")
+
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("lp-as-\(UUID().uuidString)/Library/Application Support/OpenCorp-ER/imageCache", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()) }
+        let file = tmp.appendingPathComponent("msg_picture_1.jpg"); try pngData(50, 20).write(to: file)
+        guard case .imageData = ClipboardReader.clips(from: .files([file]), sourceApp: "OpenCorp-ER", fullFileAccess: true).first?.content
+        else { return XCTFail("readable Application Support image should be copied") }
+
+        guard case .file(_, _, let nameOnly) = ClipboardReader.clips(from: .files([unreadable]), sourceApp: nil, fullFileAccess: false).first?.content
+        else { return XCTFail("no picture anywhere: file clip expected") }
+        XCTAssertTrue(nameOnly)
+        let pdf = unreadable.deletingLastPathComponent().appendingPathComponent("doc.pdf")
+        guard case .file = ClipboardReader.clips(from: .files([pdf]), sourceApp: nil, fullFileAccess: false,
+                                                 pasteboardImage: (pngData(40, 30), "image/png")).first?.content
+        else { return XCTFail("a PDF stays a file clip") }
     }
 
     func test_clips_cap_twenty_files_and_one_image_clip_per_capture() throws {

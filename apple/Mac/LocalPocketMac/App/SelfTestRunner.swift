@@ -475,8 +475,8 @@ final class SelfTestRunner {
               ["~/Desktop/a.png", "~/Documents/a.png", "~/Downloads/a.png", "~/Pictures/a.png",
                "~/Library/Mobile Documents/com~apple~CloudDocs/a.png", "/Volumes/USB/a.png"]
                 .allSatisfy { !TemporaryImages.isTemporary(URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath)) })
-        check("path rules: caches, group containers, /tmp are temporary",
-              ["~/Library/Caches/com.example/a.jpg", "~/Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat/a.jpg",
+        check("path rules: caches, Application Support, group containers, /tmp are temporary",
+              ["~/Library/Caches/com.example/a.jpg", "~/Library/Application Support/OpenCorp-ER/OpenIMData/1/imageCache/a.png", "~/Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat/a.jpg",
                "/tmp/a.png", "/var/folders/ab/cd/T/a.png"]
                 .allSatisfy { TemporaryImages.isTemporary(URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath)) })
         check("group container names its app id",
