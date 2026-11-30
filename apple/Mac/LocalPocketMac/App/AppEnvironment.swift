@@ -41,6 +41,8 @@ final class AppEnvironment {
     /// Captured from SwiftUI so AppKit code (menu bar, Dock, quick panel) can reopen the window.
     @ObservationIgnored var openWindowAction: OpenWindowAction?
     private(set) var started = false
+    /// Re-reads the subscription whenever the app becomes active (see `start`).
+    @ObservationIgnored private var activeObserver: NSObjectProtocol?
 
     /// `subscription` and `pasteboard` are for unit tests (a forced subscription state, a private
     /// pasteboard); the app passes neither.
@@ -120,6 +122,12 @@ final class AppEnvironment {
         started = true
         subscription.onChange = { [weak self] allowed in self?.sync?.syncEntitled = allowed }
         subscription.start()
+        // Coming back to FaveShare (from the App Store sheet, System Settings…): read the
+        // subscription again, so a purchase, renewal or cancellation shows without a restart.
+        activeObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
+                                                                object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in await self?.subscription.refresh() }
+        }
         subscribe()
         Task {
             cachedSettings = await core.settings()

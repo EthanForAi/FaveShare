@@ -270,17 +270,17 @@ final class SubscriptionGateTests: XCTestCase {
         XCTAssertEqual(coreGroup?.hasGroup, false)
     }
 
-    /// Open question from the lead: a forced state is replaced by StoreKit's answer as soon as
-    /// something calls `refresh()` (the paywall's purchase completion, Restore).
-    func testForcedStateIsReplacedByRefresh() async {
-        // Case: Subscription forced active (as `-LPSubscription active`), then refresh() (what Restore and a
-        // completed purchase call) with no StoreKit transactions in this process.
-        // Expected: (current behaviour) the state becomes .inactive. The forced state does not survive a
-        // refresh, so Restore with `-LPSubscription active` locks the app; see the report.
+    /// Was an open question from the lead (a forced state was replaced by StoreKit's answer as soon as
+    /// something called `refresh()`). Since 30 Nov 2026 `refresh()` also runs each time the app comes
+    /// to the foreground, so a forced state must survive it.
+    func testForcedStateSurvivesRefresh() async {
+        // Case: Subscription forced active (as `-LPSubscription active`), then refresh() (what Restore, a
+        // completed purchase and coming to the foreground call) with no StoreKit transactions in this process.
+        // Expected: still .active and paid features allowed: a forced state never asks StoreKit.
         let sub = Subscription(alwaysUnlocked: false, forced: .active(expires: nil, inTrial: false))
         XCTAssertTrue(sub.allowsPaidFeatures)
         await sub.refresh()
-        XCTAssertEqual(sub.state, .inactive)
-        XCTAssertFalse(sub.allowsPaidFeatures)
+        XCTAssertEqual(sub.state, .active(expires: nil, inTrial: false))
+        XCTAssertTrue(sub.allowsPaidFeatures)
     }
 }

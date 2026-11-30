@@ -203,8 +203,8 @@ final class SubscriptionTests: XCTestCase {
     }
 
     func testStoreKitTakesOverOnceItReportsATransaction() async {
-        // Case: a purchase was recorded; then StoreKit delivers an update (here: a refund, so it
-        // lists nothing and the newest transaction is revoked).
+        // Case: a purchase was recorded; then StoreKit delivers an update (here: a refund of it,
+        // so it lists nothing, the newest transaction is revoked and the delivered one too).
         // Expected: StoreKit's answer counts: inactive.
         let src = StubSource()
         let sub = Subscription(alwaysUnlocked: false, source: src)
@@ -212,8 +212,79 @@ final class SubscriptionTests: XCTestCase {
         await sub.recordPurchase(fact(expires: end, trial: true))
         XCTAssertTrue(sub.allowsPaidFeatures)
         src.latestFact = fact(expires: end, revoked: true)
-        await sub.storeReported()
+        await sub.storeReported(fact(expires: end, revoked: true))
         XCTAssertEqual(sub.state, .inactive)
+    }
+
+    func testThePurchaseDeliveredAgainByStoreKitKeepsItSubscribed() async {
+        // Case (reported again 30 Nov 2026, build 15, first launch): not subscribed; the user buys
+        // the free month in the paywall; StoreKit then delivers the same transaction through
+        // Transaction.updates while currentEntitlements and Transaction.latest are still empty
+        // (TestFlight / sandbox lag); later StoreKit lists it.
+        // Expected: active in trial after the purchase, still active after the update (before the
+        // fix: "Not subscribed" until the app was restarted), and still active once listed.
+        let src = StubSource()
+        let sub = Subscription(alwaysUnlocked: false, source: src)
+        await sub.refresh()
+        XCTAssertEqual(sub.state, .inactive)
+        let end = Date().addingTimeInterval(30 * 86_400)
+        let bought = fact(expires: end, trial: true)
+        await sub.recordPurchase(bought)
+        XCTAssertEqual(sub.state, .active(expires: end, inTrial: true))
+        await sub.storeReported(bought)
+        XCTAssertEqual(sub.state, .active(expires: end, inTrial: true))
+        await sub.refresh()
+        XCTAssertEqual(sub.state, .active(expires: end, inTrial: true))
+        src.entitledFacts = [bought]
+        await sub.refresh()
+        XCTAssertEqual(sub.state, .active(expires: end, inTrial: true))
+    }
+
+    func testAPurchaseThatOnlyArrivesThroughUpdatesCounts() async {
+        // Case: the paywall's completion never reports the purchase (StoreKit handled it, or the
+        // app was in the background), and StoreKit delivers it only through Transaction.updates
+        // while its lists are still empty. Also: an update for another product, and an unverified
+        // one (nil).
+        // Expected: active from the delivered transaction; the other product and nil change nothing.
+        let src = StubSource()
+        let sub = Subscription(alwaysUnlocked: false, source: src)
+        await sub.refresh()
+        let end = Date().addingTimeInterval(30 * 86_400)
+        await sub.storeReported(fact("com.other", expires: end))
+        XCTAssertEqual(sub.state, .inactive)
+        await sub.storeReported(nil)
+        XCTAssertEqual(sub.state, .inactive)
+        await sub.storeReported(fact(expires: end, trial: true))
+        XCTAssertEqual(sub.state, .active(expires: end, inTrial: true))
+        await sub.storeReported(fact("com.other", expires: end))
+        XCTAssertEqual(sub.state, .active(expires: end, inTrial: true))
+    }
+
+    func testARenewalDeliveredByUpdatesReplacesAnExpiredPurchase() async {
+        // Case: the recorded purchase has expired; StoreKit delivers the renewal (new expiry).
+        // Expected: inactive while only the expired one is known, active with the new expiry after
+        // the renewal is delivered.
+        let src = StubSource()
+        let sub = Subscription(alwaysUnlocked: false, source: src)
+        await sub.recordPurchase(fact(expires: Date().addingTimeInterval(-60), trial: true))
+        XCTAssertEqual(sub.state, .inactive)
+        let next = Date().addingTimeInterval(30 * 86_400)
+        await sub.storeReported(fact(expires: next))
+        XCTAssertEqual(sub.state, .active(expires: next, inTrial: false))
+    }
+
+    func testRefreshNeverOverridesAForcedState() async {
+        // Case: a forced state (-LPSubscription active/inactive) while StoreKit would say the
+        // opposite; refresh() is now called each time the app comes to the foreground.
+        // Expected: the forced state stays.
+        let src = StubSource()
+        src.entitledFacts = [fact(expires: Date().addingTimeInterval(86_400))]
+        let off = Subscription(alwaysUnlocked: false, forced: .inactive, source: src)
+        await off.refresh()
+        XCTAssertEqual(off.state, .inactive)
+        let on = Subscription(alwaysUnlocked: false, forced: .active(expires: nil, inTrial: false), source: StubSource())
+        await on.refresh()
+        XCTAssertEqual(on.state, .active(expires: nil, inTrial: false))
     }
 
     func testARecordedPurchaseOfAnotherProductOrARefundDoesNotUnlock() async {

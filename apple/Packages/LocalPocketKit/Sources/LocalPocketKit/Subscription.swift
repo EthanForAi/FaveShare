@@ -37,10 +37,14 @@ public final class Subscription {
 
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
     @ObservationIgnored private var started = false
+    /// A fixed state for tests and screenshots: StoreKit is never asked.
+    @ObservationIgnored private let isForced: Bool
     @ObservationIgnored private let source: EntitlementSource
-    /// A purchase made in this app's paywall, trusted until StoreKit reports any transaction
-    /// on its own: right after a purchase `currentEntitlements` can still be empty, and a
-    /// purchase made in the app is never delivered again through `Transaction.updates`.
+    /// The newest verified transaction for our product that this app saw itself: a purchase made
+    /// in its paywall, or one `Transaction.updates` delivered (renewal, refund, a purchase on
+    /// another device, or the same purchase again). Right after a purchase StoreKit's
+    /// `currentEntitlements` and `Transaction.latest` can still be empty for a while (TestFlight
+    /// and sandbox especially), so this one counts too, while it is not expired or refunded.
     @ObservationIgnored private var justPurchased: EntitlementFact?
 
     /// `forced`: a fixed state for tests and screenshots (`-LPSubscription active|inactive`).
@@ -48,6 +52,7 @@ public final class Subscription {
     public init(alwaysUnlocked: Bool, forced: State? = nil, source: EntitlementSource = StoreKitEntitlements()) {
         self.alwaysUnlocked = alwaysUnlocked
         self.source = source
+        self.isForced = forced != nil
         if let forced {
             state = forced
             started = true          // never asks StoreKit
@@ -75,23 +80,35 @@ public final class Subscription {
         started = true
         updatesTask = Task { [weak self] in
             for await result in Transaction.updates {
-                if case .verified(let t) = result { await t.finish() }
-                await self?.storeReported()
+                var fact: EntitlementFact?
+                if case .verified(let t) = result {
+                    await t.finish()
+                    fact = EntitlementFact(t)
+                }
+                await self?.storeReported(fact)
             }
         }
         Task { await refresh() }
     }
 
-    /// StoreKit delivered a transaction by itself (renewal, refund, a purchase on another
-    /// device): from now on its own answer counts.
-    func storeReported() async {
-        justPurchased = nil
+    /// StoreKit delivered a transaction by itself (renewal, refund, a purchase on another device,
+    /// or the purchase just made here, delivered again). That transaction is the newest word on
+    /// our product: it replaces what this app knew, so a refund ends access and a renewal or the
+    /// same purchase keeps it, even while StoreKit's own lists have not caught up. Before this,
+    /// any update threw the just-made purchase away, and with `currentEntitlements` still empty
+    /// the app fell back to "Not subscribed" until it was restarted.
+    /// `fact` nil (unverified, or another product): only StoreKit's lists are read again.
+    func storeReported(_ fact: EntitlementFact? = nil) async {
+        if let fact, Self.productIDs.contains(fact.productID) {
+            justPurchased = fact
+        }
         await refresh()
     }
 
-    /// Re-reads the entitlement from StoreKit (works offline from the on-device cache).
+    /// Re-reads the entitlement from StoreKit (works offline from the on-device cache). Called at
+    /// launch, after StoreKit events, and each time the app comes to the foreground.
     public func refresh() async {
-        guard !alwaysUnlocked else { return }
+        guard !alwaysUnlocked, !isForced else { return }
         let entitled = await source.entitled()
         let latest = await source.latest()
         state = Self.decide(entitled: entitled, latest: latest, purchased: justPurchased, now: Date())

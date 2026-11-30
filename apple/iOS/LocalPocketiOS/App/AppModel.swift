@@ -245,6 +245,9 @@ final class AppModel {
     /// Scene became active (also right after launch).
     func didBecomeActive() async {
         await start()
+        // Back from the App Store sheet, Settings or another app: read the subscription again, so
+        // a purchase, renewal or cancellation shows without restarting the app.
+        await subscription.refresh()
         await coordinator.enterForeground()
         if incomingInvite == nil { incomingInvite = await core.pendingInvite() }
         if incomingJoin == nil { incomingJoin = await core.pendingJoinRequest() }
