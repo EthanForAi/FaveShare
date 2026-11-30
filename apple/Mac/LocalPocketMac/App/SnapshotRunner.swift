@@ -41,7 +41,8 @@ enum SnapshotRunner {
                     env.library.sidebar = item
                     if name == "favorites" && mock {
                         try? await Task.sleep(for: .milliseconds(400))
-                        env.library.selection = ["f0000000000000000000000000000005"]   // the sample conflict
+                        // The sample conflict, or `-LPSnapshotSelect <favorite id>` (e.g. …0004, the sample image).
+                        env.library.selection = [UserDefaults.standard.string(forKey: "LPSnapshotSelect") ?? "f0000000000000000000000000000005"]
                     }
                     try? await Task.sleep(for: .seconds(1.2))
                     await capture(window, env: env, to: out.appendingPathComponent("\(name)-\(suffix).png"))

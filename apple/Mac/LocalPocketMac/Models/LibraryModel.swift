@@ -35,6 +35,8 @@ final class LibraryModel {
     static let pageSize = 200
     /// Where "Copy" puts favorites and "Save clipboard" reads from (unit tests use a private pasteboard).
     @ObservationIgnored var pasteboard: NSPasteboard = .general
+    /// Opens Finder with these files selected (unit tests record the URLs instead).
+    @ObservationIgnored var revealInFinder: ([URL]) -> Void = { NSWorkspace.shared.activateFileViewerSelecting($0) }
 
     // MARK: Navigation and list state
 
@@ -281,6 +283,24 @@ final class LibraryModel {
             toasts.show(String(localized: "Copied \(contents.count) items."), style: .success)
         }
         return true
+    }
+
+    /// Selects the favorites' files in Finder (each under its own name in FaveShare's data
+    /// folder). Text, links and files not on this Mac yet are skipped.
+    func showInFinder(ids: [String]) async {
+        var urls: [URL] = []
+        for id in ids {
+            guard let item = items.first(where: { $0.id == id }) ?? (detail?.id == id ? detail?.summary : nil),
+                  !item.kind.isTextual else { continue }
+            if let url = try? await core.fileURL(favoriteId: id), FileManager.default.fileExists(atPath: url.path) {
+                urls.append(url)
+            }
+        }
+        guard !urls.isEmpty else {
+            toasts.show(String(localized: "This file isn't on this Mac yet."), style: .warning)
+            return
+        }
+        revealInFinder(urls)
     }
 
     func share(ids: [String], from view: NSView?) async {

@@ -92,6 +92,44 @@ class JoinScreensTest {
         assertEquals("Kitchen phone", h.core.deviceName)
     }
 
+    @Test fun nearbyEmptyHasNoSpinnerAndDevicesStillAppear() {
+        // Case: Devices tab → Add my device with nobody new on the Wi-Fi; then the iPhone 17 comes online.
+        // Expected: the static line "No new devices nearby. Open FaveShare on the other device, on the same Wi-Fi."
+        // with no progress indicator; after the reload the iPhone is listed with Add and the line is gone.
+        val core = FakeCore("Pixel 9", DeviceKind.ANDROID)
+        val saved = core.demoNearby
+        core.demoNearby = emptyList()
+        val h = rule.launch(core)
+        rule.onNodeWithTag("tab.devices").tap()
+        rule.onNodeWithTag("devices.addMine").performScrollTo().tap()
+        rule.waitUntil(5000) { rule.onAllNodesWithTag("nearby.empty").fetchSemanticsNodes().isNotEmpty() }
+        // The line shows in the Devices tab's invite card and in the Add my device sheet: every copy has the new text.
+        rule.onAllNodesWithTag("nearby.empty").assertAll(hasText("No new devices nearby. Open FaveShare on the other device, on the same Wi-Fi."))
+        assertTrue("no spinner", rule.onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate)).fetchSemanticsNodes().isEmpty())
+        core.demoNearby = saved
+        runBlocking { h.model.reloadNearby() }
+        rule.waitUntil(5000) { rule.onAllNodesWithTag("nearby.add.demo-iphone").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(rule.onAllNodesWithTag("nearby.empty").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun askToJoinEmptyHasNoSpinner() {
+        // Case: first run → Ask to join with no shared group on the Wi-Fi; then the MacBook's group appears.
+        // Expected: the static line "No shared group nearby. Open FaveShare on a device in it, on the same Wi-Fi."
+        // with no progress indicator; after the reload the MacBook's Ask to join button shows and the line is gone.
+        val core = FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false, hasGroup = false)
+        val saved = core.demoNearby
+        core.demoNearby = emptyList()
+        val h = rule.launch(core)
+        rule.onNodeWithTag("onboarding.askToJoin").tap()
+        rule.waitUntil(5000) { rule.onAllNodesWithTag("askJoin.empty").fetchSemanticsNodes().isNotEmpty() }
+        rule.onNodeWithTag("askJoin.empty").assertTextEquals("No shared group nearby. Open FaveShare on a device in it, on the same Wi-Fi.")
+        assertTrue("no spinner", rule.onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate)).fetchSemanticsNodes().isEmpty())
+        core.demoNearby = saved
+        runBlocking { h.model.reloadNearby() }
+        rule.waitUntil(5000) { rule.onAllNodesWithTag("askJoin.ask.demo-mac").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(rule.onAllNodesWithTag("askJoin.empty").fetchSemanticsNodes().isEmpty())
+    }
+
     @Test fun devicesTeammateRemovedAsAPerson() {
         // Case: teammate Anna (two devices); tap "Remove Anna…" and confirm.
         // Expected: her device rows have no menu; the confirm dialog names Anna; after it she is gone.

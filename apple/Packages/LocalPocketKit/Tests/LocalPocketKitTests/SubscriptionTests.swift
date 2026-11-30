@@ -148,6 +148,7 @@ final class SubscriptionTests: XCTestCase {
         var latestFact: EntitlementFact?
         func entitled() async -> [EntitlementFact] { entitledFacts }
         func latest() async -> EntitlementFact? { latestFact }
+        func subscribed() async -> [EntitlementFact] { [] }
     }
 
     private func fact(_ id: String = Subscription.monthlyID, expires: Date?, revoked: Bool = false, trial: Bool = false) -> EntitlementFact {

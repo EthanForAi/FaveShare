@@ -67897,126 +67897,126 @@
         }
       }
     },
-    "Looking for devices… Open FaveShare on the other device, on the same network.": {
+    "No new devices nearby. Open FaveShare on the other device, on the same network.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "جارٍ البحث عن الأجهزة… افتح FaveShare على الجهاز الآخر، على الشبكة نفسها."
+            "value": "لا توجد أجهزة جديدة قريبة. افتح FaveShare على الجهاز الآخر، على الشبكة نفسها."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suche nach Geräten … Öffne FaveShare auf dem anderen Gerät im selben Netzwerk."
+            "value": "Keine neuen Geräte in der Nähe. Öffne FaveShare auf dem anderen Gerät im selben Netzwerk."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscando dispositivos… Abre FaveShare en el otro dispositivo, en la misma red."
+            "value": "No hay dispositivos nuevos cerca. Abre FaveShare en el otro dispositivo, en la misma red."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recherche d’appareils… Ouvrez FaveShare sur l’autre appareil, sur le même réseau."
+            "value": "Aucun nouvel appareil à proximité. Ouvrez FaveShare sur l’autre appareil, sur le même réseau."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "डिवाइस खोजे जा रहे हैं… दूसरे डिवाइस पर, उसी नेटवर्क पर FaveShare खोलें।"
+            "value": "आस-पास कोई नया डिवाइस नहीं है। दूसरे डिवाइस पर, उसी नेटवर्क पर FaveShare खोलें।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mencari perangkat… Buka FaveShare di perangkat lain, di jaringan yang sama."
+            "value": "Tidak ada perangkat baru di sekitar. Buka FaveShare di perangkat lain, di jaringan yang sama."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ricerca di dispositivi… Apri FaveShare sull’altro dispositivo, sulla stessa rete."
+            "value": "Nessun nuovo dispositivo nelle vicinanze. Apri FaveShare sull’altro dispositivo, sulla stessa rete."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "デバイスを探しています… もう一方のデバイスで、同じネットワークのままFaveShareを開いてください。"
+            "value": "近くに新しいデバイスはありません。もう一方のデバイスで、同じネットワークのままFaveShareを開いてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "기기를 찾는 중… 다른 기기에서 같은 네트워크에 연결한 채 FaveShare를 여세요."
+            "value": "근처에 새 기기가 없습니다. 다른 기기에서 같은 네트워크에 연결한 채 FaveShare를 여세요."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mencari peranti… Buka FaveShare pada peranti lain, pada rangkaian yang sama."
+            "value": "Tiada peranti baharu berdekatan. Buka FaveShare pada peranti lain, pada rangkaian yang sama."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zoeken naar apparaten… Open FaveShare op het andere apparaat, op hetzelfde netwerk."
+            "value": "Geen nieuwe apparaten in de buurt. Open FaveShare op het andere apparaat, op hetzelfde netwerk."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Szukanie urządzeń… Otwórz FaveShare na drugim urządzeniu w tej samej sieci."
+            "value": "Brak nowych urządzeń w pobliżu. Otwórz FaveShare na drugim urządzeniu w tej samej sieci."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Procurando dispositivos… Abra o FaveShare no outro dispositivo, na mesma rede."
+            "value": "Nenhum dispositivo novo por perto. Abra o FaveShare no outro dispositivo, na mesma rede."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поиск устройств… Откройте FaveShare на другом устройстве в той же сети."
+            "value": "Новых устройств поблизости нет. Откройте FaveShare на другом устройстве в той же сети."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "กำลังค้นหาอุปกรณ์… เปิด FaveShare บนอุปกรณ์อีกเครื่องในเครือข่ายเดียวกัน"
+            "value": "ไม่มีอุปกรณ์ใหม่อยู่ใกล้ๆ เปิด FaveShare บนอุปกรณ์อีกเครื่องในเครือข่ายเดียวกัน"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aygıtlar aranıyor… Diğer aygıtta, aynı ağda FaveShare'i açın."
+            "value": "Yakında yeni aygıt yok. Diğer aygıtta, aynı ağda FaveShare'i açın."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пошук пристроїв… Відкрийте FaveShare на іншому пристрої в тій самій мережі."
+            "value": "Нових пристроїв поблизу немає. Відкрийте FaveShare на іншому пристрої в тій самій мережі."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đang tìm thiết bị… Hãy mở FaveShare trên thiết bị kia, trên cùng mạng."
+            "value": "Không có thiết bị mới nào ở gần. Hãy mở FaveShare trên thiết bị kia, trên cùng mạng."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在查找设备… 请在同一网络中的另一台设备上打开 FaveShare。"
+            "value": "附近没有新设备。请在同一网络中的另一台设备上打开 FaveShare。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在尋找裝置… 請在同一網路中的另一台裝置上開啟 FaveShare。"
+            "value": "附近沒有新裝置。請在同一網路中的另一台裝置上開啟 FaveShare。"
           }
         }
       }
@@ -84513,126 +84513,126 @@
         }
       }
     },
-    "Looking for a shared group… Open FaveShare on a device in it, on the same network.": {
+    "No shared group nearby. Open FaveShare on a device in it, on the same network.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "جارٍ البحث عن مجموعة مشتركة… افتح FaveShare على جهاز فيها، على الشبكة نفسها."
+            "value": "لا توجد مجموعة مشتركة قريبة. افتح FaveShare على جهاز فيها، على الشبكة نفسها."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Suche nach einer gemeinsamen Gruppe … Öffne FaveShare auf einem Gerät darin, im selben Netzwerk."
+            "value": "Keine gemeinsame Gruppe in der Nähe. Öffne FaveShare auf einem Gerät darin, im selben Netzwerk."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscando un grupo compartido… Abre FaveShare en un dispositivo del grupo, en la misma red."
+            "value": "No hay ningún grupo compartido cerca. Abre FaveShare en un dispositivo del grupo, en la misma red."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recherche d’un groupe partagé… Ouvrez FaveShare sur un appareil du groupe, sur le même réseau."
+            "value": "Aucun groupe partagé à proximité. Ouvrez FaveShare sur un appareil du groupe, sur le même réseau."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "साझा समूह खोजा जा रहा है… उसी नेटवर्क पर, उस समूह के किसी डिवाइस पर FaveShare खोलें।"
+            "value": "आस-पास कोई साझा समूह नहीं है। उसी नेटवर्क पर, उस समूह के किसी डिवाइस पर FaveShare खोलें।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mencari grup bersama… Buka FaveShare di perangkat dalam grup itu, di jaringan yang sama."
+            "value": "Tidak ada grup bersama di sekitar. Buka FaveShare di perangkat dalam grup itu, di jaringan yang sama."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ricerca di un gruppo condiviso… Apri FaveShare su un dispositivo del gruppo, sulla stessa rete."
+            "value": "Nessun gruppo condiviso nelle vicinanze. Apri FaveShare su un dispositivo del gruppo, sulla stessa rete."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "共有グループを探しています… 同じネットワークで、グループ内のデバイスでFaveShareを開いてください。"
+            "value": "近くに共有グループはありません。同じネットワークで、グループ内のデバイスでFaveShareを開いてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "공유 그룹을 찾는 중… 같은 네트워크에서 그룹에 속한 기기로 FaveShare를 여세요."
+            "value": "근처에 공유 그룹이 없습니다. 같은 네트워크에서 그룹에 속한 기기로 FaveShare를 여세요."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mencari kumpulan dikongsi… Buka FaveShare pada peranti dalam kumpulan itu, pada rangkaian yang sama."
+            "value": "Tiada kumpulan dikongsi berdekatan. Buka FaveShare pada peranti dalam kumpulan itu, pada rangkaian yang sama."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zoeken naar een gedeelde groep… Open FaveShare op een apparaat in die groep, op hetzelfde netwerk."
+            "value": "Geen gedeelde groep in de buurt. Open FaveShare op een apparaat in die groep, op hetzelfde netwerk."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Szukanie wspólnej grupy… Otwórz FaveShare na urządzeniu z tej grupy w tej samej sieci."
+            "value": "Brak wspólnej grupy w pobliżu. Otwórz FaveShare na urządzeniu z tej grupy w tej samej sieci."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Procurando um grupo compartilhado… Abra o FaveShare em um dispositivo do grupo, na mesma rede."
+            "value": "Nenhum grupo compartilhado por perto. Abra o FaveShare em um dispositivo do grupo, na mesma rede."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поиск общей группы… Откройте FaveShare на устройстве из неё в той же сети."
+            "value": "Общих групп поблизости нет. Откройте FaveShare на устройстве из неё в той же сети."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "กำลังค้นหากลุ่มที่แชร์… เปิด FaveShare บนอุปกรณ์ในกลุ่มนั้นบนเครือข่ายเดียวกัน"
+            "value": "ไม่มีกลุ่มที่แชร์อยู่ใกล้ๆ เปิด FaveShare บนอุปกรณ์ในกลุ่มนั้นบนเครือข่ายเดียวกัน"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paylaşılan grup aranıyor… Aynı ağda, gruptaki bir aygıtta FaveShare'i açın."
+            "value": "Yakında paylaşılan grup yok. Aynı ağda, gruptaki bir aygıtta FaveShare'i açın."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Пошук спільної групи… Відкрийте FaveShare на пристрої з неї в тій самій мережі."
+            "value": "Спільних груп поблизу немає. Відкрийте FaveShare на пристрої з неї в тій самій мережі."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đang tìm nhóm chia sẻ… Hãy mở FaveShare trên một thiết bị trong nhóm, trên cùng mạng."
+            "value": "Không có nhóm chia sẻ nào ở gần. Hãy mở FaveShare trên một thiết bị trong nhóm, trên cùng mạng."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在查找共享群组… 请在同一网络下、群组内的设备上打开 FaveShare。"
+            "value": "附近没有共享群组。请在同一网络下、群组内的设备上打开 FaveShare。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在尋找共享群組… 請在同一網路下、群組內的裝置上開啟 FaveShare。"
+            "value": "附近沒有共享群組。請在同一網路下、群組內的裝置上開啟 FaveShare。"
           }
         }
       }

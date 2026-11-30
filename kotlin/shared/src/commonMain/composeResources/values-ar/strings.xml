@@ -20,6 +20,7 @@
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s بعيد. تنتظر %2$d تغييرات إلى أن يعود.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s بعيد. افتح FaveShare عليه ليلحق بالركب.</string>
     <string name="x_is_busy_try_again_in_a_moment">%1$s مشغول. حاول مرة أخرى بعد قليل.</string>
+    <string name="x_is_nearby_team_collections_sync_in_a_086262">%1$s بالقرب. تتم مزامنة مجموعات الفريق خلال لحظة، بتشفير.</string>
     <string name="x_is_now_one_of_your_devices">أصبح %1$s أحد أجهزتك</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s مستخدم في تطبيق آخر. جرّب اختصارًا مختلفًا.</string>
     <string name="x_isn_t_one_of_your_devices_any_more">لم يعد %1$s من أجهزتك.</string>
@@ -430,10 +431,6 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">الشبكة المحلية متوقفة لـ FaveShare، لذا لا يستطيع رؤية الـ Mac. فعّلها في الإعدادات.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">الشبكة المحلية متوقفة لـ FaveShare. فعّلها في الإعدادات للعثور على الـ Mac.</string>
     <string name="locked_notes_skipped_x">ملاحظات مقفلة تم تخطيها: %1$d</string>
-    <string name="looking_for_a_shared_group_open_e5044d">جارٍ البحث عن مجموعة مشتركة… افتح FaveShare على جهاز فيها، على شبكة Wi-Fi نفسها.</string>
-    <string name="looking_for_a_shared_group_open_22f869">جارٍ البحث عن مجموعة مشتركة… افتح FaveShare على جهاز فيها، على الشبكة نفسها.</string>
-    <string name="looking_for_devices_open_faveshare_on_186d27">جارٍ البحث عن الأجهزة… افتح FaveShare على الجهاز الآخر، على شبكة Wi-Fi نفسها.</string>
-    <string name="looking_for_devices_open_faveshare_on_4205d5">جارٍ البحث عن الأجهزة… افتح FaveShare على الجهاز الآخر، على الشبكة نفسها.</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac بعيد</string>
     <string name="mac_on_wi_fi">Mac على Wi-Fi</string>
@@ -445,7 +442,8 @@
     <string name="move_them_to_unsorted">نقلها إلى غير مصنّف</string>
     <string name="move_to">نقل إلى</string>
     <string name="move_share_or_delete_them_together">انقلها أو شاركها أو احذفها معًا.</string>
-    <string name="moved_to_recently_deleted">تم النقل إلى المحذوفة مؤخرًا</string>
+    <string name="moved_to_recently_deleted_23c3d4">تم النقل إلى المحذوفة مؤخرًا</string>
+    <string name="moved_to_recently_deleted_39bbfc">تم النقل إلى المحذوفة مؤخرًا</string>
     <string name="moved_to_x">تم النقل إلى “%1$s”</string>
     <string name="my_device">جهازي</string>
     <string name="my_devices">أجهزتي</string>
@@ -478,12 +476,16 @@
     <string name="no_lists_in_reminders">لا توجد قوائم في التذكيرات.</string>
     <string name="no_match">لا توجد مطابقة</string>
     <string name="no_matches">لا توجد نتائج مطابقة</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_f97a3b">لا توجد أجهزة جديدة قريبة. افتح FaveShare على الجهاز الآخر، على شبكة Wi-Fi نفسها.</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_b8b7dc">لا توجد أجهزة جديدة قريبة. افتح FaveShare على الجهاز الآخر، على الشبكة نفسها.</string>
     <string name="no_one_else_yet_invite_someone_below_2d40d3">لا يوجد أحد آخر بعد. ادعُ شخصًا من «دعوة إلى المجموعة المشتركة» أدناه.</string>
     <string name="no_one_else_yet_invite_someone_nearby_4cbef1">لا أحد آخر بعد. ادعُ شخصًا قريبًا أدناه.</string>
     <string name="no_one_else_yet_tap_add_a_device_invite_b572bd">لا أحد آخر بعد. اضغط إضافة جهاز › دعوة العائلة لإضافة شخص.</string>
     <string name="no_one_else_yet_use_invite_family_below_fc6703">لا أحد آخر بعد. استخدم «دعوة العائلة» أدناه لإضافة شخص.</string>
     <string name="no_other_device_yet_add_your_mac_to_7358e1">لا يوجد جهاز آخر بعد. أضف الـ Mac لبدء المزامنة.</string>
     <string name="no_other_devices_yet">لا توجد أجهزة أخرى بعد</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">لا توجد مجموعة مشتركة قريبة. افتح FaveShare على جهاز فيها، على شبكة Wi-Fi نفسها.</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">لا توجد مجموعة مشتركة قريبة. افتح FaveShare على جهاز فيها، على الشبكة نفسها.</string>
     <string name="not_asked_yet">لم يُطلب بعد</string>
     <string name="not_connecting_enter_the_device_s_ca6262">لا يتم الاتصال؟ أدخل عنوان الجهاز</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">لا توجد مساحة خالية كافية. حرّر %1$s وحاول مرة أخرى.</string>

@@ -20,6 +20,7 @@
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s is niet in de buurt. Wijzigingen die wachten: %2$d.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s is niet in de buurt. Open FaveShare erop om bij te werken.</string>
     <string name="x_is_busy_try_again_in_a_moment">%1$s is bezig. Probeer het zo opnieuw.</string>
+    <string name="x_is_nearby_team_collections_sync_in_a_086262">%1$s is in de buurt. Teamcollecties worden zo gesynchroniseerd, versleuteld.</string>
     <string name="x_is_now_one_of_your_devices">%1$s is nu een van je apparaten</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s wordt door een andere app gebruikt. Probeer een andere sneltoets.</string>
     <string name="x_isn_t_one_of_your_devices_any_more">%1$s is niet langer een van je apparaten.</string>
@@ -430,10 +431,6 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">Lokaal netwerk staat uit voor FaveShare, dus het kan je Mac niet zien. Zet het aan in Instellingen.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">Lokaal netwerk staat uit voor FaveShare. Zet het aan in Instellingen om je Mac te vinden.</string>
     <string name="locked_notes_skipped_x">Overgeslagen vergrendelde notities: %1$d</string>
-    <string name="looking_for_a_shared_group_open_e5044d">Zoeken naar een gedeelde groep… Open FaveShare op een apparaat in die groep, op hetzelfde wifi-netwerk.</string>
-    <string name="looking_for_a_shared_group_open_22f869">Zoeken naar een gedeelde groep… Open FaveShare op een apparaat in die groep, op hetzelfde netwerk.</string>
-    <string name="looking_for_devices_open_faveshare_on_186d27">Zoeken naar apparaten… Open FaveShare op het andere apparaat, op hetzelfde wifi-netwerk.</string>
-    <string name="looking_for_devices_open_faveshare_on_4205d5">Zoeken naar apparaten… Open FaveShare op het andere apparaat, op hetzelfde netwerk.</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac niet in de buurt</string>
     <string name="mac_on_wi_fi">Mac op wifi</string>
@@ -445,7 +442,8 @@
     <string name="move_them_to_unsorted">Verplaats ze naar Niet gesorteerd</string>
     <string name="move_to">Verplaats naar</string>
     <string name="move_share_or_delete_them_together">Verplaats, deel of verwijder ze samen.</string>
-    <string name="moved_to_recently_deleted">Verplaatst naar Onlangs verwijderd</string>
+    <string name="moved_to_recently_deleted_23c3d4">Verplaatst naar Onlangs verwijderd</string>
+    <string name="moved_to_recently_deleted_39bbfc">Verplaatst naar Onlangs verwijderd</string>
     <string name="moved_to_x">Verplaatst naar “%1$s”</string>
     <string name="my_device">Mijn apparaat</string>
     <string name="my_devices">Mijn apparaten</string>
@@ -478,12 +476,16 @@
     <string name="no_lists_in_reminders">Geen lijsten in Herinneringen.</string>
     <string name="no_match">Geen overeenkomst</string>
     <string name="no_matches">Geen overeenkomsten</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_f97a3b">Geen nieuwe apparaten in de buurt. Open FaveShare op het andere apparaat, op hetzelfde wifi-netwerk.</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_b8b7dc">Geen nieuwe apparaten in de buurt. Open FaveShare op het andere apparaat, op hetzelfde netwerk.</string>
     <string name="no_one_else_yet_invite_someone_below_2d40d3">Nog niemand anders. Nodig hieronder iemand uit bij Nodig uit voor gedeelde groep.</string>
     <string name="no_one_else_yet_invite_someone_nearby_4cbef1">Nog niemand anders. Nodig hieronder iemand in de buurt uit.</string>
     <string name="no_one_else_yet_tap_add_a_device_invite_b572bd">Nog niemand anders. Tik op Apparaat toevoegen › Familie uitnodigen.</string>
     <string name="no_one_else_yet_use_invite_family_below_fc6703">Nog niemand anders. Gebruik hieronder Familie uitnodigen om iemand toe te voegen.</string>
     <string name="no_other_device_yet_add_your_mac_to_7358e1">Nog geen ander apparaat. Voeg je Mac toe om te beginnen met synchroniseren.</string>
     <string name="no_other_devices_yet">Nog geen andere apparaten</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">Geen gedeelde groep in de buurt. Open FaveShare op een apparaat in die groep, op hetzelfde wifi-netwerk.</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">Geen gedeelde groep in de buurt. Open FaveShare op een apparaat in die groep, op hetzelfde netwerk.</string>
     <string name="not_asked_yet">Nog niet gevraagd</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Lukt het niet? Voer het adres van het apparaat in</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Onvoldoende vrije ruimte. Maak %1$s vrij en probeer het opnieuw.</string>

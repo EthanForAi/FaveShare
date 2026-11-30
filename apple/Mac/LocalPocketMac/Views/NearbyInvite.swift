@@ -24,12 +24,11 @@ struct NearbyCard: View {
             if dev.networkUnavailable {
                 Text("Connect to Wi-Fi or Ethernet to see devices nearby.").font(.system(size: 12)).foregroundStyle(LP.muted)
             } else if dev.invitable.isEmpty {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Looking for devices… Open FaveShare on the other device, on the same network.")
-                        .font(.system(size: 12)).foregroundStyle(LP.muted)
-                }
-                .accessibilityIdentifier("nearby.empty")
+                // No spinner: discovery keeps running and devices appear here when they come online.
+                Text("No new devices nearby. Open FaveShare on the other device, on the same network.")
+                    .font(.system(size: 12)).foregroundStyle(LP.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("nearby.empty")
             } else {
                 ForEach(dev.invitable) { d in row(d) }
             }
@@ -213,12 +212,10 @@ struct AskToJoinCard: View {
             if dev.networkUnavailable {
                 Text("Connect to Wi-Fi or Ethernet to see devices nearby.").font(.system(size: 12)).foregroundStyle(LP.muted)
             } else if dev.joinable.isEmpty {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("Looking for a shared group… Open FaveShare on a device in it, on the same network.")
-                        .font(.system(size: 12)).foregroundStyle(LP.muted)
-                }
-                .accessibilityIdentifier("askJoin.empty")
+                Text("No shared group nearby. Open FaveShare on a device in it, on the same network.")
+                    .font(.system(size: 12)).foregroundStyle(LP.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("askJoin.empty")
             } else {
                 ForEach(dev.joinable) { d in row(d) }
             }

@@ -216,6 +216,7 @@ final class AppModel {
             self?.shareEntitlement()
         }
         coordinator.syncEntitled = subscription.allowsPaidFeatures
+        subscription.isInForeground = { UIApplication.shared.applicationState == .active }
         subscription.start()
         shareEntitlement()
         coordinator.start()

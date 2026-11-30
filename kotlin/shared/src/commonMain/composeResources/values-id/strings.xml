@@ -20,6 +20,7 @@
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s sedang jauh. %2$d perubahan menunggu sampai kembali.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s sedang jauh. Buka FaveShare di sana untuk menyusul.</string>
     <string name="x_is_busy_try_again_in_a_moment">%1$s sedang sibuk. Coba lagi sebentar lagi.</string>
+    <string name="x_is_nearby_team_collections_sync_in_a_086262">%1$s berada di dekat. Koleksi Tim akan tersinkron sebentar lagi, terenkripsi.</string>
     <string name="x_is_now_one_of_your_devices">%1$s kini menjadi salah satu perangkat Anda</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s digunakan oleh app lain. Coba pintasan lain.</string>
     <string name="x_isn_t_one_of_your_devices_any_more">%1$s bukan lagi salah satu perangkat Anda.</string>
@@ -430,10 +431,6 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">Jaringan Lokal nonaktif untuk FaveShare, sehingga tidak dapat melihat Mac Anda. Aktifkan di Pengaturan.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">Jaringan Lokal nonaktif untuk FaveShare. Aktifkan di Pengaturan untuk menemukan Mac Anda.</string>
     <string name="locked_notes_skipped_x">Catatan terkunci dilewati: %1$d</string>
-    <string name="looking_for_a_shared_group_open_e5044d">Mencari grup bersama… Buka FaveShare di perangkat dalam grup itu, di Wi-Fi yang sama.</string>
-    <string name="looking_for_a_shared_group_open_22f869">Mencari grup bersama… Buka FaveShare di perangkat dalam grup itu, di jaringan yang sama.</string>
-    <string name="looking_for_devices_open_faveshare_on_186d27">Mencari perangkat… Buka FaveShare di perangkat lain, di Wi-Fi yang sama.</string>
-    <string name="looking_for_devices_open_faveshare_on_4205d5">Mencari perangkat… Buka FaveShare di perangkat lain, di jaringan yang sama.</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac jauh</string>
     <string name="mac_on_wi_fi">Mac di Wi-Fi</string>
@@ -445,7 +442,8 @@
     <string name="move_them_to_unsorted">Pindahkan ke Tanpa Koleksi</string>
     <string name="move_to">Pindahkan ke</string>
     <string name="move_share_or_delete_them_together">Pindahkan, bagikan, atau hapus sekaligus.</string>
-    <string name="moved_to_recently_deleted">Dipindahkan ke Baru Dihapus</string>
+    <string name="moved_to_recently_deleted_23c3d4">Dipindahkan ke Baru Dihapus</string>
+    <string name="moved_to_recently_deleted_39bbfc">Dipindahkan ke Baru Dihapus</string>
     <string name="moved_to_x">Dipindahkan ke “%1$s”</string>
     <string name="my_device">Perangkat saya</string>
     <string name="my_devices">Perangkat saya</string>
@@ -478,12 +476,16 @@
     <string name="no_lists_in_reminders">Tidak ada daftar di Pengingat.</string>
     <string name="no_match">Tidak ada yang cocok</string>
     <string name="no_matches">Tidak ada yang cocok</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_f97a3b">Tidak ada perangkat baru di sekitar. Buka FaveShare di perangkat lain, di Wi-Fi yang sama.</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_b8b7dc">Tidak ada perangkat baru di sekitar. Buka FaveShare di perangkat lain, di jaringan yang sama.</string>
     <string name="no_one_else_yet_invite_someone_below_2d40d3">Belum ada orang lain. Undang seseorang di bawah, di Undang ke grup bersama.</string>
     <string name="no_one_else_yet_invite_someone_nearby_4cbef1">Belum ada orang lain. Undang seseorang di dekat di bawah.</string>
     <string name="no_one_else_yet_tap_add_a_device_invite_b572bd">Belum ada orang lain. Ketuk Tambahkan perangkat › Undang keluarga.</string>
     <string name="no_one_else_yet_use_invite_family_below_fc6703">Belum ada orang lain. Gunakan Undang keluarga di bawah untuk menambahkan seseorang.</string>
     <string name="no_other_device_yet_add_your_mac_to_7358e1">Belum ada perangkat lain. Tambahkan Mac Anda untuk mulai menyinkronkan.</string>
     <string name="no_other_devices_yet">Belum ada perangkat lain</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">Tidak ada grup bersama di sekitar. Buka FaveShare di perangkat dalam grup itu, di Wi-Fi yang sama.</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">Tidak ada grup bersama di sekitar. Buka FaveShare di perangkat dalam grup itu, di jaringan yang sama.</string>
     <string name="not_asked_yet">Belum ditanyakan</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Tidak tersambung? Masukkan alamat perangkat</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Ruang kosong tidak cukup. Kosongkan %1$s lalu coba lagi.</string>

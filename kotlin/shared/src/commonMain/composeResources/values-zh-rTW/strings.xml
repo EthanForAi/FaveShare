@@ -20,6 +20,7 @@
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s 不在附近。%2$d 項更改會等它回來再同步。</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s 不在附近。在它上面開啟 FaveShare 即可補同步。</string>
     <string name="x_is_busy_try_again_in_a_moment">%1$s 正忙，請稍後再試。</string>
+    <string name="x_is_nearby_team_collections_sync_in_a_086262">%1$s 就在附近。團隊收藏夾會很快加密同步。</string>
     <string name="x_is_now_one_of_your_devices">%1$s 現在是你的裝置之一</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s 已被其他 App 佔用，請換一個快速鍵。</string>
     <string name="x_isn_t_one_of_your_devices_any_more">%1$s 已不再是你的裝置。</string>
@@ -430,10 +431,6 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">FaveShare 的「區域網路」權限已關閉，因此找不到你的 Mac。請在「設定」中開啟。</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">FaveShare 的「區域網路」權限已關閉。請在「設定」中開啟以尋找你的 Mac。</string>
     <string name="locked_notes_skipped_x">略過的鎖定筆記：%1$d</string>
-    <string name="looking_for_a_shared_group_open_e5044d">正在尋找共享群組… 請在同一 Wi-Fi 下、群組內的裝置上開啟 FaveShare。</string>
-    <string name="looking_for_a_shared_group_open_22f869">正在尋找共享群組… 請在同一網路下、群組內的裝置上開啟 FaveShare。</string>
-    <string name="looking_for_devices_open_faveshare_on_186d27">正在尋找裝置… 請在同一 Wi-Fi 下的另一台裝置上開啟 FaveShare。</string>
-    <string name="looking_for_devices_open_faveshare_on_4205d5">正在尋找裝置… 請在同一網路中的另一台裝置上開啟 FaveShare。</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac 不在附近</string>
     <string name="mac_on_wi_fi">Mac 已連上 Wi-Fi</string>
@@ -445,7 +442,8 @@
     <string name="move_them_to_unsorted">移到「未分類」</string>
     <string name="move_to">移到</string>
     <string name="move_share_or_delete_them_together">一起移動、分享或刪除。</string>
-    <string name="moved_to_recently_deleted">已移到「最近刪除」</string>
+    <string name="moved_to_recently_deleted_23c3d4">已移到「最近刪除」</string>
+    <string name="moved_to_recently_deleted_39bbfc">已移到「最近刪除」</string>
     <string name="moved_to_x">已移到「%1$s」</string>
     <string name="my_device">我的</string>
     <string name="my_devices">我的裝置</string>
@@ -478,12 +476,16 @@
     <string name="no_lists_in_reminders">提醒事項中沒有列表。</string>
     <string name="no_match">無匹配</string>
     <string name="no_matches">沒有匹配結果</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_f97a3b">附近沒有新裝置。請在同一 Wi-Fi 下的另一台裝置上開啟 FaveShare。</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_b8b7dc">附近沒有新裝置。請在同一網路中的另一台裝置上開啟 FaveShare。</string>
     <string name="no_one_else_yet_invite_someone_below_2d40d3">還沒有其他人。在下方「邀請加入共享群組」中邀請他人。</string>
     <string name="no_one_else_yet_invite_someone_nearby_4cbef1">還沒有其他人。在下方邀請附近的人。</string>
     <string name="no_one_else_yet_tap_add_a_device_invite_b572bd">還沒有其他人。點一下「加入裝置 › 邀請家人」加入。</string>
     <string name="no_one_else_yet_use_invite_family_below_fc6703">還沒有其他人。用下方的「邀請家人」加入。</string>
     <string name="no_other_device_yet_add_your_mac_to_7358e1">還沒有其他裝置。新增你的 Mac 開始同步。</string>
     <string name="no_other_devices_yet">還沒有其他裝置</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">附近沒有共享群組。請在同一 Wi-Fi 下、群組內的裝置上開啟 FaveShare。</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">附近沒有共享群組。請在同一網路下、群組內的裝置上開啟 FaveShare。</string>
     <string name="not_asked_yet">尚未詢問</string>
     <string name="not_connecting_enter_the_device_s_ca6262">連不上？輸入裝置的位址</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">可用空間不足。請騰出 %1$s 後再試一次。</string>

@@ -212,10 +212,8 @@ fun NearbyCard(env: AppEnv, intro: Boolean, mine: Boolean = false) {
         }, 13f, color = c.muted)
         when {
             dev.networkUnavailable -> Txt(t("Connect to Wi-Fi or Ethernet to see devices nearby."), 12f, color = c.muted)
-            dev.invitable.isEmpty() -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(12.dp), color = c.muted, strokeWidth = 1.5.dp)
-                Txt(t("Looking for devices… Open FaveShare on the other device, on the same network."), 12f, color = c.muted)
-            }
+            // No spinner: discovery keeps running and devices appear here when they come online.
+            dev.invitable.isEmpty() -> Txt(t("No new devices nearby. Open FaveShare on the other device, on the same network."), 12f, color = c.muted, modifier = Modifier.testTag("nearby.empty"))
             else -> for (d in dev.invitable) NearbyRow(env, d, mine)
         }
     }
@@ -349,10 +347,7 @@ fun AskToJoinCard(env: AppEnv) {
         }
         when {
             dev.networkUnavailable -> Txt(t("Connect to Wi-Fi or Ethernet to see devices nearby."), 12f, color = c.muted)
-            dev.joinable.isEmpty() -> Row(Modifier.testTag("askJoin.empty"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(12.dp), color = c.muted, strokeWidth = 1.5.dp)
-                Txt(t("Looking for a shared group… Open FaveShare on a device in it, on the same network."), 12f, color = c.muted)
-            }
+            dev.joinable.isEmpty() -> Txt(t("No shared group nearby. Open FaveShare on a device in it, on the same network."), 12f, color = c.muted, modifier = Modifier.testTag("askJoin.empty"))
             else -> for (d in dev.joinable) Row(Modifier.fillMaxWidth().background(c.surface2.copy(alpha = 0.5f), RoundedCornerShape(FaveShape.radiusM)).padding(10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(38.dp).background(c.surface2, RoundedCornerShape(9.dp)).border(1.dp, c.line, RoundedCornerShape(9.dp)), contentAlignment = Alignment.Center) { Ic(d.kind.icon(), c.ink, 18.dp) }

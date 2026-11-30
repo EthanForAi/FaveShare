@@ -20,6 +20,7 @@
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s ist nicht in der Nähe. %2$d Änderungen warten, bis es wieder da ist.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s ist nicht in der Nähe. Öffne FaveShare darauf, um aufzuholen.</string>
     <string name="x_is_busy_try_again_in_a_moment">%1$s ist beschäftigt. Versuch es gleich noch einmal.</string>
+    <string name="x_is_nearby_team_collections_sync_in_a_086262">%1$s ist in der Nähe. Team-Sammlungen werden gleich synchronisiert, verschlüsselt.</string>
     <string name="x_is_now_one_of_your_devices">%1$s ist jetzt eines deiner Geräte</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s wird von einer anderen App verwendet. Probiere einen anderen Tastaturkurzbefehl.</string>
     <string name="x_isn_t_one_of_your_devices_any_more">%1$s gehört nicht mehr zu deinen Geräten.</string>
@@ -430,10 +431,6 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">Lokales Netzwerk ist für FaveShare deaktiviert, daher kann es deinen Mac nicht sehen. Aktiviere es in den Einstellungen.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">Lokales Netzwerk ist für FaveShare deaktiviert. Aktiviere es in den Einstellungen, um deinen Mac zu finden.</string>
     <string name="locked_notes_skipped_x">Übersprungene gesperrte Notizen: %1$d</string>
-    <string name="looking_for_a_shared_group_open_e5044d">Suche nach einer gemeinsamen Gruppe … Öffne FaveShare auf einem Gerät darin, im selben WLAN.</string>
-    <string name="looking_for_a_shared_group_open_22f869">Suche nach einer gemeinsamen Gruppe … Öffne FaveShare auf einem Gerät darin, im selben Netzwerk.</string>
-    <string name="looking_for_devices_open_faveshare_on_186d27">Suche nach Geräten … Öffne FaveShare auf dem anderen Gerät im selben WLAN.</string>
-    <string name="looking_for_devices_open_faveshare_on_4205d5">Suche nach Geräten … Öffne FaveShare auf dem anderen Gerät im selben Netzwerk.</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac nicht in der Nähe</string>
     <string name="mac_on_wi_fi">Mac im WLAN</string>
@@ -445,7 +442,8 @@
     <string name="move_them_to_unsorted">In „Nicht sortiert“ verschieben</string>
     <string name="move_to">Verschieben nach</string>
     <string name="move_share_or_delete_them_together">Gemeinsam verschieben, teilen oder löschen.</string>
-    <string name="moved_to_recently_deleted">In „Zuletzt gelöscht“ verschoben</string>
+    <string name="moved_to_recently_deleted_23c3d4">In „Zuletzt gelöscht“ verschoben</string>
+    <string name="moved_to_recently_deleted_39bbfc">In „Zuletzt gelöscht“ verschoben</string>
     <string name="moved_to_x">Nach „%1$s“ verschoben</string>
     <string name="my_device">Mein Gerät</string>
     <string name="my_devices">Meine Geräte</string>
@@ -478,12 +476,16 @@
     <string name="no_lists_in_reminders">Keine Listen in Erinnerungen.</string>
     <string name="no_match">Keine Übereinstimmung</string>
     <string name="no_matches">Keine Übereinstimmungen</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_f97a3b">Keine neuen Geräte in der Nähe. Öffne FaveShare auf dem anderen Gerät im selben WLAN.</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_b8b7dc">Keine neuen Geräte in der Nähe. Öffne FaveShare auf dem anderen Gerät im selben Netzwerk.</string>
     <string name="no_one_else_yet_invite_someone_below_2d40d3">Noch niemand sonst. Lade unten unter „In gemeinsame Gruppe einladen“ jemanden ein.</string>
     <string name="no_one_else_yet_invite_someone_nearby_4cbef1">Noch niemand sonst. Lade unten jemanden in der Nähe ein.</string>
     <string name="no_one_else_yet_tap_add_a_device_invite_b572bd">Noch niemand sonst. Tippe auf Gerät hinzufügen › Familie einladen.</string>
     <string name="no_one_else_yet_use_invite_family_below_fc6703">Noch niemand sonst. Lade unten mit „Familie einladen“ jemanden ein.</string>
     <string name="no_other_device_yet_add_your_mac_to_7358e1">Noch kein anderes Gerät. Füge deinen Mac hinzu, um die Synchronisierung zu starten.</string>
     <string name="no_other_devices_yet">Noch keine anderen Geräte</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">Keine gemeinsame Gruppe in der Nähe. Öffne FaveShare auf einem Gerät darin, im selben WLAN.</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">Keine gemeinsame Gruppe in der Nähe. Öffne FaveShare auf einem Gerät darin, im selben Netzwerk.</string>
     <string name="not_asked_yet">Noch nicht gefragt</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Keine Verbindung? Gib die Adresse des Geräts ein</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Nicht genug freier Speicherplatz. Gib %1$s frei und versuche es erneut.</string>

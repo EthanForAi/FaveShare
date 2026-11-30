@@ -100,7 +100,10 @@ class StorePackageTest {
         assertEquals("FaveShare.exe", app.getAttribute("Executable"))
         assertEquals("Windows.FullTrustApplication", app.getAttribute("EntryPoint"))
         assertEquals(StartAtLogin.STORE_ALIAS, one("ExecutionAlias").getAttribute("Alias"))
-        assertEquals("FaveShare.exe", one("FirewallRules").getAttribute("Executable"))
+        val fw = one("FirewallRules")
+        assertEquals("FaveShare.exe", fw.getAttribute("Executable"))
+        // makeappx: windows.firewallRules must be a Package extension, not an Application one.
+        assertEquals("Package", ((fw.parentNode as Element).parentNode as Element).parentNode.localName)
         assertEquals(setOf("in TCP all", "in UDP all"), all("Rule").map { "${it.getAttribute("Direction")} ${it.getAttribute("IPProtocol")} ${it.getAttribute("Profile")}" }.toSet())
     }
 

@@ -35,13 +35,11 @@ struct NearbySection: View {
             if !model.coordinator.networkAllowed {
                 Text("Connect to Wi-Fi to see devices nearby.").font(.subheadline).foregroundStyle(LP.muted)
             } else if model.nearby.isEmpty {
-                HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
-                    Text("Looking for devices… Open FaveShare on the other device, on the same Wi-Fi.")
-                        .font(.subheadline).foregroundStyle(LP.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityIdentifier("nearby.empty")
+                // No spinner: discovery keeps running and devices appear here when they come online.
+                Text("No new devices nearby. Open FaveShare on the other device, on the same Wi-Fi.")
+                    .font(.subheadline).foregroundStyle(LP.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("nearby.empty")
             } else {
                 ForEach(model.nearby) { d in row(d) }
             }
@@ -284,13 +282,10 @@ struct AskToJoinList: View {
             if !model.coordinator.networkAllowed {
                 Text("Connect to Wi-Fi to see devices nearby.").font(.subheadline).foregroundStyle(LP.muted)
             } else if model.joinable.isEmpty {
-                HStack(spacing: 10) {
-                    ProgressView().controlSize(.small)
-                    Text("Looking for a shared group… Open FaveShare on a device in it, on the same Wi-Fi.")
-                        .font(.subheadline).foregroundStyle(LP.muted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityIdentifier("askJoin.empty")
+                Text("No shared group nearby. Open FaveShare on a device in it, on the same Wi-Fi.")
+                    .font(.subheadline).foregroundStyle(LP.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("askJoin.empty")
             } else {
                 ForEach(model.joinable) { d in
                     HStack(spacing: 12) {

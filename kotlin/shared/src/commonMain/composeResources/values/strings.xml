@@ -21,6 +21,7 @@
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s is away. %2$d changes wait until it's back.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s is away. Open FaveShare on it to catch up.</string>
     <string name="x_is_busy_try_again_in_a_moment">%1$s is busy. Try again in a moment.</string>
+    <string name="x_is_nearby_team_collections_sync_in_a_086262">%1$s is nearby. Team collections sync in a moment, encrypted.</string>
     <string name="x_is_now_one_of_your_devices">%1$s is now one of your devices</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s is used by another app. Try a different shortcut.</string>
     <string name="x_isn_t_one_of_your_devices_any_more">%1$s isn't one of your devices any more.</string>
@@ -436,10 +437,6 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">Local Network is off for FaveShare, so it can't see your Mac. Turn it on in Settings.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">Local Network is off for FaveShare. Turn it on in Settings to find your Mac.</string>
     <string name="locked_notes_skipped_x">Locked notes skipped: %1$d</string>
-    <string name="looking_for_a_shared_group_open_e5044d">Looking for a shared group… Open FaveShare on a device in it, on the same Wi-Fi.</string>
-    <string name="looking_for_a_shared_group_open_22f869">Looking for a shared group… Open FaveShare on a device in it, on the same network.</string>
-    <string name="looking_for_devices_open_faveshare_on_186d27">Looking for devices… Open FaveShare on the other device, on the same Wi-Fi.</string>
-    <string name="looking_for_devices_open_faveshare_on_4205d5">Looking for devices… Open FaveShare on the other device, on the same network.</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac away</string>
     <string name="mac_on_wi_fi">Mac on Wi-Fi</string>
@@ -451,7 +448,8 @@
     <string name="move_them_to_unsorted">Move them to Unsorted</string>
     <string name="move_to">Move to</string>
     <string name="move_share_or_delete_them_together">Move, share or delete them together.</string>
-    <string name="moved_to_recently_deleted">Moved to Recently deleted</string>
+    <string name="moved_to_recently_deleted_23c3d4">Moved to Recently Deleted</string>
+    <string name="moved_to_recently_deleted_39bbfc">Moved to Recently deleted</string>
     <string name="moved_to_x">Moved to “%1$s”</string>
     <string name="my_device">My device</string>
     <string name="my_devices">My devices</string>
@@ -484,12 +482,16 @@
     <string name="no_lists_in_reminders">No lists in Reminders.</string>
     <string name="no_match">No match</string>
     <string name="no_matches">No matches</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_f97a3b">No new devices nearby. Open FaveShare on the other device, on the same Wi-Fi.</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_b8b7dc">No new devices nearby. Open FaveShare on the other device, on the same network.</string>
     <string name="no_one_else_yet_invite_someone_below_2d40d3">No one else yet. Invite someone below under Invite to shared group.</string>
     <string name="no_one_else_yet_invite_someone_nearby_4cbef1">No one else yet. Invite someone nearby below.</string>
     <string name="no_one_else_yet_tap_add_a_device_invite_b572bd">No one else yet. Tap Add a device › Invite family to add someone.</string>
     <string name="no_one_else_yet_use_invite_family_below_fc6703">No one else yet. Use Invite family below to add someone.</string>
     <string name="no_other_device_yet_add_your_mac_to_7358e1">No other device yet. Add your Mac to start syncing.</string>
     <string name="no_other_devices_yet">No other devices yet</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">No shared group nearby. Open FaveShare on a device in it, on the same Wi-Fi.</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">No shared group nearby. Open FaveShare on a device in it, on the same network.</string>
     <string name="not_asked_yet">Not asked yet</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Not connecting? Enter the device's address</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Not enough free space. Free up %1$s and try again.</string>
