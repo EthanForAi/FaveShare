@@ -102,7 +102,9 @@ final class NotesStorageReaderTests: XCTestCase {
     }
 
     func testOlderLayoutWithoutAGenerationFolderAndOddFileName() throws {
-        // Case: file directly in Media/<id>/, name not matching ZFILENAME. Expected: the largest file there.
+        // Case: files directly in Media/<id>/ (small.txt and a larger photo.jpeg), neither named like
+        // ZFILENAME "IMG_1.jpeg".
+        // Expected: the largest file there (photo.jpeg), under the name "IMG_1.jpeg".
         let store = try FakeNotesStore()
         let id = store.attachment(pk: 7, identifier: "ATT-7", type: "public.jpeg", media: 8)
         store.media(pk: 8, identifier: "MEDIA-8", fileName: "IMG_1.jpeg")
@@ -126,6 +128,8 @@ final class NotesStorageReaderTests: XCTestCase {
     }
 
     func testOlderScanWithAFallbackPDF() throws {
+        // Case: an older scan (com.apple.notes.gallery, title "Passport") with a FallbackPDF.pdf.
+        // Expected: that PDF, named "Scan.pdf" and marked generic.
         let store = try FakeNotesStore()
         let a = store.attachment(pk: 20, identifier: "GAL-20", type: "com.apple.notes.gallery", title: "Passport")
         let pdf = try store.file("FallbackPDFs/GAL-20/1_GEN/FallbackPDF.pdf", "%PDF scan")
@@ -136,7 +140,9 @@ final class NotesStorageReaderTests: XCTestCase {
 
     func testOlderScanPagesBecomeOnePDF() throws {
         // Case: an older scan (gallery) without a PDF; its 2 pages are child image attachments
-        // linked through either parent column. Expected: one 2-page PDF.
+        // linked through either parent column.
+        // Expected: one file, a 2-page PDF named "Scan.pdf" and marked generic; it is gone once the
+        // snapshot is closed.
         let store = try FakeNotesStore()
         let a = store.attachment(pk: 30, identifier: "GAL-30", type: "com.apple.notes.gallery")
         store.attachment(pk: 31, identifier: "PG-31", type: "public.jpeg", media: 41, parent: 30, parentColumn: "ZPARENTATTACHMENT")
@@ -170,7 +176,8 @@ final class NotesStorageReaderTests: XCTestCase {
     }
 
     func testDrawingIsOneImage() throws {
-        // Case: a drawing with both an image and a PDF. Expected: only the image.
+        // Case: a drawing with both a FallbackImage.png and a FallbackPDF.pdf.
+        // Expected: only the image, named "Drawing.png" and marked generic.
         let store = try FakeNotesStore()
         let id = store.attachment(pk: 50, identifier: "DRW-50", type: "com.apple.paper")
         let png = try store.file("FallbackImages/DRW-50/1_G/FallbackImage.png", "png bytes")
@@ -347,8 +354,9 @@ final class NotesStorageImportTests: XCTestCase {
 
     func testOldLedgerWithoutPendingListDoesNotDuplicate() async throws {
         // Case: a ledger written by build 9 (no pending list) for a note with text and a PDF;
-        // the PDF had already come in another way. Expected: retried, recognised as the same
-        // bytes, not saved twice ("already in FaveShare").
+        // the PDF had already come in another way.
+        // Expected: the ledger file has no "pending"; alreadyHere 1, files 0; the favorites are just
+        // the existing PDF and the text; Recently Deleted is empty; the PDF still has its file.
         let a = store.attachment(pk: 81, identifier: "ATT-1", type: "com.adobe.pdf", media: 91)
         store.media(pk: 91, identifier: "MEDIA-1", fileName: "Report.pdf")
         let file = try store.file("Media/MEDIA-1/Report.pdf", "%PDF report")
@@ -425,8 +433,8 @@ final class NotesStorageImportTests: XCTestCase {
 
     func testNoteWithOnlyAnEmptyTableIsEmpty() async throws {
         // Case: a note with only an empty table (as several on this Mac), and one with only a
-        // recording that isn't on disk. Expected: the first counts as empty; the second as a
-        // note whose attachment isn't on this Mac.
+        // recording that isn't on disk.
+        // Expected: empty 1, photosOnly 1, created 0; no collection is made.
         let table = store.attachment(pk: 70, identifier: "T-70", type: "com.apple.notes.table")
         let audio = store.attachment(pk: 71, identifier: "A-71", type: "com.apple.m4a-audio")
         notes.add("f", "Plan", "Plan\n\u{FFFC}", html: "<table><tr><td><br></td><td><br></td></tr></table>", attachments: [(table, "")])
@@ -491,6 +499,8 @@ final class NotesStorageImportTests: XCTestCase {
     }
 
     func testAppStoreBuildHasNoStorage() async throws {
+        // Case: the App Store build: a model with no Notes storage, connected.
+        // Expected: storage not available and no storage access.
         let m = model(storage: nil)
         await ready(m)
         XCTAssertFalse(m.storageAvailable)

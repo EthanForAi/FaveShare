@@ -14,7 +14,8 @@ final class RemindersTextTests: XCTestCase {
     private func date(_ s: String) -> Date { ISO8601DateFormatter().date(from: s)! }
 
     func testBareReminderKeepsItsTitleAsTheText() {
-        // Case: "Oat milk" with nothing else. Expected: title and text "Oat milk", a text favorite.
+        // Case: a reminder titled "  Oat milk " with nothing else.
+        // Expected: title and text "Oat milk" (trimmed), a text favorite.
         let f = fav(ReminderItem(id: "1", title: "  Oat milk "))
         XCTAssertEqual(f.title, "Oat milk")
         XCTAssertEqual(f.body, "Oat milk")
@@ -41,17 +42,23 @@ final class RemindersTextTests: XCTestCase {
     }
 
     func testDueTimeIsShownWhenItHasOne() {
+        // Case: "Dentist" due Nov 30, 2026 at 09:00 UTC, with a time.
+        // Expected: the text starts with "Due: Nov 30, 2026" and contains "9:00".
         let f = fav(ReminderItem(id: "1", title: "Dentist", due: date("2026-11-30T09:00:00Z"), dueHasTime: true))
         XCTAssertTrue(f.body.hasPrefix("Due: Nov 30, 2026"), f.body)
         XCTAssertTrue(f.body.contains("9:00"), f.body)
     }
 
     func testLinkAlreadyInTheNotesIsNotRepeated() {
+        // Case: notes "See https://example.com/a" and the link https://example.com/a.
+        // Expected: the text is just "See https://example.com/a"; the link is not added again.
         let f = fav(ReminderItem(id: "1", title: "Read", notes: "See https://example.com/a", url: URL(string: "https://example.com/a")))
         XCTAssertEqual(f.body, "See https://example.com/a")
     }
 
     func testCompletedRemindersSayWhen() {
+        // Case: "Eggs" completed on Nov 28, 2026, and "Eggs" completed with no completion date.
+        // Expected: texts "Completed: Nov 28, 2026" and "Completed".
         XCTAssertEqual(fav(ReminderItem(id: "1", title: "Eggs", completed: true, completionDate: date("2026-11-28T10:00:00Z"))).body,
                        "Completed: Nov 28, 2026")
         XCTAssertEqual(fav(ReminderItem(id: "2", title: "Eggs", completed: true)).body, "Completed")
@@ -64,6 +71,10 @@ final class RemindersTextTests: XCTestCase {
     }
 
     func testLedgerSurvivesARestartAndIgnoresABrokenFile() throws {
+        // Case: a new ledger saves r1 (favorite f1, modified at 100) and r2 (no favorite, at 200);
+        // a second ledger reads the same file; then the file is overwritten with "not json".
+        // Expected: empty before any file; the second ledger has r1 exactly as saved, r2 with no
+        // favorite, 2 entries; a ledger read from the broken file is empty.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent("ledger-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let url = dir.appendingPathComponent("sub/reminders-import.json")

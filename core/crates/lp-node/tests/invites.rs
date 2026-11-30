@@ -338,6 +338,10 @@ async fn inviting_a_member_says_already_member() {
 /// INV-12, INV-13 (1.1): B is linked with its Mac and both are in a shared group with an old
 /// teammate. B accepts A's invitation: B **and its Mac** leave the old shared group and join
 /// A's; B and its Mac stay linked; nothing B shared before reaches A's group.
+// Case: B and its Mac (person "Bob") are linked and share a group with OldMate; B shares the
+// note "old team note" in the Team collection "Old shared". A invites B; B accepts as "Bob".
+// Expected: outcome Joined; B's Mac lists A as a member, still lists B, and no longer lists
+// OldMate; OldMate sees B and B's Mac leave; A never receives "old team note".
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn accepting_moves_my_whole_person_to_the_new_group() {
     let root = tmp();

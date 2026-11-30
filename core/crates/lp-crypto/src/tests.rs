@@ -1166,6 +1166,10 @@ mod shared_groups {
     /// P and S live side by side in one secret store under different names.
     #[test]
     fn personal_and_shared_configs_coexist() {
+        // Case: one secret store; the personal manager P creates a group, then the shared manager S
+        // creates one; then S's group is cleared.
+        // Expected: S has no config before it creates one; the two group ids differ; P's config
+        // holds P's group id and S's holds S's; after clearing S, P's config is still there.
         let store: Arc<dyn SecretStore> = Arc::new(MemorySecretStore::new());
         let id = Arc::new(DeviceIdentity::load_or_create(store.as_ref(), DeviceId([1; 16])).unwrap());
         let p = GroupManager::new(store.clone(), id.clone());
@@ -1184,6 +1188,10 @@ mod shared_groups {
     /// own person id; nobody can join an existing person they don't belong to.
     #[test]
     fn people_in_a_shared_group() {
+        // Case: A founds a shared group as person X; A adds its own device B as X and C as a new
+        // person Y; C tries to add stranger M to X. Then C removes A and B and adds A back as X.
+        // Expected: A and B are person X, C is person Y, M is not a member. After the removals A is
+        // a member again as person X, and C is still person Y.
         let a = new_manager(1); // founder of S, My devices person = X (device 9)
         let b = new_manager(2); // A's own other device
         let c = new_manager(3); // another person, My devices id = Y (device 8)
@@ -1223,6 +1231,10 @@ mod people_both_view {
     /// not mine: it never gets my Only me favorites.
     #[test]
     fn shared_group_cannot_make_a_device_mine() {
+        // Case: My devices holds me and mine2. In a shared group founded by me as person X, my own
+        // entries add mine2 and a stranger (device 7) to X.
+        // Expected: the combined view gives mine2 person X and the stranger a person other than X;
+        // with no shared group, mine2 is still person X.
         let me = new_manager(1);
         let mine2 = new_manager(2);
         let stranger = new_manager(7);

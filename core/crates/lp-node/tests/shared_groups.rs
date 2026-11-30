@@ -75,6 +75,10 @@ fn same_person(x: &Dev, y: &Dev) -> bool {
 
 /// SG-01: A and B are My devices; A invites C. B is in the shared group too, automatically:
 /// C's Team favorites reach B; C never gets A's or B's Only me favorites.
+// Case: A and B are linked; A invites C ("Cleo"). C then adds the note "Soup" to its Team
+// collection "Recipes"; B adds an Only me note "B only me".
+// Expected: B joins the shared group by itself and sees C; A and B are one person, B and C are
+// not; "Soup" reaches B; "B only me" reaches A but not C.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn my_other_device_joins_with_me() {
     let root = tmp();
@@ -100,6 +104,9 @@ async fn my_other_device_joins_with_me() {
 
 /// SG-02 and SG-03: C invites A. A and B both join C's group and stay linked; B was offline
 /// when A accepted and joins as soon as it is back.
+// Case: A and B are linked; B shuts down; C invites A ("Ann") and A accepts; B restarts.
+// Expected: A is in the shared group right after accepting; B joins it after coming back and
+// sees C; A and B are still one person; C sees B.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn whole_person_joins_even_a_device_that_was_offline() {
     let root = tmp();
@@ -129,6 +136,10 @@ async fn whole_person_joins_even_a_device_that_was_offline() {
 
 /// SG-04: B leaves the shared group: A leaves with it; A and B stay linked and keep syncing
 /// everything; C sees both go.
+// Case: A and B are linked and in a shared group with C; B leaves the shared group; A then adds
+// the note "still syncing".
+// Expected: A and B are both out of the shared group; C no longer sees A or B; A and B still see
+// each other; "still syncing" reaches B.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn leaving_takes_all_my_devices_and_keeps_them_linked() {
     let root = tmp();
@@ -153,6 +164,8 @@ async fn leaving_takes_all_my_devices_and_keeps_them_linked() {
 
 /// SG-05: unlinking B (A removes it from My devices) takes it out of the shared group too; A
 /// stays in it.
+// Case: A and B are linked and in a shared group with C; A removes B from My devices.
+// Expected: C no longer sees B; C still sees A; A is still in the shared group.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn unlinking_a_device_takes_it_out_of_the_shared_group() {
     let root = tmp();
@@ -171,6 +184,9 @@ async fn unlinking_a_device_takes_it_out_of_the_shared_group() {
 /// SG-06: linking is transitive and later devices join the shared group by themselves: A-B
 /// linked, A in a shared group with C; then B adds D as its own device. D is one person with A
 /// and B and is in the shared group.
+// Case: A and B are linked; A invites C; then B links D as its own device.
+// Expected: D is the same person as A and as B; A sees D; D joins the shared group by itself;
+// C sees D.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn devices_linked_later_are_the_same_person_and_join_too() {
     let root = tmp();
@@ -193,6 +209,8 @@ async fn devices_linked_later_are_the_same_person_and_join_too() {
 }
 
 /// SG-07: equal devices: B (not the device that joined) can invite someone new.
+// Case: A and B are linked; A invites C; once B is in the shared group, B invites E ("Eve").
+// Expected: B joins the shared group; A and C both see E.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn any_of_my_devices_can_invite() {
     let root = tmp();

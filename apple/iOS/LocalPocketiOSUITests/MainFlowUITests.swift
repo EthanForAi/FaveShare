@@ -72,6 +72,11 @@ final class MainFlowUITests: XCTestCase {
     /// Add › Reminders (demo lists): intro, choose lists, import; the reminders show up in
     /// Favorites. Expected: 9 open reminders imported, "Oat milk" listed in Favorites.
     /// Screenshots go to $LP_SHOTS when set (TEST_RUNNER_LP_SHOTS).
+    // Case: in English, tap fab.add → add.reminders, then reminders.continue, then
+    // reminders.import with the demo lists as chosen, then reminders.done; open the Groceries chip.
+    // Expected: the choose step lists "Groceries" and the import button mentions 9; "Imported 9
+    // reminders" is shown; a Groceries collection chip appears; in it "Oat milk" and "Coffee beans"
+    // are listed.
     func testImportFromReminders() throws {
         let app = launch(["-AppleLanguages", "(en)", "-AppleLocale", "en_US"])
         let shots = ProcessInfo.processInfo.environment["LP_SHOTS"]

@@ -109,6 +109,9 @@ final class NoteTextTests: XCTestCase {
     }
 
     func testTablesAreAddedToTheTextOnlyWhenMissing() {
+        // Case: a one-row table "A | B" added to an empty text, to "Intro", to a text that already has
+        // A and B, and HTML with no table added to "Intro".
+        // Expected: "A | B"; "Intro\n\nA | B"; the text unchanged; "Intro".
         let html = "<table><tr><td>A</td><td>B</td></tr></table>"
         XCTAssertEqual(NoteText.withTables(body: "", html: html), "A | B", "a note that is only a table")
         XCTAssertEqual(NoteText.withTables(body: "Intro", html: html), "Intro\n\nA | B")
@@ -117,6 +120,8 @@ final class NoteTextTests: XCTestCase {
     }
 
     func testKindIsLinkOnlyForASingleURL() {
+        // Case: a URL with a query, a URL with spaces around it, "see https://example.com", and code.
+        // Expected: the two bare URLs are links; the sentence and the code are text.
         XCTAssertEqual(NoteText.kind("https://example.com/a?b=1"), .link)
         XCTAssertEqual(NoteText.kind("  https://example.com \n"), .link)
         XCTAssertEqual(NoteText.kind("see https://example.com"), .text)
@@ -139,6 +144,9 @@ final class NoteTextTests: XCTestCase {
     }
 
     func testFileNamesAreSafe() {
+        // Case: file names "a/b:c", "  ", "..hidden" and 150 "a"s followed by ".pdf".
+        // Expected: "a b c"; the fallback "Note"; "hidden"; the long name is at most 100 characters and
+        // still ends in ".pdf".
         XCTAssertEqual(NoteText.fileName("a/b:c", fallback: "x"), "a b c")
         XCTAssertEqual(NoteText.fileName("  ", fallback: "Note"), "Note")
         XCTAssertEqual(NoteText.fileName("..hidden", fallback: "x"), "hidden")
@@ -148,6 +156,9 @@ final class NoteTextTests: XCTestCase {
     }
 
     func testRecentlyDeletedIsRecognisedInEveryLanguage() {
+        // Case: Recently Deleted in English, Simplified and Traditional Chinese, Japanese, German (with
+        // spaces) and French; also "Recipes" and "Deleted".
+        // Expected: all six are Recently Deleted; "Recipes" and "Deleted" are not.
         for n in ["Recently Deleted", "最近删除", "最近刪除", "最近削除した項目", " Zuletzt gelöscht ", "Suppr. récentes"] {
             XCTAssertTrue(NoteText.isRecentlyDeleted(n), n)
         }
@@ -156,6 +167,8 @@ final class NoteTextTests: XCTestCase {
     }
 
     func testAppleScriptStringsAreEscaped() {
+        // Case: the string a"b\c and a folder id x-coredata://X/ICFolder/p2.
+        // Expected: quoted as "a\"b\\c" and "x-coredata://X/ICFolder/p2".
         XCTAssertEqual(AppleNotesSource.quoted(#"a"b\c"#), #""a\"b\\c""#)
         XCTAssertEqual(AppleNotesSource.quoted("x-coredata://X/ICFolder/p2"), "\"x-coredata://X/ICFolder/p2\"")
     }
@@ -222,8 +235,10 @@ final class NotesImportTests: XCTestCase {
     }
 
     func testFoldersBecomeCollectionsAndNotesBecomeFavorites() async throws {
-        // Case: Recipes (2 notes) and Work (a link note). Expected: two new collections with those
-        // names, 3 favorites in them with the note titles and text, the link saved as a link.
+        // Case: Recipes (notes "Soup" and "Bread") and Work (a note "Docs" that is a link).
+        // Expected: 3 notes chosen; done with created 3 and 2 new collections, no result collection;
+        // Recipes and Work exist, Recipes is Only me; favorites "Soup", "Bread", "Docs"; "Soup" is in
+        // Recipes with text "Carrots\nLeeks"; "Docs" is a link in Work.
         notes.add("r", "Soup", "Soup\nCarrots\nLeeks")
         notes.add("r", "Bread", "Bread\nFlour, water")
         notes.add("w", "Docs", "Docs\nhttps://example.com/docs")
@@ -270,7 +285,8 @@ final class NotesImportTests: XCTestCase {
     }
 
     func testNestedFolderGoesInsideItsParentsCollection() async throws {
-        // Case: Home › Garden, both chosen. Expected: Garden is a collection inside Home.
+        // Case: Home › Garden, both chosen.
+        // Expected: Garden is a collection inside Home.
         notes.add("h", "Bills", "Bills\nWater")
         notes.add("g", "Roses", "Roses\nPrune in March")
         _ = notes.folder("h", "Home"); _ = notes.folder("g", "Garden", parent: "h")
@@ -283,7 +299,8 @@ final class NotesImportTests: XCTestCase {
     }
 
     func testNestedFolderAloneGoesToTheTopLevel() async throws {
-        // Case: only Garden chosen. Expected: Garden at the top level; no Home collection made.
+        // Case: Home › Garden, only Garden chosen.
+        // Expected: Garden at the top level; no Home collection made; 1 favorite.
         notes.add("h", "Bills", "Bills\nWater")
         notes.add("g", "Roses", "Roses\nPrune in March")
         _ = notes.folder("h", "Home"); _ = notes.folder("g", "Garden", parent: "h")
@@ -300,7 +317,8 @@ final class NotesImportTests: XCTestCase {
     }
 
     func testEverythingIntoUnsortedOrOneCollection() async throws {
-        // Case A: folders as collections off, target Unsorted. Expected: no collections, all Unsorted.
+        // Case: folders A and B with one note each; folders as collections off, target Unsorted.
+        // Expected: no collections, no favorite in a collection, 2 unsorted, no result collection.
         notes.add("a", "One", "One\nx"); notes.add("b", "Two", "Two\ny")
         _ = notes.folder("a", "A"); _ = notes.folder("b", "B")
         let m = model()
@@ -315,7 +333,8 @@ final class NotesImportTests: XCTestCase {
         XCTAssertEqual(counts.unsorted, 2)
         XCTAssertNil(m.resultCollectionId)
 
-        // Case B: a third note into an existing collection. Expected: it lands there.
+        // Case: then a third note "Three" into the existing collection "Kit".
+        // Expected: created 1, unchanged 2; "Three" is the only favorite in Kit; the result is Kit.
         let kit = try await core.createCollection(name: "Kit", parentId: nil)
         notes.add("a", "Three", "Three\nz")
         let m2 = model()
@@ -351,8 +370,10 @@ final class NotesImportTests: XCTestCase {
     }
 
     func testImportingAgainSkipsUnchangedAndUpdatesChangedNotes() async throws {
-        // Case: import, edit one note in Notes (later date), import again with a new model (ledger
-        // read back from disk). Expected: unchanged 1, updated 1, nothing new; text updated in place.
+        // Case: import "Soup" and "Bread", edit "Soup" in Notes (later date), import again with a new
+        // model (ledger read back from disk).
+        // Expected: 2 favorites after the first import; then created 0, updated 1, unchanged 1, no
+        // new collection; the same 2 favorite ids; "Soup" now has text "Carrots and leeks".
         let soup = notes.add("r", "Soup", "Soup\nCarrots")
         notes.add("r", "Bread", "Bread\nFlour")
         _ = notes.folder("r", "Recipes")
@@ -449,7 +470,8 @@ final class NotesImportTests: XCTestCase {
     }
 
     func testLargeFolderIsReadPageByPage() async throws {
-        // Case: 120 notes. Expected: pages at 1, 51, 101 of 50; all 120 imported.
+        // Case: one folder with 120 notes.
+        // Expected: pages read from 1, 51 and 101; created 120, done 120 of 120; 120 favorites.
         for i in 1...120 { notes.add("big", "N\(i)", "N\(i)\nbody \(i)") }
         _ = notes.folder("big", "Big")
         let m = model()
@@ -464,8 +486,9 @@ final class NotesImportTests: XCTestCase {
     }
 
     func testStopKeepsWhatWasImportedAndTheNextImportContinues() async throws {
-        // Case: Stop while page 2 is being read. Expected: first 50 kept, done 50 of 120, phase
-        // done; importing again brings exactly the other 70 (no duplicates).
+        // Case: 120 notes; Stop while page 2 is being read; then import again.
+        // Expected: phase done, created 50, done 50, 50 favorites; the second import creates 70 and
+        // leaves 50 unchanged: 120 favorites with 120 different titles.
         for i in 1...120 { notes.add("big", "N\(i)", "N\(i)\nbody \(i)") }
         _ = notes.folder("big", "Big")
         let m = model()
@@ -529,6 +552,9 @@ final class NotesImportTests: XCTestCase {
     }
 
     func testRecentlyDeletedFolderIsNotImportedUnlessTicked() async throws {
+        // Case: folder Notes with "Keep" and folder 最近删除 (Recently Deleted) with "Gone"; import
+        // without changing the ticks.
+        // Expected: Notes ticked, 最近删除 not; 1 note chosen; only "Keep" is imported.
         notes.add("r", "Keep", "Keep\nyes")
         notes.add("d", "Gone", "Gone\nno")
         _ = notes.folder("r", "Notes"); _ = notes.folder("d", "最近删除")
@@ -583,6 +609,8 @@ final class NotesImportTests: XCTestCase {
     }
 
     func testOneFolderFailingDoesNotStopTheOthers() async throws {
+        // Case: folders A ("One") and B ("Two"); reading A fails with "Can't get folder.".
+        // Expected: phase done; only "Two" is imported; the last error is "Can't get folder.".
         notes.add("a", "One", "One\nx"); notes.add("b", "Two", "Two\ny")
         _ = notes.folder("a", "A"); _ = notes.folder("b", "B")
         notes.pageErrors["a"] = NotesError.script(-1728, "Can't get folder.")
@@ -620,6 +648,8 @@ final class NotesImportTests: XCTestCase {
     }
 
     func testPermissionTurnedOffMidImportStops() async throws {
+        // Case: folders A ("One") and B ("Two"); reading B fails because Notes access was turned off.
+        // Expected: phase denied; "One" stays imported.
         notes.add("a", "One", "One\nx"); notes.add("b", "Two", "Two\ny")
         _ = notes.folder("a", "A"); _ = notes.folder("b", "B")
         let m = model()
@@ -646,6 +676,9 @@ final class NotesImportTests: XCTestCase {
     }
 
     func testSelectAllAndNoneSkipEmptyFolders() async throws {
+        // Case: folder A with one note and an empty folder; select none, press Import, then select all.
+        // Expected: all selected at first; none gives 0 notes and not all selected; Import leaves the
+        // phase at choose; select all ticks A but not the empty folder.
         notes.add("a", "One", "One\nx")
         _ = notes.folder("a", "A"); _ = notes.folder("e", "Empty")
         let m = model()
@@ -661,6 +694,8 @@ final class NotesImportTests: XCTestCase {
     }
 
     func testFinishingRefreshesTheLibrary() async throws {
+        // Case: import one note with an onFinished handler set.
+        // Expected: the handler runs once.
         notes.add("a", "One", "One\nx")
         _ = notes.folder("a", "A")
         let m = model()

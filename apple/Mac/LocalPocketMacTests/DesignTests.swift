@@ -14,6 +14,11 @@ final class DesignTests: XCTestCase {
 
     // MARK: Row text
 
+    // Case: rows whose subtitle is the same as the title ("可以了" text, "npm run build" code), rows
+    // whose title is the start of the subtitle (English and Chinese), and a title longer than its
+    // cut subtitle ("Orders ship within 2 business days" / "Orders ship within").
+    // Expected: same words show the kind name (Text, Code); a title that starts the text shows the
+    // rest ("…images and files have no thumbnails.", "…别有其他事情"); the longer title shows Text.
     func testRowDetailDoesNotRepeatTheTitle() {
         // Title = the whole text: say what it is instead of the same words again.
         XCTAssertEqual(Fmt.rowDetail(item(title: "可以了", subtitle: "可以了")), FavoriteKind.text.localizedName)
@@ -28,6 +33,10 @@ final class DesignTests: XCTestCase {
     }
 
     func testRowDetailKeepsUnrelatedSubtitles() {
+        // Case: a text row "Company intro, short" with subtitle "Northwind Studio designs furniture.", a
+        // link row with subtitle "https://northwind.example/pricing", and a file row "PDF" with
+        // subtitle "PDF · 6 pages · 2.4 MB".
+        // Expected: each row's detail is its subtitle, unchanged.
         XCTAssertEqual(Fmt.rowDetail(item(title: "Company intro, short", subtitle: "Northwind Studio designs furniture.")),
                        "Northwind Studio designs furniture.")
         XCTAssertEqual(Fmt.rowDetail(item(.link, title: "Pricing page", subtitle: "https://northwind.example/pricing")),
@@ -37,6 +46,9 @@ final class DesignTests: XCTestCase {
     }
 
     func testRowDate() {
+        // Case: now is Nov 26, 2026 15:00 UTC; dates are today 09:05, Mar 2, 2026 and Mar 2, 2025.
+        // Expected: today shows only the short time; this year shows month and day; last year shows
+        // year, month and day.
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "UTC")!
         let now = cal.date(from: DateComponents(year: 2026, month: 11, day: 26, hour: 15))!
@@ -51,6 +63,10 @@ final class DesignTests: XCTestCase {
     // MARK: Status badge
 
     func testBadgeOnlyWhenSomethingNeedsAttention() {
+        // Case: rows in each delivery state, with and without showOnlyHere, and a synced file that is
+        // not on this Mac.
+        // Expected: synced has no badge; waiting, sending and conflict have one; onlyHere has one only
+        // when showOnlyHere is true; the synced file not on this Mac has one.
         let t = "t", s = "s"
         XCTAssertFalse(FavoriteRow.showsBadge(item(title: t, subtitle: s, delivery: .synced), showOnlyHere: true), "the normal state is silent")
         XCTAssertTrue(FavoriteRow.showsBadge(item(title: t, subtitle: s, delivery: .waiting), showOnlyHere: false))
@@ -66,6 +82,9 @@ final class DesignTests: XCTestCase {
     // MARK: Collections
 
     func testCollectionGlyph() {
+        // Case: collection names "sales kit", "🍲 Recipes", "团队", "2026 trips" and "🍲".
+        // Expected: "sales kit" gives glyph "S", title "sales kit", not emoji; "🍲 Recipes" gives glyph
+        // "🍲", title "Recipes", emoji; "团队" gives "团"; "2026 trips" gives "2"; "🍲" keeps title "🍲".
         let plain = CollectionGlyph.split("sales kit")
         XCTAssertEqual(plain.glyph, "S")
         XCTAssertEqual(plain.title, "sales kit")
@@ -82,6 +101,9 @@ final class DesignTests: XCTestCase {
     // MARK: Inspector width
 
     func testInspectorWidthStaysInBounds() {
+        // Case: inspector widths clamped for different window widths.
+        // Expected: 340 in 964 stays 340; 100 in 964 becomes minWidth; 2000 in 2400 becomes maxWidth;
+        // 500 in 900 becomes 900 - minMain; 500 in 600 becomes minWidth.
         typealias Split = InspectorSplit<EmptyView, EmptyView>
         XCTAssertEqual(Split.clamp(340, total: 964), 340)
         XCTAssertEqual(Split.clamp(100, total: 964), Split.minWidth)
@@ -94,6 +116,9 @@ final class DesignTests: XCTestCase {
     // MARK: Quick panel
 
     func testQuickPanelIsAsTallAsItsResults() {
+        // Case: quick panel list heights for 1, 3, 40 and 0 result rows.
+        // Expected: 1 row is rowHeight; 3 rows are 3 rowHeight + 2 rowGap; 40 rows are as tall as
+        // maxRows; 0 rows is taller than one row; the 40-row list plus 140 is less than the panel height.
         XCTAssertEqual(QuickPanelView.listHeight(rows: 1), QuickPanelView.rowHeight)
         XCTAssertEqual(QuickPanelView.listHeight(rows: 3), 3 * QuickPanelView.rowHeight + 2 * QuickPanelView.rowGap)
         XCTAssertEqual(QuickPanelView.listHeight(rows: 40), QuickPanelView.listHeight(rows: QuickPanelView.maxRows), "long lists scroll")
@@ -105,6 +130,12 @@ final class DesignTests: XCTestCase {
     // MARK: History selection
 
     func testHistorySelectsAVisibleClip() async {
+        // Case: History on a MockCore "MacBook" is refreshed; the user selects the second clip and it
+        // refreshes again; the filter is set to links; the selected clip is removed; the filter goes
+        // back to all.
+        // Expected: clips are not empty and the first visible clip is selected; the second clip stays
+        // selected after the refresh; with links, 1 clip is selected and it is visible; the removed clip
+        // is no longer selected; with all, 1 clip is selected.
         let core = MockCore(deviceName: "MacBook", kind: .mac)
         let h = HistoryModel(core: core, toasts: ToastCenter(), status: SyncStatusModel(core: core))
         await h.refresh()
