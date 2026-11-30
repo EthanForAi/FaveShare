@@ -121,6 +121,7 @@ final class AppEnvironment {
         guard !started else { return }
         started = true
         subscription.onChange = { [weak self] allowed in self?.sync?.syncEntitled = allowed }
+        subscription.isInForeground = { NSApp?.isActive ?? false }
         subscription.start()
         // Coming back to FaveShare (from the App Store sheet, System Settings…): read the
         // subscription again, so a purchase, renewal or cancellation shows without a restart.

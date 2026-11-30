@@ -89,6 +89,7 @@ public final class Subscription {
             }
         }
         Task { await refresh() }
+        watch()
     }
 
     /// StoreKit delivered a transaction by itself (renewal, refund, a purchase on another device,
@@ -105,13 +106,56 @@ public final class Subscription {
         await refresh()
     }
 
-    /// Re-reads the entitlement from StoreKit (works offline from the on-device cache). Called at
-    /// launch, after StoreKit events, and each time the app comes to the foreground.
+    /// Re-reads the entitlement: StoreKit's on-device lists (work offline) and, when online, the
+    /// App Store's own status for this Apple ID. The status is what makes a subscription bought on
+    /// the other device (iPhone ↔ Mac, one universal purchase) show here by itself: the on-device
+    /// lists can miss it for a long time, until StoreKit syncs or the user taps Restore Purchases.
+    /// Called at launch, after StoreKit events, each time the app comes to the foreground, and by
+    /// `watch` while not subscribed.
     public func refresh() async {
         guard !alwaysUnlocked, !isForced else { return }
         let entitled = await source.entitled()
         let latest = await source.latest()
-        state = Self.decide(entitled: entitled, latest: latest, purchased: justPurchased, now: Date())
+        let store = await source.subscribed()
+        state = Self.decide(entitled: entitled + store, latest: latest, purchased: justPurchased, now: Date())
+    }
+
+    // MARK: Checking again while not subscribed
+
+    /// How often `watch` checks while not subscribed: often while FaveShare is in front (the user
+    /// may be subscribing on the other device right now), rarely in the background (the Mac app
+    /// keeps running from the menu bar, and sync stays off until the subscription shows).
+    nonisolated public static let foregroundRecheck: Duration = .seconds(30)
+    nonisolated public static let backgroundRecheck: Duration = .seconds(300)
+    /// Whether FaveShare is in front; set by the app (the Mac: NSApp.isActive).
+    @ObservationIgnored public var isInForeground: @MainActor () -> Bool = { true }
+    @ObservationIgnored private var watchTask: Task<Void, Never>?
+    @ObservationIgnored private var lastCheck = ContinuousClock.now
+
+    /// While not subscribed, reads the entitlement again every `foreground` (in front) or
+    /// `background` (otherwise). Stops checking once subscribed (a lapse is caught by StoreKit's
+    /// updates and the foreground refresh). Started by `start()`; tests pass short intervals.
+    func watch(foreground: Duration = foregroundRecheck, background: Duration = backgroundRecheck) {
+        guard !alwaysUnlocked, !isForced else { return }
+        watchTask?.cancel()
+        lastCheck = .now
+        watchTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: foreground)
+                guard !Task.isCancelled, let self else { return }
+                if case .active = self.state { self.lastCheck = .now; continue }
+                let due = self.isInForeground() ? foreground : background
+                guard ContinuousClock.now - self.lastCheck >= due else { continue }
+                self.lastCheck = .now
+                await self.refresh()
+            }
+        }
+    }
+
+    /// Stops `watch` (tests; the apps keep it for their lifetime).
+    func stopWatching() {
+        watchTask?.cancel()
+        watchTask = nil
     }
 
     /// The paywall's purchase finished (`onInAppPurchaseCompletion`). With that modifier the app
@@ -191,6 +235,11 @@ public protocol EntitlementSource: Sendable {
     func entitled() async -> [EntitlementFact]
     /// The newest verified transaction for the monthly product, if any.
     func latest() async -> EntitlementFact?
+    /// What the App Store itself says now about this Apple ID's subscription (needs the network):
+    /// the subscriptions that grant access (subscribed, or in the billing grace period). Includes
+    /// one bought on another device before this device's StoreKit has synced it. Empty when
+    /// offline, not subscribed, or the App Store can't be asked.
+    func subscribed() async -> [EntitlementFact]
 }
 
 /// StoreKit 2 on the device.
@@ -209,5 +258,28 @@ public struct StoreKitEntitlements: EntitlementSource {
         guard let result = await Transaction.latest(for: Subscription.monthlyID),
               case .verified(let t) = result else { return nil }
         return EntitlementFact(t)
+    }
+
+    /// Gives up after `timeout` (a slow or captive network must not hold up a refresh or the
+    /// share sheet); the on-device lists still count then.
+    public func subscribed() async -> [EntitlementFact] {
+        await withTaskGroup(of: [EntitlementFact]?.self) { group in
+            group.addTask { await Self.askAppStore() }
+            group.addTask { try? await Task.sleep(for: .seconds(6)); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first ?? []
+        }
+    }
+
+    private static func askAppStore() async -> [EntitlementFact] {
+        guard let product = try? await Product.products(for: Subscription.productIDs).first,
+              let group = product.subscription?.subscriptionGroupID,
+              let statuses = try? await Product.SubscriptionInfo.status(for: group) else { return [] }
+        return statuses.compactMap { status in
+            guard status.state == .subscribed || status.state == .inGracePeriod,
+                  case .verified(let t) = status.transaction else { return nil }
+            return EntitlementFact(t)
+        }
     }
 }
