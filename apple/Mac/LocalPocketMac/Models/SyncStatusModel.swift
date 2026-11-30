@@ -31,7 +31,30 @@ final class SyncStatusModel {
     }
 
     var otherDevices: [DeviceInfo] { group.members.filter { !$0.isThisDevice } }
+    /// This person's other devices. A teammate's devices are never "your" devices: an Only me
+    /// favorite never goes to them, so "your iPhone" / "on all your devices" must not count them.
+    /// (A member without a person id is one of mine: MockCore and older cores.)
+    var myOtherDevices: [DeviceInfo] {
+        otherDevices.filter { $0.personId == nil || $0.personId == group.myPersonId }
+    }
     var isPaused: Bool { status.phase == .paused || settingsPaused }
+
+    /// "iPhone", "Mac"… of my own other devices, for the save and delete wording.
+    var myKindName: String? {
+        let mine = myOtherDevices
+        guard !mine.isEmpty else { return nil }
+        if mine.count > 1 { return String(localized: "other devices") }
+        return mine[0].kind.displayName
+    }
+
+    /// True when one of my own other devices can receive changes right now.
+    var myDeviceReachable: Bool {
+        guard group.hasGroup, !isPaused else { return false }
+        switch status.phase {
+        case .idle, .syncing: return myOtherDevices.contains(where: \.online)
+        default: return false
+        }
+    }
 
     /// "iPhone", "Mac"… for phrases like "your iPhone".
     var peerKindName: String? {
@@ -97,8 +120,15 @@ final class SyncStatusModel {
             return String(localized: "Waiting for Wi-Fi or Ethernet")
         default: break
         }
-        guard let kind = peerKindName else { return String(localized: "No other devices yet") }
-        if !peerReachable {
+        guard let kind = myKindName else {
+            // Only teammates' devices: never "your …"; name them as the pill does.
+            guard let first = otherDevices.first else { return String(localized: "No other devices yet") }
+            let name = otherDevices.count == 1 ? first.name : String(localized: "\(otherDevices.count) devices")
+            if !peerReachable { return String(localized: "\(name) away") }
+            if status.phase == .syncing { return String(localized: "Syncing with \(name)") }
+            return String(localized: "Up to date")
+        }
+        if !myDeviceReachable {
             return status.pendingChanges > 0
                 ? String(localized: "\(status.pendingChanges) changes waiting for your \(kind)")
                 : String(localized: "Your \(kind) is away")
@@ -109,29 +139,29 @@ final class SyncStatusModel {
 
     /// Toast after saving a favorite (prototype wording).
     var savedMessage: String {
-        guard group.hasGroup, let kind = peerKindName else { return String(localized: "Saved to Favorites") }
-        if peerReachable { return String(localized: "Saved. On its way to your \(kind).") }
+        guard group.hasGroup, let kind = myKindName else { return String(localized: "Saved to Favorites") }
+        if myDeviceReachable { return String(localized: "Saved. On its way to your \(kind).") }
         return String(localized: "Saved. It will reach your \(kind) on Wi-Fi.")
     }
 
     /// Body text of the delete confirmation.
     var deleteExplanation: String {
-        if group.hasGroup, let kind = peerKindName {
+        if group.hasGroup, let kind = myKindName {
             return String(localized: "It leaves your Mac and your \(kind). You can restore it from Recently deleted for 30 days.")
         }
         return String(localized: "It moves to Recently deleted. You can restore it for 30 days.")
     }
 
     var deletedToast: String {
-        group.hasGroup && peerKindName != nil ? String(localized: "Deleted on all your devices") : String(localized: "Moved to Recently deleted")
+        group.hasGroup && myKindName != nil ? String(localized: "Deleted on all your devices") : String(localized: "Moved to Recently deleted")
     }
 
     var restoredToast: String {
-        group.hasGroup && peerKindName != nil ? String(localized: "Restored on all your devices") : String(localized: "Restored")
+        group.hasGroup && myKindName != nil ? String(localized: "Restored on all your devices") : String(localized: "Restored")
     }
 
     var deleteButtonTitle: String {
-        group.hasGroup && peerKindName != nil ? String(localized: "Delete on all devices") : String(localized: "Delete")
+        group.hasGroup && myKindName != nil ? String(localized: "Delete on all devices") : String(localized: "Delete")
     }
 }
 

@@ -22,12 +22,16 @@ pub mod events;
 pub mod node;
 pub mod platform;
 pub mod runtime;
+pub mod send;
 pub mod types;
 
 pub use error::FfiError;
 pub use events::{FfiEvent, FfiEventListener, FfiPauseReason};
 pub use node::LocalPocketNode;
 pub use platform::FfiSecretStore;
+pub use send::{
+    FfiKitSender, FfiSendItem, FfiSendOutcome, FfiSendProgress, FfiSendRefusal, FfiSendTarget,
+};
 pub use types::*;
 
 /// Version of the core library (Cargo package version).

@@ -3,6 +3,11 @@
 <resources>
     <string name="x_favorites"> · Favorieten: %1$d</string>
     <string name="x_a2a4da_mac">#%1$s</string>
+    <string name="x_from_x_is_in_history">%1$s van %2$s staat in de geschiedenis</string>
+    <string name="x_from_x_copied_ready_to_paste">%1$s van %2$s · gekopieerd, klaar om te plakken</string>
+    <string name="x_needs_x_more_free_space">%1$s heeft %2$s meer vrije ruimte nodig.</string>
+    <string name="x_items_from_x_are_in_history">%1$d onderdelen van %2$s staan in de geschiedenis</string>
+    <string name="x_items_from_x_copied_ready_to_paste">%1$d onderdelen van %2$s · gekopieerd, klaar om te plakken</string>
     <string name="x_away">%1$s niet in de buurt</string>
     <string name="x_away_mac">%1$s is niet in de buurt</string>
     <string name="x_by_x">%1$s door %2$s</string>
@@ -14,8 +19,10 @@
     <string name="x_is_answering_someone_else_try_again_in_1705fd">%1$s beantwoordt iemand anders. Probeer het zo opnieuw.</string>
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s is niet in de buurt. Wijzigingen die wachten: %2$d.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s is niet in de buurt. Open FaveShare erop om bij te werken.</string>
+    <string name="x_is_busy_try_again_in_a_moment">%1$s is bezig. Probeer het zo opnieuw.</string>
     <string name="x_is_now_one_of_your_devices">%1$s is nu een van je apparaten</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s wordt door een andere app gebruikt. Probeer een andere sneltoets.</string>
+    <string name="x_isn_t_one_of_your_devices_any_more">%1$s is niet langer een van je apparaten.</string>
     <string name="x_joined_the_group">%1$s doet nu mee met de groep</string>
     <string name="x_joined_your_shared_group">%1$s is lid geworden van je gedeelde groep</string>
     <string name="x_joined_your_team">%1$s is lid geworden van je team</string>
@@ -196,10 +203,12 @@
     <string name="couldn_t_import_x">Kon niet importeren: %1$d</string>
     <string name="couldn_t_join_through_x_try_again">Deelnemen via %1$s is niet gelukt. Probeer het opnieuw.</string>
     <string name="couldn_t_join_make_sure_both_devices_are_5bd77b">Deelnemen is mislukt. Zorg dat beide apparaten op hetzelfde wifi-netwerk zitten en probeer het opnieuw.</string>
+    <string name="couldn_t_reach_x_check_that_it_s_on_948360">Kan %1$s niet bereiken. Controleer of het aan staat, FaveShare daar open is en jullie op hetzelfde wifi zitten.</string>
     <string name="couldn_t_reach_that_device_make_sure_faf1ac">Dat apparaat kan niet worden bereikt. Zorg dat FaveShare erop geopend is en dat het op hetzelfde wifi-netwerk zit.</string>
     <string name="couldn_t_reach_that_device_make_sure_it_276fe2">Dat apparaat kan niet worden bereikt. Zorg dat het op hetzelfde wifi-netwerk zit en dat FaveShare erop geopend is.</string>
     <string name="couldn_t_reach_the_mac_check_that_both_c17297">De Mac kan niet worden bereikt. Controleer of beide op hetzelfde wifi-netwerk zitten.</string>
     <string name="couldn_t_read_notes_storage_x">Kan de opslag van Notities niet lezen: %1$s</string>
+    <string name="couldn_t_read_one_of_the_items_try_ed1bbb">Een van de onderdelen kon niet worden gelezen. Deel het opnieuw.</string>
     <string name="couldn_t_save_try_again">Kan niet worden bewaard. Probeer het opnieuw.</string>
     <string name="create">Maak aan</string>
     <string name="create_a_collection_n">Maak een collectie aan (⇧⌘N)</string>
@@ -567,6 +576,7 @@
     <string name="paused_until_you_re_on_wi_fi">Gepauzeerd totdat je op wifi zit.</string>
     <string name="paused_free_up_x_on_this_iphone">Gepauzeerd. Maak %1$s vrij op deze iPhone.</string>
     <string name="paused_it_continues_when_your_x_is_afd935">Gepauzeerd. Het gaat verder zodra je %1$s in de buurt is.</string>
+    <string name="photo">Foto</string>
     <string name="photo_or_video">Foto of video</string>
     <string name="photo_saved_in_full_quality">Foto in volledige kwaliteit bewaard</string>
     <string name="pick_a_favorite">Kies een favoriet</string>
@@ -589,6 +599,7 @@
     <string name="private_by_design">Privacy vanaf het ontwerp</string>
     <string name="put_all_notes_in">Zet alle notities in</string>
     <string name="put_all_reminders_in">Zet alle herinneringen in</string>
+    <string name="put_items_sent_from_your_other_devices_15de29">Onderdelen die je vanaf je andere apparaten stuurt op het klembord zetten</string>
     <string name="qr_code">QR-code</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">Snelpaneel</string>
@@ -676,7 +687,13 @@
     <string name="select_none">Selecteer niets</string>
     <string name="select_a_favorite_to_see_it_here">Selecteer een favoriet om die hier te zien.</string>
     <string name="select_an_item_to_see_it_here">Selecteer een onderdeel om dat hier te zien.</string>
+    <string name="send_to">Versturen naar</string>
+    <string name="sending_needs_a_faveshare_subscription_bf5860">Voor versturen heb je een FaveShare-abonnement nodig. Open FaveShare om je gratis maand te starten.</string>
+    <string name="sending_to_x">Versturen naar %1$s…</string>
     <string name="sending">Versturen…</string>
+    <string name="sends_straight_to_that_device_it_lands_c38389">Gaat direct naar dat apparaat en komt daar in de geschiedenis.</string>
+    <string name="sent_x_of_x_to_x_send_the_others_again">%1$d van %2$d verstuurd naar %3$s. Verstuur de rest opnieuw.</string>
+    <string name="sent_to_x">Verstuurd naar %1$s</string>
     <string name="set_up_your_sync_group_first">Stel eerst je synchronisatiegroep in.</string>
     <string name="settings_c7f73b">Instellingen</string>
     <string name="settings_fa67a3">Instellingen…</string>
@@ -847,6 +864,7 @@
     <string name="try_other_words">Probeer andere woorden.</string>
     <string name="turn_on">Zet aan</string>
     <string name="turn_on_full_disk_access_for_faveshare_685efe">Zet volledige schijftoegang aan voor FaveShare om deze ook mee te nemen.</string>
+    <string name="turn_on_history_on_x_to_send_things_b0a095">Zet de geschiedenis aan op %1$s om er iets naartoe te sturen.</string>
     <string name="type">Type</string>
     <string name="type_a_shortcut">Typ een sneltoets…</string>
     <string name="type_the_address_as_shown_on_the_other_c5422d">Typ het adres zoals het op het andere apparaat staat, bijvoorbeeld 192.168.1.20:52011.</string>
@@ -863,6 +881,7 @@
     <string name="up_to_date">Up-to-date</string>
     <string name="up_to_date_with_your_x">Up-to-date met je %1$s</string>
     <string name="update_faveshare_on_x_to_keep_syncing">Werk FaveShare bij op %1$s om te blijven synchroniseren.</string>
+    <string name="update_faveshare_on_x_to_send_things_010cd9">Werk FaveShare bij op %1$s om er iets naartoe te sturen.</string>
     <string name="update_faveshare_on_all_your_devices_to_b17a04">Werk FaveShare bij op al je apparaten om te blijven synchroniseren.</string>
     <string name="updated_because_they_changed_in_notes_x">Bijgewerkt omdat ze in Notities zijn gewijzigd: %1$d</string>
     <string name="updated_because_they_changed_in_2ecce6">Bijgewerkt omdat ze in Herinneringen zijn gewijzigd: %1$d</string>

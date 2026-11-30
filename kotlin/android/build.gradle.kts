@@ -24,20 +24,13 @@ android {
         applicationId = "com.localpocket.android"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
-        versionCode = 15   // 1.1.0 (15): feature parity with the iPhone app, History pictures
-        versionName = "1.1.0"
+        versionCode = 16   // 1.2.0 (16): "Send to …" from the share sheet
+        versionName = "1.2.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Mac-side peer for the cross-device instrumentation test (adb reverse), passed by the runner script.
         (project.findProperty("lpPeerPort") as String?)?.let { testInstrumentationRunnerArguments["lpPeerPort"] = it }
         (project.findProperty("lpPeerPassword") as String?)?.let { testInstrumentationRunnerArguments["lpPeerPassword"] = it }
-        // Play reviewer code (Play reviewers can't buy or start trials): unlocks the paid features
-        // until the end of LP_REVIEW_UNTIL (UTC). From ~/.gradle/gradle.properties or -P, never
-        // committed; scripts/build-android-release.sh reads the code from the Keychain. Either
-        // missing = off (the "Have a review code?" button is hidden).
-        fun quoted(v: String?) = if (v.isNullOrBlank()) "null" else "\"" + v.trim().replace("\\", "").replace("\"", "") + "\""
-        buildConfigField("String", "LP_REVIEW_CODE", quoted(project.findProperty("lpReviewCode") as String?))
-        buildConfigField("String", "LP_REVIEW_UNTIL", quoted(project.findProperty("lpReviewUntil") as String?))
     }
 
     // Play upload key (outside the repo). Path and password come from the environment or
@@ -56,10 +49,8 @@ android {
     }
 
     buildTypes {
-        // LP_UNLOCKED (design D12): debug and sideload builds are unlocked; Play builds ask Play Billing.
-        debug { buildConfigField("boolean", "LP_UNLOCKED", (project.findProperty("lpUnlocked") ?: "true").toString()) }
+        // Android is free (design D12): every build is unlocked, no Play Billing, no BILLING permission.
         release {
-            buildConfigField("boolean", "LP_UNLOCKED", (project.findProperty("lpUnlocked") ?: "false").toString())
             // No R8 for the first Play release: JNA/UniFFI need keep rules that are not written yet.
             isMinifyEnabled = false
             signingConfigs.findByName("upload")?.let { signingConfig = it }
@@ -93,7 +84,6 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.work)
-    implementation(libs.billing)
     implementation(libs.androidx.fragment)
 
     testImplementation(libs.junit4)

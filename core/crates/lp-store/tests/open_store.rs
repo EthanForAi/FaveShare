@@ -306,7 +306,7 @@ fn a_library_written_by_a_newer_build_is_refused_and_left_untouched() {
         .unwrap();
     assert_eq!(
         open_err(dir.path()),
-        CoreError::Invalid("database schema 7 is newer than this build (3)".into())
+        CoreError::Invalid("database schema 7 is newer than this build (4)".into())
     );
     rusqlite::Connection::open(&hist)
         .unwrap()

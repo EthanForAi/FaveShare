@@ -47,7 +47,7 @@ The app picks the core profile at start (`FfiNodeConfig.profile`, as the Apple a
 
 ### D12. Subscription
 
-- **Android:** Google Play Billing on the device, same offer as on Apple (first month free, then $0.99/month), same gating (unsubscribed = view and share only; adding and sync are gated). No server (no receipt validation backend): the app trusts the Play Billing Library's purchase state, as the Apple apps trust StoreKit 2. Purchases do not carry over between Apple and Google stores; that is a store limitation. Debug and sideloaded builds can be built unlocked (`LP_UNLOCKED`, like the Apple personal installs).
+- **Android (changed 2026-11-30):** completely free, like Windows. Every build (Play, sideload, debug) uses `SubscriptionState(alwaysUnlocked = true)` (`freeSubscription()` in `FaveApp.kt`); no Play Billing Library, so the manifest has no `com.android.vending.BILLING` permission and Play shows no "In-app purchases" label. No paywall, Subscribe button, "Sync is paused" banner, Settings › Subscription, price text or Play reviewer code (`LP_REVIEW_*`, `ReviewPrefs`, `LP_UNLOCKED` removed); `SyncCoordinator` pauses sync only for the network. The shared `SubscriptionState`/`ReviewUnlock` stay for the gating API (Apple keeps its StoreKit 2 subscription). First free Play build: 1.1.0 (17).
 - **Windows:** distributed as a free direct download, always unlocked, like the direct-download Mac build. A Microsoft Store listing can add a subscription later.
 
 ---

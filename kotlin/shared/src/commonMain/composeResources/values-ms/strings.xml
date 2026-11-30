@@ -3,6 +3,11 @@
 <resources>
     <string name="x_favorites"> · %1$d kegemaran</string>
     <string name="x_a2a4da_mac">#%1$s</string>
+    <string name="x_from_x_is_in_history">%1$s daripada %2$s ada dalam Sejarah</string>
+    <string name="x_from_x_copied_ready_to_paste">%1$s daripada %2$s · disalin, sedia ditampal</string>
+    <string name="x_needs_x_more_free_space">%1$s memerlukan %2$s lagi ruang kosong.</string>
+    <string name="x_items_from_x_are_in_history">%1$d item daripada %2$s ada dalam Sejarah</string>
+    <string name="x_items_from_x_copied_ready_to_paste">%1$d item daripada %2$s · disalin, sedia ditampal</string>
     <string name="x_away">%1$s tiada berdekatan</string>
     <string name="x_away_mac">%1$s tiada berdekatan</string>
     <string name="x_by_x">%1$s oleh %2$s</string>
@@ -14,8 +19,10 @@
     <string name="x_is_answering_someone_else_try_again_in_1705fd">%1$s sedang menjawab orang lain. Cuba lagi sebentar lagi.</string>
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s tiada berdekatan. Perubahan menunggu sehingga ia kembali: %2$d.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s tiada berdekatan. Buka FaveShare padanya untuk menyusul.</string>
+    <string name="x_is_busy_try_again_in_a_moment">%1$s sedang sibuk. Cuba lagi sebentar lagi.</string>
     <string name="x_is_now_one_of_your_devices">%1$s kini salah satu peranti anda</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s digunakan oleh app lain. Cuba pintasan yang lain.</string>
+    <string name="x_isn_t_one_of_your_devices_any_more">%1$s bukan lagi salah satu peranti anda.</string>
     <string name="x_joined_the_group">%1$s menyertai kumpulan</string>
     <string name="x_joined_your_shared_group">%1$s menyertai kumpulan dikongsi anda</string>
     <string name="x_joined_your_team">%1$s menyertai pasukan anda</string>
@@ -196,10 +203,12 @@
     <string name="couldn_t_import_x">Tidak dapat diimport: %1$d</string>
     <string name="couldn_t_join_through_x_try_again">Tidak dapat menyertai melalui %1$s. Cuba lagi.</string>
     <string name="couldn_t_join_make_sure_both_devices_are_5bd77b">Tidak dapat menyertai. Pastikan kedua-dua peranti berada pada Wi-Fi yang sama dan cuba lagi.</string>
+    <string name="couldn_t_reach_x_check_that_it_s_on_948360">Tidak dapat mencapai %1$s. Pastikan ia dihidupkan, FaveShare dibuka di sana dan anda berada pada Wi-Fi yang sama.</string>
     <string name="couldn_t_reach_that_device_make_sure_faf1ac">Tidak dapat mencapai peranti itu. Pastikan FaveShare dibuka padanya dan ia berada pada Wi-Fi yang sama.</string>
     <string name="couldn_t_reach_that_device_make_sure_it_276fe2">Tidak dapat mencapai peranti itu. Pastikan ia berada pada Wi-Fi yang sama dan FaveShare dibuka padanya.</string>
     <string name="couldn_t_reach_the_mac_check_that_both_c17297">Tidak dapat mencapai Mac. Semak bahawa kedua-duanya berada pada Wi-Fi yang sama.</string>
     <string name="couldn_t_read_notes_storage_x">Tidak dapat membaca storan Nota: %1$s</string>
+    <string name="couldn_t_read_one_of_the_items_try_ed1bbb">Tidak dapat membaca salah satu item. Cuba kongsi sekali lagi.</string>
     <string name="couldn_t_save_try_again">Tidak dapat menyimpan. Cuba lagi.</string>
     <string name="create">Cipta</string>
     <string name="create_a_collection_n">Cipta koleksi (⇧⌘N)</string>
@@ -567,6 +576,7 @@
     <string name="paused_until_you_re_on_wi_fi">Dijeda sehingga anda berada pada Wi-Fi.</string>
     <string name="paused_free_up_x_on_this_iphone">Dijeda. Kosongkan %1$s pada iPhone ini.</string>
     <string name="paused_it_continues_when_your_x_is_afd935">Dijeda. Ia diteruskan apabila %1$s anda berdekatan.</string>
+    <string name="photo">Foto</string>
     <string name="photo_or_video">Foto atau video</string>
     <string name="photo_saved_in_full_quality">Foto disimpan dalam kualiti penuh</string>
     <string name="pick_a_favorite">Pilih kegemaran</string>
@@ -589,6 +599,7 @@
     <string name="private_by_design">Peribadi mengikut reka bentuk</string>
     <string name="put_all_notes_in">Letakkan semua nota dalam</string>
     <string name="put_all_reminders_in">Letakkan semua peringatan dalam</string>
+    <string name="put_items_sent_from_your_other_devices_15de29">Letakkan item yang dihantar dari peranti lain anda pada papan keratan</string>
     <string name="qr_code">Kod QR</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">Panel Pantas</string>
@@ -676,7 +687,13 @@
     <string name="select_none">Nyahpilih Semua</string>
     <string name="select_a_favorite_to_see_it_here">Pilih kegemaran untuk melihatnya di sini.</string>
     <string name="select_an_item_to_see_it_here">Pilih item untuk melihatnya di sini.</string>
+    <string name="send_to">Hantar ke</string>
+    <string name="sending_needs_a_faveshare_subscription_bf5860">Penghantaran memerlukan langganan FaveShare. Buka FaveShare untuk memulakan bulan percuma anda.</string>
+    <string name="sending_to_x">Menghantar ke %1$s…</string>
     <string name="sending">Menghantar…</string>
+    <string name="sends_straight_to_that_device_it_lands_c38389">Dihantar terus ke peranti itu dan masuk ke Sejarah di sana.</string>
+    <string name="sent_x_of_x_to_x_send_the_others_again">%1$d daripada %2$d dihantar ke %3$s. Hantar yang lain sekali lagi.</string>
+    <string name="sent_to_x">Dihantar ke %1$s</string>
     <string name="set_up_your_sync_group_first">Sediakan kumpulan segerak anda dahulu.</string>
     <string name="settings_c7f73b">Tetapan</string>
     <string name="settings_fa67a3">Tetapan…</string>
@@ -847,6 +864,7 @@
     <string name="try_other_words">Cuba perkataan lain.</string>
     <string name="turn_on">Hidupkan</string>
     <string name="turn_on_full_disk_access_for_faveshare_685efe">Hidupkan Akses Cakera Penuh untuk FaveShare supaya ini turut dibawa masuk.</string>
+    <string name="turn_on_history_on_x_to_send_things_b0a095">Hidupkan Sejarah pada %1$s untuk menghantar ke sana.</string>
     <string name="type">Jenis</string>
     <string name="type_a_shortcut">Taip pintasan…</string>
     <string name="type_the_address_as_shown_on_the_other_c5422d">Taip alamat seperti yang ditunjukkan pada peranti lain, contohnya 192.168.1.20:52011.</string>
@@ -863,6 +881,7 @@
     <string name="up_to_date">Terkini</string>
     <string name="up_to_date_with_your_x">Terkini dengan %1$s anda</string>
     <string name="update_faveshare_on_x_to_keep_syncing">Kemas kini FaveShare pada %1$s untuk terus menyegerak.</string>
+    <string name="update_faveshare_on_x_to_send_things_010cd9">Kemas kini FaveShare pada %1$s untuk menghantar ke sana.</string>
     <string name="update_faveshare_on_all_your_devices_to_b17a04">Kemas kini FaveShare pada semua peranti anda untuk terus menyegerak.</string>
     <string name="updated_because_they_changed_in_notes_x">Dikemas kini kerana berubah dalam Nota: %1$d</string>
     <string name="updated_because_they_changed_in_2ecce6">Dikemas kini kerana berubah dalam Peringatan: %1$d</string>

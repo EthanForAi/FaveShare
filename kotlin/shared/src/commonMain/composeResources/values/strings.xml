@@ -4,6 +4,11 @@
     <string name="x_favorites"> · %1$d favorites</string>
     <string name="x_a2a4da">#%1$s</string>
     <string name="x_a2a4da_mac">#%1$s</string>
+    <string name="x_from_x_is_in_history">%1$s from %2$s is in History</string>
+    <string name="x_from_x_copied_ready_to_paste">%1$s from %2$s · copied, ready to paste</string>
+    <string name="x_needs_x_more_free_space">%1$s needs %2$s more free space.</string>
+    <string name="x_items_from_x_are_in_history">%1$d items from %2$s are in History</string>
+    <string name="x_items_from_x_copied_ready_to_paste">%1$d items from %2$s · copied, ready to paste</string>
     <string name="x_away">%1$s away</string>
     <string name="x_away_mac">%1$s away</string>
     <string name="x_by_x">%1$s by %2$s</string>
@@ -15,8 +20,10 @@
     <string name="x_is_answering_someone_else_try_again_in_1705fd">%1$s is answering someone else. Try again in a moment.</string>
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s is away. %2$d changes wait until it's back.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s is away. Open FaveShare on it to catch up.</string>
+    <string name="x_is_busy_try_again_in_a_moment">%1$s is busy. Try again in a moment.</string>
     <string name="x_is_now_one_of_your_devices">%1$s is now one of your devices</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s is used by another app. Try a different shortcut.</string>
+    <string name="x_isn_t_one_of_your_devices_any_more">%1$s isn't one of your devices any more.</string>
     <string name="x_joined_the_group">%1$s joined the group</string>
     <string name="x_joined_your_shared_group">%1$s joined your shared group</string>
     <string name="x_joined_your_team">%1$s joined your team</string>
@@ -201,10 +208,12 @@
     <string name="couldn_t_import_x">Couldn't import: %1$d</string>
     <string name="couldn_t_join_through_x_try_again">Couldn't join through %1$s. Try again.</string>
     <string name="couldn_t_join_make_sure_both_devices_are_5bd77b">Couldn't join. Make sure both devices are on the same Wi-Fi and try again.</string>
+    <string name="couldn_t_reach_x_check_that_it_s_on_948360">Couldn't reach %1$s. Check that it's on, FaveShare is open there, and you're on the same Wi-Fi.</string>
     <string name="couldn_t_reach_that_device_make_sure_faf1ac">Couldn't reach that device. Make sure FaveShare is open on it and it is on the same Wi-Fi.</string>
     <string name="couldn_t_reach_that_device_make_sure_it_276fe2">Couldn't reach that device. Make sure it is on the same Wi-Fi and FaveShare is open on it.</string>
     <string name="couldn_t_reach_the_mac_check_that_both_c17297">Couldn't reach the Mac. Check that both are on the same Wi-Fi.</string>
     <string name="couldn_t_read_notes_storage_x">Couldn't read Notes' storage: %1$s</string>
+    <string name="couldn_t_read_one_of_the_items_try_ed1bbb">Couldn't read one of the items. Try sharing it again.</string>
     <string name="couldn_t_save_try_again">Couldn't save. Try again.</string>
     <string name="create">Create</string>
     <string name="create_a_collection_n">Create a collection (⇧⌘N)</string>
@@ -573,6 +582,7 @@
     <string name="paused_until_you_re_on_wi_fi">Paused until you're on Wi-Fi.</string>
     <string name="paused_free_up_x_on_this_iphone">Paused. Free up %1$s on this iPhone.</string>
     <string name="paused_it_continues_when_your_x_is_afd935">Paused. It continues when your %1$s is nearby.</string>
+    <string name="photo">Photo</string>
     <string name="photo_or_video">Photo or video</string>
     <string name="photo_saved_in_full_quality">Photo saved in full quality</string>
     <string name="pick_a_favorite">Pick a favorite</string>
@@ -595,6 +605,7 @@
     <string name="private_by_design">Private by design</string>
     <string name="put_all_notes_in">Put all notes in</string>
     <string name="put_all_reminders_in">Put all reminders in</string>
+    <string name="put_items_sent_from_your_other_devices_15de29">Put items sent from your other devices on the clipboard</string>
     <string name="qr_code">QR code</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">Quick Panel</string>
@@ -682,7 +693,13 @@
     <string name="select_none">Select None</string>
     <string name="select_a_favorite_to_see_it_here">Select a favorite to see it here.</string>
     <string name="select_an_item_to_see_it_here">Select an item to see it here.</string>
+    <string name="send_to">Send to</string>
+    <string name="sending_needs_a_faveshare_subscription_bf5860">Sending needs a FaveShare subscription. Open FaveShare to start your free month.</string>
+    <string name="sending_to_x">Sending to %1$s…</string>
     <string name="sending">Sending…</string>
+    <string name="sends_straight_to_that_device_it_lands_c38389">Sends straight to that device. It lands in History there.</string>
+    <string name="sent_x_of_x_to_x_send_the_others_again">Sent %1$d of %2$d to %3$s. Send the others again.</string>
+    <string name="sent_to_x">Sent to %1$s</string>
     <string name="set_up_your_sync_group_first">Set up your sync group first.</string>
     <string name="settings_c7f73b">Settings</string>
     <string name="settings_fa67a3">Settings…</string>
@@ -853,6 +870,7 @@
     <string name="try_other_words">Try other words.</string>
     <string name="turn_on">Turn on</string>
     <string name="turn_on_full_disk_access_for_faveshare_685efe">Turn on Full Disk Access for FaveShare to bring these in too.</string>
+    <string name="turn_on_history_on_x_to_send_things_b0a095">Turn on History on %1$s to send things there.</string>
     <string name="type">Type</string>
     <string name="type_a_shortcut">Type a shortcut…</string>
     <string name="type_the_address_as_shown_on_the_other_c5422d">Type the address as shown on the other device, like 192.168.1.20:52011.</string>
@@ -869,6 +887,7 @@
     <string name="up_to_date">Up to date</string>
     <string name="up_to_date_with_your_x">Up to date with your %1$s</string>
     <string name="update_faveshare_on_x_to_keep_syncing">Update FaveShare on %1$s to keep syncing.</string>
+    <string name="update_faveshare_on_x_to_send_things_010cd9">Update FaveShare on %1$s to send things there.</string>
     <string name="update_faveshare_on_all_your_devices_to_b17a04">Update FaveShare on all your devices to keep syncing.</string>
     <string name="updated_because_they_changed_in_notes_x">Updated because they changed in Notes: %1$d</string>
     <string name="updated_because_they_changed_in_2ecce6">Updated because they changed in Reminders: %1$d</string>

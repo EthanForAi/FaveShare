@@ -18,6 +18,9 @@
 //!   (`lp_crypto::JoinRequestChannel`, see `ask.rs`). Only devices that advertise TXT `j=1` are
 //!   sent one; an older build closes the connection at once (unknown kind), and the asking
 //!   device's `ask_to_join` fails.
+//! * **Send** (`D`, nonce 0): one of my devices sends items here on purpose ("Send to …",
+//!   `send.rs`, `docs/protocol-send.md`). An older build closes the connection at once
+//!   (unknown kind); the sender reports that the receiver needs an update.
 //!
 //! Anything else is closed without an answer.
 
@@ -37,6 +40,8 @@ pub(crate) enum Preamble {
     Invite,
     /// "Ask to join" (`A`).
     AskJoin,
+    /// "Send to …" (`D`).
+    Send,
 }
 
 impl Preamble {
@@ -47,6 +52,7 @@ impl Preamble {
             Preamble::SyncShared { nonce } => (b'T', nonce),
             Preamble::Invite => (b'I', 0),
             Preamble::AskJoin => (b'A', 0),
+            Preamble::Send => (b'D', 0),
         };
         let mut v = Vec::with_capacity(PREAMBLE_LEN);
         v.extend_from_slice(MAGIC);
@@ -71,6 +77,7 @@ impl Preamble {
             b'T' => Ok(Preamble::SyncShared { nonce }),
             b'I' => Ok(Preamble::Invite),
             b'A' => Ok(Preamble::AskJoin),
+            b'D' => Ok(Preamble::Send),
             _ => Err(CoreError::Protocol("unknown connection kind".into())),
         }
     }

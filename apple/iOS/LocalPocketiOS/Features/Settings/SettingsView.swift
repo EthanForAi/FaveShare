@@ -35,6 +35,11 @@ struct SettingsView: View {
                     }
                     .tint(LP.primary)
                     .accessibilityIdentifier("settings.clipboardSync")
+                    Toggle(isOn: Binding(get: { model.settings.sentToClipboard }, set: { v in model.updateSettings { $0.sentToClipboard = v } })) {
+                        Label("Put items sent from your other devices on the clipboard", systemImage: "arrow.down.doc")
+                    }
+                    .tint(LP.primary)
+                    .accessibilityIdentifier("settings.sentToClipboard")
                     Picker(selection: Binding(get: { model.settings.clipFileMinutes }, set: { v in model.updateSettings { $0.clipFileMinutes = v } })) {
                         ForEach([10, 30, 60], id: \.self) { n in Text("\(n) minutes").tag(n) }
                     } label: {
@@ -164,7 +169,8 @@ struct TrashView: View {
                     Button("Restore") {
                         Task {
                             try? await model.core.restore(ids: [t.id])
-                            model.show(String(localized: "Restored on all your devices"), icon: "arrow.uturn.backward")
+                            model.show(model.onMyDevices(String(localized: "Restored on all your devices"), alone: String(localized: "Restored")),
+                                       icon: "arrow.uturn.backward")
                         }
                     }
                     .buttonStyle(PillButtonStyle())

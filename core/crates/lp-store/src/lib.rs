@@ -27,6 +27,7 @@ pub mod portable;
 mod rows;
 mod schema;
 mod search;
+mod sent;
 mod settings;
 mod sync;
 pub mod testgen;
@@ -42,6 +43,7 @@ pub use library::{
     CollectionInfo, FavoriteDetail, FavoriteSummary, LibraryCounts, NewText, TrashItem,
 };
 pub use search::{CollectionFilter, KindFilter, ListQuery};
+pub use sent::SentRoute;
 pub use settings::{DuplicateGroup, MaintenanceReport, Settings, StorageReport};
 pub use sync::ConflictChoice;
 

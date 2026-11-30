@@ -83,6 +83,12 @@ pub enum CoreEvent {
     /// How an "Ask to join" request this device sent ended (`Joined`: my person is now in
     /// the member's shared group).
     JoinRequestAnswered { id: u64, outcome: InviteOutcome },
+    /// Another of my devices sent items here on purpose ("Send to …"); they are in History as
+    /// `clips` (oldest first). The apps put them on the clipboard when the setting says so.
+    SentItemsArrived {
+        from: DeviceId,
+        clips: Vec<RecordId>,
+    },
 }
 
 /// How an invitation this device sent ended.

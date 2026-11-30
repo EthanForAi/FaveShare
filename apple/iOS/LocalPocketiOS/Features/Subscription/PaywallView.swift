@@ -38,7 +38,9 @@ struct PaywallView: View {
         .subscriptionStorePolicyDestination(url: Subscription.termsURL, for: .termsOfService)
         .subscriptionStorePolicyDestination(url: Subscription.privacyURL, for: .privacyPolicy)
         .onInAppPurchaseCompletion { _, result in
-            await model.subscription.refresh()
+            // This modifier replaces StoreKit's default handling: finish the transaction and
+            // count it at once (see Subscription.purchaseCompleted).
+            await model.subscription.purchaseCompleted(result)
             if case .success(.success) = result { dismiss() }
         }
         .accessibilityIdentifier("paywall")

@@ -13,8 +13,8 @@ import StoreKit
 @Observable
 public final class Subscription {
     /// The product in App Store Connect (subscription group "FaveShare").
-    public static let monthlyID = "com.localpocket.faveshare.monthly"
-    public static let productIDs: [String] = [monthlyID]
+    nonisolated public static let monthlyID = "com.localpocket.faveshare.monthly"
+    nonisolated public static let productIDs: [String] = [monthlyID]
 
     /// Standard Apple EULA (Terms of Use) and FaveShare's privacy policy, shown on the paywall.
     public static let termsURL = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
@@ -37,10 +37,17 @@ public final class Subscription {
 
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
     @ObservationIgnored private var started = false
+    @ObservationIgnored private let source: EntitlementSource
+    /// A purchase made in this app's paywall, trusted until StoreKit reports any transaction
+    /// on its own: right after a purchase `currentEntitlements` can still be empty, and a
+    /// purchase made in the app is never delivered again through `Transaction.updates`.
+    @ObservationIgnored private var justPurchased: EntitlementFact?
 
     /// `forced`: a fixed state for tests and screenshots (`-LPSubscription active|inactive`).
-    public init(alwaysUnlocked: Bool, forced: State? = nil) {
+    /// `source`: where entitlements come from (StoreKit; a stub in tests).
+    public init(alwaysUnlocked: Bool, forced: State? = nil, source: EntitlementSource = StoreKitEntitlements()) {
         self.alwaysUnlocked = alwaysUnlocked
+        self.source = source
         if let forced {
             state = forced
             started = true          // never asks StoreKit
@@ -69,24 +76,61 @@ public final class Subscription {
         updatesTask = Task { [weak self] in
             for await result in Transaction.updates {
                 if case .verified(let t) = result { await t.finish() }
-                await self?.refresh()
+                await self?.storeReported()
             }
         }
         Task { await refresh() }
     }
 
+    /// StoreKit delivered a transaction by itself (renewal, refund, a purchase on another
+    /// device): from now on its own answer counts.
+    func storeReported() async {
+        justPurchased = nil
+        await refresh()
+    }
+
     /// Re-reads the entitlement from StoreKit (works offline from the on-device cache).
     public func refresh() async {
         guard !alwaysUnlocked else { return }
-        var found: State = .inactive
-        for await result in Transaction.currentEntitlements {
-            guard case .verified(let t) = result,
-                  Self.productIDs.contains(t.productID),
-                  t.revocationDate == nil else { continue }
-            if let end = t.expirationDate, end < Date() { continue }
-            found = .active(expires: t.expirationDate, inTrial: t.offerType == .introductory)
+        let entitled = await source.entitled()
+        let latest = await source.latest()
+        state = Self.decide(entitled: entitled, latest: latest, purchased: justPurchased, now: Date())
+    }
+
+    /// The paywall's purchase finished (`onInAppPurchaseCompletion`). With that modifier the app
+    /// must finish the transaction itself; the verified transaction counts at once, even before
+    /// `currentEntitlements` lists it.
+    public func purchaseCompleted(_ result: Result<Product.PurchaseResult, any Error>) async {
+        if case .success(.success(let verification)) = result, case .verified(let t) = verification {
+            await t.finish()
+            await recordPurchase(EntitlementFact(t))
+        } else {
+            await refresh()
         }
-        state = found
+    }
+
+    /// A verified purchase of `fact` just went through.
+    func recordPurchase(_ fact: EntitlementFact) async {
+        if Self.productIDs.contains(fact.productID) && !fact.revoked {
+            justPurchased = fact
+        }
+        await refresh()
+    }
+
+    /// The rule: an entitlement StoreKit lists for our product counts (also in the billing grace
+    /// period, when its expiry date has passed but Apple still grants access); otherwise the
+    /// newest transaction, or a purchase just made here, counts while it has not expired.
+    nonisolated static func decide(entitled: [EntitlementFact], latest: EntitlementFact?, purchased: EntitlementFact?,
+                                   now: Date) -> State {
+        let ours = { (f: EntitlementFact) in Subscription.productIDs.contains(f.productID) && !f.revoked }
+        if let f = entitled.first(where: ours) {
+            return .active(expires: f.expirationDate, inTrial: f.introductory)
+        }
+        for f in [latest, purchased].compactMap({ $0 }) where ours(f) {
+            if let end = f.expirationDate, end <= now { continue }
+            return .active(expires: f.expirationDate, inTrial: f.introductory)
+        }
+        return .inactive
     }
 
     /// "Restore Purchases": syncs transactions with the App Store (may ask the user to sign in).
@@ -103,5 +147,50 @@ public final class Subscription {
         case "inactive": return .inactive
         default: return nil
         }
+    }
+}
+
+/// One transaction, reduced to what `Subscription.decide` needs.
+public struct EntitlementFact: Equatable, Sendable {
+    public var productID: String
+    public var expirationDate: Date?
+    public var revoked: Bool
+    public var introductory: Bool
+
+    public init(productID: String, expirationDate: Date?, revoked: Bool, introductory: Bool) {
+        self.productID = productID; self.expirationDate = expirationDate
+        self.revoked = revoked; self.introductory = introductory
+    }
+
+    init(_ t: Transaction) {
+        self.init(productID: t.productID, expirationDate: t.expirationDate,
+                  revoked: t.revocationDate != nil, introductory: t.offerType == .introductory)
+    }
+}
+
+/// Where `Subscription` reads entitlements from.
+public protocol EntitlementSource: Sendable {
+    /// What the customer is entitled to now (verified transactions only).
+    func entitled() async -> [EntitlementFact]
+    /// The newest verified transaction for the monthly product, if any.
+    func latest() async -> EntitlementFact?
+}
+
+/// StoreKit 2 on the device.
+public struct StoreKitEntitlements: EntitlementSource {
+    public init() {}
+
+    public func entitled() async -> [EntitlementFact] {
+        var out: [EntitlementFact] = []
+        for await result in Transaction.currentEntitlements {
+            if case .verified(let t) = result { out.append(EntitlementFact(t)) }
+        }
+        return out
+    }
+
+    public func latest() async -> EntitlementFact? {
+        guard let result = await Transaction.latest(for: Subscription.monthlyID),
+              case .verified(let t) = result else { return nil }
+        return EntitlementFact(t)
     }
 }

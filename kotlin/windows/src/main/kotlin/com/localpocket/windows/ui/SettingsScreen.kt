@@ -57,6 +57,10 @@ fun SettingsScreen(env: AppEnv, embedded: Boolean) {
                     Toggle(s.clipboardSync, enabled = s.historyEnabled, tag = "settings.clipboardSync") { v -> scope.launch { m.update { it.copy(clipboardSync = v) } } }
                 }
                 SDivider()
+                SRow(t("Put items sent from your other devices on the clipboard"), enabled = s.historyEnabled) {
+                    Toggle(s.sentToClipboard, enabled = s.historyEnabled, tag = "settings.sentToClipboard") { v -> scope.launch { m.update { it.copy(sentToClipboard = v) } } }
+                }
+                SDivider()
                 SRow(t("Keep downloaded clipboard files for"), enabled = s.clipboardSync && s.historyEnabled) {
                     MenuButton(f("%lld minutes", s.clipFileMinutes), SettingsModel.clipFileChoices.map { n -> MenuEntry.Item(f("%lld minutes", n)) { scope.launch { m.update { it.copy(clipFileMinutes = n) } } } }, tag = "settings.clipFiles")
                 }

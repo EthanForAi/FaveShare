@@ -127,6 +127,7 @@ internal object Map {
             fromDevice = c.fromDeviceName,
             receivedFile = c.receivedFile?.let { ReceivedFile(it.requested, it.downloaded, it.expiresMs) },
             mime = c.mime,
+            sent = c.sent,
         )
     }
 
@@ -201,6 +202,17 @@ internal object Map {
 
     fun outcome(o: FfiInviteOutcome): InviteOutcome = InviteOutcome.valueOf(o.name)
 
+    // Send to …
+
+    fun sendTarget(t: FfiSendTarget): SendTarget = SendTarget(t.deviceId, t.name, deviceKind(t.kind), t.online, t.lastSeenMs)
+
+    fun ffiSendItem(i: SendItem): FfiSendItem = FfiSendItem(ffiKind(i.kind), i.name, i.mime, i.text, i.path, i.thumb)
+
+    fun sendOutcome(o: FfiSendOutcome): SendOutcome = when (o) {
+        is FfiSendOutcome.Sent -> SendOutcome.Sent(o.stored.toInt(), o.failed.toInt())
+        is FfiSendOutcome.Refused -> SendOutcome.Refused(SendRefusal.valueOf(o.reason.name), o.needed.clampLong())
+    }
+
     // Settings and storage
 
     fun settings(s: FfiSettings): Settings = Settings(
@@ -209,6 +221,7 @@ internal object Map {
         excludedApps = s.excludedApps, phoneAutoDownloadMB = s.phoneAutoDownloadMb.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt(),
         checkClipboardOnOpen = s.checkClipboardOnOpen, syncPaused = s.syncPaused,
         clipboardSync = s.clipboardSync, clipFileMinutes = s.clipFileMinutes.toInt(),
+        sentToClipboard = s.sentToClipboard,
     )
 
     fun ffiSettings(s: Settings): FfiSettings = FfiSettings(
@@ -217,6 +230,7 @@ internal object Map {
         excludedApps = s.excludedApps, phoneAutoDownloadMb = s.phoneAutoDownloadMB.toLong(),
         checkClipboardOnOpen = s.checkClipboardOnOpen, syncPaused = s.syncPaused,
         clipboardSync = s.clipboardSync, clipFileMinutes = maxOf(1, s.clipFileMinutes).toUInt(),
+        sentToClipboard = s.sentToClipboard,
     )
 
     fun storage(r: FfiStorageReport): StorageReport = StorageReport(
@@ -232,6 +246,7 @@ internal object Map {
 
     fun events(e: FfiEvent): List<CoreEvent> = when (e) {
         is FfiEvent.LibraryChanged -> listOf(CoreEvent.LibraryChanged)
+        is FfiEvent.SentItemsArrived -> listOf(CoreEvent.HistoryChanged, CoreEvent.SentItemsArrived(e.from, e.fromName, e.clipIds))
         is FfiEvent.HistoryChanged -> listOf(CoreEvent.HistoryChanged)
         is FfiEvent.MembersChanged -> listOf(CoreEvent.MembersChanged)
         is FfiEvent.ItemArrived -> listOf(CoreEvent.ItemArrived(e.id, e.title, e.fromName))

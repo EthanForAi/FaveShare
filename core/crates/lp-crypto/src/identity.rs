@@ -84,6 +84,21 @@ impl DeviceIdentity {
         Ok(id)
     }
 
+    /// This device's Noise key only (device id + X25519 secret), for a helper process that may
+    /// open encrypted connections as this device but must not sign membership changes (the
+    /// iPhone Share Extension sending to one of my devices, `docs/protocol-send.md`).
+    pub fn export_noise_key(&self) -> Zeroizing<[u8; 32]> {
+        Zeroizing::new(*self.dh_secret)
+    }
+
+    /// An identity for Noise only, from [`DeviceIdentity::export_noise_key`]. Its signing key is
+    /// random and thrown away with it, so nothing it signs is accepted by any member.
+    pub fn noise_only(device: DeviceId, dh_secret: &[u8; 32]) -> Self {
+        let mut seed = Zeroizing::new([0u8; 32]);
+        OsRng.fill_bytes(seed.as_mut());
+        Self::from_parts(device, &seed, *dh_secret)
+    }
+
     pub fn device(&self) -> DeviceId {
         self.device
     }

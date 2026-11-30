@@ -61,15 +61,12 @@ fun DevicesScreen(model: AppModel) {
     var leavingShared by remember { mutableStateOf(false) }
     var showAddress by remember { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
-    val paid = model.subscription.allowsPaidFeatures
 
     PullToRefreshBox(refreshing, { scope.launch { refreshing = true; model.syncNow(); refreshing = false } }) {
         Column(Modifier.fillMaxSize().background(c.bg).verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp).testTag("devices.list"),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ScreenHeader(t("Devices"))
-            if (!paid) NoteBanner(Icons.Filled.PauseCircle, t("Sync is paused. Subscribe to keep your Mac and iPhone in sync."), c.tang, Modifier.testTag("devices.subscribe")) {
-                PillButton(t("Subscribe"), { model.showPaywall = true }, prominent = true)
-            } else StatusCard(model)
+            StatusCard(model)
             val me = g?.members?.firstOrNull { it.isThisDevice }
             if (me != null && DeviceNames.isGeneric(me.name, android.os.Build.MODEL ?: "")) NoteBanner(Icons.Outlined.PhoneAndroid, t("Give this iPhone a name so your other devices can tell it apart."), c.primary) {
                 PillButton(t("Name it"), { naming = "" }, prominent = true)
@@ -88,10 +85,8 @@ fun DevicesScreen(model: AppModel) {
                 }
                 if (g.inShared) PillButton(t("Leave shared group"), { leavingShared = true }, icon = Icons.AutoMirrored.Filled.Logout, danger = true, tag = "devices.leaveShared")
             }
-            if (paid) {
-                if (g?.hasGroup != true) NearbySection(model, mine = true)
-                NearbySection(model)
-            }
+            if (g?.hasGroup != true) NearbySection(model, mine = true)
+            NearbySection(model)
             if (g?.hasGroup == true) YourNameRow(model)
             // Not in a group: ask to join one or create one (the welcome screen).
             if (g?.hasGroup == false) BigButton(t("Join or create a group"), { if (model.requirePaid()) model.onboarding = com.localpocket.android.model.OnboardingEntry.WELCOME },

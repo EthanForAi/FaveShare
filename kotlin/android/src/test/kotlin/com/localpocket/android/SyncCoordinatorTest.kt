@@ -44,17 +44,18 @@ class SyncCoordinatorTest {
         assertFalse(b.running); assertNull(a.updates.last()); assertEquals(false, core.fg.last()); assertTrue(c.discovered.value.isEmpty())
     }
 
-    @Test fun cellularAndUnsubscribedStopSync() = runTest(UnconfinedTestDispatcher()) {
-        // Case: foreground on Wi-Fi, then the network becomes cellular-only; then Wi-Fi again but the subscription lapses.
-        // Expected: both times the core hears network=false, browsing stops and peers are cleared (empty list).
+    @Test fun cellularStopsSyncAndWiFiResumesIt() = runTest(UnconfinedTestDispatcher()) {
+        // Case: foreground on Wi-Fi, then the network becomes cellular-only, then Wi-Fi again. Android is free
+        // (design D12), so nothing but the network can pause sync.
+        // Expected: on cellular the core hears network=false, browsing stops and peers are cleared (empty list);
+        // back on Wi-Fi the core hears network=true, browsing runs and networkAllowed is true again.
         val core = Spy(); val m = Monitor(); val b = Browser()
         val c = SyncCoordinator(core, backgroundScope, m, Adv(), b)
         c.start(); m.cb!!(true); c.enterForeground(); advanceUntilIdle(); assertTrue(b.running)
         m.cb!!(false); advanceUntilIdle()
         assertEquals(false, core.network.last()); assertFalse(b.running); assertEquals(emptyList<PeerEndpoint>(), core.peers.last()); assertFalse(c.networkAllowed.value)
-        m.cb!!(true); advanceUntilIdle(); assertTrue(b.running)
-        c.syncEntitled = false; advanceUntilIdle()
-        assertEquals(false, core.network.last()); assertFalse(b.running)
+        m.cb!!(true); advanceUntilIdle()
+        assertEquals(true, core.network.last()); assertTrue(b.running); assertTrue(c.networkAllowed.value)
         c.shutdown(); assertTrue(m.stopped)
     }
 }

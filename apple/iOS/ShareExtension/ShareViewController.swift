@@ -13,7 +13,7 @@ final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
-        let model = ShareModel(context: extensionContext)
+        let model = ShareModel(context: extensionContext, sender: makeShareSender())
         self.model = model
         let host = UIHostingController(rootView: ShareComposeView(model: model))
         host.view.backgroundColor = .clear
@@ -55,7 +55,21 @@ struct SharedItem: Identifiable {
 @MainActor
 @Observable
 final class ShareModel {
-    enum Phase: Equatable { case loading, ready, saving, done, failed(String) }
+    enum Phase: Equatable {
+        case loading, ready, saving, done, failed(String)
+        /// Sending to a device (Send to …); `name` is the device's.
+        case sending(name: String)
+        case sent(name: String)
+    }
+
+    /// One "Send to" row's state.
+    enum SendRow: Equatable {
+        case idle
+        /// `fraction` nil: indeterminate (text only, or before the first progress).
+        case sending(fraction: Double?)
+        /// The message under the row; the row can be tapped again.
+        case failed(String)
+    }
 
     var items: [SharedItem] = []
     var collections: [CollectionsSnapshot.Entry] = []
@@ -63,12 +77,30 @@ final class ShareModel {
     var phase: Phase = .loading
     var pageTitle: String?
 
+    /// "Send to": my other devices from the kit (empty without one: the section is hidden).
+    var targets: [SendTarget] = []
+    var sendRows: [String: SendRow] = [:]
+
     private weak var context: NSExtensionContext?
     private let writer = InboxWriter(group: .shared())
+    private let sender: ShareSending?
+    /// The subscription check (tests replace it).
+    var sendingAllowed: () async -> Bool = { await ShareModel.savingAllowed(group: .shared()) }
+    /// How long the card stays after Done (tests shorten it).
+    var closeDelay: Duration = .milliseconds(900)
 
-    init(context: NSExtensionContext?) {
+    init(context: NSExtensionContext?, sender: ShareSending? = nil) {
         self.context = context
+        self.sender = sender
         collections = CollectionsSnapshot.load(from: .shared()).collections
+        targets = SendText.ordered(sender?.targets() ?? [])
+    }
+
+    /// Browses Bonjour briefly and marks the targets that answer as "Nearby".
+    func discover() async {
+        guard let sender, !targets.isEmpty else { return }
+        let seen = await sender.browse()
+        targets = SendText.markNearby(targets, seenInstances: seen.instances)
     }
 
     // MARK: Reading input
@@ -86,6 +118,7 @@ final class ShareModel {
         if found.contains(where: { $0.type == .link }) { found.removeAll { $0.type == .text } }
         items = found
         phase = found.isEmpty ? .failed(String(localized: "FaveShare can't save this kind of item.")) : .ready
+        if !found.isEmpty { await discover() }
     }
 
     static func classify(_ p: NSItemProvider) async -> SharedItem? {
@@ -178,6 +211,99 @@ final class ShareModel {
         context?.completeRequest(returningItems: [], completionHandler: nil)
     }
 
+    // MARK: Sending (Send to …)
+
+    /// Sends everything on the card to `target`. Failures stay under the row; it can be tapped again.
+    func send(to target: SendTarget) async {
+        guard let sender, phase == .ready else { return }
+        if case .sending = sendRows[target.id] ?? .idle { return }
+        guard await sendingAllowed() else {
+            sendRows[target.id] = .failed(SendText.needsSubscription)
+            return
+        }
+        phase = .sending(name: target.name)
+        sendRows[target.id] = .sending(fraction: nil)
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("send-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let outcome: SendOutcome
+        do {
+            var prepared: [SendItem] = []
+            for item in items { prepared.append(try await Self.sendItem(item, tempDir: tmp)) }
+            let id = target.id
+            let progress: SendProgressHandler = { [weak self] done, total in
+                guard total > 0 else { return }
+                let f = min(1, Double(done) / Double(total))
+                Task { @MainActor in
+                    if case .sending = self?.sendRows[id] ?? .idle { self?.sendRows[id] = .sending(fraction: f) }
+                }
+            }
+            outcome = try await sender.send(to: target, items: prepared, progress: progress)
+        } catch {
+            sendRows[target.id] = .failed(SendText.message(for: error, target: target.name))
+            phase = .ready
+            return
+        }
+        if let message = SendText.message(for: outcome, itemCount: items.count, target: target.name) {
+            sendRows[target.id] = .failed(message)
+            phase = .ready
+            return
+        }
+        sendRows[target.id] = .idle
+        phase = .sent(name: target.name)
+        try? await Task.sleep(for: closeDelay)
+        context?.completeRequest(returningItems: [], completionHandler: nil)
+    }
+
+    /// What to send for one shared item: text inline; files streamed into `tempDir` (never read
+    /// into memory, videos included). A file that can't be read throws `.sourceMissing`.
+    nonisolated static func sendItem(_ item: SharedItem, tempDir: URL) async throws -> SendItem {
+        switch item.type {
+        case .text:
+            guard let text = await loadText(item.provider, item.typeIdentifier) else { throw CoreError.sourceMissing }
+            return SendItem(kind: .text, text: text)
+        case .link:
+            guard let url = await loadURL(item.provider, item.typeIdentifier) else { throw CoreError.sourceMissing }
+            guard url.isFileURL else { return SendItem(kind: .link, text: url.absoluteString) }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let dest = try copy(url, name: url.lastPathComponent, into: tempDir)
+            return SendItem(kind: Self.kind(forFile: dest), name: dest.lastPathComponent, mime: mime(dest), fileURL: dest)
+        case .image, .movie, .file:
+            let p = item.provider, t = item.typeIdentifier, suggested = p.suggestedName
+            let dest: URL = try await withCheckedThrowingContinuation { c in
+                _ = p.loadFileRepresentation(forTypeIdentifier: t) { url, _ in
+                    guard let url else { c.resume(throwing: CoreError.sourceMissing); return }
+                    var name = url.lastPathComponent
+                    if let suggested, !suggested.isEmpty {
+                        let ext = url.pathExtension
+                        name = (suggested as NSString).pathExtension.isEmpty && !ext.isEmpty ? "\(suggested).\(ext)" : suggested
+                    }
+                    // The provider's file is only valid inside this callback: copy it now (streamed).
+                    do { c.resume(returning: try copy(url, name: name, into: tempDir)) } catch { c.resume(throwing: CoreError.sourceMissing) }
+                }
+            }
+            return SendItem(kind: item.favoriteKind, name: dest.lastPathComponent, mime: mime(dest) ?? UTType(t)?.preferredMIMEType, fileURL: dest)
+        }
+    }
+
+    nonisolated private static func copy(_ url: URL, name: String, into dir: URL) throws -> URL {
+        let sub = dir.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        let safe = name.replacingOccurrences(of: "/", with: "-")
+        let dest = sub.appendingPathComponent(safe.isEmpty ? "File" : safe)
+        do { try FileManager.default.linkItem(at: url, to: dest) } catch { try FileManager.default.copyItem(at: url, to: dest) }
+        return dest
+    }
+
+    nonisolated static func mime(_ url: URL) -> String? { UTType(filenameExtension: url.pathExtension)?.preferredMIMEType }
+
+    nonisolated static func kind(forFile url: URL) -> FavoriteKind {
+        guard let t = UTType(filenameExtension: url.pathExtension) else { return .file }
+        if t.conforms(to: .image) { return .image }
+        if t.conforms(to: .movie) { return .video }
+        return .file
+    }
+
     /// Personal installs (`LP_UNLOCKED`) are always unlocked, like the app. Otherwise StoreKit's
     /// answer here, or the app's last answer in the App Group (StoreKit can come back empty
     /// inside an extension even when the app sees the subscription).
@@ -233,4 +359,15 @@ final class ShareModel {
             }
         }
     }
+}
+
+/// What the share card needs to send (the real one is built from the app's kit in
+/// `KitShareSender.swift`, extension only; tests use a fake).
+@MainActor
+protocol ShareSending: AnyObject {
+    /// My other devices from the kit, computers first.
+    func targets() -> [SendTarget]
+    /// A short Bonjour browse: instances seen and their "host:port" addresses.
+    func browse() async -> (instances: Set<String>, endpoints: [String])
+    func send(to target: SendTarget, items: [SendItem], progress: @escaping SendProgressHandler) async throws -> SendOutcome
 }

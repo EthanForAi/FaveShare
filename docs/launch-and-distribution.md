@@ -99,7 +99,15 @@ uncertain terms (e.g. "Quick panel", "Unsorted", "Login Items"); counts are phra
 | Direct download | FaveShare for Mac (Direct scheme, `com.localpocket.mac`, full file access) | Not published for now (no in-app purchase outside the App Store) | Notarized build kept for internal use |
 | TestFlight | Both | Beta testers, before release | Optional, recommended |
 
-Not applicable to this release: Google Play and the China Android stores (Huawei AppGallery, Xiaomi,
+**Android (30 Nov 2026):** FaveShare for Android on Google Play (`com.localpocket.android`) is
+completely free, with no in-app purchase (no Play Billing, no BILLING permission, so no
+"In-app purchases" label), like FaveShare for Windows. In the Play Console: price Free, no
+subscription product needed (an existing "FaveShare Monthly" can be deactivated), the app-access
+note for reviewers no longer needs a review code. Release bundle: `scripts/build-android-release.sh`
+→ 1.1.0 (17) (versionCode 15 was the last paid build in review, 16 an unpublished sideload APK).
+The iPhone and Mac apps keep the App Store subscription.
+
+Not applicable to this release: the China Android stores (Huawei AppGallery, Xiaomi,
 OPPO, vivo, Tencent MyApp, Honor), the Microsoft Store and the Mac/Windows stores in China. There is
 no Android or Windows app yet (PRD: later). When Android ships, China needs a separate pass: each
 store's developer account, a software copyright certificate (软著) and the App filing number.

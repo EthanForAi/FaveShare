@@ -3,6 +3,11 @@
 <resources>
     <string name="x_favorites"> · %1$d पसंदीदा</string>
     <string name="x_a2a4da_mac">#%1$s</string>
+    <string name="x_from_x_is_in_history">%2$s से %1$s इतिहास में है</string>
+    <string name="x_from_x_copied_ready_to_paste">%2$s से %1$s · कॉपी हुआ, पेस्ट के लिए तैयार</string>
+    <string name="x_needs_x_more_free_space">%1$s को %2$s और खाली जगह चाहिए।</string>
+    <string name="x_items_from_x_are_in_history">%2$s से %1$d आइटम इतिहास में हैं</string>
+    <string name="x_items_from_x_copied_ready_to_paste">%2$s से %1$d आइटम · कॉपी हुए, पेस्ट के लिए तैयार</string>
     <string name="x_away">%1$s दूर है</string>
     <string name="x_away_mac">%1$s दूर है</string>
     <string name="x_by_x">%1$s को %2$s ने</string>
@@ -14,8 +19,10 @@
     <string name="x_is_answering_someone_else_try_again_in_1705fd">%1$s पर अभी कोई दूसरा अनुरोध खुला है। थोड़ी देर में फिर कोशिश करें।</string>
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s दूर है। उसके लौटने तक %2$d बदलाव प्रतीक्षा में हैं।</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s दूर है। अपडेट होने के लिए उस पर FaveShare खोलें।</string>
+    <string name="x_is_busy_try_again_in_a_moment">%1$s व्यस्त है। थोड़ी देर में फिर कोशिश करें।</string>
     <string name="x_is_now_one_of_your_devices">%1$s अब आपके डिवाइस में से एक है</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s का उपयोग किसी अन्य ऐप द्वारा किया जा रहा है। कोई दूसरा शॉर्टकट आज़माएँ।</string>
+    <string name="x_isn_t_one_of_your_devices_any_more">%1$s अब आपके डिवाइस में से नहीं है।</string>
     <string name="x_joined_the_group">%1$s समूह में जुड़ गए</string>
     <string name="x_joined_your_shared_group">%1$s अब आपके साझा समूह में है</string>
     <string name="x_joined_your_team">%1$s अब आपकी टीम में है</string>
@@ -196,10 +203,12 @@
     <string name="couldn_t_import_x">इम्पोर्ट नहीं हो सके: %1$d</string>
     <string name="couldn_t_join_through_x_try_again">%1$s के ज़रिए शामिल नहीं हो सके। फिर कोशिश करें।</string>
     <string name="couldn_t_join_make_sure_both_devices_are_5bd77b">जुड़ नहीं सके। पक्का करें कि दोनों डिवाइस एक ही Wi-Fi पर हैं और फिर कोशिश करें।</string>
+    <string name="couldn_t_reach_x_check_that_it_s_on_948360">%1$s तक नहीं पहुँच सके। देखें कि वह चालू है, उस पर FaveShare खुला है और आप एक ही Wi-Fi पर हैं।</string>
     <string name="couldn_t_reach_that_device_make_sure_faf1ac">उस डिवाइस तक नहीं पहुँच सके। पक्का करें कि उस पर FaveShare खुला है और वह उसी Wi-Fi पर है।</string>
     <string name="couldn_t_reach_that_device_make_sure_it_276fe2">उस डिवाइस तक नहीं पहुँच सके। पक्का करें कि वह उसी Wi-Fi पर है और उस पर FaveShare खुला है।</string>
     <string name="couldn_t_reach_the_mac_check_that_both_c17297">Mac तक नहीं पहुँच सके। जाँचें कि दोनों एक ही Wi-Fi पर हैं।</string>
     <string name="couldn_t_read_notes_storage_x">नोट्स का स्टोरेज पढ़ा नहीं जा सका: %1$s</string>
+    <string name="couldn_t_read_one_of_the_items_try_ed1bbb">किसी एक आइटम को पढ़ा नहीं जा सका। उसे फिर से शेयर करें।</string>
     <string name="couldn_t_save_try_again">सहेज नहीं सके। फिर कोशिश करें।</string>
     <string name="create">बनाएँ</string>
     <string name="create_a_collection_n">संग्रह बनाएँ (⇧⌘N)</string>
@@ -567,6 +576,7 @@
     <string name="paused_until_you_re_on_wi_fi">Wi-Fi पर आने तक रुका हुआ है।</string>
     <string name="paused_free_up_x_on_this_iphone">रुका हुआ है। इस iPhone पर %1$s जगह खाली करें।</string>
     <string name="paused_it_continues_when_your_x_is_afd935">रुका हुआ है। आपका %1$s पास आने पर यह जारी रहेगा।</string>
+    <string name="photo">फ़ोटो</string>
     <string name="photo_or_video">फ़ोटो या वीडियो</string>
     <string name="photo_saved_in_full_quality">फ़ोटो पूरी क्वालिटी में सहेजी गई</string>
     <string name="pick_a_favorite">कोई पसंदीदा चुनें</string>
@@ -589,6 +599,7 @@
     <string name="private_by_design">डिज़ाइन से ही निजी</string>
     <string name="put_all_notes_in">सभी नोट्स यहाँ रखें</string>
     <string name="put_all_reminders_in">सभी रिमाइंडर यहाँ रखें</string>
+    <string name="put_items_sent_from_your_other_devices_15de29">अपने दूसरे डिवाइस से भेजे गए आइटम क्लिपबोर्ड पर रखें</string>
     <string name="qr_code">QR कोड</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">क्विक पैनल</string>
@@ -676,7 +687,13 @@
     <string name="select_none">कोई न चुनें</string>
     <string name="select_a_favorite_to_see_it_here">यहाँ देखने के लिए कोई पसंदीदा चुनें।</string>
     <string name="select_an_item_to_see_it_here">यहाँ देखने के लिए कोई आइटम चुनें।</string>
+    <string name="send_to">इसे भेजें</string>
+    <string name="sending_needs_a_faveshare_subscription_bf5860">भेजने के लिए FaveShare सदस्यता चाहिए। अपना मुफ़्त महीना शुरू करने के लिए FaveShare खोलें।</string>
+    <string name="sending_to_x">%1$s को भेजा जा रहा है…</string>
     <string name="sending">भेजा जा रहा है…</string>
+    <string name="sends_straight_to_that_device_it_lands_c38389">सीधे उस डिवाइस पर जाता है और वहाँ इतिहास में दिखता है।</string>
+    <string name="sent_x_of_x_to_x_send_the_others_again">%3$s को %2$d में से %1$d भेजे गए। बाकी फिर से भेजें।</string>
+    <string name="sent_to_x">%1$s को भेजा गया</string>
     <string name="set_up_your_sync_group_first">पहले अपना सिंक समूह सेट अप करें।</string>
     <string name="settings_c7f73b">सेटिंग</string>
     <string name="settings_fa67a3">सेटिंग…</string>
@@ -847,6 +864,7 @@
     <string name="try_other_words">दूसरे शब्द आज़माएँ।</string>
     <string name="turn_on">चालू करें</string>
     <string name="turn_on_full_disk_access_for_faveshare_685efe">इन्हें भी लाने के लिए FaveShare के लिए पूर्ण डिस्क ऐक्सेस चालू करें।</string>
+    <string name="turn_on_history_on_x_to_send_things_b0a095">वहाँ चीज़ें भेजने के लिए %1$s पर इतिहास चालू करें।</string>
     <string name="type">प्रकार</string>
     <string name="type_a_shortcut">शॉर्टकट टाइप करें…</string>
     <string name="type_the_address_as_shown_on_the_other_c5422d">पता वैसे ही टाइप करें जैसा दूसरे डिवाइस पर दिखता है, जैसे 192.168.1.20:52011।</string>
@@ -863,6 +881,7 @@
     <string name="up_to_date">अप-टू-डेट</string>
     <string name="up_to_date_with_your_x">आपके %1$s के साथ अप-टू-डेट</string>
     <string name="update_faveshare_on_x_to_keep_syncing">सिंक जारी रखने के लिए %1$s पर FaveShare अपडेट करें।</string>
+    <string name="update_faveshare_on_x_to_send_things_010cd9">वहाँ चीज़ें भेजने के लिए %1$s पर FaveShare अपडेट करें।</string>
     <string name="update_faveshare_on_all_your_devices_to_b17a04">सिंक जारी रखने के लिए अपने सभी डिवाइस पर FaveShare अपडेट करें।</string>
     <string name="updated_because_they_changed_in_notes_x">नोट्स में बदलने की वजह से अपडेट हुए: %1$d</string>
     <string name="updated_because_they_changed_in_2ecce6">रिमाइंडर में बदलाव के कारण अपडेट किए गए: %1$d</string>

@@ -62,15 +62,14 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Instrumentation / screenshot launches: `--ez lp.fresh true`, `--es lp.subscription inactive`, ... */
+    /** Instrumentation / screenshot launches: `--ez lp.fresh true`, `--ez lp.onboarding true`, ... */
     private fun applyTestExtras(app: FaveApp, i: Intent) {
         if (!BuildConfig.DEBUG || app.holder != null) return
-        if (!i.hasExtra("lp.fresh") && !i.hasExtra("lp.subscription") && !i.hasExtra("lp.onboarding") && !i.hasExtra("lp.xp")) return
+        if (!i.hasExtra("lp.fresh") && !i.hasExtra("lp.onboarding") && !i.hasExtra("lp.xp")) return
         app.options = app.options.copy(
             freshData = i.getBooleanExtra("lp.fresh", app.options.freshData),
             forceOnboarding = i.getBooleanExtra("lp.onboarding", false),
             noClipboardCheck = i.getBooleanExtra("lp.noClipboard", false),
-            subscription = i.getStringExtra("lp.subscription"),
             // Cross-platform test (scripts/xp/): `--ez lp.xp true --ei lp.port 47712 --es lp.name "QA Android"`.
             xpAgent = i.getBooleanExtra("lp.xp", false),
             listenPort = i.getIntExtra("lp.port", 0).takeIf { it > 0 } ?: app.options.listenPort,
@@ -98,9 +97,6 @@ class MainActivity : ComponentActivity() {
         override fun openAppSettings() {
             startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
         }
-        override suspend fun buy(): Boolean = h.billing?.buy(ctx) ?: false
-        override fun manageSubscription() = openUrl("https://play.google.com/store/account/subscriptions?sku=${com.localpocket.shared.state.SubscriptionState.MONTHLY_ID}&package=$packageName")
-        override val priceText: String? get() = h.billing?.priceText
         override fun setLanguage(tag: String) {
             LanguagePrefs.set(ctx, tag)
             lifecycleScope.launch {

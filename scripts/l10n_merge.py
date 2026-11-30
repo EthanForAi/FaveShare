@@ -4,7 +4,7 @@
     python3 scripts/l10n_merge.py <dir>            merge <dir> into the catalogs and store metadata
     python3 scripts/l10n_merge.py --extract <dir>  write <dir>/source.json and store-en.json to translate
 
-<dir> holds <lang>.json (catalog key -> text; Info.plist keys as "plist:<mac|ios>:<key>") and
+<dir> holds <lang>.json (catalog key -> text; Info.plist keys as "plist:<mac|ios|share>:<key>") and
 store-<lang>.json (name, subtitle, promotional_text, keywords, release_notes, description_ios,
 description_mac). Existing translations for other languages are left as they are; a language
 present in <dir> replaces that language's values. Bundle names always stay "FaveShare".
@@ -20,6 +20,7 @@ CATALOGS = {
     "apple/iOS/ShareExtension/Localizable.xcstrings": None,
     "apple/Mac/LocalPocketMac/Resources/InfoPlist.xcstrings": "mac",
     "apple/iOS/LocalPocketiOS/Resources/InfoPlist.xcstrings": "ios",
+    "apple/iOS/ShareExtension/InfoPlist.xcstrings": "share",
 }
 BRAND_KEYS = ("CFBundleName", "CFBundleDisplayName")
 

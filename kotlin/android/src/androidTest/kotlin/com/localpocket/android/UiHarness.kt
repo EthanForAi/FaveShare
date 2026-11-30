@@ -41,10 +41,6 @@ class FakePlatform : Platform {
     override fun pickFiles(onPicked: (List<String>) -> Unit) = onPicked(pickedFiles)
     override fun readClipboard(): PastedContent? = clipboard
     override fun openAppSettings() {}
-    var bought = false
-    override suspend fun buy(): Boolean { bought = true; return true }
-    override fun manageSubscription() {}
-    override val priceText: String? = "$0.99"
     var lang = ""
     override fun setLanguage(tag: String) { lang = tag }
     override val languageTag: String get() = lang

@@ -83,6 +83,7 @@ impl Inner {
             Preamble::Join => self.clone().admit_conn(tx, rx, ip).await,
             Preamble::Invite => self.inbound_invite(tx, rx, ip).await,
             Preamble::AskJoin => self.inbound_join_request(tx, rx).await,
+            Preamble::Send => self.inbound_send(tx, rx).await,
             Preamble::Sync { nonce } | Preamble::SyncShared { nonce } => {
                 let layer = if matches!(pre, Preamble::SyncShared { .. }) {
                     Layer::Shared
@@ -238,7 +239,9 @@ impl Inner {
         };
         let (dialer, rx) = PeerDialer::spawn(endpoints.clone(), self.gate.clone(), cfg);
         let dialer = Arc::new(dialer);
-        let task = tokio::spawn(self.clone().dial_loop(dialer.clone(), rx, layer));
+        // The Bonjour instance, for remembering where this device answered (`send.rs`).
+        let instance = key.strip_prefix("mdns:").map(str::to_string);
+        let task = tokio::spawn(self.clone().dial_loop(dialer.clone(), rx, layer, instance));
         st.dialers.insert(
             key,
             DialerSlot {
@@ -261,13 +264,15 @@ impl Inner {
         dialer: Arc<PeerDialer>,
         mut rx: mpsc::Receiver<Connection>,
         layer: Layer,
+        instance: Option<String>,
     ) {
         let mut backoff = self.tuning.reconnect_backoff.clone();
         while let Some(conn) = rx.recv().await {
             // The session runs in its own task: removing the dialer (Bonjour lost the peer)
             // must not cut a running session.
             let me = self.clone();
-            let end = match tokio::spawn(async move { me.outbound(conn, layer).await }).await {
+            let inst = instance.clone();
+            let end = match tokio::spawn(async move { me.outbound(conn, layer, inst).await }).await {
                 Ok(e) => e,
                 Err(_) => SessionEnd::Rejected(CoreError::Closed),
             };
@@ -321,8 +326,13 @@ impl Inner {
         }
     }
 
-    async fn outbound(self: Arc<Self>, conn: Connection, layer: Layer) -> SessionEnd {
-        let (mut tx, rx, _) = conn.into_parts();
+    async fn outbound(
+        self: Arc<Self>,
+        conn: Connection,
+        layer: Layer,
+        instance: Option<String>,
+    ) -> SessionEnd {
+        let (mut tx, rx, addr) = conn.into_parts();
         let cfg = match self.mgr(layer).config() {
             Ok(Some(c)) => c,
             Ok(None) => return SessionEnd::Rejected(CoreError::NoGroup),
@@ -345,7 +355,12 @@ impl Inner {
         )
         .await;
         match hs {
-            Ok(Ok((stx, srx, key))) => self.serve_session(stx, srx, key, true, nonce, layer).await,
+            Ok(Ok((stx, srx, key))) => {
+                if layer == Layer::Personal {
+                    self.note_route(key, instance, addr).await;
+                }
+                self.serve_session(stx, srx, key, true, nonce, layer).await
+            }
             Ok(Err(e)) => SessionEnd::Rejected(e),
             Err(_) => SessionEnd::Rejected(CoreError::Timeout),
         }
@@ -547,6 +562,33 @@ impl Inner {
             lasted: started.elapsed(),
             result,
         }
+    }
+
+    /// One of my devices answered a sync dial at `addr`: remember it for "Send to …" (a phone
+    /// whose app was just started by the share sheet dials it before Bonjour answers).
+    async fn note_route(
+        &self,
+        key: lp_model::ids::Key32,
+        instance: Option<String>,
+        addr: std::net::SocketAddr,
+    ) {
+        let Ok(log) = self.store.membership_log() else {
+            return;
+        };
+        let Some(dev) = membership::derive(&log)
+            .members
+            .iter()
+            .find(|m| m.dh_pub == key && !m.removed && m.device != self.device)
+            .map(|m| m.device)
+        else {
+            return;
+        };
+        let store = self.store.clone();
+        let ep = crate::send::format_endpoint(&addr.ip().to_canonical().to_string(), addr.port());
+        let _ = tokio::task::spawn_blocking(move || {
+            store.note_sent_route(&dev, instance.as_deref(), &ep)
+        })
+        .await;
     }
 
     /// Build a session context; registers the wake-up handles with the hub when `conn_id` is set.

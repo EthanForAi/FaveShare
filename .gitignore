@@ -21,3 +21,6 @@ kotlin/**/build/
 kotlin/local.properties
 kotlin/android/src/main/jniLibs/
 kotlin/.idea/
+
+# Signed Play bundles (built by scripts/build-android-release.sh)
+release/*.aab

@@ -109,8 +109,35 @@ final class AppModel {
     /// Running on the in-memory `MockCore` (UI tests, screenshots, demo tools).
     var isMock: Bool { core is MockCore }
 
-    init(core: any LocalPocketCore, coordinator: SyncCoordinator? = nil, group: AppGroup = .shared(), launch: LaunchOptions = .current) {
+    /// The Share Extension's send kit (Keychain, App Group access group); in memory with MockCore.
+    @ObservationIgnored let sendKitStore: any SendKitStore
+    @ObservationIgnored private let sendKit: SendKitRefresher
+    /// Where items sent from my other devices are put (unit tests use a named pasteboard).
+    @ObservationIgnored var pasteboard: UIPasteboard = .general
+    @ObservationIgnored var pasteboardDefaults: UserDefaults = .standard
+    /// Small app state that must outlive a relaunch (each unit-test model gets its own suite, so no
+    /// test's state leaks into the next).
+    @ObservationIgnored var stateDefaults: UserDefaults = LaunchOptions.isUnitTesting
+        ? UserDefaults(suiteName: "lp-state-test-\(UUID().uuidString)")! : .standard
+    /// True while this iPhone leaves on the user's own request (Leave shared group, Stop syncing),
+    /// so the group change that follows is not taken for a removal.
+    @ObservationIgnored private var leavingOnPurpose = false
+    static let removedFromSharedKey = "LPRemovedFromSharedGroup"
+
+    /// This iPhone was only in someone else's shared group (no devices of its own linked) and a
+    /// teammate removed it. The core then reports "no group", not "removed" (that is about My
+    /// devices), so the app remembers it to show the removed start screen instead of a plain welcome.
+    var removedFromSharedGroup: Bool {
+        get { stateDefaults.bool(forKey: Self.removedFromSharedKey) }
+        set { if newValue { stateDefaults.set(true, forKey: Self.removedFromSharedKey) } else { stateDefaults.removeObject(forKey: Self.removedFromSharedKey) } }
+    }
+
+    init(core: any LocalPocketCore, coordinator: SyncCoordinator? = nil, group: AppGroup = .shared(), launch: LaunchOptions = .current,
+         sendKitStore: (any SendKitStore)? = nil) {
         self.core = core
+        let kitStore = sendKitStore ?? (core is MockCore ? MemorySendKitStore() : KeychainSendKitStore())
+        self.sendKitStore = kitStore
+        self.sendKit = SendKitRefresher(core: core, store: kitStore)
         self.coordinator = coordinator ?? SyncCoordinator(core: core)
         self.group = group
         self.launch = launch
@@ -198,6 +225,8 @@ final class AppModel {
         await reloadAll()
         if launch.forceOnboarding || groupState?.hasGroup == false { onboarding = .welcome }
         if groupState?.removedFromGroup == true { onboarding = .removed }
+        // Removed from a shared group it was only in, then the app was closed: still say so.
+        if groupState?.hasGroup == false, removedFromSharedGroup { onboarding = .removed }
         applyLaunchScreen()
         #if LP_DEMO
         e2eAgent = E2EAgent.startIfRequested(model: self)
@@ -276,7 +305,11 @@ final class AppModel {
         case .membersChanged:
             Task { await reloadGroup() }
         case .syncStatusChanged:
-            Task { syncStatus = await core.syncStatus() }
+            Task {
+                syncStatus = await core.syncStatus()
+                // A device came online (new address): the Share Extension's kit, throttled.
+                await refreshSendKit()
+            }
         case let .itemArrived(id, title, from):
             arrived.insert(id)
             libraryVersion += 1
@@ -357,7 +390,34 @@ final class AppModel {
                 // Asked from the welcome screen: this iPhone is in the shared group now.
                 if onboarding != nil { onboarding = nil }
             }
+        case let .sentItemsArrived(_, fromName, clipIds):
+            historyVersion += 1
+            Task { await sentItemsArrived(clipIds: clipIds, fromName: fromName) }
         }
+    }
+
+    // MARK: Send to …
+
+    /// Items another of my devices sent here: on the clipboard when the setting is on, then a toast.
+    func sentItemsArrived(clipIds: [String], fromName: String) async {
+        let on = await core.settings().sentToClipboard
+        let all = (try? await core.history(search: "")) ?? []
+        let clips = SentClipboardPlan.clips(clipIds, in: all)
+        let copied = on ? await SentItemsClipboard.apply(clips, core: core, to: pasteboard, defaults: pasteboardDefaults) : false
+        let kinds = clips.isEmpty ? [FavoriteKind](repeating: .file, count: max(clipIds.count, 1)) : clips.map(\.kind)
+        show(SendText.arrivalToast(kinds: kinds, from: fromName, copied: copied), icon: copied ? "doc.on.clipboard.fill" : "tray.and.arrow.down.fill")
+        historyVersion += 1
+    }
+
+    /// What the kit depends on in the group state: being in a group and the members' ids and names.
+    static func kitSignature(_ g: GroupState?) -> String {
+        guard let g, g.hasGroup, !g.removedFromGroup else { return "" }
+        return g.members.map { "\($0.id)=\($0.name)" }.sorted().joined(separator: ",")
+    }
+
+    /// Writes (or deletes) the Share Extension's kit. `force` skips the throttle (group changes).
+    func refreshSendKit(force: Bool = false) async {
+        await sendKit.refresh(force: force)
     }
 
     // MARK: Nearby invites
@@ -506,15 +566,40 @@ final class AppModel {
     }
 
     func reloadGroup() async {
+        let before = Self.kitSignature(groupState)
+        let fresh = try? await core.groupState()
+        // Compare with the state as it is now, after the await: reloads overlap (an event's reload and
+        // the one after an action), and only the one that actually changes it may see "was in a group".
         let wasInGroup = groupState?.hasGroup == true
-        groupState = try? await core.groupState()
+        let wasInShared = groupState?.inShared == true
+        groupState = fresh
         syncStatus = await core.syncStatus()
-        // Left the group (Leave this group): back to the welcome screen to join or create one.
+        // Start in a group, members changed, left or removed: keep the extension's kit in step
+        // (at once when who is in the group changed, else throttled: peers coming and going).
+        await refreshSendKit(force: before != Self.kitSignature(groupState))
+        if let g = groupState {
+            if g.hasGroup {
+                // In a group again (created, joined, invited): the removed note has done its job.
+                if removedFromSharedGroup { removedFromSharedGroup = false }
+            } else if wasInGroup, !g.removedFromGroup {
+                if leavingOnPurpose {
+                    // The user's own Leave / Stop syncing: used up by the reload that sees it.
+                    leavingOnPurpose = false
+                } else if wasInShared {
+                    // Out of every group without asking: a teammate removed this iPhone from the shared
+                    // group it was only in. (Its own My devices would have kept it in a group, and a
+                    // removal from those makes the core say "removed".)
+                    removedFromSharedGroup = true
+                }
+            }
+        }
+        // Left the group (Leave this group): back to the welcome screen to join or create one;
+        // removed by a teammate: the same screen with the removed note.
         if wasInGroup, let g = groupState, !g.hasGroup, !g.removedFromGroup, onboarding == nil {
-            onboarding = .welcome
+            onboarding = removedFromSharedGroup ? .removed : .welcome
         }
         // The removed screen while the core says neither removed nor in a group (it left on its own).
-        if let g = groupState, !g.hasGroup, !g.removedFromGroup, onboarding == .removed { onboarding = .welcome }
+        if let g = groupState, !g.hasGroup, !g.removedFromGroup, onboarding == .removed, !removedFromSharedGroup { onboarding = .welcome }
         await nameThisDeviceIfGeneric()
     }
 
@@ -632,22 +717,54 @@ final class AppModel {
     }
 
     /// "Saved. On its way to your Mac." with honest wording for offline / no group.
+    /// Leave the shared group (Devices › Leave shared group); not a removal.
+    func leaveSharedGroup() async throws {
+        leavingOnPurpose = true
+        defer { leavingOnPurpose = false }
+        try await core.leaveSharedGroup()
+        await reloadGroup()
+    }
+
+    /// Stop syncing this iPhone (Devices › Stop syncing this iPhone); not a removal.
+    func stopSyncing() async throws {
+        leavingOnPurpose = true
+        defer { leavingOnPurpose = false }
+        try await core.leaveGroup()
+        await reloadGroup()
+    }
+
+    /// This person's other devices. A teammate's devices are never "your" devices: an Only me
+    /// favorite never goes to them, so wording like "your iPhone" or "on both devices" must not
+    /// count them. (A member without a person id is one of mine: MockCore and older cores.)
+    var myOtherDevices: [DeviceInfo] {
+        guard let g = groupState, g.hasGroup else { return [] }
+        return g.members.filter { !$0.isThisDevice && ($0.personId == nil || $0.personId == g.myPersonId) }
+    }
+
+    /// Toast for an action that reaches my other devices: `withOthers` when this iPhone has any,
+    /// else `alone` (no "on all your devices" when there is no other device of mine).
+    func onMyDevices(_ withOthers: String, alone: String) -> String {
+        myOtherDevices.isEmpty ? alone : withOthers
+    }
+
     func savedMessage() -> String {
-        let peers = groupState?.members.filter { !$0.isThisDevice } ?? []
-        guard let other = peers.first else { return String(localized: "Saved to Favorites") }
+        guard let other = myOtherDevices.first else { return String(localized: "Saved to Favorites") }
         if !coordinator.networkAllowed { return String(localized: "Saved. It will reach your \(other.name) on Wi-Fi.") }
         if !other.online { return String(localized: "Saved. It reaches your \(other.name) when it's nearby.") }
         return String(localized: "Saved. On its way to your \(other.name).")
     }
 
     func otherDeviceName() -> String {
-        groupState?.members.first { !$0.isThisDevice }?.name ?? String(localized: "Mac")
+        myOtherDevices.first?.name ?? String(localized: "Mac")
     }
 
     func delete(id: String, title: String) async {
         do {
             try await core.delete(ids: [id])
-            show(String(localized: "Deleted on both devices"), icon: "trash.fill", tint: LP.coral, actionTitle: String(localized: "Undo")) { [weak self] in
+            let mine = myOtherDevices.count
+            let text = mine == 0 ? String(localized: "Moved to Recently Deleted")
+                : mine == 1 ? String(localized: "Deleted on both devices") : String(localized: "Deleted on all your devices")
+            show(text, icon: "trash.fill", tint: LP.coral, actionTitle: String(localized: "Undo")) { [weak self] in
                 Task { try? await self?.core.restore(ids: [id]) }
             }
         } catch { showError(error) }
@@ -656,7 +773,7 @@ final class AppModel {
     func setPinned(_ id: String, _ pinned: Bool) async {
         do {
             try await core.setPinned(id: id, pinned: pinned)
-            show(pinned ? String(localized: "Pinned on all your devices") : String(localized: "Unpinned"), icon: pinned ? "pin.fill" : "pin.slash", tint: LP.sun)
+            show(pinned ? onMyDevices(String(localized: "Pinned on all your devices"), alone: String(localized: "Pinned")) : String(localized: "Unpinned"), icon: pinned ? "pin.fill" : "pin.slash", tint: LP.sun)
         } catch { showError(error) }
     }
 

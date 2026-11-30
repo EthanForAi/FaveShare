@@ -406,6 +406,21 @@ class RustFaveCore private constructor(
         if (accept) emit(CoreEvent.MembersChanged, CoreEvent.SyncStatusChanged, CoreEvent.NearbyChanged)
     }
 
+    // Send to …
+
+    override suspend fun sendTargets(): List<SendTarget> = ffi { node.sendTargets() }.map(Map::sendTarget)
+
+    override suspend fun sendItems(targetDeviceId: String, items: List<SendItem>, progress: ((Long, Long) -> Unit)?): SendOutcome {
+        val cb = progress?.let { p ->
+            object : FfiSendProgress {
+                override fun progress(done: ULong, total: ULong) {
+                    runCatching { p(minOf(done, Long.MAX_VALUE.toULong()).toLong(), minOf(total, Long.MAX_VALUE.toULong()).toLong()) }
+                }
+            }
+        }
+        return Map.sendOutcome(ffi { node.sendItems(targetDeviceId, items.map(Map::ffiSendItem), cb) })
+    }
+
     // Settings and storage
 
     override suspend fun settings(): Settings = io { runCatching { io { node.settings() } }.getOrNull()?.let(Map::settings) ?: Settings() }

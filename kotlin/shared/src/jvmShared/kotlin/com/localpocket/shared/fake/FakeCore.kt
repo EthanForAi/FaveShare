@@ -693,6 +693,92 @@ class FakeCore(
 
     override suspend fun clipThumbnail(id: String): ByteArray? = synchronized(lock) { if (clips.any { it.id == id }) clipThumbs[id] else null }
 
+    // Send to … (docs/protocol-send.md), like lp-node send.rs: my linked other device is the
+    // target (teammates never are); the items land in its History as sent clips (no expiry, the
+    // file already there) and it hears SentItemsArrived. Delivered at once, or thrown when the
+    // device can't be reached.
+
+    /** Extra targets for previews and UI tests (not backed by a fake: sends to them use [sendHook] or succeed). */
+    var demoSendTargets: List<SendTarget> = emptyList()
+    /** Tests: decide a send's result (return an outcome or throw); null = the normal fake behaviour. */
+    var sendHook: (suspend (targetDeviceId: String, items: List<SendItem>, progress: ((Long, Long) -> Unit)?) -> SendOutcome)? = null
+    /** Every send this fake made (target id, items), for tests. */
+    val sentLog: MutableList<Pair<String, List<SendItem>>> = java.util.Collections.synchronizedList(ArrayList())
+
+    private val peerOnline: Boolean get() = linked && networkAllowed && !settings.syncPaused && (peer?.networkAllowed ?: false)
+
+    override suspend fun sendTargets(): List<SendTarget> {
+        if (!hasGroup || removed) return emptyList()
+        val p = peer
+        val mine = if (linked && p != null) listOf(SendTarget(p.deviceId, p.deviceName, p.deviceKind, peerOnline)) else emptyList()
+        return (mine + demoSendTargets).sortedBy { if (it.kind == DeviceKind.MAC || it.kind == DeviceKind.WINDOWS) 0 else 1 }
+    }
+
+    override suspend fun sendItems(targetDeviceId: String, items: List<SendItem>, progress: ((Long, Long) -> Unit)?): SendOutcome {
+        if (items.isEmpty()) throw CoreError.Invalid("nothing to send")
+        if (items.size > 100) throw CoreError.Invalid("at most 100 items in one send")
+        if (!networkAllowed || settings.syncPaused) throw CoreError.NetworkNotAllowed()
+        if (!hasGroup) throw CoreError.NoGroup()
+        if (removed) throw CoreError.NotMember()
+        for (i in items) {
+            if (i.kind.isTextual) { if (i.text.isNullOrEmpty()) throw CoreError.Invalid("empty text") }
+            else if (i.path == null) throw CoreError.Invalid("a file item needs a file")
+        }
+        sentLog.add(targetDeviceId to items)
+        sendHook?.let { return it(targetDeviceId, items, progress) }
+        val p = peer
+        if (p == null || !linked || p.deviceId != targetDeviceId) {
+            if (demoSendTargets.any { it.deviceId == targetDeviceId }) {
+                for (i in items) if (!i.kind.isTextual && !File(i.path!!).isFile) throw CoreError.SourceMissing()
+                val total = items.sumOf { if (it.kind.isTextual) 0L else File(it.path!!).length() }
+                if (total > 0) progress?.invoke(total, total)
+                return SendOutcome.Sent(items.size, 0)
+            }
+            throw CoreError.NotFound()
+        }
+        if (!peerOnline) throw CoreError.NotFound()
+        val files = items.map { i -> if (i.kind.isTextual) null else File(i.path!!).takeIf { it.isFile } ?: throw CoreError.SourceMissing() }
+        return p.receiveSent(this, items, files, progress)
+    }
+
+    private fun receiveSent(from: FakeCore, items: List<SendItem>, files: List<File?>, progress: ((Long, Long) -> Unit)?): SendOutcome {
+        if (removed || !hasGroup) return SendOutcome.Refused(SendRefusal.NOT_YOUR_DEVICE)
+        if (!settings.historyEnabled) return SendOutcome.Refused(SendRefusal.HISTORY_OFF)
+        val total = files.sumOf { it?.length() ?: 0L }
+        val free = filesDir.usableSpace
+        if (total > 0 && free in 1 until total + total / 10) return SendOutcome.Refused(SendRefusal.NO_SPACE, total + total / 10 - free)
+        var done = 0L
+        if (total > 0) progress?.invoke(0, total)
+        val ids = ArrayList<String>()
+        val base = now()
+        items.forEachIndexed { n, i ->
+            val id = newId()
+            val f = files[n]
+            val clip = if (f == null) {
+                val t = i.text!!
+                HistoryClip(id, i.kind, t, null, base + n, t.encodeToByteArray().size.toLong(),
+                    if (i.kind == FavoriteKind.LINK) CoreText.storedTextBytes(t.encodeToByteArray().size.toLong()) else CoreText.storedTextCharacters(t.length),
+                    false, false, false, fromDevice = from.deviceName, sent = true)
+            } else {
+                val name = i.name?.takeIf { it.isNotBlank() } ?: f.name
+                // Like the real core: the file is kept under its own name (clipContent names it so).
+                val dst = File(File(filesDir, "sent-$id").apply { mkdirs() }, File(name).name.ifEmpty { "File" })
+                f.copyTo(dst, overwrite = true)
+                done += f.length()
+                progress?.invoke(done, total)
+                synchronized(lock) { clipFiles[id] = dst.path; ownClipFiles.add(dst.path); i.thumb?.let { clipThumbs[id] = it } }
+                HistoryClip(id, i.kind, name, null, base + n, f.length(), CoreText.storedCachedCopy(CoreText.bytes(f.length())),
+                    false, false, false, fromDevice = from.deviceName, receivedFile = ReceivedFile(requested = true, downloaded = true, expiresAtMs = 0),
+                    mime = i.mime, sent = true)
+            }
+            synchronized(lock) { clips.add(0, clip) }
+            ids.add(id)
+        }
+        emit(CoreEvent.HistoryChanged)
+        emit(CoreEvent.SentItemsArrived(from.deviceId, from.deviceName, ids))
+        return SendOutcome.Sent(ids.size, 0)
+    }
+
     // Group
 
     override suspend fun groupState(): GroupState {

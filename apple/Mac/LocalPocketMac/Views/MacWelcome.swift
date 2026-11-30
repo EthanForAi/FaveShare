@@ -14,7 +14,7 @@ struct MacWelcome: View {
     var body: some View {
         let dev = env.devices
         VStack(alignment: .leading, spacing: 14) {
-            if dev.group.removedFromGroup {
+            if dev.group.removedFromGroup || dev.removedFromSharedGroup {
                 NoteBanner(symbol: "person.crop.circle.badge.xmark", tint: LP.tang,
                            text: Text("**This Mac was removed from its group.** Favorites saved here stay on this Mac."))
                     .accessibilityIdentifier("welcome.removedNotice")

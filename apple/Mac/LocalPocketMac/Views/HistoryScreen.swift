@@ -66,7 +66,8 @@ struct HistoryScreen: View {
     }
 
     private var privacyText: Text {
-        if let kind = env.status.peerKindName {
+        // A starred clip goes to Unsorted (Only me): to my own devices, never a teammate's.
+        if let kind = env.status.myKindName {
             return Text("**History stays on this Mac.** Star an item to keep it and send it to your \(kind).")
         }
         return Text("**History stays on this Mac.** Star an item to keep it in Favorites.")

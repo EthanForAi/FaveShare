@@ -32,9 +32,32 @@ final class DevicesModel {
     /// Bonjour discovery (real core). nil with MockCore.
     var sync: SyncCoordinator?
 
-    init(core: any LocalPocketCore, toasts: ToastCenter) {
+    /// Small state that must outlive a relaunch (unit tests use their own suite).
+    @ObservationIgnored let stateDefaults: UserDefaults
+    /// True while this Mac leaves on the user's own request (Leave shared group, Stop syncing),
+    /// so the group change that follows is not taken for a removal.
+    @ObservationIgnored private var leavingOnPurpose = false
+    static let removedFromSharedKey = "LPRemovedFromSharedGroup"
+
+    /// This Mac was only in someone else's shared group (no devices of its own linked) and a
+    /// teammate removed it. The core then reports "no group", not "removed" (that is about My
+    /// devices), so the start screen would look like a new install; this keeps the removed note.
+    private(set) var removedFromSharedGroup: Bool {
+        didSet {
+            if removedFromSharedGroup { stateDefaults.set(true, forKey: Self.removedFromSharedKey) }
+            else { stateDefaults.removeObject(forKey: Self.removedFromSharedKey) }
+        }
+    }
+
+    /// `stateDefaults` nil: the app's own defaults, except under unit tests, whose host app has the
+    /// installed app's bundle id (and so its defaults): they get a fresh private suite.
+    init(core: any LocalPocketCore, toasts: ToastCenter, stateDefaults: UserDefaults? = nil) {
         self.core = core
         self.toasts = toasts
+        let defaults = stateDefaults
+            ?? (AppRuntime.isTesting ? UserDefaults(suiteName: "lp-devices-test-\(UUID().uuidString)")! : .standard)
+        self.stateDefaults = defaults
+        self.removedFromSharedGroup = defaults.bool(forKey: Self.removedFromSharedKey)
     }
 
     var thisDevice: DeviceInfo? { group.members.first(where: \.isThisDevice) }
@@ -73,8 +96,40 @@ final class DevicesModel {
     }
 
     func refresh() async {
-        if let g = try? await core.groupState() { group = g }
+        if let g = try? await core.groupState() {
+            // Compare with the state as it is now, after the await: refreshes overlap, and only the
+            // one that actually changes it may see "was in a group".
+            let before = group
+            group = g
+            noteRemovalFromShared(before: before)
+        }
         discovery = await core.discoveryInfo()
+    }
+
+    /// Out of every group without asking, coming from a shared group: a teammate removed this Mac
+    /// from the shared group it was only in (its own My devices would have kept it in a group, and
+    /// a removal from those makes the core say "removed"). In a group again: the note is done.
+    private func noteRemovalFromShared(before: GroupState) {
+        if group.hasGroup {
+            if removedFromSharedGroup { removedFromSharedGroup = false }
+        } else if before.hasGroup, !group.removedFromGroup {
+            if leavingOnPurpose {
+                leavingOnPurpose = false   // the user's own Leave / Stop syncing, used up by the refresh that sees it
+            } else if before.inShared {
+                removedFromSharedGroup = true
+            }
+        }
+    }
+
+    /// Leave the shared group (Devices › Leave shared group…); not a removal.
+    func leaveSharedGroup() async {
+        leavingOnPurpose = true
+        defer { leavingOnPurpose = false }
+        do {
+            try await core.leaveSharedGroup()
+            await refresh()
+            toasts.show(String(localized: "You left the shared group. Your devices are still linked."))
+        } catch { toasts.show(error: error) }
     }
 
     /// Creates the group (no password to pick). Returns an error message for the form, or nil on success.
@@ -291,6 +346,8 @@ final class DevicesModel {
     var personToRemove: PersonGroup?
 
     func leaveGroup() async {
+        leavingOnPurpose = true
+        defer { leavingOnPurpose = false }
         do {
             try await core.leaveGroup()
             toasts.show(String(localized: "This Mac stopped syncing. Its favorites stay here."))

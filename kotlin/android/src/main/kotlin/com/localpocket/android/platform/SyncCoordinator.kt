@@ -41,9 +41,6 @@ class SyncCoordinator(
     /** Demo/tests: force the network rule. null = follow the monitor. */
     var networkOverride: Boolean? = null
         set(v) { if (field != v) { field = v; scope.launch { applyNetwork() } } }
-    /** False while the subscription is inactive: sync behaves as if off the network. */
-    var syncEntitled = true
-        set(v) { if (field != v) { field = v; scope.launch { applyNetwork() } } }
 
     private var browsing = false
     private var eventsJob: Job? = null
@@ -91,8 +88,21 @@ class SyncCoordinator(
         if (wanted != advertised) { advertiser.update(wanted); advertised = wanted }
     }
 
+    /**
+     * "Send to …" from the share sheet, possibly in a process the share just started: the network
+     * monitor's first callback may not have come yet. Takes the network rule from the system now
+     * and tells the core before it dials (Android is free: no entitlement to wait for). Returns
+     * whether the core may use the network.
+     */
+    suspend fun prepareForSend(): Boolean {
+        if (!isStarted) start()
+        monitor.current()?.let { if (it) monitorAllowed = true }
+        applyNetwork()
+        return _networkAllowed.value
+    }
+
     suspend fun applyNetwork() {
-        val allowed = (networkOverride ?: monitorAllowed) && syncEntitled
+        val allowed = networkOverride ?: monitorAllowed
         _networkAllowed.value = allowed
         core.setNetworkAllowed(allowed)
         refreshAdvertisement()

@@ -185,7 +185,9 @@ fun historyMeta(clip: HistoryClip, now: Long = System.currentTimeMillis()): Stri
     val parts = mutableListOf(Fmt.relative(clip.copiedAtMs, now))
     clip.fromDevice?.let { parts.add(tf("From %@", it)) }
     clip.sourceApp?.let { parts.add(it) }
-    clip.receivedFile?.let { r -> val until = Fmt.time(r.expiresAtMs); parts.add(if (r.downloaded) tf("Here until %@", until) else tf("Download until %@", until)) }
+    // Sent here on purpose ("Send to …"): kept like a local copy, no expiry line.
+    if (clip.sent) clip.byteSize?.takeIf { !clip.kind.isTextual }?.let { parts.add(Fmt.bytes(it)) }
+    else clip.receivedFile?.let { r -> val until = Fmt.time(r.expiresAtMs); parts.add(if (r.downloaded) tf("Here until %@", until) else tf("Download until %@", until)) }
     return parts.joinToString(" · ")
 }
 

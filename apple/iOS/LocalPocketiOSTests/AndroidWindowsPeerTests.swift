@@ -51,10 +51,12 @@ final class AndroidWindowsPeerTests: XCTestCase {
 
     func testDeleteConfirmation() {
         // Case: delete confirmation text with a Mac, a PC, an Android phone, mixed kinds, no other device.
-        // Expected: the Mac and no-device cases keep the old text; PC/Android name the kind; mixed says "all your devices".
+        // Expected: the Mac case keeps the old text; with no other device of mine it no longer claims a Mac
+        // ("It is in Recently Deleted for 30 days.", journey finding F1); PC/Android name the kind; mixed says
+        // "all your devices".
         let old = "It leaves your iPhone and your Mac. You can restore it for 30 days."
         XCTAssertEqual(PeerWording.deleteMessage([me, dev("MacBook", .mac)]), old)
-        XCTAssertEqual(PeerWording.deleteMessage([me]), old)
+        XCTAssertEqual(PeerWording.deleteMessage([me]), "It is in Recently Deleted for 30 days.")
         XCTAssertEqual(PeerWording.deleteMessage([me, dev("Desk PC", .windows)]), "It leaves your iPhone and your PC. You can restore it for 30 days.")
         XCTAssertEqual(PeerWording.deleteMessage([me, dev("Pixel 9", .android)]), "It leaves your iPhone and your Android phone. You can restore it for 30 days.")
         XCTAssertEqual(PeerWording.deleteMessage([me, dev("Desk PC", .windows), dev("MacBook", .mac)]), "It leaves all your devices. You can restore it for 30 days.")

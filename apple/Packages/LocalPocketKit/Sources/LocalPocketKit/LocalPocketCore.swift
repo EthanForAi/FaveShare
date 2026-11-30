@@ -154,6 +154,15 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     func pendingJoinRequest() async -> IncomingJoinRequest?
     /// Accept (admit them as a new person) or decline.
     func answerJoinRequest(id: UInt64, accept: Bool) async throws
+
+    // MARK: Send to … (1.3, docs/protocol-send.md)
+    /// My other devices I can send to, computers first (never teammates). Empty without a group.
+    func sendTargets() async throws -> [SendTarget]
+    /// Sends `items` (at most 100) to one of `sendTargets()`. Throws when it can't be reached
+    /// (or a file is gone: `.sourceMissing`); a "no" from it is `.refused`.
+    func sendItems(to targetId: String, items: [SendItem], progress: SendProgressHandler?) async throws -> SendOutcome
+    /// The secret kit the iPhone Share Extension sends with; nil without a group.
+    func sendKit() async throws -> Data?
 }
 
 public extension LocalPocketCore {
@@ -168,6 +177,11 @@ public extension LocalPocketCore {
     func cancelJoinRequest(id: UInt64) async {}
     func pendingJoinRequest() async -> IncomingJoinRequest? { nil }
     func answerJoinRequest(id: UInt64, accept: Bool) async throws { throw CoreError.notFound }
+    func sendTargets() async throws -> [SendTarget] { [] }
+    func sendItems(to targetId: String, items: [SendItem], progress: SendProgressHandler?) async throws -> SendOutcome {
+        .refused(.notYourDevice, neededBytes: 0)
+    }
+    func sendKit() async throws -> Data? { nil }
 
     func createGroup(password: String) async throws {
         try await createGroup(password: password, personName: nil)

@@ -33,9 +33,6 @@ Stop syncing this iPhone	Stop syncing this phone
 Stop syncing this iPhone?	Stop syncing this phone?
 This iPhone stopped syncing. Its favorites stay here.	This phone stopped syncing. Its favorites stay here.
 This iPhone already syncs with other devices. To join different ones, first tap Stop syncing this iPhone under Devices.	This phone already syncs with other devices. To join different ones, first tap Stop syncing this phone under Devices.
-Sync your Mac and iPhone over your Wi-Fi	Sync all your devices over your Wi-Fi
-One subscription covers your iPhone and Mac, after a free first month. Without it your favorites stay viewable and shareable; saving new ones and syncing are paused.	The subscription starts with a free first month. Without it your favorites stay viewable and shareable; saving new ones and syncing are paused. Purchases on Google Play don't carry over to the App Store.
-Sync is paused. Subscribe to keep your Mac and iPhone in sync.	Sync is paused. Subscribe to keep your devices in sync.
 Open FaveShare on their iPhone or Mac, on the same Wi-Fi. Tap Invite, check that both screens show the same number, and they tap Accept.	Open FaveShare on their phone or computer, on the same Wi-Fi. Tap Invite, check that both screens show the same number, and they tap Accept.
 This iPhone leaves its current group first and stops syncing with %@. To link your own devices again, use Add my device.	This phone leaves its current group first and stops syncing with %@. To link your own devices again, use Add my device.
 This iPhone stops syncing with your other devices, like your Mac, and with your team. Favorites already on it stay. To sync again, scan a code from your Mac or accept an invitation.	This phone stops syncing with your other devices and with your team. Favorites already on it stay. To sync again, scan a code from another device or accept an invitation.
@@ -43,14 +40,8 @@ This iPhone stops syncing with your other devices, like your Mac, and with your 
 Open FaveShare on your other iPhone or Mac, on the same Wi-Fi. Tap Add, check that both screens show the same number, and tap Accept there. Everything syncs, including Only me.	Open FaveShare on your other phone or computer, on the same Wi-Fi. Tap Add, check that both screens show the same number, and tap Accept there. Everything syncs, including Only me.
 This iPhone is now linked with %@	This phone is now linked with %@
 This iPhone was removed from its group. Favorites saved here stay on this iPhone.	This phone was removed from its group. Favorites saved here stay on this phone.
-Try it free for a month. Cancel anytime in Settings.	Try it free for a month. Cancel anytime in Google Play.
 from Photos	from Gallery
-Manage Subscription	Manage in Google Play
 Sync	Sync
-1 month free, then %@ a month	1 month free, then %@ a month
-Terms of Use	Terms of Use
-Privacy Policy	Privacy Policy
-Google Play isn't available right now. Try again later.	Google Play isn't available right now. Try again later.
 Point the camera at the code on the other device.	Point the camera at the code on the other device.
 Scan with the camera	Scan with the camera
 Or type the code	Or type the code
@@ -58,9 +49,3 @@ Paste the code	Paste the code
 Saved from the share sheet	Saved from the share sheet
 Saved %lld shared items	Saved %lld shared items
 Paste	Paste
-Have a review code?	Have a review code?
-Review code	Review code
-Unlock	Unlock
-That code didn't work.	That code didn't work.
-Too many tries. Try again in a minute.	Too many tries. Try again in a minute.
-Unlocked for review until %@	Unlocked for review until %@

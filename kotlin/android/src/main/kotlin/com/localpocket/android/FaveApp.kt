@@ -29,7 +29,6 @@ class AppHolder(
     val coordinator: SyncCoordinator,
     val model: AppModel,
     val thumbnails: ThumbnailService,
-    val billing: PlayBilling?,
     val clipboard: ClipboardAccess,
 )
 
@@ -75,29 +74,25 @@ class FaveApp : Application() {
             val core = RustFaveCore.start(libraryDir, name, DeviceKind.ANDROID, secrets, RustFaveCore.Profile.PHONE,
                 RustFaveCore.Options(listenPort = options.listenPort, modelName = model))
             val coordinator = SyncCoordinator(core, scope, AndroidNetworkMonitor(this), NsdAdvertiser(this), NsdBrowser(this))
-            val unlocked = BuildConfig.LP_UNLOCKED || options.unlocked
-            val billing = if (unlocked) null else PlayBilling(this)
-            val sub = SubscriptionState(alwaysUnlocked = unlocked && options.subscription == null, forced = SubscriptionState.forcedState(options.subscription), billing = billing,
-                review = if (unlocked) null else com.localpocket.shared.state.ReviewUnlock(BuildConfig.LP_REVIEW_CODE, BuildConfig.LP_REVIEW_UNTIL, com.localpocket.android.platform.ReviewPrefs(this)))
+            // Android is free, like Windows (design D12): no store, always unlocked.
+            val sub = freeSubscription()
             val clipboard = ClipboardAccess(this)
             val thumbs = ThumbnailService(core, scope)
             val app = AppModel(core, scope, coordinator, sub,
                 readClipboardIfChanged = if (options.noClipboardCheck) null else { skip -> clipboard.readIfChanged(skip) },
                 attachClipThumbnail = { id -> ClipThumbs.attach(core, id) },
                 afterImport = { thumbs.backfill() },
-                modelName = model)
+                modelName = model,
+                writeSentToClipboard = { plan -> SentClipboard.write(this, clipboard, plan) })
             sub.start(scope)
             coordinator.start()
-            scope.launch {
-                sub.state.collect { coordinator.syncEntitled = sub.allowsPaidFeatures }
-            }
             thumbs.backfill()
             for ((h, p) in options.staticPeers) scope.launch { runCatching { core.addPeer(h, p) } }
             if (BuildConfig.DEBUG && options.xpAgent) {
                 // Cross-platform test agent (scripts/xp/): commands arrive in files/xp via `adb exec-in run-as`.
                 com.localpocket.shared.xp.XpAgent(File(filesDir, "xp"), core, "android", scope, onChange = { app.reloadAll() }).start()
             }
-            AppHolder(core, coordinator, app, thumbs, billing, clipboard).also { holder = it; startError = null }
+            AppHolder(core, coordinator, app, thumbs, clipboard).also { holder = it; startError = null }
         } catch (e: CoreError) {
             startError = e.message; null
         } catch (e: Throwable) {
@@ -115,14 +110,32 @@ class FaveApp : Application() {
     }
 }
 
+/**
+ * Writes a "Send to …" arrival to the clipboard exactly like History's Copy (MainActivity's
+ * copyText / copyFile): text as plain text, files as content URIs of a named copy.
+ */
+object SentClipboard {
+    fun write(context: android.content.Context, clipboard: ClipboardAccess, plan: com.localpocket.shared.state.SentItems.Plan): Boolean = when (plan) {
+        is com.localpocket.shared.state.SentItems.Plan.Text -> { clipboard.copyText(plan.text); true }
+        is com.localpocket.shared.state.SentItems.Plan.Picture -> {
+            val f = ShareOut.namedCopy(context, plan.path, plan.name)
+            clipboard.copyUri(ShareOut.uri(context, f), f.name); true
+        }
+        is com.localpocket.shared.state.SentItems.Plan.Files -> {
+            clipboard.copyUris(plan.files.map { r -> ShareOut.namedCopy(context, r.path, r.name).let { f -> ShareOut.uri(context, f) to f.name } }); true
+        }
+        com.localpocket.shared.state.SentItems.Plan.Nothing -> false
+    }
+}
+
+/** Android is free (design D12): the same always-unlocked state Windows uses, no store behind it. */
+fun freeSubscription(): SubscriptionState = SubscriptionState(alwaysUnlocked = true)
+
 /** Launch options for tests and screenshots (intent extras on MainActivity, or set by instrumentation). */
 data class LaunchOptions(
     val freshData: Boolean = false,
     val forceOnboarding: Boolean = false,
     val noClipboardCheck: Boolean = false,
-    val unlocked: Boolean = false,
-    /** active | trial | inactive */
-    val subscription: String? = null,
     val listenPort: Int? = null,
     val staticPeers: List<Pair<String, Int>> = emptyList(),
     /** Debug: run the cross-platform test agent on `files/xp` (`--ez lp.xp true`). */

@@ -23,6 +23,7 @@ mod invite;
 mod layer;
 mod shared;
 mod node;
+mod send;
 mod status;
 mod types;
 mod wire;
@@ -31,6 +32,10 @@ pub use ask::{MAX_JOIN_REQUESTS_PER_WINDOW, MAX_REQUESTS_PER_DEVICE};
 pub use config::{FrameTap, NodeConfig, Tuning};
 pub use node::{kind_code, Invite, JoinChoice, Node, DEVICE_CODE_TTL};
 pub use types::*;
+pub use send::{
+    send_with_kit, KitTarget, SendItem, SendKit, SendOutcome, SendProgress, SendRefusal,
+    SendTarget, MAX_SEND_ITEMS,
+};
 
 // Re-exports so users of the node need not depend on every crate.
 pub use lp_crypto::{FileSecretStore, KdfParams, MemorySecretStore, SecretStore};

@@ -405,12 +405,22 @@ enum PeerWording {
         return String(localized: "\(kind.displayName) away")
     }
 
-    /// Body of the delete confirmation.
+    /// Body of the delete confirmation. `members`: this person's devices only (never a teammate's).
     static func deleteMessage(_ members: [DeviceInfo]) -> String {
-        guard hasOthers(members) else { return String(localized: "It leaves your iPhone and your Mac. You can restore it for 30 days.") }
+        guard hasOthers(members) else { return String(localized: "It is in Recently Deleted for 30 days.") }
         guard let kind = sharedKind(members) else { return String(localized: "It leaves all your devices. You can restore it for 30 days.") }
         if kind == .mac { return String(localized: "It leaves your iPhone and your Mac. You can restore it for 30 days.") }
         return String(localized: "It leaves your iPhone and your \(kind.displayName). You can restore it for 30 days.")
+    }
+
+    /// The delete button: "Delete" with no other device of mine, "Delete on both" with one,
+    /// "Delete on all devices" with more. `members`: this person's devices only.
+    static func deleteButton(_ members: [DeviceInfo]) -> String {
+        switch members.filter({ !$0.isThisDevice }).count {
+        case 0: return String(localized: "Delete")
+        case 1: return String(localized: "Delete on both")
+        default: return String(localized: "Delete on all devices")
+        }
     }
 }
 
@@ -477,7 +487,7 @@ struct DeleteConfirmSheet: View {
             Text(PeerWording.deleteMessage(members))
                 .font(.subheadline).foregroundStyle(LP.muted)
             Spacer(minLength: 0)
-            Button("Delete on both") { dismiss(); onDelete() }
+            Button(PeerWording.deleteButton(members)) { dismiss(); onDelete() }
                 .buttonStyle(BigButtonStyle(kind: .danger))
                 .accessibilityIdentifier("delete.confirm")
             Button("Cancel") { dismiss() }.buttonStyle(BigButtonStyle(kind: .ghost))

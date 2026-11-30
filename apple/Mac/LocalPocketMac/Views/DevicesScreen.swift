@@ -374,13 +374,7 @@ private struct LeaveSharedRow: View {
         }
         .confirmationDialog(Text("Leave the shared group?"), isPresented: $confirm, titleVisibility: .visible) {
             Button("Leave shared group", role: .destructive) {
-                Task {
-                    do {
-                        try await env.core.leaveSharedGroup()
-                        await env.devices.refresh()
-                        env.toasts.show(String(localized: "You left the shared group. Your devices are still linked."))
-                    } catch { env.toasts.show(error: error) }
-                }
+                Task { await env.devices.leaveSharedGroup() }
             }
         } message: {
             Text("All your devices leave together and stay linked to each other. The others keep what they already have.")

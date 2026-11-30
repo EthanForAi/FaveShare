@@ -33,10 +33,10 @@ final class MappingTests: XCTestCase {
     static func clip(kind: FfiFavoriteKind = .text, text: String = "hello", storedAs: FfiStoredAs = .text(bytes: 5),
                      sourceMissing: Bool = false, favoritedAs: String? = nil, byteSize: UInt64? = 5, pinned: Bool = false,
                      sourceApp: String? = nil, mime: String? = nil, fromDeviceName: String? = nil,
-                     receivedFile: FfiReceivedFile? = nil) -> FfiHistoryClip {
+                     receivedFile: FfiReceivedFile? = nil, sent: Bool = false) -> FfiHistoryClip {
         FfiHistoryClip(id: "c1", kind: kind, text: text, sourceApp: sourceApp, copiedMs: 1_500, byteSize: byteSize, storedAs: storedAs,
                        pinned: pinned, sourceMissing: sourceMissing, favoritedAs: favoritedAs, mime: mime,
-                       fromDeviceName: fromDeviceName, receivedFile: receivedFile)
+                       fromDeviceName: fromDeviceName, receivedFile: receivedFile, sent: sent)
     }
 
     // MARK: Basics
@@ -468,11 +468,11 @@ final class MappingTests: XCTestCase {
         // Expected: identical Settings after the round trip, FFI fields exactly mirrored.
         let s = Settings(historyEnabled: false, historyRetentionDays: 90, historyCacheLimitMB: 2048, skipConcealed: false,
                          excludedApps: ["a", "b"], phoneAutoDownloadMB: -1, checkClipboardOnOpen: false, syncPaused: true,
-                         clipboardSync: false, clipFileMinutes: 60)
+                         clipboardSync: false, clipFileMinutes: 60, sentToClipboard: false)
         let f = Map.ffiSettings(s)
         XCTAssertEqual(f, FfiSettings(historyEnabled: false, historyRetentionDays: 90, historyCacheLimitMb: 2048, skipConcealed: false,
                                       excludedApps: ["a", "b"], phoneAutoDownloadMb: -1, checkClipboardOnOpen: false, syncPaused: true,
-                                      clipboardSync: false, clipFileMinutes: 60))
+                                      clipboardSync: false, clipFileMinutes: 60, sentToClipboard: false))
         XCTAssertEqual(Map.settings(f), s)
     }
 

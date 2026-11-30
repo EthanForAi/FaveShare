@@ -1,0 +1,138 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "comment": "Privacy - Local Network Usage Description",
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعثر FaveShare على أجهزتك الأخرى على شبكة Wi-Fi هذه ليرسل ما تشاركه إليها مباشرةً. لا يذهب شيء إلى الإنترنت."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare findet deine anderen Geräte in diesem WLAN, um Geteiltes direkt an sie zu senden. Es wird nichts ins Internet gesendet."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "FaveShare finds your other devices on this Wi-Fi to send what you share straight to them. Nothing goes to the internet."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare encuentra tus otros dispositivos en esta Wi-Fi para enviarles directamente lo que compartes. Nada sale a internet."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare trouve vos autres appareils sur ce Wi-Fi pour leur envoyer directement ce que vous partagez. Rien ne passe par Internet."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare इस Wi-Fi पर आपके दूसरे डिवाइस ढूँढता है ताकि आप जो शेयर करें वह सीधे उन तक जाए। कुछ भी इंटरनेट पर नहीं जाता।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare menemukan perangkat Anda yang lain di Wi-Fi ini untuk mengirim yang Anda bagikan langsung ke sana. Tidak ada yang dikirim ke internet."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare trova gli altri tuoi dispositivi su questa rete Wi-Fi per inviare loro direttamente ciò che condividi. Niente passa da internet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare はこの Wi-Fi 上のほかの機器を見つけ、共有したものを直接送ります。インターネットには何も送りません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare는 이 Wi-Fi에서 내 다른 기기를 찾아 공유한 항목을 바로 보냅니다. 인터넷으로는 아무것도 전송되지 않습니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare mencari peranti lain anda pada Wi-Fi ini untuk menghantar apa yang anda kongsi terus kepadanya. Tiada apa-apa dihantar ke internet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare vindt je andere apparaten op dit wifi om wat je deelt direct naar ze te sturen. Er gaat niets naar het internet."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare znajduje Twoje inne urządzenia w tej sieci Wi-Fi, aby wysyłać im bezpośrednio to, co udostępniasz. Nic nie trafia do internetu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FaveShare encontra seus outros dispositivos nesta rede Wi-Fi para enviar direto a eles o que você compartilha. Nada vai para a internet."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare находит другие ваши устройства в этой сети Wi-Fi, чтобы отправлять им то, чем вы делитесь, напрямую. Ничего не уходит в интернет."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare ค้นหาอุปกรณ์อื่นของคุณใน Wi-Fi นี้เพื่อส่งสิ่งที่คุณแชร์ไปยังอุปกรณ์เหล่านั้นโดยตรง ไม่มีสิ่งใดออกไปยังอินเทอร์เน็ต"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare, paylaştıklarınızı doğrudan göndermek için bu Wi-Fi'daki diğer cihazlarınızı bulur. Hiçbir şey internete gitmez."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare знаходить інші ваші пристрої в цій мережі Wi-Fi, щоб надсилати їм те, чим ви ділитеся, напряму. Нічого не потрапляє в інтернет."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare tìm các thiết bị khác của bạn trên Wi-Fi này để gửi thẳng những gì bạn chia sẻ tới chúng. Không có gì đi ra internet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare 会在这个 Wi-Fi 上找到你的其他设备，把你分享的内容直接发给它们。不经过互联网。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FaveShare 會在這個 Wi-Fi 上找到你的其他裝置，把你分享的內容直接傳給它們。不經過網際網路。"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

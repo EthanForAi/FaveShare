@@ -260,6 +260,10 @@ impl ClipSource for Store {
             .history()
             .clips_since(now.saturating_sub(CLIP_TEXT_OFFER_MS))?
         {
+            // Sent to this device on purpose: it stays here, it is not passed on.
+            if c.sent {
+                continue;
+            }
             let origin = c.from_device.unwrap_or(self.device);
             if c.kind.is_textual() {
                 out.push(ClipOffer {

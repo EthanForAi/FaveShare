@@ -83,7 +83,7 @@ struct FavoritesView: View {
             }
             .sheet(isPresented: $model.showAddSheet) { AddSheet(defaultCollection: scope.collectionId) }
             .sheet(item: $pendingDelete) { f in
-                DeleteConfirmSheet(title: f.title, members: model.groupState?.members ?? []) { Task { await model.delete(id: f.id, title: f.title) } }
+                DeleteConfirmSheet(title: f.title, members: model.myOtherDevices) { Task { await model.delete(id: f.id, title: f.title) } }
             }
             .alert("New collection", isPresented: $naming) {
                 TextField("Name", text: $newName)

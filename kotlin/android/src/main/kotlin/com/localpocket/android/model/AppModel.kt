@@ -12,6 +12,7 @@ import com.localpocket.android.platform.PastedContent
 import com.localpocket.android.platform.SyncControl
 import com.localpocket.core.*
 import com.localpocket.shared.state.FaveAppState
+import com.localpocket.shared.state.SentItems
 import com.localpocket.shared.state.SubscriptionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -59,6 +60,11 @@ class AppModel(
     /** This phone's model ("Pixel 9"), to name the device after the person. */
     private val modelName: String = "Android",
     private val toastMs: Long = 2600,
+    /**
+     * "Send to …" arrivals: puts the plan on the clipboard through the same path as History's Copy
+     * (marked as our own write, so the next open does not record it again). True if written.
+     */
+    private val writeSentToClipboard: (suspend (SentItems.Plan) -> Boolean)? = null,
 ) {
     val states = FaveAppState(core, scope, subscription)
 
@@ -79,7 +85,6 @@ class AppModel(
     /** Detail screens on the Favorites stack (favorite ids). */
     val favoritesPath = mutableStateListOf<String>()
     var showAddSheet by mutableStateOf(false)
-    var showPaywall by mutableStateOf(false)
     var onboarding by mutableStateOf<OnboardingEntry?>(null)
     var nearby by mutableStateOf<List<NearbyDevice>>(emptyList())
     var incomingInvite by mutableStateOf<IncomingInvite?>(null)
@@ -94,12 +99,8 @@ class AppModel(
 
     private var startJob: Job? = null
 
-    /** True when paid features may be used; otherwise opens the subscription screen. */
-    fun requirePaid(): Boolean {
-        if (subscription.allowsPaidFeatures) return true
-        showPaywall = true
-        return false
-    }
+    /** True when paid features may be used: always on Android, which is free (design D12, no paywall). */
+    fun requirePaid(): Boolean = subscription.allowsPaidFeatures
 
     // Lifecycle
 
@@ -134,6 +135,7 @@ class AppModel(
             CoreEvent.HistoryChanged -> historyVersion++
             CoreEvent.MembersChanged -> scope.launch { reloadGroup() }
             CoreEvent.SyncStatusChanged -> scope.launch { syncStatus = core.syncStatus() }
+            is CoreEvent.SentItemsArrived -> scope.launch { sentArrived(e) }
             is CoreEvent.ItemArrived -> {
                 arrived.add(e.id)
                 libraryVersion++
@@ -512,6 +514,16 @@ class AppModel(
         libraryVersion++
         sync.refreshAdvertisement()
         syncNow()
+    }
+
+    /** protocol-send §8: History refreshed; the items on the clipboard when the setting is on; a toast either way. */
+    suspend fun sentArrived(e: CoreEvent.SentItemsArrived) {
+        historyVersion++
+        val on = runCatching { core.settings() }.getOrDefault(settings).sentToClipboard
+        val clips = SentItems.load(core, e.clipIds)
+        val writer = writeSentToClipboard
+        val copied = on && writer != null && clips.isNotEmpty() && runCatching { writer(SentItems.plan(core, clips)) }.getOrDefault(false)
+        show(SentItems.toast(clips, e.clipIds.size, e.fromName, copied, { t(it) }, { k, a -> tf(k, *a) }), ToastTone.SUN)
     }
 
     // Toasts

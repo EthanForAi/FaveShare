@@ -108,6 +108,9 @@ pub struct HistoryClip {
     pub want: bool,
     /// When a received file finished downloading.
     pub downloaded_at_ms: Option<u64>,
+    /// Sent on purpose from another of this person's devices ("Send to …"): kept like a clip
+    /// copied here (History limits, not the clipboard window) and never offered on.
+    pub sent: bool,
 }
 
 /// Cleanup limits (from settings).
@@ -148,7 +151,7 @@ pub struct HistoryStore {
 const CLIP_COLS: &str =
     "id, kind, text, file_path, file_bookmark, name_only, file_name, byte_size, mime, cache_name, \
      cache_bytes, source_app, copied_at, pinned, source_missing, favorited_as, origin_device, \
-     asset_hash, want, downloaded_at";
+     asset_hash, want, downloaded_at, sent";
 
 fn rid(b: Vec<u8>) -> RecordId {
     RecordId(<[u8; 16]>::try_from(b.as_slice()).unwrap_or_default())
@@ -223,6 +226,7 @@ impl HistoryStore {
                 .map(AssetHash),
             want: r.get::<_, i64>(18)? != 0,
             downloaded_at_ms: r.get::<_, Option<i64>>(19)?.map(|v| v as u64),
+            sent: r.get::<_, i64>(20)? != 0,
         })
     }
 
@@ -483,6 +487,50 @@ impl HistoryStore {
         Ok(n > 0)
     }
 
+    /// An item another of this person's devices sent here ("Send to …"): text in the row, a
+    /// file already in the asset store under `hash`. Always a new clip (never merged with the
+    /// latest one), counted as downloaded now.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn insert_sent(
+        &self,
+        from: &DeviceId,
+        kind: FavoriteKind,
+        text: Option<&str>,
+        file_name: Option<&str>,
+        mime: Option<&str>,
+        size: Option<u64>,
+        hash: Option<&AssetHash>,
+        thumb: Option<&[u8]>,
+        now_ms: u64,
+    ) -> Result<RecordId> {
+        let id = RecordId::new();
+        let key = sha256(&[b"s:".as_slice(), &id.0].concat()).0.to_vec();
+        let textual = kind.is_textual();
+        let conn = lock(&self.conn);
+        conn.execute(
+            "INSERT INTO clip(id, kind, text, file_name, byte_size, mime, cache_bytes, copied_at,
+               pinned, source_missing, content_key, origin_device, asset_hash, want, downloaded_at,
+               thumb, sent)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, 0, ?7, 0, 0, ?8, ?9, ?10, 0, ?11, ?12, 1)",
+            params![
+                &id.0[..],
+                kind.as_str(),
+                if textual { text } else { None },
+                if textual { None } else { file_name },
+                size.map(|v| v as i64),
+                mime,
+                now_ms as i64,
+                key,
+                &from.0[..],
+                hash.map(|h| h.0.to_vec()),
+                if textual { None } else { Some(now_ms as i64) },
+                thumb_ok(thumb),
+            ],
+        )
+        .db()?;
+        Ok(id)
+    }
+
     /// Store the preview of an image or file clip (made by the app). Too big ones are ignored.
     pub fn set_thumb(&self, id: &RecordId, thumb: &[u8]) -> Result<()> {
         let Some(t) = thumb_ok(Some(thumb)) else {
@@ -547,7 +595,7 @@ impl HistoryStore {
     pub(crate) fn expire_received(&self, now_ms: u64, ttl_ms: u64) -> Result<Vec<AssetHash>> {
         let conn = lock(&self.conn);
         let cutoff = now_ms.saturating_sub(ttl_ms) as i64;
-        let cond = "origin_device IS NOT NULL AND asset_hash IS NOT NULL AND pinned = 0 AND
+        let cond = "origin_device IS NOT NULL AND asset_hash IS NOT NULL AND pinned = 0 AND sent = 0 AND
              ((downloaded_at IS NULL AND copied_at < ?1) OR (downloaded_at IS NOT NULL AND downloaded_at < ?1))";
         let hashes: Vec<Vec<u8>> = {
             let mut st = conn
@@ -954,7 +1002,27 @@ impl Store {
                 }
             }
         }
+        // A file from another of my devices (sent here, or a downloaded clipboard file): its
+        // bytes are in the asset store under its hash, with no path of its own.
+        let received_asset = match (clip.from_device, clip.asset_hash) {
+            (Some(_), Some(h)) if !clip.kind.is_textual() && resolved_path.is_none() => {
+                Some(self.paths.asset(&h)).filter(|p| p.is_file())
+            }
+            _ => None,
+        };
         let result = match clip.kind {
+            _ if received_asset.is_some() => {
+                let asset = received_asset.expect("checked");
+                let filename = crate::clips::clip_file_name(&clip.text, clip.kind, clip.mime.as_deref());
+                self.import_file_with(
+                    &asset,
+                    ImportOptions {
+                        filename: Some(filename),
+                        mime: clip.mime.clone(),
+                        ..Default::default()
+                    },
+                )?
+            }
             k if k.is_textual() => {
                 let id = self.create_text(k, None, &clip.text, None)?;
                 SaveResult {

@@ -742,7 +742,9 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     public func simulateClipDownloadFinished(id: String) {
         let ttl = clipFileTTL
         guard let data = lock.withLock({ receivedFiles[id] }) else { return }
-        try? data.write(to: receivedFileURL(id))
+        let fileURL = receivedFileURL(id)
+        try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: fileURL)
         updateClip(id) {
             $0.receivedFile?.requested = true
             $0.receivedFile?.downloaded = true
@@ -754,12 +756,12 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     /// The core's cleanup: received files past their time leave History (pinned ones stay).
     public func simulateClipFilesExpired(now: Date = Date()) {
         let gone: [String] = lock.withLock {
-            let ids = clips.filter { !$0.pinned && ($0.receivedFile.map { $0.expiresAt < now } ?? false) }.map(\.id)
+            let ids = clips.filter { !$0.pinned && !$0.sent && ($0.receivedFile.map { $0.expiresAt < now } ?? false) }.map(\.id)
             clips.removeAll { ids.contains($0.id) }
             ids.forEach { receivedFiles[$0] = nil; clipThumbs[$0] = nil }
             return ids
         }
-        gone.forEach { try? FileManager.default.removeItem(at: receivedFileURL($0)) }
+        gone.forEach { try? FileManager.default.removeItem(at: filesDir.appendingPathComponent("received-\($0)", isDirectory: true)) }
         if !gone.isEmpty { emit(.historyChanged) }
     }
 
@@ -780,7 +782,22 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     }
 
     /// Like the core's asset store: named by id, no extension.
-    private func receivedFileURL(_ id: String) -> URL { filesDir.appendingPathComponent("received-\(id)") }
+    /// Like the core's `clip-<id>/<name>` link: the clip's name with the extension of its type, so a
+    /// received picture copies as a picture.
+    private func receivedFileURL(_ id: String) -> URL {
+        let c = lock.withLock { clips.first { $0.id == id } }
+        var name = c?.text.replacingOccurrences(of: "/", with: "-") ?? "File"
+        if name.isEmpty { name = "File" }
+        if (name as NSString).pathExtension.isEmpty, let mime = c?.mime?.split(separator: ";").first,
+           let ext = UTType(mimeType: String(mime).trimmingCharacters(in: .whitespaces).lowercased())?.preferredFilenameExtension {
+            name += "." + ext
+        }
+        return filesDir.appendingPathComponent("received-\(id)", isDirectory: true).appendingPathComponent(name)
+    }
+    /// A sent file keeps its name (like the core's `clip-<id>/<name>` link), so it pastes as itself.
+    private func sentFileURL(_ id: String, name: String) -> URL {
+        filesDir.appendingPathComponent("sent-\(id)", isDirectory: true).appendingPathComponent(name)
+    }
     private var clipThumbs: [String: Data] = [:]
     /// Same limit as the core: 1 byte to 24 KB; a clip that is not (or no longer) here is ignored.
     public func setClipThumbnail(id: String, jpeg: Data) async throws {
@@ -1074,6 +1091,81 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
 
     // MARK: Settings
 
+    // MARK: Send to … (simulated like the core)
+
+    /// The linked peer when it is another of my devices (teammates are never targets).
+    public func sendTargets() async throws -> [SendTarget] {
+        guard hasGroup, !removed else { return [] }
+        guard linked, let p = peer else { return [] }
+        return SendText.ordered([SendTarget(id: p.deviceId, name: p.deviceName, kind: p.deviceKind, online: canSend,
+                                            lastSeen: canSend ? Date() : nil)])
+    }
+
+    /// Every send that reached this mock's targets: what the share card sent, for tests.
+    public private(set) var sentLog: [(targetId: String, items: [SendItem])] = []
+    /// Tests: make the next sends throw this (e.g. `.other("unreachable")`, `.sourceMissing`).
+    public var sendError: CoreError?
+
+    public func sendItems(to targetId: String, items: [SendItem], progress: SendProgressHandler?) async throws -> SendOutcome {
+        if let e = sendError { throw e }
+        guard !items.isEmpty, items.count <= 100 else { throw CoreError.invalid("send 1 to 100 items") }
+        guard let p = peer, linked, p.deviceId == targetId else { return .refused(.notYourDevice, neededBytes: 0) }
+        guard canSend else { throw CoreError.other(CoreText.l("The other device didn't answer in time. Try again.")) }
+        for i in items where !i.kind.isTextual {
+            guard let u = i.fileURL, FileManager.default.fileExists(atPath: u.path) else { throw CoreError.sourceMissing }
+        }
+        guard await p.settings().historyEnabled else { return .refused(.historyOff, neededBytes: 0) }
+        let total = items.reduce(Int64(0)) { sum, i in
+            sum + (i.fileURL.flatMap { ((try? FileManager.default.attributesOfItem(atPath: $0.path))?[.size] as? NSNumber)?.int64Value } ?? 0)
+        }
+        progress?(0, total)
+        lock.withLock { sentLog.append((targetId, items)) }
+        let ids = p.simulateSentArrival(items, fromDeviceId: deviceId, fromName: deviceName)
+        progress?(total, total)
+        return .sent(stored: ids.count, failed: 0)
+    }
+
+    /// Mock kit: present while in a group with a target.
+    public func sendKit() async throws -> Data? {
+        hasGroup && !removed ? Data("mock-send-kit:\(deviceId)".utf8) : nil
+    }
+
+    /// Items sent here from `fromName` arrive like the core makes them: History entries marked
+    /// `sent`, files already downloaded with no expiry, then `.sentItemsArrived` (oldest first).
+    @discardableResult
+    public func simulateSentArrival(_ items: [SendItem], fromDeviceId: String = "mock-iphone", fromName: String = "iPhone 17") -> [String] {
+        guard lock.withLock({ _settings.historyEnabled }) else { return [] }
+        var ids: [String] = []
+        let now = Date()
+        for (n, i) in items.enumerated() {
+            let id = Self.newId()
+            let textual = i.kind.isTextual
+            var size: Int64 = 0
+            var data = Data()
+            if !textual, let u = i.fileURL, let d = try? Data(contentsOf: u, options: .mappedIfSafe) { data = d; size = Int64(d.count) }
+            let text = textual ? (i.text ?? "") : (i.name ?? i.fileURL?.lastPathComponent ?? CoreText.kindWord(i.kind))
+            if textual { size = Int64(text.utf8.count) }
+            let c = HistoryClip(id: id, kind: i.kind, text: text, sourceApp: nil, copiedAt: now.addingTimeInterval(Double(n) * 0.001), byteSize: size,
+                                storedAs: textual ? CoreText.storedTextCharacters(text.count) : CoreText.storedExpired,
+                                pinned: false, sourceMissing: false, favorited: false, fromDevice: fromName,
+                                receivedFile: textual ? nil : ReceivedFile(requested: true, downloaded: true, expiresAt: Date(timeIntervalSince1970: 0)),
+                                mime: i.mime, sent: true)
+            if !textual {
+                let u = sentFileURL(id, name: text)
+                try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try? data.write(to: u)
+            }
+            lock.withLock {
+                clips.insert(c, at: 0)
+                if let t = i.thumb, !textual { clipThumbs[id] = t }
+            }
+            ids.append(id)
+        }
+        emit(.historyChanged)
+        emit(.sentItemsArrived(fromDeviceId: fromDeviceId, fromName: fromName, clipIds: ids))
+        return ids
+    }
+
     public func settings() async -> Settings { _settings }
     public func updateSettings(_ s: Settings) async throws {
         var s = s
@@ -1093,6 +1185,10 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         guard let c = lock.withLock({ clips.first { $0.id == id } }) else { throw CoreError.notFound }
         if c.kind.isTextual { return .text(c.text) }
         if c.sourceMissing || c.nameOnly { return .unavailable }
+        if c.sent, !c.kind.isTextual {
+            let url = sentFileURL(c.id, name: c.text)
+            return FileManager.default.fileExists(atPath: url.path) ? .file(url) : .unavailable
+        }
         if let r = c.receivedFile {
             // Like the core: a copy from another device is a file only once downloaded.
             let url = receivedFileURL(c.id)

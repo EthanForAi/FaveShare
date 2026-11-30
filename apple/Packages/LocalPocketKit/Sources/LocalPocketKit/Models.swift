@@ -222,10 +222,14 @@ public struct HistoryClip: Identifiable, Hashable, Sendable {
     public var receivedFile: ReceivedFile?
     /// MIME type of an image or file, when known (names the file for previews).
     public var mime: String?
+    /// Sent here on purpose from another of your devices ("Send to …"): kept like any History
+    /// item, already downloaded, no expiry.
+    public var sent: Bool
     public init(id: String, kind: FavoriteKind, text: String, sourceApp: String?, copiedAt: Date, byteSize: Int64?, storedAs: String,
                 pinned: Bool, sourceMissing: Bool, favorited: Bool, nameOnly: Bool = false, fromDevice: String? = nil,
-                receivedFile: ReceivedFile? = nil, mime: String? = nil) {
+                receivedFile: ReceivedFile? = nil, mime: String? = nil, sent: Bool = false) {
         self.mime = mime
+        self.sent = sent
         self.id = id; self.kind = kind; self.text = text; self.sourceApp = sourceApp; self.copiedAt = copiedAt; self.byteSize = byteSize
         self.storedAs = storedAs; self.pinned = pinned; self.sourceMissing = sourceMissing; self.favorited = favorited; self.nameOnly = nameOnly
         self.fromDevice = fromDevice; self.receivedFile = receivedFile
@@ -621,9 +625,12 @@ public struct Settings: Hashable, Sendable {
     public var clipboardSync: Bool
     /// Minutes a received image or file stays: 10, 30, 60.
     public var clipFileMinutes: Int
+    /// Put items sent from your other devices ("Send to …") on the clipboard.
+    public var sentToClipboard: Bool
     public init(historyEnabled: Bool = true, historyRetentionDays: Int = 30, historyCacheLimitMB: Int = 500, skipConcealed: Bool = true,
                 excludedApps: [String] = [], phoneAutoDownloadMB: Int = 20, checkClipboardOnOpen: Bool = true, syncPaused: Bool = false,
-                clipboardSync: Bool = true, clipFileMinutes: Int = 30) {
+                clipboardSync: Bool = true, clipFileMinutes: Int = 30, sentToClipboard: Bool = true) {
+        self.sentToClipboard = sentToClipboard
         self.historyEnabled = historyEnabled; self.historyRetentionDays = historyRetentionDays; self.historyCacheLimitMB = historyCacheLimitMB
         self.skipConcealed = skipConcealed; self.excludedApps = excludedApps; self.phoneAutoDownloadMB = phoneAutoDownloadMB
         self.checkClipboardOnOpen = checkClipboardOnOpen; self.syncPaused = syncPaused
@@ -660,6 +667,9 @@ public enum CoreEvent: Sendable, Equatable {
     case joinRequestClosed(id: UInt64)
     /// How an "Ask to join" request this device sent ended.
     case joinRequestAnswered(id: UInt64, outcome: InviteOutcome)
+    /// Another of my devices sent these items here ("Send to …"); they are in History
+    /// (`clipIds`, oldest first). Put them on the clipboard when `Settings.sentToClipboard`.
+    case sentItemsArrived(fromDeviceId: String, fromName: String, clipIds: [String])
 }
 
 public enum TransferPauseReason: Sendable, Equatable {

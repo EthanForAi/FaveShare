@@ -3,6 +3,11 @@
 <resources>
     <string name="x_favorites"> · Preferiti: %1$d</string>
     <string name="x_a2a4da_mac">#%1$s</string>
+    <string name="x_from_x_is_in_history">%1$s da %2$s è nella Cronologia</string>
+    <string name="x_from_x_copied_ready_to_paste">%1$s da %2$s · copiato, pronto da incollare</string>
+    <string name="x_needs_x_more_free_space">%1$s ha bisogno di altri %2$s di spazio libero.</string>
+    <string name="x_items_from_x_are_in_history">%1$d elementi da %2$s sono nella Cronologia</string>
+    <string name="x_items_from_x_copied_ready_to_paste">%1$d elementi da %2$s · copiati, pronti da incollare</string>
     <string name="x_away">%1$s non nelle vicinanze</string>
     <string name="x_away_mac">%1$s non nelle vicinanze</string>
     <string name="x_by_x">%1$s da %2$s</string>
@@ -14,8 +19,10 @@
     <string name="x_is_answering_someone_else_try_again_in_1705fd">%1$s sta rispondendo a qualcun altro. Riprova tra un attimo.</string>
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s non è nelle vicinanze. Modifiche in attesa del suo ritorno: %2$d.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s non è nelle vicinanze. Apri FaveShare su quel dispositivo per aggiornarti.</string>
+    <string name="x_is_busy_try_again_in_a_moment">%1$s è occupato. Riprova tra un attimo.</string>
     <string name="x_is_now_one_of_your_devices">%1$s ora è uno dei tuoi dispositivi</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s è usato da un’altra app. Prova un altro comando.</string>
+    <string name="x_isn_t_one_of_your_devices_any_more">%1$s non è più uno dei tuoi dispositivi.</string>
     <string name="x_joined_the_group">%1$s si è unito al gruppo</string>
     <string name="x_joined_your_shared_group">%1$s ora fa parte del tuo gruppo condiviso</string>
     <string name="x_joined_your_team">%1$s ora fa parte del tuo team</string>
@@ -196,10 +203,12 @@
     <string name="couldn_t_import_x">Impossibile importare: %1$d</string>
     <string name="couldn_t_join_through_x_try_again">Impossibile unirsi tramite %1$s. Riprova.</string>
     <string name="couldn_t_join_make_sure_both_devices_are_5bd77b">Impossibile unirsi. Assicurati che entrambi i dispositivi siano sulla stessa rete Wi-Fi e riprova.</string>
+    <string name="couldn_t_reach_x_check_that_it_s_on_948360">Impossibile raggiungere %1$s. Controlla che sia acceso, che FaveShare sia aperto lì e che siate sulla stessa rete Wi-Fi.</string>
     <string name="couldn_t_reach_that_device_make_sure_faf1ac">Impossibile raggiungere il dispositivo. Assicurati che FaveShare sia aperta su quel dispositivo e che sia sulla stessa rete Wi-Fi.</string>
     <string name="couldn_t_reach_that_device_make_sure_it_276fe2">Impossibile raggiungere quel dispositivo. Assicurati che sia sulla stessa rete Wi-Fi e che FaveShare sia aperto.</string>
     <string name="couldn_t_reach_the_mac_check_that_both_c17297">Impossibile raggiungere il Mac. Controlla che siano entrambi sulla stessa rete Wi-Fi.</string>
     <string name="couldn_t_read_notes_storage_x">Impossibile leggere lo spazio di Note: %1$s</string>
+    <string name="couldn_t_read_one_of_the_items_try_ed1bbb">Impossibile leggere uno degli elementi. Prova a condividerlo di nuovo.</string>
     <string name="couldn_t_save_try_again">Impossibile salvare. Riprova.</string>
     <string name="create">Crea</string>
     <string name="create_a_collection_n">Crea una raccolta (⇧⌘N)</string>
@@ -567,6 +576,7 @@
     <string name="paused_until_you_re_on_wi_fi">In pausa finché non sei su Wi-Fi.</string>
     <string name="paused_free_up_x_on_this_iphone">In pausa. Libera %1$s su questo iPhone.</string>
     <string name="paused_it_continues_when_your_x_is_afd935">In pausa. Riprende quando il tuo %1$s è nelle vicinanze.</string>
+    <string name="photo">Foto</string>
     <string name="photo_or_video">Foto o video</string>
     <string name="photo_saved_in_full_quality">Foto salvata in qualità originale</string>
     <string name="pick_a_favorite">Scegli un preferito</string>
@@ -589,6 +599,7 @@
     <string name="private_by_design">Privato per progetto</string>
     <string name="put_all_notes_in">Metti tutte le note in</string>
     <string name="put_all_reminders_in">Metti tutti i promemoria in</string>
+    <string name="put_items_sent_from_your_other_devices_15de29">Metti negli appunti gli elementi inviati dagli altri tuoi dispositivi</string>
     <string name="qr_code">Codice QR</string>
     <string name="quick_look">Anteprima rapida</string>
     <string name="quick_panel_306480">Pannello rapido</string>
@@ -676,7 +687,13 @@
     <string name="select_none">Deseleziona tutto</string>
     <string name="select_a_favorite_to_see_it_here">Seleziona un preferito per vederlo qui.</string>
     <string name="select_an_item_to_see_it_here">Seleziona un elemento per vederlo qui.</string>
+    <string name="send_to">Invia a</string>
+    <string name="sending_needs_a_faveshare_subscription_bf5860">Per inviare serve un abbonamento a FaveShare. Apri FaveShare per iniziare il mese gratuito.</string>
+    <string name="sending_to_x">Invio a %1$s…</string>
     <string name="sending">Invio in corso…</string>
+    <string name="sends_straight_to_that_device_it_lands_c38389">Arriva direttamente su quel dispositivo, nella sua Cronologia.</string>
+    <string name="sent_x_of_x_to_x_send_the_others_again">Inviati %1$d su %2$d a %3$s. Invia di nuovo gli altri.</string>
+    <string name="sent_to_x">Inviato a %1$s</string>
     <string name="set_up_your_sync_group_first">Configura prima il tuo gruppo di sincronizzazione.</string>
     <string name="settings_c7f73b">Impostazioni</string>
     <string name="settings_fa67a3">Impostazioni…</string>
@@ -847,6 +864,7 @@
     <string name="try_other_words">Prova altre parole.</string>
     <string name="turn_on">Attiva</string>
     <string name="turn_on_full_disk_access_for_faveshare_685efe">Attiva l’accesso completo al disco per FaveShare per importare anche questi.</string>
+    <string name="turn_on_history_on_x_to_send_things_b0a095">Attiva la Cronologia su %1$s per inviare lì.</string>
     <string name="type">Tipo</string>
     <string name="type_a_shortcut">Digita un comando…</string>
     <string name="type_the_address_as_shown_on_the_other_c5422d">Digita l’indirizzo come appare sull’altro dispositivo, ad esempio 192.168.1.20:52011.</string>
@@ -863,6 +881,7 @@
     <string name="up_to_date">Aggiornato</string>
     <string name="up_to_date_with_your_x">Aggiornato con il tuo %1$s</string>
     <string name="update_faveshare_on_x_to_keep_syncing">Aggiorna FaveShare su %1$s per continuare a sincronizzare.</string>
+    <string name="update_faveshare_on_x_to_send_things_010cd9">Aggiorna FaveShare su %1$s per inviare lì.</string>
     <string name="update_faveshare_on_all_your_devices_to_b17a04">Aggiorna FaveShare su tutti i tuoi dispositivi per continuare a sincronizzare.</string>
     <string name="updated_because_they_changed_in_notes_x">Aggiornati perché modificati in Note: %1$d</string>
     <string name="updated_because_they_changed_in_2ecce6">Aggiornati perché modificati in Promemoria: %1$d</string>

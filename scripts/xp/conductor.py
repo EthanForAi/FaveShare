@@ -189,7 +189,7 @@ class AndroidDev(Dev):
         self.adb("exec-out", "run-as", PKG, "rm", "-rf", "files/xp")
         self.adb("forward", f"tcp:{self.PORT}", f"tcp:{self.PORT}")
         self.adb("shell", "am", "start", "-n", f"{PKG}/.MainActivity", "--ez", "lp.fresh", "true", "--ez", "lp.xp", "true",
-                 "--ez", "lp.noClipboard", "true", "--es", "lp.subscription", "active", "--ei", "lp.port", str(self.PORT), "--es", "lp.name", f"'{self.name}'")
+                 "--ez", "lp.noClipboard", "true", "--ei", "lp.port", str(self.PORT), "--es", "lp.name", f"'{self.name}'")
         st = self.wait_ready(90)
         self.port = self.PORT
         return st

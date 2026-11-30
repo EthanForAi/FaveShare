@@ -89,7 +89,7 @@ class RealCoreDeviceTest {
         // Expected: the share card shows; Save stores the link as a LINK favorite and the file under its original name.
         val app = ctx.applicationContext as FaveApp
         app.shutdownForTests()
-        app.options = LaunchOptions(freshData = true, unlocked = true, noClipboardCheck = true)
+        app.options = LaunchOptions(freshData = true, noClipboardCheck = true)
         val send = Intent(ctx, ShareActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "https://example.com/recipe")
         ActivityScenario.launch<ShareActivity>(send).use {
             compose.waitUntil(10_000) { compose.onAllNodesWithTag("share.save").fetchSemanticsNodes().isNotEmpty() }; compose.onNodeWithTag("share.save").tap()

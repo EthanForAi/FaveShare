@@ -67,6 +67,41 @@ impl Node {
             .collect()
     }
 
+    /// Whether `peer` receives this favorite at all, by the rule sessions use when they send
+    /// (`lp_sync::merge::outgoing` → `People::may_see`): my own devices get everything; a
+    /// teammate only Team favorites. A favorite that is not stored (or no team information)
+    /// counts as going everywhere, as before.
+    fn receives(people: &lp_model::People, rec: Option<&lp_model::SyncRecord>, peer: &DeviceId) -> bool {
+        match rec {
+            Some(r) if !people.is_single() => people.may_see(r, peer),
+            _ => true,
+        }
+    }
+
+    /// Changes after `after` that a session would actually send to `peer`: every changed record
+    /// for one of my own devices; for a teammate only the ones `outgoing` lets through (Team
+    /// records, and withdrawn copies of ones that stopped being shared), never Only me ones.
+    fn pending_for(&self, people: &lp_model::People, peer: &Member, after: u64) -> Result<u64> {
+        let i = &self.inner;
+        if people.is_single() || people.person_of(&peer.device) == people.person_of(&i.device) {
+            return i.store.count_changes_after(after);
+        }
+        let mut n = 0u64;
+        let mut from = after;
+        loop {
+            let batch = SyncStore::changes_since(&*i.store, from, 500)?;
+            n += batch
+                .records
+                .iter()
+                .filter(|r| lp_sync::merge::outgoing(r, people, &peer.device).is_some())
+                .count() as u64;
+            if !batch.more || batch.last_seq <= from {
+                return Ok(n);
+            }
+            from = batch.last_seq;
+        }
+    }
+
     /// Members, online state and per-member delivery status for the Devices screen.
     pub fn group_state(&self) -> Result<GroupState> {
         let i = &self.inner;
@@ -101,10 +136,12 @@ impl Node {
                 (DeviceStatus::SavedHere, lp_model::Hlc::ZERO, 0)
             } else {
                 let c = i.store.peer_cursor(&m.device)?;
+                // Only what this member actually receives: a teammate is never "waiting" for
+                // my Only me changes.
                 let pending = if c.sent_acked_seq >= current_seq {
                     0
                 } else {
-                    i.store.count_changes_after(c.sent_acked_seq)?
+                    self.pending_for(&people, m, c.sent_acked_seq)?
                 };
                 let st = lock(&i.state);
                 (
@@ -174,10 +211,11 @@ impl Node {
             (i.group.config()?.is_some() && !i.store.membership_log()?.is_empty()) || i.in_shared();
         let peers = self.other_members()?;
         let current = i.store.current_seq()?;
+        let people = i.store.people()?;
         let mut pending = 0u64;
-        for (_, c) in self.cursors(&peers)? {
+        for (m, c) in self.cursors(&peers)? {
             if c.sent_acked_seq < current {
-                pending = pending.max(i.store.count_changes_after(c.sent_acked_seq)?);
+                pending = pending.max(self.pending_for(&people, &m, c.sent_acked_seq)?);
             }
         }
         let st = lock(&i.state);
@@ -231,10 +269,14 @@ impl Node {
             status: here,
         }];
         let peers = self.cursors(&self.other_members()?)?;
+        let people = i.store.people()?;
+        let rec = SyncStore::get(&*i.store, lp_model::RecordKind::Favorite, favorite)?;
         {
             let st = lock(&i.state);
             let net = Self::network_ok(&st);
-            for (m, c) in &peers {
+            // "Where it lives": only devices that get this favorite (an Only me one never lists
+            // a teammate's device).
+            for (m, c) in peers.iter().filter(|(m, _)| Self::receives(&people, rec.as_ref(), &m.device)) {
                 let delivered = lp_sync::is_delivered(seq, c.sent_acked_seq);
                 lines.push(DeviceLine {
                     device: m.device,
@@ -253,6 +295,7 @@ impl Node {
     pub fn delivery_states(&self, ids: &[RecordId]) -> Result<Vec<DeliveryState>> {
         let i = &self.inner;
         let peers = self.cursors(&self.other_members()?)?;
+        let people = i.store.people()?;
         let mut out = Vec::with_capacity(ids.len());
         for id in ids {
             let Some(seq) = i.store.last_change_seq(id)? else {
@@ -260,10 +303,18 @@ impl Node {
                 continue;
             };
             let conflict = !i.store.conflicts(id)?.is_empty();
+            // Only devices that get this favorite: an Only me one with only teammates around
+            // is "Only here", not "Synced".
+            let rec = if people.is_single() {
+                None
+            } else {
+                SyncStore::get(&*i.store, lp_model::RecordKind::Favorite, id)?
+            };
             let st = lock(&i.state);
             let net = Self::network_ok(&st);
             let lines: Vec<DeviceLine> = peers
                 .iter()
+                .filter(|(m, _)| Self::receives(&people, rec.as_ref(), &m.device))
                 .map(|(m, c)| DeviceLine {
                     device: m.device,
                     name: String::new(),

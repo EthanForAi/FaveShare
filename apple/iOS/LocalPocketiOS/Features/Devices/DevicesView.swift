@@ -149,8 +149,7 @@ struct DevicesView: View {
                 Button("Leave shared group", role: .destructive) {
                     Task {
                         do {
-                            try await model.core.leaveSharedGroup()
-                            await model.reloadGroup()
+                            try await model.leaveSharedGroup()
                             model.show(String(localized: "You left the shared group. Your devices are still linked."), icon: "rectangle.portrait.and.arrow.right")
                         } catch { model.showError(error) }
                     }
@@ -162,8 +161,7 @@ struct DevicesView: View {
                 Button("Stop syncing", role: .destructive) {
                     Task {
                         do {
-                            try await model.core.leaveGroup()
-                            await model.reloadGroup()
+                            try await model.stopSyncing()
                             model.show(String(localized: "This iPhone stopped syncing. Its favorites stay here."), icon: "rectangle.portrait.and.arrow.right")
                         } catch { model.showError(error) }
                     }
@@ -182,7 +180,8 @@ struct DevicesView: View {
 
     private var statusCard: some View {
         let allowed = model.coordinator.networkAllowed
-        let other = model.groupState?.members.first { !$0.isThisDevice }
+        // One of my own devices first; a teammate's only when I have none.
+        let other = model.myOtherDevices.first ?? model.groupState?.members.first { !$0.isThisDevice }
         return Card(padding: 16) {
             HStack(spacing: 12) {
                 Radar(icon: allowed ? "wifi" : "antenna.radiowaves.left.and.right.slash", tint: allowed ? LP.mint : LP.tang, animating: allowed && syncing)
@@ -224,10 +223,20 @@ struct DevicesView: View {
     }
 
     private func statusLine(allowed: Bool, other: DeviceInfo?) -> String {
+        Self.statusLine(allowed: allowed, other: other, mine: other.map { o in model.myOtherDevices.contains { $0.id == o.id } } ?? false,
+                        pending: model.syncStatus.pendingChanges)
+    }
+
+    /// The status card's second line. `other`: one of my own devices if I have any, else a
+    /// teammate's; `mine`: whether it is mine (a teammate's device is never "your …", and only
+    /// Team collections go to it).
+    static func statusLine(allowed: Bool, other: DeviceInfo?, mine: Bool, pending: Int) -> String {
         guard allowed else { return String(localized: "Sync is waiting for Wi-Fi. Everything you saved still works offline.") }
         guard let other else { return String(localized: "No other device yet. Add your Mac to start syncing.") }
-        if other.online { return String(localized: "Your \(other.name) is nearby. Changes sync in a moment, encrypted.") }
-        let pending = model.syncStatus.pendingChanges
+        if other.online {
+            return mine ? String(localized: "Your \(other.name) is nearby. Changes sync in a moment, encrypted.")
+                : String(localized: "\(other.name) is nearby. Team collections sync in a moment, encrypted.")
+        }
         if pending > 0 { return String(localized: "\(other.name) is away. \(pending) changes wait until it's back.") }
         return String(localized: "\(other.name) is away. Open FaveShare on it to catch up.")
     }

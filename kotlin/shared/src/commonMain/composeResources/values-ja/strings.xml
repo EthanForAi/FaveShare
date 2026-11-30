@@ -3,6 +3,11 @@
 <resources>
     <string name="x_favorites"> · お気に入り%1$d件</string>
     <string name="x_a2a4da_mac">#%1$s</string>
+    <string name="x_from_x_is_in_history">%2$sからの%1$sは履歴にあります</string>
+    <string name="x_from_x_copied_ready_to_paste">%2$sからの%1$s · コピー済み、貼り付けできます</string>
+    <string name="x_needs_x_more_free_space">%1$sの空き容量があと%2$s必要です。</string>
+    <string name="x_items_from_x_are_in_history">%2$sからの%1$d件は履歴にあります</string>
+    <string name="x_items_from_x_copied_ready_to_paste">%2$sからの%1$d件 · コピー済み、貼り付けできます</string>
     <string name="x_away">%1$sが離れています</string>
     <string name="x_away_mac">%1$sが離れています</string>
     <string name="x_by_x">%1$sに%2$sが追加</string>
@@ -14,8 +19,10 @@
     <string name="x_is_answering_someone_else_try_again_in_1705fd">%1$sはほかのリクエストに応答中です。少し待ってからもう一度お試しください。</string>
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$sが離れています。%2$d件の変更は、戻るまで待機します。</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$sが離れています。FaveShareを開いて追いつかせてください。</string>
+    <string name="x_is_busy_try_again_in_a_moment">%1$sは処理中です。少ししてからもう一度お試しください。</string>
     <string name="x_is_now_one_of_your_devices">%1$sが自分のデバイスになりました</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$sは別のAppで使用されています。別のショートカットを試してください。</string>
+    <string name="x_isn_t_one_of_your_devices_any_more">%1$sはもうあなたの機器ではありません。</string>
     <string name="x_joined_the_group">%1$sがグループに参加しました</string>
     <string name="x_joined_your_shared_group">%1$sが共有グループに参加しました</string>
     <string name="x_joined_your_team">%1$sがチームに参加しました</string>
@@ -196,10 +203,12 @@
     <string name="couldn_t_import_x">読み込めなかったもの：%1$d</string>
     <string name="couldn_t_join_through_x_try_again">%1$s経由で参加できませんでした。もう一度お試しください。</string>
     <string name="couldn_t_join_make_sure_both_devices_are_5bd77b">参加できませんでした。両方のデバイスが同じWi-Fiに接続されていることを確認して、もう一度お試しください。</string>
+    <string name="couldn_t_reach_x_check_that_it_s_on_948360">%1$sに接続できませんでした。電源が入っていて、FaveShare が開いていて、同じ Wi-Fi にいるか確認してください。</string>
     <string name="couldn_t_reach_that_device_make_sure_faf1ac">そのデバイスに接続できませんでした。そのデバイスでFaveShareが開いていて、同じWi-Fiに接続されていることを確認してください。</string>
     <string name="couldn_t_reach_that_device_make_sure_it_276fe2">そのデバイスに接続できませんでした。同じWi-Fiに接続されていて、FaveShareが開いていることを確認してください。</string>
     <string name="couldn_t_reach_the_mac_check_that_both_c17297">Macに接続できませんでした。両方が同じWi-Fiに接続されているか確認してください。</string>
     <string name="couldn_t_read_notes_storage_x">メモのストレージを読み込めませんでした：%1$s</string>
+    <string name="couldn_t_read_one_of_the_items_try_ed1bbb">項目の1つを読み込めませんでした。もう一度共有してください。</string>
     <string name="couldn_t_save_try_again">保存できませんでした。もう一度お試しください。</string>
     <string name="create">作成</string>
     <string name="create_a_collection_n">コレクションを作成(⇧⌘N)</string>
@@ -567,6 +576,7 @@
     <string name="paused_until_you_re_on_wi_fi">Wi-Fiに接続するまで一時停止中です。</string>
     <string name="paused_free_up_x_on_this_iphone">一時停止中。このiPhoneの空き容量を%1$s増やしてください。</string>
     <string name="paused_it_continues_when_your_x_is_afd935">一時停止中。%1$sが近くにあると再開します。</string>
+    <string name="photo">写真</string>
     <string name="photo_or_video">写真またはビデオ</string>
     <string name="photo_saved_in_full_quality">写真をフル品質で保存しました</string>
     <string name="pick_a_favorite">お気に入りを選択</string>
@@ -589,6 +599,7 @@
     <string name="private_by_design">プライバシーを重視した設計</string>
     <string name="put_all_notes_in">すべてのメモの保存先</string>
     <string name="put_all_reminders_in">すべてのリマインダーの保存先</string>
+    <string name="put_items_sent_from_your_other_devices_15de29">ほかの機器から送られた項目をクリップボードに入れる</string>
     <string name="qr_code">QRコード</string>
     <string name="quick_look">クイックルック</string>
     <string name="quick_panel_306480">クイックパネル</string>
@@ -676,7 +687,13 @@
     <string name="select_none">選択解除</string>
     <string name="select_a_favorite_to_see_it_here">お気に入りを選択すると、ここに表示されます。</string>
     <string name="select_an_item_to_see_it_here">項目を選択すると、ここに表示されます。</string>
+    <string name="send_to">送信先</string>
+    <string name="sending_needs_a_faveshare_subscription_bf5860">送信には FaveShare のサブスクリプションが必要です。FaveShare を開いて無料の1か月を始めましょう。</string>
+    <string name="sending_to_x">%1$sに送信中…</string>
     <string name="sending">送信中…</string>
+    <string name="sends_straight_to_that_device_it_lands_c38389">その機器に直接送られ、そこの履歴に入ります。</string>
+    <string name="sent_x_of_x_to_x_send_the_others_again">%3$sに%2$d件中%1$d件を送信しました。残りをもう一度送ってください。</string>
+    <string name="sent_to_x">%1$sに送信しました</string>
     <string name="set_up_your_sync_group_first">先に同期グループを設定してください。</string>
     <string name="settings_c7f73b">設定</string>
     <string name="settings_fa67a3">設定…</string>
@@ -847,6 +864,7 @@
     <string name="try_other_words">別の言葉をお試しください。</string>
     <string name="turn_on">オンにする</string>
     <string name="turn_on_full_disk_access_for_faveshare_685efe">FaveShareのフルディスクアクセスをオンにすると、これらも読み込めます。</string>
+    <string name="turn_on_history_on_x_to_send_things_b0a095">%1$sに送るには、そちらで履歴をオンにしてください。</string>
     <string name="type">種類</string>
     <string name="type_a_shortcut">ショートカットを入力…</string>
     <string name="type_the_address_as_shown_on_the_other_c5422d">もう一方のデバイスに表示されているとおりにアドレスを入力してください(例:192.168.1.20:52011)。</string>
@@ -863,6 +881,7 @@
     <string name="up_to_date">最新の状態</string>
     <string name="up_to_date_with_your_x">%1$sと最新の状態</string>
     <string name="update_faveshare_on_x_to_keep_syncing">同期を続けるには、%1$sのFaveShareをアップデートしてください。</string>
+    <string name="update_faveshare_on_x_to_send_things_010cd9">%1$sに送るには、そちらの FaveShare をアップデートしてください。</string>
     <string name="update_faveshare_on_all_your_devices_to_b17a04">同期を続けるには、すべてのデバイスのFaveShareをアップデートしてください。</string>
     <string name="updated_because_they_changed_in_notes_x">メモで変更されたため更新：%1$d</string>
     <string name="updated_because_they_changed_in_2ecce6">リマインダーで変更されたため更新：%1$d</string>

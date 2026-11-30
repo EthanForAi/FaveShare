@@ -234,7 +234,7 @@ final class MacLoopbackTests: XCTestCase {
         XCTAssertEqual(realArrival.downloaded, false)
         XCTAssertTrue(realArrival.hasPreview)
         XCTAssertEqual(realArrival.deadlineMinutes, 30)
-        XCTAssertEqual(realDownloaded.content, "file:\(png.count):")
+        XCTAssertEqual(realDownloaded.content, "file:\(png.count):png", "copies as a picture: named with its extension, like the core since fa8ae85")
         XCTAssertEqual(realDownloaded.deadlineMinutes, 30)
         XCTAssertEqual(realTextTrace.content, "text:pickup code 4471")
         XCTAssertNil(realTextTrace.downloaded)

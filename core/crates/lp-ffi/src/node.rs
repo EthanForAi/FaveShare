@@ -90,6 +90,25 @@ impl LocalPocketNode {
             .await
     }
 
+    /// [`Self::blocking`] for other modules of this crate.
+    pub(crate) async fn run_blocking<T, F>(&self, f: F) -> Result<T, FfiError>
+    where
+        T: Send + 'static,
+        F: FnOnce(&Node) -> Result<T, FfiError> + Send + 'static,
+    {
+        self.blocking(f).await
+    }
+
+    /// The running node, if not shut down.
+    pub(crate) fn node_handle(&self) -> Result<Node, FfiError> {
+        self.check_open()?;
+        Ok(self.node.clone())
+    }
+
+    pub(crate) fn runtime(&self) -> &CoreRuntime {
+        &self.rt
+    }
+
     /// Waits (bounded) until the listener is bound when the gate should be open.
     async fn settle_listener(&self) {
         let node = self.node.clone();
@@ -624,7 +643,12 @@ impl LocalPocketNode {
                     (from.is_some() && c.asset_hash.is_some()).then(|| FfiReceivedFile {
                         requested: c.want,
                         downloaded: store.clip_file(&c.id).ok().flatten().is_some(),
-                        expires_ms: (c.downloaded_at_ms.unwrap_or(c.copied_at_ms) + ttl) as i64,
+                        // Sent items don't expire (they follow the History limits).
+                        expires_ms: if c.sent {
+                            0
+                        } else {
+                            (c.downloaded_at_ms.unwrap_or(c.copied_at_ms) + ttl) as i64
+                        },
                     });
                 let mut f: FfiHistoryClip = c.into();
                 f.from_device_name = from.map(|d| store.device_display_name(&d));

@@ -128,6 +128,8 @@ data class HistoryClip(
     val fromDevice: String? = null,
     val receivedFile: ReceivedFile? = null,
     val mime: String? = null,
+    /** Sent here on purpose from another of my devices ("Send to …"): no expiry, file already here. */
+    val sent: Boolean = false,
 )
 
 data class ReceivedFile(val requested: Boolean, val downloaded: Boolean, val expiresAtMs: Long)
@@ -351,7 +353,36 @@ data class Settings(
     val syncPaused: Boolean = false,
     val clipboardSync: Boolean = true,
     val clipFileMinutes: Int = 30,
+    /** Put what my other devices send here ("Send to …") on the clipboard. */
+    val sentToClipboard: Boolean = true,
 )
+
+// Send to … (docs/protocol-send.md)
+
+/** One of my other devices I can send to (computers first). `online` = connected now ("Nearby"). */
+data class SendTarget(val deviceId: String, val name: String, val kind: DeviceKind, val online: Boolean, val lastSeenMs: Long = 0)
+
+/** One thing to send: [text] for text, links and code; [path] for a file on this device. */
+data class SendItem(
+    val kind: FavoriteKind,
+    val name: String? = null,
+    val mime: String? = null,
+    val text: String? = null,
+    val path: String? = null,
+    val thumb: ByteArray? = null,
+) {
+    override fun equals(other: Any?): Boolean = other is SendItem && kind == other.kind && name == other.name &&
+        mime == other.mime && text == other.text && path == other.path && (thumb?.contentEquals(other.thumb ?: ByteArray(0)) ?: (other.thumb == null))
+    override fun hashCode(): Int = listOf(kind, name, mime, text, path).hashCode()
+}
+
+enum class SendRefusal { HISTORY_OFF, NO_SPACE, NOT_YOUR_DEVICE, BUSY, NEEDS_UPDATE }
+
+/** How a send ended. Not reachable, timed out and a file gone are thrown as [CoreError] instead. */
+sealed interface SendOutcome {
+    data class Sent(val stored: Int, val failed: Int) : SendOutcome
+    data class Refused(val reason: SendRefusal, val neededBytes: Long = 0) : SendOutcome
+}
 
 // Events and errors
 
@@ -376,6 +407,8 @@ sealed interface CoreEvent {
     data class JoinRequestClosed(val id: ULong) : CoreEvent
     /** How an "Ask to join" request this device sent ended (invitation outcomes reused). */
     data class JoinRequestAnswered(val id: ULong, val outcome: InviteOutcome) : CoreEvent
+    /** Another of my devices sent items here ("Send to …"); they are in History as [clipIds], oldest first. */
+    data class SentItemsArrived(val fromDeviceId: String, val fromName: String, val clipIds: List<String>) : CoreEvent
 }
 
 sealed interface TransferPauseReason {

@@ -27,6 +27,9 @@ pub struct Settings {
     pub clipboard_sync: bool,
     /// Minutes a received clipboard file stays (and a copied file can be tapped).
     pub clip_file_minutes: u32,
+    /// Put what another of this person's devices sends here ("Send to …") on the clipboard,
+    /// ready to paste. The apps read it; the core only stores it.
+    pub sent_to_clipboard: bool,
 }
 
 impl Default for Settings {
@@ -42,6 +45,7 @@ impl Default for Settings {
             sync_paused: false,
             clipboard_sync: true,
             clip_file_minutes: (lp_model::clips::CLIP_FILE_TTL_MS / 60_000) as u32,
+            sent_to_clipboard: true,
         }
     }
 }
@@ -156,12 +160,13 @@ impl Store {
                 .and_then(Value::as_u64)
                 .map(|v| v.clamp(1, 24 * 60) as u32)
                 .unwrap_or(d.clip_file_minutes),
+            sent_to_clipboard: b("sent.clipboard", d.sent_to_clipboard),
         })
     }
 
     /// Save typed settings.
     pub fn update_settings(&self, s: &Settings) -> Result<()> {
-        let pairs: [(&str, Value); 10] = [
+        let pairs: [(&str, Value); 11] = [
             ("history.enabled", Value::from(s.history_enabled)),
             (
                 "history.retention_days",
@@ -190,6 +195,7 @@ impl Store {
                 "clips.file_minutes",
                 Value::from(s.clip_file_minutes.clamp(1, 24 * 60)),
             ),
+            ("sent.clipboard", Value::from(s.sent_to_clipboard)),
         ];
         let mut conn = lock(&self.db);
         let tx = conn.transaction().db()?;

@@ -149,6 +149,7 @@ fn text_link_and_code_clips_store_every_field() {
                 asset_hash: None,
                 want: false,
                 downloaded_at_ms: None,
+                sent: false,
             },
             "{kind:?}"
         );

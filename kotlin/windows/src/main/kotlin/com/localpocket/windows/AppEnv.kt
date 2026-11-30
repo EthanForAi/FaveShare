@@ -196,6 +196,12 @@ class AppEnv(
             is CoreEvent.JoinRequestAnswered -> {
                 if (devices.joinRequestAnswered(e.id, e.outcome)) scope.launch { status.refresh(); devices.refresh(); devices.reloadNearby() }
             }
+            // "Send to …" from my phone: History, the clipboard when the setting is on, a toast.
+            is CoreEvent.SentItemsArrived -> scope.launch {
+                val on = runCatching { core.settings() }.getOrDefault(cachedSettings).sentToClipboard
+                history.sentArrived(e.fromName, e.clipIds, on)
+                library.refreshCounts()
+            }
         }
     }
 

@@ -3,6 +3,11 @@
 <resources>
     <string name="x_favorites"> · %1$d favori</string>
     <string name="x_a2a4da_mac">#%1$s</string>
+    <string name="x_from_x_is_in_history">%2$s cihazından %1$s Geçmiş'te</string>
+    <string name="x_from_x_copied_ready_to_paste">%2$s cihazından %1$s · kopyalandı, yapıştırmaya hazır</string>
+    <string name="x_needs_x_more_free_space">%1$s cihazında %2$s daha boş alan gerekiyor.</string>
+    <string name="x_items_from_x_are_in_history">%2$s cihazından %1$d öğe Geçmiş'te</string>
+    <string name="x_items_from_x_copied_ready_to_paste">%2$s cihazından %1$d öğe · kopyalandı, yapıştırmaya hazır</string>
     <string name="x_away">%1$s uzakta</string>
     <string name="x_away_mac">%1$s uzakta</string>
     <string name="x_by_x">%1$s, %2$s tarafından</string>
@@ -14,8 +19,10 @@
     <string name="x_is_answering_someone_else_try_again_in_1705fd">%1$s başka birini yanıtlıyor. Birazdan yeniden deneyin.</string>
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s uzakta. %2$d değişiklik geri dönene kadar bekliyor.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s uzakta. Güncellemek için üzerinde FaveShare'i açın.</string>
+    <string name="x_is_busy_try_again_in_a_moment">%1$s meşgul. Birazdan tekrar deneyin.</string>
     <string name="x_is_now_one_of_your_devices">%1$s artık cihazlarınızdan biri</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s başka bir uygulama tarafından kullanılıyor. Farklı bir kestirme deneyin.</string>
+    <string name="x_isn_t_one_of_your_devices_any_more">%1$s artık cihazlarınızdan biri değil.</string>
     <string name="x_joined_the_group">%1$s gruba katıldı</string>
     <string name="x_joined_your_shared_group">%1$s paylaşılan grubunuza katıldı</string>
     <string name="x_joined_your_team">%1$s ekibinize katıldı</string>
@@ -196,10 +203,12 @@
     <string name="couldn_t_import_x">İçe aktarılamadı: %1$d</string>
     <string name="couldn_t_join_through_x_try_again">%1$s üzerinden katılınamadı. Yeniden deneyin.</string>
     <string name="couldn_t_join_make_sure_both_devices_are_5bd77b">Katılınamadı. İki aygıtın da aynı Wi-Fi ağında olduğundan emin olup yeniden deneyin.</string>
+    <string name="couldn_t_reach_x_check_that_it_s_on_948360">%1$s cihazına ulaşılamadı. Açık olduğunu, orada FaveShare'in açık olduğunu ve aynı Wi-Fi'da olduğunuzu kontrol edin.</string>
     <string name="couldn_t_reach_that_device_make_sure_faf1ac">Bu aygıta ulaşılamadı. Üzerinde FaveShare'in açık olduğundan ve aynı Wi-Fi ağında olduğundan emin olun.</string>
     <string name="couldn_t_reach_that_device_make_sure_it_276fe2">Bu aygıta ulaşılamadı. Aynı Wi-Fi ağında olduğundan ve üzerinde FaveShare'in açık olduğundan emin olun.</string>
     <string name="couldn_t_reach_the_mac_check_that_both_c17297">Mac'e ulaşılamadı. İkisinin de aynı Wi-Fi ağında olduğunu kontrol edin.</string>
     <string name="couldn_t_read_notes_storage_x">Notlar'ın depolama alanı okunamadı: %1$s</string>
+    <string name="couldn_t_read_one_of_the_items_try_ed1bbb">Öğelerden biri okunamadı. Yeniden paylaşmayı deneyin.</string>
     <string name="couldn_t_save_try_again">Kaydedilemedi. Tekrar deneyin.</string>
     <string name="create">Oluştur</string>
     <string name="create_a_collection_n">Koleksiyon oluştur (⇧⌘N)</string>
@@ -567,6 +576,7 @@
     <string name="paused_until_you_re_on_wi_fi">Wi-Fi'ye bağlanana kadar duraklatıldı.</string>
     <string name="paused_free_up_x_on_this_iphone">Duraklatıldı. Bu iPhone'da %1$s yer açın.</string>
     <string name="paused_it_continues_when_your_x_is_afd935">Duraklatıldı. %1$s aygıtınız yakında olduğunda devam eder.</string>
+    <string name="photo">Fotoğraf</string>
     <string name="photo_or_video">Fotoğraf veya video</string>
     <string name="photo_saved_in_full_quality">Fotoğraf tam kalitede kaydedildi</string>
     <string name="pick_a_favorite">Bir favori seçin</string>
@@ -589,6 +599,7 @@
     <string name="private_by_design">Tasarımdan gizli</string>
     <string name="put_all_notes_in">Tüm notları şuraya koy</string>
     <string name="put_all_reminders_in">Tüm anımsatıcıları şuraya koy</string>
+    <string name="put_items_sent_from_your_other_devices_15de29">Diğer cihazlarınızdan gönderilen öğeleri panoya koy</string>
     <string name="qr_code">QR kodu</string>
     <string name="quick_look">Hızlı Bakış</string>
     <string name="quick_panel_306480">Hızlı Panel</string>
@@ -676,7 +687,13 @@
     <string name="select_none">Hiçbirini Seçme</string>
     <string name="select_a_favorite_to_see_it_here">Burada görmek için bir favori seçin.</string>
     <string name="select_an_item_to_see_it_here">Burada görmek için bir öğe seçin.</string>
+    <string name="send_to">Gönder</string>
+    <string name="sending_needs_a_faveshare_subscription_bf5860">Göndermek için FaveShare aboneliği gerekir. Ücretsiz ayını başlatmak için FaveShare'i aç.</string>
+    <string name="sending_to_x">%1$s cihazına gönderiliyor…</string>
     <string name="sending">Gönderiliyor…</string>
+    <string name="sends_straight_to_that_device_it_lands_c38389">Doğrudan o cihaza gider ve oradaki Geçmiş'e düşer.</string>
+    <string name="sent_x_of_x_to_x_send_the_others_again">%3$s cihazına %2$d öğeden %1$d tanesi gönderildi. Diğerlerini yeniden gönderin.</string>
+    <string name="sent_to_x">%1$s cihazına gönderildi</string>
     <string name="set_up_your_sync_group_first">Önce eşitleme grubunuzu ayarlayın.</string>
     <string name="settings_c7f73b">Ayarlar</string>
     <string name="settings_fa67a3">Ayarlar…</string>
@@ -847,6 +864,7 @@
     <string name="try_other_words">Başka sözcükler deneyin.</string>
     <string name="turn_on">Aç</string>
     <string name="turn_on_full_disk_access_for_faveshare_685efe">Bunları da getirmek için FaveShare'e Tam Disk Erişimi verin.</string>
+    <string name="turn_on_history_on_x_to_send_things_b0a095">Oraya göndermek için %1$s cihazında Geçmiş'i açın.</string>
     <string name="type">Tür</string>
     <string name="type_a_shortcut">Bir kestirme yazın…</string>
     <string name="type_the_address_as_shown_on_the_other_c5422d">Adresi diğer aygıtta gösterildiği gibi yazın, örneğin 192.168.1.20:52011.</string>
@@ -863,6 +881,7 @@
     <string name="up_to_date">Güncel</string>
     <string name="up_to_date_with_your_x">%1$s aygıtınızla güncel</string>
     <string name="update_faveshare_on_x_to_keep_syncing">Eşitlemeyi sürdürmek için %1$s aygıtında FaveShare'i güncelleyin.</string>
+    <string name="update_faveshare_on_x_to_send_things_010cd9">Oraya göndermek için %1$s cihazındaki FaveShare'i güncelleyin.</string>
     <string name="update_faveshare_on_all_your_devices_to_b17a04">Eşitlemeyi sürdürmek için tüm aygıtlarınızda FaveShare'i güncelleyin.</string>
     <string name="updated_because_they_changed_in_notes_x">Notlar'da değiştiği için güncellendi: %1$d</string>
     <string name="updated_because_they_changed_in_2ecce6">Anımsatıcılar'da değiştiği için güncellendi: %1$d</string>

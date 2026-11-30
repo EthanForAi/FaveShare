@@ -37,10 +37,6 @@ interface Platform {
     fun pickFiles(onPicked: (List<String>) -> Unit)
     fun readClipboard(): com.localpocket.android.platform.PastedContent?
     fun openAppSettings()
-    /** Starts the Play purchase; false when Play isn't available. */
-    suspend fun buy(): Boolean
-    fun manageSubscription()
-    val priceText: String?
     fun setLanguage(tag: String)
     val languageTag: String
     val versionName: String
@@ -64,7 +60,6 @@ fun FaveRoot(model: AppModel, platform: Platform) {
             model.outgoing?.let { InvitingSheet(model, it) }
             model.incomingJoin?.let { JoinRequestPromptSheet(model, it) }
             model.outgoingJoin?.let { AskingToJoinSheet(model, it) }
-            if (model.showPaywall) PaywallSheet(model) { model.showPaywall = false }
         }
     }
 }

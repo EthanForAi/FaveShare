@@ -36,6 +36,15 @@ class AndroidNetworkMonitor(context: Context) : NetworkMonitor {
         report()
     }
 
+    /** A share can start the process: callbacks come later, so ask the system for the networks up now. */
+    override fun current(): Boolean? = runCatching {
+        @Suppress("DEPRECATION")
+        cm.allNetworks.any { n ->
+            val c = cm.getNetworkCapabilities(n) ?: return@any false
+            NetworkRule.allowed(c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI), c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET), c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))
+        }
+    }.getOrNull()
+
     @Synchronized
     override fun stop() {
         callback?.let { runCatching { cm.unregisterNetworkCallback(it) } }

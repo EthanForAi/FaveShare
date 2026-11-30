@@ -555,6 +555,22 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
 
     // MARK: v1.1
 
+    // MARK: Send to …
+
+    public func sendTargets() async throws -> [SendTarget] {
+        try await ffi { try await node.sendTargets() }.map(Map.sendTarget)
+    }
+
+    public func sendItems(to targetId: String, items: [SendItem], progress: SendProgressHandler?) async throws -> SendOutcome {
+        let p = progress.map { SendProgressBridge($0) }
+        let out = try await ffi { try await node.sendItems(targetDeviceId: targetId, items: items.map(Map.sendItem), progress: p) }
+        return Map.sendOutcome(out)
+    }
+
+    public func sendKit() async throws -> Data? {
+        try await ffi { try await node.sendKit() }
+    }
+
     public func counts() async throws -> LibraryCounts {
         let c = try await ffi { try await node.counts() }
         return LibraryCounts(all: Int(clamping: c.all), unsorted: Int(clamping: c.unsorted),

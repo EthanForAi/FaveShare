@@ -262,6 +262,12 @@ final class AppEnvironment {
         case .joinRequestAnswered(let id, let outcome):
             devices.joinRequestAnswered(id: id, outcome: outcome)
             if outcome == .joined { Task { await status.refresh() } }
+        case .sentItemsArrived(_, let fromName, let clipIds):
+            Task {
+                let on = await core.settings().sentToClipboard
+                await history.sentItemsArrived(clipIds: clipIds, fromName: fromName, toClipboard: on)
+                await library.refreshCounts()
+            }
         }
     }
 

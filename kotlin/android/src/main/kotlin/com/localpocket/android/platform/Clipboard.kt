@@ -86,6 +86,15 @@ class ClipboardAccess(private val context: Context) {
         markOwnWrite()
     }
 
+    /** Several files (content URIs) as one clip, e.g. items sent from another device. */
+    fun copyUris(uris: List<Pair<Uri, String>>, label: String = "FaveShare") {
+        if (uris.isEmpty()) return
+        val clip = ClipData.newUri(context.contentResolver, label, uris[0].first)
+        for ((u, _) in uris.drop(1)) clip.addItem(context.contentResolver, ClipData.Item(u))
+        cm.setPrimaryClip(clip)
+        markOwnWrite()
+    }
+
     private fun copyFromUri(uri: Uri, mime: String?): PastedContent? = runCatching {
         val dir = File(context.cacheDir, "paste-${UUID.randomUUID()}").apply { mkdirs() }
         val name = InboxNames.displayName(context, uri) ?: ("Pasted" + InboxNames.extensionFor(mime))

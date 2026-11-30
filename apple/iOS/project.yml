@@ -15,8 +15,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "1.1.0"
-    CURRENT_PROJECT_VERSION: "13"
+    MARKETING_VERSION: "1.2.0"
+    CURRENT_PROJECT_VERSION: "15"
     TARGETED_DEVICE_FAMILY: "1"
     # Simulator builds need no team: ad-hoc "Sign to Run Locally" keeps the App Group entitlement.
     # For device builds set DEVELOPMENT_TEAM and CODE_SIGN_STYLE: Automatic (see docs/agents/ios-app.md).
@@ -36,7 +36,8 @@ packages:
   LocalPocketPlatform:
     path: ../Packages/LocalPocketPlatform
   # The real core (Rust via UniFFI). Run `scripts/build-core.sh` first: it produces the XCFramework.
-  # App target only: the Share Extension must never link the core (extension memory limit).
+  # The Share Extension links it only for `KitSender` ("Send to …"): it never opens the library
+  # database or starts a node there (docs/protocol-send.md §4).
   LocalPocketRustCore:
     path: ../Packages/LocalPocketRustCore
 
@@ -110,6 +111,8 @@ targets:
         product: LocalPocketInbox
       - package: LocalPocketUI
       - package: LocalPocketKit
+      # "Send to …": the kit sender only (no database, no node).
+      - package: LocalPocketRustCore
     attributes:
       SystemCapabilities:
         com.apple.ApplicationGroups.iOS:
@@ -125,6 +128,9 @@ targets:
         CFBundleLocalizations: [en, zh-Hans, zh-Hant, ja, ko, de, es, fr, it, nl, pl, pt-BR, ru, uk, tr, ar, hi, id, ms, th, vi]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # "Send to …": a short Bonjour browse for my other devices on this Wi-Fi.
+        NSLocalNetworkUsageDescription: "FaveShare finds your other devices on this Wi-Fi to send what you share straight to them. Nothing goes to the internet."
+        NSBonjourServices: [_localpocket._tcp]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
@@ -150,6 +156,7 @@ targets:
       # The Share Extension's item classification is tested here (an app extension can't be a test host).
       - path: ShareExtension/ShareViewController.swift
       - path: ShareExtension/ShareComposeView.swift
+      # Not KitShareSender.swift (the real kit sender); the tests define `makeShareSender()`.
     dependencies:
       - target: LocalPocketiOS
       - package: LocalPocketKit

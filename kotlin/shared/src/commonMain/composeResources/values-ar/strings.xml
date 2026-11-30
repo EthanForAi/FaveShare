@@ -3,6 +3,11 @@
 <resources>
     <string name="x_favorites"> · المفضلة: %1$d</string>
     <string name="x_a2a4da_mac">#%1$s</string>
+    <string name="x_from_x_is_in_history">%1$s من %2$s موجود في السجل</string>
+    <string name="x_from_x_copied_ready_to_paste">%1$s من %2$s · تم النسخ، جاهز للصق</string>
+    <string name="x_needs_x_more_free_space">يحتاج %1$s إلى %2$s إضافية من المساحة الفارغة.</string>
+    <string name="x_items_from_x_are_in_history">%1$d عناصر من %2$s موجودة في السجل</string>
+    <string name="x_items_from_x_copied_ready_to_paste">%1$d عناصر من %2$s · تم النسخ، جاهزة للصق</string>
     <string name="x_away">%1$s بعيد</string>
     <string name="x_away_mac">%1$s بعيد</string>
     <string name="x_by_x">%1$s بواسطة %2$s</string>
@@ -14,8 +19,10 @@
     <string name="x_is_answering_someone_else_try_again_in_1705fd">%1$s يرد على شخص آخر. حاول مرة أخرى بعد لحظة.</string>
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s بعيد. تنتظر %2$d تغييرات إلى أن يعود.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s بعيد. افتح FaveShare عليه ليلحق بالركب.</string>
+    <string name="x_is_busy_try_again_in_a_moment">%1$s مشغول. حاول مرة أخرى بعد قليل.</string>
     <string name="x_is_now_one_of_your_devices">أصبح %1$s أحد أجهزتك</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s مستخدم في تطبيق آخر. جرّب اختصارًا مختلفًا.</string>
+    <string name="x_isn_t_one_of_your_devices_any_more">لم يعد %1$s من أجهزتك.</string>
     <string name="x_joined_the_group">انضم %1$s إلى المجموعة</string>
     <string name="x_joined_your_shared_group">انضم %1$s إلى مجموعتك المشتركة</string>
     <string name="x_joined_your_team">انضم %1$s إلى فريقك</string>
@@ -196,10 +203,12 @@
     <string name="couldn_t_import_x">تعذّر الاستيراد: %1$d</string>
     <string name="couldn_t_join_through_x_try_again">تعذّر الانضمام عبر %1$s. حاول مرة أخرى.</string>
     <string name="couldn_t_join_make_sure_both_devices_are_5bd77b">تعذر الانضمام. تأكد من أن الجهازين على شبكة Wi-Fi نفسها وحاول مرة أخرى.</string>
+    <string name="couldn_t_reach_x_check_that_it_s_on_948360">تعذّر الوصول إلى %1$s. تأكد من أنه يعمل وأن FaveShare مفتوح عليه وأنكما على شبكة Wi-Fi نفسها.</string>
     <string name="couldn_t_reach_that_device_make_sure_faf1ac">تعذر الوصول إلى ذلك الجهاز. تأكد من أن FaveShare مفتوح عليه وأنه على شبكة Wi-Fi نفسها.</string>
     <string name="couldn_t_reach_that_device_make_sure_it_276fe2">تعذر الوصول إلى ذلك الجهاز. تأكد من أنه على شبكة Wi-Fi نفسها وأن FaveShare مفتوح عليه.</string>
     <string name="couldn_t_reach_the_mac_check_that_both_c17297">تعذر الوصول إلى الـ Mac. تأكد من أن كليهما على شبكة Wi-Fi نفسها.</string>
     <string name="couldn_t_read_notes_storage_x">تعذّرت قراءة مساحة تخزين الملاحظات: %1$s</string>
+    <string name="couldn_t_read_one_of_the_items_try_ed1bbb">تعذّرت قراءة أحد العناصر. حاول مشاركته مرة أخرى.</string>
     <string name="couldn_t_save_try_again">تعذر الحفظ. حاول مرة أخرى.</string>
     <string name="create">إنشاء</string>
     <string name="create_a_collection_n">إنشاء مجموعة (⇧⌘N)</string>
@@ -567,6 +576,7 @@
     <string name="paused_until_you_re_on_wi_fi">متوقف مؤقتًا إلى أن تتصل بشبكة Wi-Fi.</string>
     <string name="paused_free_up_x_on_this_iphone">متوقف مؤقتًا. حرّر %1$s على هذا الـ iPhone.</string>
     <string name="paused_it_continues_when_your_x_is_afd935">متوقف مؤقتًا. يتابع عندما يكون %1$s لديك بالقرب.</string>
+    <string name="photo">صورة</string>
     <string name="photo_or_video">صورة أو فيديو</string>
     <string name="photo_saved_in_full_quality">تم حفظ الصورة بجودة كاملة</string>
     <string name="pick_a_favorite">اختر عنصرًا من المفضلة</string>
@@ -589,6 +599,7 @@
     <string name="private_by_design">خصوصية بالتصميم</string>
     <string name="put_all_notes_in">ضع كل الملاحظات في</string>
     <string name="put_all_reminders_in">ضع كل التذكيرات في</string>
+    <string name="put_items_sent_from_your_other_devices_15de29">ضع العناصر المرسلة من أجهزتك الأخرى في الحافظة</string>
     <string name="qr_code">رمز QR</string>
     <string name="quick_look">نظرة سريعة</string>
     <string name="quick_panel_306480">اللوحة السريعة</string>
@@ -676,7 +687,13 @@
     <string name="select_none">إلغاء تحديد الكل</string>
     <string name="select_a_favorite_to_see_it_here">حدد عنصرًا من المفضلة لعرضه هنا.</string>
     <string name="select_an_item_to_see_it_here">حدد عنصرًا لعرضه هنا.</string>
+    <string name="send_to">إرسال إلى</string>
+    <string name="sending_needs_a_faveshare_subscription_bf5860">يتطلب الإرسال اشتراكًا في FaveShare. افتح FaveShare لبدء شهرك المجاني.</string>
+    <string name="sending_to_x">جارٍ الإرسال إلى %1$s…</string>
     <string name="sending">جارٍ الإرسال…</string>
+    <string name="sends_straight_to_that_device_it_lands_c38389">يُرسَل مباشرةً إلى ذلك الجهاز ويظهر في السجل هناك.</string>
+    <string name="sent_x_of_x_to_x_send_the_others_again">تم إرسال %1$d من %2$d إلى %3$s. أرسل البقية مرة أخرى.</string>
+    <string name="sent_to_x">تم الإرسال إلى %1$s</string>
     <string name="set_up_your_sync_group_first">أعدّ مجموعة المزامنة أولًا.</string>
     <string name="settings_c7f73b">الإعدادات</string>
     <string name="settings_fa67a3">الإعدادات…</string>
@@ -847,6 +864,7 @@
     <string name="try_other_words">جرّب كلمات أخرى.</string>
     <string name="turn_on">تفعيل</string>
     <string name="turn_on_full_disk_access_for_faveshare_685efe">شغّل الوصول الكامل إلى القرص لـ FaveShare لإحضار هذه أيضًا.</string>
+    <string name="turn_on_history_on_x_to_send_things_b0a095">شغّل السجل على %1$s لإرسال الأشياء إليه.</string>
     <string name="type">النوع</string>
     <string name="type_a_shortcut">اكتب اختصارًا…</string>
     <string name="type_the_address_as_shown_on_the_other_c5422d">اكتب العنوان كما يظهر على الجهاز الآخر، مثل 192.168.1.20:52011.</string>
@@ -863,6 +881,7 @@
     <string name="up_to_date">محدّث</string>
     <string name="up_to_date_with_your_x">محدّث مع %1$s لديك</string>
     <string name="update_faveshare_on_x_to_keep_syncing">حدّث FaveShare على %1$s لمتابعة المزامنة.</string>
+    <string name="update_faveshare_on_x_to_send_things_010cd9">حدّث FaveShare على %1$s لإرسال الأشياء إليه.</string>
     <string name="update_faveshare_on_all_your_devices_to_b17a04">حدّث FaveShare على كل أجهزتك لمتابعة المزامنة.</string>
     <string name="updated_because_they_changed_in_notes_x">تم تحديثها لأنها تغيّرت في الملاحظات: %1$d</string>
     <string name="updated_because_they_changed_in_2ecce6">حُدّثت لأنها تغيّرت في التذكيرات: %1$d</string>

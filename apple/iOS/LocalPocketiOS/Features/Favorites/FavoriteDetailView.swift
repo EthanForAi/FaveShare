@@ -85,7 +85,7 @@ struct FavoriteDetailView: View {
         }
         .safeAreaInset(edge: .bottom) { actionBar(d) }
         .sheet(isPresented: $showDelete) {
-            DeleteConfirmSheet(title: s.title, members: model.groupState?.members ?? []) {
+            DeleteConfirmSheet(title: s.title, members: model.myOtherDevices) {
                 Task {
                     await model.delete(id: s.id, title: s.title)
                     if model.favoritesPath.last == s.id { model.favoritesPath.removeLast() } else { dismiss() }
@@ -470,7 +470,7 @@ struct EditFavoriteSheet: View {
                                             body: detail.summary.kind.isTextual && bodyText != detail.body ? bodyText : nil,
                                             notes: notes == detail.notes ? nil : notes)
                 dismiss()
-                model.show(String(localized: "Saved on all your devices"))
+                model.show(model.onMyDevices(String(localized: "Saved on all your devices"), alone: String(localized: "Saved")))
             } catch { model.showError(error) }
         }
     }

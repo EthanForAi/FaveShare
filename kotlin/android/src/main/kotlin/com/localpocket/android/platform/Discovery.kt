@@ -68,6 +68,8 @@ data class Discovered(val instanceName: String, val endpoint: PeerEndpoint)
 interface NetworkMonitor {
     fun start(onChange: (Boolean) -> Unit)
     fun stop()
+    /** The rule right now, asked synchronously (null = unknown: wait for the callback). */
+    fun current(): Boolean? = null
 }
 
 /** The phone rule (iPhone: Wi-Fi only): Wi-Fi or Ethernet transport, never cellular-only. */

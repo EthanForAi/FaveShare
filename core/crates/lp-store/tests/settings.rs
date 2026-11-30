@@ -47,6 +47,7 @@ fn default_settings() {
         sync_paused: false,
         clipboard_sync: true,
         clip_file_minutes: 30,
+        sent_to_clipboard: true,
     };
     assert_eq!(s.settings().unwrap(), want);
     assert_eq!(Settings::default(), want);
@@ -70,6 +71,7 @@ fn typed_settings_round_trip_and_survive_a_restart() {
         sync_paused: true,
         clipboard_sync: false,
         clip_file_minutes: 1440,
+        sent_to_clipboard: false,
     };
     {
         let s = open(dir.path());
@@ -89,6 +91,7 @@ fn typed_settings_round_trip_and_survive_a_restart() {
             ("sync_paused", json!(true)),
             ("clips.sync", json!(false)),
             ("clips.file_minutes", json!(1440)),
+            ("sent.clipboard", json!(false)),
         ];
         for (key, want) in rows {
             assert_eq!(s.get_setting(key).unwrap(), Some(want), "{key}");

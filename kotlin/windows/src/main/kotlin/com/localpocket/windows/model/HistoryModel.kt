@@ -11,6 +11,7 @@ import com.localpocket.core.FavoriteKind
 import com.localpocket.core.HistoryClip
 import com.localpocket.core.KindFilter
 import com.localpocket.core.NewClip
+import com.localpocket.shared.state.SentItems
 import com.localpocket.windows.f
 import com.localpocket.windows.platform.ClipWrite
 import com.localpocket.windows.platform.ClipboardWriter
@@ -166,10 +167,7 @@ class HistoryModel(
             when (val c = core.clipContent(clip.id)) {
                 is ClipContent.Text -> { writeText(clip.kind, c.text); toasts.show(t("Copied. Paste it anywhere."), Toasts.Style.SUCCESS) }
                 is ClipContent.File -> {
-                    val items = ArrayList<ClipWrite>()
-                    items.add(ClipWrite.Files(listOf(c.path)))
-                    if (clip.kind == FavoriteKind.IMAGE) runCatching { ImageIO.read(File(c.path))?.let { items.add(ClipWrite.Image(Dib.png(it))) } }
-                    clipboard.write(items)
+                    clipboard.write(fileWrites(listOf(c.path), picture = clip.kind == FavoriteKind.IMAGE))
                     toasts.show(f("Copied “%@”. Paste it anywhere.", Fmt.short(File(c.path).name, 26)), Toasts.Style.SUCCESS)
                 }
                 ClipContent.Unavailable -> {
@@ -178,6 +176,37 @@ class HistoryModel(
                 }
             }
         } catch (e: Exception) { toasts.show(e) }
+    }
+
+    /** The files, plus the picture's image data for one picture (pastes into chats and documents). */
+    private fun fileWrites(paths: List<String>, picture: Boolean): List<ClipWrite> {
+        val items = ArrayList<ClipWrite>()
+        items.add(ClipWrite.Files(paths))
+        if (picture) runCatching { ImageIO.read(File(paths.single()))?.let { items.add(ClipWrite.Image(Dib.png(it))) } }
+        return items
+    }
+
+    /**
+     * "Send to …" arrival (protocol-send §8): puts the items on the clipboard by the §8 rule, through
+     * the same writer as Copy (marked as our own write, so the watcher does not record it again).
+     * Returns true when something was written.
+     */
+    suspend fun copySent(clips: List<HistoryClip>): Boolean {
+        val writes: List<ClipWrite> = when (val p = SentItems.plan(core, clips)) {
+            is SentItems.Plan.Text -> listOf(ClipWrite.Text(p.text))
+            is SentItems.Plan.Picture -> fileWrites(listOf(p.path), picture = true)
+            is SentItems.Plan.Files -> fileWrites(p.files.map { it.path }, picture = false)
+            SentItems.Plan.Nothing -> emptyList()
+        }
+        return writes.isNotEmpty() && clipboard.write(writes)
+    }
+
+    /** SentItemsArrived: refresh History, copy when the setting is on, then the §8 toast. */
+    suspend fun sentArrived(fromName: String, clipIds: List<String>, toClipboard: Boolean) {
+        refresh()
+        val clips = SentItems.load(core, clipIds)
+        val copied = toClipboard && clips.isNotEmpty() && runCatching { copySent(clips) }.getOrDefault(false)
+        toasts.show(SentItems.toast(clips, clipIds.size, fromName, copied, { t(it) }, { k, a -> f(k, *a) }), Toasts.Style.SUCCESS)
     }
 
     suspend fun showInFolder(clip: HistoryClip) {
@@ -210,7 +239,10 @@ class HistoryModel(
             parts.add(Fmt.relative(c.copiedAtMs, nowMs))
             c.fromDevice?.let { parts.add(f("From %@", it)) }
             c.sourceApp?.takeIf { it.isNotEmpty() }?.let { parts.add(it) }
-            if (c.receivedFile != null) {
+            if (c.sent) {
+                // Sent here on purpose: already here and kept like a local copy (no expiry line).
+                if (!c.kind.isTextual) c.byteSize?.let { parts.add(Fmt.bytes(it)) }
+            } else if (c.receivedFile != null) {
                 c.byteSize?.let { parts.add(Fmt.bytes(it)) }
                 parts.add(storedLine(c))
             } else if (!c.kind.isTextual) parts.add(c.storedAs)
@@ -223,6 +255,7 @@ class HistoryModel(
          */
         fun storedLine(c: HistoryClip): String {
             val r = c.receivedFile ?: return c.storedAs
+            if (c.sent) return c.byteSize?.let { Fmt.bytes(it) } ?: c.storedAs
             val until = Fmt.time(r.expiresAtMs)
             return if (r.downloaded) f("Here until %@", until) else f("Download until %@", until)
         }

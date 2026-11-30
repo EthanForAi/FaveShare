@@ -147,6 +147,16 @@ interface FaveCore {
     suspend fun pendingJoinRequest(): IncomingJoinRequest?
     /** Accept (admit the asker's person as a new teammate) or decline. NotFound if it is gone. */
     suspend fun answerJoinRequest(id: ULong, accept: Boolean)
+
+    // Send to … (docs/protocol-send.md)
+    /** My other devices I can send to, computers first. Teammates are never targets. */
+    suspend fun sendTargets(): List<SendTarget>
+    /**
+     * Sends [items] (1–100) straight to [targetDeviceId]'s History. [progress] gets (bytes done,
+     * bytes total) from a core thread. Throws [CoreError] when the device can't be reached or a
+     * file is gone ([CoreError.SourceMissing]); a "no" from the device is [SendOutcome.Refused].
+     */
+    suspend fun sendItems(targetDeviceId: String, items: List<SendItem>, progress: ((Long, Long) -> Unit)? = null): SendOutcome
 }
 
 /**

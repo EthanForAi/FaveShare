@@ -153,6 +153,12 @@ CREATE INDEX clip_hash ON clip(asset_hash) WHERE asset_hash IS NOT NULL;
     r#"
 ALTER TABLE clip ADD COLUMN thumb BLOB;
 "#,
+    // 4: sent on purpose from another of this person's devices ("Send to …" in the share
+    // sheet, docs/protocol-send.md). The file is here already; it follows the normal History
+    // limits instead of the clipboard window, and is never offered on to other devices.
+    r#"
+ALTER TABLE clip ADD COLUMN sent INTEGER NOT NULL DEFAULT 0;
+"#,
 ];
 
 /// Apply pending migrations.
@@ -402,15 +408,15 @@ mod tests {
     }
 
     #[test]
-    fn history_migrations_create_the_clip_table_at_version_3() {
+    fn history_migrations_create_the_clip_table_at_version_4() {
         // Case: migrate an empty database with the history migrations.
-        // Expected: (release-1.0 added migrations 2 and 3 for clipboard sharing) versions
-        // 1, 2, 3; tables clip and schema_version; clip has the 23 columns below; indexes
-        // clip_time and clip_hash.
+        // Expected: (release-1.0 added migrations 2 and 3 for clipboard sharing, 1.2 added 4
+        // for items sent from another device) versions 1, 2, 3, 4; tables clip and
+        // schema_version; clip has the 24 columns below; indexes clip_time and clip_hash.
         let mut conn = Connection::open_in_memory().unwrap();
         migrate(&mut conn, HISTORY_MIGRATIONS).unwrap();
-        assert_eq!(HISTORY_MIGRATIONS.len(), 3);
-        assert_eq!(versions(&conn), vec![1, 2, 3]);
+        assert_eq!(HISTORY_MIGRATIONS.len(), 4);
+        assert_eq!(versions(&conn), vec![1, 2, 3, 4]);
         assert_eq!(
             tables(&conn),
             vec!["clip".to_string(), "schema_version".to_string()]
@@ -440,7 +446,8 @@ mod tests {
                 "asset_hash",
                 "want",
                 "downloaded_at",
-                "thumb"
+                "thumb",
+                "sent"
             ]
         );
         let idx: Vec<String> = {
@@ -456,18 +463,18 @@ mod tests {
         };
         assert_eq!(idx, vec!["clip_hash".to_string(), "clip_time".to_string()]);
         // Case: migrate again.
-        // Expected: still exactly 1, 2, 3.
+        // Expected: still exactly 1, 2, 3, 4.
         migrate(&mut conn, HISTORY_MIGRATIONS).unwrap();
-        assert_eq!(versions(&conn), vec![1, 2, 3]);
+        assert_eq!(versions(&conn), vec![1, 2, 3, 4]);
     }
 
     #[test]
     fn a_version_1_history_database_is_upgraded_and_keeps_its_clips() {
         // Case: a history database from before clipboard sharing (migration 1 only) holding
         // one clip, opened by the current build.
-        // Expected: versions 1, 2, 3; the clip is intact; the new columns take their defaults
-        // (origin_device NULL = copied here, asset_hash NULL, want 0, downloaded_at NULL,
-        // thumb NULL).
+        // Expected: versions 1, 2, 3, 4; the clip is intact; the new columns take their
+        // defaults (origin_device NULL = copied here, asset_hash NULL, want 0, downloaded_at
+        // NULL, thumb NULL, sent 0).
         let mut conn = Connection::open_in_memory().unwrap();
         migrate(&mut conn, &HISTORY_MIGRATIONS[..1]).unwrap();
         conn.execute(
@@ -477,7 +484,11 @@ mod tests {
         )
         .unwrap();
         migrate(&mut conn, HISTORY_MIGRATIONS).unwrap();
-        assert_eq!(versions(&conn), vec![1, 2, 3]);
+        assert_eq!(versions(&conn), vec![1, 2, 3, 4]);
+        let sent: i64 = conn
+            .query_row("SELECT sent FROM clip WHERE id = x'01'", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(sent, 0);
         type Row = (
             String,
             i64,

@@ -201,7 +201,7 @@ enum Map {
                            fromDevice: c.fromDeviceName,
                            receivedFile: c.receivedFile.map { ReceivedFile(requested: $0.requested, downloaded: $0.downloaded,
                                                                             expiresAt: date($0.expiresMs)) },
-                           mime: c.mime)
+                           mime: c.mime, sent: c.sent)
     }
 
     static func newClip(_ c: NewClip) -> FfiNewClip {
@@ -301,7 +301,8 @@ enum Map {
                  historyCacheLimitMB: Int(clamping: s.historyCacheLimitMb), skipConcealed: s.skipConcealed,
                  excludedApps: s.excludedApps, phoneAutoDownloadMB: Int(clamping: s.phoneAutoDownloadMb),
                  checkClipboardOnOpen: s.checkClipboardOnOpen, syncPaused: s.syncPaused,
-                 clipboardSync: s.clipboardSync, clipFileMinutes: Int(s.clipFileMinutes))
+                 clipboardSync: s.clipboardSync, clipFileMinutes: Int(s.clipFileMinutes),
+                 sentToClipboard: s.sentToClipboard)
     }
 
     static func ffiSettings(_ s: Settings) -> FfiSettings {
@@ -309,7 +310,8 @@ enum Map {
                     historyCacheLimitMb: UInt64(clamping: max(0, s.historyCacheLimitMB)), skipConcealed: s.skipConcealed,
                     excludedApps: s.excludedApps, phoneAutoDownloadMb: Int64(s.phoneAutoDownloadMB),
                     checkClipboardOnOpen: s.checkClipboardOnOpen, syncPaused: s.syncPaused,
-                    clipboardSync: s.clipboardSync, clipFileMinutes: UInt32(clamping: max(1, s.clipFileMinutes)))
+                    clipboardSync: s.clipboardSync, clipFileMinutes: UInt32(clamping: max(1, s.clipFileMinutes)),
+                    sentToClipboard: s.sentToClipboard)
     }
 
     static func storage(_ r: FfiStorageReport) -> StorageReport {
@@ -359,7 +361,63 @@ enum Map {
             let out = outcome(o)
             return out == .joined ? [.joinRequestAnswered(id: id, outcome: out), .membersChanged, .syncStatusChanged, .libraryChanged, .nearbyChanged]
                                   : [.joinRequestAnswered(id: id, outcome: out)]
+        case .sentItemsArrived(let from, let fromName, let clipIds):
+            return [.sentItemsArrived(fromDeviceId: from, fromName: fromName, clipIds: clipIds), .historyChanged]
         }
+    }
+
+    // MARK: Send to …
+
+    static func sendTarget(_ t: FfiSendTarget) -> SendTarget {
+        SendTarget(id: t.deviceId, name: t.name, kind: deviceKind(t.kind), online: t.online,
+                   lastSeen: t.lastSeenMs > 0 ? date(t.lastSeenMs) : nil, instance: t.instance)
+    }
+
+    static func sendItem(_ i: SendItem) -> FfiSendItem {
+        FfiSendItem(kind: ffiKind(i.kind), name: i.name, mime: i.mime, text: i.text, path: i.fileURL?.path, thumb: i.thumb)
+    }
+
+    static func sendOutcome(_ o: FfiSendOutcome) -> SendOutcome {
+        switch o {
+        case .sent(let stored, let failed): return .sent(stored: Int(stored), failed: Int(failed))
+        case .refused(let reason, let needed):
+            let r: SendRefusal
+            switch reason {
+            case .historyOff: r = .historyOff
+            case .noSpace: r = .noSpace
+            case .notYourDevice: r = .notYourDevice
+            case .busy: r = .busy
+            case .needsUpdate: r = .needsUpdate
+            }
+            return .refused(r, neededBytes: Int64(clamping: needed))
+        }
+    }
+}
+
+/// Forwards the core's progress callback to a Swift closure.
+final class SendProgressBridge: FfiSendProgress, @unchecked Sendable {
+    let handler: SendProgressHandler
+    init(_ handler: @escaping SendProgressHandler) { self.handler = handler }
+    func progress(done: UInt64, total: UInt64) { handler(Int64(clamping: done), Int64(clamping: total)) }
+}
+
+/// Sends from a kit without a running core (the iPhone Share Extension).
+public final class KitSender: @unchecked Sendable {
+    private let sender: FfiKitSender
+    /// Throws `.corrupt` for anything that isn't a kit.
+    public init(kit: Data) throws {
+        do { sender = try FfiKitSender(kit: kit) } catch let e as FfiError { throw CoreError(e) }
+    }
+    public var deviceId: String { sender.deviceId() }
+    public var deviceName: String { sender.deviceName() }
+    /// Computers first; `online` is false until a Bonjour browse marks them (`SendText.markNearby`).
+    public func targets() -> [SendTarget] { sender.targets().map(Map.sendTarget) }
+    /// `extraEndpoints`: "host:port" strings a Bonjour browse found just now.
+    public func send(to targetId: String, extraEndpoints: [String], items: [SendItem], progress: SendProgressHandler?) async throws -> SendOutcome {
+        let p = progress.map { SendProgressBridge($0) }
+        let out = try await ffi { try await sender.send(targetDeviceId: targetId, extraEndpoints: extraEndpoints,
+                                                         items: items.map(Map.sendItem), progress: p) }
+        return Map.sendOutcome(out)
     }
 }
 

@@ -249,7 +249,8 @@ struct HistoryRow: View {
         var parts: [String] = [Fmt.relative(clip.copiedAt)]
         if let from = clip.fromDevice { parts.append(String(localized: "From \(from)")) }
         if let app = clip.sourceApp { parts.append(app) }
-        if let r = clip.receivedFile {
+        // Sent here on purpose ("Send to …"): already here, no expiry line.
+        if let r = clip.receivedFile, !clip.sent {
             let until = r.expiresAt.formatted(date: .omitted, time: .shortened)
             parts.append(r.downloaded ? String(localized: "Here until \(until)") : String(localized: "Download until \(until)"))
         }

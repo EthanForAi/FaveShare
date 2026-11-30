@@ -1,4 +1,5 @@
 import XCTest
+import StoreKit
 @testable import LocalPocketKit
 
 /// `Subscription` without a StoreKit session: constants, the state × alwaysUnlocked × forced
@@ -138,5 +139,116 @@ final class SubscriptionTests: XCTestCase {
             XCTAssertEqual(s.state, state, "\(state)")
             XCTAssertEqual(calls, [], "\(state)")
         }
+    }
+
+    // MARK: Entitlement rule and the purchase path (no StoreKit: a stub source)
+
+    private final class StubSource: EntitlementSource, @unchecked Sendable {
+        var entitledFacts: [EntitlementFact] = []
+        var latestFact: EntitlementFact?
+        func entitled() async -> [EntitlementFact] { entitledFacts }
+        func latest() async -> EntitlementFact? { latestFact }
+    }
+
+    private func fact(_ id: String = Subscription.monthlyID, expires: Date?, revoked: Bool = false, trial: Bool = false) -> EntitlementFact {
+        EntitlementFact(productID: id, expirationDate: expires, revoked: revoked, introductory: trial)
+    }
+
+    func testDecideTable() {
+        // Case: every combination the rule distinguishes, at a fixed "now".
+        // Expected: per row the exact state.
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let future = now.addingTimeInterval(86_400), past = now.addingTimeInterval(-60)
+        typealias S = Subscription.State
+        let rows: [(String, [EntitlementFact], EntitlementFact?, EntitlementFact?, S)] = [
+            ("nothing at all", [], nil, nil, .inactive),
+            ("entitled, renews in a day", [fact(expires: future)], nil, nil, .active(expires: future, inTrial: false)),
+            ("entitled free month", [fact(expires: future, trial: true)], nil, nil, .active(expires: future, inTrial: true)),
+            ("entitled with a past expiry (billing grace period): Apple still grants it", [fact(expires: past)], nil, nil, .active(expires: past, inTrial: false)),
+            ("entitled but refunded", [fact(expires: future, revoked: true)], nil, nil, .inactive),
+            ("entitled to another product only", [fact("com.other", expires: future)], nil, nil, .inactive),
+            ("not listed yet, newest transaction valid", [], fact(expires: future), nil, .active(expires: future, inTrial: false)),
+            ("not listed, newest transaction expired", [], fact(expires: past), nil, .inactive),
+            ("not listed, newest transaction refunded", [], fact(expires: future, revoked: true), nil, .inactive),
+            ("not listed, nothing newest, just purchased (free month)", [], nil, fact(expires: future, trial: true), .active(expires: future, inTrial: true)),
+            ("just purchased but already expired", [], nil, fact(expires: past), .inactive),
+            ("no expiry date (non-expiring)", [], fact(expires: nil), nil, .active(expires: nil, inTrial: false)),
+            ("entitled wins over newest", [fact(expires: future, trial: true)], fact(expires: past), nil, .active(expires: future, inTrial: true)),
+        ]
+        for (label, entitled, latest, purchased, want) in rows {
+            XCTAssertEqual(Subscription.decide(entitled: entitled, latest: latest, purchased: purchased, now: now), want, label)
+        }
+    }
+
+    func testAPurchaseCountsWhileStoreKitStillListsNothing() async {
+        // Case (the reported bug): not subscribed; the user buys the free month in the paywall;
+        // right afterwards StoreKit's entitlement list and newest transaction are still empty.
+        // Expected: active in trial at once, paid features allowed, onChange called with true;
+        // a later refresh with StoreKit still empty keeps it active.
+        let src = StubSource()
+        let sub = Subscription(alwaysUnlocked: false, source: src)
+        var changes: [Bool] = []
+        sub.onChange = { changes.append($0) }
+        await sub.refresh()
+        XCTAssertEqual(sub.state, .inactive)
+        XCTAssertFalse(sub.allowsPaidFeatures)
+        let end = Date().addingTimeInterval(30 * 86_400)
+        await sub.recordPurchase(fact(expires: end, trial: true))
+        XCTAssertEqual(sub.state, .active(expires: end, inTrial: true))
+        XCTAssertTrue(sub.allowsPaidFeatures)
+        XCTAssertTrue(sub.isInTrial)
+        XCTAssertEqual(changes, [false, true])
+        await sub.refresh()
+        XCTAssertEqual(sub.state, .active(expires: end, inTrial: true))
+    }
+
+    func testStoreKitTakesOverOnceItReportsATransaction() async {
+        // Case: a purchase was recorded; then StoreKit delivers an update (here: a refund, so it
+        // lists nothing and the newest transaction is revoked).
+        // Expected: StoreKit's answer counts: inactive.
+        let src = StubSource()
+        let sub = Subscription(alwaysUnlocked: false, source: src)
+        let end = Date().addingTimeInterval(30 * 86_400)
+        await sub.recordPurchase(fact(expires: end, trial: true))
+        XCTAssertTrue(sub.allowsPaidFeatures)
+        src.latestFact = fact(expires: end, revoked: true)
+        await sub.storeReported()
+        XCTAssertEqual(sub.state, .inactive)
+    }
+
+    func testARecordedPurchaseOfAnotherProductOrARefundDoesNotUnlock() async {
+        // Case: recordPurchase with another product id, and with a revoked transaction.
+        // Expected: still inactive both times.
+        let src = StubSource()
+        let sub = Subscription(alwaysUnlocked: false, source: src)
+        let end = Date().addingTimeInterval(86_400)
+        await sub.recordPurchase(fact("com.other", expires: end))
+        XCTAssertEqual(sub.state, .inactive)
+        await sub.recordPurchase(fact(expires: end, revoked: true))
+        XCTAssertEqual(sub.state, .inactive)
+    }
+
+    func testFailedOrCancelledPurchaseJustRefreshes() async {
+        // Case: the paywall reports an error, a cancelled purchase and a pending (Ask to Buy)
+        // one, while StoreKit lists an existing subscription.
+        // Expected: each time the state is read from StoreKit: active as listed.
+        let src = StubSource()
+        let end = Date().addingTimeInterval(86_400)
+        src.entitledFacts = [fact(expires: end)]
+        let sub = Subscription(alwaysUnlocked: false, source: src)
+        struct Boom: Error {}
+        for result: Result<Product.PurchaseResult, any Error> in [.failure(Boom()), .success(.userCancelled), .success(.pending)] {
+            await sub.purchaseCompleted(result)
+            XCTAssertEqual(sub.state, .active(expires: end, inTrial: false))
+        }
+    }
+
+    func testUnlockedBuildsIgnoreTheStore() async {
+        // Case: an always-unlocked build whose store says nothing.
+        // Expected: refresh and recordPurchase leave it active with no expiry.
+        let sub = Subscription(alwaysUnlocked: true, source: StubSource())
+        await sub.refresh()
+        await sub.recordPurchase(fact(expires: Date().addingTimeInterval(-1)))
+        XCTAssertEqual(sub.state, .active(expires: nil, inTrial: false))
     }
 }

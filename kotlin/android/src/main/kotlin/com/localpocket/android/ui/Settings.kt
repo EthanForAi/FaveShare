@@ -28,11 +28,10 @@ import com.localpocket.android.platform.LanguagePrefs
 import com.localpocket.core.CoreError
 import com.localpocket.core.StorageReport
 import com.localpocket.core.TrashItem
-import com.localpocket.shared.state.SubscriptionState
 import com.localpocket.shared.theme.Fave
 import kotlinx.coroutines.launch
 
-/** Settings: language, subscription, clipboard, auto-download, storage, Recently Deleted, about. */
+/** Settings: language, clipboard, auto-download, storage, Recently Deleted, about. */
 @Composable
 fun SettingsScreen(model: AppModel) {
     val c = Fave.colors
@@ -53,12 +52,13 @@ fun SettingsScreen(model: AppModel) {
         Section(t("Language")) {
             NavRow(Icons.Outlined.Language, t("Language"), LanguagePrefs.choices.firstOrNull { it == platform.languageTag }?.let { if (it.isEmpty()) t("Follow system") else LanguagePrefs.nativeName(it) } ?: t("Follow system"), "settings.language") { page = "language" }
         }
-        SubscriptionSection(model)
         Section(t("History"), t("FaveShare reads your latest copy once each time you open it, so iPhone may ask to allow paste. The Paste button in History never asks.")) {
             ToggleRow(Icons.Outlined.ContentPaste, t("Check clipboard when opening"), s.checkClipboardOnOpen, "settings.clipboard") { v -> model.updateSettings { it.copy(checkClipboardOnOpen = v) } }
         }
         Section(t("Clipboard"), t("What you copy shows up in History on your other devices, never on anyone else's. Images and files download only when you tap them there, and the downloaded copy is deleted after the time you pick.")) {
             ToggleRow(Icons.Outlined.Devices, t("Share with my devices"), s.clipboardSync, "settings.clipboardSync") { v -> model.updateSettings { it.copy(clipboardSync = v) } }
+            Hairline()
+            ToggleRow(Icons.Outlined.ContentPaste, t("Put items sent from your other devices on the clipboard"), s.sentToClipboard, "settings.sentToClipboard") { v -> model.updateSettings { it.copy(sentToClipboard = v) } }
             Hairline()
             PickerRow(Icons.Outlined.Timer, t("Keep downloaded files"), listOf(10, 30, 60).map { it to tf("%lld minutes", it) }, s.clipFileMinutes, s.clipboardSync, "settings.clipMinutes") { v ->
                 model.updateSettings { it.copy(clipFileMinutes = v) }
@@ -149,113 +149,6 @@ private fun NavRow(icon: ImageVector, label: String, value: String?, tag: String
 @Composable
 private fun StorageRow(label: String, bytes: Long) = Row {
     Txt(label, Ty.body, modifier = Modifier.weight(1f)); Txt(Fmt.bytes(bytes), Ty.body, Fave.colors.muted)
-}
-
-/** Settings › Subscription (hidden on unlocked builds). */
-@Composable
-private fun SubscriptionSection(model: AppModel) {
-    val sub = model.subscription
-    if (sub.alwaysUnlocked) return
-    val platform = LocalPlatform.current
-    val scope = rememberCoroutineScope()
-    val state by sub.state.collectAsState()
-    var restoring by remember { mutableStateOf(false) }
-    Section(t("Subscription"), t("One subscription covers your iPhone and Mac, after a free first month. Without it your favorites stay viewable and shareable; saving new ones and syncing are paused.")) {
-        Row { Txt(t("Status"), Ty.body, modifier = Modifier.weight(1f)); Txt(statusText(state), Ty.body, Fave.colors.muted, Modifier.testTag("subscription.status")) }
-        Hairline()
-        if (state is SubscriptionState.State.Active) NavRow(Icons.Outlined.ManageAccounts, t("Manage Subscription"), null, "subscription.manage", chevron = false) { platform.manageSubscription() }
-        else NavRow(Icons.Outlined.Star, t("Start Free Month"), null, "subscription.start", chevron = false) { model.showPaywall = true }
-        Hairline()
-        NavRow(Icons.Outlined.Restore, if (restoring) t("Restoring…") else t("Restore Purchases"), null, "subscription.restore", chevron = false, enabled = !restoring) {
-            scope.launch { restoring = true; sub.restore(); restoring = false }
-        }
-        ReviewCodeButton(model)
-    }
-}
-
-/** Play reviewers can't buy or start trials: a low-key button for the code built into the release. */
-@Composable
-fun ReviewCodeButton(model: AppModel) {
-    val review = model.subscription.review ?: return
-    val state by model.subscription.state.collectAsState()
-    if (!review.enabled || state is SubscriptionState.State.Active || state is SubscriptionState.State.Review) return
-    var open by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-        TextButton({ open = true }, Modifier.testTag("review.open")) { Text(t("Have a review code?"), style = Ty.foot, color = Fave.colors.muted) }
-    }
-    if (open) ReviewCodeDialog(model) { open = false }
-}
-
-@Composable
-private fun ReviewCodeDialog(model: AppModel, onDismiss: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var code by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(onDismiss, containerColor = Fave.colors.surface, title = { Txt(t("Review code"), Ty.headline) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field(code, { code = it; error = null }, t("Review code"), tag = "review.field", mono = true, capitalizeChars = true, autoCorrect = false)
-            error?.let { Txt(it, Ty.foot, Fave.colors.danger, Modifier.testTag("review.error")) }
-        } },
-        confirmButton = { TextButton({
-            scope.launch {
-                when (model.subscription.submitReviewCode(code)) {
-                    is com.localpocket.shared.state.ReviewUnlock.Result.Unlocked -> onDismiss()
-                    is com.localpocket.shared.state.ReviewUnlock.Result.LockedOut -> error = t("Too many tries. Try again in a minute.")
-                    else -> error = t("That code didn't work.")
-                }
-            }
-        }, Modifier.testTag("review.ok")) { Text(t("Unlock"), color = Fave.colors.primary, style = Ty.subSemi) } },
-        dismissButton = { TextButton(onDismiss) { Text(t("Cancel"), color = Fave.colors.primary, style = Ty.sub) } })
-}
-
-fun statusText(s: SubscriptionState.State): String = when (s) {
-    SubscriptionState.State.Checking -> t("Checking…")
-    SubscriptionState.State.Inactive -> t("Not subscribed")
-    is SubscriptionState.State.Review -> tf("Unlocked for review until %@", java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date(s.untilMs)))
-    is SubscriptionState.State.Active -> {
-        val d = s.expiresAtMs?.let { java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(it)) }
-        when {
-            s.inTrial && d != null -> tf("Free month until %@", d)
-            s.inTrial -> t("Free month")
-            d != null -> tf("Renews %@", d)
-            else -> t("Subscribed")
-        }
-    }
-}
-
-/** The subscription screen: offer, price from Google Play, Subscribe, Restore, Terms and Privacy. */
-@Composable
-fun PaywallSheet(model: AppModel, onDismiss: () -> Unit) {
-    val c = Fave.colors
-    val platform = LocalPlatform.current
-    val scope = rememberCoroutineScope()
-    val state by model.subscription.state.collectAsState()
-    LaunchedEffect(state) { if (state is SubscriptionState.State.Active || state is SubscriptionState.State.Review) onDismiss() }
-    FaveSheet(onDismiss, full = true) {
-        Column(Modifier.fillMaxWidth().testTag("paywall"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Icon(Icons.Filled.Collections, null, Modifier.size(52.dp), tint = c.primary)
-            Txt(t("Save once. Share anywhere."), Ty.title2)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Point(Icons.Filled.AddCircle, t("Save photos, videos, files and replies"))
-                Point(Icons.Filled.Sync, t("Sync your Mac and iPhone over your Wi-Fi"))
-                Point(Icons.Filled.Lock, t("No account, no cloud, end-to-end encrypted"))
-            }
-            Txt(t("Try it free for a month. Cancel anytime in Settings."), Ty.foot, c.muted)
-            platform.priceText?.let { Txt(tf("1 month free, then %@ a month", it), Ty.subSemi) }
-        }
-        BigButton(t("Start Free Month"), { scope.launch { if (!platform.buy()) model.show(t("Google Play isn't available right now. Try again later."), com.localpocket.android.model.ToastTone.WARN) } }, tag = "paywall.buy")
-        LinkButton(t("Restore Purchases"), { scope.launch { model.subscription.restore() } }, tag = "paywall.restore")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-            TextButton({ platform.openUrl("https://play.google.com/about/play-terms/") }) { Text(t("Terms of Use"), style = Ty.foot, color = c.muted) }
-            TextButton({ platform.openUrl(SubscriptionState.PRIVACY_URL) }) { Text(t("Privacy Policy"), style = Ty.foot, color = c.muted) }
-        }
-        ReviewCodeButton(model)
-    }
-}
-
-@Composable
-private fun Point(icon: ImageVector, text: String) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-    Icon(icon, null, Modifier.size(18.dp), tint = Fave.colors.primary); Txt(text, Ty.sub)
 }
 
 /** Language: follow the system or pick one of the 21 languages for FaveShare only. */

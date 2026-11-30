@@ -59,13 +59,23 @@ class AppModelTest {
         assertTrue(m.core.favorites(FavoriteQuery()).any { it.id == id })
     }
 
-    @Test fun paidGateOpensPaywall() = runTest(UnconfinedTestDispatcher()) {
-        // Case: unsubscribed user saves a pasted text and asks for a download.
-        // Expected: requirePaid false, paywall shown, nothing saved.
+    @Test fun freeAndroidNeverGatesPaidFeatures() = runTest(UnconfinedTestDispatcher()) {
+        // Case: the Android app's own subscription (freeSubscription(), design D12: Android is free) after start,
+        // refresh and restore; then saving a pasted text.
+        // Expected: always unlocked, state Active(null, inTrial=false), requirePaid true every time, the text is saved
+        // (1 favorite, toast "Pasted into Favorites").
         val core = FakeCore("Pixel", DeviceKind.ANDROID, seed = false)
-        val m = model(core, sub = SubscriptionState(false, SubscriptionState.State.Inactive)); m.start()
-        assertFalse(m.saveFavorite(PastedContent.Text("hi"), null))
-        assertTrue(m.showPaywall); assertEquals(0, core.favorites(FavoriteQuery()).size)
+        val sub = freeSubscription()
+        val m = model(core, sub = sub); m.start()
+        sub.start(backgroundScope); sub.refresh(); sub.restore()
+        assertTrue(sub.alwaysUnlocked)
+        assertEquals(SubscriptionState.State.Active(null, false), sub.state.value)
+        assertFalse(sub.isInTrial)
+        assertTrue(m.requirePaid())
+        assertTrue(m.saveFavorite(PastedContent.Text("hi"), null))
+        assertEquals(1, core.favorites(FavoriteQuery()).size)
+        assertEquals("Pasted into Favorites", m.toast?.message)
+        assertTrue(m.requirePaid())
     }
 
     @Test fun pasteSavesLinkAndCode() = runTest(UnconfinedTestDispatcher()) {

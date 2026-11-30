@@ -189,6 +189,39 @@ final class HistoryModel {
         }
     }
 
+    /// Items another of my devices sent here ("Send to …", docs/protocol-send.md §8): refresh,
+    /// put them on the clipboard when `toClipboard` (the same marked write as Copy, so the
+    /// clipboard monitor doesn't record them again), and say so. Returns whether it copied.
+    @discardableResult
+    func sentItemsArrived(clipIds: [String], fromName: String, toClipboard: Bool) async -> Bool {
+        await refresh()
+        let all = (try? await core.history(search: "")) ?? clips
+        let arrived = SentClipboardPlan.clips(clipIds, in: all)
+        let kinds = arrived.isEmpty ? [FavoriteKind](repeating: .file, count: max(clipIds.count, 1)) : arrived.map(\.kind)
+        var copied = false
+        if toClipboard {
+            var contents: [PasteboardWriter.Content] = []
+            switch SentClipboardPlan.make(arrived) {
+            case .text(let t, let link): contents = [link ? .link(t) : .text(t)]
+            case .picture(let id): contents = await fileContents([id], in: arrived)
+            case .files(let ids): contents = await fileContents(ids, in: arrived)
+            case .nothing: break
+            }
+            copied = PasteboardWriter.write(contents, to: pasteboard)
+        }
+        toasts.show(SendText.arrivalToast(kinds: kinds, from: fromName, copied: copied), style: .success)
+        return copied
+    }
+
+    private func fileContents(_ ids: [String], in clips: [HistoryClip]) async -> [PasteboardWriter.Content] {
+        var out: [PasteboardWriter.Content] = []
+        for id in ids {
+            guard let c = clips.first(where: { $0.id == id }) else { continue }
+            if case .file(let url)? = try? await core.clipContent(id: id) { out.append(.file(url, kind: c.kind)) }
+        }
+        return out
+    }
+
     /// Reveals the clip's file in Finder: the original for references, or FaveShare's
     /// temporary copy for cached images.
     func showInFinder(_ clip: HistoryClip) async {
@@ -234,6 +267,8 @@ final class HistoryModel {
     /// say until when they can be downloaded or stay here: the core reports them as an expired
     /// temporary copy (they live in the shared file store, not the History cache).
     static func storageLine(_ clip: HistoryClip) -> String {
+        // Sent here on purpose ("Send to …"): kept like any History item, no expiry.
+        if clip.sent, !clip.kind.isTextual { return clip.byteSize.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "" }
         guard let r = clip.receivedFile else { return clip.storedAs }
         let until = r.expiresAt.formatted(date: .omitted, time: .shortened)
         return r.downloaded ? String(localized: "Here until \(until)") : String(localized: "Download until \(until)")
@@ -245,7 +280,10 @@ final class HistoryModel {
         var parts = [Fmt.relative(clip.copiedAt, now: now)]
         if let from = clip.fromDevice { parts.append(String(localized: "From \(from)")) }
         if let app = clip.sourceApp, !app.isEmpty { parts.append(app) }
-        if let r = clip.receivedFile {
+        if clip.sent {
+            // "Send to …": already here, no expiry line.
+            if !clip.kind.isTextual, let n = clip.byteSize { parts.append(ByteCountFormatter.string(fromByteCount: n, countStyle: .file)) }
+        } else if let r = clip.receivedFile {
             let until = r.expiresAt.formatted(date: .omitted, time: .shortened)
             if let n = clip.byteSize { parts.append(ByteCountFormatter.string(fromByteCount: n, countStyle: .file)) }
             parts.append(r.downloaded ? String(localized: "Here until \(until)") : String(localized: "Download until \(until)"))

@@ -7,7 +7,6 @@ import com.localpocket.android.model.AppTab
 import com.localpocket.android.platform.PastedContent
 import com.localpocket.core.*
 import com.localpocket.shared.fake.FakeCore
-import com.localpocket.shared.state.SubscriptionState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
@@ -228,16 +227,23 @@ class ScreensUiTest {
         rule.waitUntil(5000) { runBlocking { h.core.favorites(FavoriteQuery()).any { it.id == id } } }
     }
 
-    @Test fun paywallWhenUnsubscribed() {
-        // Case: unsubscribed: tap +; then Start Free Month.
-        // Expected: the paywall opens (not the Add sheet) with the price line; Start asks Play; Settings shows "Not subscribed".
-        val h = rule.launch(sub = SubscriptionState(false, SubscriptionState.State.Inactive))
+    @Test fun freeAppHasNoSubscriptionUi() {
+        // Case: the Android app's own subscription (free, design D12): tap +, then open Devices and Settings.
+        // Expected: + opens the Add sheet (no paywall); Devices shows no "Sync is paused" banner or Subscribe;
+        // Settings has no Subscription section, Start Free Month, Restore Purchases or review code button.
+        val h = rule.launch(sub = freeSubscription())
         rule.onNodeWithTag("fab.add").tap()
-        rule.onNodeWithTag("paywall").assertExists()
-        rule.onNodeWithText("1 month free, then $0.99 a month").assertExists()
-        rule.onNodeWithTag("paywall.buy").tap()
-        rule.waitUntil(3000) { h.platform.bought }
-        assertFalse(h.model.showAddSheet)
+        rule.waitUntil(3000) { h.model.showAddSheet }
+        assertEquals(0, rule.onAllNodesWithTag("paywall").fetchSemanticsNodes().size)
+        h.model.showAddSheet = false
+        rule.onNodeWithTag("tab.devices").tap()
+        assertEquals(0, rule.onAllNodesWithTag("devices.subscribe").fetchSemanticsNodes().size)
+        assertEquals(0, rule.onAllNodesWithText("Subscribe").fetchSemanticsNodes().size)
+        rule.onNodeWithTag("tab.settings").tap()
+        for (tag in listOf("subscription.status", "subscription.start", "subscription.manage", "subscription.restore", "review.open"))
+            assertEquals(tag, 0, rule.onAllNodesWithTag(tag).fetchSemanticsNodes().size)
+        for (text in listOf("Subscription", "Start Free Month", "Restore Purchases", "Have a review code?"))
+            assertEquals(text, 0, rule.onAllNodesWithText(text).fetchSemanticsNodes().size)
     }
 
     @Test fun incomingInviteAccept() {

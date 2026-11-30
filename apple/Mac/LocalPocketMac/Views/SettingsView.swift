@@ -75,6 +75,12 @@ struct SettingsView: View {
             }
             .disabled(!m.settings.historyEnabled)
             SettingsDivider()
+            SettingsRow(title: Text("Put items sent from your other devices on the clipboard")) {
+                SettingsToggle(Text("Put items sent from your other devices on the clipboard"), isOn: Binding(get: { m.settings.sentToClipboard }, set: { v in Task { await m.update { $0.sentToClipboard = v } } }))
+            }
+            .disabled(!m.settings.historyEnabled)
+            .accessibilityIdentifier("settings.sentToClipboard")
+            SettingsDivider()
             SettingsRow(title: Text("Keep downloaded clipboard files for")) {
                 SettingsPicker(Text("Keep downloaded clipboard files for"), selection: Binding(get: { m.settings.clipFileMinutes }, set: { v in Task { await m.update { $0.clipFileMinutes = v } } })) {
                     ForEach([10, 30, 60], id: \.self) { n in Text("\(n) minutes").tag(n) }

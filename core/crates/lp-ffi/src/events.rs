@@ -103,6 +103,14 @@ pub enum FfiEvent {
         id: u64,
         outcome: crate::types::FfiInviteOutcome,
     },
+    /// Another of your devices sent items here on purpose ("Send to …"). They are in History
+    /// as `clip_ids` (oldest first). When `Settings.sent_to_clipboard` is on, put them on the
+    /// clipboard (`clip_content` of each) and say so.
+    SentItemsArrived {
+        from: String,
+        from_name: String,
+        clip_ids: Vec<String>,
+    },
 }
 
 /// Implemented by the app. Called on the core's `lp-events` thread, one event at a time; the
@@ -247,6 +255,11 @@ pub(crate) fn convert(e: CoreEvent, r: Option<&dyn Resolve>) -> FfiEvent {
         CoreEvent::JoinRequestAnswered { id, outcome } => FfiEvent::JoinRequestAnswered {
             id,
             outcome: outcome.into(),
+        },
+        CoreEvent::SentItemsArrived { from, clips } => FfiEvent::SentItemsArrived {
+            from: from.to_hex(),
+            from_name: name(&from),
+            clip_ids: clips.iter().map(|c| c.to_hex()).collect(),
         },
     }
 }
@@ -882,6 +895,18 @@ mod more_tests {
                 },
             },
         ));
+        // "Send to …": the sender's id and name, the clips in order.
+        rows.push((
+            CoreEvent::SentItemsArrived {
+                from: DeviceId([0xab; 16]),
+                clips: vec![lp_model::RecordId([1; 16]), lp_model::RecordId([2; 16])],
+            },
+            FfiEvent::SentItemsArrived {
+                from: "ab".repeat(16),
+                from_name: "Device ab".into(),
+                clip_ids: vec!["01".repeat(16), "02".repeat(16)],
+            },
+        ));
         rows.push((
             CoreEvent::JoinRequestClosed { id: 12 },
             FfiEvent::JoinRequestClosed { id: 12 },
@@ -1063,6 +1088,14 @@ mod more_tests {
                 CoreEvent::JoinRequestAnswered {
                     id: 1,
                     outcome: lp_model::InviteOutcome::Joined,
+                },
+                false,
+            ),
+            // Each arrival names its own clips: never merged.
+            (
+                CoreEvent::SentItemsArrived {
+                    from: DeviceId([1; 16]),
+                    clips: vec![],
                 },
                 false,
             ),

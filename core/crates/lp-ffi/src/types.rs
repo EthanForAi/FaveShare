@@ -634,6 +634,9 @@ pub struct FfiHistoryClip {
     pub from_device_name: Option<String>,
     /// For an image or file from another of your devices: download state and expiry.
     pub received_file: Option<FfiReceivedFile>,
+    /// Sent here on purpose from another of your devices ("Send to …"). It stays like a clip
+    /// copied here (no expiry: `received_file.expires_ms` is 0) and its file is here.
+    pub sent: bool,
 }
 
 /// A clipboard file copied on another of your devices (downloaded only on tap).
@@ -676,6 +679,7 @@ impl From<store::HistoryClip> for FfiHistoryClip {
             from_device_name: None,
             received_file: None,
             mime: c.mime,
+            sent: c.sent,
         }
     }
 }
@@ -1117,6 +1121,8 @@ pub struct FfiSettings {
     pub clipboard_sync: bool,
     /// Minutes a received image or file stays (default 30).
     pub clip_file_minutes: u32,
+    /// Put what your other devices send here ("Send to …") on the clipboard (default on).
+    pub sent_to_clipboard: bool,
 }
 
 impl From<store::Settings> for FfiSettings {
@@ -1132,6 +1138,7 @@ impl From<store::Settings> for FfiSettings {
             sync_paused: s.sync_paused,
             clipboard_sync: s.clipboard_sync,
             clip_file_minutes: s.clip_file_minutes,
+            sent_to_clipboard: s.sent_to_clipboard,
         }
     }
 }
@@ -1149,6 +1156,7 @@ impl From<FfiSettings> for store::Settings {
             sync_paused: s.sync_paused,
             clipboard_sync: s.clipboard_sync,
             clip_file_minutes: s.clip_file_minutes,
+            sent_to_clipboard: s.sent_to_clipboard,
         }
     }
 }
@@ -1348,6 +1356,7 @@ mod tests {
             asset_hash: None,
             want: false,
             downloaded_at_ms: None,
+            sent: false,
         };
         assert_eq!(
             clip_content(base.clone()),
@@ -2077,14 +2086,16 @@ mod conversion_tests {
             asset_hash: Some(HASH),
             want: true,
             downloaded_at_ms: Some(1_700_000_060_000),
+            sent: true,
         }
     }
 
     // Case: a history clip with every optional field set (including one received from another
     // of my devices: from_device, asset_hash, want, downloaded_at_ms), and one with none.
     // Expected: field-for-field copies (id and "favorited as" in hex, time in ms); the
-    // core-only fields (paths, bookmark, sender id, asset hash) do not cross here, and
-    // from_device_name / received_file stay None (the node fills them from the store).
+    // core-only fields (paths, bookmark, sender id, asset hash) do not cross here, `sent` is
+    // copied, and from_device_name / received_file stay None (the node fills them from the
+    // store).
     #[test]
     fn history_clip_conversion() {
         assert_eq!(
@@ -2103,6 +2114,7 @@ mod conversion_tests {
                 mime: Some("image/png".into()),
                 from_device_name: None,
                 received_file: None,
+                sent: true,
             }
         );
         let bare = FfiHistoryClip::from(store::HistoryClip {
@@ -2120,6 +2132,7 @@ mod conversion_tests {
             asset_hash: None,
             want: false,
             downloaded_at_ms: None,
+            sent: false,
             ..clip()
         });
         assert_eq!(
@@ -2138,6 +2151,7 @@ mod conversion_tests {
                 mime: None,
                 from_device_name: None,
                 received_file: None,
+                sent: false,
             }
         );
     }
@@ -2810,6 +2824,7 @@ mod conversion_tests {
             sync_paused: true,
             clipboard_sync: false,
             clip_file_minutes: 5,
+            sent_to_clipboard: false,
         };
         let f = FfiSettings::from(s.clone());
         assert_eq!(
@@ -2825,6 +2840,7 @@ mod conversion_tests {
                 sync_paused: true,
                 clipboard_sync: false,
                 clip_file_minutes: 5,
+                sent_to_clipboard: false,
             }
         );
         assert_eq!(store::Settings::from(f), s);
