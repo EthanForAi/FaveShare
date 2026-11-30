@@ -82,6 +82,25 @@ fn set(s: &Store, f: impl FnOnce(&mut Settings)) {
     s.update_settings(&st).unwrap();
 }
 
+/// Opens a folder so its times can be changed. Windows opens a folder only with
+/// FILE_FLAG_BACKUP_SEMANTICS and needs write access to set its times (`File::open` is refused).
+fn open_dir_for_times(dir: &Path) -> std::fs::File {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        std::fs::OpenOptions::new()
+            .write(true)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(dir)
+            .unwrap()
+    }
+    #[cfg(not(windows))]
+    {
+        std::fs::File::open(dir).unwrap()
+    }
+}
+
 fn ids(offers: &[ClipOffer]) -> Vec<RecordId> {
     offers.iter().map(|o| o.id).collect()
 }
@@ -1078,8 +1097,9 @@ fn old_named_copies_of_other_clips_are_removed_when_a_clip_is_copied() {
         std::fs::create_dir_all(named.join(d)).unwrap();
     }
     for d in ["clip-old", "fav1"] {
-        let f = std::fs::File::open(named.join(d)).unwrap();
-        f.set_modified(two_hours_ago).unwrap();
+        open_dir_for_times(&named.join(d))
+            .set_modified(two_hours_ago)
+            .unwrap();
     }
     let bytes = b"copy me";
     s.receive_clips(

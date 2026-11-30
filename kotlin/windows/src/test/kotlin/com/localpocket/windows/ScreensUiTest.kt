@@ -711,7 +711,7 @@ class ScreensUiTest {
         // Expected: nothing written to the (in-memory) Run key; the warning toast; the switch stays off.
         val app = TestApp(); show(app) { SettingsScreen(app.env, embedded = false) }
         waitForTag("settings.login")
-        onNodeWithTag("settings.login").performClick()
+        onNodeWithTag("settings.login").performScrollTo().performClick()
         waitToast(app, "Windows didn't allow that. Try again from the installed app.")
         assertFalse(app.env.settings.loginOn)
     }
