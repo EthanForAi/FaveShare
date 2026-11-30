@@ -129,7 +129,7 @@ class AppEnv(
         }
         hotKeyRegistered = registerHotKey(settings.hotKey)
         login.applyDefault()
-        if (Os.isWindows) SendToShortcut.ensure(services.executable)
+        if (Os.isWindows) SendToShortcut.ensure(services.executable, prefs)
     }
 
     fun stop() {

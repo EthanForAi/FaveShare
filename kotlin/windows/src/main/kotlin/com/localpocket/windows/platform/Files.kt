@@ -151,16 +151,27 @@ object SendToShortcut {
             "\$s.TargetPath=${q(exe)};\$s.IconLocation=${q("$exe,0")};\$s.Description='FaveShare';\$s.Save()"
     }
 
-    /** Creates the shortcut if missing. Returns true when it exists afterwards. */
-    fun ensure(exe: String?): Boolean {
+    /** The pref holding the executable the shortcut was last written for. */
+    const val TARGET_PREF = "sendTo.target"
+
+    /**
+     * True when the shortcut must be (re)written: it is missing, or it was written for another
+     * executable (an installer copy replaced by the Store app, or the other way round). A shortcut
+     * from before this pref existed is rewritten once, which is harmless.
+     */
+    fun needsWrite(exists: Boolean, writtenFor: String?, exe: String): Boolean =
+        !exists || !exe.equals(writtenFor, ignoreCase = true)
+
+    /** Creates or repairs the shortcut. Returns true when it exists afterwards. */
+    fun ensure(exe: String?, prefs: AppPrefs): Boolean {
         if (!Os.isWindows || exe == null) return false
         val dir = folder() ?: return false
         val lnk = File(dir, "FaveShare.lnk")
-        if (lnk.isFile) return true
+        if (!needsWrite(lnk.isFile, prefs.get(TARGET_PREF), exe)) return true
         return runCatching {
             ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script(lnk, exe))
                 .redirectErrorStream(true).start().waitFor()
-            lnk.isFile
+            lnk.isFile.also { if (it) prefs.set(TARGET_PREF, exe) }
         }.getOrDefault(false)
     }
 }

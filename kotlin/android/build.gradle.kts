@@ -24,7 +24,7 @@ android {
         applicationId = "com.localpocket.android"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
-        versionCode = 16   // 1.2.0 (16): "Send to …" from the share sheet
+        versionCode = 18   // 1.2.0 (18): "Send to …" from the share sheet; free (16 was a sideload APK, 17 = free 1.1.0)
         versionName = "1.2.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

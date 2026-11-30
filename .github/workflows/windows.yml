@@ -6,11 +6,13 @@ name: Windows
 
 on:
   push:
-    branches: [main, android-windows, aw-windows, release-1.1.1]
+    branches: [main, android-windows, aw-windows, release-1.1.1, share-to-mac]
     paths:
       - 'core/**'
       - 'kotlin/**'
       - 'scripts/build-core-kotlin.sh'
+      - 'scripts/package-msix.ps1'
+      - 'scripts/ci/**'
       - '.github/workflows/windows.yml'
   pull_request:
     paths:
@@ -111,7 +113,16 @@ jobs:
       - name: Package the MSI and the setup EXE
         if: ${{ !cancelled() }}
         working-directory: kotlin
-        run: ./gradlew --no-daemon :windows:packageMsi :windows:packageExe -x :core:buildCoreHost -PlpSkipCoreBuild=true
+        run: ./gradlew --no-daemon :windows:createDistributable :windows:packageMsi :windows:packageExe -x :core:buildCoreHost -PlpSkipCoreBuild=true
+
+      # The Microsoft Store package: the same app folder as the MSI in an MSIX. The unsigned one is for
+      # Partner Center (the Store signs it); a copy signed with a throwaway certificate is installed below.
+      - name: Package the Store MSIX
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $version = [regex]::Match((Get-Content kotlin/windows/build.gradle.kts -Raw), 'packageVersion = "([^"]+)"').Groups[1].Value
+          ./scripts/package-msix.ps1 -AppDir kotlin/windows/build/compose/binaries/main/app/FaveShare -Version $version -Out msix -TestSign
 
       # The REAL installed app: install the MSI, run the installed FaveShare.exe in its hidden smoke-test
       # mode against the lp peer (group, join, a favorite each way, main window shown), uninstall.
@@ -121,6 +132,16 @@ jobs:
         run: |
           $msi = Get-ChildItem kotlin/windows/build/compose/binaries/main/msi/*.msi | Select-Object -First 1
           ./scripts/ci/windows-installed-smoke.ps1 -Installer $msi.FullName -Lp core/target/debug/lp.exe -Out smoke/msi
+
+      # The Store app: Add-AppxPackage, run it through its execution alias, check it starts itself through the
+      # alias and writes to the real %LOCALAPPDATA%, Remove-AppxPackage.
+      - name: Installed-app smoke test (Store MSIX)
+        if: ${{ !cancelled() }}
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem msix/*-test.msix | Select-Object -First 1
+          ./scripts/ci/windows-installed-smoke.ps1 -Installer $msix.FullName -Lp core/target/debug/lp.exe -Out smoke/msix
 
       # The jpackage setup EXE wraps the same MSI: silent install with /quiet, uninstall via msiexec /x <product code>.
       - name: Installed-app smoke test (setup EXE)
@@ -158,6 +179,16 @@ jobs:
         with:
           name: FaveShare-msi
           path: kotlin/windows/build/compose/binaries/main/msi/*.msi
+          if-no-files-found: error
+
+      - name: Upload the Store MSIX (unsigned, for Partner Center)
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: FaveShare-msix
+          path: |
+            msix/FaveShare-*.msix
+            !msix/*-test.msix
           if-no-files-found: error
 
       - name: Upload the setup EXE

@@ -19,6 +19,7 @@ import com.localpocket.shared.theme.FaveTheme
 import com.localpocket.shared.xp.MiniJson
 import com.localpocket.windows.platform.AppPrefs
 import com.localpocket.windows.platform.Os
+import com.localpocket.windows.platform.StartAtLogin
 import com.localpocket.windows.platform.platformSecretStore
 import com.localpocket.windows.ui.MainContent
 import kotlinx.coroutines.*
@@ -43,6 +44,8 @@ import java.util.concurrent.TimeUnit
 object SmokeTest {
     data class Args(val outDir: File, val lp: File, val timeoutSeconds: Long = 150)
 
+    const val PROBE_NAME = "FaveShare-smoke-probe.txt"
+
     /** Null when the smoke flags are absent (normal start); throws on incomplete flags. */
     fun parse(args: List<String>): Args? {
         val i = args.indexOf("--smoke-test")
@@ -63,6 +66,10 @@ object SmokeTest {
             "java" to System.getProperty("java.version"),
             "os" to System.getProperty("os.name") + " " + System.getProperty("os.version"),
             "arch" to System.getProperty("os.arch"),
+            // How this install starts itself (Run entry, Send to, Restart): the install's FaveShare.exe,
+            // or the execution alias for a Microsoft Store install. CI checks it per installer kind.
+            "executable" to StartAtLogin.currentExecutable(),
+            "store" to (System.getProperty("jpackage.app-path")?.let(StartAtLogin::isStoreInstall) ?: false),
         )
         val pass get() = error == null && steps.isNotEmpty() && steps.all { it["ok"] == true }
 
@@ -89,6 +96,11 @@ object SmokeTest {
     fun run(a: Args): Int {
         val report = Report()
         val data = Files.createTempDirectory("faveshare-smoke-").toFile()
+        // A file written straight into %LOCALAPPDATA%: CI checks it is at the real path, which proves
+        // the Store package writes to the same folders as the installer (no file-system virtualization).
+        if (Os.isWindows) System.getenv("LOCALAPPDATA")?.let { local ->
+            runCatching { File(local, PROBE_NAME).writeText(Version.APP) }.onSuccess { report.versions["probe"] = File(local, PROBE_NAME).path }
+        }
         val procs = ArrayList<Process>()
         var core: RustFaveCore? = null
         val log = File(a.outDir.apply { mkdirs() }, "smoke-app.log")

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  FaveShare for the Microsoft Store (MSIX). scripts/package-msix.ps1 fills the $…$ values:
+  Identity Name / Publisher / PublisherDisplayName come from Partner Center (Product identity) and
+  live in packaging/msix/identity.properties; Version is the app version + ".0" (the Store needs 0 last).
+  The package wraps the same jpackage app folder as the MSI (FaveShare.exe, app\, runtime\).
+
+  - File-system and registry write virtualization are off (unvirtualizedResources), so the Store app
+    keeps its data in %LOCALAPPDATA%\LocalPocket like the installer, files it opens are visible to
+    other apps, and the HKCU Run entry and the "Send to" shortcut are real.
+  - The execution alias FaveShare.exe (%LOCALAPPDATA%\Microsoft\WindowsApps\FaveShare.exe) is what
+    the Run entry, Send to and Restart start (StartAtLogin.currentExecutable).
+  - Firewall rules let the other devices in the family reach this PC without a firewall prompt.
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
+  xmlns:desktop2="http://schemas.microsoft.com/appx/manifest/desktop/windows10/2"
+  xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap3 desktop desktop2 desktop6 rescap">
+
+  <Identity Name="$IDENTITY_NAME$" Publisher="$PUBLISHER$" Version="$VERSION$" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>FaveShare</DisplayName>
+    <PublisherDisplayName>$PUBLISHER_DISPLAY_NAME$</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+  </Properties>
+
+  <Dependencies>
+    <!-- 1903: needed for the desktop6 virtualization switches (DNS-SD needs 1809). -->
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.18362.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <!-- The app's 21 languages (kotlin/shared composeResources); the Store offers listings in these. -->
+  <Resources>
+    <Resource Language="en-US" />
+    <Resource Language="ar" />
+    <Resource Language="de" />
+    <Resource Language="es" />
+    <Resource Language="fr" />
+    <Resource Language="hi" />
+    <Resource Language="id" />
+    <Resource Language="it" />
+    <Resource Language="ja" />
+    <Resource Language="ko" />
+    <Resource Language="ms" />
+    <Resource Language="nl" />
+    <Resource Language="pl" />
+    <Resource Language="pt-BR" />
+    <Resource Language="ru" />
+    <Resource Language="th" />
+    <Resource Language="tr" />
+    <Resource Language="uk" />
+    <Resource Language="vi" />
+    <Resource Language="zh-Hans" />
+    <Resource Language="zh-Hant" />
+  </Resources>
+
+  <Applications>
+    <Application Id="FaveShare" Executable="FaveShare.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="FaveShare"
+        Description="Save and share favorites across your family's devices"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <uap3:Extension Category="windows.appExecutionAlias" Executable="FaveShare.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap3:AppExecutionAlias>
+            <desktop:ExecutionAlias Alias="FaveShare.exe" />
+          </uap3:AppExecutionAlias>
+        </uap3:Extension>
+        <desktop2:Extension Category="windows.firewallRules">
+          <desktop2:FirewallRules Executable="FaveShare.exe">
+            <desktop2:Rule Direction="in" IPProtocol="TCP" Profile="all" />
+            <desktop2:Rule Direction="in" IPProtocol="UDP" Profile="all" />
+          </desktop2:FirewallRules>
+        </desktop2:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <Capability Name="internetClientServer" />
+    <Capability Name="privateNetworkClientServer" />
+    <rescap:Capability Name="runFullTrust" />
+    <rescap:Capability Name="unvirtualizedResources" />
+  </Capabilities>
+</Package>

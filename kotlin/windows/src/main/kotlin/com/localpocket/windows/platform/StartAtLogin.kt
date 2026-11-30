@@ -49,8 +49,27 @@ class StartAtLogin(private val key: RunKey, private val prefs: AppPrefs, private
             return if (c.startsWith("\"")) c.drop(1).substringBefore('"') else c.substringBefore(' ')
         }
 
-        /** The packaged app's launcher (jpackage sets `jpackage.app-path`); null when run from Gradle or tests. */
-        fun currentExecutable(): String? = System.getProperty("jpackage.app-path")?.takeIf { it.isNotBlank() }
+        /** The app execution alias the Microsoft Store package declares (packaging/msix/AppxManifest.xml). */
+        const val STORE_ALIAS = "FaveShare.exe"
+
+        /** True when the launcher runs from a Microsoft Store (MSIX) install under `...\WindowsApps\<package>\`. */
+        fun isStoreInstall(appPath: String): Boolean = appPath.replace('/', '\\').contains("\\WindowsApps\\", ignoreCase = true)
+
+        /**
+         * The command that starts this install (jpackage sets `jpackage.app-path`); null when run from
+         * Gradle or tests. A Store install's folder is versioned and not startable from outside the
+         * package, so it is started through its execution alias `%LOCALAPPDATA%\Microsoft\WindowsApps\FaveShare.exe`,
+         * which stays the same across Store updates (used by the Run entry, Send to and Restart).
+         */
+        fun currentExecutable(
+            appPath: String? = System.getProperty("jpackage.app-path"),
+            env: Map<String, String> = System.getenv(),
+        ): String? {
+            val path = appPath?.takeIf { it.isNotBlank() } ?: return null
+            if (!isStoreInstall(path)) return path
+            val local = env["LOCALAPPDATA"]?.takeIf { it.isNotBlank() } ?: return path
+            return "$local\\Microsoft\\WindowsApps\\$STORE_ALIAS"
+        }
     }
 
     val isOn: Boolean get() = key.get(VALUE_NAME) != null
