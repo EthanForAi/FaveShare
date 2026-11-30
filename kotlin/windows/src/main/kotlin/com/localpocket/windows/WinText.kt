@@ -108,8 +108,18 @@ object WinText {
         for ((from, to) in pcWords[lang] ?: listOf("Mac" to "PC")) {
             s = s.replace(Regex("(?<![A-Za-z])" + Regex.escape(from) + "(?![A-Za-z])"), to)
         }
+        // Chinese puts spaces around a Latin word ("这台 Mac 上") but not around 电脑: drop a space
+        // next to the PC word when the other side is Chinese text or punctuation ("这台电脑上").
+        // Spaces next to Latin text stay ("电脑和 iPhone").
+        if (lang == "zh-Hans" || lang == "zh-Hant") {
+            s = s.replace(zhSpaceBefore, "").replace(zhSpaceAfter, "")
+        }
         return s
     }
+
+    private const val ZH_TEXT = "[\\p{IsHan}\\u3000-\\u303F\\uFF00-\\uFFEF“”‘’]"
+    private val zhSpaceBefore = Regex("(?<=$ZH_TEXT) +(?=电脑|電腦)")
+    private val zhSpaceAfter = Regex("(?<=电脑|電腦) +(?=$ZH_TEXT)")
 
     @Volatile private var windowsOnly: Map<String, String> = emptyMap()
     @Volatile var lang: String = "en"; private set
