@@ -20,6 +20,7 @@
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s está fora de alcance. %2$d alteração(ões) aguardam até ele voltar.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s está fora de alcance. Abra o FaveShare nele para atualizar.</string>
     <string name="x_is_busy_try_again_in_a_moment">%1$s está ocupado. Tente de novo em instantes.</string>
+    <string name="x_is_nearby_team_collections_sync_in_a_086262">%1$s está por perto. As coleções da equipe são sincronizadas em instantes, criptografadas.</string>
     <string name="x_is_now_one_of_your_devices">%1$s agora é um dos seus dispositivos</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s já é usado por outro app. Tente outro atalho.</string>
     <string name="x_isn_t_one_of_your_devices_any_more">%1$s não é mais um dos seus dispositivos.</string>
@@ -430,10 +431,6 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">A Rede Local está desativada para o FaveShare, então ele não consegue ver seu Mac. Ative em Ajustes.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">A Rede Local está desativada para o FaveShare. Ative em Ajustes para encontrar seu Mac.</string>
     <string name="locked_notes_skipped_x">Notas bloqueadas ignoradas: %1$d</string>
-    <string name="looking_for_a_shared_group_open_e5044d">Procurando um grupo compartilhado… Abra o FaveShare em um dispositivo do grupo, no mesmo Wi-Fi.</string>
-    <string name="looking_for_a_shared_group_open_22f869">Procurando um grupo compartilhado… Abra o FaveShare em um dispositivo do grupo, na mesma rede.</string>
-    <string name="looking_for_devices_open_faveshare_on_186d27">Procurando dispositivos… Abra o FaveShare no outro dispositivo, no mesmo Wi-Fi.</string>
-    <string name="looking_for_devices_open_faveshare_on_4205d5">Procurando dispositivos… Abra o FaveShare no outro dispositivo, na mesma rede.</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac fora de alcance</string>
     <string name="mac_on_wi_fi">Mac no Wi-Fi</string>
@@ -445,7 +442,8 @@
     <string name="move_them_to_unsorted">Mover para Sem categoria</string>
     <string name="move_to">Mover para</string>
     <string name="move_share_or_delete_them_together">Mova, compartilhe ou apague todos de uma vez.</string>
-    <string name="moved_to_recently_deleted">Movido para Apagados recentemente</string>
+    <string name="moved_to_recently_deleted_23c3d4">Movido para Apagados recentemente</string>
+    <string name="moved_to_recently_deleted_39bbfc">Movido para Apagados recentemente</string>
     <string name="moved_to_x">Movido para “%1$s”</string>
     <string name="my_device">Meu</string>
     <string name="my_devices">Meus dispositivos</string>
@@ -478,12 +476,16 @@
     <string name="no_lists_in_reminders">Nenhuma lista no Lembretes.</string>
     <string name="no_match">Nenhuma correspondência</string>
     <string name="no_matches">Nenhuma correspondência</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_f97a3b">Nenhum dispositivo novo por perto. Abra o FaveShare no outro dispositivo, no mesmo Wi-Fi.</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_b8b7dc">Nenhum dispositivo novo por perto. Abra o FaveShare no outro dispositivo, na mesma rede.</string>
     <string name="no_one_else_yet_invite_someone_below_2d40d3">Ninguém mais ainda. Convide alguém abaixo, em Convidar para grupo compartilhado.</string>
     <string name="no_one_else_yet_invite_someone_nearby_4cbef1">Ninguém mais ainda. Convide alguém por perto abaixo.</string>
     <string name="no_one_else_yet_tap_add_a_device_invite_b572bd">Ninguém mais ainda. Toque em Adicionar dispositivo › Convidar família.</string>
     <string name="no_one_else_yet_use_invite_family_below_fc6703">Ninguém mais ainda. Use Convidar família abaixo para adicionar alguém.</string>
     <string name="no_other_device_yet_add_your_mac_to_7358e1">Nenhum outro dispositivo ainda. Adicione seu Mac para começar a sincronizar.</string>
     <string name="no_other_devices_yet">Nenhum outro dispositivo ainda</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">Nenhum grupo compartilhado por perto. Abra o FaveShare em um dispositivo do grupo, no mesmo Wi-Fi.</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">Nenhum grupo compartilhado por perto. Abra o FaveShare em um dispositivo do grupo, na mesma rede.</string>
     <string name="not_asked_yet">Ainda não solicitado</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Não conecta? Digite o endereço do dispositivo</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Não há espaço livre suficiente. Libere %1$s e tente novamente.</string>

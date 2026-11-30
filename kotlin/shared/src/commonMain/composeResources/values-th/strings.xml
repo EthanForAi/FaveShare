@@ -20,6 +20,7 @@
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s ไม่อยู่ใกล้ การเปลี่ยนแปลง %2$d รายการรอจนกว่าจะกลับมา</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s ไม่อยู่ใกล้ เปิด FaveShare บนอุปกรณ์นั้นเพื่อซิงค์ให้ทัน</string>
     <string name="x_is_busy_try_again_in_a_moment">%1$s ไม่ว่าง ลองอีกครั้งในอีกสักครู่</string>
+    <string name="x_is_nearby_team_collections_sync_in_a_086262">%1$s อยู่ใกล้ คอลเลกชันของทีมจะซิงค์ในอีกสักครู่ โดยเข้ารหัส</string>
     <string name="x_is_now_one_of_your_devices">%1$s เป็นหนึ่งในอุปกรณ์ของคุณแล้ว</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s ถูกใช้โดยแอปอื่นแล้ว ลองใช้คีย์ลัดอื่น</string>
     <string name="x_isn_t_one_of_your_devices_any_more">%1$s ไม่ใช่อุปกรณ์ของคุณแล้ว</string>
@@ -430,10 +431,6 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">เครือข่ายในพื้นที่ปิดอยู่สำหรับ FaveShare จึงมองไม่เห็น Mac ของคุณ เปิดได้ในการตั้งค่า</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">เครือข่ายในพื้นที่ปิดอยู่สำหรับ FaveShare เปิดในการตั้งค่าเพื่อค้นหา Mac ของคุณ</string>
     <string name="locked_notes_skipped_x">โน้ตที่ล็อกซึ่งข้ามไป: %1$d</string>
-    <string name="looking_for_a_shared_group_open_e5044d">กำลังค้นหากลุ่มที่แชร์… เปิด FaveShare บนอุปกรณ์ในกลุ่มนั้นใน Wi-Fi เดียวกัน</string>
-    <string name="looking_for_a_shared_group_open_22f869">กำลังค้นหากลุ่มที่แชร์… เปิด FaveShare บนอุปกรณ์ในกลุ่มนั้นบนเครือข่ายเดียวกัน</string>
-    <string name="looking_for_devices_open_faveshare_on_186d27">กำลังค้นหาอุปกรณ์… เปิด FaveShare บนอุปกรณ์อีกเครื่องใน Wi-Fi เดียวกัน</string>
-    <string name="looking_for_devices_open_faveshare_on_4205d5">กำลังค้นหาอุปกรณ์… เปิด FaveShare บนอุปกรณ์อีกเครื่องในเครือข่ายเดียวกัน</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac ไม่อยู่ใกล้</string>
     <string name="mac_on_wi_fi">Mac บน Wi-Fi</string>
@@ -445,7 +442,8 @@
     <string name="move_them_to_unsorted">ย้ายไปที่ยังไม่จัดเรียง</string>
     <string name="move_to">ย้ายไปที่</string>
     <string name="move_share_or_delete_them_together">ย้าย แชร์ หรือลบพร้อมกันได้</string>
-    <string name="moved_to_recently_deleted">ย้ายไปที่ลบล่าสุดแล้ว</string>
+    <string name="moved_to_recently_deleted_23c3d4">ย้ายไปที่ลบล่าสุดแล้ว</string>
+    <string name="moved_to_recently_deleted_39bbfc">ย้ายไปที่ลบล่าสุดแล้ว</string>
     <string name="moved_to_x">ย้ายไปที่ “%1$s” แล้ว</string>
     <string name="my_device">ของฉัน</string>
     <string name="my_devices">อุปกรณ์ของฉัน</string>
@@ -478,12 +476,16 @@
     <string name="no_lists_in_reminders">ไม่มีรายการในเตือนความจำ</string>
     <string name="no_match">ไม่พบรายการที่ตรงกัน</string>
     <string name="no_matches">ไม่พบรายการที่ตรงกัน</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_f97a3b">ไม่มีอุปกรณ์ใหม่อยู่ใกล้ๆ เปิด FaveShare บนอุปกรณ์อีกเครื่องใน Wi-Fi เดียวกัน</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_b8b7dc">ไม่มีอุปกรณ์ใหม่อยู่ใกล้ๆ เปิด FaveShare บนอุปกรณ์อีกเครื่องในเครือข่ายเดียวกัน</string>
     <string name="no_one_else_yet_invite_someone_below_2d40d3">ยังไม่มีคนอื่น เชิญใครสักคนได้ที่ เชิญเข้ากลุ่มที่แชร์ ด้านล่าง</string>
     <string name="no_one_else_yet_invite_someone_nearby_4cbef1">ยังไม่มีคนอื่น เชิญคนที่อยู่ใกล้ได้ด้านล่าง</string>
     <string name="no_one_else_yet_tap_add_a_device_invite_b572bd">ยังไม่มีคนอื่น แตะ เพิ่มอุปกรณ์ › เชิญครอบครัว</string>
     <string name="no_one_else_yet_use_invite_family_below_fc6703">ยังไม่มีคนอื่น ใช้ เชิญครอบครัว ด้านล่างเพื่อเพิ่มคน</string>
     <string name="no_other_device_yet_add_your_mac_to_7358e1">ยังไม่มีอุปกรณ์อื่น เพิ่ม Mac ของคุณเพื่อเริ่มซิงค์</string>
     <string name="no_other_devices_yet">ยังไม่มีอุปกรณ์อื่น</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">ไม่มีกลุ่มที่แชร์อยู่ใกล้ๆ เปิด FaveShare บนอุปกรณ์ในกลุ่มนั้นใน Wi-Fi เดียวกัน</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">ไม่มีกลุ่มที่แชร์อยู่ใกล้ๆ เปิด FaveShare บนอุปกรณ์ในกลุ่มนั้นบนเครือข่ายเดียวกัน</string>
     <string name="not_asked_yet">ยังไม่ได้ถาม</string>
     <string name="not_connecting_enter_the_device_s_ca6262">เชื่อมต่อไม่ได้ใช่ไหม ป้อนที่อยู่ของอุปกรณ์</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">พื้นที่ว่างไม่พอ เพิ่มพื้นที่ว่าง %1$s แล้วลองอีกครั้ง</string>

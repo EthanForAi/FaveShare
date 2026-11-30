@@ -636,6 +636,55 @@ class ScreensUiTest {
         waitGone("inviting")
     }
 
+    @Test fun nearbyEmptyHasNoSpinnerAndDevicesStillAppear() = runComposeUiTest {
+        // Case: Devices screen with nobody new on the network (the only other device is already linked);
+        // then a new iPhone comes online (NearbyChanged).
+        // Expected: "Add my device" and "Invite to shared group" each show the static line
+        // "No new devices nearby. Open FaveShare on the other device, on the same network." with no
+        // progress indicator anywhere on the screen; once the iPhone appears, both cards list it with
+        // Add / Invite and the empty line is gone.
+        val core = FakeCore("Ann's PC", DeviceKind.WINDOWS)
+        FakeCore.link(core, FakeCore("Ann's Galaxy", DeviceKind.ANDROID))
+        val saved = core.demoNearby
+        core.demoNearby = emptyList()
+        val app = TestApp(core); show(app)
+        app.env.library.select(SidebarItem.Devices)
+        waitForTag("member.Ann's Galaxy")
+        waitForTag("nearby.empty")
+        val empty = onAllNodesWithTag("nearby.empty").fetchSemanticsNodes()
+        assertEquals(2, empty.size, "one empty line in Add my device and one in Invite to shared group")
+        onAllNodesWithText("No new devices nearby. Open FaveShare on the other device, on the same network.").assertCountEquals(2)
+        assertTrue(onAllNodesWithText("Looking for devices", substring = true).fetchSemanticsNodes().isEmpty())
+        assertTrue(onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate)).fetchSemanticsNodes().isEmpty(),
+            "no spinner on the Devices screen")
+
+        core.demoNearby = saved.filter { it.id == "demo-iphone" }
+        app.env.handle(CoreEvent.NearbyChanged)
+        waitForTag("nearby.add.demo-iphone")
+        onNodeWithTag("nearby.invite.demo-iphone").assertExists()
+        waitGone("nearby.empty")
+    }
+
+    @Test fun askToJoinEmptyHasNoSpinner() = runComposeUiTest {
+        // Case: first run (no group), "Ask to join" with no shared group on the network.
+        // Expected: the static line "No shared group nearby. Open FaveShare on a device in it, on the same network."
+        // and no progress indicator; when the MacBook's group appears, its Ask to join button shows and the line goes.
+        val core = FakeCore("New PC", DeviceKind.WINDOWS, seed = false, hasGroup = false)
+        val saved = core.demoNearby
+        core.demoNearby = emptyList()
+        val app = TestApp(core); show(app)
+        waitForTag("welcome")
+        onNodeWithTag("welcome.askToJoin").performClick()
+        waitForTag("askJoin.empty")
+        onNodeWithTag("askJoin.empty").assertTextEquals("No shared group nearby. Open FaveShare on a device in it, on the same network.")
+        assertTrue(onAllNodes(hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo.Indeterminate)).fetchSemanticsNodes().isEmpty(),
+            "no spinner in Ask to join")
+        core.demoNearby = saved
+        app.env.handle(CoreEvent.NearbyChanged)
+        waitForTag("askJoin.ask.demo-mac")
+        waitGone("askJoin.empty")
+    }
+
     @Test fun nearbyInviteIncomingAccept() = runComposeUiTest {
         // Case: Wen's Mac invites this PC to its shared group (number 42); the user types a name and accepts.
         // Expected: the prompt with the number and team; after Accept the prompt closes and the toast names Wen's group.

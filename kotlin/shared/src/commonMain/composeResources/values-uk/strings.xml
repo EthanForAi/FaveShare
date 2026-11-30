@@ -20,6 +20,7 @@
     <string name="x_is_away_x_changes_wait_until_it_s_back">%1$s поза мережею. Змін очікує на повернення: %2$d.</string>
     <string name="x_is_away_open_faveshare_on_it_to_catch_be58ca">%1$s поза мережею. Відкрийте на ньому FaveShare, щоб синхронізувати.</string>
     <string name="x_is_busy_try_again_in_a_moment">%1$s зайнятий. Спробуйте ще раз за мить.</string>
+    <string name="x_is_nearby_team_collections_sync_in_a_086262">%1$s поруч. Колекції команди синхронізуються за мить, зашифровано.</string>
     <string name="x_is_now_one_of_your_devices">%1$s тепер одне з ваших пристроїв</string>
     <string name="x_is_used_by_another_app_try_a_different_b2e134">%1$s використовується іншою програмою. Спробуйте інше скорочення.</string>
     <string name="x_isn_t_one_of_your_devices_any_more">%1$s більше не є одним із ваших пристроїв.</string>
@@ -430,10 +431,6 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">Для FaveShare вимкнено «Локальну мережу», тому він не бачить ваш Mac. Увімкніть її в Параметрах.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">Для FaveShare вимкнено «Локальну мережу». Увімкніть її в Параметрах, щоб знайти Mac.</string>
     <string name="locked_notes_skipped_x">Пропущено захищених нотаток: %1$d</string>
-    <string name="looking_for_a_shared_group_open_e5044d">Пошук спільної групи… Відкрийте FaveShare на пристрої з неї в тій самій мережі Wi-Fi.</string>
-    <string name="looking_for_a_shared_group_open_22f869">Пошук спільної групи… Відкрийте FaveShare на пристрої з неї в тій самій мережі.</string>
-    <string name="looking_for_devices_open_faveshare_on_186d27">Пошук пристроїв… Відкрийте FaveShare на іншому пристрої в тій самій мережі Wi-Fi.</string>
-    <string name="looking_for_devices_open_faveshare_on_4205d5">Пошук пристроїв… Відкрийте FaveShare на іншому пристрої в тій самій мережі.</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac поза мережею</string>
     <string name="mac_on_wi_fi">Mac у Wi-Fi</string>
@@ -445,7 +442,8 @@
     <string name="move_them_to_unsorted">Перемістити до «Без колекції»</string>
     <string name="move_to">Перемістити до</string>
     <string name="move_share_or_delete_them_together">Переміщуйте, діліться або видаляйте їх разом.</string>
-    <string name="moved_to_recently_deleted">Переміщено до «Нещодавно видалених»</string>
+    <string name="moved_to_recently_deleted_23c3d4">Переміщено до «Нещодавно видалених»</string>
+    <string name="moved_to_recently_deleted_39bbfc">Переміщено до «Нещодавно видалених»</string>
     <string name="moved_to_x">Переміщено до «%1$s»</string>
     <string name="my_device">Мій</string>
     <string name="my_devices">Мої пристрої</string>
@@ -478,12 +476,16 @@
     <string name="no_lists_in_reminders">У Нагадуваннях немає списків.</string>
     <string name="no_match">Немає збігів</string>
     <string name="no_matches">Немає збігів</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_f97a3b">Нових пристроїв поблизу немає. Відкрийте FaveShare на іншому пристрої в тій самій мережі Wi-Fi.</string>
+    <string name="no_new_devices_nearby_open_faveshare_on_b8b7dc">Нових пристроїв поблизу немає. Відкрийте FaveShare на іншому пристрої в тій самій мережі.</string>
     <string name="no_one_else_yet_invite_someone_below_2d40d3">Поки нікого більше. Запросіть когось нижче в розділі «Запросити до спільної групи».</string>
     <string name="no_one_else_yet_invite_someone_nearby_4cbef1">Поки нікого більше. Нижче можна запросити когось поблизу.</string>
     <string name="no_one_else_yet_tap_add_a_device_invite_b572bd">Поки нікого більше. Торкніться «Додати пристрій › Запросити родину».</string>
     <string name="no_one_else_yet_use_invite_family_below_fc6703">Поки нікого більше. Додайте людину через «Запросити родину» нижче.</string>
     <string name="no_other_device_yet_add_your_mac_to_7358e1">Інших пристроїв ще немає. Додайте Mac, щоб почати синхронізацію.</string>
     <string name="no_other_devices_yet">Інших пристроїв ще немає</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">Спільних груп поблизу немає. Відкрийте FaveShare на пристрої з неї в тій самій мережі Wi-Fi.</string>
+    <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">Спільних груп поблизу немає. Відкрийте FaveShare на пристрої з неї в тій самій мережі.</string>
     <string name="not_asked_yet">Ще не запитувалося</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Не підключається? Введіть адресу пристрою</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Недостатньо вільного місця. Звільніть %1$s і повторіть спробу.</string>
