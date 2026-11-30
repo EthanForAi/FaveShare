@@ -225,27 +225,51 @@ final class HistoryModel {
     /// Reveals the clip's file in Finder: the original for references, or FaveShare's
     /// temporary copy for cached images.
     func showInFinder(_ clip: HistoryClip) async {
+        guard let url = await fileOnThisMac(clip) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    /// Opens the clip's file in its app (Preview, QuickTime Player…): the original for
+    /// references, or FaveShare's temporary copy.
+    func open(_ clip: HistoryClip) async {
+        guard let url = await fileOnThisMac(clip) else { return }
+        openFile(url)
+    }
+
+    /// Double-click and Return on a row: pictures, videos and other files open in their app,
+    /// text and links are copied. A file that can't be opened (name only, gone, not downloaded)
+    /// goes through Copy, which says why.
+    func primaryAction(_ clip: HistoryClip) async {
+        if Self.canShowInFinder(clip) { await open(clip) } else { await copy(clip) }
+    }
+
+    /// Where the opener goes (tests replace it).
+    @ObservationIgnored var openFile: (URL) -> Void = { NSWorkspace.shared.open($0) }
+
+    /// The clip's file if it is on this Mac; otherwise says why and returns nil.
+    private func fileOnThisMac(_ clip: HistoryClip) async -> URL? {
         if clip.nameOnly {
             toasts.show(String(localized: "Only the file name was kept. Copy the file in Finder again."), style: .warning)
-            return
+            return nil
+        }
+        if let r = clip.receivedFile, !r.downloaded {
+            toasts.show(String(localized: "Download it first: it's still on \(clip.fromDevice ?? String(localized: "your other device"))."), style: .warning)
+            return nil
         }
         do {
             switch try await core.clipContent(id: clip.id) {
-            case .file(let url):
-                if FileManager.default.fileExists(atPath: url.path) {
-                    NSWorkspace.shared.activateFileViewerSelecting([url])
-                } else {
-                    toasts.show(String(localized: "The original is gone, so it can't be shown."), style: .warning)
-                    await refresh()
-                }
+            case .file(let url) where FileManager.default.fileExists(atPath: url.path):
+                return url
             case .text:
-                break
-            case .unavailable:
+                return nil
+            case .file, .unavailable:
                 toasts.show(String(localized: "The original is gone, so it can't be shown."), style: .warning)
                 await refresh()
+                return nil
             }
         } catch {
             toasts.show(error: error)
+            return nil
         }
     }
 

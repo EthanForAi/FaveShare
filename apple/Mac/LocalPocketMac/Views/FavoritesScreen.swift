@@ -91,7 +91,7 @@ struct FavoritesScreen: View {
             .contextMenu(forSelectionType: String.self) { ids in
                 FavoriteMenu(ids: Array(ids))
             } primaryAction: { ids in
-                Task { await lib.copy(ids: Array(ids)) }
+                Task { await lib.primaryAction(ids: Array(ids)) }
             }
             .onDeleteCommand { lib.requestDelete(ids: Array(lib.selection)) }
             .onCopyCommand {

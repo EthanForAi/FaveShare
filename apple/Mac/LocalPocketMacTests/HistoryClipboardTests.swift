@@ -45,6 +45,39 @@ final class HistoryReceivedClipTests: XCTestCase {
         }
     }
 
+    func test_double_click_opens_pictures_and_files_and_copies_text() async throws {
+        // Case: History with MockCore's sample clips: double-click (primary action) a picture or file that is
+        // on this Mac, then a text clip; then "Open in its app" on the picture; then double-click a clip whose
+        // file isn't here (name only, recorded like a Finder copy in the App Store build).
+        // Expected: the picture opens in its app exactly once, with a file that exists, and the clipboard is not
+        // touched; the text is copied (clipboard holds it) and nothing opens; Open opens the same file again;
+        // the name-only clip opens nothing and shows a warning instead.
+        let (core, toasts, h, pb) = model()
+        var opened: [URL] = []
+        h.openFile = { opened.append($0) }
+        await h.refresh()
+        let file = try XCTUnwrap(h.clips.first { HistoryModel.canShowInFinder($0) })
+        let text = try XCTUnwrap(h.clips.first { $0.kind == .text })
+        pb.clearContents()
+        await h.primaryAction(file)
+        XCTAssertEqual(opened.count, 1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(opened.first).path))
+        XCTAssertNil(pb.string(forType: .string))
+        await h.primaryAction(text)
+        XCTAssertEqual(opened.count, 1)
+        XCTAssertEqual(pb.string(forType: .string), text.text)
+        await h.open(file)
+        XCTAssertEqual(opened.count, 2)
+        XCTAssertEqual(opened[1], opened[0])
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("name-only-\(UUID().uuidString).docx")
+        _ = try await core.recordClip(NewClip(content: .file(url: tmp, bookmark: nil, nameOnly: true), sourceApp: "Finder"))
+        await h.refresh()
+        let nameOnly = try XCTUnwrap(h.clips.first { $0.nameOnly })
+        await h.primaryAction(nameOnly)
+        XCTAssertEqual(opened.count, 2)
+        XCTAssertNotNil(toasts.current)
+    }
+
     func test_show_in_finder_preview_and_thumbnail_rules() {
         // Case: text, link, name-only file, missing file, received not downloaded, received downloaded, local image.
         // Expected: Show in Finder and thumbnails only for files that are here; a received file not downloaded

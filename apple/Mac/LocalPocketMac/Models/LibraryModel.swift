@@ -285,6 +285,28 @@ final class LibraryModel {
         return true
     }
 
+    /// Opens a favorite's file in its app (Preview, QuickTime Player…).
+    func open(id: String) async {
+        guard let url = try? await core.fileURL(favoriteId: id), FileManager.default.fileExists(atPath: url.path) else {
+            toasts.show(String(localized: "This file isn't on this Mac yet."), style: .warning)
+            return
+        }
+        openFile(url)
+    }
+
+    /// Double-click and Return in the list: one picture, video or other file opens in its app;
+    /// text, links and several items at once are copied.
+    func primaryAction(ids: [String]) async {
+        if ids.count == 1, let item = items.first(where: { $0.id == ids[0] }), !item.kind.isTextual {
+            await open(id: item.id)
+        } else {
+            _ = await copy(ids: ids)
+        }
+    }
+
+    /// Where the opener goes (tests replace it).
+    @ObservationIgnored var openFile: (URL) -> Void = { NSWorkspace.shared.open($0) }
+
     /// Selects the favorites' files in Finder (each under its own name in FaveShare's data
     /// folder). Text, links and files not on this Mac yet are skipped.
     func showInFinder(ids: [String]) async {

@@ -123,6 +123,7 @@ struct HistoryScreen: View {
                 if selected.count == 1, let c = selected.first {
                     Button("Copy") { Task { await h.copy(c) } }.disabled(c.nameOnly || c.sourceMissing)
                     if HistoryModel.canShowInFinder(c) {
+                        Button("Open in its app") { Task { await h.open(c) } }
                         Button("Show in Finder") { Task { await h.showInFinder(c) } }
                     }
                     Button(c.favorited ? "In Favorites" : "Save to Favorites") { Task { await h.star(c) } }
@@ -134,7 +135,7 @@ struct HistoryScreen: View {
                     Task { await h.remove(ids: Array(ids)) }
                 }
             } primaryAction: { ids in
-                if let c = clips.first(where: { ids.contains($0.id) }) { Task { await h.copy(c) } }
+                if let c = clips.first(where: { ids.contains($0.id) }) { Task { await h.primaryAction(c) } }
             }
             .onDeleteCommand { Task { await h.remove(ids: Array(h.selection)) } }
             .accessibilityLabel(Text("History"))
@@ -308,6 +309,8 @@ private struct HistoryClipHeader: View {
                 .disabled(clip.favorited || clip.sourceMissing)
                 .accessibilityIdentifier("history.panel.save")
                 if HistoryModel.canShowInFinder(clip) {
+                    IconButton(symbol: "arrow.up.forward.app", label: "Open in its app") { Task { await h.open(clip) } }
+                        .accessibilityIdentifier("history.panel.open")
                     IconButton(symbol: "folder", label: "Show in Finder") { Task { await h.showInFinder(clip) } }
                 }
                 Spacer(minLength: 0)

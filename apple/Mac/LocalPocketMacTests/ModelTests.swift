@@ -433,6 +433,35 @@ final class FavoriteShowInFinderTests: XCTestCase {
         XCTAssertNil(toasts.current)
     }
 
+    func testDoubleClickOpensAFileAndCopiesText() async throws {
+        // Case: Favorites list: double-click (primary action) one picture or file on this Mac, then one text
+        // favorite, then the file and the text together.
+        // Expected: the file opens in its app once (the favorite's own file, which exists) and nothing is
+        // copied; the text is copied and nothing opens; two items together are copied, not opened.
+        let (core, _, lib, _) = make()
+        let pb = privatePasteboard()
+        lib.pasteboard = pb
+        var opened: [URL] = []
+        lib.openFile = { opened.append($0) }
+        await lib.reload()
+        let file = try XCTUnwrap(lib.items.first { !$0.kind.isTextual && $0.localState == .local })
+        let text = try XCTUnwrap(lib.items.first { $0.kind == .text })
+        pb.clearContents()
+        await lib.primaryAction(ids: [file.id])
+        XCTAssertEqual(opened.count, 1)
+        let expected = try await core.fileURL(favoriteId: file.id)
+        XCTAssertEqual(opened.first, expected)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: try XCTUnwrap(opened.first).path))
+        XCTAssertNil(pb.string(forType: .string))
+        await lib.primaryAction(ids: [text.id])
+        XCTAssertEqual(opened.count, 1)
+        XCTAssertNotNil(pb.string(forType: .string))
+        pb.clearContents()
+        await lib.primaryAction(ids: [file.id, text.id])
+        XCTAssertEqual(opened.count, 1)
+        XCTAssertFalse((pb.pasteboardItems ?? []).isEmpty)
+    }
+
     func testDetailOffersTheButtonOnlyForLocalFiles() async throws {
         // Case: open the detail of a local file, then of a text favorite.
         // Expected: the file's detail has a fileURL (so Open and Show in Finder appear); the text's has none.
