@@ -143,4 +143,18 @@ class PlatformLogicTest {
         // Expected: one path component, never empty or a dot name.
         assertEquals("a-b.txt", InboxNames.safe("a/b.txt", "F")); assertEquals("F", InboxNames.safe("  ", "F")); assertEquals("F", InboxNames.safe("..", "F"))
     }
+
+    @Test fun shareNameKeepsAPictureAPicture() {
+        // Case: Copy/Share/View of a received History clip. The core now hands a named file
+        // ("Image.png", "Beach.jpg") but the clip's own name may be empty or lack an extension.
+        // Expected: a blank name falls back to the source file's name; a name without an extension
+        // gets the source's, so the FileProvider URI says image/png and pastes as a picture; a name
+        // with its own extension, or a source without one (stored assets), is left alone.
+        assertEquals("Image.png", ShareOut.shareName("", "Image.png"))
+        assertEquals("Image.png", ShareOut.shareName(null, "Image.png"))
+        assertEquals("Beach.png", ShareOut.shareName("Beach", "Beach.png"))
+        assertEquals("Beach.jpg", ShareOut.shareName("Beach.jpg", "Image.png"))
+        assertEquals("Notes", ShareOut.shareName("Notes", "3f9a0c1b2d"))
+        assertEquals("a-b.pdf", ShareOut.shareName("a/b", "File.pdf"))
+    }
 }

@@ -37,11 +37,25 @@ object ShareOut {
 
     fun namedCopy(context: Context, path: String, filename: String?, link: (String, String) -> Boolean = ::linkOrCopy): File {
         val src = File(path)
-        val name = exportName(filename ?: src.name)
+        val name = shareName(filename, src.name)
         val dir = File(context.cacheDir, "share/${UUID.randomUUID()}").apply { mkdirs() }
         val dst = File(dir, name)
         link(src.path, dst.path)
         return dst
+    }
+
+    /**
+     * The name the receiving app sees: [filename], or the source file's own name when it is blank
+     * (a picture copied on another phone has no name; the core names its file "Image.png"), and
+     * the source's extension when the name has none, so the clipboard and other apps see an image
+     * type instead of an unknown file.
+     */
+    fun shareName(filename: String?, srcName: String): String {
+        val name = exportName(filename?.takeIf { it.isNotBlank() } ?: srcName)
+        val ext = srcName.substringAfterLast('.', "")
+        val hasExt = name.lastIndexOf('.') > 0 && name.substringAfterLast('.').isNotEmpty()
+        val usableExt = ext.length in 1..8 && ext.all { it.isLetterOrDigit() } && srcName.lastIndexOf('.') > 0
+        return if (!hasExt && usableExt) "$name.$ext" else name
     }
 
     fun exportName(name: String): String = runCatching { com.localpocket.core.ffi.exportFileName(name, "File") }.getOrElse { InboxNames.safe(name, "File") }

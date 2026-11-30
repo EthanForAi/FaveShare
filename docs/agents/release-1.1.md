@@ -46,3 +46,9 @@
 - Windows: MSI c4b864dc7d839bb9d8058fd33d56e7bf91145fcabcff2d0247b3d103da039338, EXE e9f30415f36f52455a099636f7602b43d0050c2b1d3a230a90aa87832880bba2 (unsigned, from the CI run).
 - Website (website-1.1 9c82d94, deployed): new files on robot-43 /datat/faveshare/downloads (build 12 files backed up in /datat/faveshare-backup/1.1.0-build12/), download links ?v=13, assets ?v=20261129, DMG hash added, MSI/EXE hashes replaced.
 - Not verified: upgrading an installed Windows 1.1.0 (build 12 MSI) with the new MSI of the same version; the taskbar flash on a real Windows PC.
+
+## 2026-11-30 — clip copy fix merged into release-1.1.1 (not yet in any store or website build)
+
+- Merged `clip-copy-name` (fa8ae85): received History clips are handed to the apps as a named hard link `named/clip-<id>/<name>.<ext>` (`Store::clip_file_named`), so Copy pastes a picture, not a nameless file. Next builds: Apple 14, Android 16.
+- Android: `ShareOut.shareName` — a blank clip name falls back to the core's file name, a name without an extension gets the source's, so Copy/Share/View hand an image type (test `shareNameKeepsAPictureAPicture`). Windows already adds image data for image clips (HistoryModel.copy), no change.
+- Tests: Rust 1,961; Kotlin core 23, shared 85, android 69, windows 132; Swift Platform 176, RustCore 235 (one unidentified failure in the first run after the core rebuild, then 4 clean runs).
