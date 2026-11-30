@@ -838,6 +838,9 @@ async fn discovery_flag_follows_group_and_gate() {
     assert_eq!(takes(&p), Some(true), "foreground");
 
     q.join_mine(&p, PW).await.unwrap();
+    // Q takes requests once its own admission is in its copy of the membership log, which
+    // arrives with the first sync just after the join returns.
+    wait_until(10, "Q advertises j=1", || takes(&q) == Some(true)).await;
     assert_eq!(takes(&q), Some(true), "Q is P's device");
     wait_until(10, "linked", || p.online() == 1).await;
     p.node.remove_member(&q.node.device_id()).unwrap();
