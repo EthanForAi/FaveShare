@@ -432,55 +432,97 @@ pub(crate) async fn deliver(
     let prologue = send_prologue(group_id);
     let mut last = CoreError::NotFound("the device is not reachable on this network".into());
     let mut needs_update = false;
-    for c in candidates {
-        let conn = match dial_endpoint(&c.endpoint, connect_timeout, &SocketOptions::default()).await
-        {
-            Ok(conn) => conn,
-            Err(e) => {
-                last = e;
-                continue;
-            }
-        };
-        let (mut tx, rx, _) = conn.into_parts();
-        if let Err(e) = tx.send(Preamble::Send.encode()).await {
-            last = e;
-            continue;
-        }
-        let hs = tokio::time::timeout(
-            SEND_STEP_TIMEOUT,
-            secure_initiate(tx, rx, identity, &prologue),
-        )
-        .await;
-        let (stx, srx, key) = match hs {
-            Ok(Ok(x)) => x,
-            Ok(Err(CoreError::Closed)) => {
-                // An older FaveShare closes a connection kind it doesn't know at once.
-                if c.known {
-                    needs_update = true;
+    // Addresses that couldn't be dialed are tried again, after a pause, until the dial window
+    // is over. The first dial of a share sheet often fails at once (iOS local network access
+    // settling in a new extension process: "No route to host") or while Wi-Fi wakes up, and a
+    // second try a moment later works: the user had to tap the device again every time.
+    let window_end = tokio::time::Instant::now() + dial_window(connect_timeout);
+    let mut round = 0usize;
+    let mut todo = candidates;
+    while !todo.is_empty() {
+        let mut undialed: Vec<Candidate> = Vec::new();
+        for c in todo {
+            let left = window_end.saturating_duration_since(tokio::time::Instant::now());
+            let timeout = if round == 0 {
+                connect_timeout
+            } else {
+                connect_timeout.min(left)
+            };
+            let conn = match dial_endpoint(&c.endpoint, timeout, &SocketOptions::default()).await {
+                Ok(conn) => conn,
+                Err(e) => {
+                    last = e;
+                    undialed.push(c);
+                    continue;
                 }
-                last = CoreError::Closed;
-                continue;
-            }
-            Ok(Err(e)) => {
+            };
+            let (mut tx, rx, _) = conn.into_parts();
+            if let Err(e) = tx.send(Preamble::Send.encode()).await {
                 last = e;
                 continue;
             }
-            Err(_) => {
-                last = CoreError::Timeout;
+            let hs = tokio::time::timeout(
+                SEND_STEP_TIMEOUT,
+                secure_initiate(tx, rx, identity, &prologue),
+            )
+            .await;
+            let (stx, srx, key) = match hs {
+                Ok(Ok(x)) => x,
+                Ok(Err(CoreError::Closed)) => {
+                    // An older FaveShare closes a connection kind it doesn't know at once.
+                    if c.known {
+                        needs_update = true;
+                    }
+                    last = CoreError::Closed;
+                    continue;
+                }
+                Ok(Err(e)) => {
+                    last = e;
+                    continue;
+                }
+                Err(_) => {
+                    last = CoreError::Timeout;
+                    continue;
+                }
+            };
+            if key != target_dh {
+                // Another of my devices (or a stale address): not the one I meant.
                 continue;
             }
-        };
-        if key != target_dh {
-            // Another of my devices (or a stale address): not the one I meant.
-            continue;
+            let outcome = run_sender(stx, srx, &items, &offer, progress.as_deref()).await?;
+            return Ok((outcome, Some(c.endpoint)));
         }
-        let outcome = run_sender(stx, srx, &items, &offer, progress.as_deref()).await?;
-        return Ok((outcome, Some(c.endpoint)));
+        // Every address answered, or one said it is too old: nothing to dial again.
+        if undialed.is_empty() || needs_update {
+            break;
+        }
+        let pause = redial_pause(round);
+        if tokio::time::Instant::now() + pause >= window_end {
+            break;
+        }
+        tokio::time::sleep(pause).await;
+        round += 1;
+        todo = undialed;
     }
     if needs_update {
         return Ok((SendOutcome::Refused(SendRefusal::NeedsUpdate), None));
     }
     Err(last)
+}
+
+/// How long [`deliver`] keeps redialing addresses that couldn't be dialed: two and a half
+/// connect timeouts (10 s for the share sheet's 4 s).
+pub(crate) fn dial_window(connect_timeout: Duration) -> Duration {
+    connect_timeout.saturating_mul(5) / 2
+}
+
+/// The pause before redial round `round + 1`: 250 ms, 500 ms, then 1 s.
+pub(crate) fn redial_pause(round: usize) -> Duration {
+    Duration::from_millis(match round {
+        0 => 250,
+        1 => 500,
+        _ => 1000,
+    })
 }
 
 async fn run_sender<S: FrameSender, R: FrameReceiver>(

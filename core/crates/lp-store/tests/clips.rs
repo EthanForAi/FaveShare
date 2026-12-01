@@ -1115,3 +1115,58 @@ fn old_named_copies_of_other_clips_are_removed_when_a_clip_is_copied() {
     assert!(named.join("fav1").exists());
     assert!(p.is_file());
 }
+
+#[test]
+fn copying_and_drawing_a_received_picture_at_the_same_time_both_get_the_named_file() {
+    // Case: a picture sent from the iPhone arrives; the Mac puts it on the clipboard while the
+    //       new History row draws its thumbnail, so several callers ask for the named file at
+    //       the same moment (16 threads at once, for 20 pictures).
+    // Expected: every caller gets named/clip-<id>/View recent photos.png with the picture's
+    //           bytes, never the hash-named asset (which has no extension: pasted, it is not a
+    //           picture); afterwards the folder holds only that one file.
+    let dir = tempfile::tempdir().unwrap();
+    let s = std::sync::Arc::new(open(dir.path()));
+    for id in 1..=20u8 {
+        let bytes = format!("\u{89}PNG picture {id}").into_bytes();
+        s.receive_clips(
+            &OTHER,
+            &[image_offer(
+                id,
+                &bytes,
+                Some("View recent photos.png"),
+                "image/png",
+                wall_ms() - MIN,
+            )],
+        )
+        .unwrap();
+        s.download_clip(&rid(id)).unwrap();
+        download(&s, &bytes);
+        let asset = s.clip_file(&rid(id)).unwrap().unwrap();
+        let start = std::sync::Arc::new(std::sync::Barrier::new(16));
+        let callers: Vec<_> = (0..16)
+            .map(|_| {
+                let (s, start) = (s.clone(), start.clone());
+                std::thread::spawn(move || {
+                    start.wait();
+                    s.clip_file_named(&rid(id)).unwrap().unwrap()
+                })
+            })
+            .collect();
+        let folder = dir
+            .path()
+            .join("named")
+            .join(format!("clip-{}", rid(id).to_hex()));
+        let expected = folder.join("View recent photos.png");
+        for c in callers {
+            let p = c.join().unwrap();
+            assert_ne!(p, asset, "picture {id}: a caller got the raw asset");
+            assert_eq!(p, expected, "picture {id}");
+        }
+        assert_eq!(std::fs::read(&expected).unwrap(), bytes);
+        let names: Vec<_> = std::fs::read_dir(&folder)
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(names, vec![std::ffi::OsString::from("View recent photos.png")]);
+    }
+}

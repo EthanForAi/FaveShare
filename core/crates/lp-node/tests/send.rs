@@ -665,3 +665,136 @@ async fn a_route_survives_a_restart() {
     assert_eq!(out, SendOutcome::Sent { stored: 1, failed: 0 });
     let _ = phone.node.store().membership_log().unwrap();
 }
+
+/// A free loopback port with nothing listening on it (dialing it is refused at once).
+async fn closed_port() -> u16 {
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    l.local_addr().unwrap().port()
+}
+
+/// After `after`, starts forwarding `127.0.0.1:<port>` to `target` (until the test ends).
+fn forward_later(port: u16, target: String, after: Duration) {
+    tokio::spawn(async move {
+        tokio::time::sleep(after).await;
+        let l = tokio::net::TcpListener::bind(("127.0.0.1", port))
+            .await
+            .unwrap();
+        loop {
+            let Ok((mut inbound, _)) = l.accept().await else {
+                return;
+            };
+            let target = target.clone();
+            tokio::spawn(async move {
+                if let Ok(mut out) = tokio::net::TcpStream::connect(&target).await {
+                    let _ = tokio::io::copy_bidirectional(&mut inbound, &mut out).await;
+                }
+            });
+        }
+    });
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_first_dial_that_fails_at_once_is_retried_without_a_second_tap() {
+    // Case: the share sheet sends a photo with a kit; the only address it has for the Mac
+    //       refuses the first dial (as iOS does with "No route to host" right after the share
+    //       extension starts) and starts answering 600 ms later. Connect timeout 2 s.
+    // Expected: one send_with_kit call returns Sent { stored: 1, failed: 0 } (no error for the
+    //           user to tap again), after at least 600 ms (so it did dial again), well inside
+    //           the 5 s dial window; the Mac's History has the photo.
+    let d = tempfile::tempdir().unwrap();
+    let (mac, devs) = my_devices(d.path(), &[("iPhone", DeviceKind::Iphone)]).await;
+    let phone = &devs[0];
+    let mut k = kit(phone);
+    k.targets[0].endpoints.clear();
+    let port = closed_port().await;
+    forward_later(port, mac.addr().await, Duration::from_millis(600));
+    let data = bytes(5, 50_000);
+    let path = write(&d.path().join("x"), "first.png", &data);
+    let started = std::time::Instant::now();
+    let out = send_with_kit(
+        &k,
+        &mac.node.device_id(),
+        &[format!("127.0.0.1:{port}")],
+        vec![file_item(FavoriteKind::Image, &path, "image/png")],
+        None,
+        Duration::from_secs(2),
+    )
+    .await
+    .unwrap();
+    let took = started.elapsed();
+    assert_eq!(
+        out,
+        SendOutcome::Sent {
+            stored: 1,
+            failed: 0
+        }
+    );
+    assert!(took >= Duration::from_millis(600), "{took:?}");
+    assert!(took < Duration::from_secs(4), "{took:?}");
+    let c = &sent_clips(&mac)[0];
+    assert_eq!(file_bytes(&mac, &c.id), data);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_address_that_never_answers_gives_up_after_the_dial_window() {
+    // Case: a kit send to the Mac whose only address stays closed; connect timeout 400 ms,
+    //       so the dial window is 1 s (redials after 250 ms and 500 ms more; the next 1 s
+    //       pause would end past the window).
+    // Expected: an error (shown as "Couldn't reach"), after at least 700 ms (it redialed)
+    //           and under 2 s (it stopped at the window); nothing arrives on the Mac.
+    let d = tempfile::tempdir().unwrap();
+    let (mac, devs) = my_devices(d.path(), &[("iPhone", DeviceKind::Iphone)]).await;
+    let phone = &devs[0];
+    let mut k = kit(phone);
+    k.targets[0].endpoints.clear();
+    let port = closed_port().await;
+    let started = std::time::Instant::now();
+    let r = send_with_kit(
+        &k,
+        &mac.node.device_id(),
+        &[format!("127.0.0.1:{port}")],
+        vec![text_item(FavoriteKind::Text, "never")],
+        None,
+        Duration::from_millis(400),
+    )
+    .await;
+    let took = started.elapsed();
+    assert!(r.is_err(), "{r:?}");
+    assert!(took >= Duration::from_millis(700), "{took:?}");
+    assert!(took < Duration::from_secs(2), "{took:?}");
+    assert!(sent_clips(&mac).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_device_that_answered_with_the_wrong_key_is_not_dialed_again() {
+    // Case: a kit send meant for the PC, given only the Mac's address (it answers, but with
+    //       the Mac's key); connect timeout 2 s (dial window 5 s).
+    // Expected: an error right after the one handshake (under 1 s: no redial of an address
+    //           that answered); nothing arrives on the Mac or the PC.
+    let d = tempfile::tempdir().unwrap();
+    let (mac, devs) = my_devices(
+        d.path(),
+        &[("PC", DeviceKind::Windows), ("iPhone", DeviceKind::Iphone)],
+    )
+    .await;
+    let (pc, phone) = (&devs[0], &devs[1]);
+    let mut k = kit(phone);
+    for t in &mut k.targets {
+        t.endpoints.clear();
+    }
+    let started = std::time::Instant::now();
+    let r = send_with_kit(
+        &k,
+        &pc.node.device_id(),
+        &[mac.addr().await],
+        vec![text_item(FavoriteKind::Text, "for the pc")],
+        None,
+        Duration::from_secs(2),
+    )
+    .await;
+    let took = started.elapsed();
+    assert!(r.is_err(), "{r:?}");
+    assert!(took < Duration::from_secs(1), "{took:?}");
+    assert!(sent_clips(&mac).is_empty());
+    assert!(sent_clips(pc).is_empty());
+}

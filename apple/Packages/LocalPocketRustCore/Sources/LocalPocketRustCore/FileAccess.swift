@@ -96,18 +96,33 @@ struct NamedFiles {
         let dir = root.appendingPathComponent(favoriteId, isDirectory: true)
         let target = dir.appendingPathComponent(name)
         let fm = FileManager.default
-        if let a = try? fm.attributesOfItem(atPath: assetPath)[.systemFileNumber] as? NSNumber,
-           let b = try? fm.attributesOfItem(atPath: target.path)[.systemFileNumber] as? NSNumber, a == b {
-            return target
-        }
+        if Self.sameFile(assetPath, target.path) { return target }
+        // Callers can ask at the same moment (the detail view loading while Copy or a drag asks
+        // for the file). Each links under a name of its own and renames it into place, which
+        // replaces atomically: none deletes another's folder half-way and falls back to the raw
+        // asset, which other apps get as a hash-named file without an extension.
+        let tmp = dir.appendingPathComponent(".\(UUID().uuidString).tmp")
+        defer { try? fm.removeItem(at: tmp) }   // left behind when the rename found the same file
         do {
-            try? fm.removeItem(at: dir)
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-            try fm.linkItem(at: asset, to: target)
-            return target
+            try fm.linkItem(at: asset, to: tmp)
+            guard rename(tmp.path, target.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
         } catch {
-            return asset
+            if !Self.sameFile(assetPath, target.path) { return asset }
         }
+        // Links under an older name of this favorite (renamed since).
+        for other in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where other != name && !other.hasPrefix(".") {
+            try? fm.removeItem(at: dir.appendingPathComponent(other))
+        }
+        return target
+    }
+
+    /// Both paths exist and are the same file (one is a hard link to the other).
+    static func sameFile(_ a: String, _ b: String) -> Bool {
+        let fm = FileManager.default
+        guard let x = try? fm.attributesOfItem(atPath: a), let y = try? fm.attributesOfItem(atPath: b),
+              let ix = x[.systemFileNumber] as? NSNumber, let iy = y[.systemFileNumber] as? NSNumber else { return false }
+        return ix == iy && (x[.systemNumber] as? NSNumber) == (y[.systemNumber] as? NSNumber)
     }
 
     /// Removes links older than `age` (they keep deleted assets' bytes alive otherwise).

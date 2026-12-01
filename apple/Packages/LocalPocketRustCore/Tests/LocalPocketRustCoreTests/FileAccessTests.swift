@@ -234,6 +234,28 @@ final class FileAccessTests: RustCoreTestCase {
         XCTAssertEqual(try String(contentsOf: u, encoding: .utf8), "bytes")
     }
 
+    func testURLAskedForByManyCallersAtOnceNeverHandsOutTheRawAsset() throws {
+        // Case: 16 callers ask for the same favorite's named file at the same moment (the detail
+        // view loading while Copy asks), for 20 favorites.
+        // Expected: every caller gets <root>/<favoriteId>/Photo.png (same inode as the asset), never
+        // the asset path, which has no name or extension; the folder holds only Photo.png.
+        let data = tempDir("data")
+        let named = NamedFiles(dataDirectory: data)
+        for i in 0..<20 {
+            let asset = try write("hash\(i)", "pixels \(i)", in: data)
+            let fav = "fav\(i)"
+            let expected = data.appendingPathComponent("named/\(fav)/Photo.png")
+            let got = Locked<[URL]>([])
+            DispatchQueue.concurrentPerform(iterations: 16) { _ in
+                let u = named.url(favoriteId: fav, assetPath: asset.path, filename: "Photo.png")
+                got.mutate { $0.append(u) }
+            }
+            XCTAssertEqual(got.value.filter { $0 != expected }, [], "favorite \(i)")
+            XCTAssertEqual(inode(expected.path), inode(asset.path))
+            XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: expected.deletingLastPathComponent().path), ["Photo.png"])
+        }
+    }
+
     func testURLWithoutFilenameUsesTheFavoriteId() throws {
         // Case: filename nil.
         // Expected: <root>/<favoriteId>/<favoriteId>.
@@ -316,4 +338,13 @@ final class FileAccessTests: RustCoreTestCase {
         named.clean(olderThan: 0)
         XCTAssertFalse(FileManager.default.fileExists(atPath: named.root.path))
     }
+}
+
+/// A value shared between threads in a test.
+final class Locked<T>: @unchecked Sendable {
+    private var v: T
+    private let lock = NSLock()
+    init(_ v: T) { self.v = v }
+    var value: T { lock.lock(); defer { lock.unlock() }; return v }
+    func mutate(_ f: (inout T) -> Void) { lock.lock(); f(&v); lock.unlock() }
 }

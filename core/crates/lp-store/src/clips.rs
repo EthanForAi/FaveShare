@@ -96,12 +96,26 @@ impl Store {
         if same_file(&asset, &target) {
             return Ok(Some(target));
         }
+        // Several callers ask at the same moment when a picture arrives (the Mac puts it on the
+        // clipboard while its History row draws the thumbnail). Each makes its link under a
+        // name of its own and renames it into place, which replaces atomically: no caller
+        // deletes another's folder half-way, so none fails and hands out the raw asset, which
+        // pasted as a hash-named file without an extension instead of a picture.
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let tmp = dir.join(format!(".{}-{n}.tmp", std::process::id()));
         let linked = (|| -> std::io::Result<()> {
-            let _ = std::fs::remove_dir_all(&dir);
             std::fs::create_dir_all(&dir)?;
-            std::fs::hard_link(&asset, &target)
+            std::fs::hard_link(&asset, &tmp)?;
+            std::fs::rename(&tmp, &target)
         })();
-        Ok(Some(if linked.is_ok() { target } else { asset }))
+        // A rename onto another link of the same file does nothing and leaves `tmp` behind.
+        let _ = std::fs::remove_file(&tmp);
+        if linked.is_ok() || same_file(&asset, &target) {
+            remove_other_names(&dir, &name);
+            return Ok(Some(target));
+        }
+        Ok(Some(asset))
     }
 
     /// Delete expired received files. Returns how many clips were removed.
@@ -223,6 +237,21 @@ fn remove_old_clip_links(
             .unwrap_or(true);
         if old {
             let _ = std::fs::remove_dir_all(&p);
+        }
+    }
+}
+
+/// Removes the files in a clip's `named/` folder other than `keep` (a link under an older
+/// name), leaving other callers' temporary links (".…tmp") alone.
+fn remove_other_names(dir: &std::path::Path, keep: &str) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let n = e.file_name();
+        let n = n.to_string_lossy();
+        if n != keep && !n.starts_with('.') {
+            let _ = std::fs::remove_file(e.path());
         }
     }
 }
