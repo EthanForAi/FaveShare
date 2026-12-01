@@ -471,16 +471,30 @@ internal class NamedFiles(private val root: File) {
         val dir = File(root, favoriteId)
         val target = File(dir, name)
         val asset = File(assetPath)
-        if (target.isFile && target.length() == asset.length() && target.lastModified() >= asset.lastModified()) return target.path
-        return try {
-            dir.deleteRecursively()
+        if (current(target, asset)) return target.path
+        // Callers can ask at the same moment (the detail view loading while Copy or Share asks).
+        // Each links under a name of its own and moves it into place, which replaces atomically:
+        // none deletes another's folder half-way and falls back to the raw asset, which other
+        // apps get as a hash-named file without an extension (same fix as the core's History
+        // `clip_file_named` and the Swift `NamedFiles`).
+        val tmp = File(dir, ".${java.util.UUID.randomUUID()}.tmp")
+        try {
             dir.mkdirs()
-            linkOrCopyFile(assetPath, target.path)
-            target.path
+            linkOrCopyFile(assetPath, tmp.path)
+            java.nio.file.Files.move(tmp.toPath(), target.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
         } catch (e: Exception) {
-            assetPath
+            if (!current(target, asset)) return assetPath
+        } finally {
+            tmp.delete()   // left behind when the move found another link of the same file
         }
+        // Links under an older name of this favorite (renamed since).
+        dir.listFiles()?.forEach { if (it.name != name && !it.name.startsWith(".")) it.deleteRecursively() }
+        return target.path
     }
+
+    private fun current(target: File, asset: File): Boolean =
+        target.isFile && target.length() == asset.length() && target.lastModified() >= asset.lastModified()
 
     /** Removes links older than [olderThanMs] (they keep deleted assets' bytes alive otherwise). */
     fun clean(olderThanMs: Long) {

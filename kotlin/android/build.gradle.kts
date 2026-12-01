@@ -24,7 +24,7 @@ android {
         applicationId = "com.localpocket.android"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
-        versionCode = 19   // 1.2.0 (19): nearby lists without the endless spinner; 18 = "Send to …"; 17 = free 1.1.0; 16 was a sideload APK
+        versionCode = 20   // 1.2.0 (20): pasted pictures stay pictures, first Send to tap goes through; 19 = nearby lists without the endless spinner; 18 = "Send to …"; 17 = free 1.1.0; 16 was a sideload APK
         versionName = "1.2.0"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
