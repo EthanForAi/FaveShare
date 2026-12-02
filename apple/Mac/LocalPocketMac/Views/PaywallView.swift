@@ -65,7 +65,7 @@ struct SubscriptionSection: View {
                         Link("Manage Subscription", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
                             .font(.system(size: 13, weight: .medium))
                     } else {
-                        Button("Start Free Month") { env.showPaywall = true }.buttonStyle(.primaryPill)
+                        Button("Start Free Month") { ActivityLog.ui("Tapped Start Free Month"); env.showPaywall = true }.buttonStyle(.primaryPill)
                     }
                     Spacer()
                     Button(restoring ? "Restoring…" : "Restore Purchases") {

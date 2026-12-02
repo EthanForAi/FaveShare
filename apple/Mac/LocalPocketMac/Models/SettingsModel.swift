@@ -40,12 +40,14 @@ final class SettingsModel {
         var s = settings
         change(&s)
         guard s != settings else { return }
+        ActivityLog.ui("Changed settings: \(Settings.logDiff(settings, s))")
         settings = s
         do { try await core.updateSettings(s) } catch { toasts.show(error: error) }
         onChange?()
     }
 
     func setLoginItem(_ on: Bool) {
+        ActivityLog.ui("Open at login \(on ? "on" : "off")")
         do {
             try LoginItem.set(on)
         } catch {
@@ -55,6 +57,7 @@ final class SettingsModel {
     }
 
     func setHotKey(_ s: HotKeyShortcut) {
+        ActivityLog.ui("Changed Quick Panel shortcut")
         isRecordingHotKey = false
         if applyHotKey?(s) ?? true {
             hotKey = s
@@ -69,6 +72,7 @@ final class SettingsModel {
     func resetHotKey() { setHotKey(.quickPanelDefault) }
 
     func addExcludedApp() async {
+        ActivityLog.ui("Tapped Add excluded app")
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
@@ -83,6 +87,7 @@ final class SettingsModel {
     }
 
     func removeExcludedApp(_ id: String) async {
+        ActivityLog.ui("Removed an excluded app")
         await update { $0.excludedApps.removeAll { $0 == id } }
     }
 
@@ -94,6 +99,7 @@ final class SettingsModel {
     }
 
     func runCleanup() async {
+        ActivityLog.ui("Tapped Clean up now")
         cleaning = true
         defer { cleaning = false }
         do {

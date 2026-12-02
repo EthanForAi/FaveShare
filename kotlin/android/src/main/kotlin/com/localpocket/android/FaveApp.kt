@@ -10,6 +10,7 @@ import com.localpocket.android.l10n.Tr
 import com.localpocket.android.model.AppModel
 import com.localpocket.android.model.DeviceNames
 import com.localpocket.android.platform.*
+import com.localpocket.core.ActivityLog
 import com.localpocket.core.CoreError
 import com.localpocket.core.DeviceKind
 import com.localpocket.core.MemorySecretStore
@@ -49,9 +50,11 @@ class FaveApp : Application() {
         LanguagePrefs.apply(this)
         runBlocking { runCatching { Strings.installCoreTranslations(mac = false) } }
         Tr.install(LanguagePrefs.effectiveLocale(this))
+        startActivityLog()
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) { scope.launch { holder?.let { h -> h.coordinator.enterForeground(); h.model.didBecomeActive() } } }
+            override fun onStart(owner: LifecycleOwner) { ActivityLog.info("life", "foreground"); scope.launch { holder?.let { h -> h.coordinator.enterForeground(); h.model.didBecomeActive() } } }
             override fun onStop(owner: LifecycleOwner) {
+                ActivityLog.info("life", "background")
                 val h = holder ?: return
                 scope.launch { h.coordinator.enterBackground() }
                 BackgroundSync.finishInFlight(this@FaveApp)
@@ -60,12 +63,31 @@ class FaveApp : Application() {
         })
     }
 
+    /** The activity log folder (docs/activity-log.md): `<filesDir>/logs`. */
+    val logDir: File get() = File(filesDir, "logs")
+
+    /** Starts the activity log before the core (process "app"; the share card runs in this process too). */
+    fun startActivityLog() {
+        if (ActivityLog.isStarted) return
+        val ok = ActivityLog.start(logDir, ActivityLog.header(headerInfo()))
+        if (ok) ActivityLog.info("start", "FaveShare started (process app)")
+    }
+
+    fun headerInfo(): ActivityLog.HeaderInfo {
+        val model = listOfNotNull(Build.MANUFACTURER?.takeIf { it.isNotBlank() }, Build.MODEL).joinToString(" ").ifEmpty { "Android" }
+        val name = runCatching { SysSettings.Global.getString(contentResolver, SysSettings.Global.DEVICE_NAME) }.getOrNull() ?: Build.MODEL ?: "Android"
+        return ActivityLog.HeaderInfo(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toString(), if (BuildConfig.DEBUG) "Android debug" else "Android",
+            "Android", "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})", model, name,
+            LanguagePrefs.effectiveLocale(this))
+    }
+
     val libraryDir: File get() = if (options.freshData) File(cacheDir, "LocalPocket-fresh") else File(noBackupFilesDir, "LocalPocket")
 
     /** Starts the core once. Returns null (and sets [startError]) when the library can't be opened. */
     @Synchronized
     fun ensureStarted(): AppHolder? {
         holder?.let { return it }
+        startActivityLog()
         return try {
             val model = Build.MODEL ?: "Android"
             val name = options.deviceName ?: DeviceNames.initial(runCatching { SysSettings.Global.getString(contentResolver, SysSettings.Global.DEVICE_NAME) }.getOrNull(), model)
@@ -94,9 +116,9 @@ class FaveApp : Application() {
             }
             AppHolder(core, coordinator, app, thumbs, clipboard).also { holder = it; startError = null }
         } catch (e: CoreError) {
-            startError = e.message; null
+            startError = e.message; ActivityLog.error("start", "Core didn't start: ${e.message}"); null
         } catch (e: Throwable) {
-            startError = e.message ?: e.toString(); null
+            startError = e.message ?: e.toString(); ActivityLog.error("start", "Core didn't start: $startError"); null
         }
     }
 

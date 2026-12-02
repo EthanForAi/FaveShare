@@ -471,7 +471,14 @@ impl Inner {
             } else {
                 None
             };
-            let entry = invite_entry_in(&log, &identity, &joiner2, me.store.now_hlc(), mine, own.as_deref())?;
+            let entry = invite_entry_in(
+                &log,
+                &identity,
+                &joiner2,
+                me.store.now_hlc(),
+                mine,
+                own.as_deref(),
+            )?;
             let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
             if ok.is_empty() && !membership::is_member(&log, &joiner2.device) {
                 return Err(CoreError::Invalid("the device cannot be added".into()));
@@ -734,11 +741,16 @@ impl Inner {
             //   `LEAVE_PUSH_MAX`, which a busy device may need;
             // - nothing to reach (my devices are away): the grace period only.
             let personal = |st: &crate::node::State| {
-                st.sessions.values().any(|s| s.layer == crate::layer::Layer::Personal)
+                st.sessions
+                    .values()
+                    .any(|s| s.layer == crate::layer::Layer::Personal)
             };
             let (reachable, pushed_before) = {
                 let st = lock(&self.state);
-                let dialing = st.dialers.values().any(|d| d.layer == crate::layer::Layer::Personal);
+                let dialing = st
+                    .dialers
+                    .values()
+                    .any(|d| d.layer == crate::layer::Layer::Personal);
                 (personal(&st) || dialing, st.left_pushed)
             };
             let start = tokio::time::Instant::now();

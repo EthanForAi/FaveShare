@@ -79,6 +79,8 @@
     <string name="a_star_makes_a_full_copy_in_favorites_it_34a765">Bintang membuat salinan penuh dalam Kegemaran. Ia kekal walaupun anda memadam yang asal, dan ia dihantar ke peranti anda yang lain.</string>
     <string name="about">Perihal</string>
     <string name="accept">Terima</string>
+    <string name="activity_log">Log aktiviti</string>
+    <string name="activity_log_saved">Log aktiviti disimpan</string>
     <string name="add">Tambah</string>
     <string name="add_app">Tambah App…</string>
     <string name="add_a_link">Tambah pautan</string>
@@ -153,12 +155,15 @@
     <string name="cleaning_up">Membersihkan…</string>
     <string name="cleaning">Membersihkan…</string>
     <string name="cleanup_removes_old_history_expired_b9d6ea">Pembersihan membuang Sejarah lama, cache yang telah tamat tempoh dan baki fail sementara. Kegemaran tidak pernah disentuh.</string>
-    <string name="clear">Kosongkan</string>
+    <string name="clear_719ea3">Kosongkan</string>
     <string name="clear_history_e16f97">Kosongkan Sejarah</string>
     <string name="clear_history_f9da68">Kosongkan Sejarah?</string>
+    <string name="clear_activity_log">Kosongkan log aktiviti</string>
     <string name="clear_history_53b515">Kosongkan sejarah</string>
     <string name="clear_history_on_this_iphone">Kosongkan sejarah pada iPhone ini?</string>
     <string name="clear_search">Kosongkan carian</string>
+    <string name="clear_the_activity_log">Kosongkan log aktiviti?</string>
+    <string name="clear_52c5aa">Kosongkan…</string>
     <string name="clipboard">Papan keratan</string>
     <string name="clipboard_history">Sejarah Papan Klip</string>
     <string name="clipboard_access">Akses papan klip</string>
@@ -289,6 +294,8 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">Semua orang dalam pasukan anda melihat koleksi ini dan boleh menambah kandungan.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Semua yang anda salin disimpan di sini selama %1$s. Fail besar disimpan sebagai rujukan, jadi video 1.3 GB hanya menggunakan 0 bait.</string>
     <string name="exclude">Kecualikan</string>
+    <string name="export_activity_log">Eksport log aktiviti…</string>
+    <string name="export">Eksport…</string>
     <string name="faveshare_can_t_open_its_library">FaveShare tidak dapat membuka pustakanya</string>
     <string name="faveshare_copies_your_notes_into_c43932">FaveShare menyalin nota anda ke Kegemaran. Nota anda kekal dalam Nota, tanpa perubahan.</string>
     <string name="faveshare_copies_your_reminders_into_7f86e8">FaveShare menyalin peringatan anda ke Kegemaran. Peringatan anda kekal dalam Peringatan, tanpa perubahan.</string>
@@ -617,6 +624,7 @@
     <string name="reconnect_wi_fi">Sambung semula Wi-Fi</string>
     <string name="record_clipboard_history">Rekod Sejarah papan klip</string>
     <string name="record_copies_again">Rekod salinan semula</string>
+    <string name="records_what_you_do_in_faveshare_and_bf7615">Merekod perkara yang anda lakukan dalam FaveShare dan perkara yang dilakukannya, untuk membantu membetulkan masalah. Kekal pada peranti ini sehingga anda berkongsinya. Tidak pernah mengandungi kandungan kegemaran anda.</string>
     <string name="reference_only_0_bytes_copied">Rujukan sahaja · 0 bait disalin</string>
     <string name="reference_source_missing">Rujukan — sumber tiada</string>
     <string name="reminders">Peringatan</string>
@@ -701,6 +709,7 @@
     <string name="settings_fa67a3">Tetapan…</string>
     <string name="share">Kongsi</string>
     <string name="share_team_collections_with_someone_on_64246f">Kongsi koleksi Pasukan dengan seseorang pada rangkaian ini. Klik Jemput; mereka ketik Terima pada peranti mereka.</string>
+    <string name="share_activity_log">Kongsi log aktiviti</string>
     <string name="share_the_clipboard_with_my_devices">Kongsi papan keratan dengan peranti saya</string>
     <string name="share_to_wechat_whatsapp_mail_in_two_e8d55f">Kongsi ke WeChat, WhatsApp, Mel dalam dua ketikan</string>
     <string name="share_with_my_devices">Kongsi dengan peranti saya</string>

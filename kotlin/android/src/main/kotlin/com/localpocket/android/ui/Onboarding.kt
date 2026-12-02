@@ -54,6 +54,7 @@ fun OnboardingFlow(model: AppModel, entry: OnboardingEntry) {
     val top = path.lastOrNull()
     BackHandler(top != null && top !is Step.Joined) { path.removeAt(path.lastIndex) }
     val push: (Step) -> Unit = { path.add(it) }
+    LaunchedEffect(top) { com.localpocket.core.ActivityLog.screen("Onboarding step ${when (top) { null -> if (entry == OnboardingEntry.REMOVED) "removed" else "welcome"; Step.Create -> "create"; is Step.Joined -> "joined"; is Step.Nearby -> if (top.mine) "add my device" else "invite nearby"; Step.AskToJoin -> "ask to join"; else -> top.toString() }}") }
     Box(Modifier.fillMaxSize().background(Fave.colors.bg)) {
         when (top) {
             null -> WelcomeStep(model, entry == OnboardingEntry.REMOVED, push)

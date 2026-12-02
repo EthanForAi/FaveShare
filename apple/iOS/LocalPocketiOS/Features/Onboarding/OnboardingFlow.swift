@@ -13,6 +13,15 @@ struct OnboardingFlow: View {
 
     enum Step: Hashable {
         case create, joined(created: Bool), nearby(mine: Bool), askToJoin
+
+        var logName: String {
+            switch self {
+            case .create: return "create group"
+            case .joined(let created): return created ? "group created" : "joined"
+            case .nearby(let mine): return mine ? "nearby (my device)" : "nearby (shared group)"
+            case .askToJoin: return "ask to join"
+            }
+        }
     }
 
     var body: some View {
@@ -34,6 +43,7 @@ struct OnboardingFlow: View {
                     }
                 }
                 .navigationBarBackButtonHidden(step.isJoined)
+                .logScreen("onboarding step \(step.logName)")
             }
         }
         .tint(LP.primary)
@@ -116,16 +126,16 @@ struct WelcomeStep: View {
             .padding(.top, 8)
             TrustFootnote().padding(.top, 6)
         } actions: {
-            Button { if model.requirePaid() { path.append(.nearby(mine: true)) } } label: { Label("Add my device", systemImage: "iphone.and.arrow.forward") }
+            Button { ActivityLog.ui("Onboarding: tapped Add my device"); if model.requirePaid() { path.append(.nearby(mine: true)) } } label: { Label("Add my device", systemImage: "iphone.and.arrow.forward") }
                 .buttonStyle(BigButtonStyle())
                 .accessibilityIdentifier("onboarding.addMine")
-            Button { if model.requirePaid() { path.append(.nearby(mine: false)) } } label: { Label("Invite to shared group", systemImage: "person.badge.plus") }
+            Button { ActivityLog.ui("Onboarding: tapped Invite to shared group"); if model.requirePaid() { path.append(.nearby(mine: false)) } } label: { Label("Invite to shared group", systemImage: "person.badge.plus") }
                 .buttonStyle(BigButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("onboarding.nearby")
-            Button { if model.requirePaid() { path.append(.askToJoin) } } label: { Label("Ask to join", systemImage: "hand.wave") }
+            Button { ActivityLog.ui("Onboarding: tapped Ask to join"); if model.requirePaid() { path.append(.askToJoin) } } label: { Label("Ask to join", systemImage: "hand.wave") }
                 .buttonStyle(BigButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("onboarding.askToJoin")
-            Button("This is my first device") { path.append(.create) }
+            Button("This is my first device") { ActivityLog.ui("Onboarding: tapped This is my first device"); path.append(.create) }
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("onboarding.firstDevice")
@@ -213,7 +223,7 @@ struct ManualAddressSheet: View {
             }
             if let error { Text(error).font(.subheadline.weight(.semibold)).foregroundStyle(LP.danger) }
             Spacer(minLength: 0)
-            Button("Continue") { submit() }.buttonStyle(BigButtonStyle())
+            Button("Continue") { ActivityLog.ui("Onboarding: tapped Continue"); submit() }.buttonStyle(BigButtonStyle())
         }
         .padding(22)
         .presentationDetents([.medium])
@@ -265,7 +275,7 @@ struct CreateGroupStep: View {
             }
             if let error { Text(error).font(.subheadline.weight(.semibold)).foregroundStyle(LP.danger) }
         } actions: {
-            Button("Create group") {
+            Button("Create group") { ActivityLog.ui("Tapped Create group");
                 busy = true
                 Task {
                     defer { busy = false }
@@ -305,7 +315,7 @@ struct JoinedStep: View {
                 }
             }
         } actions: {
-            Button("Open FaveShare") { Task { await model.finishOnboarding() } }
+            Button("Open FaveShare") { ActivityLog.ui("Onboarding: tapped Open FaveShare"); Task { await model.finishOnboarding() } }
                 .buttonStyle(BigButtonStyle())
                 .accessibilityIdentifier("onboarding.open")
         }

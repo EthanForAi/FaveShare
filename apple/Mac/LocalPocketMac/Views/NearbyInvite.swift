@@ -51,7 +51,7 @@ struct NearbyCard: View {
             Spacer()
             if !mine && d.canAskToJoin {
                 // It is in another shared group: this person can ask to join that one instead.
-                Button("Ask to join") { Task { await env.devices.askToJoin(d) } }
+                Button("Ask to join") { ActivityLog.ui("Tapped Ask to join"); Task { await env.devices.askToJoin(d) } }
                     .buttonStyle(.ghostPill)
                     .disabled(busy)
                     .accessibilityIdentifier("nearby.askToJoin.\(d.id)")
@@ -90,7 +90,7 @@ struct InvitingSheet: View {
                 Text(env.devices.outcomeText(outcome, name: state.answeredName ?? state.model, mine: state.mine))
                     .font(.system(size: 15, weight: .semibold)).multilineTextAlignment(.center)
                     .accessibilityIdentifier("inviting.result")
-                Button("Done") { env.devices.outgoing = nil; dismiss() }
+                Button("Done") { ActivityLog.ui("Tapped Done"); env.devices.outgoing = nil; dismiss() }
                     .buttonStyle(.primaryPill)
                     .keyboardShortcut(.defaultAction)
             } else {
@@ -100,7 +100,7 @@ struct InvitingSheet: View {
                 Text("Check that \(state.model) shows the same number. If it doesn't, cancel.")
                     .font(.system(size: 13)).foregroundStyle(LP.muted).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Cancel invitation") {
+                Button("Cancel invitation") { ActivityLog.ui("Tapped Cancel invitation");
                     Task { await env.devices.cancelOutgoing(state) }
                     dismiss()
                 }
@@ -159,7 +159,7 @@ struct InvitePromptSheet: View {
                 }
             }
             HStack {
-                Button("Decline") { answer(false) }
+                Button("Decline") { ActivityLog.ui("Tapped Decline"); answer(false) }
                     .buttonStyle(.ghostPill)
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("invite.decline")
@@ -238,7 +238,7 @@ struct AskToJoinCard: View {
             }
             Spacer()
             let n = name
-            Button("Ask to join") { Task { await env.devices.askToJoin(d, name: n) } }
+            Button("Ask to join") { ActivityLog.ui("Tapped Ask to join"); Task { await env.devices.askToJoin(d, name: n) } }
                 .buttonStyle(.primaryPill)
                 .disabled(env.devices.outgoingJoin != nil || env.devices.outgoing != nil)
                 .accessibilityIdentifier("askJoin.ask.\(d.id)")
@@ -264,7 +264,7 @@ struct AskingToJoinSheet: View {
                 Text(env.devices.joinOutcomeText(outcome, model: state.model))
                     .font(.system(size: 15, weight: .semibold)).multilineTextAlignment(.center)
                     .accessibilityIdentifier("asking.result")
-                Button("Done") { env.devices.outgoingJoin = nil; dismiss() }
+                Button("Done") { ActivityLog.ui("Tapped Done"); env.devices.outgoingJoin = nil; dismiss() }
                     .buttonStyle(.primaryPill)
                     .keyboardShortcut(.defaultAction)
                     .accessibilityIdentifier("asking.done")
@@ -276,7 +276,7 @@ struct AskingToJoinSheet: View {
                 Text("Check that \(state.model) shows the same number. If it doesn't, cancel.")
                     .font(.system(size: 13)).foregroundStyle(LP.muted).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                Button("Cancel request") {
+                Button("Cancel request") { ActivityLog.ui("Tapped Cancel request");
                     Task { await env.devices.cancelOutgoingJoin(state) }
                     dismiss()
                 }
@@ -312,7 +312,7 @@ struct JoinRequestPromptSheet: View {
             NoteBanner(symbol: "lock.fill", tint: LP.mint,
                        text: Text("They'll see only Team collections, never your Only me favorites."))
             HStack {
-                Button("Decline") { answer(false) }
+                Button("Decline") { ActivityLog.ui("Tapped Decline"); answer(false) }
                     .buttonStyle(.ghostPill)
                     .keyboardShortcut(.cancelAction)
                     .accessibilityIdentifier("joinRequest.decline")

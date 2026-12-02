@@ -110,7 +110,8 @@ fn team_note(d: &Dev, body: &str) -> RecordId {
     let s = d.node.store();
     let c = s.create_collection(&format!("Team {body}"), None).unwrap();
     s.set_collection_team(&c, true).unwrap();
-    s.create_text(FavoriteKind::Text, None, body, Some(c)).unwrap()
+    s.create_text(FavoriteKind::Text, None, body, Some(c))
+        .unwrap()
 }
 
 /// Wen (Mac1 + Phone1) and Lin (Mac2 + Phone2), each linked; Mac1 invites Mac2 into a shared
@@ -121,7 +122,10 @@ async fn family(root: &Path) -> (Dev, Dev, Dev, Dev) {
     let m2 = mac("Mac2", root).await;
     let p2 = phone("Phone2", root).await;
     m1.node.create_team(PW, Some("Wen")).await.unwrap();
-    m2.node.create_team("another horse battery", Some("Lin")).await.unwrap();
+    m2.node
+        .create_team("another horse battery", Some("Lin"))
+        .await
+        .unwrap();
     link(&m1, &p1).await;
     link(&m2, &p2).await;
     browse_all(&[&m1, &p1, &m2, &p2]);
@@ -146,7 +150,10 @@ async fn one_person(root: &Path) -> (Dev, Dev, Dev, Dev) {
     link(&m1, &p1).await;
     link(&m1, &p2).await;
     let all = [&m1, &p1, &m2, &p2];
-    settle(20, "all connected", &all, || all.iter().all(|d| d.online() == 3)).await;
+    settle(20, "all connected", &all, || {
+        all.iter().all(|d| d.online() == 3)
+    })
+    .await;
     (m1, p1, m2, p2)
 }
 
@@ -222,7 +229,10 @@ async fn mac_invites_phone_without_groups() {
     assert_eq!(active_members(&m1), ids(&[&m1, &p1]));
     assert_eq!(active_members(&p1), ids(&[&m1, &p1]));
     assert_ne!(person(&m1), person(&p1));
-    assert_eq!(p1.node.group_state().unwrap().my_person_name.as_deref(), Some("Ann"));
+    assert_eq!(
+        p1.node.group_state().unwrap().my_person_name.as_deref(),
+        Some("Ann")
+    );
     settle(10, "nearby lists empty", &[&m1, &p1], || {
         m1.node.nearby_devices().is_empty() && p1.node.nearby_devices().is_empty()
     })
@@ -279,7 +289,11 @@ async fn mac_adds_its_phone_with_a_nearby_invitation() {
     wait_until(10, "shown", || p1.node.pending_invite().is_some()).await;
     let p = p1.node.pending_invite().unwrap();
     assert!(p.mine);
-    p1.node.answer_invite(p.id, true, None).await.unwrap().unwrap();
+    p1.node
+        .answer_invite(p.id, true, None)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(invite_answer(&m1, out.id).await.0, InviteOutcome::Joined);
     assert_eq!(person(&p1), person(&m1));
     let n = m1.note("only me");
@@ -297,8 +311,14 @@ async fn invite_code_used_twice() {
     let p2 = phone("Phone2", root.path()).await;
     m1.node.create_team(PW, None).await.unwrap();
     let code = m1.node.new_invite(true).unwrap().code;
-    p1.node.join_with_invite(&m1.addr().await, &code, None).await.unwrap();
-    let r = p2.node.join_with_invite(&m1.addr().await, &code, None).await;
+    p1.node
+        .join_with_invite(&m1.addr().await, &code, None)
+        .await
+        .unwrap();
+    let r = p2
+        .node
+        .join_with_invite(&m1.addr().await, &code, None)
+        .await;
     assert!(matches!(r, Err(CoreError::WrongDeviceCode)), "{r:?}");
     assert!(!p2.in_group());
     assert_eq!(active_members(&m1), ids(&[&m1, &p1]));
@@ -324,7 +344,10 @@ async fn cancelled_and_replaced_codes() {
     let b = m1.node.new_invite(true).unwrap().code;
     let r = p2.node.join_with_invite(&m1.addr().await, &a, None).await;
     assert!(matches!(r, Err(CoreError::WrongDeviceCode)), "{r:?}");
-    p2.node.join_with_invite(&m1.addr().await, &b, None).await.unwrap();
+    p2.node
+        .join_with_invite(&m1.addr().await, &b, None)
+        .await
+        .unwrap();
     assert!(!p1.in_group());
     assert_eq!(active_members(&m1), ids(&[&m1, &p2]));
     down(&[&m1, &p1, &p2]).await;
@@ -346,7 +369,11 @@ async fn two_devices_race_for_one_code() {
         p2.node.join_with_invite(&addr, &code, None)
     );
     assert_eq!(r1.is_ok() as u8 + r2.is_ok() as u8, 1, "{r1:?} {r2:?}");
-    let (winner, loser, lr) = if r1.is_ok() { (&p1, &p2, r2) } else { (&p2, &p1, r1) };
+    let (winner, loser, lr) = if r1.is_ok() {
+        (&p1, &p2, r2)
+    } else {
+        (&p2, &p1, r1)
+    };
     assert!(matches!(lr, Err(CoreError::WrongDeviceCode)), "{lr:?}");
     assert!(!loser.in_group());
     assert_eq!(active_members(&m1), ids(&[&m1, winner]));
@@ -371,7 +398,11 @@ async fn two_devices_race_for_one_family_code() {
         p2.node.join_with_invite(&addr, &code, Some("Bea".into()))
     );
     assert_eq!(r1.is_ok() as u8 + r2.is_ok() as u8, 1, "{r1:?} {r2:?}");
-    let (winner, loser, lr) = if r1.is_ok() { (&p1, &p2, r2) } else { (&p2, &p1, r1) };
+    let (winner, loser, lr) = if r1.is_ok() {
+        (&p1, &p2, r2)
+    } else {
+        (&p2, &p1, r1)
+    };
     assert!(matches!(lr, Err(CoreError::WrongDeviceCode)), "{lr:?}");
     assert!(in_shared(winner));
     assert!(!loser.in_group() && !in_shared(loser));
@@ -398,7 +429,11 @@ async fn two_devices_race_for_one_device_code_with_the_password() {
         p2.node.join_as(&addr, PW, mine())
     );
     assert_eq!(r1.is_ok() as u8 + r2.is_ok() as u8, 1, "{r1:?} {r2:?}");
-    let (winner, loser, lr) = if r1.is_ok() { (&p1, &p2, r2) } else { (&p2, &p1, r1) };
+    let (winner, loser, lr) = if r1.is_ok() {
+        (&p1, &p2, r2)
+    } else {
+        (&p2, &p1, r1)
+    };
     assert!(matches!(lr, Err(CoreError::WrongDeviceCode)), "{lr:?}");
     assert!(!loser.in_group());
     assert_eq!(active_members(&m1), ids(&[&m1, winner]));
@@ -420,11 +455,18 @@ async fn invite_join_and_password_join_race_for_one_code() {
     let addr = m1.addr().await;
     let (r1, r2) = tokio::join!(
         p1.node.join_with_invite(&addr, &code, None),
-        p2.node
-            .join_as(&addr, PW, lp_node::JoinChoice::MyDevice { code: code.clone() })
+        p2.node.join_as(
+            &addr,
+            PW,
+            lp_node::JoinChoice::MyDevice { code: code.clone() }
+        )
     );
     assert_eq!(r1.is_ok() as u8 + r2.is_ok() as u8, 1, "{r1:?} {r2:?}");
-    let (winner, loser, lr) = if r1.is_ok() { (&p1, &p2, r2) } else { (&p2, &p1, r1) };
+    let (winner, loser, lr) = if r1.is_ok() {
+        (&p1, &p2, r2)
+    } else {
+        (&p2, &p1, r1)
+    };
     assert!(matches!(lr, Err(CoreError::WrongDeviceCode)), "{lr:?}");
     assert!(!loser.in_group());
     assert_eq!(active_members(&m1), ids(&[&m1, winner]));
@@ -506,14 +548,18 @@ async fn shutdown_withdraws_the_invitations_sent() {
     m1.node.shutdown().await;
     wait_until(5, "the invitation goes away", || {
         p1.node.pending_invite().is_none()
-            && p1.events.count(|e| matches!(e, lp_model::CoreEvent::InviteClosed { .. })) == 1
+            && p1
+                .events
+                .count(|e| matches!(e, lp_model::CoreEvent::InviteClosed { .. }))
+                == 1
     })
     .await;
     let r = p1.node.answer_invite(id, true, Some("Ann".into())).await;
     assert!(matches!(r, Err(CoreError::NotFound(_))), "{r:?}");
     assert!(!p1.in_group());
     assert_eq!(
-        m1.events.count(|e| matches!(e, lp_model::CoreEvent::InviteAnswered { .. })),
+        m1.events
+            .count(|e| matches!(e, lp_model::CoreEvent::InviteAnswered { .. })),
         0
     );
     m1.restart(fast()).await;
@@ -684,7 +730,10 @@ async fn leaving_from_the_phone_takes_both_of_lins_devices() {
     assert!(all.iter().all(|d| d.is_live(&t1)), "data kept everywhere");
     let t2 = team_note(&m1, "T2");
     let l = m2.note("L");
-    settle(20, "T2 on Phone1, L on Phone2", &all, || p1.has(&t2) && p2.has(&l)).await;
+    settle(20, "T2 on Phone1, L on Phone2", &all, || {
+        p1.has(&t2) && p2.has(&l)
+    })
+    .await;
     tokio::time::sleep(Duration::from_millis(800)).await;
     assert!(!m2.has(&t2) && !p2.has(&t2));
     assert!(!m1.has(&l) && !p1.has(&l));
@@ -702,13 +751,21 @@ async fn after_leaving_the_other_person_is_nearby_again() {
     p2.node.leave_shared().await.unwrap();
     settle(20, "nearby again", &all, || {
         let ok = |d: &Dev, a: &Dev, b: &Dev| {
-            let mut n: Vec<_> = d.node.nearby_devices().into_iter().map(|x| (x.id, x.in_other_group)).collect();
+            let mut n: Vec<_> = d
+                .node
+                .nearby_devices()
+                .into_iter()
+                .map(|x| (x.id, x.in_other_group))
+                .collect();
             n.sort();
             let mut want = vec![(inst(a), true), (inst(b), true)];
             want.sort();
             n == want
         };
-        ok(&m1, &m2, &p2) && ok(&p1, &m2, &p2) && ok(&m2, &m1, &p1) && ok(&p2, &m1, &p1)
+        ok(&m1, &m2, &p2)
+            && ok(&p1, &m2, &p2)
+            && ok(&m2, &m1, &p1)
+            && ok(&p2, &m1, &p1)
             && m1.online() == 1
             && m2.online() == 1
     })
@@ -726,9 +783,18 @@ async fn edits_after_leaving_stay_on_each_side() {
     let t = team_note(&m1, "shopping");
     settle(20, "everywhere", &all, || all.iter().all(|d| d.has(&t))).await;
     p2.node.leave_shared().await.unwrap();
-    settle(20, "left", &all, || !in_shared(&m2) && active_members(&m1) == ids(&[&m1, &p1])).await;
-    m1.node.store().update(&t, Some("Wen list"), None, None).unwrap();
-    m2.node.store().update(&t, Some("Lin list"), None, None).unwrap();
+    settle(20, "left", &all, || {
+        !in_shared(&m2) && active_members(&m1) == ids(&[&m1, &p1])
+    })
+    .await;
+    m1.node
+        .store()
+        .update(&t, Some("Wen list"), None, None)
+        .unwrap();
+    m2.node
+        .store()
+        .update(&t, Some("Lin list"), None, None)
+        .unwrap();
     settle(20, "each side", &all, || {
         p1.title(&t).as_deref() == Some("Wen list") && p2.title(&t).as_deref() == Some("Lin list")
     })
@@ -799,14 +865,20 @@ async fn phones_stop_advertising_in_background_and_without_wifi() {
     p2.node.set_network_allowed(false);
     assert!(p1.node.discovery_info().is_none());
     assert!(p2.node.discovery_info().is_none());
-    settle(10, "macs see only each other", &[&m1, &m2], || m1.online() == 1 && m2.online() == 1).await;
+    settle(10, "macs see only each other", &[&m1, &m2], || {
+        m1.online() == 1 && m2.online() == 1
+    })
+    .await;
     p1.node.set_foreground(true);
     p2.node.set_network_allowed(true);
     p1.port().await;
     p2.port().await;
     assert_eq!(p1.as_peer().shared_tag, m1.as_peer().shared_tag);
     assert_eq!(p2.as_peer().shared_tag, m1.as_peer().shared_tag);
-    settle(20, "all reconnected", &all, || all.iter().all(|d| d.online() == 3)).await;
+    settle(20, "all reconnected", &all, || {
+        all.iter().all(|d| d.online() == 3)
+    })
+    .await;
     down(&all).await;
 }
 
@@ -820,7 +892,11 @@ async fn paused_phone_does_not_advertise() {
     p1.node.set_sync_paused(true).unwrap();
     assert!(p1.node.discovery_info().is_none());
     p1.node.set_sync_paused(false).unwrap();
-    let port = p1.node.wait_listening(Duration::from_secs(5)).await.unwrap();
+    let port = p1
+        .node
+        .wait_listening(Duration::from_secs(5))
+        .await
+        .unwrap();
     assert_eq!(p1.node.discovery_info().unwrap().port, port);
     p1.node.shutdown().await;
 }
@@ -842,7 +918,10 @@ async fn family_clipboard_stays_with_the_person() {
     })
     .await;
     tokio::time::sleep(Duration::from_millis(500)).await;
-    assert_eq!(received(&p1), vec![("wen's code 1234".into(), m1.node.device_id())]);
+    assert_eq!(
+        received(&p1),
+        vec![("wen's code 1234".into(), m1.node.device_id())]
+    );
     assert!(received(&m2).is_empty() && received(&p2).is_empty());
     down(&all).await;
 }
@@ -860,9 +939,17 @@ async fn text_copied_on_mac1_reaches_the_three_others_once() {
     })
     .await;
     let n = m1.note("barrier");
-    settle(15, "barrier", &all, || [&p1, &m2, &p2].iter().all(|d| d.has(&n))).await;
+    settle(15, "barrier", &all, || {
+        [&p1, &m2, &p2].iter().all(|d| d.has(&n))
+    })
+    .await;
     for d in [&p1, &m2, &p2] {
-        assert_eq!(received(d), vec![("hello four".into(), m1.node.device_id())], "{}", d.name);
+        assert_eq!(
+            received(d),
+            vec![("hello four".into(), m1.node.device_id())],
+            "{}",
+            d.name
+        );
     }
     assert!(received(&m1).is_empty());
     down(&all).await;
@@ -901,7 +988,10 @@ async fn file_clip_downloaded_by_a_phone_after_the_mac_is_gone() {
     assert_eq!(std::fs::read(path.unwrap()).unwrap(), data);
     m1.node.shutdown().await;
     let rest = [&p1, &m2, &p2];
-    settle(10, "Mac1 gone", &rest, || rest.iter().all(|d| d.online() == 2)).await;
+    settle(10, "Mac1 gone", &rest, || {
+        rest.iter().all(|d| d.online() == 2)
+    })
+    .await;
     p2.node.download_clip(&id).unwrap();
     let mut path = None;
     settle(15, "Phone2 has it from Phone1", &rest, || {
@@ -946,7 +1036,10 @@ async fn backgrounded_phones_get_clips_on_foreground() {
     let all = [&m1, &p1, &m2, &p2];
     p1.node.set_foreground(false);
     p2.node.set_foreground(false);
-    settle(10, "phones closed", &all, || p1.online() == 0 && p2.online() == 0 && m1.online() == 1).await;
+    settle(10, "phones closed", &all, || {
+        p1.online() == 0 && p2.online() == 0 && m1.online() == 1
+    })
+    .await;
     copy(&m1, "away text");
     copy(&m2, "mac2 text");
     tokio::time::sleep(Duration::from_millis(600)).await;
@@ -958,7 +1051,10 @@ async fn backgrounded_phones_get_clips_on_foreground() {
         ("mac2 text".to_string(), m2.node.device_id()),
     ];
     want.sort();
-    settle(15, "both texts on both phones", &all, || received(&p1) == want && received(&p2) == want).await;
+    settle(15, "both texts on both phones", &all, || {
+        received(&p1) == want && received(&p2) == want
+    })
+    .await;
     down(&all).await;
 }
 
@@ -975,7 +1071,10 @@ async fn received_clips_expire_on_the_phone() {
     std::fs::write(&f, bytes(9, 10_000)).unwrap();
     copy(&m1, "gate B12");
     let id = copy_file(&m1, &f);
-    settle(15, "both on Phone1", &all, || has_clip(&p1, "gate B12") && has_clip(&p1, "Ticket.pdf")).await;
+    settle(15, "both on Phone1", &all, || {
+        has_clip(&p1, "gate B12") && has_clip(&p1, "Ticket.pdf")
+    })
+    .await;
     p1.node.download_clip(&id).unwrap();
     let mut path = None;
     wait_until(15, "downloaded", || {
@@ -983,9 +1082,18 @@ async fn received_clips_expire_on_the_phone() {
         path.is_some()
     })
     .await;
-    assert!(p1.node.store().expire_clips(lp_model::wall_ms() + 31 * 60_000).unwrap() >= 1);
+    assert!(
+        p1.node
+            .store()
+            .expire_clips(lp_model::wall_ms() + 31 * 60_000)
+            .unwrap()
+            >= 1
+    );
     assert!(!path.unwrap().exists());
-    assert_eq!(received(&p1), vec![("gate B12".into(), m1.node.device_id())]);
+    assert_eq!(
+        received(&p1),
+        vec![("gate B12".into(), m1.node.device_id())]
+    );
     assert_eq!(m1.node.store().history().list("", 0, 10).unwrap().len(), 2);
     down(&all).await;
 }
@@ -1004,12 +1112,18 @@ async fn clipboard_off_on_one_device_and_sync_paused_on_another() {
     settle(10, "phone2 offline", &all, || p2.online() == 0).await;
     copy(&m1, "only some");
     let b = m1.note("barrier");
-    settle(15, "Phone1 clip, Mac2 barrier", &all, || has_clip(&p1, "only some") && m2.has(&b)).await;
+    settle(15, "Phone1 clip, Mac2 barrier", &all, || {
+        has_clip(&p1, "only some") && m2.has(&b)
+    })
+    .await;
     tokio::time::sleep(Duration::from_millis(500)).await;
     assert!(!has_clip(&m2, "only some"));
     assert!(!has_clip(&p2, "only some") && !p2.has(&b));
     p2.node.set_sync_paused(false).unwrap();
-    settle(15, "Phone2 after resume", &all, || has_clip(&p2, "only some") && p2.has(&b)).await;
+    settle(15, "Phone2 after resume", &all, || {
+        has_clip(&p2, "only some") && p2.has(&b)
+    })
+    .await;
     assert!(!has_clip(&m2, "only some"));
     down(&all).await;
 }
@@ -1022,9 +1136,15 @@ async fn phone_copy_reaches_both_macs_and_the_other_phone() {
     let (m1, p1, m2, p2) = one_person(root.path()).await;
     let all = [&m1, &p1, &m2, &p2];
     copy(&p2, "from phone2");
-    settle(15, "everywhere", &all, || [&m1, &m2, &p1].iter().all(|d| has_clip(d, "from phone2"))).await;
+    settle(15, "everywhere", &all, || {
+        [&m1, &m2, &p1].iter().all(|d| has_clip(d, "from phone2"))
+    })
+    .await;
     for d in [&m1, &m2, &p1] {
-        assert_eq!(received(d), vec![("from phone2".into(), p2.node.device_id())]);
+        assert_eq!(
+            received(d),
+            vec![("from phone2".into(), p2.node.device_id())]
+        );
     }
     down(&all).await;
 }
@@ -1044,13 +1164,17 @@ async fn background_foreground_cycles_on_both_phones() {
     for round in 0..3 {
         p1.node.set_foreground(false);
         p2.node.set_foreground(false);
-        settle(10, "phones closed", &all, || p1.online() == 0 && p2.online() == 0).await;
+        settle(10, "phones closed", &all, || {
+            p1.online() == 0 && p2.online() == 0
+        })
+        .await;
         notes.push(team_note(&m1, &format!("m1 round {round}")));
         notes.push(team_note(&m2, &format!("m2 round {round}")));
         p1.node.set_foreground(true);
         p2.node.set_foreground(true);
         settle(20, "round synced", &all, || {
-            all.iter().all(|d| notes.iter().all(|n| d.has(n)) && d.online() == 3)
+            all.iter()
+                .all(|d| notes.iter().all(|n| d.has(n)) && d.online() == 3)
         })
         .await;
     }
@@ -1067,14 +1191,20 @@ async fn phone_wifi_off_and_on() {
     let (m1, p1, m2, p2) = family(root.path()).await;
     let all = [&m1, &p1, &m2, &p2];
     p1.node.set_network_allowed(false);
-    settle(10, "Phone1 off", &all, || p1.online() == 0 && m1.online() == 2).await;
+    settle(10, "Phone1 off", &all, || {
+        p1.online() == 0 && m1.online() == 2
+    })
+    .await;
     let a = team_note(&m2, "A");
     let b = team_note(&p1, "B");
     settle(10, "A on the others", &all, || m1.has(&a) && p2.has(&a)).await;
     assert!(!p1.has(&a));
     assert!(!m1.has(&b) && !m2.has(&b) && !p2.has(&b));
     p1.node.set_network_allowed(true);
-    settle(20, "all hold A and B", &all, || all.iter().all(|d| d.has(&a) && d.has(&b))).await;
+    settle(20, "all hold A and B", &all, || {
+        all.iter().all(|d| d.has(&a) && d.has(&b))
+    })
+    .await;
     down(&all).await;
 }
 
@@ -1115,7 +1245,8 @@ async fn restart_a_mac_and_a_phone() {
     p1.port().await;
     let all = [&m1, &p1, &m2, &p2];
     settle(20, "back and synced", &all, || {
-        all.iter().all(|d| d.has(&a) && d.has(&b) && active_members(d) == ids(&all))
+        all.iter()
+            .all(|d| d.has(&a) && d.has(&b) && active_members(d) == ids(&all))
     })
     .await;
     assert!(in_shared(&m2) && in_shared(&p1));
@@ -1133,11 +1264,17 @@ async fn one_mac_gone_for_good_the_other_three_keep_syncing() {
     let (m1, p1, m2, p2) = family(root.path()).await;
     m1.node.shutdown().await;
     let rest = [&p1, &m2, &p2];
-    settle(10, "three connected", &rest, || rest.iter().all(|d| d.online() == 2)).await;
+    settle(10, "three connected", &rest, || {
+        rest.iter().all(|d| d.online() == 2)
+    })
+    .await;
     let a = team_note(&p1, "phone1 team");
     let w = p1.note("phone1 only me");
     let b = team_note(&p2, "phone2 team");
-    settle(15, "spread", &rest, || m2.has(&a) && p2.has(&a) && p1.has(&b)).await;
+    settle(15, "spread", &rest, || {
+        m2.has(&a) && p2.has(&a) && p1.has(&b)
+    })
+    .await;
     tokio::time::sleep(Duration::from_millis(600)).await;
     assert!(!m2.has(&w) && !p2.has(&w));
     down(&rest).await;
@@ -1160,9 +1297,14 @@ async fn clipboard_keeps_working_with_a_mac_gone() {
     p1.node.set_foreground(true);
     p2.node.set_foreground(true);
     settle(15, "clip arrives", &rest, || {
-        has_clip(&m1, "after mac2") && has_clip(&p2, "after mac2") && rest.iter().all(|d| d.online() == 2)
+        has_clip(&m1, "after mac2")
+            && has_clip(&p2, "after mac2")
+            && rest.iter().all(|d| d.online() == 2)
     })
     .await;
-    assert_eq!(received(&m1), vec![("after mac2".into(), p1.node.device_id())]);
+    assert_eq!(
+        received(&m1),
+        vec![("after mac2".into(), p1.node.device_id())]
+    );
     down(&rest).await;
 }

@@ -185,7 +185,7 @@ fun BigButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
         modifier.fillMaxWidth().heightIn(min = 50.dp).clip(shape).background(bg, shape)
             .then(if (kind == BigKind.GHOST) Modifier.border(FaveShape.hairline, c.line, shape) else Modifier)
             .background(if (pressed) Color.Black.copy(alpha = 0.08f) else Color.Transparent)
-            .clickable(src, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(src, LocalIndication.current, enabled = enabled, role = Role.Button, onClick = logged(text, tag, onClick))
             .alpha(if (enabled) 1f else 0.5f).padding(horizontal = 16.dp)
             .then(if (tag != null) Modifier.testTag(tag) else Modifier),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
@@ -204,7 +204,7 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     Row(
         modifier.heightIn(min = 44.dp).clip(Radius).background(if (prominent) c.primary else c.surface, Radius)
             .then(if (!prominent) Modifier.border(FaveShape.hairline, c.line, Radius) else Modifier)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).alpha(if (enabled) 1f else 0.5f).padding(horizontal = 14.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = logged(text, tag, onClick)).alpha(if (enabled) 1f else 0.5f).padding(horizontal = 14.dp)
             .then(if (tag != null) Modifier.testTag(tag) else Modifier),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -216,7 +216,7 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 /** A plain text button (links such as "This is my first device"). */
 @Composable
 fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Fave.colors.primary, tag: String? = null, enabled: Boolean = true) {
-    Box(modifier.fillMaxWidth().heightIn(min = 44.dp).clip(Radius).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+    Box(modifier.fillMaxWidth().heightIn(min = 44.dp).clip(Radius).clickable(enabled = enabled, role = Role.Button, onClick = logged(text, tag, onClick))
         .then(if (tag != null) Modifier.testTag(tag) else Modifier), Alignment.Center) {
         Text(text, style = Ty.subSemi, color = color)
     }
@@ -299,7 +299,7 @@ fun FaveKindTile(kind: FavoriteKind, size: Dp = 40.dp) =
 @Composable
 fun StarButton(on: Boolean, disabled: Boolean = false, tag: String = "history.star", onClick: () -> Unit) {
     val s by animateFloatAsState(if (on) 1f else 0.9f, spring(dampingRatio = 0.4f), label = "star")
-    IconButton(onClick, Modifier.size(44.dp).alpha(if (disabled) 0.4f else 1f).testTag(tag)) {
+    IconButton({ com.localpocket.core.ActivityLog.ui("Tapped $tag (${if (on) "on" else "off"})"); onClick() }, Modifier.size(44.dp).alpha(if (disabled) 0.4f else 1f).testTag(tag)) {
         Icon(if (on) Icons.Filled.Star else Icons.Outlined.StarBorder, if (on) t("In Favorites") else t("Save to Favorites"),
             Modifier.scale(s), tint = if (on) Fave.colors.sun else Fave.colors.muted)
     }
@@ -404,9 +404,10 @@ fun FaveSheet(onDismiss: () -> Unit, full: Boolean = false, dismissable: Boolean
 /** Confirmation dialog ("Remove X?" with a destructive button). */
 @Composable
 fun ConfirmDialog(title: String, message: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = true) {
+    LaunchedEffect(Unit) { com.localpocket.core.ActivityLog.screen("Confirm dialog (${logLabel(confirm)})") }
     AlertDialog(onDismiss, containerColor = Fave.colors.surface,
         title = { Txt(title, Ty.headline) }, text = { Txt(message, Ty.sub, Fave.colors.muted) },
-        confirmButton = { TextButton({ onDismiss(); onConfirm() }, Modifier.testTag("confirm.ok")) { Text(confirm, color = if (destructive) Fave.colors.danger else Fave.colors.primary, style = Ty.subSemi) } },
+        confirmButton = { TextButton({ com.localpocket.core.ActivityLog.ui("Confirmed ${logLabel(confirm)}"); onDismiss(); onConfirm() }, Modifier.testTag("confirm.ok")) { Text(confirm, color = if (destructive) Fave.colors.danger else Fave.colors.primary, style = Ty.subSemi) } },
         dismissButton = { TextButton(onDismiss) { Text(t("Cancel"), color = Fave.colors.primary, style = Ty.sub) } })
 }
 
@@ -416,9 +417,21 @@ fun PromptDialog(title: String, message: String, initial: String, confirm: Strin
     var v by remember { mutableStateOf(initial) }
     AlertDialog(onDismiss, containerColor = Fave.colors.surface, title = { Txt(title, Ty.headline) },
         text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { Txt(message, Ty.sub, Fave.colors.muted); Field(v, { v = it }, t("Name"), tag = tag) } },
-        confirmButton = { TextButton({ onDismiss(); onConfirm(v) }, Modifier.testTag("$tag.ok")) { Text(confirm, color = Fave.colors.primary, style = Ty.subSemi) } },
+        confirmButton = { TextButton({ com.localpocket.core.ActivityLog.ui("Confirmed $tag"); onDismiss(); onConfirm(v) }, Modifier.testTag("$tag.ok")) { Text(confirm, color = Fave.colors.primary, style = Ty.subSemi) } },
         dismissButton = { TextButton(onDismiss) { Text(t("Cancel"), color = Fave.colors.primary, style = Ty.sub) } })
 }
+
+/**
+ * Wraps a button action so the tap is written to the activity log: the test tag when there is one,
+ * otherwise the label unless it could hold user content (quoted names).
+ */
+fun logged(label: String, tag: String?, onClick: () -> Unit): () -> Unit = {
+    com.localpocket.core.ActivityLog.ui("Tapped ${tag ?: logLabel(label)}")
+    onClick()
+}
+
+/** A button label safe for the log: labels with quoted names (“…”) are left out. */
+fun logLabel(label: String): String = if (label.any { it == '“' || it == '"' || it == '«' || it == '「' }) "(named button)" else label
 
 /** Bottom sheet that confirms a delete that affects every group device. */
 @Composable

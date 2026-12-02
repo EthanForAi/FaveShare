@@ -11,7 +11,7 @@ struct DevicesScreen: View {
         VStack(alignment: .leading, spacing: 0) {
             ScreenHeader(title: String(localized: "Devices"), count: nil) {
                 if dev.group.hasGroup {
-                    Button { Task { await env.core.syncNow() } } label: { Label("Sync now", systemImage: "arrow.triangle.2.circlepath") }
+                    Button { ActivityLog.ui("Tapped Sync now"); Task { await env.core.syncNow() } } label: { Label("Sync now", systemImage: "arrow.triangle.2.circlepath") }
                         .buttonStyle(.ghostPill)
                         .disabled(env.status.isPaused)
                 }
@@ -56,14 +56,14 @@ struct DevicesScreen: View {
             }
         }
         .alert(Text(removeTitle), isPresented: Binding(get: { dev.memberToRemove != nil }, set: { if !$0 { dev.memberToRemove = nil } })) {
-            Button("Cancel", role: .cancel) { dev.memberToRemove = nil }
-            Button("Remove", role: .destructive) { let d = dev.memberToRemove; Task { await dev.confirmRemove(d) } }
+            Button("Cancel", role: .cancel) { ActivityLog.ui("Tapped Cancel"); dev.memberToRemove = nil }
+            Button("Remove", role: .destructive) { ActivityLog.ui("Tapped Remove"); let d = dev.memberToRemove; Task { await dev.confirmRemove(d) } }
         } message: {
             Text("Sync stops right away. Favorites already on the \(dev.memberToRemove?.kind.displayName ?? "") stay there and cannot be erased from here.")
         }
         .alert(Text(removePersonTitle), isPresented: Binding(get: { dev.personToRemove != nil }, set: { if !$0 { dev.personToRemove = nil } })) {
-            Button("Cancel", role: .cancel) { dev.personToRemove = nil }
-            Button("Remove", role: .destructive) { let p = dev.personToRemove; Task { await dev.confirmRemovePerson(p) } }
+            Button("Cancel", role: .cancel) { ActivityLog.ui("Tapped Cancel"); dev.personToRemove = nil }
+            Button("Remove", role: .destructive) { ActivityLog.ui("Tapped Remove"); let p = dev.personToRemove; Task { await dev.confirmRemovePerson(p) } }
         } message: {
             Text("All of their devices stop syncing with the group. What they already have stays on their devices.")
         }
@@ -89,13 +89,13 @@ struct DevicesScreen: View {
         if !env.subscription.allowsPaidFeatures {
             NoteBanner(symbol: "pause.circle.fill", tint: LP.tang,
                        text: Text("**Sync is paused.** Subscribe to keep your Mac and iPhone in sync. Your favorites stay viewable and shareable.")) {
-                Button("Subscribe") { env.showPaywall = true }.buttonStyle(.ghostPill)
+                Button("Subscribe") { ActivityLog.ui("Tapped Subscribe"); env.showPaywall = true }.buttonStyle(.ghostPill)
             }
         }
         if dev.localNetworkDenied {
             NoteBanner(symbol: "network.slash", tint: LP.coral,
                        text: Text("**Local Network access is off for FaveShare.** Your devices can't find this Mac. Turn it on in System Settings › Privacy & Security › Local Network.")) {
-                Button("Open Settings") { DevicesScreen.openLocalNetworkSettings() }.buttonStyle(.ghostPill)
+                Button("Open Settings") { ActivityLog.ui("Tapped Open Settings"); DevicesScreen.openLocalNetworkSettings() }.buttonStyle(.ghostPill)
             }
         } else if dev.networkUnavailable && env.subscription.allowsPaidFeatures {
             NoteBanner(symbol: "wifi.slash", tint: LP.tang,
@@ -104,7 +104,7 @@ struct DevicesScreen: View {
         if let name = dev.versionMismatchDevice {
             NoteBanner(symbol: "arrow.down.app.fill", tint: LP.tang,
                        text: Text("**Update FaveShare on \(name).** Sync with it is paused until both run a compatible version. Nothing is lost.")) {
-                Button("OK") { dev.versionMismatchDevice = nil }.buttonStyle(.ghostPill)
+                Button("OK") { ActivityLog.ui("Tapped OK"); dev.versionMismatchDevice = nil }.buttonStyle(.ghostPill)
             }
         }
     }
@@ -210,7 +210,7 @@ private struct YourNameCard: View {
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             } else if let current {
                 Text(current).font(.system(size: 14, weight: .semibold))
-                Button("Change…") { name = current; editing = true }.buttonStyle(.ghostPill)
+                Button("Change…") { ActivityLog.ui("Tapped Change…"); name = current; editing = true }.buttonStyle(.ghostPill)
             }
         }
         .padding(14)
@@ -241,7 +241,7 @@ private struct LeaveGroupCard: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            Button("Stop syncing…", role: .destructive) { confirm = true }
+            Button("Stop syncing…", role: .destructive) { ActivityLog.ui("Tapped Stop syncing…"); confirm = true }
                 .buttonStyle(.ghostPill)
                 .accessibilityIdentifier("devices.leave")
         }
@@ -249,7 +249,7 @@ private struct LeaveGroupCard: View {
         .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
         .confirmationDialog(Text("Stop syncing this Mac?"), isPresented: $confirm, titleVisibility: .visible) {
-            Button("Stop syncing", role: .destructive) { Task { await env.devices.leaveGroup() } }
+            Button("Stop syncing", role: .destructive) { ActivityLog.ui("Tapped Stop syncing"); Task { await env.devices.leaveGroup() } }
         } message: {
             Text("This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, accept an invitation or ask to join.")
         }
@@ -289,7 +289,7 @@ private struct MemberCard: View {
                 StatusPill(member.online ? String(localized: "Online") : String(localized: "Away"), tint: member.online ? LP.mint : LP.tang)
                 // A teammate's device goes only with its person ("Remove <person>…" above it).
                 if !shared {
-                    Button("Remove") { env.devices.memberToRemove = member }.buttonStyle(.ghostPill)
+                    Button("Remove") { ActivityLog.ui("Tapped Remove"); env.devices.memberToRemove = member }.buttonStyle(.ghostPill)
                         .accessibilityLabel(Text("Remove \(member.name)"))
                         .accessibilityIdentifier("devices.removeDevice.\(member.id)")
                 }
@@ -339,7 +339,7 @@ struct CreateGroupCard: View {
                     .font(.system(size: 12)).foregroundStyle(LP.muted)
                 Spacer()
                 if env.devices.startingNewGroup {
-                    Button("Cancel") { env.devices.startingNewGroup = false }.buttonStyle(.ghostPill)
+                    Button("Cancel") { ActivityLog.ui("Tapped Cancel"); env.devices.startingNewGroup = false }.buttonStyle(.ghostPill)
                 }
                 Button("Create group", action: create)
                     .buttonStyle(.primaryPill)
@@ -368,12 +368,12 @@ private struct LeaveSharedRow: View {
     var body: some View {
         HStack {
             Spacer()
-            Button("Leave shared group…", role: .destructive) { confirm = true }
+            Button("Leave shared group…", role: .destructive) { ActivityLog.ui("Tapped Leave shared group…"); confirm = true }
                 .buttonStyle(.ghostPill)
                 .accessibilityIdentifier("devices.leaveShared")
         }
         .confirmationDialog(Text("Leave the shared group?"), isPresented: $confirm, titleVisibility: .visible) {
-            Button("Leave shared group", role: .destructive) {
+            Button("Leave shared group", role: .destructive) { ActivityLog.ui("Tapped Leave shared group");
                 Task { await env.devices.leaveSharedGroup() }
             }
         } message: {

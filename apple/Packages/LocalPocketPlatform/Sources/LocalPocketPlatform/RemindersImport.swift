@@ -302,6 +302,7 @@ public final class RemindersImportModel {
     /// Opens the import (Mac sheet; the iPhone pushes it from Add). False without a subscription.
     @discardableResult
     public func begin() -> Bool {
+        ActivityLog.screen("Import from Reminders")
         guard requirePaid() else { return false }
         guard phase != .importing else { isPresented = true; return true }
         phase = .intro
@@ -321,7 +322,9 @@ public final class RemindersImportModel {
 
     public func connect() async {
         phase = .connecting
-        switch await source.requestAccess() {
+        let access = await source.requestAccess()
+        ActivityLog.log(access == .granted ? .info : .warn, "perm", "Reminders access: \(access)")
+        switch access {
         case .granted: await loadLists()
         case .denied: phase = .denied
         case .restricted: phase = .restricted
@@ -349,6 +352,7 @@ public final class RemindersImportModel {
     public func setAll(_ on: Bool) { for i in rows.indices { rows[i].selected = on } }
 
     public func startImport() async {
+        ActivityLog.ui("Tapped Import (Reminders)")
         guard phase == .choose, requirePaid() else { return }
         let chosen = rows.filter(\.selected).map(\.list)
         guard !chosen.isEmpty, selectedCount > 0 else { return }

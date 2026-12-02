@@ -131,25 +131,25 @@ struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
-            Button("New Favorite…") { env.show(env.library.sidebar.showsFavorites ? env.library.sidebar : .all); env.library.showNewFavorite = true }
+            Button("New Favorite…") { ActivityLog.ui("Tapped New Favorite…"); env.show(env.library.sidebar.showsFavorites ? env.library.sidebar : .all); env.library.showNewFavorite = true }
                 .keyboardShortcut("n")
-            Button("Save Files to Favorites…") { Task { await env.library.importWithPicker() } }
+            Button("Save Files to Favorites…") { ActivityLog.ui("Tapped Save Files to Favorites…"); Task { await env.library.importWithPicker() } }
                 .keyboardShortcut("o")
-            Button("Save Clipboard to Favorites") { Task { await env.library.saveClipboard() } }
+            Button("Save Clipboard to Favorites") { ActivityLog.ui("Tapped Save Clipboard to Favorites"); Task { await env.library.saveClipboard() } }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
-            Button("Import from Apple Notes…") { env.show(.all); env.notesImport.begin() }
-            Button("Import from Reminders…") { env.show(.all); env.remindersImport.begin() }
+            Button("Import from Apple Notes…") { ActivityLog.ui("Tapped Import from Apple Notes…"); env.show(.all); env.notesImport.begin() }
+            Button("Import from Reminders…") { ActivityLog.ui("Tapped Import from Reminders…"); env.show(.all); env.remindersImport.begin() }
             Divider()
-            Button("New Collection…") { env.show(.all); env.library.beginCreateCollection() }
+            Button("New Collection…") { ActivityLog.ui("Tapped New Collection…"); env.show(.all); env.library.beginCreateCollection() }
                 .keyboardShortcut("n", modifiers: [.command, .shift])
         }
         CommandMenu("Go") {
-            Button("All Favorites") { env.show(.all) }.keyboardShortcut("1")
-            Button("History") { env.show(.history) }.keyboardShortcut("2")
-            Button("Recently Deleted") { env.show(.trash) }.keyboardShortcut("3")
-            Button("Devices") { env.show(.devices) }.keyboardShortcut("4")
+            Button("All Favorites") { ActivityLog.ui("Tapped All Favorites"); env.show(.all) }.keyboardShortcut("1")
+            Button("History") { ActivityLog.ui("Tapped History"); env.show(.history) }.keyboardShortcut("2")
+            Button("Recently Deleted") { ActivityLog.ui("Tapped Recently Deleted"); env.show(.trash) }.keyboardShortcut("3")
+            Button("Devices") { ActivityLog.ui("Tapped Devices"); env.show(.devices) }.keyboardShortcut("4")
             Divider()
-            Button("Quick Panel") { env.quickPanel?.toggle() }
+            Button("Quick Panel") { ActivityLog.ui("Tapped Quick Panel"); env.quickPanel?.toggle() }
         }
         #if DEBUG
         CommandMenu("Debug") { DebugMenu(env: env) }
@@ -169,15 +169,15 @@ struct DebugMenu: View {
         if sim.isAvailable {
             Button(sim.isOn ? "Stop Simulating iPhone" : "Simulate iPhone") { sim.toggle() }
             Divider()
-            Button("iPhone: Add a Note") { sim.phoneAddNote() }
+            Button("iPhone: Add a Note") { ActivityLog.ui("Tapped iPhone: Add a Note"); sim.phoneAddNote() }
                 .disabled(!sim.isOn)
             Button(sim.phoneOnWiFi ? "iPhone: Leave Wi-Fi" : "iPhone: Rejoin Wi-Fi") { sim.phoneToggleWiFi() }
                 .disabled(!sim.isOn)
         } else {
-            Button("Copy a Test Text") { DebugPasteboard.putText("FaveShare test text \(Fmt.fileStamp(Date()))") }
-            Button("Copy a Test File (as in Finder)") { DebugPasteboard.putTestFile() }
+            Button("Copy a Test Text") { ActivityLog.ui("Tapped Copy a Test Text"); DebugPasteboard.putText("FaveShare test text \(Fmt.fileStamp(Date()))") }
+            Button("Copy a Test File (as in Finder)") { ActivityLog.ui("Tapped Copy a Test File (as in Finder)"); DebugPasteboard.putTestFile() }
             Divider()
-            Button("Reveal Data Folder") {
+            Button("Reveal Data Folder") { ActivityLog.ui("Tapped Reveal Data Folder");
                 NSWorkspace.shared.activateFileViewerSelecting([LaunchOptions.dataDirectory])
             }
         }

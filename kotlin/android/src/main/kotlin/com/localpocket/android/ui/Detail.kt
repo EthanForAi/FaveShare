@@ -99,6 +99,8 @@ fun FavoriteDetailScreen(model: AppModel, id: String, onBack: () -> Unit) {
 
     val d = detail
     if (d != null && showDelete) DeleteConfirmSheet(d.summary.title, model.groupState?.members.orEmpty(), { scope.launch { model.delete(d.id); onBack() } }) { showDelete = false }
+    if (d != null && showDelete) LogScreen("Delete confirm sheet")
+    if (d != null && showEdit) LogScreen("Edit favorite sheet")
     if (d != null && showBlocked) BlockedShareSheet(model, d) { showBlocked = false }
     if (d != null && showEdit) EditFavoriteSheet(model, d) { showEdit = false; reload++ }
     @Suppress("UNUSED_VARIABLE") val unused = platform

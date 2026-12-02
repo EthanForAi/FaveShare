@@ -1,5 +1,6 @@
 package com.localpocket.windows.platform
 
+import com.localpocket.core.ActivityLog
 import com.localpocket.core.CoreEvent
 import com.localpocket.core.DeviceKind
 import com.localpocket.core.DiscoveryInfo
@@ -127,18 +128,28 @@ class SyncCoordinator(
     suspend fun refreshAdvertisement() = lock.withLock {
         val info = if (wanted) core.discoveryInfo() else null
         val w = if (wanted) info else null
-        if (w != advertised) { advertiser.update(w); advertised = w }
+        if (w != advertised) {
+            ActivityLog.info("bonjour", if (w == null) "advertising off" else "advertising ${w.instanceName} port ${w.port}")
+            advertiser.update(w); advertised = w
+        }
     }
 
+    private var netLogged = false
+    private var lastPeers: String? = null
+
     private suspend fun applyNetwork() {
+        if (monitorAllowed != _networkAllowed.value || !netLogged) { netLogged = true; ActivityLog.info("net", if (monitorAllowed) "network allowed (Wi-Fi/Ethernet up)" else "network not allowed (no Wi-Fi/Ethernet)") }
         _networkAllowed.value = monitorAllowed
         core.setNetworkAllowed(monitorAllowed)
         refreshAdvertisement()
         if (wanted && !browsing) {
             browsing = true
+            ActivityLog.info("bonjour", "browsing on")
             browser.start(advertised?.serviceType ?: DiscoveryTxt.SERVICE_TYPE)
         } else if (!wanted && browsing) {
             browsing = false
+            ActivityLog.info("bonjour", "browsing off")
+            lastPeers = null
             browser.stop()
             _discovered.value = emptyList()
             core.peersChanged(emptyList())
@@ -149,6 +160,8 @@ class SyncCoordinator(
     private fun handle(services: List<DiscoveredService>) {
         val own = advertised?.instanceName
         val peers = services.filter { it.instanceName != own }.map { it.endpoint }
+        val summary = ActivityLog.peerSummary(peers)
+        if (summary != lastPeers) { lastPeers = summary; ActivityLog.info("bonjour", summary) }
         _discovered.value = peers
         scope.launch { core.peersChanged(peers) }
     }

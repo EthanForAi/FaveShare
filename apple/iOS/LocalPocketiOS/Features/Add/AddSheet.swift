@@ -67,9 +67,9 @@ struct AddSheet: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: ComposeKind.self) { kind in
                 if kind == .reminders {
-                    RemindersImportView { dismiss() }
+                    RemindersImportView { dismiss() }.logScreen("Reminders import")
                 } else {
-                    ComposerView(kind: kind, initialCollection: defaultCollection) { dismiss() }
+                    ComposerView(kind: kind, initialCollection: defaultCollection) { dismiss() }.logScreen("Composer \(kind)")
                 }
             }
         }
@@ -193,7 +193,7 @@ struct ComposerView: View {
         .toolbar(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Save") { save() }.bold().disabled(saving).accessibilityIdentifier("compose.save")
+                Button("Save") { ActivityLog.ui("Tapped Save"); save() }.bold().disabled(saving).accessibilityIdentifier("compose.save")
             }
         }
         .onAppear {

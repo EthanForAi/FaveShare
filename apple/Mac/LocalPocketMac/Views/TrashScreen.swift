@@ -11,7 +11,7 @@ struct TrashScreen: View {
         let lib = env.library
         VStack(alignment: .leading, spacing: 0) {
             ScreenHeader(title: String(localized: "Recently deleted"), count: lib.trash.count == 1 ? String(localized: "1 item") : String(localized: "\(lib.trash.count) items")) {
-                Button { lib.requestPurge(ids: lib.trash.map(\.id)) } label: { Label("Empty", systemImage: "trash.slash") }
+                Button { ActivityLog.ui("Tapped Empty"); lib.requestPurge(ids: lib.trash.map(\.id)) } label: { Label("Empty", systemImage: "trash.slash") }
                     .buttonStyle(.ghostPill)
                     .disabled(lib.trash.isEmpty)
             }
@@ -36,8 +36,8 @@ struct TrashScreen: View {
                                     .font(.system(size: 12)).foregroundStyle(item.daysLeft <= 3 ? LP.tang : LP.muted)
                             }
                             Spacer()
-                            Button("Restore") { Task { await lib.restore(ids: [item.id]) } }.buttonStyle(.ghostPill)
-                            Button("Delete now") { lib.requestPurge(ids: [item.id]) }
+                            Button("Restore") { ActivityLog.ui("Tapped Restore"); Task { await lib.restore(ids: [item.id]) } }.buttonStyle(.ghostPill)
+                            Button("Delete now") { ActivityLog.ui("Tapped Delete now"); lib.requestPurge(ids: [item.id]) }
                                 .buttonStyle(.textPill)
                                 .foregroundStyle(LP.danger)
                         }
@@ -50,8 +50,8 @@ struct TrashScreen: View {
                 .listStyle(.inset)
                 .scrollContentBackground(.hidden)
                 .contextMenu(forSelectionType: String.self) { ids in
-                    Button("Restore") { Task { await lib.restore(ids: Array(ids)) } }
-                    Button("Delete Now…", role: .destructive) { lib.requestPurge(ids: Array(ids)) }
+                    Button("Restore") { ActivityLog.ui("Tapped Restore"); Task { await lib.restore(ids: Array(ids)) } }
+                    Button("Delete Now…", role: .destructive) { ActivityLog.ui("Tapped Delete Now…"); lib.requestPurge(ids: Array(ids)) }
                 }
                 .onDeleteCommand { lib.requestPurge(ids: Array(selection)) }
             }

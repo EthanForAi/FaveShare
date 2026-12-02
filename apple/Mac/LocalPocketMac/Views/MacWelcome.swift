@@ -55,7 +55,7 @@ struct MacWelcome: View {
                 choice("Ask to join", "hand.wave", id: "welcome.askToJoin") { go(.askToJoin) }
             }
             .padding(.top, 4)
-            Button("This is my first device") { mode = .create }
+            Button("This is my first device") { ActivityLog.ui("Tapped This is my first device"); mode = .create }
                 .buttonStyle(.textPill)
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("welcome.firstDevice")
@@ -70,7 +70,7 @@ struct MacWelcome: View {
 
     private func step<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button { mode = .home } label: { Label("Back", systemImage: "chevron.left") }
+            Button { ActivityLog.ui("Tapped Back"); mode = .home } label: { Label("Back", systemImage: "chevron.left") }
                 .buttonStyle(.textPill)
                 .accessibilityIdentifier("welcome.back")
             content()

@@ -67,24 +67,38 @@ final class AppModel {
     /// Items that just arrived from another device (highlighted briefly).
     var arrived: Set<String> = []
     var toast: Toast?
-    var tab: AppTab = .favorites
+    var tab: AppTab = .favorites { didSet { if tab != oldValue { ActivityLog.screen("tab \(tab.rawValue)") } } }
     var favoritesPath: [String] = []
-    var showAddSheet = false
-    var showPaywall = false
-    var onboarding: OnboardingEntry?
+    var showAddSheet = false { didSet { if showAddSheet && !oldValue { ActivityLog.screen("Add sheet") } } }
+    var showPaywall = false { didSet { if showPaywall && !oldValue { ActivityLog.screen("Subscription (paywall)") } } }
+    var onboarding: OnboardingEntry? { didSet { if onboarding != oldValue { ActivityLog.screen(onboarding.map { "onboarding \($0)" } ?? "main tabs (onboarding finished)") } } }
     /// Demo: a simulated Mac linked to this iPhone's MockCore.
     var demoMac: DemoMac?
     /// Devices on this Wi-Fi that can be invited.
     var nearby: [NearbyDevice] = []
     /// An invitation another device sent here (shown as a sheet over everything).
-    var incomingInvite: IncomingInvite?
+    var incomingInvite: IncomingInvite? {
+        didSet { if let i = incomingInvite, i.id != oldValue?.id { ActivityLog.screen("Invitation received sheet (\(i.mine ? "my devices" : "shared group"))") } }
+    }
     /// The invitation this iPhone sent, while it waits and once it was answered.
-    var outgoing: Outgoing?
+    var outgoing: Outgoing? {
+        didSet {
+            if let o = outgoing, o.id != oldValue?.id { ActivityLog.screen("Inviting sheet") }
+            if let r = outgoing?.outcome, oldValue?.outcome == nil { ActivityLog.info("invite", "Invitation answered: \(r.rawValue)") }
+        }
+    }
 
     /// Someone nearby asks to join this iPhone's shared group (shown as a sheet over everything).
-    var incomingJoin: IncomingJoinRequest?
+    var incomingJoin: IncomingJoinRequest? {
+        didSet { if let r = incomingJoin, r.id != oldValue?.id { ActivityLog.screen("Join request received sheet") } }
+    }
     /// The "Ask to join" request this iPhone sent, while it waits and once it was answered.
-    var outgoingJoin: OutgoingJoin?
+    var outgoingJoin: OutgoingJoin? {
+        didSet {
+            if let o = outgoingJoin, o.id != oldValue?.id { ActivityLog.screen("Asking to join sheet") }
+            if let r = outgoingJoin?.outcome, oldValue?.outcome == nil { ActivityLog.info("ask", "Join request answered: \(r.rawValue)") }
+        }
+    }
 
     struct OutgoingJoin: Identifiable, Hashable {
         var request: OutgoingJoinRequest
@@ -245,6 +259,7 @@ final class AppModel {
 
     /// Scene became active (also right after launch).
     func didBecomeActive() async {
+        ActivityLog.info("life", "Foreground")
         await start()
         // Back from the App Store sheet, Settings or another app: read the subscription again, so
         // a purchase, renewal or cancellation shows without restarting the app.
@@ -259,6 +274,7 @@ final class AppModel {
 
     /// Scene went to the background: let the core finish its batch inside a background-task window.
     func didEnterBackground() {
+        ActivityLog.info("life", "Background")
         let app = UIApplication.shared
         let box = BackgroundTaskBox()
         box.id = app.beginBackgroundTask(withName: "FaveShare sync") { box.end() }
@@ -271,6 +287,7 @@ final class AppModel {
 
     /// `BGAppRefreshTask`: best effort, one short sync round (architecture §10.3).
     func backgroundRefresh() async {
+        ActivityLog.info("life", "Background refresh")
         await ingestInbox()
         if coordinator.networkAllowed && !coordinator.isForeground {
             // The phone core makes no new connections while in the background, so open the gate for one
@@ -433,6 +450,7 @@ final class AppModel {
 
     /// Invite a nearby device; the sheet shows the number until it answers.
     func invite(_ d: NearbyDevice, mine: Bool = false) async {
+        ActivityLog.ui(mine ? "Tapped Add my device (\(d.kind.rawValue))" : "Tapped Invite (\(d.kind.rawValue))")
         guard requirePaid() else { return }
         do {
             let inv = try await core.invite(nearbyId: d.id, mine: mine)
@@ -445,12 +463,14 @@ final class AppModel {
 
     /// `invitation`: the one the sheet showed (closing the sheet may already have cleared `outgoing`).
     func cancelOutgoing(_ invitation: Outgoing? = nil) async {
+        ActivityLog.ui("Closed inviting sheet")
         if let o = invitation ?? outgoing, o.outcome == nil { await core.cancelInvite(id: o.invite.id) }
         if invitation == nil || outgoing?.id == invitation?.id { outgoing = nil }
     }
 
     /// Answer the invitation on screen. Returns true when it was handled.
     func answerInvite(_ inv: IncomingInvite, accept: Bool, name: String) async -> Bool {
+        ActivityLog.ui(accept ? "Tapped Accept invitation" : "Tapped Decline invitation")
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             try await core.answerInvite(id: inv.id, accept: accept, name: n.isEmpty ? nil : n)
@@ -476,6 +496,7 @@ final class AppModel {
 
     /// Ask a nearby member to let this person join its shared group, as `name` (else my name in the team).
     func askToJoin(_ d: NearbyDevice, name: String? = nil) async {
+        ActivityLog.ui("Tapped Ask to join (\(d.kind.rawValue))")
         guard requirePaid() else { return }
         let typed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
         let n = (typed?.isEmpty ?? true) ? groupState?.myPersonName : typed
@@ -490,12 +511,14 @@ final class AppModel {
 
     /// `shown`: the request the sheet showed (closing the sheet may already have cleared `outgoingJoin`).
     func cancelOutgoingJoin(_ shown: OutgoingJoin? = nil) async {
+        ActivityLog.ui("Closed asking to join sheet")
         if let o = shown ?? outgoingJoin, o.outcome == nil { await core.cancelJoinRequest(id: o.request.id) }
         if shown == nil || outgoingJoin?.id == shown?.id { outgoingJoin = nil }
     }
 
     /// Accept (they join as a new person) or decline the request on screen. Returns true when handled.
     func answerJoinRequest(_ req: IncomingJoinRequest, accept: Bool) async -> Bool {
+        ActivityLog.ui(accept ? "Tapped Accept join request" : "Tapped Decline join request")
         if accept && !requirePaid() { return false }
         do {
             try await core.answerJoinRequest(id: req.id, accept: accept)
@@ -527,13 +550,16 @@ final class AppModel {
     /// Creates the group: no password to pick (the core gets a random one nobody needs).
     /// Returns an error message, or nil when done.
     func createGroup(personName: String?) async -> String? {
+        ActivityLog.ui("Tapped Create group")
         let n = personName?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         do {
             try await core.createGroup(password: GroupSecret.random(), personName: n.isEmpty ? nil : n)
             await reloadGroup()
             return nil
         } catch {
-            return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
+            let text = (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
+            ActivityLog.shownError(text)
+            return text
         }
     }
 
@@ -577,10 +603,8 @@ final class AppModel {
         let wasInGroup = groupState?.hasGroup == true
         let wasInShared = groupState?.inShared == true
         groupState = fresh
-        syncStatus = await core.syncStatus()
-        // Start in a group, members changed, left or removed: keep the extension's kit in step
-        // (at once when who is in the group changed, else throttled: peers coming and going).
-        await refreshSendKit(force: before != Self.kitSignature(groupState))
+        // Decide the screen now, before any other await: a reload that overlaps this one must
+        // not return before the transition this one saw ("left the group") is shown.
         if let g = groupState {
             if g.hasGroup {
                 // In a group again (created, joined, invited): the removed note has done its job.
@@ -604,6 +628,10 @@ final class AppModel {
         }
         // The removed screen while the core says neither removed nor in a group (it left on its own).
         if let g = groupState, !g.hasGroup, !g.removedFromGroup, onboarding == .removed, !removedFromSharedGroup { onboarding = .welcome }
+        syncStatus = await core.syncStatus()
+        // Start in a group, members changed, left or removed: keep the extension's kit in step
+        // (at once when who is in the group changed, else throttled: peers coming and going).
+        await refreshSendKit(force: before != Self.kitSignature(groupState))
         await nameThisDeviceIfGeneric()
     }
 
@@ -621,6 +649,7 @@ final class AppModel {
 
     /// Devices › one of my devices › Remove from group.
     func removeDevice(_ d: DeviceInfo) async {
+        ActivityLog.ui("Tapped Remove device \(ActivityLog.short(d.id))")
         guard Self.isMine(d, in: groupState) else { return }
         do {
             try await core.removeMember(deviceId: d.id)
@@ -630,6 +659,7 @@ final class AppModel {
 
     /// Share a collection with the team, or make it "Only me" (withdraws it from teammates).
     func setCollectionTeam(_ c: CollectionInfo, team: Bool) async {
+        ActivityLog.ui("Set collection \(ActivityLog.short(c.id)) to \(team ? "Team" : "Only me")")
         do {
             try await core.setCollectionTeam(id: c.id, team: team)
             await reloadCollections()
@@ -640,6 +670,7 @@ final class AppModel {
 
     /// Renames this iPhone everywhere in the group.
     func renameThisDevice(_ raw: String) async {
+        ActivityLog.ui("Renamed this device")
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return }
         do {
@@ -651,6 +682,7 @@ final class AppModel {
 
     /// Makes a new collection (Only me) and returns its id, or nil when it failed.
     func createCollection(named raw: String) async -> String? {
+        ActivityLog.ui("Tapped Create collection")
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { return nil }
         do {
@@ -674,6 +706,7 @@ final class AppModel {
     func ingestInbox() async {
         let report = await ingestor.ingest()
         guard !report.isEmpty else { return }
+        ActivityLog.info("send", "Share sheet inbox: \(report.imported.count) imported, \(report.failures.count) failed")
         if !report.imported.isEmpty {
             let n = report.imported.count
             show(n == 1 ? String(localized: "Saved from the share sheet") : String(localized: "Saved \(n) shared items"), icon: "square.and.arrow.down.fill")
@@ -689,6 +722,7 @@ final class AppModel {
     func checkClipboardOnOpen() async {
         guard settings.checkClipboardOnOpen, settings.historyEnabled, !launch.noClipboardCheck else { return }
         guard let clip = ClipboardReader.readIfChanged() else { return }
+        ActivityLog.info("clip", "Clipboard read on open: \(clip.logSummary)")
         if let id = try? await core.recordClip(clip) {
             historyVersion += 1
             await ClipThumbnails.attach(clipId: id, core: core)
@@ -697,6 +731,7 @@ final class AppModel {
 
     /// From the Paste button (no prompt).
     func recordPasted(_ content: PastedContent) async {
+        ActivityLog.ui("Tapped Paste: \(content.asClip.logSummary)")
         do {
             let id = try await core.recordClip(content.asClip)
             historyVersion += 1
@@ -707,6 +742,7 @@ final class AppModel {
     // MARK: Commands
 
     func syncNow() async {
+        ActivityLog.ui("Tapped Sync now")
         await coordinator.syncNow()
         syncStatus = await core.syncStatus()
     }
@@ -714,6 +750,7 @@ final class AppModel {
     func updateSettings(_ change: (inout Settings) -> Void) {
         var s = settings
         change(&s)
+        ActivityLog.ui("Changed settings: \(Settings.logDiff(settings, s))")
         settings = s
         Task {
             do { try await core.updateSettings(s) } catch { showError(error) }
@@ -723,6 +760,7 @@ final class AppModel {
     /// "Saved. On its way to your Mac." with honest wording for offline / no group.
     /// Leave the shared group (Devices › Leave shared group); not a removal.
     func leaveSharedGroup() async throws {
+        ActivityLog.ui("Tapped Leave shared group")
         leavingOnPurpose = true
         defer { leavingOnPurpose = false }
         try await core.leaveSharedGroup()
@@ -731,6 +769,7 @@ final class AppModel {
 
     /// Stop syncing this iPhone (Devices › Stop syncing this iPhone); not a removal.
     func stopSyncing() async throws {
+        ActivityLog.ui("Tapped Stop syncing this iPhone")
         leavingOnPurpose = true
         defer { leavingOnPurpose = false }
         try await core.leaveGroup()
@@ -763,6 +802,7 @@ final class AppModel {
     }
 
     func delete(id: String, title: String) async {
+        ActivityLog.ui("Deleted favorite \(ActivityLog.short(id))")
         do {
             try await core.delete(ids: [id])
             let mine = myOtherDevices.count
@@ -775,6 +815,7 @@ final class AppModel {
     }
 
     func setPinned(_ id: String, _ pinned: Bool) async {
+        ActivityLog.ui("\(pinned ? "Pinned" : "Unpinned") favorite \(ActivityLog.short(id))")
         do {
             try await core.setPinned(id: id, pinned: pinned)
             show(pinned ? onMyDevices(String(localized: "Pinned on all your devices"), alone: String(localized: "Pinned")) : String(localized: "Unpinned"), icon: pinned ? "pin.fill" : "pin.slash", tint: LP.sun)
@@ -783,6 +824,7 @@ final class AppModel {
 
     /// Asks the core for a favorite's file (iPhone on-demand). Progress and the result arrive as events.
     func download(_ id: String) async {
+        ActivityLog.ui("Tapped Download \(ActivityLog.short(id))")
         // Without the subscription sync is off (not Wi-Fi): offer the subscription instead of "wait for Wi-Fi".
         guard requirePaid() else { return }
         guard coordinator.networkAllowed else {
@@ -811,6 +853,7 @@ final class AppModel {
 
     /// Keep offline on → the file is fetched now (on Wi-Fi) and never evicted; off → it may be evicted later.
     func setKeepOffline(_ id: String, keep: Bool, isRemote: Bool) async {
+        ActivityLog.ui("Keep offline \(keep ? "on" : "off") for \(ActivityLog.short(id))")
         do {
             try await core.setKeepOffline(favoriteId: id, keep: keep)
         } catch CoreError.networkNotAllowed {
@@ -830,6 +873,7 @@ final class AppModel {
 
     /// Manual address (Bonjour blocked on this network): remember the device and connect to it.
     func connect(to endpoint: PeerEndpoint) async {
+        ActivityLog.ui("Connect by address (port \(endpoint.port))")
         do {
             try await core.addPeer(host: endpoint.host, port: endpoint.port)
             await core.syncNow()
@@ -841,6 +885,8 @@ final class AppModel {
 
     func show(_ message: String, icon: String = "checkmark.circle.fill", tint: Color = LP.mint, actionTitle: String? = nil, action: (@MainActor () -> Void)? = nil) {
         let t = Toast(message: message, icon: icon, tint: tint, actionTitle: actionTitle, action: action)
+        // Warnings and errors are logged with their text; other toasts can name the user's items.
+        if icon.contains("exclamationmark") { ActivityLog.shownError(message) }
         withAnimation(LP.spring) { toast = t }
         UIAccessibility.post(notification: .announcement, argument: message)
         Task {

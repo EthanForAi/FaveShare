@@ -69,9 +69,9 @@ struct SubscriptionSection: View {
             Section {
                 LabeledContent("Status") { Text(statusText(sub.state)).foregroundStyle(.secondary) }
                 if case .active = sub.state {
-                    Button("Manage Subscription") { showManage = true }
+                    Button("Manage Subscription") { ActivityLog.ui("Tapped Manage Subscription"); showManage = true }
                 } else {
-                    Button("Start Free Month") { model.showPaywall = true }
+                    Button("Start Free Month") { ActivityLog.ui("Tapped Start Free Month"); model.showPaywall = true }
                 }
                 Button(restoring ? "Restoring…" : "Restore Purchases") {
                     restoring = true

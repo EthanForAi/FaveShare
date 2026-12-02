@@ -852,10 +852,16 @@ async fn a_peer_stopped_in_the_middle_of_the_first_merge_catches_up_after_a_rest
     let (a, mut b, proxy) = mid_first_merge(root.path(), 300).await;
     b.node.shutdown().await;
     let at_stop = b.live_count();
-    assert!(at_stop > 0 && at_stop < 300, "stopped mid-merge: B had {at_stop}");
+    assert!(
+        at_stop > 0 && at_stop < 300,
+        "stopped mid-merge: B had {at_stop}"
+    );
     proxy.set_delay_ms(0);
     b.restart(tuning()).await;
-    assert!(b.live_count() >= at_stop, "nothing stored before the stop is lost");
+    assert!(
+        b.live_count() >= at_stop,
+        "nothing stored before the stop is lost"
+    );
     wait_until(20, "all 300 on B", || b.live_count() == 300).await;
     assert_eq!(a.live_count(), 300);
     a.node.shutdown().await;

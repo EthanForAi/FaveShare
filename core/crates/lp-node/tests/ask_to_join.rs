@@ -78,7 +78,10 @@ async fn settle(secs: u64, what: &str, devs: &[&Dev], mut cond: impl FnMut() -> 
 
 /// The request shown on `d` (waits for it).
 async fn shown(d: &Dev) -> IncomingJoinRequest {
-    wait_until(10, "request shown", || d.node.pending_join_request().is_some()).await;
+    wait_until(10, "request shown", || {
+        d.node.pending_join_request().is_some()
+    })
+    .await;
     d.node.pending_join_request().unwrap()
 }
 
@@ -116,9 +119,10 @@ fn members(d: &Dev) -> Vec<MemberInfo> {
 }
 
 fn member(d: &Dev, of: &Dev) -> Option<MemberInfo> {
-    members(d).into_iter().find(|m| m.device == of.node.device_id())
+    members(d)
+        .into_iter()
+        .find(|m| m.device == of.node.device_id())
 }
-
 
 fn ids(devs: &[&Dev]) -> BTreeSet<DeviceId> {
     devs.iter().map(|d| d.node.device_id()).collect()
@@ -149,7 +153,10 @@ fn shared_person(d: &Dev, of: &Dev) -> Option<DeviceId> {
 
 /// Whether `of` is a current member of `d`'s My devices log.
 fn in_my_devices(d: &Dev, of: &Dev) -> bool {
-    lp_crypto::membership::is_member(&d.node.store().membership_log().unwrap(), &of.node.device_id())
+    lp_crypto::membership::is_member(
+        &d.node.store().membership_log().unwrap(),
+        &of.node.device_id(),
+    )
 }
 
 /// An "Ask to join" preamble.
@@ -197,13 +204,20 @@ async fn member_and_asker(root: &std::path::Path) -> (Dev, Dev) {
 async fn accept_admits_a_new_person_into_a_shared_group_made_for_it() {
     let root = tmp();
     let (m, j) = member_and_asker(root.path()).await;
-    assert!(!m.node.group_state().unwrap().in_shared, "no shared group yet");
+    assert!(
+        !m.node.group_state().unwrap().in_shared,
+        "no shared group yet"
+    );
     let near = j.node.nearby_devices();
     assert_eq!(near.len(), 1);
     assert_eq!(near[0].id, inst(&m));
     assert!(near[0].can_ask_to_join && near[0].in_other_group);
 
-    let out = j.node.ask_to_join(&inst(&m), Some("Anna".into())).await.unwrap();
+    let out = j
+        .node
+        .ask_to_join(&inst(&m), Some("Anna".into()))
+        .await
+        .unwrap();
     let p = shown(&m).await;
     assert_eq!(
         (p.from_name.as_str(), p.from_kind, p.number),
@@ -216,7 +230,10 @@ async fn accept_admits_a_new_person_into_a_shared_group_made_for_it() {
     assert!(m.node.pending_join_request().is_none());
 
     let (gm, gj) = (m.node.group_state().unwrap(), j.node.group_state().unwrap());
-    assert!(gm.in_shared && gm.is_team, "a shared group was made for the request");
+    assert!(
+        gm.in_shared && gm.is_team,
+        "a shared group was made for the request"
+    );
     assert!(gj.in_shared && gj.is_team && gj.in_group);
     assert_eq!(gj.my_person, j.node.device_id(), "a new person: itself");
     assert_ne!(gj.my_person, gm.my_person);
@@ -229,7 +246,12 @@ async fn accept_admits_a_new_person_into_a_shared_group_made_for_it() {
     .await;
     let mj = member(&m, &j).expect("M lists J");
     assert_eq!(
-        (mj.name.as_str(), mj.person, mj.person_name.as_deref(), mj.removed),
+        (
+            mj.name.as_str(),
+            mj.person,
+            mj.person_name.as_deref(),
+            mj.removed
+        ),
         ("Anna's iPhone", j.node.device_id(), Some("Anna"), false)
     );
     assert!(member(&j, &m).is_some_and(|x| !x.removed && x.person == gm.my_person));
@@ -269,7 +291,11 @@ async fn without_a_typed_name_the_prompt_shows_the_model_never_the_device_name()
     let k = mac("K", root.path()).await;
     k.node.rename_this_device("Kim's Mac").unwrap();
     browse_all(&[&m, &k]);
-    let out = k.node.ask_to_join(&inst(&m), Some("   ".into())).await.unwrap();
+    let out = k
+        .node
+        .ask_to_join(&inst(&m), Some("   ".into()))
+        .await
+        .unwrap();
     let p = shown(&m).await;
     assert_eq!(p.from_name, "Mac");
     m.node.answer_join_request(p.id, false).await.unwrap();
@@ -289,7 +315,11 @@ async fn accept_into_an_existing_shared_group_reaches_teammates() {
     assert_eq!(invite_and_accept(&t, &m, None).await, InviteOutcome::Joined);
     assert!(m.node.group_state().unwrap().in_shared);
     browse_all(&[&m, &j]);
-    let out = j.node.ask_to_join(&inst(&m), Some("Anna".into())).await.unwrap();
+    let out = j
+        .node
+        .ask_to_join(&inst(&m), Some("Anna".into()))
+        .await
+        .unwrap();
     let p = shown(&m).await;
     m.node.answer_join_request(p.id, true).await.unwrap();
     assert_eq!(answered(&j, out.id).await, InviteOutcome::Joined);
@@ -451,9 +481,12 @@ async fn asker_with_own_devices_moves_its_whole_person_and_the_offline_device_fo
 
     j2.restart(fast()).await;
     j2.port().await;
-    settle(20, "J2 follows into the shared group", &[&m, &j1, &j2], || {
-        j2.node.group_state().unwrap().in_shared && member(&j2, &m).is_some_and(|x| !x.removed)
-    })
+    settle(
+        20,
+        "J2 follows into the shared group",
+        &[&m, &j1, &j2],
+        || j2.node.group_state().unwrap().in_shared && member(&j2, &m).is_some_and(|x| !x.removed),
+    )
     .await;
     assert_eq!(person(&j2), jo);
     assert!(in_my_devices(&j1, &j2) && in_my_devices(&j2, &j1));
@@ -470,7 +503,10 @@ async fn asker_in_another_shared_group_leaves_it() {
     let (m, j) = member_and_asker(root.path()).await;
     let y = mac("Y", root.path()).await;
     browse_all(&[&y, &j]);
-    assert_eq!(invite_and_accept(&y, &j, Some("Jo")).await, InviteOutcome::Joined);
+    assert_eq!(
+        invite_and_accept(&y, &j, Some("Jo")).await,
+        InviteOutcome::Joined
+    );
     wait_until(10, "connected", || y.online() == 1).await;
     browse_all(&[&m, &j]);
     let near = j.node.nearby_devices();
@@ -501,7 +537,10 @@ async fn four_devices_two_people_phone_asks_phone() {
     let p2 = phone("Phone2", root.path()).await;
     m1.node.create_team(PW, Some("Alice")).await.unwrap();
     p1.join_mine(&m1, PW).await.unwrap();
-    m2.node.create_team("another long password", Some("Bob")).await.unwrap();
+    m2.node
+        .create_team("another long password", Some("Bob"))
+        .await
+        .unwrap();
     p2.join_mine(&m2, "another long password").await.unwrap();
     let all = [&m1, &p1, &m2, &p2];
     wait_until(10, "linked", || m1.online() == 1 && m2.online() == 1).await;
@@ -518,16 +557,21 @@ async fn four_devices_two_people_phone_asks_phone() {
     let (alice, bob) = (person(&m1), person(&m2));
     assert_ne!(alice, bob);
     let want = ids(&all);
-    settle(30, "all four in one shared group, two persons", &all, || {
-        all.iter().all(|d| {
-            d.node.group_state().unwrap().in_shared
-                && shared_current(d) == want
-                && shared_person(d, &m1) == Some(alice)
-                && shared_person(d, &p1) == Some(alice)
-                && shared_person(d, &m2) == Some(bob)
-                && shared_person(d, &p2) == Some(bob)
-        })
-    })
+    settle(
+        30,
+        "all four in one shared group, two persons",
+        &all,
+        || {
+            all.iter().all(|d| {
+                d.node.group_state().unwrap().in_shared
+                    && shared_current(d) == want
+                    && shared_person(d, &m1) == Some(alice)
+                    && shared_person(d, &p1) == Some(alice)
+                    && shared_person(d, &m2) == Some(bob)
+                    && shared_person(d, &p2) == Some(bob)
+            })
+        },
+    )
     .await;
     for (d, mine) in [(&m1, &p1), (&m2, &p2)] {
         let plog = d.node.store().membership_log().unwrap();
@@ -683,7 +727,10 @@ async fn changing_who_it_is_after_accept_is_refused() {
     let root = tmp();
     let m = mac("M", root.path()).await;
     m.node.create_team(PW, Some("Wen")).await.unwrap();
-    for (label, other_keys, other_person) in [("(a) other keys", true, false), ("(b) other person", false, true)] {
+    for (label, other_keys, other_person) in [
+        ("(a) other keys", true, false),
+        ("(b) other person", false, true),
+    ] {
         let d = DeviceId::random();
         let id = DeviceIdentity::generate(d);
         let asked_person = DeviceId::random();
@@ -703,16 +750,29 @@ async fn changing_who_it_is_after_accept_is_refused() {
             "{label}"
         );
         // (a) the same device id with keys of another identity than the handshake's.
-        let keys = if other_keys { DeviceIdentity::generate(d) } else { id };
-        let send_person = if other_person { DeviceId::random() } else { asked_person };
+        let keys = if other_keys {
+            DeviceIdentity::generate(d)
+        } else {
+            id
+        };
+        let send_person = if other_person {
+            DeviceId::random()
+        } else {
+            asked_person
+        };
         assert!(
-            ch.join(&keys, "Mallory's Mac", DeviceKind::Mac, send_person).await.is_err(),
+            ch.join(&keys, "Mallory's Mac", DeviceKind::Mac, send_person)
+                .await
+                .is_err(),
             "{label}"
         );
         assert!(answer.await.unwrap().is_err(), "{label}");
         let log = m.node.store().shared_log().unwrap();
         assert!(!lp_crypto::membership::is_member(&log, &d), "{label}");
-        wait_until(5, "prompt closed", || m.node.pending_join_request().is_none()).await;
+        wait_until(5, "prompt closed", || {
+            m.node.pending_join_request().is_none()
+        })
+        .await;
     }
     let d = DeviceId::random();
     let id = DeviceIdentity::generate(d);
@@ -727,8 +787,14 @@ async fn changing_who_it_is_after_accept_is_refused() {
     let p = shown(&m).await;
     let mm = m.node.clone();
     let answer = tokio::spawn(async move { mm.answer_join_request(p.id, true).await });
-    assert_eq!(ch.answer(Duration::from_secs(5)).await.unwrap(), JoinRequestAnswer::Accepted);
-    let (admitter, _cfg, log) = ch.join(&id, "Fine's Mac", DeviceKind::Mac, claimed).await.unwrap();
+    assert_eq!(
+        ch.answer(Duration::from_secs(5)).await.unwrap(),
+        JoinRequestAnswer::Accepted
+    );
+    let (admitter, _cfg, log) = ch
+        .join(&id, "Fine's Mac", DeviceKind::Mac, claimed)
+        .await
+        .unwrap();
     assert_eq!(admitter, m.node.group_state().unwrap().this_name);
     answer.await.unwrap().unwrap();
     let st = lp_crypto::membership::derive(&log);
@@ -774,7 +840,9 @@ async fn older_builds_without_the_key_or_the_preamble() {
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
         loop {
-            let Ok((mut s, _)) = listener.accept().await else { return };
+            let Ok((mut s, _)) = listener.accept().await else {
+                return;
+            };
             tokio::spawn(async move {
                 use tokio::io::AsyncReadExt;
                 let mut buf = [0u8; 64];

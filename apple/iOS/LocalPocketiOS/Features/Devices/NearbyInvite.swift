@@ -63,7 +63,7 @@ struct NearbySection: View {
                     .accessibilityIdentifier(mine ? "nearby.add.\(d.id)" : "nearby.invite.\(d.id)")
                 if !mine && d.canAskToJoin {
                     // It is in another shared group: this person can ask to join that one instead.
-                    Button("Ask to join") { Task { await model.askToJoin(d) } }
+                    Button("Ask to join") { ActivityLog.ui("Tapped Ask to join"); Task { await model.askToJoin(d) } }
                         .buttonStyle(PillButtonStyle())
                         .disabled(busy)
                         .accessibilityIdentifier("nearby.askToJoin.\(d.id)")
@@ -103,7 +103,7 @@ struct InvitingSheet: View {
                 NumberBadge(text: state.invite.numberText)
                 Text("Check that \(state.model) shows the same number. If it doesn't, cancel.")
                     .font(.subheadline).foregroundStyle(LP.muted).multilineTextAlignment(.center)
-                Button("Cancel invitation", role: .cancel) {
+                Button("Cancel invitation", role: .cancel) { ActivityLog.ui("Tapped Cancel invitation");
                     let shown = state
                     Task { await model.cancelOutgoing(shown) }
                     dismiss()
@@ -127,7 +127,7 @@ struct InvitingSheet: View {
         Text(model.outcomeText(o, name: state.answeredName ?? state.model, mine: state.mine))
             .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
             .accessibilityIdentifier("inviting.result")
-        Button("Done") { model.outgoing = nil; dismiss() }
+        Button("Done") { ActivityLog.ui("Tapped Done"); model.outgoing = nil; dismiss() }
             .buttonStyle(BigButtonStyle())
             .accessibilityIdentifier("inviting.done")
     }
@@ -185,7 +185,7 @@ struct InvitePromptSheet: View {
                 .buttonStyle(BigButtonStyle())
                 .disabled(working)
                 .accessibilityIdentifier("invite.accept")
-                Button("Decline") { answer(false) }
+                Button("Decline") { ActivityLog.ui("Tapped Decline"); answer(false) }
                     .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                     .disabled(working)
                     .accessibilityIdentifier("invite.decline")
@@ -259,7 +259,7 @@ struct AddMineSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 NearbySection(mine: true)
-                Button("Done") { dismiss() }.buttonStyle(BigButtonStyle())
+                Button("Done") { ActivityLog.ui("Tapped Done"); dismiss() }.buttonStyle(BigButtonStyle())
             }
             .padding(22)
         }
@@ -295,7 +295,7 @@ struct AskToJoinList: View {
                             if let c = d.shortCode { Text(String(localized: "Code \(c)")).font(.subheadline).foregroundStyle(LP.muted) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        Button("Ask to join") { Task { await model.askToJoin(d, name: name) } }
+                        Button("Ask to join") { ActivityLog.ui("Tapped Ask to join"); Task { await model.askToJoin(d, name: name) } }
                             .buttonStyle(PillButtonStyle(prominent: true))
                             .disabled(model.outgoingJoin != nil || model.outgoing != nil)
                             .accessibilityIdentifier("askJoin.ask.\(d.id)")
@@ -327,7 +327,7 @@ struct AskingToJoinSheet: View {
                 Text(model.joinOutcomeText(o, model: state.model))
                     .font(.title3.weight(.semibold)).multilineTextAlignment(.center)
                     .accessibilityIdentifier("asking.result")
-                Button("Done") { model.outgoingJoin = nil; dismiss() }
+                Button("Done") { ActivityLog.ui("Tapped Done"); model.outgoingJoin = nil; dismiss() }
                     .buttonStyle(BigButtonStyle())
                     .accessibilityIdentifier("asking.done")
             } else {
@@ -337,7 +337,7 @@ struct AskingToJoinSheet: View {
                 NumberBadge(text: state.request.numberText)
                 Text("Check that \(state.model) shows the same number. If it doesn't, cancel.")
                     .font(.subheadline).foregroundStyle(LP.muted).multilineTextAlignment(.center)
-                Button("Cancel request", role: .cancel) {
+                Button("Cancel request", role: .cancel) { ActivityLog.ui("Tapped Cancel request");
                     let shown = state
                     Task { await model.cancelOutgoingJoin(shown) }
                     dismiss()
@@ -379,7 +379,7 @@ struct JoinRequestPromptSheet: View {
             .buttonStyle(BigButtonStyle())
             .disabled(working)
             .accessibilityIdentifier("joinRequest.accept")
-            Button("Decline") { answer(false) }
+            Button("Decline") { ActivityLog.ui("Tapped Decline"); answer(false) }
                 .font(.subheadline.weight(.semibold)).frame(minHeight: 44)
                 .disabled(working)
                 .accessibilityIdentifier("joinRequest.decline")

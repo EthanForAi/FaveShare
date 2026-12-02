@@ -1,5 +1,6 @@
 package com.localpocket.windows.model
 
+import com.localpocket.core.ActivityLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -93,6 +94,7 @@ class LibraryModel(
     // MARK: Navigation
 
     fun select(item: SidebarItem) {
+        ActivityLog.screen("sidebar " + when (item) { is SidebarItem.Collection -> "collection ${item.id.take(8)}"; else -> item.toString() })
         if (item == sidebar) return
         sidebar = item
         search = ""
@@ -247,6 +249,7 @@ class LibraryModel(
     }
 
     suspend fun copy(ids: List<String>): Boolean {
+        ActivityLog.ui("Copy ${ids.size} favorite(s)")
         val contents = ArrayList<ClipWrite>()
         var n = 0
         var title = ""
@@ -275,6 +278,7 @@ class LibraryModel(
 
     /** "Save as…": the file under its original (Windows-safe) name, or a text favorite as .txt / .url. */
     suspend fun saveAs(id: String): File? {
+        ActivityLog.ui("Save as ${id.take(8)}")
         val d = runCatching { core.favorite(id) }.getOrElse { toasts.show(it); return null }
         val k = d.summary.kind
         if (k.isTextual) {
@@ -292,11 +296,13 @@ class LibraryModel(
     }
 
     suspend fun showInFolder(id: String) {
+        ActivityLog.ui("Show in folder ${id.take(8)}")
         val p = filePath(id) ?: run { toasts.show(t("This file isn't on this Mac yet."), Toasts.Style.WARNING); return }
         desktop.reveal(p)
     }
 
     suspend fun openFile(id: String) {
+        ActivityLog.ui("Open file ${id.take(8)}")
         val p = filePath(id) ?: run { toasts.show(t("This file isn't on this Mac yet."), Toasts.Style.WARNING); return }
         desktop.open(p)
     }
@@ -304,6 +310,7 @@ class LibraryModel(
     // MARK: Edits
 
     suspend fun togglePin(id: String) {
+        ActivityLog.ui("Toggle pin ${id.take(8)}")
         val pinned = items.firstOrNull { it.id == id }?.pinned ?: detail?.summary?.pinned ?: false
         try {
             core.setPinned(id, !pinned)
@@ -312,12 +319,14 @@ class LibraryModel(
     }
 
     suspend fun rename(id: String, title: String) {
+        ActivityLog.ui("Rename favorite ${id.take(8)}")
         val tt = title.trim()
         if (tt.isEmpty() || tt == detail?.summary?.title) return
         runCatching { core.update(id, tt, null, null) }.onFailure { toasts.show(it) }
     }
 
     suspend fun updateBody(id: String, body: String) {
+        ActivityLog.ui("Edit favorite ${id.take(8)} (${body.length} chars)")
         if (body.isBlank()) { toasts.show(t("Write something first."), Toasts.Style.WARNING); return }
         try {
             core.update(id, null, body, null)
@@ -326,17 +335,20 @@ class LibraryModel(
     }
 
     suspend fun updateNotes(id: String, notes: String) {
+        ActivityLog.ui("Edit notes ${id.take(8)}")
         if (notes == detail?.notes) return
         runCatching { core.update(id, null, null, notes) }.onFailure { toasts.show(it) }
     }
 
     suspend fun setTags(id: String, tags: List<String>) {
+        ActivityLog.ui("Set ${tags.size} tag(s) on ${id.take(8)}")
         val seen = HashSet<String>()
         val clean = tags.map { it.trim().trim('#') }.filter { it.isNotEmpty() && seen.add(it.lowercase()) }
         runCatching { core.setTags(id, clean) }.onFailure { toasts.show(it) }
     }
 
     suspend fun move(ids: List<String>, collectionId: String?) {
+        ActivityLog.ui("Move ${ids.size} favorite(s) to ${collectionId?.take(8) ?: "Unsorted"}")
         if (ids.isEmpty()) return
         try {
             core.move(ids, collectionId)
@@ -357,6 +369,7 @@ class LibraryModel(
         }
 
     suspend fun confirmDelete() {
+        ActivityLog.ui("Delete ${pendingDelete?.size ?: 0} favorite(s) confirmed")
         val ids = pendingDelete ?: return
         pendingDelete = null
         try {
@@ -373,6 +386,7 @@ class LibraryModel(
     }
 
     suspend fun restore(ids: List<String>) {
+        ActivityLog.ui("Restore ${ids.size} favorite(s)")
         try {
             core.restore(ids)
             toasts.show(status.restoredToast, Toasts.Style.SUCCESS)
@@ -383,6 +397,7 @@ class LibraryModel(
     fun requestPurge(ids: List<String>) { if (ids.isNotEmpty()) pendingPurge = ids }
 
     suspend fun confirmPurge() {
+        ActivityLog.ui("Delete for good ${pendingPurge?.size ?: 0} confirmed")
         val ids = pendingPurge ?: return
         pendingPurge = null
         try {
@@ -393,6 +408,7 @@ class LibraryModel(
     }
 
     suspend fun resolveConflict(id: String, choice: ConflictChoice) {
+        ActivityLog.ui("Resolve conflict ${id.take(8)}: $choice")
         val c = detail?.conflict
         try {
             core.resolveConflict(id, choice)
@@ -407,6 +423,7 @@ class LibraryModel(
     // MARK: Creating
 
     suspend fun createText(title: String, body: String, collectionId: String?): String? {
+        ActivityLog.ui("New favorite (${body.length} chars)")
         if (!requirePaid()) return null
         val trimmed = body.trim()
         val kind = if (ClipboardRules.isLink(trimmed)) FavoriteKind.LINK else if (ClipboardRules.looksLikeCode(body)) FavoriteKind.CODE else FavoriteKind.TEXT
@@ -428,6 +445,7 @@ class LibraryModel(
 
     /** Imports files (drop, picker, paste, Send to). "Already saved in X" does not block the save. */
     suspend fun importFiles(files: List<File>, collectionId: String? = null) {
+        ActivityLog.ui("Import ${files.size} file(s), ${files.sumOf { it.length() }} bytes")
         if (!requirePaid()) return
         val dataDir = (core as? com.localpocket.core.RustFaveCore)?.dataDir?.canonicalPath
         val list = files.filter { f -> dataDir == null || !f.canonicalPath.startsWith(dataDir) }
@@ -458,6 +476,7 @@ class LibraryModel(
     }
 
     suspend fun importWithPicker() {
+        ActivityLog.ui("Import with file picker")
         if (!requirePaid()) return
         val files = desktop.pickFiles(t("Save to Favorites"))
         if (files.isNotEmpty()) importFiles(files)
@@ -465,6 +484,7 @@ class LibraryModel(
 
     /** Ctrl+V on the list: saves what is on the clipboard now (a user action). */
     suspend fun saveClipboard(snapshot: com.localpocket.windows.platform.ClipboardSnapshot?) {
+        ActivityLog.ui("Save clipboard to Favorites")
         if (!requirePaid()) return
         val captured = snapshot?.let { ClipboardRules.read(it) }
         if (captured == null) { toasts.show(t("The clipboard is empty."), Toasts.Style.WARNING); return }
@@ -490,6 +510,7 @@ class LibraryModel(
     fun beginRename(c: CollectionInfo) { collectionEditor = CollectionEditor(c.id, c.name) }
 
     suspend fun commitCollectionEditor() {
+        ActivityLog.ui(if (collectionEditor?.collectionId == null) "Create collection" else "Rename collection ${collectionEditor?.collectionId?.take(8)}")
         val e = collectionEditor ?: return
         collectionEditor = null
         val name = e.name.trim()
@@ -512,6 +533,7 @@ class LibraryModel(
     }
 
     suspend fun setTeam(c: CollectionInfo, team: Boolean) {
+        ActivityLog.ui("Collection ${c.id.take(8)} set to ${if (team) "Team" else "Only me"}")
         collectionToUnshare = null
         try {
             core.setCollectionTeam(c.id, team)
@@ -523,6 +545,7 @@ class LibraryModel(
     fun requestDeleteCollection(c: CollectionInfo) { collectionToDelete = c }
 
     suspend fun deleteCollection(c: CollectionInfo, deleteContents: Boolean) {
+        ActivityLog.ui("Delete collection ${c.id.take(8)} (contents: $deleteContents)")
         collectionToDelete = null
         try {
             core.deleteCollection(c.id, deleteContents)

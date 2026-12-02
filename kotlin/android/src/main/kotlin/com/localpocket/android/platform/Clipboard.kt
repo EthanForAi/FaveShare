@@ -20,6 +20,13 @@ sealed interface PastedContent {
     /** A file copied into our cache (image or document). */
     data class FileCopy(val path: String, val mime: String?) : PastedContent
 
+    /** Kind and size only, for the activity log (never the content). */
+    fun logDescription(): String = when (this) {
+        is Text -> "text ${text.length} chars"
+        is Link -> "link ${url.length} chars"
+        is FileCopy -> "file ${mime ?: "?"} ${File(path).length()} bytes"
+    }
+
     fun asClip(readBytes: (String) -> ByteArray = { File(it).readBytes() }): NewClip = when (this) {
         is Text -> NewClip(if (TextClassifier.looksLikeCode(text)) NewClip.Content.Code(text) else NewClip.Content.Text(text), null)
         is Link -> NewClip(NewClip.Content.Link(url), null)

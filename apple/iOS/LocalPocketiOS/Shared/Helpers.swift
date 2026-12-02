@@ -234,3 +234,10 @@ extension View {
         background(Color.clear.contentShape(Rectangle()).onTapGesture { UIApplication.shared.hideKeyboard() })
     }
 }
+
+extension View {
+    /// Logs "Showed <name>" in the activity log when this screen or sheet appears.
+    func logScreen(_ name: String) -> some View {
+        onAppear { ActivityLog.screen(name) }
+    }
+}

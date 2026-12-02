@@ -37,7 +37,7 @@ struct PreviewBlock: View {
                     }
                 }
                 if let url {
-                    Button { openURL(url) } label: { Label("Open", systemImage: "safari") }
+                    Button { ActivityLog.ui("Tapped Open"); openURL(url) } label: { Label("Open", systemImage: "safari") }
                         .buttonStyle(PillButtonStyle(prominent: true))
                 }
             }
@@ -68,7 +68,7 @@ struct PreviewBlock: View {
                     }
                 }
                 if let u = detail.fileURL {
-                    Button { onQuickLook(u) } label: { Label("Preview", systemImage: "eye") }
+                    Button { ActivityLog.ui("Tapped Preview"); onQuickLook(u) } label: { Label("Preview", systemImage: "eye") }
                         .buttonStyle(PillButtonStyle(prominent: true))
                 }
             }

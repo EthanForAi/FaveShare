@@ -1362,7 +1362,11 @@ impl Inner {
         let mut t = self.store.now_hlc();
         let mut entries = Vec::new();
         for d in devices.iter().filter(|d| membership::is_member(&log, d)) {
-            entries.push(sign_entry(&self.identity, MemberOp::Remove { device: *d }, t));
+            entries.push(sign_entry(
+                &self.identity,
+                MemberOp::Remove { device: *d },
+                t,
+            ));
             t = lp_model::Hlc(t.0 + 1);
         }
         if entries.is_empty() {
@@ -2387,8 +2391,14 @@ mod tests {
         let raw = inv.code.replace('-', "");
         let c = n.inner.claim_invite().expect("claimed");
         assert_eq!((c.code.as_str(), c.my_device), (raw.as_str(), true));
-        assert!(n.inner.claim_invite().is_none(), "claimed by the first join");
-        assert!(!n.inner.check_device_code(&inv.code), "the claiming join's code");
+        assert!(
+            n.inner.claim_invite().is_none(),
+            "claimed by the first join"
+        );
+        assert!(
+            !n.inner.check_device_code(&inv.code),
+            "the claiming join's code"
+        );
         assert_eq!(lock(&n.inner.device_code).as_ref().unwrap().wrong_tries, 0);
         n.inner.invite_result(false);
         {

@@ -17,21 +17,21 @@ struct MenuBarContent: View {
             Task { await env.toggleSyncPaused() }
         }
         .disabled(!env.status.group.hasGroup)
-        Button("Sync Now") { Task { await env.core.syncNow() } }
+        Button("Sync Now") { ActivityLog.ui("Tapped Sync Now"); Task { await env.core.syncNow() } }
             .disabled(!env.status.group.hasGroup || env.status.isPaused)
         Divider()
         Button("Open Quick Panel  \(env.settings.hotKey.prototypeDisplay)") { env.quickPanel?.show() }
-        Button("Open FaveShare") {
+        Button("Open FaveShare") { ActivityLog.ui("Tapped Open FaveShare");
             env.openWindowAction = openWindow
             env.openMainWindow()
         }
-        Button("History") {
+        Button("History") { ActivityLog.ui("Tapped History");
             env.openWindowAction = openWindow
             env.show(.history)
         }
         SettingsLink { Text("Settings…") }
         Divider()
-        Button("Quit FaveShare") { NSApp.terminate(nil) }
+        Button("Quit FaveShare") { ActivityLog.ui("Tapped Quit FaveShare"); NSApp.terminate(nil) }
             .keyboardShortcut("q")
     }
 }

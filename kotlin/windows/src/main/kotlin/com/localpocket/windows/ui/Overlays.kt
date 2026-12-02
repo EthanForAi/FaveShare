@@ -57,6 +57,7 @@ fun FaveMaterial(content: @Composable () -> Unit) {
  */
 @Composable
 fun Sheet(onDismiss: () -> Unit, width: Int = 420, tag: String = "sheet", dismissible: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    LaunchedEffect(tag) { com.localpocket.core.ActivityLog.screen("Sheet $tag") }
     val c = Fave.colors
     val focus = remember { FocusRequester() }
     Box(

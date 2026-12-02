@@ -65,8 +65,8 @@ private struct IntroStep: View {
                 .padding(.top, 4)
             HStack {
                 Spacer()
-                Button("Cancel") { model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
-                Button("Continue") { Task { await model.connect() } }.buttonStyle(.primaryPill).keyboardShortcut(.defaultAction)
+                Button("Cancel") { ActivityLog.ui("Tapped Cancel"); model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Continue") { ActivityLog.ui("Tapped Continue"); Task { await model.connect() } }.buttonStyle(.primaryPill).keyboardShortcut(.defaultAction)
             }
             .padding(.top, 6)
         }
@@ -93,7 +93,7 @@ private struct WaitStep: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel") { model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Cancel") { ActivityLog.ui("Tapped Cancel"); model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
             }
         }
         .font(.system(size: 13))
@@ -111,9 +111,9 @@ private struct DeniedStep: View {
                 .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("Cancel") { model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
-                Button("Open System Settings") { model.openAutomationSettings() }.buttonStyle(.ghostPill)
-                Button("Try Again") { Task { await model.connect() } }.buttonStyle(.primaryPill).keyboardShortcut(.defaultAction)
+                Button("Cancel") { ActivityLog.ui("Tapped Cancel"); model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Open System Settings") { ActivityLog.ui("Tapped Open System Settings"); model.openAutomationSettings() }.buttonStyle(.ghostPill)
+                Button("Try Again") { ActivityLog.ui("Tapped Try Again"); Task { await model.connect() } }.buttonStyle(.primaryPill).keyboardShortcut(.defaultAction)
             }
             .padding(.top, 6)
         }
@@ -131,9 +131,9 @@ private struct MessageStep: View {
             Label(text, systemImage: symbol).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("Close") { model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Close") { ActivityLog.ui("Tapped Close"); model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
                 if retry {
-                    Button("Try Again") { Task { await model.connect() } }.buttonStyle(.primaryPill).keyboardShortcut(.defaultAction)
+                    Button("Try Again") { ActivityLog.ui("Tapped Try Again"); Task { await model.connect() } }.buttonStyle(.primaryPill).keyboardShortcut(.defaultAction)
                 }
             }
         }
@@ -186,8 +186,8 @@ private struct ChooseStep: View {
                 Text(model.selectedNoteCount == 1 ? String(localized: "1 note") : String(localized: "\(model.selectedNoteCount) notes"))
                     .font(.system(size: 12)).foregroundStyle(LP.muted)
                 Spacer()
-                Button("Cancel") { model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
-                Button("Import") { Task { await model.startImport() } }
+                Button("Cancel") { ActivityLog.ui("Tapped Cancel"); model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Import") { ActivityLog.ui("Tapped Import"); Task { await model.startImport() } }
                     .buttonStyle(.primaryPill)
                     .keyboardShortcut(.defaultAction)
                     .disabled(model.selectedNoteCount == 0)
@@ -234,7 +234,7 @@ private struct ImportingStep: View {
                 .font(.system(size: 13)).monospacedDigit()
             HStack {
                 Spacer()
-                Button("Stop") { model.cancel() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Stop") { ActivityLog.ui("Tapped Stop"); model.cancel() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
             }
         }
     }
@@ -287,8 +287,8 @@ private struct DoneStep: View {
             .padding(.leading, 26)
             HStack {
                 Spacer()
-                Button("Done") { model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
-                Button("Show Favorites") {
+                Button("Done") { ActivityLog.ui("Tapped Done"); model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Show Favorites") { ActivityLog.ui("Tapped Show Favorites");
                     model.close()
                     env.show(model.resultCollectionId.map { .collection($0) } ?? .all)
                 }
@@ -328,8 +328,8 @@ private struct StorageRow: View {
                     Image(systemName: "lock.doc").foregroundStyle(LP.muted)
                 }
                 HStack(spacing: 8) {
-                    Button("Open System Settings…") { model.openFullDiskAccessSettings() }.buttonStyle(.ghostPill)
-                    Button("Check Again") { model.refreshStorageAccess() }.buttonStyle(.textPill)
+                    Button("Open System Settings…") { ActivityLog.ui("Tapped Open System Settings…"); model.openFullDiskAccessSettings() }.buttonStyle(.ghostPill)
+                    Button("Check Again") { ActivityLog.ui("Tapped Check Again"); model.refreshStorageAccess() }.buttonStyle(.textPill)
                 }
                 .padding(.leading, 24)
             }

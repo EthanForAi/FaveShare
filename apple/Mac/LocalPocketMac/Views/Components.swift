@@ -415,7 +415,7 @@ struct ToastOverlay: View {
                     }
                     Text(t.message).font(.system(size: 13, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                     if t.hasUndo {
-                        Button("Undo") { Task { await toasts.performUndo() } }
+                        Button("Undo") { ActivityLog.ui("Tapped Undo"); Task { await toasts.performUndo() } }
                             .buttonStyle(.plain)
                             .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(LP.primaryOnInk)

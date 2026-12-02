@@ -59,7 +59,7 @@ struct MainWindow: View {
             return true
         }
         .sheet(isPresented: $lib.showNewFavorite) { NewFavoriteSheet() }
-        .sheet(item: $lib.collectionEditor) { _ in CollectionEditorSheet() }
+        .sheet(item: $lib.collectionEditor) { _ in CollectionEditorSheet().onAppear { ActivityLog.screen("Collection editor sheet") } }
         .sheet(isPresented: $notes.isPresented) { NotesImportSheet() }
         .sheet(isPresented: $reminders.isPresented) { RemindersImportSheet() }
         // Invitations from nearby devices show on any screen.
@@ -69,24 +69,24 @@ struct MainWindow: View {
         .sheet(item: $dev.outgoingJoin) { o in AskingToJoinSheet(state: o) }
         .confirmationDialog(Text(lib.pendingDeleteTitle), isPresented: Binding(get: { lib.pendingDelete != nil }, set: { if !$0 { lib.pendingDelete = nil } }), titleVisibility: .visible) {
             Button(env.status.deleteButtonTitle, role: .destructive) { let ids = lib.pendingDelete; Task { await lib.confirmDelete(ids) } }
-            Button("Cancel", role: .cancel) { lib.pendingDelete = nil }
+            Button("Cancel", role: .cancel) { ActivityLog.ui("Tapped Cancel"); lib.pendingDelete = nil }
         } message: {
             Text(env.status.deleteExplanation)
         }
         .confirmationDialog(Text("Delete permanently?"), isPresented: Binding(get: { lib.pendingPurge != nil }, set: { if !$0 { lib.pendingPurge = nil } }), titleVisibility: .visible) {
-            Button("Delete permanently", role: .destructive) { let ids = lib.pendingPurge; Task { await lib.confirmPurge(ids) } }
-            Button("Cancel", role: .cancel) { lib.pendingPurge = nil }
+            Button("Delete permanently", role: .destructive) { ActivityLog.ui("Tapped Delete permanently"); let ids = lib.pendingPurge; Task { await lib.confirmPurge(ids) } }
+            Button("Cancel", role: .cancel) { ActivityLog.ui("Tapped Cancel"); lib.pendingPurge = nil }
         } message: {
             Text("This removes it from all your devices. It can't be undone.")
         }
         .confirmationDialog(Text(deleteCollectionTitle), isPresented: Binding(get: { lib.collectionToDelete != nil }, set: { if !$0 { lib.collectionToDelete = nil } }), titleVisibility: .visible, presenting: lib.collectionToDelete) { c in
             if c.count > 0 {
-                Button("Move them to Unsorted") { Task { await lib.deleteCollection(c, deleteContents: false) } }
-                Button("Delete them too", role: .destructive) { Task { await lib.deleteCollection(c, deleteContents: true) } }
+                Button("Move them to Unsorted") { ActivityLog.ui("Tapped Move them to Unsorted"); Task { await lib.deleteCollection(c, deleteContents: false) } }
+                Button("Delete them too", role: .destructive) { ActivityLog.ui("Tapped Delete them too"); Task { await lib.deleteCollection(c, deleteContents: true) } }
             } else {
-                Button("Delete collection", role: .destructive) { Task { await lib.deleteCollection(c, deleteContents: false) } }
+                Button("Delete collection", role: .destructive) { ActivityLog.ui("Tapped Delete collection"); Task { await lib.deleteCollection(c, deleteContents: false) } }
             }
-            Button("Cancel", role: .cancel) { lib.collectionToDelete = nil }
+            Button("Cancel", role: .cancel) { ActivityLog.ui("Tapped Cancel"); lib.collectionToDelete = nil }
         } message: { c in
             if c.count > 0 {
                 Text("What should happen to its \(c.count) favorites? Deleted favorites go to Recently deleted on all your devices for 30 days.")
@@ -95,8 +95,8 @@ struct MainWindow: View {
             }
         }
         .confirmationDialog(Text(unshareTitle), isPresented: Binding(get: { lib.collectionToUnshare != nil }, set: { if !$0 { lib.collectionToUnshare = nil } }), titleVisibility: .visible, presenting: lib.collectionToUnshare) { c in
-            Button("Make Only me", role: .destructive) { Task { await lib.setTeam(c, team: false) } }
-            Button("Cancel", role: .cancel) { lib.collectionToUnshare = nil }
+            Button("Make Only me", role: .destructive) { ActivityLog.ui("Tapped Make Only me"); Task { await lib.setTeam(c, team: false) } }
+            Button("Cancel", role: .cancel) { ActivityLog.ui("Tapped Cancel"); lib.collectionToUnshare = nil }
         } message: { _ in
             Text("Teammates' devices remove it and its favorites, including ones they added. Copies they already saved elsewhere can't be taken back.")
         }

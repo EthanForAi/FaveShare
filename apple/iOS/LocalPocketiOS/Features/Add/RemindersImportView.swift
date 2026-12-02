@@ -33,19 +33,19 @@ struct RemindersImportView: View {
             HStack(spacing: 10) { ProgressView(); Text("Opening Reminders…") }
         case .denied:
             message("hand.raised", String(localized: "FaveShare isn't allowed to read Reminders. Open Settings, tap Reminders and choose Full Access, then try again."))
-            Button("Open Settings") { if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } }
+            Button("Open Settings") { ActivityLog.ui("Tapped Open Settings"); if let u = URL(string: UIApplication.openSettingsURLString) { openURL(u) } }
                 .buttonStyle(BigButtonStyle())
-            Button("Try Again") { Task { await model.connect() } }.buttonStyle(BigButtonStyle(kind: .ghost))
+            Button("Try Again") { ActivityLog.ui("Tapped Try Again"); Task { await model.connect() } }.buttonStyle(BigButtonStyle(kind: .ghost))
         case .restricted:
             message("lock", String(localized: "Reminders can't be read on this iPhone (Screen Time or a device profile)."))
         case .failed(let text):
             message("exclamationmark.triangle", text)
-            Button("Try Again") { Task { await model.connect() } }.buttonStyle(BigButtonStyle(kind: .ghost))
+            Button("Try Again") { ActivityLog.ui("Tapped Try Again"); Task { await model.connect() } }.buttonStyle(BigButtonStyle(kind: .ghost))
         case .choose: ChooseLists(model: model)
         case .importing:
             ProgressView(value: Double(model.done), total: Double(max(model.total, 1)))
             Text("Importing \(model.done) of \(model.total) reminders…").monospacedDigit()
-            Button("Stop") { model.cancel() }.buttonStyle(BigButtonStyle(kind: .ghost))
+            Button("Stop") { ActivityLog.ui("Tapped Stop"); model.cancel() }.buttonStyle(BigButtonStyle(kind: .ghost))
         case .done: done(model)
         }
     }
@@ -58,7 +58,7 @@ struct RemindersImportView: View {
             point("lock", String(localized: "Imported reminders are Only me. Share a collection with your Team when you want to."))
             point("arrow.clockwise", String(localized: "Import again any time: only new and changed reminders come in."))
             Text("iOS will ask you to let FaveShare read Reminders.").font(.footnote).foregroundStyle(LP.muted)
-            Button("Continue") { Task { await model.connect() } }
+            Button("Continue") { ActivityLog.ui("Tapped Continue"); Task { await model.connect() } }
                 .buttonStyle(BigButtonStyle())
                 .accessibilityIdentifier("reminders.continue")
         }
@@ -93,7 +93,7 @@ struct RemindersImportView: View {
             if model.done < model.total {
                 Text("Stopped before the end. Import again to bring in the rest.").font(.footnote).foregroundStyle(LP.muted)
             }
-            Button("Show Favorites") {
+            Button("Show Favorites") { ActivityLog.ui("Tapped Show Favorites");
                 onDone()
                 app.tab = .favorites
             }

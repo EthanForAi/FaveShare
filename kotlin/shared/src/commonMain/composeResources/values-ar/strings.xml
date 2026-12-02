@@ -79,6 +79,8 @@
     <string name="a_star_makes_a_full_copy_in_favorites_it_34a765">تنشئ النجمة نسخة كاملة في المفضلة. تبقى حتى لو حذفت الأصل، وتنتقل إلى أجهزتك الأخرى.</string>
     <string name="about">حول</string>
     <string name="accept">قبول</string>
+    <string name="activity_log">سجل النشاط</string>
+    <string name="activity_log_saved">تم حفظ سجل النشاط</string>
     <string name="add">إضافة</string>
     <string name="add_app">إضافة تطبيق…</string>
     <string name="add_a_link">إضافة رابط</string>
@@ -153,12 +155,15 @@
     <string name="cleaning_up">جارٍ التنظيف…</string>
     <string name="cleaning">جارٍ التنظيف…</string>
     <string name="cleanup_removes_old_history_expired_b9d6ea">يزيل التنظيف السجل القديم وذاكرة التخزين المؤقت المنتهية والملفات المؤقتة المتبقية. لا تتأثر المفضلة أبدًا.</string>
-    <string name="clear">مسح</string>
+    <string name="clear_719ea3">مسح</string>
     <string name="clear_history_e16f97">مسح السجل</string>
     <string name="clear_history_f9da68">هل تريد مسح السجل؟</string>
+    <string name="clear_activity_log">مسح سجل النشاط</string>
     <string name="clear_history_53b515">مسح السجل</string>
     <string name="clear_history_on_this_iphone">هل تريد مسح السجل على هذا الـ iPhone؟</string>
     <string name="clear_search">مسح البحث</string>
+    <string name="clear_the_activity_log">هل تريد مسح سجل النشاط؟</string>
+    <string name="clear_52c5aa">مسح…</string>
     <string name="clipboard">الحافظة</string>
     <string name="clipboard_history">سجل الحافظة</string>
     <string name="clipboard_access">الوصول إلى الحافظة</string>
@@ -289,6 +294,8 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">يرى كل أعضاء فريقك هذه المجموعة ويمكنهم الإضافة إليها.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">كل ما تنسخه يصل إلى هنا لمدة %1$s. تُحفظ الملفات الكبيرة كمؤشر فقط، لذا فإن فيديو بحجم 1.3 GB لا يستهلك أي بايت.</string>
     <string name="exclude">استثناء</string>
+    <string name="export_activity_log">تصدير سجل النشاط…</string>
+    <string name="export">تصدير…</string>
     <string name="faveshare_can_t_open_its_library">لا يستطيع FaveShare فتح مكتبته</string>
     <string name="faveshare_copies_your_notes_into_c43932">ينسخ FaveShare ملاحظاتك إلى المفضلة. تبقى ملاحظاتك في الملاحظات كما هي.</string>
     <string name="faveshare_copies_your_reminders_into_7f86e8">ينسخ FaveShare تذكيراتك إلى المفضلة. تبقى تذكيراتك في التذكيرات كما هي.</string>
@@ -617,6 +624,7 @@
     <string name="reconnect_wi_fi">إعادة الاتصال بـ Wi-Fi</string>
     <string name="record_clipboard_history">تسجيل سجل الحافظة</string>
     <string name="record_copies_again">تسجيل النسخ مجددًا</string>
+    <string name="records_what_you_do_in_faveshare_and_bf7615">يسجّل ما تفعله في FaveShare وما يفعله التطبيق، للمساعدة في إصلاح المشكلات. يبقى على هذا الجهاز حتى تشاركه. لا يتضمن أبدًا محتوى مفضلاتك.</string>
     <string name="reference_only_0_bytes_copied">مرجع فقط · لم يُنسخ أي بايت</string>
     <string name="reference_source_missing">مرجع — المصدر مفقود</string>
     <string name="reminders">التذكيرات</string>
@@ -701,6 +709,7 @@
     <string name="settings_fa67a3">الإعدادات…</string>
     <string name="share">مشاركة</string>
     <string name="share_team_collections_with_someone_on_64246f">شارك مجموعات الفريق مع شخص على هذه الشبكة. انقر «دعوة»؛ ثم يضغط هو «قبول» على جهازه.</string>
+    <string name="share_activity_log">مشاركة سجل النشاط</string>
     <string name="share_the_clipboard_with_my_devices">مشاركة الحافظة مع أجهزتي</string>
     <string name="share_to_wechat_whatsapp_mail_in_two_e8d55f">شارك إلى WeChat وWhatsApp والبريد بنقرتين</string>
     <string name="share_with_my_devices">مشاركة مع أجهزتي</string>

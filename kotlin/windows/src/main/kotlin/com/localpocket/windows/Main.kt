@@ -17,6 +17,7 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.*
+import com.localpocket.core.ActivityLog
 import com.localpocket.core.DeviceKind
 import com.localpocket.core.RustFaveCore
 import com.localpocket.shared.theme.Fave
@@ -52,9 +53,11 @@ fun main(args: Array<String>) {
     val prefs = AppPrefs(File(dir, "windows-app.properties"))
     prefs.get(AppPrefs.LANGUAGE)?.let { Locale.setDefault(Locale.forLanguageTag(it)) }
     runBlocking { WinText.install() }
+    startActivityLog(dir)
     val core = try {
         RustFaveCore.start(dir, Os.computerName(), DeviceKind.WINDOWS, platformSecretStore(dir), options = RustFaveCore.Options(modelName = Os.modelName()))
     } catch (e: Exception) {
+        ActivityLog.error("start", "Core didn't start: ${e.message}")
         javax.swing.JOptionPane.showMessageDialog(null, e.message ?: t("Something went wrong. Try again."), "FaveShare", javax.swing.JOptionPane.ERROR_MESSAGE)
         instance.close()
         exitProcess(1)
@@ -81,6 +84,22 @@ fun main(args: Array<String>) {
     }
     exitProcess(0)
 }
+
+/** The activity log folder (docs/activity-log.md): `<data dir>\logs`. */
+fun logDir(dataDir: File): File = File(dataDir, "logs")
+
+/** Header lines for the activity log: app, OS, device, locale, time zone. */
+fun logHeader(): List<String> = ActivityLog.header(ActivityLog.HeaderInfo(
+    appVersion = Version.APP, build = Version.APP, edition = if (Os.isWindows) "Windows" else "desktop dev",
+    osName = System.getProperty("os.name") ?: "?", osVersion = "${System.getProperty("os.version") ?: "?"} ${System.getProperty("os.arch") ?: ""}".trim(),
+    deviceModel = Os.modelName(), deviceName = Os.computerName()))
+
+/** Starts the activity log before the core (process "app"). */
+fun startActivityLog(dataDir: File): Boolean =
+    ActivityLog.start(logDir(dataDir), logHeader()).also { if (it) ActivityLog.info("start", "FaveShare started (process app)") }
+
+/** Tray menu and shortcut actions, logged as taps. */
+private inline fun tapped(what: String, action: () -> Unit) { ActivityLog.ui(what); action() }
 
 /** App icon: the pocket mark drawn with Java2D (tray, window, taskbar). */
 fun appIcon(size: Int = 64, dark: Boolean = false): java.awt.image.BufferedImage {
@@ -117,13 +136,13 @@ fun ApplicationScope.FaveShareApp(env: AppEnv) {
         Item(env.status.menuTitle, enabled = false, onClick = {})
         if (env.status.status.pendingChanges > 0 && env.status.peerReachable) Item(f("%lld changes sending", env.status.status.pendingChanges), enabled = false, onClick = {})
         Separator()
-        Item(if (env.status.isPaused) t("Resume Sync") else t("Pause Sync"), enabled = env.status.group.hasGroup, onClick = { scope.launch { env.toggleSyncPaused() } })
-        Item(t("Sync Now"), enabled = env.status.group.hasGroup && !env.status.isPaused, onClick = { scope.launch { env.core.syncNow() } })
+        Item(if (env.status.isPaused) t("Resume Sync") else t("Pause Sync"), enabled = env.status.group.hasGroup, onClick = { tapped("Tray: Pause/Resume Sync") { scope.launch { env.toggleSyncPaused() } } })
+        Item(t("Sync Now"), enabled = env.status.group.hasGroup && !env.status.isPaused, onClick = { tapped("Tray: Sync Now") { scope.launch { env.core.syncNow() } } })
         Separator()
-        Item(f("Open Quick Panel  %@", env.settings.hotKey.display), onClick = { env.showQuickPanel() })
-        Item(t("Open FaveShare"), onClick = { env.openMainWindow() })
-        Item(t("History"), onClick = { env.show(SidebarItem.History) })
-        Item(t("Settings…"), onClick = { env.openSettings() })
+        Item(f("Open Quick Panel  %@", env.settings.hotKey.display), onClick = { tapped("Tray: Open Quick Panel") { env.showQuickPanel() } })
+        Item(t("Open FaveShare"), onClick = { tapped("Tray: Open FaveShare") { env.openMainWindow() } })
+        Item(t("History"), onClick = { tapped("Tray: History") { env.show(SidebarItem.History) } })
+        Item(t("Settings…"), onClick = { tapped("Tray: Settings") { env.openSettings() } })
         Separator()
         Item(t("Quit FaveShare"), onClick = { env.quit() })
     })
@@ -146,7 +165,13 @@ fun ApplicationScope.FaveShareApp(env: AppEnv) {
         onKeyEvent = { e -> shortcuts(env, e) },
     ) {
         window.minimumSize = java.awt.Dimension(820, 520)
-        LaunchedEffect(window) { env.services.attention.attach(TaskbarFlash.target(window)) }
+        LaunchedEffect(window) {
+            env.services.attention.attach(TaskbarFlash.target(window))
+            window.addWindowFocusListener(object : java.awt.event.WindowAdapter() {
+                override fun windowGainedFocus(e: java.awt.event.WindowEvent?) { ActivityLog.info("life", "foreground (main window focused)") }
+                override fun windowLostFocus(e: java.awt.event.WindowEvent?) { ActivityLog.info("life", "background (main window lost focus)") }
+            })
+        }
         LaunchedEffect(env.focusRequests) { if (env.focusRequests > 0) { window.isVisible = true; window.toFront(); window.requestFocus() } }
         FaveTheme {
             var dropTargeted by remember { mutableStateOf(false) }
@@ -208,6 +233,12 @@ private val Alignment = androidx.compose.ui.Alignment
 fun shortcuts(env: AppEnv, e: KeyEvent): Boolean {
     if (e.type != KeyEventType.KeyDown || !e.isCtrlPressed) return false
     val lib = env.library
+    val handled = shortcutAction(env, lib, e)
+    if (handled) ActivityLog.ui("Shortcut Ctrl+${if (e.isShiftPressed) "Shift+" else ""}${e.key.toString().removePrefix("Key: ")}")
+    return handled
+}
+
+private fun shortcutAction(env: AppEnv, lib: com.localpocket.windows.model.LibraryModel, e: KeyEvent): Boolean {
     return when {
         e.key == Key.N && e.isShiftPressed -> { lib.select(SidebarItem.All); lib.beginCreateCollection(); true }
         e.key == Key.N -> { if (!lib.sidebar.showsFavorites) lib.select(SidebarItem.All); lib.showNewFavorite = true; true }

@@ -11,6 +11,7 @@ import com.localpocket.android.l10n.tf
 import com.localpocket.android.platform.PastedContent
 import com.localpocket.android.platform.SyncControl
 import com.localpocket.core.*
+import com.localpocket.core.ActivityLog
 import com.localpocket.shared.state.FaveAppState
 import com.localpocket.shared.state.SentItems
 import com.localpocket.shared.state.SubscriptionState
@@ -81,11 +82,20 @@ class AppModel(
     private val requestedDownloads = HashSet<String>()
     val arrived = mutableStateListOf<String>()
     var toast by mutableStateOf<Toast?>(null)
-    var tab by mutableStateOf(AppTab.FAVORITES)
+    private var tabState by mutableStateOf(AppTab.FAVORITES)
+    var tab: AppTab
+        get() = tabState
+        set(v) { if (v != tabState) ActivityLog.screen("tab ${v.name.lowercase()}"); tabState = v }
     /** Detail screens on the Favorites stack (favorite ids). */
     val favoritesPath = mutableStateListOf<String>()
-    var showAddSheet by mutableStateOf(false)
-    var onboarding by mutableStateOf<OnboardingEntry?>(null)
+    private var addSheetState by mutableStateOf(false)
+    var showAddSheet: Boolean
+        get() = addSheetState
+        set(v) { if (v && !addSheetState) ActivityLog.screen("Add sheet"); addSheetState = v }
+    private var onboardingState by mutableStateOf<OnboardingEntry?>(null)
+    var onboarding: OnboardingEntry?
+        get() = onboardingState
+        set(v) { if (v != onboardingState) ActivityLog.screen(if (v == null) "onboarding closed" else "onboarding ${v.name.lowercase()}"); onboardingState = v }
     var nearby by mutableStateOf<List<NearbyDevice>>(emptyList())
     var incomingInvite by mutableStateOf<IncomingInvite?>(null)
     var outgoing by mutableStateOf<Outgoing?>(null)
@@ -120,6 +130,7 @@ class AppModel(
 
     /** The app became visible (also right after launch). */
     suspend fun didBecomeActive() {
+        ActivityLog.info("life", "became active")
         start()
         if (incomingInvite == null) incomingInvite = core.pendingInvite()
         if (incomingJoin == null) incomingJoin = runCatching { core.pendingJoinRequest() }.getOrNull()
@@ -210,6 +221,7 @@ class AppModel(
     }
 
     suspend fun invite(d: NearbyDevice, mine: Boolean = false) {
+        ActivityLog.ui("Invite ${d.id.take(8)} (${if (mine) "Add my device" else "teammate"})")
         if (!requirePaid() || busy) return
         try {
             outgoing = Outgoing(core.invite(d.id, mine), d.model, mine)
@@ -218,11 +230,13 @@ class AppModel(
 
     suspend fun cancelOutgoing(shown: Outgoing? = null) {
         val o = shown ?: outgoing
+        ActivityLog.ui("Cancel invitation")
         if (o != null && o.outcome == null) runCatching { core.cancelInvite(o.invite.id) }
         if (shown == null || outgoing?.invite?.id == shown.invite.id) outgoing = null
     }
 
     suspend fun answerInvite(inv: IncomingInvite, accept: Boolean, name: String): Boolean {
+        ActivityLog.ui(if (accept) "Accept invitation" else "Decline invitation")
         val n = name.trim()
         return try {
             core.answerInvite(inv.id, accept, n.ifEmpty { null })
@@ -250,6 +264,7 @@ class AppModel(
 
     /** Ask a nearby member to let this person join its shared group, as [name] (else my name in the team). */
     suspend fun askToJoin(d: NearbyDevice, name: String? = null) {
+        ActivityLog.ui("Ask to join ${d.id.take(8)}")
         if (!requirePaid() || busy) return
         val n = name?.trim()?.takeIf { it.isNotEmpty() } ?: groupState?.myPersonName
         earlyJoinAnswer = null
@@ -264,12 +279,14 @@ class AppModel(
     /** [shown]: the request the sheet showed (closing the sheet may already have cleared [outgoingJoin]). */
     suspend fun cancelOutgoingJoin(shown: OutgoingJoin? = null) {
         val o = shown ?: outgoingJoin
+        ActivityLog.ui("Cancel ask to join")
         if (o != null && o.outcome == null) runCatching { core.cancelJoinRequest(o.id) }
         if (shown == null || outgoingJoin?.id == shown.id) outgoingJoin = null
     }
 
     /** Accept (they join as a new person) or decline the request on screen. True when handled. */
     suspend fun answerJoinRequest(req: IncomingJoinRequest, accept: Boolean): Boolean {
+        ActivityLog.ui(if (accept) "Accept join request" else "Decline join request")
         if (accept && !requirePaid()) return false
         return try {
             core.answerJoinRequest(req.id, accept)
@@ -295,10 +312,11 @@ class AppModel(
 
     /** Creates the group: no password to pick (the core gets a random one nobody needs). Returns an error message, or null. */
     suspend fun createGroup(personName: String?): String? = try {
+        ActivityLog.ui("Create group")
         core.createGroup(GroupSecret.random(), personName?.trim()?.takeIf { it.isNotEmpty() })
         reloadGroup()
         null
-    } catch (e: CoreError) { e.message?.takeIf { it.isNotBlank() } ?: t("Something went wrong. Try again.") }
+    } catch (e: CoreError) { (e.message?.takeIf { it.isNotBlank() } ?: t("Something went wrong. Try again.")).also { ActivityLog.shown(it) } }
 
     fun outcomeText(o: InviteOutcome, name: String, mine: Boolean = false): String = when (o) {
         InviteOutcome.JOINED -> if (mine) tf("%@ is now one of your devices", name) else tf("%@ joined your shared group", name)
@@ -346,12 +364,14 @@ class AppModel(
 
     /** Devices › one of my devices › Remove from group. A teammate's devices go only with "Remove <person>". */
     suspend fun removeDevice(d: DeviceInfo) {
+        ActivityLog.ui("Remove device ${d.id.take(8)}")
         if (!isMine(d, groupState)) return
         try { core.removeMember(d.id); show(tf("%@ removed from your sync group", d.name), ToastTone.ERROR) } catch (e: CoreError) { showError(e) }
     }
 
     /** Devices › "Remove <person>…": every device of a teammate. */
     suspend fun removePerson(p: PersonGroup) {
+        ActivityLog.ui("Remove person ${p.id.take(8)}")
         try {
             core.removePerson(p.id)
             reloadGroup()
@@ -359,6 +379,7 @@ class AppModel(
     }
 
     suspend fun setCollectionTeam(c: CollectionInfo, team: Boolean) {
+        ActivityLog.ui("Collection ${c.id.take(8)} set to ${if (team) "Team" else "Only me"}")
         try {
             core.setCollectionTeam(c.id, team)
             reloadCollections()
@@ -367,12 +388,14 @@ class AppModel(
     }
 
     suspend fun renameThisDevice(raw: String) {
+        ActivityLog.ui("Rename this device")
         val name = raw.trim()
         if (name.isEmpty()) return
         try { core.renameThisDevice(name); reloadGroup(); show(tf("This iPhone is now “%@”", name)) } catch (e: CoreError) { showError(e) }
     }
 
     suspend fun createCollection(raw: String): String? {
+        ActivityLog.ui("Create collection")
         val name = raw.trim()
         if (name.isEmpty()) return null
         return try {
@@ -388,27 +411,31 @@ class AppModel(
         val read = readClipboardIfChanged ?: return
         if (!settings.checkClipboardOnOpen || !settings.historyEnabled) return
         val c = read(settings.skipConcealed) ?: return
+        ActivityLog.info("clip", "clipboard changed on open: ${c.logDescription()}")
         recordClip(c, quiet = true)
     }
 
     /** From the Paste button. */
-    suspend fun recordPasted(c: PastedContent) = recordClip(c, quiet = false)
+    suspend fun recordPasted(c: PastedContent) { ActivityLog.ui("Paste into History: ${c.logDescription()}"); recordClip(c, quiet = false) }
 
     private suspend fun recordClip(c: PastedContent, quiet: Boolean) {
         try {
             val id = core.recordClip(c.asClip())
             historyVersion++
+            ActivityLog.info("clip", if (id != null) "clip recorded ${id.take(8)} ${c.logDescription()}" else "clip skipped (duplicate or History off)")
             if (id != null && c is PastedContent.FileCopy) attachClipThumbnail?.invoke(id)
-        } catch (e: CoreError) { if (!quiet) showError(e) }
+        } catch (e: CoreError) { if (!quiet) showError(e) else ActivityLog.warn("clip", "record failed: ${e.message}") }
     }
 
     suspend fun syncNow() {
+        ActivityLog.ui("Sync now")
         sync.syncNow()
         syncStatus = core.syncStatus()
     }
 
     fun updateSettings(change: (Settings) -> Settings) {
         val s = change(settings)
+        ActivityLog.settingsDiff(settings, s).forEach { ActivityLog.ui("Setting $it") }
         settings = s
         scope.launch { try { core.updateSettings(s) } catch (e: CoreError) { showError(e) } }
     }
@@ -424,18 +451,21 @@ class AppModel(
     fun otherDeviceName(): String = groupState?.members?.firstOrNull { !it.isThisDevice }?.name ?: t("Mac")
 
     suspend fun delete(id: String) {
+        ActivityLog.ui("Delete ${id.take(8)}")
         try {
             core.delete(listOf(id))
-            show(t("Deleted on both devices"), ToastTone.ERROR, t("Undo")) { scope.launch { runCatching { core.restore(listOf(id)) } } }
+            show(t("Deleted on both devices"), ToastTone.ERROR, t("Undo")) { ActivityLog.ui("Undo delete"); scope.launch { runCatching { core.restore(listOf(id)) } } }
         } catch (e: CoreError) { showError(e) }
     }
 
     suspend fun setPinned(id: String, pinned: Boolean) {
+        ActivityLog.ui("${if (pinned) "Pin" else "Unpin"} ${id.take(8)}")
         try { core.setPinned(id, pinned); show(if (pinned) t("Pinned on all your devices") else t("Unpinned"), ToastTone.SUN) } catch (e: CoreError) { showError(e) }
     }
 
     /** Asks the core for a favorite's file (phone on-demand); progress and the result arrive as events. */
     suspend fun download(id: String) {
+        ActivityLog.ui("Download ${id.take(8)}")
         if (!requirePaid()) return
         if (!networkAllowed) { show(t("Downloads wait for Wi-Fi."), ToastTone.WARN); return }
         requestedDownloads.add(id)
@@ -452,6 +482,7 @@ class AppModel(
     }
 
     suspend fun setKeepOffline(id: String, keep: Boolean, isRemote: Boolean) {
+        ActivityLog.ui("Keep offline ${id.take(8)} $keep")
         try {
             core.setKeepOffline(id, keep)
         } catch (e: CoreError.NetworkNotAllowed) {
@@ -465,6 +496,7 @@ class AppModel(
 
     /** Manual address (multicast blocked): remember the device and connect to it. */
     suspend fun connect(endpoint: PeerEndpoint) {
+        ActivityLog.ui("Connect to an address")
         try {
             core.addPeer(endpoint.host, endpoint.port)
             core.syncNow()
@@ -474,6 +506,7 @@ class AppModel(
 
     /** Add sheet › Paste / share sheet text → a favorite right away. */
     suspend fun saveFavorite(c: PastedContent, collectionId: String?, message: String = t("Pasted into Favorites")): Boolean {
+        ActivityLog.ui("Save to Favorites: ${c.logDescription()}")
         if (!requirePaid()) return false
         return try {
             when (c) {
@@ -488,6 +521,7 @@ class AppModel(
 
     /** Photo picker / files → core import (streamed and hashed by the core). [paths] are temporary copies. */
     suspend fun importFiles(paths: List<String>, collectionId: String?, photos: Boolean): Int {
+        ActivityLog.ui("Import ${paths.size} ${if (photos) "photos/videos" else "files"}")
         if (!requirePaid()) return 0
         if (photos) show(if (paths.size == 1) t("Saving in full quality…") else tf("Saving %lld items in full quality…", paths.size), ToastTone.INFO)
         var saved = 0
@@ -507,6 +541,7 @@ class AppModel(
     }
 
     suspend fun finishOnboarding() {
+        ActivityLog.ui("Finish onboarding")
         onboarding = null
         tab = AppTab.FAVORITES
         favoritesPath.clear()
@@ -519,6 +554,7 @@ class AppModel(
     /** protocol-send §8: History refreshed; the items on the clipboard when the setting is on; a toast either way. */
     suspend fun sentArrived(e: CoreEvent.SentItemsArrived) {
         historyVersion++
+        ActivityLog.info("send", "${e.clipIds.size} sent items arrived")
         val on = runCatching { core.settings() }.getOrDefault(settings).sentToClipboard
         val clips = SentItems.load(core, e.clipIds)
         val writer = writeSentToClipboard
@@ -529,6 +565,7 @@ class AppModel(
     // Toasts
 
     fun show(message: String, tone: ToastTone = ToastTone.OK, actionTitle: String? = null, action: (() -> Unit)? = null) {
+        if (tone == ToastTone.ERROR || tone == ToastTone.WARN) ActivityLog.shown(message)
         val t = Toast(message, tone, actionTitle, action)
         toast = t
         scope.launch {

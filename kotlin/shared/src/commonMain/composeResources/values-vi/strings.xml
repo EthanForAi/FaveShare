@@ -79,6 +79,8 @@
     <string name="a_star_makes_a_full_copy_in_favorites_it_34a765">Dấu sao tạo một bản sao đầy đủ trong Yêu thích. Bản sao vẫn còn ngay cả khi bạn xóa bản gốc, và được chuyển đến các thiết bị khác của bạn.</string>
     <string name="about">Giới thiệu</string>
     <string name="accept">Chấp nhận</string>
+    <string name="activity_log">Nhật ký hoạt động</string>
+    <string name="activity_log_saved">Đã lưu nhật ký hoạt động</string>
     <string name="add">Thêm</string>
     <string name="add_app">Thêm app…</string>
     <string name="add_a_link">Thêm liên kết</string>
@@ -153,12 +155,15 @@
     <string name="cleaning_up">Đang dọn dẹp…</string>
     <string name="cleaning">Đang dọn dẹp…</string>
     <string name="cleanup_removes_old_history_expired_b9d6ea">Dọn dẹp sẽ xóa Lịch sử cũ, bộ nhớ đệm đã hết hạn và các tệp tạm còn sót lại. Các mục yêu thích không bao giờ bị ảnh hưởng.</string>
-    <string name="clear">Xóa</string>
+    <string name="clear_719ea3">Xóa</string>
     <string name="clear_history_e16f97">Xóa Lịch sử</string>
     <string name="clear_history_f9da68">Xóa Lịch sử?</string>
+    <string name="clear_activity_log">Xóa nhật ký hoạt động</string>
     <string name="clear_history_53b515">Xóa lịch sử</string>
     <string name="clear_history_on_this_iphone">Xóa lịch sử trên iPhone này?</string>
     <string name="clear_search">Xóa nội dung tìm kiếm</string>
+    <string name="clear_the_activity_log">Xóa nhật ký hoạt động?</string>
+    <string name="clear_52c5aa">Xóa…</string>
     <string name="clipboard">Bảng nhớ tạm</string>
     <string name="clipboard_history">Lịch sử bảng nhớ tạm</string>
     <string name="clipboard_access">Quyền truy cập bảng nhớ tạm</string>
@@ -289,6 +294,8 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">Mọi người trong nhóm đều thấy bộ sưu tập này và có thể thêm vào.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Mọi thứ bạn sao chép sẽ nằm ở đây trong %1$s. Các tệp lớn được giữ dưới dạng tham chiếu, nên một video 1,3 GB chỉ tốn 0 byte.</string>
     <string name="exclude">Loại trừ</string>
+    <string name="export_activity_log">Xuất nhật ký hoạt động…</string>
+    <string name="export">Xuất…</string>
     <string name="faveshare_can_t_open_its_library">FaveShare không thể mở thư viện của mình</string>
     <string name="faveshare_copies_your_notes_into_c43932">FaveShare sao chép ghi chú của bạn vào Yêu thích. Ghi chú trong Ghi chú vẫn giữ nguyên.</string>
     <string name="faveshare_copies_your_reminders_into_7f86e8">FaveShare sao chép lời nhắc của bạn vào Yêu thích. Lời nhắc vẫn ở nguyên trong Lời nhắc.</string>
@@ -617,6 +624,7 @@
     <string name="reconnect_wi_fi">Kết nối lại Wi-Fi</string>
     <string name="record_clipboard_history">Ghi lại Lịch sử bảng nhớ tạm</string>
     <string name="record_copies_again">Ghi lại nội dung sao chép trở lại</string>
+    <string name="records_what_you_do_in_faveshare_and_bf7615">Ghi lại những gì bạn làm trong FaveShare và những gì ứng dụng làm, để giúp khắc phục sự cố. Được lưu trên thiết bị này cho đến khi bạn chia sẻ. Không bao giờ chứa nội dung mục yêu thích của bạn.</string>
     <string name="reference_only_0_bytes_copied">Chỉ tham chiếu · đã sao chép 0 byte</string>
     <string name="reference_source_missing">Tham chiếu — thiếu nguồn</string>
     <string name="reminders">Lời nhắc</string>
@@ -701,6 +709,7 @@
     <string name="settings_fa67a3">Cài đặt…</string>
     <string name="share">Chia sẻ</string>
     <string name="share_team_collections_with_someone_on_64246f">Chia sẻ bộ sưu tập Nhóm với người trên mạng này. Bấm Mời; họ chạm Chấp nhận trên thiết bị của họ.</string>
+    <string name="share_activity_log">Chia sẻ nhật ký hoạt động</string>
     <string name="share_the_clipboard_with_my_devices">Chia sẻ bảng nhớ tạm với thiết bị của tôi</string>
     <string name="share_to_wechat_whatsapp_mail_in_two_e8d55f">Chia sẻ đến WeChat, WhatsApp, Mail chỉ với hai lần chạm</string>
     <string name="share_with_my_devices">Chia sẻ với thiết bị của tôi</string>

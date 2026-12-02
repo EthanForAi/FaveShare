@@ -79,6 +79,8 @@
     <string name="a_star_makes_a_full_copy_in_favorites_it_34a765">Ein Stern erstellt eine vollständige Kopie in den Favoriten. Sie bleibt auch dann erhalten, wenn du das Original löschst, und wird auf deine anderen Geräte übertragen.</string>
     <string name="about">Info</string>
     <string name="accept">Annehmen</string>
+    <string name="activity_log">Aktivitätsprotokoll</string>
+    <string name="activity_log_saved">Aktivitätsprotokoll gesichert</string>
     <string name="add">Hinzufügen</string>
     <string name="add_app">App hinzufügen …</string>
     <string name="add_a_link">Link hinzufügen</string>
@@ -153,12 +155,15 @@
     <string name="cleaning_up">Wird aufgeräumt …</string>
     <string name="cleaning">Wird aufgeräumt …</string>
     <string name="cleanup_removes_old_history_expired_b9d6ea">Beim Aufräumen werden alter Verlauf, abgelaufener Cache und übrig gebliebene temporäre Dateien entfernt. Favoriten bleiben immer unberührt.</string>
-    <string name="clear">Löschen</string>
+    <string name="clear_719ea3">Löschen</string>
     <string name="clear_history_e16f97">Verlauf löschen</string>
     <string name="clear_history_f9da68">Verlauf löschen?</string>
+    <string name="clear_activity_log">Aktivitätsprotokoll löschen</string>
     <string name="clear_history_53b515">Verlauf löschen</string>
     <string name="clear_history_on_this_iphone">Verlauf auf diesem iPhone löschen?</string>
     <string name="clear_search">Suche löschen</string>
+    <string name="clear_the_activity_log">Aktivitätsprotokoll löschen?</string>
+    <string name="clear_52c5aa">Löschen …</string>
     <string name="clipboard">Zwischenablage</string>
     <string name="clipboard_history">Verlauf der Zwischenablage</string>
     <string name="clipboard_access">Zugriff auf die Zwischenablage</string>
@@ -289,6 +294,8 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">Alle in deinem Team sehen diese Sammlung und können etwas hinzufügen.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Alles, was du kopierst, landet hier für %1$s. Große Dateien werden nur als Verweis gespeichert, ein 1,3-GB-Video kostet also 0 Byte.</string>
     <string name="exclude">Ausschließen</string>
+    <string name="export_activity_log">Aktivitätsprotokoll exportieren …</string>
+    <string name="export">Exportieren …</string>
     <string name="faveshare_can_t_open_its_library">FaveShare kann seine Bibliothek nicht öffnen</string>
     <string name="faveshare_copies_your_notes_into_c43932">FaveShare kopiert deine Notizen in die Favoriten. In Notizen bleibt alles, wie es ist.</string>
     <string name="faveshare_copies_your_reminders_into_7f86e8">FaveShare kopiert deine Erinnerungen in die Favoriten. In Erinnerungen bleibt alles unverändert.</string>
@@ -617,6 +624,7 @@
     <string name="reconnect_wi_fi">WLAN erneut verbinden</string>
     <string name="record_clipboard_history">Verlauf der Zwischenablage aufzeichnen</string>
     <string name="record_copies_again">Kopien wieder aufzeichnen</string>
+    <string name="records_what_you_do_in_faveshare_and_bf7615">Zeichnet auf, was du in FaveShare tust und was die App tut, um Probleme zu beheben. Bleibt auf diesem Gerät, bis du es teilst. Enthält nie den Inhalt deiner Favoriten.</string>
     <string name="reference_only_0_bytes_copied">Nur Verweis · 0 Byte kopiert</string>
     <string name="reference_source_missing">Verweis – Quelle fehlt</string>
     <string name="reminders">Erinnerungen</string>
@@ -701,6 +709,7 @@
     <string name="settings_fa67a3">Einstellungen …</string>
     <string name="share">Teilen</string>
     <string name="share_team_collections_with_someone_on_64246f">Teile Team-Sammlungen mit jemandem in diesem Netzwerk. Klicke auf „Einladen“; die Person tippt auf ihrem Gerät auf „Annehmen“.</string>
+    <string name="share_activity_log">Aktivitätsprotokoll teilen</string>
     <string name="share_the_clipboard_with_my_devices">Zwischenablage mit meinen Geräten teilen</string>
     <string name="share_to_wechat_whatsapp_mail_in_two_e8d55f">Mit zwei Tipps an WeChat, WhatsApp oder Mail senden</string>
     <string name="share_with_my_devices">Mit meinen Geräten teilen</string>

@@ -56,10 +56,12 @@ fun FaveRoot(model: AppModel, platform: Platform) {
                 }
                 ToastLayer(model)
             }
-            model.incomingInvite?.let { InvitePromptSheet(model, it) }
-            model.outgoing?.let { InvitingSheet(model, it) }
-            model.incomingJoin?.let { JoinRequestPromptSheet(model, it) }
-            model.outgoingJoin?.let { AskingToJoinSheet(model, it) }
+            model.incomingInvite?.let { LogScreen("Invitation prompt"); InvitePromptSheet(model, it) }
+            model.outgoing?.let { LogScreen("Inviting sheet"); InvitingSheet(model, it) }
+            model.incomingJoin?.let { LogScreen("Join request prompt"); JoinRequestPromptSheet(model, it) }
+            model.outgoingJoin?.let { LogScreen("Asking to join sheet"); AskingToJoinSheet(model, it) }
+            val depth = model.favoritesPath.size
+            LaunchedEffect(depth) { if (depth > 0) com.localpocket.core.ActivityLog.screen("Favorite detail ${model.favoritesPath.last().take(8)}") }
         }
     }
 }
@@ -150,9 +152,17 @@ fun ToastLayer(model: AppModel) {
     }
 }
 
+/** Writes "screen <name>" to the activity log once when this enters the composition. */
+@Composable
+fun LogScreen(name: String) {
+    LaunchedEffect(name) { com.localpocket.core.ActivityLog.screen(name) }
+}
+
 /** Shown when the library can't be opened. */
 @Composable
 fun StartupErrorView(message: String, retry: () -> Unit) {
+    LogScreen("Startup error")
+    LaunchedEffect(message) { com.localpocket.core.ActivityLog.error("error", "Library couldn't open: $message") }
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
     SystemBarIcons(dark)
     FaveTheme(dark = dark) {
@@ -161,7 +171,7 @@ fun StartupErrorView(message: String, retry: () -> Unit) {
             LogoMark(64.dp)
             Txt(t("FaveShare couldn't open your library"), Ty.title2)
             Txt(message, Ty.sub, Fave.colors.muted)
-            BigButton(t("Try again"), retry)
+            BigButton(t("Try again"), { com.localpocket.core.ActivityLog.ui("Try again (startup)"); retry() })
         }
     }
 }

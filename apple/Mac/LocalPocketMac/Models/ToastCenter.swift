@@ -25,6 +25,8 @@ final class ToastCenter {
     /// Shows a message. A newer toast replaces the current one (and its Undo).
     func show(_ message: String, style: Style = .info, undo: (@MainActor () async -> Void)? = nil) {
         let toast = Toast(message: message, style: style, hasUndo: undo != nil)
+        // Warnings and errors are logged with their text; other toasts can name the user's items.
+        if style == .warning || style == .error { ActivityLog.shownError(message) }
         current = toast
         undoAction = undo
         dismissTask?.cancel()

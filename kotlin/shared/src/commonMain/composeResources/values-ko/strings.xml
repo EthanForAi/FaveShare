@@ -79,6 +79,8 @@
     <string name="a_star_makes_a_full_copy_in_favorites_it_34a765">별표를 표시하면 즐겨찾기에 전체 사본이 만들어집니다. 원본을 삭제해도 유지되며 다른 기기로도 전달됩니다.</string>
     <string name="about">정보</string>
     <string name="accept">수락</string>
+    <string name="activity_log">활동 기록</string>
+    <string name="activity_log_saved">활동 기록을 저장했습니다</string>
     <string name="add">추가</string>
     <string name="add_app">앱 추가…</string>
     <string name="add_a_link">링크 추가</string>
@@ -153,12 +155,15 @@
     <string name="cleaning_up">정리 중…</string>
     <string name="cleaning">정리 중…</string>
     <string name="cleanup_removes_old_history_expired_b9d6ea">정리하면 오래된 기록, 만료된 캐시, 남은 임시 파일이 삭제됩니다. 즐겨찾기는 절대 변경되지 않습니다.</string>
-    <string name="clear">지우기</string>
+    <string name="clear_719ea3">지우기</string>
     <string name="clear_history_e16f97">기록 지우기</string>
     <string name="clear_history_f9da68">기록을 지우시겠습니까?</string>
+    <string name="clear_activity_log">활동 기록 지우기</string>
     <string name="clear_history_53b515">기록 지우기</string>
     <string name="clear_history_on_this_iphone">이 iPhone의 기록을 지우시겠습니까?</string>
     <string name="clear_search">검색 지우기</string>
+    <string name="clear_the_activity_log">활동 기록을 지우시겠습니까?</string>
+    <string name="clear_52c5aa">지우기…</string>
     <string name="clipboard">클립보드</string>
     <string name="clipboard_history">클립보드 기록</string>
     <string name="clipboard_access">클립보드 접근</string>
@@ -289,6 +294,8 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">팀의 모든 사람이 이 컬렉션을 보고 항목을 추가할 수 있습니다.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">복사한 모든 항목이 %1$s 동안 여기에 저장됩니다. 큰 파일은 포인터로만 보관되므로 1.3GB 동영상도 0바이트만 사용합니다.</string>
     <string name="exclude">제외</string>
+    <string name="export_activity_log">활동 기록 내보내기…</string>
+    <string name="export">내보내기…</string>
     <string name="faveshare_can_t_open_its_library">FaveShare에서 보관함을 열 수 없음</string>
     <string name="faveshare_copies_your_notes_into_c43932">FaveShare가 메모를 즐겨찾기로 복사합니다. 메모 앱의 메모는 그대로 남아 있어요.</string>
     <string name="faveshare_copies_your_reminders_into_7f86e8">FaveShare가 미리 알림을 즐겨찾기로 복사합니다. 원래 미리 알림은 그대로 남아 있습니다.</string>
@@ -617,6 +624,7 @@
     <string name="reconnect_wi_fi">Wi-Fi 다시 연결</string>
     <string name="record_clipboard_history">클립보드 기록 저장</string>
     <string name="record_copies_again">복사 다시 기록</string>
+    <string name="records_what_you_do_in_faveshare_and_bf7615">FaveShare에서 한 작업과 앱의 동작을 기록해 문제 해결에 도움을 줍니다. 공유하기 전까지 이 기기에만 있습니다. 즐겨찾기 내용은 절대 포함되지 않습니다.</string>
     <string name="reference_only_0_bytes_copied">참조 전용 · 0바이트 복사됨</string>
     <string name="reference_source_missing">참조 — 원본 없음</string>
     <string name="reminders">미리 알림</string>
@@ -701,6 +709,7 @@
     <string name="settings_fa67a3">설정…</string>
     <string name="share">공유</string>
     <string name="share_team_collections_with_someone_on_64246f">이 네트워크에 있는 사람과 팀 컬렉션을 공유하세요. 초대를 클릭하면 상대방이 자신의 기기에서 수락을 탭합니다.</string>
+    <string name="share_activity_log">활동 기록 공유</string>
     <string name="share_the_clipboard_with_my_devices">클립보드를 내 기기와 공유</string>
     <string name="share_to_wechat_whatsapp_mail_in_two_e8d55f">WeChat, WhatsApp, Mail로 탭 두 번에 공유</string>
     <string name="share_with_my_devices">내 기기와 공유</string>

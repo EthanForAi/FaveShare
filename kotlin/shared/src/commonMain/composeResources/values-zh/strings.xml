@@ -79,6 +79,8 @@
     <string name="a_star_makes_a_full_copy_in_favorites_it_34a765">点星标会在收藏中保存完整副本。即使删除原文件也会保留，并同步到你的其他设备。</string>
     <string name="about">关于</string>
     <string name="accept">接受</string>
+    <string name="activity_log">活动日志</string>
+    <string name="activity_log_saved">活动日志已存储</string>
     <string name="add">添加</string>
     <string name="add_app">添加应用…</string>
     <string name="add_a_link">添加链接</string>
@@ -153,12 +155,15 @@
     <string name="cleaning_up">正在清理…</string>
     <string name="cleaning">正在清理…</string>
     <string name="cleanup_removes_old_history_expired_b9d6ea">清理会删除旧的历史记录、过期缓存和残留的临时文件，不会动你的收藏。</string>
-    <string name="clear">清空</string>
+    <string name="clear_719ea3">清空</string>
     <string name="clear_history_e16f97">清空历史记录</string>
     <string name="clear_history_f9da68">清空历史记录？</string>
+    <string name="clear_activity_log">清除活动日志</string>
     <string name="clear_history_53b515">清除历史</string>
     <string name="clear_history_on_this_iphone">清除这台 iPhone 上的历史？</string>
     <string name="clear_search">清除搜索</string>
+    <string name="clear_the_activity_log">清除活动日志？</string>
+    <string name="clear_52c5aa">清除…</string>
     <string name="clipboard">剪贴板</string>
     <string name="clipboard_history">剪贴板历史</string>
     <string name="clipboard_access">剪贴板访问</string>
@@ -289,6 +294,8 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">团队中的每个人都能看到这个收藏夹，并可以往里添加。</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">你复制的内容会在这里保留 %1$s。大文件只保存引用，1.3 GB 的视频也只占 0 字节。</string>
     <string name="exclude">排除</string>
+    <string name="export_activity_log">导出活动日志…</string>
+    <string name="export">导出…</string>
     <string name="faveshare_can_t_open_its_library">FaveShare 无法打开资料库</string>
     <string name="faveshare_copies_your_notes_into_c43932">FaveShare 会把你的备忘录复制到收藏。备忘录里的内容保持原样。</string>
     <string name="faveshare_copies_your_reminders_into_7f86e8">FaveShare 会把你的提醒事项复制到收藏中。原提醒事项留在提醒事项里，不会改动。</string>
@@ -617,6 +624,7 @@
     <string name="reconnect_wi_fi">重新连接 Wi-Fi</string>
     <string name="record_clipboard_history">记录剪贴板历史</string>
     <string name="record_copies_again">重新开始记录</string>
+    <string name="records_what_you_do_in_faveshare_and_bf7615">记录你在 FaveShare 中的操作和 App 的运行情况，用于帮助解决问题。在你共享之前只保存在这台设备上。绝不包含你的收藏内容。</string>
     <string name="reference_only_0_bytes_copied">仅引用 · 未拷贝任何字节</string>
     <string name="reference_source_missing">引用 · 原文件已丢失</string>
     <string name="reminders">提醒事项</string>
@@ -701,6 +709,7 @@
     <string name="settings_fa67a3">设置…</string>
     <string name="share">分享</string>
     <string name="share_team_collections_with_someone_on_64246f">与此网络中的人共享团队收藏夹。点按“邀请”，对方在自己的设备上轻点“接受”。</string>
+    <string name="share_activity_log">共享活动日志</string>
     <string name="share_the_clipboard_with_my_devices">与我的设备共享剪贴板</string>
     <string name="share_to_wechat_whatsapp_mail_in_two_e8d55f">两下点击即可分享到微信、WhatsApp、邮件</string>
     <string name="share_with_my_devices">与我的设备共享</string>

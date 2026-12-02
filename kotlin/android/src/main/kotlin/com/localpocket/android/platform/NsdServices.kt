@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import com.localpocket.core.ActivityLog
 import com.localpocket.core.DiscoveryInfo
 import java.net.Inet4Address
 
@@ -30,13 +31,13 @@ class NsdAdvertiser(context: Context) : ServiceAdvertiser {
             for ((k, v) in info.txt) setAttribute(k, v)
         }
         val l = object : NsdManager.RegistrationListener {
-            override fun onServiceRegistered(s: NsdServiceInfo) { Log.i(TAG, "advertising ${s.serviceName}") }
-            override fun onRegistrationFailed(s: NsdServiceInfo, code: Int) { Log.w(TAG, "register failed $code") }
+            override fun onServiceRegistered(s: NsdServiceInfo) { Log.i(TAG, "advertising ${s.serviceName}"); ActivityLog.info("bonjour", "advertiser ready ${s.serviceName}") }
+            override fun onRegistrationFailed(s: NsdServiceInfo, code: Int) { Log.w(TAG, "register failed $code"); ActivityLog.error("bonjour", "advertiser failed (NSD code $code)") }
             override fun onServiceUnregistered(s: NsdServiceInfo) {}
             override fun onUnregistrationFailed(s: NsdServiceInfo, code: Int) {}
         }
         listener = l
-        runCatching { nsd.registerService(si, NsdManager.PROTOCOL_DNS_SD, l) }.onFailure { Log.w(TAG, "register", it) }
+        runCatching { nsd.registerService(si, NsdManager.PROTOCOL_DNS_SD, l) }.onFailure { Log.w(TAG, "register", it); ActivityLog.error("bonjour", "advertiser failed: ${it.message}") }
     }
 }
 
@@ -57,9 +58,9 @@ class NsdBrowser(context: Context) : ServiceBrowser {
         stop()
         lock = wifi?.createMulticastLock("FaveShare")?.apply { setReferenceCounted(false); acquire() }
         val l = object : NsdManager.DiscoveryListener {
-            override fun onDiscoveryStarted(t: String) {}
+            override fun onDiscoveryStarted(t: String) { ActivityLog.info("bonjour", "browser ready") }
             override fun onDiscoveryStopped(t: String) {}
-            override fun onStartDiscoveryFailed(t: String, code: Int) { Log.w(TAG, "discovery failed $code") }
+            override fun onStartDiscoveryFailed(t: String, code: Int) { Log.w(TAG, "discovery failed $code"); ActivityLog.error("bonjour", "browser failed (NSD code $code)") }
             override fun onStopDiscoveryFailed(t: String, code: Int) {}
             override fun onServiceFound(s: NsdServiceInfo) = main.post { enqueue(s) }.let {}
             override fun onServiceLost(s: NsdServiceInfo) = main.post {
@@ -67,7 +68,7 @@ class NsdBrowser(context: Context) : ServiceBrowser {
             }.let {}
         }
         discovery = l
-        runCatching { nsd.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, l) }.onFailure { Log.w(TAG, "discover", it) }
+        runCatching { nsd.discoverServices(serviceType, NsdManager.PROTOCOL_DNS_SD, l) }.onFailure { Log.w(TAG, "discover", it); ActivityLog.error("bonjour", "browser failed: ${it.message}") }
     }
 
     @Synchronized
@@ -91,7 +92,7 @@ class NsdBrowser(context: Context) : ServiceBrowser {
         val s = queue.removeFirstOrNull() ?: return
         resolving = true
         val l = object : NsdManager.ResolveListener {
-            override fun onResolveFailed(si: NsdServiceInfo, code: Int) = main.post { resolving = false; next() }.let {}
+            override fun onResolveFailed(si: NsdServiceInfo, code: Int) = main.post { ActivityLog.debug("bonjour", "resolve failed ${si.serviceName} (code $code)"); resolving = false; next() }.let {}
             override fun onServiceResolved(si: NsdServiceInfo) = main.post {
                 resolving = false
                 val addr = if (Build.VERSION.SDK_INT >= 34) si.hostAddresses.firstOrNull { it is Inet4Address } ?: si.hostAddresses.firstOrNull() else si.host

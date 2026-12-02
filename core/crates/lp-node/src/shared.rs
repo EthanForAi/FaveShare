@@ -89,7 +89,8 @@ impl Inner {
         let plog = self.store.membership_log()?;
         // Not while this device is leaving (it would take back what it is leaving), and only
         // from another current member of my My devices.
-        if *from == self.device || lock(&self.state).leaving || !membership::is_member(&plog, from) {
+        if *from == self.device || lock(&self.state).leaving || !membership::is_member(&plog, from)
+        {
             return Ok(false);
         }
         let st: SharedState =
@@ -335,7 +336,9 @@ impl Inner {
             return Ok(());
         };
         let log = self.store.membership_log()?;
-        if !membership::is_member(&log, &self.device) || membership::people(&log).name_of(&person) == Some(n) {
+        if !membership::is_member(&log, &self.device)
+            || membership::people(&log).name_of(&person) == Some(n)
+        {
             return Ok(());
         }
         let e = sign_entry(
@@ -395,7 +398,11 @@ impl Inner {
     }
 
     /// `joined_shared` with `shared_change` already held.
-    fn joined_shared_locked(self: &Arc<Self>, cfg: &GroupConfig, log: &[MemberEntry]) -> Result<()> {
+    fn joined_shared_locked(
+        self: &Arc<Self>,
+        cfg: &GroupConfig,
+        log: &[MemberEntry],
+    ) -> Result<()> {
         if self.shared.config()?.is_some() {
             self.forget_shared()?;
         }
@@ -444,7 +451,12 @@ impl Inner {
                     .shared
                     .config()?
                     .is_some_and(|c| c.group_id == cfg.group_id);
-            if same || self.shared.config()?.is_some_and(|c| c.group_id == cfg.group_id) {
+            if same
+                || self
+                    .shared
+                    .config()?
+                    .is_some_and(|c| c.group_id == cfg.group_id)
+            {
                 if self.merge_shared(log, &cfg.to_bytes()?)? {
                     self.hub.emit(CoreEvent::MembersChanged);
                 }
@@ -484,7 +496,11 @@ impl Inner {
             let mut t = self.store.now_hlc();
             let mut entries = Vec::new();
             for d in devices {
-                entries.push(sign_entry(&self.identity, MemberOp::Remove { device: d }, t));
+                entries.push(sign_entry(
+                    &self.identity,
+                    MemberOp::Remove { device: d },
+                    t,
+                ));
                 t = Hlc(t.0 + 1);
             }
             let ok = membership::accept_members(&log, &entries);
@@ -602,7 +618,11 @@ impl Inner {
 
 /// When `device` was admitted into the group of `log` (`st` = its derivation): the `Add` that
 /// made it a current member after its latest `Remove`. `None`: not a current member.
-fn admitted_at(log: &[MemberEntry], st: &membership::MembershipState, device: &DeviceId) -> Option<Hlc> {
+fn admitted_at(
+    log: &[MemberEntry],
+    st: &membership::MembershipState,
+    device: &DeviceId,
+) -> Option<Hlc> {
     let mut v: Vec<&MemberEntry> = log.iter().filter(|e| st.valid.contains(&e.id)).collect();
     v.sort_by_key(|e| (e.hlc, e.id));
     let mut at = None;
@@ -624,7 +644,9 @@ fn removed_by_teammate(log: &[MemberEntry], me: &DeviceId, my_person: DeviceId) 
     let st = membership::derive(log);
     let mut removes: Vec<&MemberEntry> = log
         .iter()
-        .filter(|e| st.valid.contains(&e.id) && matches!(&e.op, MemberOp::Remove { device } if device == me))
+        .filter(|e| {
+            st.valid.contains(&e.id) && matches!(&e.op, MemberOp::Remove { device } if device == me)
+        })
         .collect();
     removes.sort_by_key(|e| (e.hlc, e.id));
     // The group as it was just before `e`.

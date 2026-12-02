@@ -51,7 +51,10 @@ async fn invite(a: &Dev, b: &Dev, name: &str) {
     let out = a.node.invite(&inst).await.unwrap();
     wait_until(10, "invitation shown", || b.node.pending_invite().is_some()).await;
     let id = b.node.pending_invite().unwrap().id;
-    b.node.answer_invite(id, true, Some(name.into())).await.unwrap();
+    b.node
+        .answer_invite(id, true, Some(name.into()))
+        .await
+        .unwrap();
     wait_until(15, "answered", || {
         a.events
             .count(|e| matches!(e, CoreEvent::InviteAnswered { id: i, outcome: InviteOutcome::Joined, .. } if *i == out.id))
@@ -82,19 +85,30 @@ fn same_person(x: &Dev, y: &Dev) -> bool {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn my_other_device_joins_with_me() {
     let root = tmp();
-    let (a, b, c) = (dev("A", root.path()).await, dev("B", root.path()).await, dev("C", root.path()).await);
+    let (a, b, c) = (
+        dev("A", root.path()).await,
+        dev("B", root.path()).await,
+        dev("C", root.path()).await,
+    );
     link(&a, &b).await;
     browse(&[&a, &b, &c]);
     invite(&a, &c, "Cleo").await;
     browse(&[&a, &b, &c]);
-    wait_until(20, "B joined the shared group by itself", || b.node.group_state().unwrap().in_shared).await;
+    wait_until(20, "B joined the shared group by itself", || {
+        b.node.group_state().unwrap().in_shared
+    })
+    .await;
     browse(&[&a, &b, &c]);
     wait_until(20, "B sees C", || sees(&b, &c)).await;
     assert!(same_person(&a, &b));
     assert!(!same_person(&b, &c));
     let team = c.node.store().create_collection("Recipes", None).unwrap();
     c.node.store().set_collection_team(&team, true).unwrap();
-    let shared = c.node.store().create_text(FavoriteKind::Text, None, "Soup", Some(team)).unwrap();
+    let shared = c
+        .node
+        .store()
+        .create_text(FavoriteKind::Text, None, "Soup", Some(team))
+        .unwrap();
     let private_b = b.note("B only me");
     wait_until(20, "C's Team favorite reaches B", || b.has(&shared)).await;
     wait_until(20, "B's Only me reaches A", || a.has(&private_b)).await;
@@ -143,17 +157,30 @@ async fn whole_person_joins_even_a_device_that_was_offline() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn leaving_takes_all_my_devices_and_keeps_them_linked() {
     let root = tmp();
-    let (a, b, c) = (dev("A", root.path()).await, dev("B", root.path()).await, dev("C", root.path()).await);
+    let (a, b, c) = (
+        dev("A", root.path()).await,
+        dev("B", root.path()).await,
+        dev("C", root.path()).await,
+    );
     link(&a, &b).await;
     browse(&[&a, &b, &c]);
     invite(&a, &c, "Cleo").await;
     browse(&[&a, &b, &c]);
-    wait_until(20, "B in the shared group", || b.node.group_state().unwrap().in_shared).await;
+    wait_until(20, "B in the shared group", || {
+        b.node.group_state().unwrap().in_shared
+    })
+    .await;
     browse(&[&a, &b, &c]);
-    wait_until(20, "everyone connected", || a.online() >= 2 && b.online() >= 2).await;
+    wait_until(20, "everyone connected", || {
+        a.online() >= 2 && b.online() >= 2
+    })
+    .await;
 
     b.node.leave_shared().await.unwrap();
-    wait_until(20, "A left too", || !a.node.group_state().unwrap().in_shared).await;
+    wait_until(20, "A left too", || {
+        !a.node.group_state().unwrap().in_shared
+    })
+    .await;
     assert!(!b.node.group_state().unwrap().in_shared);
     wait_until(20, "C sees both go", || !sees(&c, &a) && !sees(&c, &b)).await;
     assert!(sees(&a, &b) && sees(&b, &a), "still My devices");
@@ -169,7 +196,11 @@ async fn leaving_takes_all_my_devices_and_keeps_them_linked() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn unlinking_a_device_takes_it_out_of_the_shared_group() {
     let root = tmp();
-    let (a, b, c) = (dev("A", root.path()).await, dev("B", root.path()).await, dev("C", root.path()).await);
+    let (a, b, c) = (
+        dev("A", root.path()).await,
+        dev("B", root.path()).await,
+        dev("C", root.path()).await,
+    );
     link(&a, &b).await;
     browse(&[&a, &b, &c]);
     invite(&a, &c, "Cleo").await;
@@ -203,7 +234,10 @@ async fn devices_linked_later_are_the_same_person_and_join_too() {
     assert!(same_person(&a, &d) && same_person(&b, &d), "transitive");
     browse(&[&a, &b, &c, &d]);
     wait_until(20, "A sees D as its device", || sees(&a, &d)).await;
-    wait_until(20, "D joined the shared group by itself", || d.node.group_state().unwrap().in_shared).await;
+    wait_until(20, "D joined the shared group by itself", || {
+        d.node.group_state().unwrap().in_shared
+    })
+    .await;
     browse(&[&a, &b, &c, &d]);
     wait_until(20, "C sees D", || sees(&c, &d)).await;
 }
@@ -224,7 +258,10 @@ async fn any_of_my_devices_can_invite() {
     browse(&[&a, &b, &c, &e]);
     invite(&a, &c, "Cleo").await;
     browse(&[&a, &b, &c, &e]);
-    wait_until(20, "B in the shared group", || b.node.group_state().unwrap().in_shared).await;
+    wait_until(20, "B in the shared group", || {
+        b.node.group_state().unwrap().in_shared
+    })
+    .await;
     browse(&[&a, &b, &c, &e]);
     invite(&b, &e, "Eve").await;
     browse(&[&a, &b, &c, &e]);

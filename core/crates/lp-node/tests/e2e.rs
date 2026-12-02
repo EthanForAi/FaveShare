@@ -424,7 +424,11 @@ async fn remove_member_then_change_password() {
         SyncPhase::RemovedFromGroup
     );
     // Still advertised so it can be invited again, but without a group tag (nobody dials it).
-    let txt = b.node.discovery_info().expect("still reachable for invites").txt;
+    let txt = b
+        .node
+        .discovery_info()
+        .expect("still reachable for invites")
+        .txt;
     assert!(txt.iter().all(|(k, _)| k != "g"));
     assert!(b.has(&before), "the removed device keeps its data");
     wait_until(5, "C learns the removal", || {
@@ -758,7 +762,11 @@ async fn bonjour_results_are_dialed_by_group_tag() {
     assert_eq!(n_with(Some("Mac mini")).as_deref(), Some("Mac mini"));
     assert_eq!(n_with(Some("iMac")).as_deref(), Some("iMac"));
     assert_eq!(n_with(Some("Wen's Mac")).as_deref(), Some("Mac"));
-    assert_eq!(n_with(Some("iPhone 17")).as_deref(), Some("Mac"), "must match the kind");
+    assert_eq!(
+        n_with(Some("iPhone 17")).as_deref(),
+        Some("Mac"),
+        "must match the kind"
+    );
     assert_eq!(n_with(None).as_deref(), Some("Mac"));
     assert_eq!(txt("c"), Some(a.node.short_code()));
     let peer = |tag: Option<String>| DiscoveredPeer {

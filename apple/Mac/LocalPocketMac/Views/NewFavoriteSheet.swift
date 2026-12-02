@@ -56,8 +56,8 @@ struct NewFavoriteSheet: View {
             HStack {
                 Text(kindHint).font(.system(size: 12)).foregroundStyle(LP.muted)
                 Spacer()
-                Button("Cancel") { dismiss() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
-                Button("Save to Favorites") { save() }
+                Button("Cancel") { ActivityLog.ui("Tapped Cancel"); dismiss() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Save to Favorites") { ActivityLog.ui("Tapped Save to Favorites"); save() }
                     .buttonStyle(.primaryPill)
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(saving)

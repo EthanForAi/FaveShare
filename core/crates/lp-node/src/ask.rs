@@ -45,9 +45,7 @@ pub const MAX_REQUESTS_PER_DEVICE: usize = 3;
 
 /// The member's answer to the request on screen.
 pub(crate) enum JoinDecision {
-    Accept {
-        reply: oneshot::Sender<Result<()>>,
-    },
+    Accept { reply: oneshot::Sender<Result<()>> },
     Decline,
 }
 
@@ -406,7 +404,9 @@ impl Inner {
             return Err(CoreError::NoGroup);
         }
         if self.check_request(req, &ch.peer)? != Check::Show {
-            return Err(CoreError::Invalid("the asking device cannot be added".into()));
+            return Err(CoreError::Invalid(
+                "the asking device cannot be added".into(),
+            ));
         }
         let joiner = ch.accept().await?;
         // Never one of my devices: the claim is checked without my My devices.
@@ -438,7 +438,12 @@ impl Inner {
             ));
         }
         let (_admitter, cfg, log) = ch
-            .join(&self.identity, &self.store.device_name(), self.device_kind, person)
+            .join(
+                &self.identity,
+                &self.store.device_name(),
+                self.device_kind,
+                person,
+            )
             .await?;
         self.enter_shared_by_join(&cfg, &log).await?;
         if let Some(n) = name {
@@ -483,7 +488,12 @@ mod tests {
     }
 
     async fn start(dir: &std::path::Path, name: &str) -> Node {
-        let mut cfg = NodeConfig::new(dir, name, Arc::new(MemorySecretStore::new()), Arc::new(Rec::default()));
+        let mut cfg = NodeConfig::new(
+            dir,
+            name,
+            Arc::new(MemorySecretStore::new()),
+            Arc::new(Rec::default()),
+        );
         cfg.listen_addr = Some(IpAddr::V4(Ipv4Addr::LOCALHOST));
         cfg.tuning.kdf = lp_crypto::KdfParams::INSECURE_TEST;
         cfg.tuning.maintenance_interval = None;
@@ -523,7 +533,10 @@ mod tests {
         j.peers_changed(vec![peer_of(&m)]);
         let id = j.nearby_devices()[0].id.clone();
         lock(&m.inner.invites).join_arrivals = std::iter::repeat_n(Instant::now(), 10).collect();
-        assert!(j.ask_to_join(&id, None).await.is_err(), "closed before the handshake");
+        assert!(
+            j.ask_to_join(&id, None).await.is_err(),
+            "closed before the handshake"
+        );
         assert!(m.pending_join_request().is_none());
         assert_eq!(lock(&m.inner.invites).join_arrivals.len(), 10);
 

@@ -132,6 +132,7 @@ final class NotesImportModel {
 
     /// File › Import from Apple Notes…
     func begin() {
+        ActivityLog.screen("Import from Apple Notes")
         guard requirePaid() else { return }
         guard phase != .importing else { isPresented = true; return }
         phase = .intro
@@ -149,7 +150,9 @@ final class NotesImportModel {
     /// Asks for access and lists the folders.
     func connect() async {
         phase = .connecting
-        switch await source.requestAccess() {
+        let access = await source.requestAccess()
+        ActivityLog.log(access == .granted ? .info : .warn, "perm", "Apple Notes access: \(access)")
+        switch access {
         case .granted: await loadFolders()
         case .denied: phase = .denied
         case .notesMissing: phase = .notesMissing
@@ -181,10 +184,12 @@ final class NotesImportModel {
     /// Whether Full Disk Access is on. Only called from this import (never at launch).
     func refreshStorageAccess() {
         storageAccess = storage?.hasAccess() ?? false
+        ActivityLog.change("perm", key: "fda", "Full Disk Access: \(storage == nil ? "not used (App Store edition)" : storageAccess ? "granted" : "not granted")")
     }
 
     /// Opens System Settings › Privacy & Security › Full Disk Access (only when the person clicks).
     func openFullDiskAccessSettings() {
+        ActivityLog.ui("Tapped Open Full Disk Access settings")
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") {
             NSWorkspace.shared.open(url)
         }
@@ -225,6 +230,7 @@ final class NotesImportModel {
     // MARK: Importing
 
     func startImport() async {
+        ActivityLog.ui("Tapped Import (Apple Notes)")
         guard phase == .choose, requirePaid() else { return }
         let chosen = rows.filter { $0.selected && $0.folder.noteCount > 0 }
         guard !chosen.isEmpty else { return }

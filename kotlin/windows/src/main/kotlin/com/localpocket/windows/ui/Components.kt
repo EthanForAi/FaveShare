@@ -154,7 +154,7 @@ fun Pill(
             .background(bg, shape)
             .then(if (kind == PillKind.GHOST) Modifier.border(FaveShape.hairline, c.line, shape) else Modifier)
             .background(if (pressed) Color.Black.copy(alpha = 0.08f) else Color.Transparent, shape)
-            .clickable(interaction, null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(interaction, null, enabled = enabled, role = Role.Button, onClick = { com.localpocket.core.ActivityLog.ui("Clicked ${tag ?: com.localpocket.core.ActivityLog.safeLabel(title)}"); onClick() })
             .semantics { contentDescription = title }
             .alpha(if (enabled) 1f else 0.45f)
             .padding(horizontal = if (kind == PillKind.TEXT) 6.dp else 12.dp),
@@ -177,7 +177,7 @@ fun IconPill(icon: ImageVector, label: String, tint: Color = Fave.colors.ink, en
         Box(
             Modifier.then(if (tag != null) Modifier.testTag(tag) else Modifier).size(30.dp).clip(shape)
                 .background(if (hovered) c.surface2 else c.surface, shape).border(FaveShape.hairline, c.line, shape)
-                .clickable(interaction, null, enabled = enabled, role = Role.Button, onClick = onClick)
+                .clickable(interaction, null, enabled = enabled, role = Role.Button, onClick = { com.localpocket.core.ActivityLog.ui("Clicked ${tag ?: com.localpocket.core.ActivityLog.safeLabel(label)}"); onClick() })
                 .semantics { contentDescription = label }
                 .alpha(if (enabled) 1f else 0.45f),
             contentAlignment = Alignment.Center,

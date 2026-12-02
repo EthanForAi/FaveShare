@@ -102,6 +102,8 @@ fun DevicesScreen(model: AppModel) {
         }
     }
 
+    if (showAddMine) LogScreen("Add my device sheet")
+    if (showAddress) LogScreen("Manual address sheet")
     if (showAddMine) AddMineSheet(model) { showAddMine = false }
     if (showAddress) ManualAddressSheet({ showAddress = false }) { e -> scope.launch { model.connect(e) } }
     naming?.let { cur ->

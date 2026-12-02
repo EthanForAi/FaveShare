@@ -26,7 +26,30 @@ enum BuildFlavor {
 ///   never touch the real library or the Keychain. Snapshot and self-test runs without
 ///   `-LPDataDir` get a fresh temporary folder.
 enum CoreProvider {
+    /// Starts the activity log before the core (start-up errors are logged too): `<data dir>/logs`,
+    /// process "app", for both editions. `-LPMock` runs outside tests/snapshots log into a temporary
+    /// folder so demo data never mixes with the real log.
+    static func startActivityLog() {
+        guard !ActivityLog.isActive else { return }
+        let base = LaunchOptions.useMock && !LaunchOptions.isolatedDataDirectory
+            ? FileManager.default.temporaryDirectory.appendingPathComponent("FaveShare-mock", isDirectory: true)
+            : LaunchOptions.dataDirectory
+        RustActivityLog.start(dir: base.appendingPathComponent("logs", isDirectory: true), process: "app", header: header())
+        ActivityLog.info("start", "Core: \(LaunchOptions.useMock ? "mock" : "rust"), edition \(BuildFlavor.fullFileAccess ? "Direct" : "App Store")")
+    }
+
+    static func header() -> [String] {
+        #if FULL_FILE_ACCESS
+        let edition = "Direct download" + (ActivityLog.appleEdition() == "Debug" ? " (Debug)" : "")
+        #else
+        let edition = "Mac App Store, " + ActivityLog.appleEdition()
+        #endif
+        return ActivityLog.makeHeader(edition: edition, osName: "macOS", model: MacModel.marketingName ?? "Mac",
+                                      deviceName: LaunchOptions.deviceName)
+    }
+
     static func makeCore() -> any LocalPocketCore {
+        startActivityLog()
         if LaunchOptions.useMock {
             let mock = MockCore(deviceName: LaunchOptions.deviceName, kind: .mac, hasGroup: !LaunchOptions.mockNoGroup)
             #if DEBUG
@@ -53,6 +76,7 @@ enum CoreProvider {
             return try RustCore.make(dataDirectory: dir, deviceName: LaunchOptions.deviceName, kind: .mac,
                                      profile: .desktop, secrets: secrets, options: .init(modelName: MacModel.marketingName))
         } catch {
+            ActivityLog.error("error", "Library could not be opened: \((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)")
             let alert = NSAlert()
             alert.alertStyle = .critical
             alert.messageText = String(localized: "FaveShare can't open its library")

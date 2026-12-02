@@ -91,8 +91,14 @@ pub enum FfiSendRefusal {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiSendOutcome {
     /// `stored` items are in the other device's History; `failed` arrived damaged.
-    Sent { stored: u32, failed: u32 },
-    Refused { reason: FfiSendRefusal, needed: u64 },
+    Sent {
+        stored: u32,
+        failed: u32,
+    },
+    Refused {
+        reason: FfiSendRefusal,
+        needed: u64,
+    },
 }
 
 impl From<SendOutcome> for FfiSendOutcome {
@@ -147,15 +153,26 @@ impl LocalPocketNode {
         items: Vec<FfiSendItem>,
         progress: Option<Arc<dyn FfiSendProgress>>,
     ) -> Result<FfiSendOutcome, FfiError> {
-        let target = did(&target_device_id)?;
-        let items: Vec<SendItem> = items.into_iter().map(Into::into).collect();
-        let node = self.node_handle()?;
-        let p = adapt(progress);
-        let out = self
-            .runtime()
-            .run(async move { Ok(node.send_items(&target, items, p).await?) })
-            .await?;
-        Ok(out.into())
+        let detail = format!(
+            "to={} {}",
+            crate::node::short(&target_device_id),
+            items_summary(&items)
+        );
+        let started = std::time::Instant::now();
+        let r: Result<FfiSendOutcome, FfiError> = async {
+            let target = did(&target_device_id)?;
+            let items: Vec<SendItem> = items.into_iter().map(Into::into).collect();
+            let node = self.node_handle()?;
+            let p = adapt(progress);
+            let out = self
+                .runtime()
+                .run(async move { Ok(node.send_items(&target, items, p).await?) })
+                .await?;
+            Ok(out.into())
+        }
+        .await;
+        log_send("send.items", &detail, started, &r);
+        r
     }
 
     /// What the iPhone Share Extension needs to send as this device ([`FfiKitSender`]):
@@ -224,6 +241,29 @@ impl FfiKitSender {
         items: Vec<FfiSendItem>,
         progress: Option<Arc<dyn FfiSendProgress>>,
     ) -> Result<FfiSendOutcome, FfiError> {
+        let detail = format!(
+            "to={} {} extra_endpoints={}",
+            crate::node::short(&target_device_id),
+            items_summary(&items),
+            extra_endpoints.join(",")
+        );
+        let started = std::time::Instant::now();
+        let r = self
+            .send_inner(target_device_id, extra_endpoints, items, progress)
+            .await;
+        log_send("send.kit", &detail, started, &r);
+        r
+    }
+}
+
+impl FfiKitSender {
+    async fn send_inner(
+        &self,
+        target_device_id: String,
+        extra_endpoints: Vec<String>,
+        items: Vec<FfiSendItem>,
+        progress: Option<Arc<dyn FfiSendProgress>>,
+    ) -> Result<FfiSendOutcome, FfiError> {
         let target = did(&target_device_id)?;
         let items: Vec<SendItem> = items.into_iter().map(Into::into).collect();
         let p = adapt(progress);
@@ -245,5 +285,48 @@ impl FfiKitSender {
             })
             .await?;
         Ok(out.into())
+    }
+}
+
+/// `items=2 (text 120 B, image 3.4 MB)`: kinds and sizes only, never names or text.
+fn items_summary(items: &[FfiSendItem]) -> String {
+    let parts: Vec<String> = items
+        .iter()
+        .take(10)
+        .map(|i| {
+            let size = match (&i.text, &i.path) {
+                (Some(t), _) => t.len() as u64,
+                (None, Some(p)) => std::fs::metadata(p).map(|m| m.len()).unwrap_or(0),
+                _ => 0,
+            };
+            format!("{} {size} B", crate::node::variant(&i.kind).to_lowercase())
+        })
+        .collect();
+    let more = if items.len() > 10 { ", …" } else { "" };
+    format!("items={} ({}{more})", items.len(), parts.join(", "))
+}
+
+fn log_send(
+    label: &str,
+    detail: &str,
+    started: std::time::Instant,
+    r: &Result<FfiSendOutcome, FfiError>,
+) {
+    use crate::activity_log::{write, FfiLogLevel};
+    let ms = started.elapsed().as_millis();
+    match r {
+        Ok(o) => write(
+            FfiLogLevel::Info,
+            "op",
+            &format!("{label} {detail} → {o:?} in {ms} ms"),
+        ),
+        Err(e) => write(
+            FfiLogLevel::Warn,
+            "op",
+            &format!(
+                "{label} {detail} → failed in {ms} ms: {}",
+                crate::node::error_summary(e)
+            ),
+        ),
     }
 }

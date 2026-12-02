@@ -19,7 +19,7 @@ struct LocalPocketApp: App {
                     .tint(LP.primary)
                     .task { await model.start() }
             case .failed(let message):
-                StartupErrorView(message: message) { boot = Boot.open() }
+                StartupErrorView(message: message) { ActivityLog.ui("Tapped Try again (startup error)"); boot = Boot.open() }
             }
         }
         .onChange(of: phase) { _, p in
@@ -48,7 +48,9 @@ enum Boot {
         do {
             return .ready(AppModel(core: try CoreProvider.makeCore()))
         } catch {
-            return .failed((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+            let text = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            ActivityLog.error("error", "Library could not be opened: \(text)")
+            return .failed(text)
         }
     }
 }
@@ -91,9 +93,9 @@ struct RootView: View {
         .animation(LP.spring, value: model.onboarding)
         .background(LP.bg.ignoresSafeArea())
         // Invitations from nearby devices show wherever the user is, onboarding included.
-        .sheet(item: $model.incomingInvite) { inv in InvitePromptSheet(invite: inv) }
+        .sheet(item: $model.incomingInvite, onDismiss: { ActivityLog.info("screen", "Closed invitation received sheet") }) { inv in InvitePromptSheet(invite: inv) }
         .sheet(item: $model.outgoing) { o in InvitingSheet(state: o) }
-        .sheet(item: $model.incomingJoin) { r in JoinRequestPromptSheet(request: r) }
+        .sheet(item: $model.incomingJoin, onDismiss: { ActivityLog.info("screen", "Closed join request sheet") }) { r in JoinRequestPromptSheet(request: r) }
         .sheet(item: $model.outgoingJoin) { o in AskingToJoinSheet(state: o) }
     }
 }

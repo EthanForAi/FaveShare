@@ -784,7 +784,11 @@ async fn invite_into_a_password_group() {
     .await;
     let (epoch, sepoch) = (ga.epoch, ga.shared_epoch);
     let bp = b.node.group_state().unwrap().my_person;
-    assert_eq!(a.node.remove_person(&bp).unwrap(), 1, "B's person: one device");
+    assert_eq!(
+        a.node.remove_person(&bp).unwrap(),
+        1,
+        "B's person: one device"
+    );
     wait_until(10, "the shared group's secret changes by itself", || {
         a.node.group_state().unwrap().shared_epoch > sepoch
     })
@@ -1112,7 +1116,11 @@ async fn the_inviter_removed_while_its_invitation_shows() {
     assert_eq!(inv.people[0], "Ann", "the inviter's person first");
 
     let ap = a.node.group_state().unwrap().my_person;
-    assert_eq!(x.node.remove_person(&ap).unwrap(), 1, "A's person: one device");
+    assert_eq!(
+        x.node.remove_person(&ap).unwrap(),
+        1,
+        "A's person: one device"
+    );
     wait_until(10, "A out of X's shared group", || {
         !a.node.group_state().unwrap().in_shared
     })

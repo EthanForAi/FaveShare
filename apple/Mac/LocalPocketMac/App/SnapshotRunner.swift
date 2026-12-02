@@ -46,6 +46,12 @@ enum SnapshotRunner {
                     }
                     try? await Task.sleep(for: .seconds(1.2))
                     await capture(window, env: env, to: out.appendingPathComponent("\(name)-\(suffix).png"))
+                    if name == "settings" {
+                        // The end of Settings (Storage, Activity log).
+                        Self.scrollToEnd(window.contentView)
+                        try? await Task.sleep(for: .milliseconds(500))
+                        await capture(window, env: env, to: out.appendingPathComponent("settings-end-\(suffix).png"))
+                    }
                 }
                 if mock {
                     // Nearby invites: the number while waiting, the answer, and an invitation here.
@@ -195,6 +201,17 @@ enum SnapshotRunner {
             try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?.write(to: url)
         }
         w.orderOut(nil)
+    }
+
+    /// Scrolls every vertical scroll view under `view` to its end.
+    static func scrollToEnd(_ view: NSView?) {
+        guard let view else { return }
+        if let sv = view as? NSScrollView, let doc = sv.documentView, doc.frame.height > sv.contentSize.height {
+            let y = doc.isFlipped ? doc.frame.height - sv.contentSize.height : 0
+            sv.contentView.scroll(to: NSPoint(x: 0, y: y))
+            sv.reflectScrolledClipView(sv.contentView)
+        }
+        view.subviews.forEach { scrollToEnd($0) }
     }
 
     static func render(_ view: NSView, flip: Bool = false) -> CGImage? {

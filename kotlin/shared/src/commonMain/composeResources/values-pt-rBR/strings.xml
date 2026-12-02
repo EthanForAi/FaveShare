@@ -79,6 +79,8 @@
     <string name="a_star_makes_a_full_copy_in_favorites_it_34a765">Uma estrela cria uma cópia completa em Favoritos. Ela permanece mesmo que você apague o original e vai para os seus outros dispositivos.</string>
     <string name="about">Sobre</string>
     <string name="accept">Aceitar</string>
+    <string name="activity_log">Registro de atividades</string>
+    <string name="activity_log_saved">Registro de atividades salvo</string>
     <string name="add">Adicionar</string>
     <string name="add_app">Adicionar App…</string>
     <string name="add_a_link">Adicionar um link</string>
@@ -153,12 +155,15 @@
     <string name="cleaning_up">Limpando…</string>
     <string name="cleaning">Limpando…</string>
     <string name="cleanup_removes_old_history_expired_b9d6ea">A limpeza remove o Histórico antigo, o cache expirado e arquivos temporários restantes. Os favoritos nunca são alterados.</string>
-    <string name="clear">Limpar</string>
+    <string name="clear_719ea3">Limpar</string>
     <string name="clear_history_e16f97">Limpar Histórico</string>
     <string name="clear_history_f9da68">Limpar o Histórico?</string>
+    <string name="clear_activity_log">Apagar registro de atividades</string>
     <string name="clear_history_53b515">Limpar histórico</string>
     <string name="clear_history_on_this_iphone">Limpar o histórico neste iPhone?</string>
     <string name="clear_search">Limpar busca</string>
+    <string name="clear_the_activity_log">Apagar o registro de atividades?</string>
+    <string name="clear_52c5aa">Apagar…</string>
     <string name="clipboard">Área de transferência</string>
     <string name="clipboard_history">Histórico da Área de Transferência</string>
     <string name="clipboard_access">Acesso à área de transferência</string>
@@ -289,6 +294,8 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">Todos na sua equipe veem esta coleção e podem adicionar itens.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Tudo o que você copia fica aqui por %1$s. Arquivos grandes são guardados como referência, então um vídeo de 1,3 GB ocupa 0 byte.</string>
     <string name="exclude">Excluir</string>
+    <string name="export_activity_log">Exportar registro de atividades…</string>
+    <string name="export">Exportar…</string>
     <string name="faveshare_can_t_open_its_library">O FaveShare não consegue abrir a biblioteca</string>
     <string name="faveshare_copies_your_notes_into_c43932">O FaveShare copia suas notas para Favoritos. Suas notas continuam no Notas, sem mudanças.</string>
     <string name="faveshare_copies_your_reminders_into_7f86e8">O FaveShare copia seus lembretes para os Favoritos. Seus lembretes ficam no Lembretes, sem mudanças.</string>
@@ -617,6 +624,7 @@
     <string name="reconnect_wi_fi">Reconectar Wi-Fi</string>
     <string name="record_clipboard_history">Registrar o Histórico da área de transferência</string>
     <string name="record_copies_again">Registrar cópias novamente</string>
+    <string name="records_what_you_do_in_faveshare_and_bf7615">Registra o que você faz no FaveShare e o que o app faz, para ajudar a resolver problemas. Fica neste dispositivo até você compartilhar. Nunca inclui o conteúdo dos seus favoritos.</string>
     <string name="reference_only_0_bytes_copied">Somente referência · 0 byte copiado</string>
     <string name="reference_source_missing">Referência — origem ausente</string>
     <string name="reminders">Lembretes</string>
@@ -701,6 +709,7 @@
     <string name="settings_fa67a3">Ajustes…</string>
     <string name="share">Compartilhar</string>
     <string name="share_team_collections_with_someone_on_64246f">Compartilhe coleções da equipe com alguém nesta rede. Clique em Convidar; a pessoa toca em Aceitar no dispositivo dela.</string>
+    <string name="share_activity_log">Compartilhar registro de atividades</string>
     <string name="share_the_clipboard_with_my_devices">Compartilhar a área de transferência com meus dispositivos</string>
     <string name="share_to_wechat_whatsapp_mail_in_two_e8d55f">Compartilhe no WeChat, WhatsApp ou Mail em dois toques</string>
     <string name="share_with_my_devices">Compartilhar com meus dispositivos</string>

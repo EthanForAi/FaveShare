@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import LocalPocketKit
 
 /// Interface types that matter for the Wi-Fi-only rule.
 public enum InterfaceKind: String, Sendable, Hashable {
@@ -90,6 +91,7 @@ public final class NetworkMonitor: NetworkPathProviding {
 
     func apply(_ kinds: Set<InterfaceKind>) {
         interfaces = kinds
+        ActivityLog.change("net", key: "interfaces", "Interfaces: \(kinds.isEmpty ? "none" : kinds.map(\.rawValue).sorted().joined(separator: ","))")
         // Reported even when the value is unchanged: a switch between two Wi-Fi networks keeps
         // "allowed" but the coordinator should re-advertise and re-browse on the new network.
         isAllowed = policy.allows(kinds)

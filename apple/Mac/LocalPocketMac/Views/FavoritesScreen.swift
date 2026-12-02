@@ -16,10 +16,10 @@ struct FavoritesScreen: View {
                 } search: {
                     SearchField(prompt: "Search titles, text, tags", text: $lib.search, focus: $searchFocused)
                 } trailing: {
-                    Button { Task { await lib.importWithPicker() } } label: { Label("Add files", systemImage: "doc.badge.plus") }
+                    Button { ActivityLog.ui("Tapped Add files"); Task { await lib.importWithPicker() } } label: { Label("Add files", systemImage: "doc.badge.plus") }
                         .buttonStyle(.ghostPill)
                         .help(Text("Choose files to save (⌘O). You can also drop files on the window."))
-                    Button { lib.showNewFavorite = true } label: { Label("New", systemImage: "plus") }
+                    Button { ActivityLog.ui("Tapped New"); lib.showNewFavorite = true } label: { Label("New", systemImage: "plus") }
                         .buttonStyle(.sunPill)
                         .help(Text("New text or link (⌘N)"))
                 }
@@ -242,17 +242,17 @@ struct FavoriteMenu: View {
             Button(item.pinned ? "Unpin" : "Pin to Top") { Task { await lib.togglePin(id: item.id) } }
         }
         if ids.contains(where: { id in lib.items.first { $0.id == id }.map { !$0.kind.isTextual && $0.localState == .local } ?? false }) {
-            Button("Show in Finder") { Task { await lib.showInFinder(ids: ids) } }
+            Button("Show in Finder") { ActivityLog.ui("Tapped Show in Finder"); Task { await lib.showInFinder(ids: ids) } }
         }
         Menu("Move to") {
-            Button("Unsorted") { Task { await lib.move(ids: ids, to: nil) } }
+            Button("Unsorted") { ActivityLog.ui("Tapped Unsorted"); Task { await lib.move(ids: ids, to: nil) } }
             Divider()
             ForEach(lib.collections) { c in
                 Button(c.name) { Task { await lib.move(ids: ids, to: c.id) } }
             }
         }
         Divider()
-        Button("Delete…", role: .destructive) { lib.requestDelete(ids: ids) }
+        Button("Delete…", role: .destructive) { ActivityLog.ui("Tapped Delete…"); lib.requestDelete(ids: ids) }
     }
 }
 
@@ -277,17 +277,17 @@ struct BulkPanel: View {
             Text("\(ids.count) favorites selected").font(LP.display(17, .semibold))
             Text("Move, share or delete them together.").font(.system(size: 13)).foregroundStyle(LP.muted)
             HStack(spacing: 6) {
-                Button { Task { await lib.copy(ids: ids) } } label: { Label("Copy", systemImage: "doc.on.doc") }.buttonStyle(.primaryPill)
-                Button { Task { await lib.share(ids: ids, from: anchor.view) } } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                Button { ActivityLog.ui("Tapped Copy"); Task { await lib.copy(ids: ids) } } label: { Label("Copy", systemImage: "doc.on.doc") }.buttonStyle(.primaryPill)
+                Button { ActivityLog.ui("Tapped Share"); Task { await lib.share(ids: ids, from: anchor.view) } } label: { Label("Share", systemImage: "square.and.arrow.up") }
                     .buttonStyle(.ghostPill)
                     .background(AnchorView(box: anchor))
-                Button { lib.requestDelete(ids: ids) } label: { Label("Delete", systemImage: "trash") }
+                Button { ActivityLog.ui("Tapped Delete"); lib.requestDelete(ids: ids) } label: { Label("Delete", systemImage: "trash") }
                     .buttonStyle(.ghostPill)
                     .foregroundStyle(LP.danger)
             }
             Card(title: "Move to") {
                 Menu {
-                    Button("Unsorted") { Task { await lib.move(ids: ids, to: nil) } }
+                    Button("Unsorted") { ActivityLog.ui("Tapped Unsorted"); Task { await lib.move(ids: ids, to: nil) } }
                     Divider()
                     ForEach(lib.collections) { c in Button(c.name) { Task { await lib.move(ids: ids, to: c.id) } } }
                 } label: {

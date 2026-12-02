@@ -1,5 +1,6 @@
 package com.localpocket.windows.platform
 
+import com.localpocket.core.ActivityLog
 import com.localpocket.core.DiscoveryInfo
 import com.sun.jna.Native
 import com.sun.jna.Pointer
@@ -107,7 +108,9 @@ fun windowsDnsSdAvailable(): Boolean = Os.isWindows && runCatching {
 class WindowsDnsSdAdvertiser : ServiceAdvertiser {
     private val api = DnsApi.INSTANCE
     private var request: DnsApi.RegisterRequest? = null
-    private val callback = object : DnsApi.RegisterComplete { override fun invoke(status: Int, ctx: Pointer?, instance: Pointer?) { instance?.let { api?.DnsServiceFreeInstance(it) } } }
+    private val callback = object : DnsApi.RegisterComplete { override fun invoke(status: Int, ctx: Pointer?, instance: Pointer?) {
+        if (status == 0) ActivityLog.info("bonjour", "advertiser ready (DNS-SD)") else ActivityLog.error("bonjour", "advertiser failed (DNS-SD status $status)")
+        instance?.let { api?.DnsServiceFreeInstance(it) } } }
 
     @Synchronized override fun update(info: DiscoveryInfo?) {
         val a = api ?: return
@@ -123,7 +126,8 @@ class WindowsDnsSdAdvertiser : ServiceAdvertiser {
         ) ?: return
         val r = DnsApi.RegisterRequest().apply { pServiceInstance = instance; pRegisterCompletionCallback = callback }
         r.write()
-        if (a.DnsServiceRegister(r, null) == DnsApi.DNS_REQUEST_PENDING) request = r
+        val rc = a.DnsServiceRegister(r, null)
+        if (rc == DnsApi.DNS_REQUEST_PENDING) request = r else ActivityLog.error("bonjour", "advertiser failed (DnsServiceRegister $rc)")
     }
 }
 
@@ -198,7 +202,9 @@ class WindowsDnsSdBrowser : ServiceBrowser {
         val req = DnsApi.BrowseRequest().apply { QueryName = WString("$t.local"); pBrowseCallback = browseCallback }
         val c = DnsApi.Cancel()
         request = req
-        cancel = if (a.DnsServiceBrowse(req, c) == DnsApi.DNS_REQUEST_PENDING) c else null
+        val rc = a.DnsServiceBrowse(req, c)
+        cancel = if (rc == DnsApi.DNS_REQUEST_PENDING) c else null
+        if (cancel == null) ActivityLog.error("bonjour", "browser failed (DnsServiceBrowse $rc)")
     }
 
     @Synchronized override fun start(serviceType: String) {
@@ -223,7 +229,9 @@ class WindowsDnsSdBrowser : ServiceBrowser {
  * Windows, and the macOS dev runs). `-Dlp.discovery=jmdns|windows|none` overrides.
  */
 fun platformDiscovery(): Pair<ServiceAdvertiser, ServiceBrowser> {
-    return when (System.getProperty("lp.discovery") ?: if (windowsDnsSdAvailable()) "windows" else "jmdns") {
+    val kind = System.getProperty("lp.discovery") ?: if (windowsDnsSdAvailable()) "windows" else "jmdns"
+    ActivityLog.info("bonjour", "discovery: $kind")
+    return when (kind) {
         "windows" -> WindowsDnsSdAdvertiser() to WindowsDnsSdBrowser()
         "none" -> NoAdvertiser() to NoBrowser()
         else -> JmDnsHolder().let { JmDnsAdvertiser(it) to JmDnsBrowser(it) }

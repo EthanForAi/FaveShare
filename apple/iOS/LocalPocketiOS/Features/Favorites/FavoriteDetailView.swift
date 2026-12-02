@@ -91,9 +91,10 @@ struct FavoriteDetailView: View {
                     if model.favoritesPath.last == s.id { model.favoritesPath.removeLast() } else { dismiss() }
                 }
             }
+            .logScreen("Delete confirm sheet")
         }
-        .sheet(isPresented: $showBlockedShare) { BlockedShareSheet(detail: d) }
-        .sheet(isPresented: $showEdit) { EditFavoriteSheet(detail: d) }
+        .sheet(isPresented: $showBlockedShare) { BlockedShareSheet(detail: d).logScreen("Share blocked sheet") }
+        .sheet(isPresented: $showEdit) { EditFavoriteSheet(detail: d).logScreen("Edit favorite sheet") }
         .quickLookPreview($quickLook)
         .fullScreenCover(item: $player) { item in
             VideoPlayer(player: AVPlayer(url: item.url)).ignoresSafeArea()
@@ -203,7 +204,7 @@ struct FavoriteDetailView: View {
         return Card {
             InfoRow(label: "Collection") {
                 Menu {
-                    Button("Unsorted") { Task { try? await model.core.move(ids: [s.id], toCollection: nil) } }
+                    Button("Unsorted") { ActivityLog.ui("Tapped Unsorted"); Task { try? await model.core.move(ids: [s.id], toCollection: nil) } }
                     ForEach(model.collections) { c in
                         Button(c.name) { Task { try? await model.core.move(ids: [s.id], toCollection: c.id) } }
                     }
@@ -295,10 +296,10 @@ struct FavoriteDetailView: View {
 
     private func actionBar(_ d: FavoriteDetail) -> some View {
         HStack(spacing: 10) {
-            Button { Task { await copy(d) } } label: { Label("Copy", systemImage: "doc.on.doc") }
+            Button { ActivityLog.ui("Tapped Copy"); Task { await copy(d) } } label: { Label("Copy", systemImage: "doc.on.doc") }
                 .buttonStyle(BigButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("detail.copy")
-            Button { Task { await share(d) } } label: { Label("Share", systemImage: "square.and.arrow.up") }
+            Button { ActivityLog.ui("Tapped Share"); Task { await share(d) } } label: { Label("Share", systemImage: "square.and.arrow.up") }
                 .buttonStyle(BigButtonStyle(kind: .primary))
                 .accessibilityIdentifier("detail.share")
         }
@@ -366,7 +367,7 @@ struct ConflictCard: View {
             Text("Both versions are safe. Choose the one to keep.").font(.subheadline).foregroundStyle(LP.muted)
             version(conflict.a, .a)
             version(conflict.b, .b)
-            Button("Keep both") { resolve(.keepBoth) }
+            Button("Keep both") { ActivityLog.ui("Tapped Keep both"); resolve(.keepBoth) }
                 .font(.subheadline.weight(.semibold))
                 .frame(minHeight: 44)
         }
@@ -379,7 +380,7 @@ struct ConflictCard: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("\(v.deviceName) · \(Fmt.day(v.editedAt))").font(.footnote.weight(.semibold)).foregroundStyle(LP.muted)
             Text(v.text).font(.subheadline).foregroundStyle(LP.ink)
-            Button("Keep this one") { resolve(choice) }.buttonStyle(PillButtonStyle())
+            Button("Keep this one") { ActivityLog.ui("Tapped Keep this one"); resolve(choice) }.buttonStyle(PillButtonStyle())
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
@@ -416,7 +417,7 @@ struct BlockedShareSheet: View {
             }
             .buttonStyle(BigButtonStyle())
             .accessibilityIdentifier("share.blocked.download")
-            Button("Not now") { dismiss() }.buttonStyle(BigButtonStyle(kind: .ghost))
+            Button("Not now") { ActivityLog.ui("Tapped Not now"); dismiss() }.buttonStyle(BigButtonStyle(kind: .ghost))
         }
         .padding(20)
         .presentationDetents([.height(340)])
@@ -452,8 +453,8 @@ struct EditFavoriteSheet: View {
             .keyboardDismissal()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.bold() }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { ActivityLog.ui("Tapped Cancel"); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { ActivityLog.ui("Tapped Save"); save() }.bold() }
             }
             .onAppear {
                 title = detail.summary.title

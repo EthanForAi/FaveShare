@@ -170,7 +170,11 @@ async fn link(admitter: &Dev, joiner: &Dev) {
 }
 
 /// `joiner` joins through `admitter` as a new person with the team password.
-async fn new_person(admitter: &Dev, joiner: &Dev, name: &str) -> lp_model::Result<lp_node::JoinResult> {
+async fn new_person(
+    admitter: &Dev,
+    joiner: &Dev,
+    name: &str,
+) -> lp_model::Result<lp_node::JoinResult> {
     joiner
         .node
         .join_as(
@@ -217,9 +221,12 @@ async fn two_people(root: &std::path::Path) -> [Dev; 4] {
     link(&m2, &p2).await;
     let all = [&m1, &m2, &p1, &p2];
     let want = ids(&all);
-    settle(30, "two people, four devices listed and connected", &all, || {
-        all_list(&all, &want) && all.iter().all(|d| d.online() == 3)
-    })
+    settle(
+        30,
+        "two people, four devices listed and connected",
+        &all,
+        || all_list(&all, &want) && all.iter().all(|d| d.online() == 3),
+    )
     .await;
     [m1, m2, p1, p2]
 }
@@ -248,7 +255,11 @@ async fn one_person_joins_through_three_different_admitters() {
         let g = d.node.group_state().unwrap();
         assert_eq!(g.members.len(), 4, "{}", d.name);
         assert!(g.members[0].is_self, "{}", d.name);
-        assert!(g.in_group && !g.in_shared && !g.removed && !g.is_team, "{}", d.name);
+        assert!(
+            g.in_group && !g.in_shared && !g.removed && !g.is_team,
+            "{}",
+            d.name
+        );
         assert_eq!(g.epoch, Some(1), "{}", d.name);
         assert_eq!(g.my_person, founder, "{}", d.name);
         assert_eq!(g.my_person_name.as_deref(), Some("Alice"), "{}", d.name);
@@ -325,14 +336,17 @@ async fn two_people_two_devices_each() {
     let all = [&m1, &m2, &p1, &p2];
     let (alice, bob) = (m1.node.device_id(), m2.node.device_id());
     settle(15, "person names known everywhere", &all, || {
-        all.iter().all(|d| {
-            members(d).iter().all(|m| m.person_name.is_some())
-        })
+        all.iter()
+            .all(|d| members(d).iter().all(|m| m.person_name.is_some()))
     })
     .await;
     for d in all {
         let g = d.node.group_state().unwrap();
-        assert!(g.in_group && g.in_shared && g.is_team && !g.removed, "{}", d.name);
+        assert!(
+            g.in_group && g.in_shared && g.is_team && !g.removed,
+            "{}",
+            d.name
+        );
         assert_eq!(g.shared_epoch, Some(1), "{}", d.name);
         assert_eq!(persons(d), BTreeSet::from([alice, bob]), "{}", d.name);
         for (o, kind, p, pn) in [
@@ -421,8 +435,16 @@ async fn set_person_name_reaches_all_four() {
         })
     })
     .await;
-    for (d, n) in [(&m1, "Ally"), (&p1, "Ally"), (&m2, "Robert"), (&p2, "Robert")] {
-        assert_eq!(d.node.group_state().unwrap().my_person_name.as_deref(), Some(n));
+    for (d, n) in [
+        (&m1, "Ally"),
+        (&p1, "Ally"),
+        (&m2, "Robert"),
+        (&p2, "Robert"),
+    ] {
+        assert_eq!(
+            d.node.group_state().unwrap().my_person_name.as_deref(),
+            Some(n)
+        );
         assert_eq!(persons(d).len(), 2);
     }
     shut(&all).await;
@@ -491,7 +513,13 @@ async fn wrong_device_code_then_the_right_one() {
     let addr = p1.addr().await;
     assert_eq!(
         p2.node
-            .join_as(&addr, PW, JoinChoice::MyDevice { code: "ZZZZ-ZZZZ".into() })
+            .join_as(
+                &addr,
+                PW,
+                JoinChoice::MyDevice {
+                    code: "ZZZZ-ZZZZ".into()
+                }
+            )
             .await,
         Err(CoreError::WrongDeviceCode)
     );
@@ -529,12 +557,17 @@ async fn reused_device_code_is_refused() {
         .await
         .unwrap();
     assert_eq!(
-        p1.node.join_as(&addr, PW, JoinChoice::MyDevice { code }).await,
+        p1.node
+            .join_as(&addr, PW, JoinChoice::MyDevice { code })
+            .await,
         Err(CoreError::WrongDeviceCode)
     );
     assert!(!p1.in_group());
     let two = ids(&[&m1, &m2]);
-    wait_until(10, "both list 2", || current(&m1) == two && current(&m2) == two).await;
+    wait_until(10, "both list 2", || {
+        current(&m1) == two && current(&m2) == two
+    })
+    .await;
     shut(&[&m1, &m2, &p1]).await;
 }
 
@@ -576,7 +609,11 @@ async fn device_code_only_works_on_the_device_that_issued_it() {
     let code = m1.node.new_device_code().unwrap();
     assert_eq!(
         p1.node
-            .join_as(&m2.addr().await, PW, JoinChoice::MyDevice { code: code.clone() })
+            .join_as(
+                &m2.addr().await,
+                PW,
+                JoinChoice::MyDevice { code: code.clone() }
+            )
             .await,
         Err(CoreError::WrongDeviceCode)
     );
@@ -605,7 +642,11 @@ async fn another_persons_code_does_not_work_at_my_device() {
     let code = m2.node.new_invite(true).unwrap().code;
     assert_eq!(
         p2.node
-            .join_as(&m1.addr().await, PW, JoinChoice::MyDevice { code: code.clone() })
+            .join_as(
+                &m1.addr().await,
+                PW,
+                JoinChoice::MyDevice { code: code.clone() }
+            )
             .await,
         Err(CoreError::WrongDeviceCode)
     );
@@ -643,7 +684,11 @@ async fn wrong_password_then_right_with_four_devices() {
     let addr = m2.addr().await;
     assert_eq!(
         p2.node
-            .join_as(&addr, "not the password!", JoinChoice::MyDevice { code: code.clone() })
+            .join_as(
+                &addr,
+                "not the password!",
+                JoinChoice::MyDevice { code: code.clone() }
+            )
             .await,
         Err(CoreError::WrongPassword)
     );
@@ -672,7 +717,12 @@ async fn reveal_password_on_each_of_four() {
     let [m1, m2, p1, p2] = one_person(root.path()).await;
     let all = [&m1, &m2, &p1, &p2];
     for d in all {
-        assert_eq!(d.node.reveal_password().unwrap().as_deref(), Some(PW), "{}", d.name);
+        assert_eq!(
+            d.node.reveal_password().unwrap().as_deref(),
+            Some(PW),
+            "{}",
+            d.name
+        );
         assert!(d.node.group_state().unwrap().password_known, "{}", d.name);
     }
     shut(&all).await;
@@ -694,7 +744,10 @@ async fn password_change_then_fourth_device_old_vs_new() {
     m2.join_mine(&m1, PW).await.unwrap();
     p1.join_mine(&m1, PW).await.unwrap();
     let three = [&m1, &m2, &p1];
-    settle(20, "three connected", &three, || three.iter().all(|d| d.online() == 2)).await;
+    settle(20, "three connected", &three, || {
+        three.iter().all(|d| d.online() == 2)
+    })
+    .await;
     p1.node.change_password(NEW_PW).await.unwrap();
     settle(15, "epoch 2 on the three", &three, || {
         three
@@ -705,13 +758,19 @@ async fn password_change_then_fourth_device_old_vs_new() {
     assert_eq!(p1.node.reveal_password().unwrap().as_deref(), Some(NEW_PW));
     assert_eq!(m1.node.reveal_password().unwrap(), None);
     assert_eq!(m2.node.reveal_password().unwrap(), None);
-    assert_eq!(p2.join_mine(&m2, PW).await.unwrap_err(), CoreError::WrongPassword);
+    assert_eq!(
+        p2.join_mine(&m2, PW).await.unwrap_err(),
+        CoreError::WrongPassword
+    );
     p2.join_mine(&m2, NEW_PW).await.unwrap();
     assert_eq!(p2.node.group_state().unwrap().epoch, Some(2));
     assert_eq!(p2.node.reveal_password().unwrap().as_deref(), Some(NEW_PW));
     let all = [&m1, &m2, &p1, &p2];
     let want = ids(&all);
-    settle(20, "four", &all, || all_list(&all, &want) && all.iter().all(|d| d.online() == 3)).await;
+    settle(20, "four", &all, || {
+        all_list(&all, &want) && all.iter().all(|d| d.online() == 3)
+    })
+    .await;
     shut(&all).await;
 }
 
@@ -731,9 +790,17 @@ async fn password_change_in_a_team_then_a_new_person_joins() {
     })
     .await;
     for d in all {
-        assert_eq!(d.node.group_state().unwrap().shared_epoch, Some(1), "{}", d.name);
+        assert_eq!(
+            d.node.group_state().unwrap().shared_epoch,
+            Some(1),
+            "{}",
+            d.name
+        );
     }
-    settle(10, "still connected", &all, || all.iter().all(|d| d.online() == 3)).await;
+    settle(10, "still connected", &all, || {
+        all.iter().all(|d| d.online() == 3)
+    })
+    .await;
     let m3 = mac("Mac3", root.path()).await;
     assert_eq!(
         new_person(&m1, &m3, "Cleo").await.unwrap_err(),
@@ -809,8 +876,18 @@ async fn concurrent_my_device_and_new_person_through_one_admitter() {
     let want = ids(&all);
     settle(30, "converged", &all, || all_list(&all, &want)).await;
     for d in all {
-        assert_eq!(member(d, &p1).unwrap().person, m1.node.device_id(), "{}", d.name);
-        assert_eq!(member(d, &p2).unwrap().person, m2.node.device_id(), "{}", d.name);
+        assert_eq!(
+            member(d, &p1).unwrap().person,
+            m1.node.device_id(),
+            "{}",
+            d.name
+        );
+        assert_eq!(
+            member(d, &p2).unwrap().person,
+            m2.node.device_id(),
+            "{}",
+            d.name
+        );
         assert_eq!(persons(d).len(), 2, "{}", d.name);
     }
     shut(&all).await;
@@ -838,8 +915,14 @@ async fn a_phone_removes_the_founder_mac() {
     })
     .await;
     assert_eq!(removed_events(&m1), 1);
-    assert_eq!(m1.node.sync_status().unwrap().phase, SyncPhase::RemovedFromGroup);
-    settle(10, "remaining connected", &rest, || rest.iter().all(|d| d.online() == 2)).await;
+    assert_eq!(
+        m1.node.sync_status().unwrap().phase,
+        SyncPhase::RemovedFromGroup
+    );
+    settle(10, "remaining connected", &rest, || {
+        rest.iter().all(|d| d.online() == 2)
+    })
+    .await;
     assert_eq!(m1.online(), 0);
     assert!(p2.node.group_state().unwrap().password_change_recommended);
     assert!(!m2.node.group_state().unwrap().password_change_recommended);
@@ -881,9 +964,15 @@ async fn other_persons_mac_cannot_remove_my_phone_alone() {
     hold(2000, &all).await;
     assert!(!p1.node.group_state().unwrap().in_shared, "stays out");
     assert!(!m1.node.group_state().unwrap().in_shared, "stays out");
-    assert!(!sees(&m2, &p1) && !sees(&p2, &p1), "Bob's devices never list it again");
+    assert!(
+        !sees(&m2, &p1) && !sees(&p2, &p1),
+        "Bob's devices never list it again"
+    );
     assert!(!sees(&p1, &m2) && !sees(&p1, &p2));
-    assert!(sees(&m1, &p1) && sees(&p1, &m1), "Alice's devices stay linked");
+    assert!(
+        sees(&m1, &p1) && sees(&p1, &m1),
+        "Alice's devices stay linked"
+    );
     for d in [&m1, &p1] {
         let g = d.node.group_state().unwrap();
         assert!(g.in_group && !g.removed, "{}", d.name);
@@ -903,7 +992,10 @@ async fn removal_while_offline_then_back() {
     let [m1, m2, p1, p2] = one_person(root.path()).await;
     let all = [&m1, &m2, &p1, &p2];
     p2.node.set_network_allowed(false);
-    settle(10, "Phone2 away", &all, || p2.online() == 0 && m1.online() == 2).await;
+    settle(10, "Phone2 away", &all, || {
+        p2.online() == 0 && m1.online() == 2
+    })
+    .await;
     m1.node.remove_member(&p2.node.device_id()).unwrap();
     let after = m1.note("after removing Phone2");
     let rest = [&m1, &m2, &p1];
@@ -911,14 +1003,23 @@ async fn removal_while_offline_then_back() {
     settle(15, "the three converge", &all, || all_list(&rest, &want)).await;
     assert!(!p2.node.group_state().unwrap().removed, "cannot know yet");
     p2.node.set_network_allowed(true);
-    settle(15, "Phone2 told", &all, || p2.node.group_state().unwrap().removed).await;
+    settle(15, "Phone2 told", &all, || {
+        p2.node.group_state().unwrap().removed
+    })
+    .await;
     hold(1000, &all).await;
     assert_eq!(removed_events(&p2), 1);
-    assert_eq!(p2.node.sync_status().unwrap().phase, SyncPhase::RemovedFromGroup);
+    assert_eq!(
+        p2.node.sync_status().unwrap().phase,
+        SyncPhase::RemovedFromGroup
+    );
     assert!(!p2.has(&after));
     assert!(rest.iter().all(|d| d.online() == 2));
     assert_eq!(p2.online(), 0);
-    wait_until(10, "Mac2 and Phone1 have the note", || m2.has(&after) && p1.has(&after)).await;
+    wait_until(10, "Mac2 and Phone1 have the note", || {
+        m2.has(&after) && p1.has(&after)
+    })
+    .await;
     shut(&all).await;
 }
 
@@ -942,7 +1043,10 @@ async fn removed_while_shut_down_learns_it_after_restart() {
         p2.node.group_state().unwrap().removed
     })
     .await;
-    assert_eq!(p2.node.sync_status().unwrap().phase, SyncPhase::RemovedFromGroup);
+    assert_eq!(
+        p2.node.sync_status().unwrap().phase,
+        SyncPhase::RemovedFromGroup
+    );
     assert!(all_list(&rest, &want));
     shut(&all).await;
 }
@@ -958,7 +1062,10 @@ async fn removed_phone_rejoins_through_the_other_phone() {
     let [m1, m2, p1, p2] = one_person(root.path()).await;
     let all = [&m1, &m2, &p1, &p2];
     m1.node.remove_member(&p2.node.device_id()).unwrap();
-    settle(10, "Phone2 told", &all, || p2.node.group_state().unwrap().removed).await;
+    settle(10, "Phone2 told", &all, || {
+        p2.node.group_state().unwrap().removed
+    })
+    .await;
     let missed = m2.note("written while Phone2 was out");
     p2.join_mine(&p1, PW).await.unwrap();
     let want = ids(&all);
@@ -1062,8 +1169,7 @@ async fn a_mac_leaves_one_person_group() {
     let rest = [&m1, &p1, &p2];
     let want = ids(&rest);
     settle(15, "the rest converge", &all, || {
-        all_list(&rest, &want)
-            && rest.iter().all(|d| removed_on(d, &m2) && d.online() == 2)
+        all_list(&rest, &want) && rest.iter().all(|d| removed_on(d, &m2) && d.online() == 2)
     })
     .await;
     let g = m2.node.group_state().unwrap();
@@ -1113,10 +1219,16 @@ async fn a_teammates_phone_becomes_my_device_by_invitation() {
     browse_all(&all);
     let inst = p2.node.discovery_info().expect("advertised").instance_name;
     let out = m1.node.invite_as(&inst, true).await.unwrap();
-    wait_until(10, "invitation shown", || p2.node.pending_invite().is_some()).await;
+    wait_until(10, "invitation shown", || {
+        p2.node.pending_invite().is_some()
+    })
+    .await;
     let id = p2.node.pending_invite().unwrap().id;
     p2.node.answer_invite(id, true, None).await.unwrap();
-    assert_eq!(invite_answer(&m1, out.id).await.0, lp_model::InviteOutcome::Joined);
+    assert_eq!(
+        invite_answer(&m1, out.id).await.0,
+        lp_model::InviteOutcome::Joined
+    );
     let want = ids(&all);
     let moved = || {
         person(&p2) == alice
@@ -1132,8 +1244,17 @@ async fn a_teammates_phone_becomes_my_device_by_invitation() {
     while start.elapsed() < Duration::from_millis(2000) {
         browse_all(&all);
         for d in all {
-            assert!(d.node.group_state().unwrap().in_shared, "{} stays in the team", d.name);
-            assert_eq!(shared_person(d, &p2), Some(alice), "Phone2 stays Alice's on {}", d.name);
+            assert!(
+                d.node.group_state().unwrap().in_shared,
+                "{} stays in the team",
+                d.name
+            );
+            assert_eq!(
+                shared_person(d, &p2),
+                Some(alice),
+                "Phone2 stays Alice's on {}",
+                d.name
+            );
         }
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
@@ -1172,7 +1293,10 @@ async fn everyone_but_the_last_leaves() {
     let p3 = phone("Phone3", root.path()).await;
     p3.join_mine(&m1, PW).await.unwrap();
     let two = ids(&[&m1, &p3]);
-    settle(10, "Phone3 in", &[&m1, &p3], || current(&m1) == two && current(&p3) == two).await;
+    settle(10, "Phone3 in", &[&m1, &p3], || {
+        current(&m1) == two && current(&p3) == two
+    })
+    .await;
     shut(&[&m1, &m2, &p1, &p2, &p3]).await;
 }
 
@@ -1184,7 +1308,10 @@ async fn a_mac_that_left_joins_again_through_a_phone() {
     let [m1, m2, p1, p2] = one_person(root.path()).await;
     let all = [&m1, &m2, &p1, &p2];
     m2.node.leave_group().await.unwrap();
-    settle(15, "others see it gone", &all, || !sees(&m1, &m2) && !sees(&p2, &m2)).await;
+    settle(15, "others see it gone", &all, || {
+        !sees(&m1, &m2) && !sees(&p2, &m2)
+    })
+    .await;
     m2.join_mine(&p2, PW).await.unwrap();
     let want = ids(&all);
     settle(20, "four again", &all, || {
@@ -1215,7 +1342,12 @@ async fn joining_a_group_you_are_already_in() {
     let want = ids(&all);
     for d in all {
         assert_eq!(current(d), want, "{}", d.name);
-        assert_eq!(persons(d), BTreeSet::from([m1.node.device_id()]), "{}", d.name);
+        assert_eq!(
+            persons(d),
+            BTreeSet::from([m1.node.device_id()]),
+            "{}",
+            d.name
+        );
     }
     shut(&all).await;
 }
@@ -1238,11 +1370,17 @@ async fn join_through_an_unreachable_admitter_then_another() {
     // know as a member (TC17), and with Mac1 gone nobody it accepts could tell it.
     let three = [&m1, &m2, &p1];
     let want3 = ids(&three);
-    settle(15, "the three list each other", &three, || all_list(&three, &want3)).await;
+    settle(15, "the three list each other", &three, || {
+        all_list(&three, &want3)
+    })
+    .await;
     let code = m1.node.new_device_code().unwrap();
     let addr = m1.addr().await;
     m1.node.shutdown().await;
-    let r = p2.node.join_as(&addr, PW, JoinChoice::MyDevice { code }).await;
+    let r = p2
+        .node
+        .join_as(&addr, PW, JoinChoice::MyDevice { code })
+        .await;
     assert!(matches!(r, Err(CoreError::Io(_))), "{r:?}");
     assert!(!p2.in_group());
     p2.join_mine(&p1, PW).await.unwrap();
@@ -1273,7 +1411,8 @@ async fn admitter_shut_down_mid_join() {
     let paddr = proxy.addr();
     let start = Instant::now();
     let h = tokio::spawn(async move {
-        node.join_as(&paddr, PW, JoinChoice::MyDevice { code }).await
+        node.join_as(&paddr, PW, JoinChoice::MyDevice { code })
+            .await
     });
     tokio::time::sleep(Duration::from_millis(300)).await;
     m1.node.shutdown().await;
@@ -1360,7 +1499,10 @@ async fn reinstall_with_surviving_keychain_rejoins_as_a_new_device() {
     }
     m1.node.remove_member(&old_id).unwrap();
     let want = ids(&all);
-    settle(15, "old entry removed everywhere", &all, || all_list(&all, &want)).await;
+    settle(15, "old entry removed everywhere", &all, || {
+        all_list(&all, &want)
+    })
+    .await;
     shut(&all).await;
 }
 
@@ -1405,7 +1547,10 @@ async fn removed_event_once_per_removal_after_rejoining() {
         })
         .await;
         p2.node.remove_member(&p1.node.device_id()).unwrap();
-        settle(10, "told again", &all, || p1.node.group_state().unwrap().removed).await;
+        settle(10, "told again", &all, || {
+            p1.node.group_state().unwrap().removed
+        })
+        .await;
         hold(1500, &all).await;
     }
     assert_eq!(removed_events(&p1), 2);
@@ -1428,16 +1573,28 @@ async fn a_removed_phone_cannot_change_the_group() {
     let all = [&m1, &m2, &p1, &p2];
     m1.node.remove_member(&p2.node.device_id()).unwrap();
     settle(10, "told", &all, || p2.node.group_state().unwrap().removed).await;
-    assert_eq!(p2.node.change_password(NEW_PW).await, Err(CoreError::NotMember));
-    assert_eq!(p2.node.set_person_name("Mallory"), Err(CoreError::NotMember));
-    assert_eq!(p2.node.remove_member(&m1.node.device_id()), Err(CoreError::NotMember));
+    assert_eq!(
+        p2.node.change_password(NEW_PW).await,
+        Err(CoreError::NotMember)
+    );
+    assert_eq!(
+        p2.node.set_person_name("Mallory"),
+        Err(CoreError::NotMember)
+    );
+    assert_eq!(
+        p2.node.remove_member(&m1.node.device_id()),
+        Err(CoreError::NotMember)
+    );
     hold(800, &all).await;
     let rest = [&m1, &m2, &p1];
     let want = ids(&rest);
     for d in rest {
         assert_eq!(current(d), want);
         assert_eq!(d.node.group_state().unwrap().epoch, Some(1));
-        assert_eq!(d.node.group_state().unwrap().my_person_name.as_deref(), Some("Alice"));
+        assert_eq!(
+            d.node.group_state().unwrap().my_person_name.as_deref(),
+            Some("Alice")
+        );
     }
     shut(&all).await;
 }
@@ -1455,7 +1612,10 @@ async fn remove_person_while_one_of_their_devices_is_offline() {
     m2.node.set_network_allowed(false);
     settle(10, "Mac2 away", &all, || m2.online() == 0).await;
     assert_eq!(m1.node.remove_person(&person(&m2)).unwrap(), 2);
-    settle(15, "Phone2 out", &all, || !p2.node.group_state().unwrap().in_shared).await;
+    settle(15, "Phone2 out", &all, || {
+        !p2.node.group_state().unwrap().in_shared
+    })
+    .await;
     m2.node.set_network_allowed(true);
     let alice = ids(&[&m1, &p1]);
     let bob = ids(&[&m2, &p2]);

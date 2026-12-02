@@ -1,5 +1,6 @@
 package com.localpocket.windows.model
 
+import com.localpocket.core.ActivityLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -131,6 +132,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
 
     /** Creates the group (no password to pick). Returns an error message for the form, or null on success. */
     suspend fun createGroup(personName: String? = null): String? {
+        ActivityLog.ui("Create group")
         val n = personName?.trim()
         return try {
             core.createGroup(GroupSecret.random(), n?.ifEmpty { null })
@@ -143,6 +145,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
 
     /** Removes one of my own devices (a teammate's devices go only with "Remove <person>"). */
     suspend fun confirmRemove() {
+        ActivityLog.ui("Remove device confirmed")
         val d = memberToRemove ?: return
         memberToRemove = null
         if (!isMine(d, group)) return
@@ -178,6 +181,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
     val busy: Boolean get() = outgoing != null || outgoingJoin != null
 
     suspend fun invite(d: NearbyDevice, mine: Boolean = false) {
+        ActivityLog.ui("Invite ${d.id.take(8)} (${if (mine) "Add my device" else "teammate"})")
         if (!requirePaid() || busy) return
         try {
             val inv = core.invite(d.id, mine)
@@ -189,6 +193,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
     }
 
     suspend fun cancelOutgoing() {
+        ActivityLog.ui("Cancel invitation")
         val o = outgoing
         if (o != null && o.outcome == null) runCatching { core.cancelInvite(o.invite.id) }
         outgoing = null
@@ -209,6 +214,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
 
     /** Asks a nearby device to let this person join its shared group, as [name] (else my name in the team). */
     suspend fun askToJoin(d: NearbyDevice, name: String? = null) {
+        ActivityLog.ui("Ask to join ${d.id.take(8)}")
         if (!requirePaid() || busy) return
         val n = name?.trim()?.takeIf { it.isNotEmpty() } ?: group.myPersonName
         earlyJoinAnswer = null
@@ -226,6 +232,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
 
     /** [shown]: the request the sheet showed (the model's copy may be gone or newer by the time this runs). */
     suspend fun cancelOutgoingJoin(shown: OutgoingJoin? = null) {
+        ActivityLog.ui("Cancel ask to join")
         val o = shown ?: outgoingJoin
         if (o != null && o.outcome == null) runCatching { core.cancelJoinRequest(o.id) }
         if (shown == null || outgoingJoin?.id == shown.id) outgoingJoin = null
@@ -243,6 +250,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
 
     /** Accept (they join as a new person) or decline the request on screen. */
     suspend fun answerJoinRequest(req: IncomingJoinRequest, accept: Boolean) {
+        ActivityLog.ui(if (accept) "Accept join request" else "Decline join request")
         if (accept && !requirePaid()) return
         try {
             core.answerJoinRequest(req.id, accept)
@@ -267,6 +275,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
     }
 
     suspend fun answerInvite(inv: IncomingInvite, accept: Boolean, name: String): String? {
+        ActivityLog.ui(if (accept) "Accept invitation" else "Decline invitation")
         if (accept && !requirePaid()) return t("Syncing needs a FaveShare subscription.")
         val n = name.trim()
         return try {
@@ -297,6 +306,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
     // Leaving, removing people
 
     suspend fun leaveGroup() {
+        ActivityLog.ui("Leave group")
         try {
             core.leaveGroup()
             toasts.show(t("This Mac stopped syncing. Its favorites stay here."))
@@ -305,6 +315,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
     }
 
     suspend fun leaveShared() {
+        ActivityLog.ui("Leave shared group")
         try {
             core.leaveSharedGroup()
             refresh()
@@ -313,6 +324,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
     }
 
     suspend fun confirmRemovePerson() {
+        ActivityLog.ui("Remove person confirmed")
         val p = personToRemove ?: return
         personToRemove = null
         try {
@@ -323,6 +335,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
     }
 
     suspend fun setPersonName(name: String): String? {
+        ActivityLog.ui("Set your name")
         val n = name.trim()
         if (n.isEmpty()) return t("Type your name.")
         return try {
@@ -337,6 +350,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
         LocalAddress.parse(address)?.let { PeerEndpoint(it.host, it.port, it.host, DeviceKind.OTHER, null, null) }
 
     suspend fun connect(address: String): String? {
+        ActivityLog.ui("Connect to an address")
         val a = LocalAddress.parse(address) ?: return t("Type the address as shown on the other device, like 192.168.1.20:52011.")
         return try {
             core.addPeer(a.host, a.port)

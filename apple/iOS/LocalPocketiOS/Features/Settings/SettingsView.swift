@@ -85,9 +85,10 @@ struct SettingsView: View {
                         }
                     } label: { Label(cleaning ? "Cleaning up…" : "Clean up now", systemImage: "sparkles") }
                     .disabled(cleaning)
-                    NavigationLink { TrashView() } label: { Label("Recently Deleted", systemImage: "trash") }
+                    NavigationLink { TrashView().logScreen("Recently Deleted") } label: { Label("Recently Deleted", systemImage: "trash") }
                 }
 
+                ActivityLogSection()
 
                 Section {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "–")
@@ -111,6 +112,52 @@ struct SettingsView: View {
             .keyboardDismissal()
             .toolbar(.hidden, for: .navigationBar)
             .task(id: model.libraryVersion) { report = try? await model.core.storageReport() }
+            .onAppear { ActivityLog.screen("Settings") }
+        }
+    }
+}
+
+/// Settings › Activity log: share the log file (share sheet) or clear it (docs/activity-log.md).
+struct ActivityLogSection: View {
+    @Environment(AppModel.self) private var model
+    @State private var bytes: UInt64 = ActivityLog.totalBytes
+    @State private var confirmClear = false
+
+    var body: some View {
+        Section {
+            Button {
+                ActivityLog.ui("Tapped Share activity log")
+                do {
+                    let url = try ActivityLog.exportToTemporaryFile(deviceName: CoreProvider.deviceName)
+                    ShareService.present([url])
+                } catch { model.showError(error) }
+                bytes = ActivityLog.totalBytes
+            } label: {
+                LabeledContent {
+                    Text(Fmt.bytes(Int64(bytes))).monospacedDigit()
+                } label: {
+                    Label("Share activity log", systemImage: "doc.text.magnifyingglass")
+                }
+            }
+            .accessibilityIdentifier("settings.shareLog")
+            Button(role: .destructive) {
+                ActivityLog.ui("Tapped Clear activity log")
+                confirmClear = true
+            } label: {
+                Label("Clear activity log", systemImage: "trash")
+            }
+            .accessibilityIdentifier("settings.clearLog")
+        } header: { Text("Activity log") } footer: {
+            Text("Records what you do in FaveShare and what it does, to help fix problems. Stays on this device until you share it. Never includes the content of your favorites.")
+        }
+        .onAppear { bytes = ActivityLog.totalBytes }
+        .confirmationDialog(Text("Clear the activity log?"), isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear activity log", role: .destructive) { ActivityLog.ui("Tapped Clear activity log");
+                ActivityLog.clear()
+                ActivityLog.ui("Cleared activity log")
+                bytes = ActivityLog.totalBytes
+            }
+            Button("Cancel", role: .cancel) { ActivityLog.ui("Cancelled Clear activity log") }
         }
     }
 }
@@ -166,7 +213,7 @@ struct TrashView: View {
                         Text("\(t.daysLeft) days left").font(.caption).foregroundStyle(LP.muted)
                     }
                     Spacer()
-                    Button("Restore") {
+                    Button("Restore") { ActivityLog.ui("Tapped Restore");
                         Task {
                             try? await model.core.restore(ids: [t.id])
                             model.show(model.onMyDevices(String(localized: "Restored on all your devices"), alone: String(localized: "Restored")),
@@ -176,7 +223,7 @@ struct TrashView: View {
                     .buttonStyle(PillButtonStyle())
                 }
                 .swipeActions {
-                    Button(role: .destructive) { purging = t } label: { Label("Delete now", systemImage: "trash") }
+                    Button(role: .destructive) { ActivityLog.ui("Tapped Delete now"); purging = t } label: { Label("Delete now", systemImage: "trash") }
                 }
             }
         }
@@ -187,7 +234,7 @@ struct TrashView: View {
         .task(id: model.libraryVersion) { items = (try? await model.core.trash()) ?? [] }
         .confirmationDialog(Text("Delete “\(purging?.title ?? "")” for good?"), isPresented: Binding(get: { purging != nil }, set: { if !$0 { purging = nil } }),
                             titleVisibility: .visible, presenting: purging) { t in
-            Button("Delete on all devices", role: .destructive) { Task { try? await model.core.purge(ids: [t.id]) } }
+            Button("Delete on all devices", role: .destructive) { ActivityLog.ui("Tapped Delete on all devices"); Task { try? await model.core.purge(ids: [t.id]) } }
         } message: { _ in Text("This can't be undone.") }
     }
 }
@@ -210,15 +257,15 @@ struct DeveloperSection: View {
                 if let code = model.groupState?.shortCode { LabeledContent("This iPhone's code", value: code) }
             }
             if let mac = model.demoMac {
-                Button("Add a note on the Mac") { Task { await mac.addNote() } }
+                Button("Add a note on the Mac") { ActivityLog.ui("Tapped Add a note on the Mac"); Task { await mac.addNote() } }
                     .accessibilityIdentifier("dev.macNote")
                 Toggle("Mac on Wi-Fi", isOn: Binding(get: { mac.wifi }, set: { v in Task { await mac.setWiFi(v); await model.reloadGroup() } }))
-                Button("Mac removes this iPhone", role: .destructive) { Task { await mac.removeIPhone(model.core.deviceId) } }
+                Button("Mac removes this iPhone", role: .destructive) { ActivityLog.ui("Tapped Mac removes this iPhone"); Task { await mac.removeIPhone(model.core.deviceId) } }
             }
             Toggle("This iPhone on Wi-Fi", isOn: Binding(get: { model.coordinator.networkOverride != false },
                                                          set: { model.coordinator.networkOverride = $0 ? nil : false }))
-            Button("Show onboarding") { model.onboarding = .welcome }
-            Button("Ingest Share inbox now") { Task { await model.ingestInbox() } }
+            Button("Show onboarding") { ActivityLog.ui("Tapped Show onboarding"); model.onboarding = .welcome }
+            Button("Ingest Share inbox now") { ActivityLog.ui("Tapped Ingest Share inbox now"); Task { await model.ingestInbox() } }
             LabeledContent("App Group", value: AppGroup.isProvisioned ? "shared" : "local fallback")
             if let port = model.coordinator.advertised?.port { LabeledContent("Listening on port", value: String(port)) }
             LabeledContent("Bonjour", value: model.coordinator.advertised?.instanceName ?? "not advertising")

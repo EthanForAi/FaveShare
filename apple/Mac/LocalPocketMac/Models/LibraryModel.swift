@@ -4,6 +4,14 @@ import LocalPocketKit
 
 /// Sidebar destinations of the main window.
 enum SidebarItem: Hashable {
+    /// For the activity log: never a collection's name.
+    var logName: String {
+        switch self {
+        case .collection(let id): return "collection \(ActivityLog.short(id))"
+        default: return "\(self)"
+        }
+    }
+
     case all
     case unsorted
     case collection(String)
@@ -43,6 +51,7 @@ final class LibraryModel {
     var sidebar: SidebarItem = .all {
         didSet {
             guard oldValue != sidebar else { return }
+            ActivityLog.screen(sidebar.logName)
             search = ""
             kindFilter = .all
             selection = []
@@ -73,7 +82,7 @@ final class LibraryModel {
 
     // MARK: Sheets and dialogs
 
-    var showNewFavorite = false
+    var showNewFavorite = false { didSet { if showNewFavorite && !oldValue { ActivityLog.screen("New favorite sheet") } } }
     var pendingDelete: [String]?
     var pendingPurge: [String]?
     var collectionEditor: CollectionEditor?

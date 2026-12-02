@@ -31,7 +31,14 @@ async fn start_kind(name: &str, dir: &Path, kind: DeviceKind) -> Dev {
     let profile = profile_of(kind);
     let secrets = Arc::new(lp_node::MemorySecretStore::new());
     let events = Arc::new(Recorder::default());
-    let mut cfg = node_config(name, dir, profile, tuning(), secrets.clone(), events.clone());
+    let mut cfg = node_config(
+        name,
+        dir,
+        profile,
+        tuning(),
+        secrets.clone(),
+        events.clone(),
+    );
     cfg.device_kind = kind;
     let node = lp_node::Node::start(cfg).await.expect("node starts");
     let d = Dev {
@@ -143,7 +150,10 @@ async fn invite_code_join_every_ordered_platform_pair() {
 // three distinct persons; person names "Ben"/"Cleo" visible on the founder.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn password_join_new_people_android_windows_into_apple_team() {
-    for (fk, fname) in [(DeviceKind::Mac, "Anna's Mac"), (DeviceKind::Iphone, "Anna's iPhone")] {
+    for (fk, fname) in [
+        (DeviceKind::Mac, "Anna's Mac"),
+        (DeviceKind::Iphone, "Anna's iPhone"),
+    ] {
         let root = tmp();
         let f = start_kind(fname, &root.path().join("f"), fk).await;
         let and = start_kind("Pixel 9", &root.path().join("a"), DeviceKind::Android).await;
@@ -158,11 +168,23 @@ async fn password_join_new_people_android_windows_into_apple_team() {
         .await;
         assert!(!and.in_group());
         and.node
-            .join_as(&addr, PW, JoinChoice::NewPerson { name: Some("Ben".into()) })
+            .join_as(
+                &addr,
+                PW,
+                JoinChoice::NewPerson {
+                    name: Some("Ben".into()),
+                },
+            )
             .await
             .unwrap();
         win.node
-            .join_as(&addr, PW, JoinChoice::NewPerson { name: Some("Cleo".into()) })
+            .join_as(
+                &addr,
+                PW,
+                JoinChoice::NewPerson {
+                    name: Some("Cleo".into()),
+                },
+            )
             .await
             .unwrap();
         wait_until(10, "everyone sees three devices", || {
@@ -211,7 +233,12 @@ async fn password_join_new_people_android_windows_into_apple_team() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn discovery_txt_for_android_and_windows_members() {
     let root = tmp();
-    let win = start_kind("Wen's gaming PC", &root.path().join("w"), DeviceKind::Windows).await;
+    let win = start_kind(
+        "Wen's gaming PC",
+        &root.path().join("w"),
+        DeviceKind::Windows,
+    )
+    .await;
     let and = start_kind("Wen's Pixel", &root.path().join("a"), DeviceKind::Android).await;
     and.node.set_model_name(Some("Pixel 9".into()));
     win.node.create_group(PW).await.unwrap();
@@ -224,7 +251,10 @@ async fn discovery_txt_for_android_and_windows_members() {
     assert_eq!(txt(&win, "n").as_deref(), Some("Windows PC"));
     assert_eq!(txt(&and, "i").as_deref(), Some("1"));
     let all = and.node.discovery_info().unwrap().txt;
-    assert!(all.iter().all(|(_, v)| !v.contains("Wen")), "device name never advertised");
+    assert!(
+        all.iter().all(|(_, v)| !v.contains("Wen")),
+        "device name never advertised"
+    );
     assert!(txt(&win, "g").is_some());
     assert_eq!(txt(&win, "g"), txt(&and, "g"));
     // As a Bonjour browse on a Mac would report them.
@@ -295,13 +325,29 @@ async fn android_on_demand_windows_full_copies() {
     let (sp, bp) = (root.path().join("small.jpg"), root.path().join("big.mov"));
     std::fs::write(&sp, &small_bytes).unwrap();
     std::fs::write(&bp, &big_bytes).unwrap();
-    let small = mac.node.store().import_file(&sp, None, None).unwrap().favorite_id;
-    let big = mac.node.store().import_file(&bp, None, None).unwrap().favorite_id;
+    let small = mac
+        .node
+        .store()
+        .import_file(&sp, None, None)
+        .unwrap()
+        .favorite_id;
+    let big = mac
+        .node
+        .store()
+        .import_file(&bp, None, None)
+        .unwrap()
+        .favorite_id;
     let local = |d: &Dev, id| d.node.store().local_state(id).ok() == Some(LocalState::Local);
-    wait_until(60, "Windows has full copies", || local(&win, &small) && local(&win, &big)).await;
+    wait_until(60, "Windows has full copies", || {
+        local(&win, &small) && local(&win, &big)
+    })
+    .await;
     wait_until(30, "Android has the small file", || local(&and, &small)).await;
     tokio::time::sleep(Duration::from_millis(800)).await;
-    assert_eq!(and.node.store().local_state(&big).unwrap(), LocalState::Remote);
+    assert_eq!(
+        and.node.store().local_state(&big).unwrap(),
+        LocalState::Remote
+    );
     let read = |d: &Dev, id| {
         std::fs::read(d.node.store().favorite_file_path(id).unwrap().unwrap()).unwrap()
     };
@@ -349,11 +395,20 @@ async fn text_round_trips_byte_exact_between_platforms() {
     let link = win
         .node
         .store()
-        .create_text(FavoriteKind::Link, None, "https://example.com/路径?q=1&r=é", None)
+        .create_text(
+            FavoriteKind::Link,
+            None,
+            "https://example.com/路径?q=1&r=é",
+            None,
+        )
         .unwrap();
     wait_until(20, "everything everywhere", || {
-        [&mac, &iph, &win].iter().all(|d| ids.iter().all(|id| d.has(id)))
-            && [&mac, &iph, &and].iter().all(|d| d.has(&crlf) && d.has(&link))
+        [&mac, &iph, &win]
+            .iter()
+            .all(|d| ids.iter().all(|id| d.has(id)))
+            && [&mac, &iph, &and]
+                .iter()
+                .all(|d| d.has(&crlf) && d.has(&link))
     })
     .await;
     for d in [&mac, &iph, &win] {
@@ -362,12 +417,18 @@ async fn text_round_trips_byte_exact_between_platforms() {
         }
     }
     for d in [&mac, &iph, &and] {
-        assert_eq!(body(d, &crlf).as_deref(), Some("C:\\Users\\wen\r\nsecond line"));
+        assert_eq!(
+            body(d, &crlf).as_deref(),
+            Some("C:\\Users\\wen\r\nsecond line")
+        );
         assert_eq!(
             d.node.store().favorite(&link).unwrap().summary.kind,
             FavoriteKind::Link
         );
-        assert_eq!(body(d, &link).as_deref(), Some("https://example.com/路径?q=1&r=é"));
+        assert_eq!(
+            body(d, &link).as_deref(),
+            Some("https://example.com/路径?q=1&r=é")
+        );
     }
     for d in [&mac, &iph, &and, &win] {
         d.node.shutdown().await;
@@ -409,7 +470,10 @@ async fn file_names_round_trip_unchanged() {
             .store()
             .import_file_with(
                 &src,
-                ImportOptions { filename: Some(name.to_string()), ..Default::default() },
+                ImportOptions {
+                    filename: Some(name.to_string()),
+                    ..Default::default()
+                },
             )
             .unwrap()
             .favorite_id
@@ -418,16 +482,27 @@ async fn file_names_round_trip_unchanged() {
     for (i, n) in mac_names.iter().enumerate() {
         expect.push((save(&mac, n, 100 + i as u64), n.clone(), 100 + i as u64));
     }
-    expect.push((save(&and, "IMG_2026.webp", 200), "IMG_2026.webp".into(), 200));
+    expect.push((
+        save(&and, "IMG_2026.webp", 200),
+        "IMG_2026.webp".into(),
+        200,
+    ));
     expect.push((save(&win, "Résumé.docx", 201), "Résumé.docx".into(), 201));
     wait_until(20, "all records everywhere", || {
-        [&mac, &and, &win].iter().all(|d| expect.iter().all(|(id, _, _)| d.has(id)))
+        [&mac, &and, &win]
+            .iter()
+            .all(|d| expect.iter().all(|(id, _, _)| d.has(id)))
     })
     .await;
     for d in [&mac, &and, &win] {
         for (id, name, _) in &expect {
             let s = d.node.store().favorite(id).unwrap().summary;
-            assert_eq!(s.filename.as_deref(), Some(name.as_str()), "{} name", d.name);
+            assert_eq!(
+                s.filename.as_deref(),
+                Some(name.as_str()),
+                "{} name",
+                d.name
+            );
         }
     }
     let mime = |d: &Dev, i: usize| d.node.store().favorite(&expect[i].0).unwrap().summary.mime;
@@ -435,9 +510,9 @@ async fn file_names_round_trip_unchanged() {
     assert_eq!(mime(&and, 4).as_deref(), Some("image/png"));
     assert_eq!(mime(&and, 0).as_deref(), Some("application/pdf"));
     wait_until(20, "files on Windows", || {
-        expect.iter().all(|(id, _, _)| {
-            win.node.store().local_state(id).unwrap() == LocalState::Local
-        })
+        expect
+            .iter()
+            .all(|(id, _, _)| win.node.store().local_state(id).unwrap() == LocalState::Local)
     })
     .await;
     for (id, _, seed) in &expect {
@@ -481,8 +556,14 @@ async fn received_files_export_with_safe_names() {
         ("emoji 🎉.png".into(), "emoji 🎉.png".into()),
         ("report.PDF".into(), "report.PDF".into()),
         (long.clone(), long),
-        (format!("{}.txt", "é".repeat(200)), format!("{}.txt", "é".repeat(125))),
-        (format!("{}.png", "🎉".repeat(140)), format!("{}.png", "🎉".repeat(62))),
+        (
+            format!("{}.txt", "é".repeat(200)),
+            format!("{}.txt", "é".repeat(125)),
+        ),
+        (
+            format!("{}.png", "🎉".repeat(140)),
+            format!("{}.png", "🎉".repeat(62)),
+        ),
     ];
     let mut ids = Vec::new();
     for (i, (name, _)) in cases.iter().enumerate() {
@@ -491,13 +572,20 @@ async fn received_files_export_with_safe_names() {
         let id = mac
             .node
             .store()
-            .import_file_with(&src, ImportOptions { filename: Some(name.clone()), ..Default::default() })
+            .import_file_with(
+                &src,
+                ImportOptions {
+                    filename: Some(name.clone()),
+                    ..Default::default()
+                },
+            )
             .unwrap()
             .favorite_id;
         ids.push(id);
     }
     wait_until(20, "files on Windows", || {
-        ids.iter().all(|id| win.has(id) && win.node.store().local_state(id).unwrap() == LocalState::Local)
+        ids.iter()
+            .all(|id| win.has(id) && win.node.store().local_state(id).unwrap() == LocalState::Local)
     })
     .await;
     let linked = root.path().join("export");
@@ -506,24 +594,48 @@ async fn received_files_export_with_safe_names() {
     std::fs::create_dir_all(&fat).unwrap();
     for (i, ((name, want), id)) in cases.iter().zip(&ids).enumerate() {
         let s = win.node.store().favorite(id).unwrap().summary;
-        assert_eq!(s.filename.as_deref(), Some(name.as_str()), "record keeps the name");
+        assert_eq!(
+            s.filename.as_deref(),
+            Some(name.as_str()),
+            "record keeps the name"
+        );
         let exported = export_file_name(s.filename.as_deref().unwrap_or(""), &id.to_hex());
         assert_eq!(&exported, want, "export name of {name:?}");
         assert!(exported.len() <= 255 && exported.encode_utf16().count() <= 255);
         let src = win.node.store().favorite_file_path(id).unwrap().unwrap();
         let sent = bytes(300 + i as u64, 4096);
-        assert_eq!(link_or_copy(&src, &linked.join(&exported)).unwrap(), LinkOutcome::Linked);
-        assert!(std::fs::read(linked.join(&exported)).unwrap() == sent, "linked bytes {want}");
+        assert_eq!(
+            link_or_copy(&src, &linked.join(&exported)).unwrap(),
+            LinkOutcome::Linked
+        );
+        assert!(
+            std::fs::read(linked.join(&exported)).unwrap() == sent,
+            "linked bytes {want}"
+        );
         let no_links = |_: &Path, _: &Path| -> std::io::Result<()> {
-            Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "no hard links on this volume"))
+            Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "no hard links on this volume",
+            ))
         };
-        assert_eq!(link_or_copy_with(&src, &fat.join(&exported), no_links).unwrap(), LinkOutcome::Copied);
-        assert!(std::fs::read(fat.join(&exported)).unwrap() == sent, "copied bytes {want}");
-        assert!(std::fs::read(&src).unwrap() == sent, "the stored file is untouched");
+        assert_eq!(
+            link_or_copy_with(&src, &fat.join(&exported), no_links).unwrap(),
+            LinkOutcome::Copied
+        );
+        assert!(
+            std::fs::read(fat.join(&exported)).unwrap() == sent,
+            "copied bytes {want}"
+        );
+        assert!(
+            std::fs::read(&src).unwrap() == sent,
+            "the stored file is untouched"
+        );
     }
     for dir in [&linked, &fat] {
-        let mut names: Vec<String> =
-            std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        let mut names: Vec<String> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
         names.sort();
         let mut want: Vec<String> = cases.iter().map(|(_, w)| w.clone()).collect();
         want.sort();
@@ -555,7 +667,10 @@ async fn four_platforms_converge_after_concurrent_edits() {
     let all = [&mac, &iph, &and, &win];
     let id = mac.note("shopping list");
     let other = mac.note("to delete or edit");
-    wait_until(10, "synced", || all.iter().all(|d| d.has(&id) && d.has(&other))).await;
+    wait_until(10, "synced", || {
+        all.iter().all(|d| d.has(&id) && d.has(&other))
+    })
+    .await;
     for d in all {
         d.node.set_network_allowed(false);
     }
@@ -567,9 +682,15 @@ async fn four_platforms_converge_after_concurrent_edits() {
             .unwrap();
         d.node.store().set_tags(&id, &[tag.to_string()]).unwrap();
     }
-    and.node.store().update(&id, None, Some("milk\r\neggs 🥚"), None).unwrap();
+    and.node
+        .store()
+        .update(&id, None, Some("milk\r\neggs 🥚"), None)
+        .unwrap();
     win.node.store().delete(&[other]).unwrap();
-    iph.node.store().update(&other, Some("edited on iPhone"), None, None).unwrap();
+    iph.node
+        .store()
+        .update(&other, Some("edited on iPhone"), None, None)
+        .unwrap();
     for d in all {
         d.node.set_network_allowed(true);
     }
@@ -577,9 +698,21 @@ async fn four_platforms_converge_after_concurrent_edits() {
         let f = d.node.store().favorite(&id).unwrap();
         let mut tags = f.tags.clone();
         tags.sort();
-        (f.summary.title, tags, f.body, d.node.store().conflicts(&id).unwrap())
+        (
+            f.summary.title,
+            tags,
+            f.body,
+            d.node.store().conflicts(&id).unwrap(),
+        )
     };
-    let state = |d: &Dev| d.node.store().favorite(&other).unwrap().deleted_at.is_some();
+    let state = |d: &Dev| {
+        d.node
+            .store()
+            .favorite(&other)
+            .unwrap()
+            .deleted_at
+            .is_some()
+    };
     wait_until(30, "converged", || {
         let s0 = snapshot(&mac);
         all.iter().all(|d| snapshot(d) == s0) && all.iter().all(|d| state(d) == state(&mac))
@@ -588,7 +721,10 @@ async fn four_platforms_converge_after_concurrent_edits() {
     let (_, tags, body, conflicts) = snapshot(&win);
     assert_eq!(tags, vec!["android", "iphone", "mac", "windows"]);
     assert_eq!(body.as_deref(), Some("milk\r\neggs 🥚"));
-    assert!(!conflicts.is_empty(), "concurrent titles are kept as a conflict");
+    assert!(
+        !conflicts.is_empty(),
+        "concurrent titles are kept as a conflict"
+    );
     for d in all {
         d.node.shutdown().await;
     }
@@ -610,10 +746,20 @@ async fn team_and_only_me_across_android_and_windows_people() {
     mac.node.create_team(PW, Some("Anna")).await.unwrap();
     and.join_mine(&mac, PW).await.unwrap();
     ben.node
-        .join_as(&mac.addr().await, PW, JoinChoice::NewPerson { name: Some("Ben".into()) })
+        .join_as(
+            &mac.addr().await,
+            PW,
+            JoinChoice::NewPerson {
+                name: Some("Ben".into()),
+            },
+        )
         .await
         .unwrap();
-    let coll = and.node.store().create_collection("家庭菜单", None).unwrap();
+    let coll = and
+        .node
+        .store()
+        .create_collection("家庭菜单", None)
+        .unwrap();
     and.node.store().set_collection_team(&coll, true).unwrap();
     let shared = and
         .node
@@ -630,7 +776,10 @@ async fn team_and_only_me_across_android_and_windows_people() {
         .store()
         .create_text(FavoriteKind::Text, None, "Ben's recipe", Some(coll))
         .unwrap();
-    wait_until(15, "Ben's note reaches Anna", || and.has(&from_ben) && mac.has(&from_ben)).await;
+    wait_until(15, "Ben's note reaches Anna", || {
+        and.has(&from_ben) && mac.has(&from_ben)
+    })
+    .await;
     and.node.store().set_collection_team(&coll, false).unwrap();
     wait_until(15, "withdrawn from Ben", || !ben.has(&shared)).await;
     assert!(and.has(&from_ben) && mac.has(&from_ben));
@@ -655,7 +804,10 @@ async fn removal_on_windows_reaches_android_via_mac() {
     for d in [&win, &and, &iph] {
         d.join_mine(&mac, PW).await.unwrap();
     }
-    wait_until(10, "Windows knows the iPhone", || kind_seen(&win, &iph).is_some()).await;
+    wait_until(10, "Windows knows the iPhone", || {
+        kind_seen(&win, &iph).is_some()
+    })
+    .await;
     win.node.remove_member(&iph.node.device_id()).unwrap();
     let removed_on = |d: &Dev| {
         d.node
@@ -669,7 +821,10 @@ async fn removal_on_windows_reaches_android_via_mac() {
     // Only the device that removed someone prompts for a new password (group_ops.rs).
     assert!(win.node.group_state().unwrap().password_change_recommended);
     assert!(!and.node.group_state().unwrap().password_change_recommended);
-    wait_until(15, "iPhone knows it was removed", || iph.node.group_state().unwrap().removed).await;
+    wait_until(15, "iPhone knows it was removed", || {
+        iph.node.group_state().unwrap().removed
+    })
+    .await;
     let ok = win.note("still syncing");
     wait_until(10, "Windows → Android", || and.has(&ok)).await;
     let late = iph.note("from the removed phone");

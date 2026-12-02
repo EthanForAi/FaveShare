@@ -141,6 +141,7 @@ fun FavoritesScreen(model: AppModel) {
     }
 
     if (model.showAddSheet) AddSheet(model, sel.collectionId) { model.showAddSheet = false }
+    pendingDelete?.let { LogScreen("Delete confirm sheet") }
     pendingDelete?.let { f -> DeleteConfirmSheet(f.title, model.groupState?.members.orEmpty(), { scope.launch { model.delete(f.id) } }) { pendingDelete = null } }
     if (naming) PromptDialog(t("New collection"), t("It starts as Only me. Press and hold it to share it with your team."), "", t("Create"),
         { name -> scope.launch { model.createCollection(name)?.let { sel = Scope.Coll(it) } } }, { naming = false }, "collection.newName")

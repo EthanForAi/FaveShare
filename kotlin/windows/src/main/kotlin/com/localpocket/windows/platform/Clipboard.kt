@@ -1,5 +1,6 @@
 package com.localpocket.windows.platform
 
+import com.localpocket.core.ActivityLog
 import com.localpocket.core.NewClip
 import com.localpocket.core.Settings
 import com.sun.jna.Memory
@@ -74,6 +75,7 @@ class ClipboardMonitor(
     fun start(scope: CoroutineScope) {
         if (job != null) return
         last = runCatching { source.sequence() }.getOrDefault(-1)
+        ActivityLog.info("clip", "clipboard watching started")
         updateAccess()
         job = scope.launch(Dispatchers.IO) {
             while (isActive) {
@@ -83,10 +85,12 @@ class ClipboardMonitor(
         }
     }
 
-    fun stop() { job?.cancel(); job = null; _access.value = Access.STOPPED }
+    fun stop() { if (job != null) ActivityLog.info("clip", "clipboard watching stopped"); job?.cancel(); job = null; _access.value = Access.STOPPED }
 
     fun updateAccess() {
-        _access.value = if (settings().historyEnabled) Access.RUNNING else Access.PAUSED
+        val a = if (settings().historyEnabled) Access.RUNNING else Access.PAUSED
+        if (a != _access.value && job != null) ActivityLog.info("clip", "clipboard watching ${a.name.lowercase()}")
+        _access.value = a
     }
 
     /** One poll (public for tests): returns the clips recorded. */
@@ -103,7 +107,7 @@ class ClipboardMonitor(
         val s = settings()
         if (!s.historyEnabled) return emptyList()
         val snap = source.snapshot() ?: return emptyList()
-        if (ClipboardRules.skipReason(snap, s.skipConcealed, s.excludedApps) != null) return emptyList()
+        ClipboardRules.skipReason(snap, s.skipConcealed, s.excludedApps)?.let { ActivityLog.debug("clip", "clip skipped: $it"); return emptyList() }
         val captured = ClipboardRules.read(snap) ?: return emptyList()
         val clips = withContext(Dispatchers.IO) { ClipboardRules.clips(captured, ClipboardRules.appDisplayName(snap.ownerProcess), tempDirs) }
         for (c in clips) runCatching { record(c) }

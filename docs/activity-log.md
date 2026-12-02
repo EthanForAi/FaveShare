@@ -1,0 +1,79 @@
+# Activity log (all apps)
+
+Every FaveShare app (iPhone, Mac, Android, Windows) keeps plain-text log files on the device that
+record what the user did and what the app and core did. They are for reproducing a user's issue:
+the user taps **Share activity log** (iPhone/Android) or **Export activity log…** (Mac/Windows) and
+sends the file. Nothing is uploaded; there is no server.
+
+## Writer (core, `lp-ffi/src/activity_log.rs`)
+
+One writer for all platforms, exported over UniFFI:
+
+| call | use |
+|------|-----|
+| `log_start(FfiLogConfig { dir, process, utc_offset_minutes, header })` | at launch, **before** `LocalPocketNode.start`, so start-up errors are logged |
+| `log_event(level, area, message)` | every UI-side entry |
+| `log_info()` | folder, files, total size (Settings shows the size) |
+| `log_export(dest_dir, file_name, header)` | merges all files (all processes) by time into one `.txt`; returns its path |
+| `log_clear()` | deletes the files |
+
+- Line: `2026-12-02 16:01:02.123 +08:00 INFO  ui       Tapped Sync now` (local time + offset).
+- Files: `<dir>/<process>-YYYY-MM-DD.log`, a new part (`-2`, `-3`…) past 2 MB, kept 14 days and
+  20 MB in all. Each process has its own prefix; export merges them.
+- The core's own `tracing` events (`lp_*` crates, debug and up) and Rust panics go to the same file.
+- Every core call that changes something is logged by `lp-ffi` itself (area `op`) with its result,
+  so the apps do **not** log "called core X" — they log what the user did and what only the app knows.
+
+What the core writes on its own:
+
+| area | lines |
+|------|-------|
+| `op` | `node.start kind=Mac … device=… name="…" code=0647 → ok`; every change: `favorite.create kind=Text bytes=17 collection=none → ok`, `favorite.delete count=1 ids=… → failed: NotFound (…)`, `group.join at=host:port as=MyDevice → ok`, `nearby.invite to=lp-… mine=true → ok`, `send.items to=… items=1 (text 16 B) → Sent { stored: 1, failed: 0 } in 40 ms`, `settings.update history_enabled: true → false`, `net.allowed false`, `life.foreground true`, `sync.now` |
+| `bonjour` | each change of the Bonjour list the app passes in: `peers=2: lp-4838… iphone code=6075 i @192.168.3.9:61070; …` (flags `g` in my group, `s` shared group, `i` takes invites, `j` takes join requests) |
+| `nearby` | each change of what "Add my device"/"Invite" can offer: `nearby=1: lp-a19e… Mac "MacBook Pro" code=0647` |
+| `event` | events sent to the app: `PeerStatus peer=… online=true`, `InviteReceived …`, `TransferPaused … reason=…`, `VersionMismatch …` (library/history refreshes at debug) |
+| `conn` | `dialing a group device key=mdns:lp-… endpoints=[…]`, `stopped dialing (gone from Bonjour)`, `sync session started/ended … lasted_ms=… reason=…`, `outgoing sync connection refused error=…` |
+| `panic` | Rust panics with thread and place |
+
+## Folder and process names
+
+| app | folder | process |
+|-----|--------|---------|
+| iPhone app | `<App Group container>/logs` | `app` |
+| iPhone Share Extension | same folder | `share` |
+| Mac (both editions) | `<data dir>/logs` | `app` |
+| Android | `<filesDir>/logs` (inside the data dir the core uses is fine) | `app` |
+| Windows | `<data dir>\logs` | `app` |
+
+## Header (passed to `log_start` and again to `log_export`)
+
+`App <version> (<build>) <edition/channel>`, `<OS name> <OS version>`, `Device: <model> "<device name>"`,
+`Locale: <locale>`, `Time zone: <id>`, and for Apple the subscription state (`Subscription: active/none/…`).
+
+## Areas (short words)
+
+`start`, `life` (foreground/background/terminate), `screen` (screen or sheet shown), `ui` (a tap or
+choice by the user), `net` (Wi-Fi / network allowed changes), `bonjour` (browser and advertiser
+states: ready, waiting, **permission denied**, failed; each peer list change as a count plus
+`instance kind code g? s? i j` per peer), `clip` (clipboard watching on/off, a clip recorded — kind and
+size only), `send` (share sheet / Send to), `purchase`, `perm` (a permission asked/granted/denied:
+local network, notifications, photos, Full Disk Access…), `error` (any error shown to the user, with
+the error text), plus the core's `op`, `node`, `sync`, `invite`, `ask`, `conn`, `send`.
+
+Levels: `info` for user actions and state changes; `warn` for errors shown to the user and refused
+permissions; `error` for failures that break a feature; `debug` for noisy detail.
+
+## Never log user content
+
+No favorite text, titles, notes, URLs, file names or paths inside the library, clipboard contents,
+tags, collection names, search text, passwords, invite/device codes typed by the user, or keys.
+Log ids (shortened is fine), kinds, counts, sizes, durations, device names and models, error texts.
+
+## Settings UI
+
+A "Activity log" row in Settings (Help/About area):
+- footnote: "Records what you do in FaveShare and what it does, to help fix problems. Stays on this
+  device until you share it. Never includes the content of your favorites."
+- **Share activity log** (iPhone/Android: share sheet) / **Export activity log…** (Mac/Windows: Save
+  dialog, default name `FaveShare-log-<device>-<YYYY-MM-DD-HHmm>.txt`), showing the current size.
+- **Clear activity log** (asks to confirm).

@@ -79,6 +79,8 @@
     <string name="a_star_makes_a_full_copy_in_favorites_it_34a765">Met een ster maak je een volledige kopie in Favorieten. Die blijft bestaan, ook als je het origineel verwijdert, en gaat mee naar je andere apparaten.</string>
     <string name="about">Over</string>
     <string name="accept">Accepteer</string>
+    <string name="activity_log">Activiteitenlog</string>
+    <string name="activity_log_saved">Activiteitenlog bewaard</string>
     <string name="add">Voeg toe</string>
     <string name="add_app">Voeg app toe…</string>
     <string name="add_a_link">Voeg een link toe</string>
@@ -153,12 +155,15 @@
     <string name="cleaning_up">Opruimen…</string>
     <string name="cleaning">Opruimen…</string>
     <string name="cleanup_removes_old_history_expired_b9d6ea">Opruimen verwijdert oude geschiedenis, verlopen cache en achtergebleven tijdelijke bestanden. Favorieten worden nooit aangeraakt.</string>
-    <string name="clear">Wis</string>
+    <string name="clear_719ea3">Wis</string>
     <string name="clear_history_e16f97">Wis geschiedenis</string>
     <string name="clear_history_f9da68">Wil je de geschiedenis wissen?</string>
+    <string name="clear_activity_log">Wis activiteitenlog</string>
     <string name="clear_history_53b515">Wis geschiedenis</string>
     <string name="clear_history_on_this_iphone">Wil je de geschiedenis op deze iPhone wissen?</string>
     <string name="clear_search">Wis zoekopdracht</string>
+    <string name="clear_the_activity_log">Activiteitenlog wissen?</string>
+    <string name="clear_52c5aa">Wis…</string>
     <string name="clipboard">Klembord</string>
     <string name="clipboard_history">Klembordgeschiedenis</string>
     <string name="clipboard_access">Toegang tot klembord</string>
@@ -289,6 +294,8 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">Iedereen in je team ziet deze collectie en kan er iets aan toevoegen.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Alles wat je kopieert, komt hier terecht voor %1$s. Grote bestanden worden bewaard als verwijzing, dus een video van 1,3 GB kost 0 bytes.</string>
     <string name="exclude">Sluit uit</string>
+    <string name="export_activity_log">Exporteer activiteitenlog…</string>
+    <string name="export">Exporteer…</string>
     <string name="faveshare_can_t_open_its_library">FaveShare kan de bibliotheek niet openen</string>
     <string name="faveshare_copies_your_notes_into_c43932">FaveShare kopieert je notities naar Favorieten. Je notities blijven ongewijzigd in Notities.</string>
     <string name="faveshare_copies_your_reminders_into_7f86e8">FaveShare kopieert je herinneringen naar Favorieten. Je herinneringen blijven ongewijzigd in Herinneringen.</string>
@@ -617,6 +624,7 @@
     <string name="reconnect_wi_fi">Maak opnieuw verbinding met wifi</string>
     <string name="record_clipboard_history">Bewaar klembordgeschiedenis</string>
     <string name="record_copies_again">Bewaar kopieën weer</string>
+    <string name="records_what_you_do_in_faveshare_and_bf7615">Legt vast wat je in FaveShare doet en wat de app doet, om problemen op te lossen. Blijft op dit apparaat tot je het deelt. Bevat nooit de inhoud van je favorieten.</string>
     <string name="reference_only_0_bytes_copied">Alleen verwijzing · 0 bytes gekopieerd</string>
     <string name="reference_source_missing">Verwijzing — bron ontbreekt</string>
     <string name="reminders">Herinneringen</string>
@@ -701,6 +709,7 @@
     <string name="settings_fa67a3">Instellingen…</string>
     <string name="share">Deel</string>
     <string name="share_team_collections_with_someone_on_64246f">Deel teamcollecties met iemand op dit netwerk. Klik op Nodig uit; zij tikken op Accepteer op hun apparaat.</string>
+    <string name="share_activity_log">Deel activiteitenlog</string>
     <string name="share_the_clipboard_with_my_devices">Klembord delen met mijn apparaten</string>
     <string name="share_to_wechat_whatsapp_mail_in_two_e8d55f">Deel in twee tikken naar WeChat, WhatsApp of Mail</string>
     <string name="share_with_my_devices">Delen met mijn apparaten</string>

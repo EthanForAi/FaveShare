@@ -28,7 +28,22 @@ public final class Subscription {
     }
 
     public private(set) var state: State {
-        didSet { if state != oldValue { onChange?(allowsPaidFeatures) } }
+        didSet {
+            if state != oldValue { onChange?(allowsPaidFeatures) }
+            ActivityLog.setSubscription(logDescription)
+        }
+    }
+
+    /// The state for the activity log ("active (trial, until 2026-12-31)", "none", …).
+    public var logDescription: String {
+        switch state {
+        case .checking: return "checking"
+        case .inactive: return "none"
+        case .active(let expires, let inTrial):
+            var s = alwaysUnlocked ? "unlocked" : (inTrial ? "active (trial)" : "active")
+            if let expires { s += " until \(ISO8601DateFormatter().string(from: expires))" }
+            return s
+        }
     }
     /// Called on the main actor whenever the state changes, with `allowsPaidFeatures`.
     @ObservationIgnored public var onChange: ((Bool) -> Void)?
@@ -76,6 +91,7 @@ public final class Subscription {
     /// Listen for purchases, renewals, refunds and Family Sharing changes, and read the current
     /// entitlement. Call once at launch.
     public func start() {
+        ActivityLog.setSubscription(logDescription)
         guard !started, !alwaysUnlocked else { return }
         started = true
         updatesTask = Task { [weak self] in
@@ -162,6 +178,14 @@ public final class Subscription {
     /// must finish the transaction itself; the verified transaction counts at once, even before
     /// `currentEntitlements` lists it.
     public func purchaseCompleted(_ result: Result<Product.PurchaseResult, any Error>) async {
+        switch result {
+        case .success(.success(.verified)): ActivityLog.info("purchase", "Purchase completed (verified)")
+        case .success(.success(.unverified(_, let e))): ActivityLog.warn("purchase", "Purchase unverified: \(e.localizedDescription)")
+        case .success(.userCancelled): ActivityLog.info("purchase", "Purchase cancelled")
+        case .success(.pending): ActivityLog.info("purchase", "Purchase pending")
+        case .success: ActivityLog.info("purchase", "Purchase result unknown")
+        case .failure(let e): ActivityLog.warn("purchase", "Purchase failed: \(e.localizedDescription)")
+        }
         if case .success(.success(let verification)) = result, case .verified(let t) = verification {
             await t.finish()
             await recordPurchase(EntitlementFact(t))
@@ -196,8 +220,10 @@ public final class Subscription {
 
     /// "Restore Purchases": syncs transactions with the App Store (may ask the user to sign in).
     public func restore() async {
-        try? await AppStore.sync()
+        ActivityLog.ui("Tapped Restore Purchases")
+        do { try await AppStore.sync() } catch { ActivityLog.warn("purchase", "Restore failed: \(error.localizedDescription)") }
         await refresh()
+        ActivityLog.info("purchase", "Restore finished: \(logDescription)")
     }
 
     /// Parses `-LPSubscription active|trial|inactive` (Debug and UI tests).

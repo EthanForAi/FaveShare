@@ -25,7 +25,9 @@ final class ClipboardMonitor {
         case stopped
     }
 
-    private(set) var access: Access = .stopped
+    private(set) var access: Access = .stopped {
+        didSet { if access != oldValue { ActivityLog.info("clip", "Clipboard watching: \(access)") } }
+    }
 
     @ObservationIgnored private let pasteboard: NSPasteboard
     /// The watched pasteboard's name (the cross-platform agent checks it is not the general one).
@@ -161,7 +163,10 @@ final class ClipboardMonitor {
             let clips = await Task.detached(priority: .userInitiated) {
                 ClipboardReader.clips(from: captured, sourceApp: source, fullFileAccess: full, pasteboardImage: image)
             }.value
-            for clip in clips { await record(clip) }
+            for clip in clips {
+                ActivityLog.info("clip", "Clip recorded: \(clip.logSummary)")
+                await record(clip)
+            }
         }
     }
 }

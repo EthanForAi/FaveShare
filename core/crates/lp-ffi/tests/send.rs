@@ -95,7 +95,13 @@ fn a_phone_sends_to_the_mac_through_the_boundary() {
             )
             .await
             .unwrap();
-        assert_eq!(out, FfiSendOutcome::Sent { stored: 2, failed: 0 });
+        assert_eq!(
+            out,
+            FfiSendOutcome::Sent {
+                stored: 2,
+                failed: 0
+            }
+        );
         assert_eq!(
             prog.0.lock().unwrap().last(),
             Some(&(data.len() as u64, data.len() as u64))
@@ -115,7 +121,11 @@ fn a_phone_sends_to_the_mac_through_the_boundary() {
         assert_eq!(img.from_device_name.as_deref(), Some("Pixel"));
         assert!(img.sent);
         assert!(img.received_file.as_ref().unwrap().downloaded);
-        assert_eq!(img.received_file.as_ref().unwrap().expires_ms, 0, "sent: no expiry");
+        assert_eq!(
+            img.received_file.as_ref().unwrap().expires_ms,
+            0,
+            "sent: no expiry"
+        );
         assert_eq!(
             mac.clip_thumbnail(img.id.clone()).await.unwrap(),
             Some(vec![0xFF, 0xD8, 0xFF, 0xD9])
@@ -129,10 +139,20 @@ fn a_phone_sends_to_the_mac_through_the_boundary() {
         }
         // Case: Save to Favorites from History, without a path from the app.
         // Expected: a favorite with the picture's name and bytes.
-        let saved = mac.favorite_from_history(img.id.clone(), None).await.unwrap();
+        let saved = mac
+            .favorite_from_history(img.id.clone(), None)
+            .await
+            .unwrap();
         let fav = mac.favorite(saved.favorite_id.clone()).await.unwrap();
-        assert_eq!(fav.summary.filename.as_deref(), Some("Screenshot_20261130.png"));
-        let fp = mac.file_path(saved.favorite_id).await.unwrap().expect("file here");
+        assert_eq!(
+            fav.summary.filename.as_deref(),
+            Some("Screenshot_20261130.png")
+        );
+        let fp = mac
+            .file_path(saved.favorite_id)
+            .await
+            .unwrap()
+            .expect("file here");
         assert_eq!(std::fs::read(fp).unwrap(), data);
         let link = h.iter().find(|c| c.id == a[0].2[1]).unwrap();
         assert_eq!(link.kind, FfiFavoriteKind::Link);
@@ -146,7 +166,13 @@ fn a_phone_sends_to_the_mac_through_the_boundary() {
             )
             .await
             .unwrap();
-        assert_eq!(out, FfiSendOutcome::Sent { stored: 1, failed: 0 });
+        assert_eq!(
+            out,
+            FfiSendOutcome::Sent {
+                stored: 1,
+                failed: 0
+            }
+        );
         assert_eq!(prog.0.lock().unwrap().clone(), vec![(0, 0)]);
         pixel.shutdown().await;
         mac.shutdown().await;
@@ -183,7 +209,13 @@ fn the_kit_sender_works_without_a_node() {
             )
             .await
             .unwrap();
-        assert_eq!(out, FfiSendOutcome::Sent { stored: 1, failed: 0 });
+        assert_eq!(
+            out,
+            FfiSendOutcome::Sent {
+                stored: 1,
+                failed: 0
+            }
+        );
         let h = mac.history(String::new(), 0, 50).await.unwrap();
         assert_eq!(h[0].text, "from the share sheet");
         assert_eq!(h[0].from_device_name.as_deref(), Some("iPhone"));
@@ -212,7 +244,11 @@ fn history_off_refuses_and_the_clipboard_setting_is_kept() {
         s.history_enabled = false;
         mac.update_settings(s.clone()).await.unwrap();
         let out = iphone
-            .send_items(mac.device_id(), vec![text(FfiFavoriteKind::Text, "x")], None)
+            .send_items(
+                mac.device_id(),
+                vec![text(FfiFavoriteKind::Text, "x")],
+                None,
+            )
             .await
             .unwrap();
         assert_eq!(
@@ -227,19 +263,35 @@ fn history_off_refuses_and_the_clipboard_setting_is_kept() {
         mac.update_settings(s).await.unwrap();
         assert!(!mac.settings().await.unwrap().sent_to_clipboard);
         let out = iphone
-            .send_items(mac.device_id(), vec![text(FfiFavoriteKind::Text, "y")], None)
+            .send_items(
+                mac.device_id(),
+                vec![text(FfiFavoriteKind::Text, "y")],
+                None,
+            )
             .await
             .unwrap();
-        assert_eq!(out, FfiSendOutcome::Sent { stored: 1, failed: 0 });
+        assert_eq!(
+            out,
+            FfiSendOutcome::Sent {
+                stored: 1,
+                failed: 0
+            }
+        );
         // Case: a target id that is not hex, and one that is not a device of mine.
         // Expected: NotFound for both.
         assert!(matches!(
-            iphone.send_items("zz".into(), vec![text(FfiFavoriteKind::Text, "x")], None).await,
+            iphone
+                .send_items("zz".into(), vec![text(FfiFavoriteKind::Text, "x")], None)
+                .await,
             Err(FfiError::NotFound { .. })
         ));
         assert!(matches!(
             iphone
-                .send_items("ab".repeat(16), vec![text(FfiFavoriteKind::Text, "x")], None)
+                .send_items(
+                    "ab".repeat(16),
+                    vec![text(FfiFavoriteKind::Text, "x")],
+                    None
+                )
                 .await,
             Err(FfiError::NotFound { .. })
         ));

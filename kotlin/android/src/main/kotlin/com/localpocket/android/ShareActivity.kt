@@ -166,8 +166,10 @@ class ShareActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as FaveApp
+        app.startActivityLog()
         val h = app.ensureStarted()
         val items = SharedItem.from(intent) { com.localpocket.android.platform.InboxNames.displayName(this, it) }
+        com.localpocket.core.ActivityLog.info("send", "share card opened: ${items.size} item(s) ${items.groupingBy { it.kind.name.lowercase() }.eachCount()}")
         setContent {
             FaveTheme {
                 Box(Modifier.fillMaxSize().padding(12.dp), Alignment.Center) {
@@ -198,10 +200,13 @@ fun ShareCard(model: AppModel, items: List<SharedItem>, saver: ShareSaver, sende
     var progress by remember { mutableStateOf<Float?>(null) }
     val rowMessages = remember { mutableStateMapOf<String, String>() }
     LaunchedEffect(Unit) {
+        com.localpocket.core.ActivityLog.screen("Share card")
         model.reloadCollections()
         targets = runCatching { model.core.sendTargets() }.getOrDefault(emptyList())
+        com.localpocket.core.ActivityLog.info("send", "${targets.size} send target(s), ${targets.count { it.online }} nearby")
     }
     fun save() {
+        com.localpocket.core.ActivityLog.ui("Share card: Save ${items.size} item(s)")
         phase = "saving"
         scope.launch {
             try {
@@ -211,10 +216,11 @@ fun ShareCard(model: AppModel, items: List<SharedItem>, saver: ShareSaver, sende
                 phase = "done"
                 delay(900)
                 done()
-            } catch (e: CoreError) { phase = "failed"; message = e.message ?: t("Couldn't save. Try again.") }
+            } catch (e: CoreError) { phase = "failed"; message = e.message ?: t("Couldn't save. Try again."); com.localpocket.core.ActivityLog.shown(message) }
         }
     }
     fun send(target: SendTarget) {
+        com.localpocket.core.ActivityLog.ui("Share card: Send to ${target.deviceId.take(8)} (${target.kind.wireName}, ${if (target.online) "nearby" else "away"}) ${items.size} item(s)")
         rowMessages.remove(target.deviceId)
         sendingTo = target
         progress = null
@@ -222,6 +228,7 @@ fun ShareCard(model: AppModel, items: List<SharedItem>, saver: ShareSaver, sende
         scope.launch {
             val r = sender.send(target, items) { d, total -> if (total > 0) progress = (d.toDouble() / total).toFloat() }
             sendingTo = null
+            if (r.ok) com.localpocket.core.ActivityLog.info("send", "sent to ${target.deviceId.take(8)}") else com.localpocket.core.ActivityLog.shown(r.message)
             if (r.ok) {
                 message = r.message
                 phase = "sent"
@@ -235,7 +242,7 @@ fun ShareCard(model: AppModel, items: List<SharedItem>, saver: ShareSaver, sende
     }
     Column(Modifier.fillMaxWidth().background(c.surface, RoundedCornerShape(20.dp)).border(1.dp, c.line, RoundedCornerShape(20.dp)).testTag("share.card")) {
         Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(done) { Text(t("Cancel"), color = c.primary) }
+            TextButton({ com.localpocket.core.ActivityLog.ui("Share card: Cancel"); done() }) { Text(t("Cancel"), color = c.primary) }
             Txt(t("FaveShare"), Ty.headline, modifier = Modifier.weight(1f).wrapContentWidth())
             TextButton(::save, enabled = phase == "ready") { if (phase == "saving") CircularProgressIndicator(Modifier.size(18.dp)) else Text(t("Save"), color = c.primary, style = Ty.subSemi) }
         }

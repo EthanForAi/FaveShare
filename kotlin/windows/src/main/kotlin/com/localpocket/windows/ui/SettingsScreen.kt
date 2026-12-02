@@ -42,7 +42,9 @@ fun SettingsScreen(env: AppEnv, embedded: Boolean) {
     val c = Fave.colors
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { m.refresh() }
+    LaunchedEffect(embedded) { com.localpocket.core.ActivityLog.screen(if (embedded) "Settings" else "Settings window content") }
     val s = m.settings
+    Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().background(if (embedded) c.surface else c.bg).testTag("settings")) {
         if (embedded) ScreenHeader(t("Settings"))
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -104,9 +106,13 @@ fun SettingsScreen(env: AppEnv, embedded: Boolean) {
                 SRow(t("Version")) { Txt("${Version.APP} · Windows", 13f, color = c.muted) }
             }
             Storage(env)
+            ActivityLogGroup(env)
             Box(Modifier.padding(horizontal = 4.dp)) { TrustFootnote() }
         }
         }
+    }
+    if (m.confirmClearLog) ConfirmDialog(t("Clear the activity log?"), t("This deletes the log files on this device. Your favorites and History stay."),
+        listOf(DialogButton(t("Clear"), destructive = true, tag = "settings.clearLog.confirm") { m.clearLog() }), { m.confirmClearLog = false }, tag = "clearLog")
     }
 }
 
@@ -197,6 +203,22 @@ private fun Storage(env: AppEnv) {
         SRow(t("Cleanup removes old History, expired cache and leftover temporary files. Favorites are never touched.")) {
             Pill(if (m.cleaning) t("Cleaning…") else t("Clean up now"), enabled = !m.cleaning, tag = "settings.cleanup") { scope.launch { m.runCleanup() } }
         }
+    }
+}
+
+/** Activity log (docs/activity-log.md): export with the Save dialog, clear with a confirmation. */
+@Composable
+private fun ActivityLogGroup(env: AppEnv) {
+    val m = env.settings
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Group(t("Activity log")) {
+            SRow(Fmt.bytes(m.logBytes)) {
+                Pill(t("Clear activity log"), PillKind.TEXT, tint = Fave.colors.danger, tag = "settings.clearLog") { m.requestClearLog() }
+                Pill(t("Export activity log…"), tag = "settings.exportLog") { m.exportLog(env.services.desktop, env.devices.group.members.firstOrNull { it.isThisDevice }?.name ?: com.localpocket.windows.platform.Os.computerName()) }
+            }
+        }
+        Txt(t("Records what you do in FaveShare and what it does, to help fix problems. Stays on this device until you share it. Never includes the content of your favorites."),
+            11.5f, color = Fave.colors.muted, modifier = Modifier.padding(horizontal = 4.dp).testTag("settings.logFootnote"))
     }
 }
 

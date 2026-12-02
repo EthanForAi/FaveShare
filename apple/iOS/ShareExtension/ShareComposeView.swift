@@ -40,7 +40,7 @@ struct ShareComposeView: View {
 
     private var header: some View {
         HStack {
-            Button("Cancel") { model.cancel() }.frame(minWidth: 44, minHeight: 44)
+            Button("Cancel") { ActivityLog.ui("Tapped Cancel"); model.cancel() }.frame(minWidth: 44, minHeight: 44)
             Spacer()
             Text("FaveShare").font(.headline)
             Spacer()

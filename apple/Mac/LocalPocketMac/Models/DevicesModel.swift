@@ -123,6 +123,7 @@ final class DevicesModel {
 
     /// Leave the shared group (Devices › Leave shared group…); not a removal.
     func leaveSharedGroup() async {
+        ActivityLog.ui("Leave shared group")
         leavingOnPurpose = true
         defer { leavingOnPurpose = false }
         do {
@@ -134,6 +135,7 @@ final class DevicesModel {
 
     /// Creates the group (no password to pick). Returns an error message for the form, or nil on success.
     func createGroup(personName: String? = nil) async -> String? {
+        ActivityLog.ui("Create group")
         let name = personName?.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             try await core.createGroup(password: GroupSecret.random(), personName: (name?.isEmpty ?? true) ? nil : name)
@@ -150,6 +152,7 @@ final class DevicesModel {
     // `shown`: what the sheet/alert showed. Its button runs this in a Task, and closing the
     // sheet/alert clears the model's copy first, so the button passes it in.
     func confirmRemove(_ shown: DeviceInfo? = nil) async {
+        ActivityLog.ui("Confirmed Remove device")
         guard let d = shown ?? memberToRemove else { return }
         guard Self.isMine(d, in: group) else { memberToRemove = nil; return }
         memberToRemove = nil
@@ -190,9 +193,16 @@ final class DevicesModel {
     /// Devices on this network that can be invited (not in this group).
     private(set) var invitable: [NearbyDevice] = []
     /// An invitation another device sent here (sheet on the main window).
-    var incomingInvite: IncomingInvite?
+    var incomingInvite: IncomingInvite? {
+        didSet { if let i = incomingInvite, i.id != oldValue?.id { ActivityLog.screen("Invitation received (\(i.mine ? "my devices" : "shared group"))") } }
+    }
     /// The invitation this Mac sent, while it waits and once it was answered.
-    var outgoing: Outgoing?
+    var outgoing: Outgoing? {
+        didSet {
+            if let o = outgoing, o.id != oldValue?.id { ActivityLog.screen("Inviting sheet") }
+            if let r = outgoing?.outcome, oldValue?.outcome == nil { ActivityLog.info("invite", "Invitation answered: \(r.rawValue)") }
+        }
+    }
 
     struct Outgoing: Identifiable, Hashable {
         var invite: OutgoingInvite
@@ -210,6 +220,7 @@ final class DevicesModel {
     }
 
     func invite(_ d: NearbyDevice, mine: Bool = false) async {
+        ActivityLog.ui(mine ? "Add my device (\(d.kind.rawValue))" : "Invite (\(d.kind.rawValue))")
         guard requirePaid() else { return }
         do {
             let inv = try await core.invite(nearbyId: d.id, mine: mine)
@@ -223,6 +234,7 @@ final class DevicesModel {
     // `shown`: what the sheet/alert showed. Its button runs this in a Task, and closing the
     // sheet/alert clears the model's copy first, so the button passes it in.
     func cancelOutgoing(_ shown: Outgoing? = nil) async {
+        ActivityLog.ui("Closed inviting sheet")
         if let o = shown ?? outgoing, o.outcome == nil { await core.cancelInvite(id: o.invite.id) }
         if shown == nil || outgoing?.id == shown?.id { outgoing = nil }
     }
@@ -236,6 +248,7 @@ final class DevicesModel {
 
     /// Accept or decline the invitation on screen. Returns an error message, or nil when done.
     func answerInvite(_ inv: IncomingInvite, accept: Bool, name: String) async -> String? {
+        ActivityLog.ui(accept ? "Accept invitation" : "Decline invitation")
         if accept && !requirePaid() { return String(localized: "Syncing needs a FaveShare subscription.") }
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
@@ -269,9 +282,16 @@ final class DevicesModel {
     // MARK: Ask to join
 
     /// Someone nearby asks to join this Mac's shared group (sheet on the main window).
-    var incomingJoin: IncomingJoinRequest?
+    var incomingJoin: IncomingJoinRequest? {
+        didSet { if let r = incomingJoin, r.id != oldValue?.id { ActivityLog.screen("Join request received") } }
+    }
     /// The request this Mac sent, while it waits and once it was answered.
-    var outgoingJoin: OutgoingJoin?
+    var outgoingJoin: OutgoingJoin? {
+        didSet {
+            if let o = outgoingJoin, o.id != oldValue?.id { ActivityLog.screen("Asking to join sheet") }
+            if let r = outgoingJoin?.outcome, oldValue?.outcome == nil { ActivityLog.info("ask", "Join request answered: \(r.rawValue)") }
+        }
+    }
 
     struct OutgoingJoin: Identifiable, Hashable {
         var request: OutgoingJoinRequest
@@ -285,6 +305,7 @@ final class DevicesModel {
 
     /// Asks a nearby device to let this person join its shared group, as `name` (else my name in the team).
     func askToJoin(_ d: NearbyDevice, name: String? = nil) async {
+        ActivityLog.ui("Ask to join (\(d.kind.rawValue))")
         guard requirePaid() else { return }
         let typed = name?.trimmingCharacters(in: .whitespacesAndNewlines)
         let n = (typed?.isEmpty ?? true) ? group.myPersonName : typed
@@ -300,6 +321,7 @@ final class DevicesModel {
     // `shown`: what the sheet/alert showed. Its button runs this in a Task, and closing the
     // sheet/alert clears the model's copy first, so the button passes it in.
     func cancelOutgoingJoin(_ shown: OutgoingJoin? = nil) async {
+        ActivityLog.ui("Closed asking to join sheet")
         if let o = shown ?? outgoingJoin, o.outcome == nil { await core.cancelJoinRequest(id: o.request.id) }
         if shown == nil || outgoingJoin?.id == shown?.id { outgoingJoin = nil }
     }
@@ -315,6 +337,7 @@ final class DevicesModel {
 
     /// Accept (they join as a new person) or decline the request on screen.
     func answerJoinRequest(_ req: IncomingJoinRequest, accept: Bool) async {
+        ActivityLog.ui(accept ? "Accept join request" : "Decline join request")
         if accept && !requirePaid() { return }
         do {
             try await core.answerJoinRequest(id: req.id, accept: accept)
@@ -346,6 +369,7 @@ final class DevicesModel {
     var personToRemove: PersonGroup?
 
     func leaveGroup() async {
+        ActivityLog.ui("Stop syncing this Mac")
         leavingOnPurpose = true
         defer { leavingOnPurpose = false }
         do {
@@ -358,6 +382,7 @@ final class DevicesModel {
     // `shown`: what the sheet/alert showed. Its button runs this in a Task, and closing the
     // sheet/alert clears the model's copy first, so the button passes it in.
     func confirmRemovePerson(_ shown: PersonGroup? = nil) async {
+        ActivityLog.ui("Confirmed Remove person")
         guard let p = shown ?? personToRemove else { return }
         personToRemove = nil
         do {
@@ -371,6 +396,7 @@ final class DevicesModel {
 
     /// Sets the name teammates see. Returns an error message, or nil on success.
     func setPersonName(_ name: String) async -> String? {
+        ActivityLog.ui("Set person name")
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !n.isEmpty else { return String(localized: "Type your name.") }
         do {
@@ -387,6 +413,7 @@ final class DevicesModel {
 
     /// Remembers a member's address when Bonjour can't find it (kept across restarts).
     func connect(address: String) async -> String? {
+        ActivityLog.ui("Connect by address")
         guard let a = LocalAddress.parse(address) else { return String(localized: "Type the address as shown on the other device, like 192.168.1.20:52011.") }
         do {
             try await core.addPeer(host: a.host, port: a.port)

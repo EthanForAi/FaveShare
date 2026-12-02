@@ -2784,7 +2784,11 @@ mod conversion_tests {
         .into_iter()
         .enumerate()
         {
-            let name = if i == 0 { String::new() } else { format!("安娜 😀 {i}") };
+            let name = if i == 0 {
+                String::new()
+            } else {
+                format!("安娜 😀 {i}")
+            };
             let number = if i % 2 == 0 { 0 } else { 99 };
             assert_eq!(
                 FfiIncomingJoinRequest::from(node::IncomingJoinRequest {

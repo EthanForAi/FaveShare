@@ -5,6 +5,7 @@
 //! are `async`; they run on the core's runtime (store calls on its blocking pool) and can be
 //! awaited from Swift's executor. Cheap getters are synchronous.
 
+use crate::activity_log as alog;
 use crate::error::FfiError;
 use crate::events::{EventPump, FfiEventListener, Resolve};
 use crate::platform::{FfiSecretStore, SecretsAdapter};
@@ -40,6 +41,9 @@ pub struct LocalPocketNode {
     /// admitter's per-address limit).
     join_failures: Mutex<HashMap<String, u32>>,
     shut: AtomicBool,
+    /// Last logged Bonjour peer list and nearby list (logged only when they change).
+    last_peers: Mutex<String>,
+    last_nearby: Mutex<String>,
     // Last: dropped after everything that may still hold runtime resources.
     rt: CoreRuntime,
 }
@@ -157,13 +161,32 @@ impl LocalPocketNode {
             cfg.tuning = test_tuning();
             cfg.listen_addr = Some(IpAddr::V4(Ipv4Addr::LOCALHOST));
         }
+        let start_detail = format!(
+            "kind={} profile={} network_allowed={} test_mode={} data_dir={}",
+            variant(&config.device_kind),
+            variant(&config.profile),
+            config.network_allowed,
+            config.test_mode,
+            config.data_dir
+        );
         let node = match rt.handle().block_on(Node::start(cfg)) {
             Ok(n) => n,
             Err(e) => {
                 events.stop();
-                return Err(e.into());
+                let e: FfiError = e.into();
+                op_log::<()>("node.start", &start_detail, &Err(e.clone()));
+                return Err(e);
             }
         };
+        op_note(
+            "node.start",
+            &format!(
+                "{start_detail} device={} name={:?} code={} → ok",
+                short(&node.device_id().to_hex()),
+                node.store().device_name(),
+                node.short_code()
+            ),
+        );
         let resolver: Arc<dyn Resolve> = node.store().clone();
         events.set_resolver(resolver);
         Ok(Arc::new(LocalPocketNode {
@@ -173,6 +196,8 @@ impl LocalPocketNode {
             kind,
             join_failures: Mutex::new(HashMap::new()),
             shut: AtomicBool::new(false),
+            last_peers: Mutex::new(String::new()),
+            last_nearby: Mutex::new(String::new()),
             rt,
         }))
     }
@@ -180,6 +205,7 @@ impl LocalPocketNode {
     /// Stops sync (sessions say goodbye), closes the listener and stops the event thread. The
     /// data stays on disk. Every later call fails with `Closed`.
     pub async fn shutdown(&self) {
+        op_note("node.shutdown", "");
         if self.shut.swap(true, Ordering::SeqCst) {
             return;
         }
@@ -323,14 +349,25 @@ impl LocalPocketNode {
         body: String,
         collection_id: Option<String>,
     ) -> Result<String, FfiError> {
-        self.blocking(move |n| {
-            let kind: FavoriteKind = kind.into();
-            let title = title.filter(|t| !t.trim().is_empty());
-            Ok(n.store()
-                .create_text(kind, title.as_deref(), &body, opt_rid(&collection_id)?)?
-                .to_hex())
-        })
-        .await
+        let op_detail = format!(
+            "kind={} bytes={} collection={}",
+            variant(&kind),
+            body.len(),
+            short_opt(&collection_id)
+        );
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                let kind: FavoriteKind = kind.into();
+                let title = title.filter(|t| !t.trim().is_empty());
+                Ok(n.store()
+                    .create_text(kind, title.as_deref(), &body, opt_rid(&collection_id)?)?
+                    .to_hex())
+            })
+            .await
+        }
+        .await;
+        op_log("favorite.create", &op_detail, &op_result);
+        op_result
     }
 
     /// Copies a file into the asset store (streamed, hashed, de-duplicated) and saves it as a
@@ -341,17 +378,27 @@ impl LocalPocketNode {
         title: Option<String>,
         collection_id: Option<String>,
     ) -> Result<FfiSaveResult, FfiError> {
-        self.blocking(move |n| {
-            let title = title.filter(|t| !t.trim().is_empty());
-            Ok(n.store()
-                .import_file(
-                    PathBuf::from(path).as_path(),
-                    title.as_deref(),
-                    opt_rid(&collection_id)?,
-                )?
-                .into())
-        })
-        .await
+        let op_detail = format!(
+            "bytes={} collection={}",
+            file_size(&path),
+            short_opt(&collection_id)
+        );
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                let title = title.filter(|t| !t.trim().is_empty());
+                Ok(n.store()
+                    .import_file(
+                        PathBuf::from(path).as_path(),
+                        title.as_deref(),
+                        opt_rid(&collection_id)?,
+                    )?
+                    .into())
+            })
+            .await
+        }
+        .await;
+        op_log("favorite.import", &op_detail, &op_result);
+        op_result
     }
 
     /// Edits title, body and/or notes (`None` = unchanged).
@@ -362,20 +409,38 @@ impl LocalPocketNode {
         body: Option<String>,
         notes: Option<String>,
     ) -> Result<(), FfiError> {
-        self.blocking(move |n| {
-            Ok(n.store().update(
-                &rid(&id)?,
-                title.as_deref(),
-                body.as_deref(),
-                notes.as_deref(),
-            )?)
-        })
-        .await
+        let op_detail = format!(
+            "id={} title={} body={} notes={}",
+            short(&id),
+            title.is_some(),
+            body.is_some(),
+            notes.is_some()
+        );
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                Ok(n.store().update(
+                    &rid(&id)?,
+                    title.as_deref(),
+                    body.as_deref(),
+                    notes.as_deref(),
+                )?)
+            })
+            .await
+        }
+        .await;
+        op_log("favorite.edit", &op_detail, &op_result);
+        op_result
     }
 
     pub async fn set_tags(&self, id: String, tags: Vec<String>) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().set_tags(&rid(&id)?, &tags)?))
-            .await
+        let op_detail = format!("id={} tags={}", short(&id), tags.len());
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().set_tags(&rid(&id)?, &tags)?))
+                .await
+        }
+        .await;
+        op_log("favorite.tags", &op_detail, &op_result);
+        op_result
     }
 
     /// Moves favorites to a collection (`None` = Unsorted).
@@ -384,30 +449,60 @@ impl LocalPocketNode {
         ids: Vec<String>,
         collection_id: Option<String>,
     ) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().move_to(&rids(&ids)?, opt_rid(&collection_id)?)?))
-            .await
+        let op_detail = format!("{} to={}", ids_list(&ids), short_opt(&collection_id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().move_to(&rids(&ids)?, opt_rid(&collection_id)?)?))
+                .await
+        }
+        .await;
+        op_log("favorite.move", &op_detail, &op_result);
+        op_result
     }
 
     pub async fn set_pinned(&self, id: String, pinned: bool) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().set_pinned(&rid(&id)?, pinned)?))
-            .await
+        let op_detail = format!("id={} pinned={pinned}", short(&id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().set_pinned(&rid(&id)?, pinned)?))
+                .await
+        }
+        .await;
+        op_log("favorite.pin", &op_detail, &op_result);
+        op_result
     }
 
     /// Moves to Recently Deleted (on every group device).
     pub async fn delete(&self, ids: Vec<String>) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().delete(&rids(&ids)?)?))
-            .await
+        let op_detail = ids_list(&ids);
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().delete(&rids(&ids)?)?))
+                .await
+        }
+        .await;
+        op_log("favorite.delete", &op_detail, &op_result);
+        op_result
     }
 
     pub async fn restore(&self, ids: Vec<String>) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().restore(&rids(&ids)?)?))
-            .await
+        let op_detail = ids_list(&ids);
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().restore(&rids(&ids)?)?))
+                .await
+        }
+        .await;
+        op_log("favorite.restore", &op_detail, &op_result);
+        op_result
     }
 
     /// Permanently deletes items that are in Recently Deleted.
     pub async fn purge(&self, ids: Vec<String>) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().purge(&rids(&ids)?)?))
-            .await
+        let op_detail = ids_list(&ids);
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().purge(&rids(&ids)?)?))
+                .await
+        }
+        .await;
+        op_log("favorite.purge", &op_detail, &op_result);
+        op_result
     }
 
     /// Recently Deleted, newest deletion first.
@@ -428,12 +523,18 @@ impl LocalPocketNode {
         id: String,
         choice: FfiConflictChoice,
     ) -> Result<Option<String>, FfiError> {
-        self.blocking(move |n| {
-            Ok(n.store()
-                .resolve_conflict(&rid(&id)?, choice.into())?
-                .map(|c| c.to_hex()))
-        })
-        .await
+        let op_detail = format!("id={} choice={choice:?}", short(&id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                Ok(n.store()
+                    .resolve_conflict(&rid(&id)?, choice.into())?
+                    .map(|c| c.to_hex()))
+            })
+            .await
+        }
+        .await;
+        op_log("favorite.resolve_conflict", &op_detail, &op_result);
+        op_result
     }
 
     /// Probable duplicates (same bytes or same text), never merged automatically.
@@ -488,22 +589,40 @@ impl LocalPocketNode {
         name: String,
         parent_id: Option<String>,
     ) -> Result<String, FfiError> {
-        self.blocking(move |n| {
-            Ok(n.store()
-                .create_collection(&name, opt_rid(&parent_id)?)?
-                .to_hex())
-        })
-        .await
+        let op_detail = format!("parent={}", short_opt(&parent_id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                Ok(n.store()
+                    .create_collection(&name, opt_rid(&parent_id)?)?
+                    .to_hex())
+            })
+            .await
+        }
+        .await;
+        op_log("collection.create", &op_detail, &op_result);
+        op_result
     }
 
     pub async fn rename_collection(&self, id: String, name: String) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().rename_collection(&rid(&id)?, &name)?))
-            .await
+        let op_detail = format!("id={}", short(&id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().rename_collection(&rid(&id)?, &name)?))
+                .await
+        }
+        .await;
+        op_log("collection.rename", &op_detail, &op_result);
+        op_result
     }
 
     pub async fn set_collection_color(&self, id: String, color: u8) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().set_collection_color(&rid(&id)?, color)?))
-            .await
+        let op_detail = format!("id={} color={color}", short(&id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().set_collection_color(&rid(&id)?, color)?))
+                .await
+        }
+        .await;
+        op_log("collection.color", &op_detail, &op_result);
+        op_result
     }
 
     /// Moves a collection under another (`None` = top level). Refuses cycles.
@@ -512,18 +631,30 @@ impl LocalPocketNode {
         id: String,
         parent_id: Option<String>,
     ) -> Result<(), FfiError> {
-        self.blocking(move |n| {
-            Ok(n.store()
-                .set_collection_parent(&rid(&id)?, opt_rid(&parent_id)?)?)
-        })
-        .await
+        let op_detail = format!("id={} parent={}", short(&id), short_opt(&parent_id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                Ok(n.store()
+                    .set_collection_parent(&rid(&id)?, opt_rid(&parent_id)?)?)
+            })
+            .await
+        }
+        .await;
+        op_log("collection.parent", &op_detail, &op_result);
+        op_result
     }
 
     /// Shares a collection (with its sub-collections and favorites) with the whole team, or
     /// makes it private to this person again, which withdraws it from teammates' devices.
     pub async fn set_collection_team(&self, id: String, team: bool) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().set_collection_team(&rid(&id)?, team)?))
-            .await
+        let op_detail = format!("id={} team={team}", short(&id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().set_collection_team(&rid(&id)?, team)?))
+                .await
+        }
+        .await;
+        op_log("collection.team", &op_detail, &op_result);
+        op_result
     }
 
     /// `delete_contents == false` moves its favorites to Unsorted.
@@ -532,8 +663,14 @@ impl LocalPocketNode {
         id: String,
         delete_contents: bool,
     ) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().delete_collection(&rid(&id)?, delete_contents)?))
-            .await
+        let op_detail = format!("id={} delete_contents={delete_contents}", short(&id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().delete_collection(&rid(&id)?, delete_contents)?))
+                .await
+        }
+        .await;
+        op_log("collection.delete", &op_detail, &op_result);
+        op_result
     }
 
     // ------------------------------------------------------------------ files on this device
@@ -541,13 +678,25 @@ impl LocalPocketNode {
     /// Starts downloading a favorite's file (on-demand). Returns the current state; progress
     /// arrives as transfer events.
     pub async fn ensure_local(&self, id: String) -> Result<FfiLocalState, FfiError> {
-        self.blocking(move |n| Ok(n.ensure_local(&rid(&id)?)?.into()))
-            .await
+        let op_detail = format!("id={}", short(&id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.ensure_local(&rid(&id)?)?.into()))
+                .await
+        }
+        .await;
+        op_log("favorite.download", &op_detail, &op_result);
+        op_result
     }
 
     pub async fn set_keep_offline(&self, id: String, keep: bool) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.set_keep_offline(&rid(&id)?, keep)?))
-            .await
+        let op_detail = format!("id={} keep={keep}", short(&id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.set_keep_offline(&rid(&id)?, keep)?))
+                .await
+        }
+        .await;
+        op_log("favorite.keep_offline", &op_detail, &op_result);
+        op_result
     }
 
     /// Path of the complete local file, or `None` if it is not on this device. Counts as
@@ -663,8 +812,14 @@ impl LocalPocketNode {
     /// Records a clip. Returns its id, or `None` for a repeat of the latest clip, when history
     /// is off, or when the source app is excluded.
     pub async fn record_clip(&self, clip: FfiNewClip) -> Result<Option<String>, FfiError> {
-        self.blocking(move |n| Ok(n.store().record_clip(clip.into())?.map(|i| i.to_hex())))
-            .await
+        let op_detail = clip_summary(&clip);
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().record_clip(clip.into())?.map(|i| i.to_hex())))
+                .await
+        }
+        .await;
+        op_log("clip.record", &op_detail, &op_result);
+        op_result
     }
 
     /// Saves a clip as a favorite. For file clips the app passes the path it resolved from
@@ -674,12 +829,18 @@ impl LocalPocketNode {
         clip_id: String,
         resolved_path: Option<String>,
     ) -> Result<FfiSaveResult, FfiError> {
-        self.blocking(move |n| {
-            Ok(n.store()
-                .favorite_from_history(&rid(&clip_id)?, resolved_path.map(PathBuf::from))?
-                .into())
-        })
-        .await
+        let op_detail = format!("clip={}", short(&clip_id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                Ok(n.store()
+                    .favorite_from_history(&rid(&clip_id)?, resolved_path.map(PathBuf::from))?
+                    .into())
+            })
+            .await
+        }
+        .await;
+        op_log("clip.save_as_favorite", &op_detail, &op_result);
+        op_result
     }
 
     /// A clip's content, for copying it again.
@@ -701,8 +862,14 @@ impl LocalPocketNode {
     /// Downloads an image or file copied on another of your devices (a tap in History).
     /// Progress arrives as transfer events; the copy is deleted after the clip setting.
     pub async fn download_clip(&self, id: String) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.download_clip(&rid(&id)?)?))
-            .await
+        let op_detail = format!("clip={}", short(&id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.download_clip(&rid(&id)?)?))
+                .await
+        }
+        .await;
+        op_log("clip.download", &op_detail, &op_result);
+        op_result
     }
 
     /// Stores a small JPEG preview (at most 24 KB) of an image, video or file clip; it goes to
@@ -724,29 +891,53 @@ impl LocalPocketNode {
         id: String,
         missing: bool,
     ) -> Result<(), FfiError> {
-        self.blocking(move |n| {
-            Ok(n.store()
-                .history()
-                .mark_source_missing(&rid(&id)?, missing)?)
-        })
-        .await
+        let op_detail = format!("clip={} missing={missing}", short(&id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                Ok(n.store()
+                    .history()
+                    .mark_source_missing(&rid(&id)?, missing)?)
+            })
+            .await
+        }
+        .await;
+        op_log("clip.source_missing", &op_detail, &op_result);
+        op_result
     }
 
     pub async fn set_clip_pinned(&self, id: String, pinned: bool) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.store().history().set_pinned(&rid(&id)?, pinned)?))
-            .await
+        let op_detail = format!("clip={} pinned={pinned}", short(&id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().history().set_pinned(&rid(&id)?, pinned)?))
+                .await
+        }
+        .await;
+        op_log("clip.pin", &op_detail, &op_result);
+        op_result
     }
 
     /// Removes clips; returns how many were removed.
     pub async fn remove_clips(&self, ids: Vec<String>) -> Result<u64, FfiError> {
-        self.blocking(move |n| Ok(n.store().history().remove(&rids(&ids)?)? as u64))
-            .await
+        let op_detail = ids_list(&ids);
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().history().remove(&rids(&ids)?)? as u64))
+                .await
+        }
+        .await;
+        op_log("clip.remove", &op_detail, &op_result);
+        op_result
     }
 
     /// Clears history except pinned clips; returns how many were removed.
     pub async fn clear_history(&self) -> Result<u64, FfiError> {
-        self.blocking(|n| Ok(n.store().history().clear()? as u64))
-            .await
+        let op_detail = String::new();
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(|n| Ok(n.store().history().clear()? as u64))
+                .await
+        }
+        .await;
+        op_log("clip.clear_history", &op_detail, &op_result);
+        op_result
     }
 
     // ------------------------------------------------------------------ group
@@ -762,50 +953,79 @@ impl LocalPocketNode {
         password: String,
         person_name: Option<String>,
     ) -> Result<(), FfiError> {
-        self.check_open()?;
-        let node = self.node.clone();
-        self.rt
-            .run(async move { Ok(node.create_team(&password, person_name.as_deref()).await?) })
-            .await
+        let op_detail = format!("person_name={}", person_name.is_some());
+        let op_result: Result<_, FfiError> = async {
+            self.check_open()?;
+            let node = self.node.clone();
+            self.rt
+                .run(async move { Ok(node.create_team(&password, person_name.as_deref()).await?) })
+                .await
+        }
+        .await;
+        op_log("group.create", &op_detail, &op_result);
+        op_result
     }
 
     /// Leaves the group on this device only (teammates see it removed; the library stays).
     pub async fn leave_group(&self) -> Result<(), FfiError> {
-        self.check_open()?;
-        let node = self.node.clone();
-        self.rt
-            .run(async move { Ok(node.leave_group().await?) })
-            .await
+        let op_detail = String::new();
+        let op_result: Result<_, FfiError> = async {
+            self.check_open()?;
+            let node = self.node.clone();
+            self.rt
+                .run(async move { Ok(node.leave_group().await?) })
+                .await
+        }
+        .await;
+        op_log("group.leave", &op_detail, &op_result);
+        op_result
     }
 
     /// Leaves the shared group with all of my devices (any of them can); they stay linked as
     /// My devices and keep syncing everything with each other.
     pub async fn leave_shared(&self) -> Result<(), FfiError> {
-        self.check_open()?;
-        let node = self.node.clone();
-        self.rt
-            .run(async move { Ok(node.leave_shared().await?) })
-            .await
+        let op_detail = String::new();
+        let op_result: Result<_, FfiError> = async {
+            self.check_open()?;
+            let node = self.node.clone();
+            self.rt
+                .run(async move { Ok(node.leave_shared().await?) })
+                .await
+        }
+        .await;
+        op_log("group.leave_shared", &op_detail, &op_result);
+        op_result
     }
 
     /// Removes every device of a teammate (`person_id` from a member). Returns how many.
     pub async fn remove_person(&self, person_id: String) -> Result<u32, FfiError> {
-        self.blocking(move |n| Ok(n.remove_person(&did(&person_id)?)? as u32))
-            .await
+        let op_detail = format!("person={}", short(&person_id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.remove_person(&did(&person_id)?)? as u32))
+                .await
+        }
+        .await;
+        op_log("group.remove_person", &op_detail, &op_result);
+        op_result
     }
 
     /// Issues a one-time invite for a QR code: `my_device` = "Add my device" (the joiner
     /// becomes yours), else "Invite family" (a new person). Valid 10 minutes, once; replaces
     /// any earlier invite or device code.
     pub fn new_invite(&self, my_device: bool) -> Result<FfiInvite, FfiError> {
-        self.check_open()?;
-        let inv = self.node.new_invite(my_device)?;
-        Ok(FfiInvite {
-            code: inv.code,
-            my_device: inv.my_device,
-            expires_ms: inv.expires_ms as i64,
-            port: self.node.listen_port(),
-        })
+        let op_detail = format!("my_device={my_device}");
+        let op_result = (|| -> Result<_, FfiError> {
+            self.check_open()?;
+            let inv = self.node.new_invite(my_device)?;
+            Ok(FfiInvite {
+                code: inv.code,
+                my_device: inv.my_device,
+                expires_ms: inv.expires_ms as i64,
+                port: self.node.listen_port(),
+            })
+        })();
+        op_log("group.new_invite", &op_detail, &op_result);
+        op_result
     }
 
     /// Joins through the device at `host:port` with the invite code it shows (scanned or
@@ -818,33 +1038,49 @@ impl LocalPocketNode {
         code: String,
         name: Option<String>,
     ) -> Result<FfiJoinResult, FfiError> {
-        self.check_open()?;
-        let ep = endpoint(&host, port);
-        let node = self.node.clone();
-        let j = self
-            .rt
-            .run(async move { Ok(node.join_with_invite(&ep, &code, name).await?) })
-            .await?;
-        Ok(FfiJoinResult {
-            admitter_name: j.admitter_name,
-            members: j.members.into_iter().map(Into::into).collect(),
-        })
+        let op_detail = format!("at={host}:{port} name={}", name.is_some());
+        let op_result: Result<_, FfiError> = async {
+            self.check_open()?;
+            let ep = endpoint(&host, port);
+            let node = self.node.clone();
+            let j = self
+                .rt
+                .run(async move { Ok(node.join_with_invite(&ep, &code, name).await?) })
+                .await?;
+            Ok(FfiJoinResult {
+                admitter_name: j.admitter_name,
+                members: j.members.into_iter().map(Into::into).collect(),
+            })
+        }
+        .await;
+        op_log("group.join_with_invite", &op_detail, &op_result);
+        op_result
     }
 
     /// Sets the name teammates see for this device's person.
     pub async fn set_person_name(&self, name: String) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.set_person_name(&name)?)).await
+        let op_detail = format!("chars={}", name.chars().count());
+        let op_result: Result<_, FfiError> =
+            async { self.blocking(move |n| Ok(n.set_person_name(&name)?)).await }.await;
+        op_log("group.set_person_name", &op_detail, &op_result);
+        op_result
     }
 
     /// Issues a one-time "Add my device" code (`XXXX-XXXX`, valid 10 minutes, replaces any
     /// earlier one). A device that joins through this one with it becomes this person's device.
     pub fn new_device_code(&self) -> Result<String, FfiError> {
-        self.check_open()?;
-        Ok(self.node.new_device_code()?)
+        let op_detail = String::new();
+        let op_result = (|| -> Result<_, FfiError> {
+            self.check_open()?;
+            Ok(self.node.new_device_code()?)
+        })();
+        op_log("group.new_device_code", &op_detail, &op_result);
+        op_result
     }
 
     /// Withdraws the "Add my device" code.
     pub fn cancel_device_code(&self) {
+        op_note("group.cancel_device_code", "");
         self.node.cancel_device_code();
     }
 
@@ -859,41 +1095,47 @@ impl LocalPocketNode {
         password: String,
         join_as: FfiJoinAs,
     ) -> Result<FfiJoinResult, FfiError> {
-        self.check_open()?;
-        let ep = endpoint(&host, port);
-        let key = host.trim().trim_end_matches('.').to_lowercase();
-        let node = self.node.clone();
-        let choice = match join_as {
-            FfiJoinAs::NewPerson { name } => lp_node::JoinChoice::NewPerson { name },
-            FfiJoinAs::MyDevice { code } => lp_node::JoinChoice::MyDevice { code },
-        };
-        let r = self
-            .rt
-            .run(async move { Ok(node.join_as(&ep, &password, choice).await?) })
-            .await;
-        let mut failures = self.join_failures.lock().unwrap_or_else(|p| p.into_inner());
-        match r {
-            Ok(j) => {
-                failures.remove(&key);
-                Ok(FfiJoinResult {
-                    admitter_name: j.admitter_name,
-                    members: j.members.into_iter().map(Into::into).collect(),
-                })
+        let op_detail = format!("at={host}:{port} as={}", variant(&join_as));
+        let op_result: Result<_, FfiError> = async {
+            self.check_open()?;
+            let ep = endpoint(&host, port);
+            let key = host.trim().trim_end_matches('.').to_lowercase();
+            let node = self.node.clone();
+            let choice = match join_as {
+                FfiJoinAs::NewPerson { name } => lp_node::JoinChoice::NewPerson { name },
+                FfiJoinAs::MyDevice { code } => lp_node::JoinChoice::MyDevice { code },
+            };
+            let r = self
+                .rt
+                .run(async move { Ok(node.join_as(&ep, &password, choice).await?) })
+                .await;
+            let mut failures = self.join_failures.lock().unwrap_or_else(|p| p.into_inner());
+            match r {
+                Ok(j) => {
+                    failures.remove(&key);
+                    Ok(FfiJoinResult {
+                        admitter_name: j.admitter_name,
+                        members: j.members.into_iter().map(Into::into).collect(),
+                    })
+                }
+                Err(FfiError::WrongPassword { .. }) => {
+                    let n = failures.entry(key).or_insert(0);
+                    *n += 1;
+                    let per_lockout = lp_crypto::RateLimitConfig::default().failures_per_lockout;
+                    Err(FfiError::WrongPassword {
+                        attempts_left: Some(per_lockout.saturating_sub(*n)),
+                    })
+                }
+                Err(e @ FfiError::TooManyAttempts { .. }) => {
+                    failures.remove(&key);
+                    Err(e)
+                }
+                Err(e) => Err(e),
             }
-            Err(FfiError::WrongPassword { .. }) => {
-                let n = failures.entry(key).or_insert(0);
-                *n += 1;
-                let per_lockout = lp_crypto::RateLimitConfig::default().failures_per_lockout;
-                Err(FfiError::WrongPassword {
-                    attempts_left: Some(per_lockout.saturating_sub(*n)),
-                })
-            }
-            Err(e @ FfiError::TooManyAttempts { .. }) => {
-                failures.remove(&key);
-                Err(e)
-            }
-            Err(e) => Err(e),
         }
+        .await;
+        op_log("group.join", &op_detail, &op_result);
+        op_result
     }
 
     // ------------------------------------------------------------------ nearby invites
@@ -904,7 +1146,21 @@ impl LocalPocketNode {
         if self.check_open().is_err() {
             return Vec::new();
         }
-        self.node.nearby_devices().into_iter().map(Into::into).collect()
+        let list: Vec<FfiNearbyDevice> = self
+            .node
+            .nearby_devices()
+            .into_iter()
+            .map(Into::into)
+            .collect();
+        let summary = nearby_summary(&list);
+        {
+            let mut last = self.last_nearby.lock().unwrap_or_else(|p| p.into_inner());
+            if *last != summary {
+                alog::write(alog::FfiLogLevel::Info, "nearby", &summary);
+                *last = summary;
+            }
+        }
+        list
     }
 
     /// Invites a nearby device (it must be online now). Returns once it shows the invitation
@@ -912,21 +1168,32 @@ impl LocalPocketNode {
     /// group, one is made when it accepts (random password nobody needs).
     /// `mine`: "Add my device" — it becomes another device of this person and gets all
     /// favorites, Only me included (else a new person who sees only Team collections).
-    pub async fn invite(&self, nearby_id: String, mine: bool) -> Result<FfiOutgoingInvite, FfiError> {
-        self.check_open()?;
-        let node = self.node.clone();
-        let o = self
-            .rt
-            .run(async move { Ok(node.invite_as(&nearby_id, mine).await?) })
-            .await?;
-        Ok(FfiOutgoingInvite {
-            id: o.id,
-            number: o.number,
-        })
+    pub async fn invite(
+        &self,
+        nearby_id: String,
+        mine: bool,
+    ) -> Result<FfiOutgoingInvite, FfiError> {
+        let op_detail = format!("to={nearby_id} mine={mine}");
+        let op_result: Result<_, FfiError> = async {
+            self.check_open()?;
+            let node = self.node.clone();
+            let o = self
+                .rt
+                .run(async move { Ok(node.invite_as(&nearby_id, mine).await?) })
+                .await?;
+            Ok(FfiOutgoingInvite {
+                id: o.id,
+                number: o.number,
+            })
+        }
+        .await;
+        op_log("nearby.invite", &op_detail, &op_result);
+        op_result
     }
 
     /// Withdraws an invitation this device sent.
     pub fn cancel_invite(&self, id: u64) {
+        op_note("nearby.cancel_invite", &format!("id={id}"));
         if self.check_open().is_err() {
             return;
         }
@@ -950,16 +1217,22 @@ impl LocalPocketNode {
         accept: bool,
         name: Option<String>,
     ) -> Result<Option<FfiJoinResult>, FfiError> {
-        self.check_open()?;
-        let node = self.node.clone();
-        let r = self
-            .rt
-            .run(async move { Ok(node.answer_invite(id, accept, name).await?) })
-            .await?;
-        Ok(r.map(|j| FfiJoinResult {
-            admitter_name: j.admitter_name,
-            members: j.members.into_iter().map(Into::into).collect(),
-        }))
+        let op_detail = format!("id={id} accept={accept}");
+        let op_result: Result<_, FfiError> = async {
+            self.check_open()?;
+            let node = self.node.clone();
+            let r = self
+                .rt
+                .run(async move { Ok(node.answer_invite(id, accept, name).await?) })
+                .await?;
+            Ok(r.map(|j| FfiJoinResult {
+                admitter_name: j.admitter_name,
+                members: j.members.into_iter().map(Into::into).collect(),
+            }))
+        }
+        .await;
+        op_log("nearby.answer_invite", &op_detail, &op_result);
+        op_result
     }
 
     // ------------------------------------------------------------------ ask to join
@@ -973,20 +1246,27 @@ impl LocalPocketNode {
         nearby_id: String,
         name: Option<String>,
     ) -> Result<FfiOutgoingJoinRequest, FfiError> {
-        self.check_open()?;
-        let node = self.node.clone();
-        let o = self
-            .rt
-            .run(async move { Ok(node.ask_to_join(&nearby_id, name).await?) })
-            .await?;
-        Ok(FfiOutgoingJoinRequest {
-            id: o.id,
-            number: o.number,
-        })
+        let op_detail = format!("to={nearby_id}");
+        let op_result: Result<_, FfiError> = async {
+            self.check_open()?;
+            let node = self.node.clone();
+            let o = self
+                .rt
+                .run(async move { Ok(node.ask_to_join(&nearby_id, name).await?) })
+                .await?;
+            Ok(FfiOutgoingJoinRequest {
+                id: o.id,
+                number: o.number,
+            })
+        }
+        .await;
+        op_log("nearby.ask_to_join", &op_detail, &op_result);
+        op_result
     }
 
     /// Withdraws a request this device sent.
     pub fn cancel_join_request(&self, id: u64) {
+        op_note("nearby.cancel_join_request", &format!("id={id}"));
         if self.check_open().is_err() {
             return;
         }
@@ -1005,36 +1285,64 @@ impl LocalPocketNode {
     /// as a new person (one is made if there is none); returns once it is admitted.
     /// `NotFound` if it was withdrawn or timed out.
     pub async fn answer_join_request(&self, id: u64, accept: bool) -> Result<(), FfiError> {
-        self.check_open()?;
-        let node = self.node.clone();
-        self.rt
-            .run(async move { Ok(node.answer_join_request(id, accept).await?) })
-            .await
+        let op_detail = format!("id={id} accept={accept}");
+        let op_result: Result<_, FfiError> = async {
+            self.check_open()?;
+            let node = self.node.clone();
+            self.rt
+                .run(async move { Ok(node.answer_join_request(id, accept).await?) })
+                .await
+        }
+        .await;
+        op_log("nearby.answer_join_request", &op_detail, &op_result);
+        op_result
     }
 
     /// Removes another of my devices; it is told at once if connected and keeps its data. A
     /// teammate's device is refused (`Invalid`): remove the whole person (`remove_person`).
     pub async fn remove_member(&self, device_id: String) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.remove_member(&did(&device_id)?)?))
-            .await
+        let op_detail = format!("device={}", short(&device_id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.remove_member(&did(&device_id)?)?))
+                .await
+        }
+        .await;
+        op_log("group.remove_device", &op_detail, &op_result);
+        op_result
     }
 
     pub async fn change_password(&self, new_password: String) -> Result<(), FfiError> {
-        self.check_open()?;
-        let node = self.node.clone();
-        self.rt
-            .run(async move { Ok(node.change_password(&new_password).await?) })
-            .await
+        let op_detail = String::new();
+        let op_result: Result<_, FfiError> = async {
+            self.check_open()?;
+            let node = self.node.clone();
+            self.rt
+                .run(async move { Ok(node.change_password(&new_password).await?) })
+                .await
+        }
+        .await;
+        op_log("group.change_password", &op_detail, &op_result);
+        op_result
     }
 
     /// The password as typed on this device, if known.
     pub async fn reveal_password(&self) -> Result<Option<String>, FfiError> {
-        self.blocking(|n| Ok(n.reveal_password()?)).await
+        let op_detail = String::new();
+        let op_result: Result<_, FfiError> =
+            async { self.blocking(|n| Ok(n.reveal_password()?)).await }.await;
+        op_log("group.reveal_password", &op_detail, &op_result);
+        op_result
     }
 
     pub async fn rename_this_device(&self, name: String) -> Result<(), FfiError> {
-        self.blocking(move |n| Ok(n.rename_this_device(&name)?))
-            .await
+        let op_detail = format!("name={name:?}");
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.rename_this_device(&name)?))
+                .await
+        }
+        .await;
+        op_log("device.rename", &op_detail, &op_result);
+        op_result
     }
 
     // ------------------------------------------------------------------ sync and platform
@@ -1045,6 +1353,7 @@ impl LocalPocketNode {
 
     /// Sends pending changes, retries downloads and redials unreachable peers now.
     pub fn sync_now(&self) {
+        op_note("sync.now", "");
         if self.check_open().is_err() {
             return;
         }
@@ -1055,6 +1364,7 @@ impl LocalPocketNode {
     /// The platform's network rule (iPhone: Wi-Fi; Mac: Wi-Fi or Ethernet). When allowed,
     /// waits (≤ 0.5 s) for the listener so `discovery_info` has a port.
     pub async fn set_network_allowed(&self, allowed: bool) {
+        op_note("net.allowed", &format!("{allowed}"));
         if self.check_open().is_err() {
             return;
         }
@@ -1069,6 +1379,7 @@ impl LocalPocketNode {
 
     /// App lifecycle (phones wind down in the background, reconnect in the foreground).
     pub async fn set_foreground(&self, foreground: bool) {
+        op_note("life.foreground", &format!("{foreground}"));
         if self.check_open().is_err() {
             return;
         }
@@ -1094,6 +1405,14 @@ impl LocalPocketNode {
         if self.check_open().is_err() {
             return;
         }
+        let summary = peers_summary(&peers);
+        {
+            let mut last = self.last_peers.lock().unwrap_or_else(|p| p.into_inner());
+            if *last != summary {
+                alog::write(alog::FfiLogLevel::Info, "bonjour", &summary);
+                *last = summary;
+            }
+        }
         let _g = self.rt.handle().enter();
         self.node
             .peers_changed(peers.into_iter().map(Into::into).collect());
@@ -1101,15 +1420,25 @@ impl LocalPocketNode {
 
     /// Dials a fixed `host:port` in addition to Bonjour (remembered).
     pub fn add_static_peer(&self, host: String, port: u16) -> Result<(), FfiError> {
-        self.check_open()?;
-        let _g = self.rt.handle().enter();
-        Ok(self.node.add_static_peer(&endpoint(&host, port))?)
+        let op_detail = format!("at={host}:{port}");
+        let op_result = (|| -> Result<_, FfiError> {
+            self.check_open()?;
+            let _g = self.rt.handle().enter();
+            Ok(self.node.add_static_peer(&endpoint(&host, port))?)
+        })();
+        op_log("peer.add_static", &op_detail, &op_result);
+        op_result
     }
 
     pub fn remove_static_peer(&self, endpoint_str: String) -> Result<(), FfiError> {
-        self.check_open()?;
-        let _g = self.rt.handle().enter();
-        Ok(self.node.remove_static_peer(&endpoint_str)?)
+        let op_detail = format!("at={endpoint_str}");
+        let op_result = (|| -> Result<_, FfiError> {
+            self.check_open()?;
+            let _g = self.rt.handle().enter();
+            Ok(self.node.remove_static_peer(&endpoint_str)?)
+        })();
+        op_log("peer.remove_static", &op_detail, &op_result);
+        op_result
     }
 
     /// Fixed addresses this device dials (`host:port`).
@@ -1131,6 +1460,10 @@ impl LocalPocketNode {
                 let new: lp_store::Settings = settings.into();
                 let old = n.store().settings()?;
                 n.store().update_settings(&new)?;
+                let changed = settings_diff(&old, &new);
+                if !changed.is_empty() {
+                    op_note("settings.update", &changed);
+                }
                 if old.sync_paused != new.sync_paused {
                     n.set_sync_paused(new.sync_paused)?;
                 }
@@ -1154,10 +1487,220 @@ impl LocalPocketNode {
     /// Cleanup now: trash expiry, history retention and cache cap, orphaned files, tombstones,
     /// phone eviction.
     pub async fn run_maintenance(&self) -> Result<FfiMaintenanceReport, FfiError> {
-        self.check_open()?;
-        let node = self.node.clone();
-        self.rt
-            .run(async move { Ok(node.run_maintenance().await?.into()) })
-            .await
+        let op_detail = String::new();
+        let op_result: Result<_, FfiError> = async {
+            self.check_open()?;
+            let node = self.node.clone();
+            self.rt
+                .run(async move { Ok(node.run_maintenance().await?.into()) })
+                .await
+        }
+        .await;
+        op_log("maintenance.run", &op_detail, &op_result);
+        op_result
     }
+}
+
+// ---------------------------------------------------------------------- activity log
+
+/// Logs a finished core operation (area `op`): `favorite.delete count=2 ids=… → ok` or `→ failed: …`.
+/// `detail` never holds user content (see docs/activity-log.md).
+fn op_log<T>(label: &str, detail: &str, result: &Result<T, FfiError>) {
+    let sep = if detail.is_empty() { "" } else { " " };
+    match result {
+        Ok(_) => alog::write(
+            alog::FfiLogLevel::Info,
+            "op",
+            &format!("{label}{sep}{detail} → ok"),
+        ),
+        Err(e) => alog::write(
+            alog::FfiLogLevel::Warn,
+            "op",
+            &format!("{label}{sep}{detail} → failed: {}", error_summary(e)),
+        ),
+    }
+}
+
+/// Logs an operation that has no result.
+fn op_note(label: &str, detail: &str) {
+    let sep = if detail.is_empty() { "" } else { " " };
+    alog::write(
+        alog::FfiLogLevel::Info,
+        "op",
+        &format!("{label}{sep}{detail}"),
+    );
+}
+
+/// The error's kind and message; the message of `Invalid`/`Io`/… can quote a path, so it is cut.
+pub(crate) fn error_summary(e: &FfiError) -> String {
+    let text: String = e.to_string().chars().take(300).collect();
+    format!("{} ({text})", variant(e))
+}
+
+/// The first 8 characters of an id.
+pub(crate) fn short(id: &str) -> String {
+    id.chars().take(8).collect()
+}
+
+fn short_opt(id: &Option<String>) -> String {
+    id.as_deref().map(short).unwrap_or_else(|| "none".into())
+}
+
+fn ids_list(ids: &[String]) -> String {
+    let mut out = format!("count={}", ids.len());
+    if !ids.is_empty() {
+        let shown: Vec<String> = ids.iter().take(5).map(|i| short(i)).collect();
+        out.push_str(&format!(" ids={}", shown.join(",")));
+        if ids.len() > 5 {
+            out.push('…');
+        }
+    }
+    out
+}
+
+/// The enum variant's name only (`MyDevice`, not `MyDevice { code: "…" }`), so no field leaks.
+pub(crate) fn variant<T: std::fmt::Debug>(v: &T) -> String {
+    let d = format!("{v:?}");
+    d.split([' ', '{', '('])
+        .next()
+        .unwrap_or_default()
+        .to_string()
+}
+
+fn file_size(path: &str) -> String {
+    std::fs::metadata(path)
+        .map(|m| m.len().to_string())
+        .unwrap_or_else(|_| "unreadable".into())
+}
+
+/// `bonjour peers=2: lp-4838d1b2 iphone code=6075 g s i j @host:port; …` (sorted, so the same
+/// set gives the same line).
+fn peers_summary(peers: &[FfiPeer]) -> String {
+    let mut items: Vec<String> = peers
+        .iter()
+        .map(|p| {
+            let mut f = format!(
+                "{} {} code={}",
+                p.instance_name.as_deref().unwrap_or("manual"),
+                p.kind.as_deref().unwrap_or("?"),
+                p.short_code.as_deref().unwrap_or("-")
+            );
+            if p.group_tag.is_some() {
+                f.push_str(" g");
+            }
+            if p.shared_tag.is_some() {
+                f.push_str(" s");
+            }
+            if p.invites {
+                f.push_str(" i");
+            }
+            if p.join_requests {
+                f.push_str(" j");
+            }
+            f.push_str(&format!(" @{}:{}", p.host, p.port));
+            f
+        })
+        .collect();
+    items.sort();
+    format!(
+        "peers={}{}{}",
+        items.len(),
+        if items.is_empty() { "" } else { ": " },
+        items.join("; ")
+    )
+}
+
+/// `nearby=1: lp-a19e2966d8e6 Mac code=0647 ask` — what "Add my device"/"Invite" can offer.
+fn nearby_summary(list: &[FfiNearbyDevice]) -> String {
+    let items: Vec<String> = list
+        .iter()
+        .map(|d| {
+            let mut f = format!(
+                "{} {} {:?} code={}",
+                d.id,
+                variant(&d.kind),
+                d.model,
+                d.short_code.as_deref().unwrap_or("-")
+            );
+            if d.in_other_group {
+                f.push_str(" in_other_group");
+            }
+            if d.can_ask_to_join {
+                f.push_str(" can_ask_to_join");
+            }
+            f
+        })
+        .collect();
+    format!(
+        "nearby={}{}{}",
+        items.len(),
+        if items.is_empty() { "" } else { ": " },
+        items.join("; ")
+    )
+}
+
+/// Fields that changed, `name: old → new`, from the settings' Debug form.
+fn settings_diff(old: &lp_store::Settings, new: &lp_store::Settings) -> String {
+    // Top-level `name: value` lines of `{:#?}`; nested lists/structs are folded into one value.
+    let field = |s: String| -> Vec<(String, String)> {
+        let mut out: Vec<(String, String)> = Vec::new();
+        let mut depth = 0i32;
+        for l in s.lines().skip(1) {
+            let t = l.trim().trim_end_matches(',');
+            if depth == 0 {
+                if let Some((k, v)) = t.split_once(": ") {
+                    out.push((k.to_string(), v.to_string()));
+                }
+            } else if let Some(last) = out.last_mut() {
+                let joined = last.1.ends_with(['[', '{', '(']) || t.starts_with([']', '}', ')']);
+                last.1.push_str(if joined { "" } else { ", " });
+                last.1.push_str(t);
+            }
+            depth += t.matches(['[', '{', '(']).count() as i32
+                - t.matches([']', '}', ')']).count() as i32;
+            depth = depth.max(0);
+        }
+        out
+    };
+    let (a, b) = (field(format!("{old:#?}")), field(format!("{new:#?}")));
+    let mut out = Vec::new();
+    for (k, v) in &b {
+        match a.iter().find(|(ka, _)| ka == k) {
+            Some((_, va)) if va == v => {}
+            Some((_, va)) => out.push(format!("{k}: {va} → {v}")),
+            None => out.push(format!("{k}: → {v}")),
+        }
+    }
+    if old != new && out.is_empty() {
+        out.push("changed".into());
+    }
+    out.join(", ")
+}
+
+fn clip_summary(c: &FfiNewClip) -> String {
+    let (kind, size) = match &c.content {
+        FfiClipInput::Text { text } => ("text", text.len().to_string()),
+        FfiClipInput::Link { text } => ("link", text.len().to_string()),
+        FfiClipInput::Code { text } => ("code", text.len().to_string()),
+        FfiClipInput::Image { bytes, mime } => {
+            return format!(
+                "kind=image mime={mime} bytes={} app={}",
+                bytes.len(),
+                c.source_app.as_deref().unwrap_or("?")
+            )
+        }
+        FfiClipInput::File { path, .. } => ("file", file_size(path)),
+        #[allow(unreachable_patterns)]
+        other => {
+            return format!(
+                "kind={} app={}",
+                variant(other),
+                c.source_app.as_deref().unwrap_or("?")
+            )
+        }
+    };
+    format!(
+        "kind={kind} bytes={size} app={}",
+        c.source_app.as_deref().unwrap_or("?")
+    )
 }

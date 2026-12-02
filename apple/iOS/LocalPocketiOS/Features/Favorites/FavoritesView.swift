@@ -60,7 +60,7 @@ struct FavoritesView: View {
                         }.tint(LP.primary)
                     }
                     .swipeActions(edge: .trailing) {
-                        Button { pendingDelete = f } label: { Label("Delete", systemImage: "trash") }.tint(LP.danger)
+                        Button { ActivityLog.ui("Tapped Delete"); pendingDelete = f } label: { Label("Delete", systemImage: "trash") }.tint(LP.danger)
                     }
                     .modifier(StaggeredAppear(index: i))
                     .accessibilityIdentifier("favorite.row.\(f.id)")
@@ -74,7 +74,7 @@ struct FavoritesView: View {
             .keyboardDismissal()
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.syncNow() }
-            .navigationDestination(for: String.self) { FavoriteDetailView(id: $0) }
+            .navigationDestination(for: String.self) { FavoriteDetailView(id: $0).logScreen("Favorite detail \(ActivityLog.short($0))") }
             .overlay(alignment: .bottomTrailing) { AddButton { if model.requirePaid() { model.showAddSheet = true } } }
             .task(id: LoadKey(q: query, s: scope, k: kind, v: model.libraryVersion)) { await load() }
             .onChange(of: model.collections) { _, cs in
@@ -84,12 +84,13 @@ struct FavoritesView: View {
             .sheet(isPresented: $model.showAddSheet) { AddSheet(defaultCollection: scope.collectionId) }
             .sheet(item: $pendingDelete) { f in
                 DeleteConfirmSheet(title: f.title, members: model.myOtherDevices) { Task { await model.delete(id: f.id, title: f.title) } }
+                    .logScreen("Delete confirm sheet")
             }
             .alert("New collection", isPresented: $naming) {
                 TextField("Name", text: $newName)
                     .accessibilityIdentifier("collection.newName")
-                Button("Cancel", role: .cancel) { newName = "" }
-                Button("Create") {
+                Button("Cancel", role: .cancel) { ActivityLog.ui("Tapped Cancel"); newName = "" }
+                Button("Create") { ActivityLog.ui("Tapped Create");
                     let name = newName
                     newName = ""
                     Task {
@@ -102,7 +103,7 @@ struct FavoritesView: View {
             .confirmationDialog(Text("Stop sharing “\(unsharing?.name ?? "")” with your team?"),
                                 isPresented: Binding(get: { unsharing != nil }, set: { if !$0 { unsharing = nil } }),
                                 titleVisibility: .visible, presenting: unsharing) { c in
-                Button("Make Only me", role: .destructive) { Task { await model.setCollectionTeam(c, team: false) } }
+                Button("Make Only me", role: .destructive) { ActivityLog.ui("Tapped Make Only me"); Task { await model.setCollectionTeam(c, team: false) } }
             } message: { _ in
                 Text("Teammates' devices remove it and its favorites, including ones they added. Copies they already saved elsewhere can't be taken back.")
             }
@@ -133,7 +134,7 @@ struct FavoritesView: View {
                         .contextMenu {
                             if model.groupState?.hasGroup == true {
                                 if c.team {
-                                    Button(role: .destructive) { unsharing = c } label: { Label("Make Only me…", systemImage: "lock.fill") }
+                                    Button(role: .destructive) { ActivityLog.ui("Tapped Make Only me…"); unsharing = c } label: { Label("Make Only me…", systemImage: "lock.fill") }
                                 } else {
                                     Button { Task { await model.setCollectionTeam(c, team: true) } } label: {
                                         Label("Share with team", systemImage: "person.2.fill")

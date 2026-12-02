@@ -79,6 +79,8 @@
     <string name="a_star_makes_a_full_copy_in_favorites_it_34a765">การติดดาวจะสร้างสำเนาฉบับเต็มในรายการโปรด สำเนานี้จะยังอยู่แม้คุณลบต้นฉบับ และจะส่งไปยังอุปกรณ์อื่นของคุณ</string>
     <string name="about">เกี่ยวกับ</string>
     <string name="accept">ยอมรับ</string>
+    <string name="activity_log">บันทึกกิจกรรม</string>
+    <string name="activity_log_saved">บันทึกบันทึกกิจกรรมแล้ว</string>
     <string name="add">เพิ่ม</string>
     <string name="add_app">เพิ่มแอป…</string>
     <string name="add_a_link">เพิ่มลิงก์</string>
@@ -153,12 +155,15 @@
     <string name="cleaning_up">กำลังล้าง…</string>
     <string name="cleaning">กำลังล้าง…</string>
     <string name="cleanup_removes_old_history_expired_b9d6ea">การล้างจะลบประวัติเก่า แคชที่หมดอายุ และไฟล์ชั่วคราวที่เหลืออยู่ โดยไม่แตะต้องรายการโปรด</string>
-    <string name="clear">ล้าง</string>
+    <string name="clear_719ea3">ล้าง</string>
     <string name="clear_history_e16f97">ล้างประวัติ</string>
     <string name="clear_history_f9da68">ล้างประวัติหรือไม่</string>
+    <string name="clear_activity_log">ล้างบันทึกกิจกรรม</string>
     <string name="clear_history_53b515">ล้างประวัติ</string>
     <string name="clear_history_on_this_iphone">ล้างประวัติบน iPhone เครื่องนี้หรือไม่</string>
     <string name="clear_search">ล้างการค้นหา</string>
+    <string name="clear_the_activity_log">ล้างบันทึกกิจกรรมไหม</string>
+    <string name="clear_52c5aa">ล้าง…</string>
     <string name="clipboard">คลิปบอร์ด</string>
     <string name="clipboard_history">ประวัติคลิปบอร์ด</string>
     <string name="clipboard_access">การเข้าถึงคลิปบอร์ด</string>
@@ -289,6 +294,8 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">ทุกคนในทีมของคุณเห็นคอลเลกชันนี้และเพิ่มรายการได้</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">ทุกสิ่งที่คุณคัดลอกจะอยู่ที่นี่เป็นเวลา %1$s ไฟล์ขนาดใหญ่จะเก็บเป็นตัวชี้ ดังนั้นวิดีโอ 1.3 GB จึงใช้พื้นที่ 0 ไบต์</string>
     <string name="exclude">ยกเว้น</string>
+    <string name="export_activity_log">ส่งออกบันทึกกิจกรรม…</string>
+    <string name="export">ส่งออก…</string>
     <string name="faveshare_can_t_open_its_library">FaveShare เปิดคลังไม่ได้</string>
     <string name="faveshare_copies_your_notes_into_c43932">FaveShare คัดลอกโน้ตของคุณไปยังรายการโปรด โน้ตในแอปโน้ตยังอยู่เหมือนเดิม</string>
     <string name="faveshare_copies_your_reminders_into_7f86e8">FaveShare จะคัดลอกเตือนความจำของคุณไปไว้ในรายการโปรด เตือนความจำเดิมยังอยู่ที่เดิมโดยไม่เปลี่ยนแปลง</string>
@@ -617,6 +624,7 @@
     <string name="reconnect_wi_fi">เชื่อมต่อ Wi-Fi อีกครั้ง</string>
     <string name="record_clipboard_history">บันทึกประวัติคลิปบอร์ด</string>
     <string name="record_copies_again">บันทึกสิ่งที่คัดลอกอีกครั้ง</string>
+    <string name="records_what_you_do_in_faveshare_and_bf7615">บันทึกสิ่งที่คุณทำใน FaveShare และสิ่งที่แอปทำ เพื่อช่วยแก้ไขปัญหา จะอยู่บนอุปกรณ์นี้จนกว่าคุณจะแชร์ ไม่มีเนื้อหาของรายการโปรดของคุณเลย</string>
     <string name="reference_only_0_bytes_copied">อ้างอิงเท่านั้น · คัดลอก 0 ไบต์</string>
     <string name="reference_source_missing">อ้างอิง — ไม่พบต้นฉบับ</string>
     <string name="reminders">เตือนความจำ</string>
@@ -701,6 +709,7 @@
     <string name="settings_fa67a3">การตั้งค่า…</string>
     <string name="share">แชร์</string>
     <string name="share_team_collections_with_someone_on_64246f">แชร์คอลเลกชันของทีมกับคนในเครือข่ายนี้ คลิก เชิญ แล้วเขาจะแตะ ยอมรับ บนอุปกรณ์ของเขา</string>
+    <string name="share_activity_log">แชร์บันทึกกิจกรรม</string>
     <string name="share_the_clipboard_with_my_devices">แชร์คลิปบอร์ดกับอุปกรณ์ของฉัน</string>
     <string name="share_to_wechat_whatsapp_mail_in_two_e8d55f">แชร์ไปยัง WeChat, WhatsApp, เมล ได้ในสองแตะ</string>
     <string name="share_with_my_devices">แชร์กับอุปกรณ์ของฉัน</string>

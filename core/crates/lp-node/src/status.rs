@@ -71,7 +71,11 @@ impl Node {
     /// (`lp_sync::merge::outgoing` → `People::may_see`): my own devices get everything; a
     /// teammate only Team favorites. A favorite that is not stored (or no team information)
     /// counts as going everywhere, as before.
-    fn receives(people: &lp_model::People, rec: Option<&lp_model::SyncRecord>, peer: &DeviceId) -> bool {
+    fn receives(
+        people: &lp_model::People,
+        rec: Option<&lp_model::SyncRecord>,
+        peer: &DeviceId,
+    ) -> bool {
         match rec {
             Some(r) if !people.is_single() => people.may_see(r, peer),
             _ => true,
@@ -276,7 +280,10 @@ impl Node {
             let net = Self::network_ok(&st);
             // "Where it lives": only devices that get this favorite (an Only me one never lists
             // a teammate's device).
-            for (m, c) in peers.iter().filter(|(m, _)| Self::receives(&people, rec.as_ref(), &m.device)) {
+            for (m, c) in peers
+                .iter()
+                .filter(|(m, _)| Self::receives(&people, rec.as_ref(), &m.device))
+            {
                 let delivered = lp_sync::is_delivered(seq, c.sent_acked_seq);
                 lines.push(DeviceLine {
                     device: m.device,

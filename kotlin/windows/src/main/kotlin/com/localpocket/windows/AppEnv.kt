@@ -1,5 +1,6 @@
 package com.localpocket.windows
 
+import com.localpocket.core.ActivityLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -87,9 +88,18 @@ class AppEnv(
     val thumbnails: ThumbnailJobs? = (core as? RustFaveCore)?.let { ThumbnailJobs(it, services.thumbnails, scope) }
 
     // Window state
-    var mainWindowVisible by mutableStateOf(true)
-    var settingsWindowVisible by mutableStateOf(false)
-    var quickPanelVisible by mutableStateOf(false)
+    private var mainVisibleState by mutableStateOf(true)
+    var mainWindowVisible: Boolean
+        get() = mainVisibleState
+        set(v) { if (v != mainVisibleState) ActivityLog.info("life", if (v) "main window shown" else "main window hidden (running in the tray)"); mainVisibleState = v }
+    private var settingsVisibleState by mutableStateOf(false)
+    var settingsWindowVisible: Boolean
+        get() = settingsVisibleState
+        set(v) { if (v != settingsVisibleState) ActivityLog.screen(if (v) "Settings window" else "Settings window closed"); settingsVisibleState = v }
+    private var quickVisibleState by mutableStateOf(false)
+    var quickPanelVisible: Boolean
+        get() = quickVisibleState
+        set(v) { if (v != quickVisibleState) ActivityLog.screen(if (v) "Quick panel" else "Quick panel closed"); quickVisibleState = v }
     /** Bumped to bring the main window to the front. */
     var focusRequests by mutableStateOf(0); private set
     var hotKeyRegistered by mutableStateOf(false); private set
@@ -184,14 +194,14 @@ class AppEnv(
             CoreEvent.NearbyChanged -> scope.launch { devices.reloadNearby() }
             // An invitation lasts two minutes: bring the window forward and flash the taskbar button
             // (Windows often keeps a background app from taking the focus).
-            is CoreEvent.InviteReceived -> { devices.incomingInvite = e.invite; openMainWindow(); services.attention.request() }
+            is CoreEvent.InviteReceived -> { ActivityLog.screen("Invitation prompt"); devices.incomingInvite = e.invite; openMainWindow(); services.attention.request() }
             is CoreEvent.InviteClosed -> if (devices.incomingInvite?.id == e.id) devices.incomingInvite = null
             is CoreEvent.InviteAnswered -> {
                 devices.inviteAnswered(e.id, e.outcome, e.name)
                 if (e.outcome == com.localpocket.core.InviteOutcome.JOINED) scope.launch { status.refresh(); devices.refresh(); devices.reloadNearby() }
             }
             // A request lasts two minutes, like an invitation: bring the window forward and flash.
-            is CoreEvent.JoinRequestReceived -> { devices.incomingJoin = e.request; openMainWindow(); services.attention.request() }
+            is CoreEvent.JoinRequestReceived -> { ActivityLog.screen("Join request prompt"); devices.incomingJoin = e.request; openMainWindow(); services.attention.request() }
             is CoreEvent.JoinRequestClosed -> if (devices.incomingJoin?.id == e.id) devices.incomingJoin = null
             is CoreEvent.JoinRequestAnswered -> {
                 if (devices.joinRequestAnswered(e.id, e.outcome)) scope.launch { status.refresh(); devices.refresh(); devices.reloadNearby() }
@@ -223,6 +233,7 @@ class AppEnv(
     }
 
     suspend fun toggleSyncPaused() {
+        ActivityLog.ui("Toggle Pause Sync")
         settings.update { it.copy(syncPaused = !it.syncPaused) }
         status.refresh()
         toasts.show(if (settings.settings.syncPaused) t("Sync paused") else t("Sync resumed"))
@@ -230,11 +241,12 @@ class AppEnv(
 
     /** A second launch handed over files ("Send to → FaveShare") or asked for the window. */
     fun handleLaunch(r: LaunchRequest) {
+        ActivityLog.info("send", "second launch handed over ${r.files.size} file(s)")
         if (!r.background) openMainWindow()
         if (r.files.isNotEmpty()) scope.launch { library.importFiles(r.files.map(::File)) }
     }
 
-    fun quit() { onQuit() }
+    fun quit() { ActivityLog.ui("Quit FaveShare"); ActivityLog.info("life", "quit"); onQuit() }
 
     /** Called by "Restart now" after a language change. */
     var onRestart: () -> Unit = {}

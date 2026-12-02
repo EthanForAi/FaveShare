@@ -1,5 +1,6 @@
 package com.localpocket.windows.model
 
+import com.localpocket.core.ActivityLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -95,6 +96,7 @@ class HistoryModel(
 
     /** Records a clip from the clipboard watcher and attaches a small preview for pictures and files. */
     suspend fun record(clip: NewClip) {
+        ActivityLog.info("clip", "clip captured: ${ActivityLog.clipDescription(clip)}")
         val id = runCatching { core.recordClip(clip) }.getOrNull() ?: return
         val jpeg = runCatching { previewFor(clip) }.getOrNull() ?: return
         runCatching { core.setClipThumbnail(id, jpeg) }
@@ -110,6 +112,7 @@ class HistoryModel(
     }
 
     suspend fun star(clip: HistoryClip) {
+        ActivityLog.ui("Star clip ${clip.id.take(8)}")
         if (!requirePaid()) return
         if (clip.favorited) { toasts.show(t("Already in Favorites")); return }
         if (clip.sourceMissing) { toasts.show(CoreError.SourceMissing().message ?: "", Toasts.Style.ERROR); return }
@@ -124,6 +127,7 @@ class HistoryModel(
     }
 
     suspend fun togglePin(clip: HistoryClip) {
+        ActivityLog.ui("Toggle pin clip ${clip.id.take(8)}")
         try {
             core.setClipPinned(clip.id, !clip.pinned)
             toasts.show(if (clip.pinned) t("Unpinned") else t("Pinned. It stays until you remove it."))
@@ -131,6 +135,7 @@ class HistoryModel(
     }
 
     suspend fun remove(ids: List<String>) {
+        ActivityLog.ui("Remove ${ids.size} clip(s)")
         if (ids.isEmpty()) return
         try {
             core.removeClips(ids)
@@ -140,6 +145,7 @@ class HistoryModel(
     }
 
     suspend fun clear() {
+        ActivityLog.ui("Clear History")
         try {
             core.clearHistory()
             toasts.show(t("History cleared. Pinned items stay."))
@@ -149,6 +155,7 @@ class HistoryModel(
     private fun writeText(kind: FavoriteKind, text: String) = clipboard.write(listOf(ClipWrite.Text(text)))
 
     suspend fun copy(clip: HistoryClip) {
+        ActivityLog.ui("Copy clip ${clip.id.take(8)}")
         val r = clip.receivedFile
         if (r != null && !r.downloaded) {
             toasts.show(f("Download it first: it's still on %@.", clip.fromDevice ?: t("your other device")), Toasts.Style.WARNING)
@@ -203,6 +210,7 @@ class HistoryModel(
 
     /** SentItemsArrived: refresh History, copy when the setting is on, then the §8 toast. */
     suspend fun sentArrived(fromName: String, clipIds: List<String>, toClipboard: Boolean) {
+        ActivityLog.info("send", "${clipIds.size} sent item(s) arrived, to clipboard: $toClipboard")
         refresh()
         val clips = SentItems.load(core, clipIds)
         val copied = toClipboard && clips.isNotEmpty() && runCatching { copySent(clips) }.getOrDefault(false)
@@ -210,6 +218,7 @@ class HistoryModel(
     }
 
     suspend fun showInFolder(clip: HistoryClip) {
+        ActivityLog.ui("Show clip in folder ${clip.id.take(8)}")
         try {
             when (val c = core.clipContent(clip.id)) {
                 is ClipContent.File -> if (File(c.path).exists()) desktop.reveal(c.path) else {
@@ -222,6 +231,7 @@ class HistoryModel(
     }
 
     suspend fun download(clip: HistoryClip) {
+        ActivityLog.ui("Download clip ${clip.id.take(8)}")
         try {
             core.downloadClip(clip.id)
             toasts.show(f("Downloading “%@” from %@…", Fmt.short(clip.text, 26), clip.fromDevice ?: t("your other device")))

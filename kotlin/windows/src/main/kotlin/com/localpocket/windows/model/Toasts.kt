@@ -1,5 +1,6 @@
 package com.localpocket.windows.model
 
+import com.localpocket.core.ActivityLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -26,6 +27,7 @@ class Toasts(private val scope: CoroutineScope) {
     private var next = 0L
 
     fun show(message: String, style: Style = Style.INFO, undo: (suspend () -> Unit)? = null) {
+        if (style == Style.WARNING || style == Style.ERROR) ActivityLog.shown(message)
         val toast = Toast(++next, message, style, undo != null)
         current = toast
         log.add(message)
@@ -51,6 +53,7 @@ class Toasts(private val scope: CoroutineScope) {
 
     suspend fun performUndo() {
         val a = undo ?: return
+        ActivityLog.ui("Undo")
         dismiss()
         a()
     }

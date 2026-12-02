@@ -17,6 +17,7 @@
 
 uniffi::setup_scaffolding!();
 
+pub mod activity_log;
 pub mod error;
 pub mod events;
 pub mod node;
@@ -25,6 +26,9 @@ pub mod runtime;
 pub mod send;
 pub mod types;
 
+pub use activity_log::{
+    log_clear, log_event, log_export, log_info, log_start, FfiLogConfig, FfiLogInfo, FfiLogLevel,
+};
 pub use error::FfiError;
 pub use events::{FfiEvent, FfiEventListener, FfiPauseReason};
 pub use node::LocalPocketNode;

@@ -34,9 +34,13 @@ pub(crate) const PREAMBLE_LEN: usize = 16;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Preamble {
     Join,
-    Sync { nonce: u64 },
+    Sync {
+        nonce: u64,
+    },
     /// A sync session in the shared group (`T`); `Sync` is My devices.
-    SyncShared { nonce: u64 },
+    SyncShared {
+        nonce: u64,
+    },
     Invite,
     /// "Ask to join" (`A`).
     AskJoin,

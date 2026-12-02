@@ -60,10 +60,13 @@ public final class BonjourAdvertiser: ServiceAdvertising {
         ref = newRef
         current = info
         lastError = nil
+        ActivityLog.info("bonjour", "Advertiser: registered")
     }
 
     private func failed(_ code: Int32) {
         lastError = code
+        ActivityLog.log(code == kDNSServiceErr_PolicyDenied ? .warn : .error, "bonjour",
+                        code == kDNSServiceErr_PolicyDenied ? "Advertiser: permission denied (\(code))" : "Advertiser: failed (\(code))")
         onError?(code)
     }
 

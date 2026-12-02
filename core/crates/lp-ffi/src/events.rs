@@ -82,7 +82,9 @@ pub enum FfiEvent {
     /// The devices that can be invited changed (call `nearby_devices`).
     NearbyChanged,
     /// Another device invites this one; show it and answer with `answer_invite`.
-    InviteReceived { invite: crate::types::FfiIncomingInvite },
+    InviteReceived {
+        invite: crate::types::FfiIncomingInvite,
+    },
     /// The invitation `id` on this device is gone (answered, withdrawn or timed out).
     InviteClosed { id: u64 },
     /// An invitation this device sent was answered (`name`: the device's name if it joined).
@@ -364,13 +366,62 @@ fn run(rx: Receiver<Msg>, slot: Slot, resolver: Arc<OnceLock<Arc<dyn Resolve>>>)
         if let Some(l) = listener {
             let r = resolver.get().map(|r| r.as_ref());
             for e in batch {
-                l.on_event(convert(e, r));
+                let ev = convert(e, r);
+                log_event_summary(&ev);
+                l.on_event(ev);
             }
         }
         if stop {
             return;
         }
     }
+}
+
+/// One activity-log line per event delivered to the app (no titles or other content).
+fn log_event_summary(e: &FfiEvent) {
+    use crate::activity_log::{write, FfiLogLevel::*};
+    use crate::node::{short, variant};
+    let (level, text) = match e {
+        FfiEvent::LibraryChanged | FfiEvent::HistoryChanged | FfiEvent::DeliveryChanged { .. }
+        | FfiEvent::TransferProgress { .. } => (Debug, variant(e)),
+        FfiEvent::MembersChanged | FfiEvent::NearbyChanged | FfiEvent::RemovedFromGroup => (Info, variant(e)),
+        FfiEvent::ItemArrived { id, from, from_name, .. } => {
+            (Info, format!("ItemArrived id={} from={} {from_name:?}", short(id), short(from)))
+        }
+        FfiEvent::PeerStatus { peer, online } => (Info, format!("PeerStatus peer={} online={online}", short(peer))),
+        FfiEvent::TransferFinished { hash, favorite_id, is_thumbnail, ok, incoming } => (
+            if *ok { Debug } else { Warn },
+            format!(
+                "TransferFinished hash={} favorite={} thumbnail={is_thumbnail} ok={ok} incoming={incoming}",
+                short(hash),
+                favorite_id.as_deref().map(short).unwrap_or_default()
+            ),
+        ),
+        FfiEvent::TransferPaused { hash, reason, needed, .. } => (
+            Warn,
+            format!("TransferPaused hash={} reason={reason:?} needed={needed}", short(hash)),
+        ),
+        FfiEvent::VersionMismatch { peer, peer_name, peer_max } => (
+            Warn,
+            format!("VersionMismatch peer={} {peer_name:?} peer_max={peer_max}", short(peer)),
+        ),
+        FfiEvent::JoinAttemptFailed { attempts } => (Warn, format!("JoinAttemptFailed attempts={attempts}")),
+        FfiEvent::InviteReceived { invite } => (Info, format!("InviteReceived {invite:?}")),
+        FfiEvent::InviteClosed { id } => (Info, format!("InviteClosed id={id}")),
+        FfiEvent::InviteAnswered { id, outcome, name } => {
+            (Info, format!("InviteAnswered id={id} outcome={outcome:?} name={name:?}"))
+        }
+        FfiEvent::JoinRequestReceived { request } => (Info, format!("JoinRequestReceived {request:?}")),
+        FfiEvent::JoinRequestClosed { id } => (Info, format!("JoinRequestClosed id={id}")),
+        FfiEvent::JoinRequestAnswered { id, outcome } => {
+            (Info, format!("JoinRequestAnswered id={id} outcome={outcome:?}"))
+        }
+        FfiEvent::SentItemsArrived { from, from_name, clip_ids } => (
+            Info,
+            format!("SentItemsArrived from={} {from_name:?} items={}", short(from), clip_ids.len()),
+        ),
+    };
+    write(level, "event", &text);
 }
 
 #[cfg(test)]
@@ -847,7 +898,10 @@ mod more_tests {
                     },
                 },
             ),
-            (CoreEvent::InviteClosed { id: 3 }, FfiEvent::InviteClosed { id: 3 }),
+            (
+                CoreEvent::InviteClosed { id: 3 },
+                FfiEvent::InviteClosed { id: 3 },
+            ),
         ];
         let mut rows = rows;
         use crate::types::FfiInviteOutcome as F;

@@ -273,8 +273,8 @@ struct PreviewBox: View {
                     .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.primary, lineWidth: 1.5))
                 HStack {
-                    Button("Cancel") { editing = false; draft = detail.body ?? "" }.buttonStyle(.ghostPill)
-                    Button("Save") {
+                    Button("Cancel") { ActivityLog.ui("Tapped Cancel"); editing = false; draft = detail.body ?? "" }.buttonStyle(.ghostPill)
+                    Button("Save") { ActivityLog.ui("Tapped Save");
                         let id = detail.id, b = draft
                         editing = false
                         Task { await env.library.updateBody(id: id, body: b) }
@@ -317,7 +317,7 @@ struct PreviewBox: View {
                 }
             }
             if let url {
-                Button { NSWorkspace.shared.open(url) } label: { Label("Open link", systemImage: "safari") }
+                Button { ActivityLog.ui("Tapped Open link"); NSWorkspace.shared.open(url) } label: { Label("Open link", systemImage: "safari") }
                     .buttonStyle(.ghostPill)
             }
         }
@@ -481,7 +481,7 @@ struct ConflictCard: View {
             Text("Both versions are safe. Choose the one to keep.").font(.system(size: 12.5)).foregroundStyle(LP.muted)
             version(conflict.a, choice: .a)
             version(conflict.b, choice: .b)
-            Button("Keep both as separate favorites") { Task { await env.library.resolveConflict(id: favoriteId, choice: .keepBoth) } }
+            Button("Keep both as separate favorites") { ActivityLog.ui("Tapped Keep both as separate favorites"); Task { await env.library.resolveConflict(id: favoriteId, choice: .keepBoth) } }
                 .buttonStyle(.textPill)
         }
         .padding(12)
@@ -495,7 +495,7 @@ struct ConflictCard: View {
         VStack(alignment: .leading, spacing: 6) {
             Text("\(v.deviceName) · \(Fmt.dayTime(v.editedAt))").font(.system(size: 12, weight: .semibold)).foregroundStyle(LP.muted)
             Text(v.text).font(.system(size: 13)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            Button("Keep this one") { Task { await env.library.resolveConflict(id: favoriteId, choice: choice) } }
+            Button("Keep this one") { ActivityLog.ui("Tapped Keep this one"); Task { await env.library.resolveConflict(id: favoriteId, choice: choice) } }
                 .buttonStyle(.ghostPill)
                 .accessibilityLabel(Text("Keep the \(v.deviceName) version"))
         }

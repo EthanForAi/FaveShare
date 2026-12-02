@@ -2,10 +2,23 @@ import Foundation
 import Network
 import LocalPocketKit
 import LocalPocketRustCore
+import LocalPocketInbox
 
 /// The Share Extension's sender: the kit the app keeps in the Keychain, a short Bonjour browse,
 /// and the core's kit sender. No database, no node (docs/protocol-send.md §4). Extension only:
 /// the unit tests compile `ShareViewController.swift` without this file.
+/// Starts the activity log for the Share Extension: the app's folder (`<App Group>/logs`), process
+/// "share", so an export from the app holds both in time order.
+@MainActor
+func startShareActivityLog() {
+    guard !ActivityLog.isActive, AppGroup.isProvisioned else { return }
+    let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    let header = ActivityLog.makeHeader(edition: ActivityLog.appleEdition() + " (Share Extension)", osName: "iOS",
+                                        model: "iPhone", deviceName: "iPhone")
+    RustActivityLog.start(dir: AppGroup.shared().root.appendingPathComponent("logs", isDirectory: true), process: "share", header: header)
+    ActivityLog.debug("start", "Share Extension \(version)")
+}
+
 @MainActor
 func makeShareSender() -> ShareSending? {
     guard let kit = KeychainSendKitStore().read(), let sender = try? KitSender(kit: kit) else { return nil }

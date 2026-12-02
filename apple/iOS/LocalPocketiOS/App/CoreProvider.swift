@@ -18,7 +18,33 @@ enum CoreProvider {
         var inAppGroup: Bool
     }
 
+    /// Starts the activity log (before the core, so start-up errors are logged): `<App Group>/logs`,
+    /// process "app". Mock and unit-test runs log into a temporary folder.
+    static func startActivityLog(launch: LaunchOptions = .current) {
+        guard !ActivityLog.isActive else { return }
+        let dir: URL
+        if launch.useMock || launch.freshData || !AppGroup.isProvisioned {
+            dir = launch.useMock || launch.freshData
+                ? FileManager.default.temporaryDirectory.appendingPathComponent("FaveShare-logs", isDirectory: true)
+                : URL.applicationSupportDirectory.appendingPathComponent("logs", isDirectory: true)
+        } else {
+            dir = AppGroup.shared().root.appendingPathComponent("logs", isDirectory: true)
+        }
+        RustActivityLog.start(dir: dir, process: "app", header: header())
+        ActivityLog.info("start", "Core: \(launch.useMock ? "mock" : "rust")\(AppGroup.isProvisioned ? "" : ", no App Group")")
+    }
+
+    static func header() -> [String] {
+        var edition = ActivityLog.appleEdition()
+        #if LP_UNLOCKED
+        edition += " (personal install)"
+        #endif
+        return ActivityLog.makeHeader(edition: edition, osName: UIDevice.current.systemName,
+                                      model: DeviceModel.marketingName ?? UIDevice.current.model, deviceName: deviceName)
+    }
+
     static func makeCore(launch: LaunchOptions = .current) throws -> any LocalPocketCore {
+        startActivityLog(launch: launch)
         if launch.useMock {
             let mock = MockCore(deviceName: "iPhone", kind: .iphone)
             if let o = launch.joinOutcome { mock.demoJoinOutcome = o }

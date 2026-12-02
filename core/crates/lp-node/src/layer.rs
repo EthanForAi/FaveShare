@@ -7,9 +7,8 @@ use crate::node::Inner;
 use lp_crypto::membership;
 use lp_crypto::GroupManager;
 use lp_model::{
-    AssetHash, ChangeBatch, DeviceId, FavoriteRecord, GroupAuthority, Hlc, MemberEntry,
-    MergeFn, PeerCursor, People, RecordId, RecordKind, Result, SyncRecord, SyncStore,
-    VersionVector,
+    AssetHash, ChangeBatch, DeviceId, FavoriteRecord, GroupAuthority, Hlc, MemberEntry, MergeFn,
+    PeerCursor, People, RecordId, RecordKind, Result, SyncRecord, SyncStore, VersionVector,
 };
 use lp_store::Store;
 use std::sync::{Arc, Weak};
@@ -132,7 +131,11 @@ impl LayerAuthority {
 }
 
 impl GroupAuthority for LayerAuthority {
-    fn accept_members(&self, local_log: &[MemberEntry], incoming: &[MemberEntry]) -> Vec<MemberEntry> {
+    fn accept_members(
+        &self,
+        local_log: &[MemberEntry],
+        incoming: &[MemberEntry],
+    ) -> Vec<MemberEntry> {
         membership::accept_members(local_log, incoming)
     }
     fn is_member(&self, log: &[MemberEntry], device: &DeviceId) -> bool {
@@ -182,7 +185,9 @@ pub(crate) struct SharedEvents(pub Arc<dyn lp_model::EventSink>);
 impl lp_model::EventSink for SharedEvents {
     fn emit(&self, event: lp_model::CoreEvent) {
         match event {
-            lp_model::CoreEvent::RemovedFromGroup => self.0.emit(lp_model::CoreEvent::MembersChanged),
+            lp_model::CoreEvent::RemovedFromGroup => {
+                self.0.emit(lp_model::CoreEvent::MembersChanged)
+            }
             e => self.0.emit(e),
         }
     }

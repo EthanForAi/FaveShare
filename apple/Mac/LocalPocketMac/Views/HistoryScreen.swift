@@ -27,14 +27,14 @@ struct HistoryScreen: View {
                     }
                     .buttonStyle(.ghostPill)
                     .help(Text(env.settings.settings.historyEnabled ? "Stop recording copies for now" : "Record copies again"))
-                    Button { h.confirmClear = true } label: { Label("Clear", systemImage: "trash") }
+                    Button { ActivityLog.ui("Tapped Clear"); h.confirmClear = true } label: { Label("Clear", systemImage: "trash") }
                         .buttonStyle(.ghostPill)
                         .disabled(h.clips.isEmpty)
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     if !privacyNoteDismissed {
                         NoteBanner(symbol: "lock.fill", tint: LP.primary, text: privacyText) {
-                            Button("OK") { withAnimation(LP.spring) { privacyNoteDismissed = true } }
+                            Button("OK") { ActivityLog.ui("Tapped OK"); withAnimation(LP.spring) { privacyNoteDismissed = true } }
                                 .buttonStyle(.ghostPill)
                                 .accessibilityIdentifier("history.dismissNote")
                         }
@@ -58,8 +58,8 @@ struct HistoryScreen: View {
             HistoryInfoPanel()
         }
         .confirmationDialog(Text("Clear History?"), isPresented: $h.confirmClear, titleVisibility: .visible) {
-            Button("Clear History", role: .destructive) { Task { await h.clear() } }
-            Button("Cancel", role: .cancel) {}
+            Button("Clear History", role: .destructive) { ActivityLog.ui("Tapped Clear History"); Task { await h.clear() } }
+            Button("Cancel", role: .cancel) { ActivityLog.ui("Tapped Cancel");}
         } message: {
             Text("Pinned items stay. Favorites are not touched.")
         }
@@ -79,16 +79,16 @@ struct HistoryScreen: View {
         case .needsConsent:
             NoteBanner(symbol: "hand.raised.fill", tint: LP.primary,
                        text: Text("**Turn on History to record what you copy.** macOS may ask whether FaveShare can paste from other apps. Choose **Always Allow** so History keeps up.")) {
-                Button("Turn on") { env.clipboard.grantConsent() }.buttonStyle(.primaryPill)
+                Button("Turn on") { ActivityLog.ui("Tapped Turn on"); env.clipboard.grantConsent() }.buttonStyle(.primaryPill)
             }
         case .blocked:
             NoteBanner(symbol: "exclamationmark.triangle.fill", tint: LP.tang,
                        text: Text("**macOS is blocking clipboard access.** Allow FaveShare to paste from other apps in System Settings › Privacy & Security.")) {
-                Button("Open Settings") { SettingsModel.openPrivacySettings() }.buttonStyle(.ghostPill)
+                Button("Open Settings") { ActivityLog.ui("Tapped Open Settings"); SettingsModel.openPrivacySettings() }.buttonStyle(.ghostPill)
             }
         case .paused:
             NoteBanner(symbol: "pause.circle.fill", tint: LP.tang, text: Text("**History is paused.** New copies are not recorded.")) {
-                Button("Resume") { Task { await env.settings.update { $0.historyEnabled = true } } }.buttonStyle(.ghostPill)
+                Button("Resume") { ActivityLog.ui("Tapped Resume"); Task { await env.settings.update { $0.historyEnabled = true } } }.buttonStyle(.ghostPill)
             }
         case .running, .stopped:
             EmptyView()
@@ -121,10 +121,10 @@ struct HistoryScreen: View {
             .contextMenu(forSelectionType: String.self) { ids in
                 let selected = clips.filter { ids.contains($0.id) }
                 if selected.count == 1, let c = selected.first {
-                    Button("Copy") { Task { await h.copy(c) } }.disabled(c.nameOnly || c.sourceMissing)
+                    Button("Copy") { ActivityLog.ui("Tapped Copy"); Task { await h.copy(c) } }.disabled(c.nameOnly || c.sourceMissing)
                     if HistoryModel.canShowInFinder(c) {
-                        Button("Open in its app") { Task { await h.open(c) } }
-                        Button("Show in Finder") { Task { await h.showInFinder(c) } }
+                        Button("Open in its app") { ActivityLog.ui("Tapped Open in its app"); Task { await h.open(c) } }
+                        Button("Show in Finder") { ActivityLog.ui("Tapped Show in Finder"); Task { await h.showInFinder(c) } }
                     }
                     Button(c.favorited ? "In Favorites" : "Save to Favorites") { Task { await h.star(c) } }
                         .disabled(c.favorited || c.sourceMissing)
@@ -171,7 +171,7 @@ struct HistoryRow: View {
                 if r.requested {
                     ProgressView().controlSize(.small).accessibilityLabel(Text("Downloading"))
                 } else {
-                    Button { Task { await env.history.download(clip) } } label: { Label("Download", systemImage: "arrow.down.circle") }
+                    Button { ActivityLog.ui("Tapped Download"); Task { await env.history.download(clip) } } label: { Label("Download", systemImage: "arrow.down.circle") }
                         .buttonStyle(.ghostPill)
                         .help(Text("Copied on \(clip.fromDevice ?? ""). Downloads to this Mac and is deleted later."))
                         .accessibilityIdentifier("history.download")
@@ -298,7 +298,7 @@ private struct HistoryClipHeader: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 6) {
-                Button { Task { await h.copy(clip) } } label: { Label("Copy", systemImage: "doc.on.doc") }
+                Button { ActivityLog.ui("Tapped Copy"); Task { await h.copy(clip) } } label: { Label("Copy", systemImage: "doc.on.doc") }
                     .buttonStyle(.primaryPill)
                     .disabled(clip.nameOnly || clip.sourceMissing)
                     .accessibilityIdentifier("history.panel.copy")

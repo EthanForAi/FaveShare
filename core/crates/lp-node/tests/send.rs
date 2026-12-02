@@ -25,7 +25,14 @@ async fn start_kind(name: &str, dir: &Path, kind: DeviceKind) -> Dev {
     };
     let secrets = Arc::new(lp_node::MemorySecretStore::new());
     let events = Arc::new(Recorder::default());
-    let mut cfg = node_config(name, dir, profile, tuning(), secrets.clone(), events.clone());
+    let mut cfg = node_config(
+        name,
+        dir,
+        profile,
+        tuning(),
+        secrets.clone(),
+        events.clone(),
+    );
     cfg.device_kind = kind;
     let node = Node::start(cfg).await.unwrap();
     node.wait_listening(T).await.expect("listening");
@@ -156,7 +163,13 @@ async fn a_phone_sends_a_photo_a_text_and_a_link_to_the_mac() {
         .send_items(&mac.node.device_id(), items, Some(prog.clone()))
         .await
         .unwrap();
-    assert_eq!(out, SendOutcome::Sent { stored: 3, failed: 0 });
+    assert_eq!(
+        out,
+        SendOutcome::Sent {
+            stored: 3,
+            failed: 0
+        }
+    );
     let sent = sent_clips(&mac);
     assert_eq!(sent.len(), 3);
     // History lists newest first; all three have the same time or later ones first.
@@ -225,14 +238,21 @@ async fn every_phone_and_computer_combination_works() {
                 .node
                 .send_items(
                     &to.node.device_id(),
-                    vec![file_item(FavoriteKind::File, &path, "application/octet-stream")],
+                    vec![file_item(
+                        FavoriteKind::File,
+                        &path,
+                        "application/octet-stream",
+                    )],
                     None,
                 )
                 .await
                 .unwrap_or_else(|e| panic!("{} → {}: {e}", from.name, to.name));
             assert_eq!(
                 out,
-                SendOutcome::Sent { stored: 1, failed: 0 },
+                SendOutcome::Sent {
+                    stored: 1,
+                    failed: 0
+                },
                 "{} → {}",
                 from.name,
                 to.name
@@ -274,7 +294,10 @@ async fn send_targets_list_my_other_devices_computers_first() {
     assert_eq!(t[0].kind, DeviceKind::Mac);
     assert_eq!(t[0].device, mac.node.device_id());
     assert!(t[0].online);
-    assert!(t[0].last_seen_ms > 0, "the phone dialed the Mac: route kept");
+    assert!(
+        t[0].last_seen_ms > 0,
+        "the phone dialed the Mac: route kept"
+    );
     assert_eq!(t[1].kind, DeviceKind::Windows);
     assert_eq!(t[2].kind, DeviceKind::Android);
     // Case: a device without a group.
@@ -318,7 +341,13 @@ async fn the_share_extension_sends_with_a_kit() {
     )
     .await
     .unwrap();
-    assert_eq!(out, SendOutcome::Sent { stored: 1, failed: 0 });
+    assert_eq!(
+        out,
+        SendOutcome::Sent {
+            stored: 1,
+            failed: 0
+        }
+    );
     let c = &sent_clips(&mac)[0];
     assert_eq!(c.from_device, Some(phone.node.device_id()));
     assert_eq!(file_bytes(&mac, &c.id), data);
@@ -351,7 +380,13 @@ async fn the_wrong_device_answering_is_skipped() {
     )
     .await
     .unwrap();
-    assert_eq!(out, SendOutcome::Sent { stored: 1, failed: 0 });
+    assert_eq!(
+        out,
+        SendOutcome::Sent {
+            stored: 1,
+            failed: 0
+        }
+    );
     assert_eq!(sent_clips(pc).len(), 1);
     assert!(sent_clips(&mac).is_empty());
 }
@@ -417,14 +452,26 @@ async fn a_file_already_there_is_not_sent_again_and_a_partial_one_resumes() {
     let to = mac.node.device_id();
     let item = || vec![file_item(FavoriteKind::Image, &path, "image/jpeg")];
     let out = phone.node.send_items(&to, item(), None).await.unwrap();
-    assert_eq!(out, SendOutcome::Sent { stored: 1, failed: 0 });
+    assert_eq!(
+        out,
+        SendOutcome::Sent {
+            stored: 1,
+            failed: 0
+        }
+    );
     let prog = Arc::new(Progress::default());
     let out = phone
         .node
         .send_items(&to, item(), Some(prog.clone()))
         .await
         .unwrap();
-    assert_eq!(out, SendOutcome::Sent { stored: 1, failed: 0 });
+    assert_eq!(
+        out,
+        SendOutcome::Sent {
+            stored: 1,
+            failed: 0
+        }
+    );
     assert_eq!(prog.0.lock().unwrap().clone(), vec![(0, 0)]);
     let s = sent_clips(&mac);
     assert_eq!(s.len(), 2);
@@ -436,9 +483,7 @@ async fn a_file_already_there_is_not_sent_again_and_a_partial_one_resumes() {
     let other = bytes(6, 700_000);
     let p2 = write(&d.path().join("y"), "v.mov", &other);
     let h = lp_store_hash(&other);
-    mac.node
-        .store()
-        .write_chunk_for_test(&h, &other[..300_000]);
+    mac.node.store().write_chunk_for_test(&h, &other[..300_000]);
     let prog = Arc::new(Progress::default());
     let out = phone
         .node
@@ -449,7 +494,13 @@ async fn a_file_already_there_is_not_sent_again_and_a_partial_one_resumes() {
         )
         .await
         .unwrap();
-    assert_eq!(out, SendOutcome::Sent { stored: 1, failed: 0 });
+    assert_eq!(
+        out,
+        SendOutcome::Sent {
+            stored: 1,
+            failed: 0
+        }
+    );
     assert_eq!(prog.0.lock().unwrap().first(), Some(&(0, 400_000)));
     let v = sent_clips(&mac)
         .into_iter()
@@ -495,7 +546,13 @@ async fn the_same_file_twice_in_one_send_is_sent_once() {
         )
         .await
         .unwrap();
-    assert_eq!(out, SendOutcome::Sent { stored: 2, failed: 0 });
+    assert_eq!(
+        out,
+        SendOutcome::Sent {
+            stored: 2,
+            failed: 0
+        }
+    );
     assert_eq!(prog.0.lock().unwrap().first(), Some(&(0, 333_333)));
     let s = sent_clips(&mac);
     assert_eq!(s.len(), 2);
@@ -583,7 +640,9 @@ async fn errors_before_and_without_a_connection() {
     let (mac, devs) = my_devices(d.path(), &[("iPhone", DeviceKind::Iphone)]).await;
     let phone = &devs[0];
     let to = mac.node.device_id();
-    let many: Vec<_> = (0..101).map(|_| text_item(FavoriteKind::Text, "x")).collect();
+    let many: Vec<_> = (0..101)
+        .map(|_| text_item(FavoriteKind::Text, "x"))
+        .collect();
     assert!(matches!(
         phone.node.send_items(&to, many, None).await,
         Err(lp_model::CoreError::Invalid(_))
@@ -599,7 +658,11 @@ async fn errors_before_and_without_a_connection() {
     assert!(matches!(
         phone
             .node
-            .send_items(&to, vec![file_item(FavoriteKind::Image, &gone, "image/jpeg")], None)
+            .send_items(
+                &to,
+                vec![file_item(FavoriteKind::Image, &gone, "image/jpeg")],
+                None
+            )
             .await,
         Err(lp_model::CoreError::SourceMissing)
     ));
@@ -639,7 +702,13 @@ async fn a_phone_in_the_background_can_still_send() {
         )
         .await
         .unwrap();
-    assert_eq!(out, SendOutcome::Sent { stored: 1, failed: 0 });
+    assert_eq!(
+        out,
+        SendOutcome::Sent {
+            stored: 1,
+            failed: 0
+        }
+    );
     let s = sent_clips(&mac);
     assert_eq!(s[0].kind, FavoriteKind::Code);
     assert_eq!(s[0].text, "fn main() {}");
@@ -659,10 +728,20 @@ async fn a_route_survives_a_restart() {
     phone.restart(tuning()).await;
     let out = phone
         .node
-        .send_items(&mac_id, vec![text_item(FavoriteKind::Text, "after restart")], None)
+        .send_items(
+            &mac_id,
+            vec![text_item(FavoriteKind::Text, "after restart")],
+            None,
+        )
         .await
         .unwrap();
-    assert_eq!(out, SendOutcome::Sent { stored: 1, failed: 0 });
+    assert_eq!(
+        out,
+        SendOutcome::Sent {
+            stored: 1,
+            failed: 0
+        }
+    );
     let _ = phone.node.store().membership_log().unwrap();
 }
 

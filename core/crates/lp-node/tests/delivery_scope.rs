@@ -58,8 +58,15 @@ async fn only_me_favorites_never_count_a_teammates_device() {
     wait_until(15, "connected", || wen.online() == 1 && anna.online() == 1).await;
 
     let private = wen.note("Swim class Tue 17:30");
-    let recipes = wen.node.store().create_collection("Family recipes", None).unwrap();
-    wen.node.store().set_collection_team(&recipes, true).unwrap();
+    let recipes = wen
+        .node
+        .store()
+        .create_collection("Family recipes", None)
+        .unwrap();
+    wen.node
+        .store()
+        .set_collection_team(&recipes, true)
+        .unwrap();
     let shared = wen
         .node
         .store()
@@ -71,9 +78,15 @@ async fn only_me_favorites_never_count_a_teammates_device() {
     })
     .await;
 
-    assert!(!anna.has(&private), "an Only me note never reaches a teammate");
+    assert!(
+        !anna.has(&private),
+        "an Only me note never reaches a teammate"
+    );
     assert_eq!(line_devices(&wen, &private), vec![wen.node.device_id()]);
-    assert_eq!(wen.node.delivery(&private).unwrap().state, DeliveryState::OnlyHere);
+    assert_eq!(
+        wen.node.delivery(&private).unwrap().state,
+        DeliveryState::OnlyHere
+    );
     let team_lines = wen.node.delivery(&shared).unwrap().lines;
     assert_eq!(team_lines.len(), 2);
     assert!(team_lines
@@ -88,9 +101,16 @@ async fn only_me_favorites_never_count_a_teammates_device() {
     anna.node.shutdown().await;
     wait_until(15, "Anna is offline", || wen.online() == 0).await;
     let private2 = wen.note("Dentist Fri 9:00");
-    assert_eq!(pending_for(&wen, &anna), 0, "Only me changes never wait for a teammate");
+    assert_eq!(
+        pending_for(&wen, &anna),
+        0,
+        "Only me changes never wait for a teammate"
+    );
     assert_eq!(wen.node.sync_status().unwrap().pending_changes, 0);
-    assert_eq!(wen.node.delivery(&private2).unwrap().state, DeliveryState::OnlyHere);
+    assert_eq!(
+        wen.node.delivery(&private2).unwrap().state,
+        DeliveryState::OnlyHere
+    );
     let shared2 = wen
         .node
         .store()
@@ -98,7 +118,10 @@ async fn only_me_favorites_never_count_a_teammates_device() {
         .unwrap();
     assert_eq!(pending_for(&wen, &anna), 1, "the Team note waits for Anna");
     assert_eq!(wen.node.sync_status().unwrap().pending_changes, 1);
-    assert_eq!(wen.node.delivery(&shared2).unwrap().state, DeliveryState::Waiting);
+    assert_eq!(
+        wen.node.delivery(&shared2).unwrap().state,
+        DeliveryState::Waiting
+    );
     wen.node.shutdown().await;
 }
 
@@ -133,7 +156,10 @@ async fn only_me_favorites_list_my_own_devices() {
         wen.node.delivery(&private).unwrap().state == DeliveryState::Synced
     })
     .await;
-    wait_until(15, "nothing waits for my phone", || pending_for(&wen, &phone) == 0).await;
+    wait_until(15, "nothing waits for my phone", || {
+        pending_for(&wen, &phone) == 0
+    })
+    .await;
     assert!(!anna.has(&private));
     for d in [&wen, &phone, &anna] {
         d.node.shutdown().await;

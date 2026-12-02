@@ -32,7 +32,7 @@ struct RemindersImportSheet: View {
         case .connecting:
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) { ProgressView().controlSize(.small); Text("Opening Reminders…") }
-                HStack { Spacer(); Button("Cancel") { model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction) }
+                HStack { Spacer(); Button("Cancel") { ActivityLog.ui("Tapped Cancel"); model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction) }
             }
             .font(.system(size: 13))
         case .denied:
@@ -48,7 +48,7 @@ struct RemindersImportSheet: View {
             VStack(alignment: .leading, spacing: 12) {
                 ProgressView(value: Double(model.done), total: Double(max(model.total, 1)))
                 Text("Importing \(model.done) of \(model.total) reminders…").font(.system(size: 13)).monospacedDigit()
-                HStack { Spacer(); Button("Stop") { model.cancel() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction) }
+                HStack { Spacer(); Button("Stop") { ActivityLog.ui("Tapped Stop"); model.cancel() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction) }
             }
         case .done: RemindersDone(model: model)
         }
@@ -70,8 +70,8 @@ private struct RemindersIntro: View {
                 .font(.system(size: 12)).foregroundStyle(LP.muted).padding(.top, 4)
             HStack {
                 Spacer()
-                Button("Cancel") { model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
-                Button("Continue") { Task { await model.connect() } }.buttonStyle(.primaryPill).keyboardShortcut(.defaultAction)
+                Button("Cancel") { ActivityLog.ui("Tapped Cancel"); model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Continue") { ActivityLog.ui("Tapped Continue"); Task { await model.connect() } }.buttonStyle(.primaryPill).keyboardShortcut(.defaultAction)
             }
             .padding(.top, 6)
         }
@@ -98,15 +98,15 @@ private struct RemindersMessage: View {
             Label(text, systemImage: symbol).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
             HStack {
                 Spacer()
-                Button("Close") { model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Close") { ActivityLog.ui("Tapped Close"); model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
                 if settings {
-                    Button("Open System Settings") {
+                    Button("Open System Settings") { ActivityLog.ui("Tapped Open System Settings");
                         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders") { NSWorkspace.shared.open(url) }
                     }
                     .buttonStyle(.ghostPill)
                 }
                 if settings || retry {
-                    Button("Try Again") { Task { await model.connect() } }.buttonStyle(.primaryPill).keyboardShortcut(.defaultAction)
+                    Button("Try Again") { ActivityLog.ui("Tapped Try Again"); Task { await model.connect() } }.buttonStyle(.primaryPill).keyboardShortcut(.defaultAction)
                 }
             }
         }
@@ -168,8 +168,8 @@ private struct RemindersChoose: View {
                 Text(model.selectedCount == 1 ? String(localized: "1 reminder") : String(localized: "\(model.selectedCount) reminders"))
                     .font(.system(size: 12)).foregroundStyle(LP.muted)
                 Spacer()
-                Button("Cancel") { model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
-                Button("Import") { Task { await model.startImport() } }
+                Button("Cancel") { ActivityLog.ui("Tapped Cancel"); model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Import") { ActivityLog.ui("Tapped Import"); Task { await model.startImport() } }
                     .buttonStyle(.primaryPill)
                     .keyboardShortcut(.defaultAction)
                     .disabled(model.selectedCount == 0)
@@ -206,8 +206,8 @@ private struct RemindersDone: View {
             .padding(.leading, 26)
             HStack {
                 Spacer()
-                Button("Done") { model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
-                Button("Show Favorites") {
+                Button("Done") { ActivityLog.ui("Tapped Done"); model.close() }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Show Favorites") { ActivityLog.ui("Tapped Show Favorites");
                     model.close()
                     env.show(model.resultCollectionId.map { .collection($0) } ?? .all)
                 }

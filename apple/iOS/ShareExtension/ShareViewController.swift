@@ -13,6 +13,8 @@ final class ShareViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .clear
+        startShareActivityLog()
+        ActivityLog.screen("Share Extension")
         let model = ShareModel(context: extensionContext, sender: makeShareSender())
         self.model = model
         let host = UIHostingController(rootView: ShareComposeView(model: model))
@@ -74,7 +76,17 @@ final class ShareModel {
     var items: [SharedItem] = []
     var collections: [CollectionsSnapshot.Entry] = []
     var selectedCollection: String?
-    var phase: Phase = .loading
+    var phase: Phase = .loading {
+        didSet {
+            guard phase != oldValue else { return }
+            switch phase {
+            case .failed(let m): ActivityLog.shownError(m)
+            case .sending: ActivityLog.info("send", "Sending to a device")
+            case .sent: ActivityLog.info("send", "Sent to a device")
+            default: ActivityLog.info("send", "Share card: \(phase)")
+            }
+        }
+    }
     var pageTitle: String?
 
     /// "Send to": my other devices from the kit (empty without one: the section is hidden).
@@ -101,6 +113,7 @@ final class ShareModel {
         guard let sender, !targets.isEmpty else { return }
         let seen = await sender.browse()
         targets = SendText.markNearby(targets, seenInstances: seen.instances)
+        ActivityLog.info("bonjour", "Share browse: \(seen.instances.count) instances, \(seen.endpoints.count) addresses; \(targets.filter(\.online).count) of \(targets.count) targets nearby")
     }
 
     // MARK: Reading input
@@ -117,6 +130,7 @@ final class ShareModel {
         // Safari shares a URL plus the page text; keep the link only.
         if found.contains(where: { $0.type == .link }) { found.removeAll { $0.type == .text } }
         items = found
+        ActivityLog.info("send", "Share input: \(found.count) items (\(found.map { "\($0.type)" }.joined(separator: ",")))\(pageTitle == nil ? "" : ", page title"); \(targets.count) send targets")
         phase = found.isEmpty ? .failed(String(localized: "FaveShare can't save this kind of item.")) : .ready
         if !found.isEmpty { await discover() }
     }
@@ -185,6 +199,7 @@ final class ShareModel {
 
     func save() async {
         guard phase == .ready else { return }
+        ActivityLog.ui("Tapped Save (share sheet, \(items.count) items, \(selectedCollection == nil ? "no collection" : "collection \(ActivityLog.short(selectedCollection!))"))")
         phase = .saving
         // Saving needs the subscription (the free month counts).
         guard await Self.savingAllowed(group: .shared()) else {
@@ -198,6 +213,7 @@ final class ShareModel {
             do {
                 try await write(item, collection: collection, title: title)
             } catch {
+                ActivityLog.warn("send", "Inbox write failed (\(item.type)): \(error.localizedDescription)")
                 failures += 1
             }
         }
@@ -217,6 +233,7 @@ final class ShareModel {
     func send(to target: SendTarget) async {
         guard let sender, phase == .ready else { return }
         if case .sending = sendRows[target.id] ?? .idle { return }
+        ActivityLog.ui("Tapped Send to \(target.kind.rawValue) \(ActivityLog.short(target.id)) (\(items.count) items)")
         guard await sendingAllowed() else {
             sendRows[target.id] = .failed(SendText.needsSubscription)
             return
@@ -239,11 +256,13 @@ final class ShareModel {
             }
             outcome = try await sender.send(to: target, items: prepared, progress: progress)
         } catch {
+            ActivityLog.warn("send", "Send failed: \(error.localizedDescription)")
             sendRows[target.id] = .failed(SendText.message(for: error, target: target.name))
             phase = .ready
             return
         }
         if let message = SendText.message(for: outcome, itemCount: items.count, target: target.name) {
+            ActivityLog.shownError(message)
             sendRows[target.id] = .failed(message)
             phase = .ready
             return
@@ -319,6 +338,7 @@ final class ShareModel {
     }
 
     func cancel() {
+        ActivityLog.ui("Tapped Cancel (share sheet)")
         context?.cancelRequest(withError: NSError(domain: NSCocoaErrorDomain, code: NSUserCancelledError))
     }
 

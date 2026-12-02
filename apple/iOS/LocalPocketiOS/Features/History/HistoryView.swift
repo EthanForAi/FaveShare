@@ -22,7 +22,7 @@ struct HistoryView: View {
                 Group {
                     ScreenHeader(title: "History") {
                         Menu {
-                            Button(role: .destructive) { confirmClear = true } label: { Label("Clear history", systemImage: "trash") }
+                            Button(role: .destructive) { ActivityLog.ui("Tapped Clear history"); confirmClear = true } label: { Label("Clear history", systemImage: "trash") }
                         } label: { Image(systemName: "ellipsis.circle").font(.title2).foregroundStyle(LP.primary).frame(minWidth: 44, minHeight: 44) }
                         .accessibilityLabel("More")
                     }
@@ -69,7 +69,7 @@ struct HistoryView: View {
             .keyboardDismissal()
             .toolbar(.hidden, for: .navigationBar)
             .confirmationDialog("Clear history on this iPhone?", isPresented: $confirmClear, titleVisibility: .visible) {
-                Button("Clear history", role: .destructive) { Task { try? await model.core.clearHistory() } }
+                Button("Clear history", role: .destructive) { ActivityLog.ui("Tapped Clear history"); Task { try? await model.core.clearHistory() } }
             } message: {
                 Text("Pinned items stay. Favorites are not affected.")
             }

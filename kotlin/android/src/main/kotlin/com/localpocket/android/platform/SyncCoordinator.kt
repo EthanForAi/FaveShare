@@ -1,5 +1,6 @@
 package com.localpocket.android.platform
 
+import com.localpocket.core.ActivityLog
 import com.localpocket.core.CoreEvent
 import com.localpocket.core.DiscoveryInfo
 import com.localpocket.core.FaveCore
@@ -43,6 +44,8 @@ class SyncCoordinator(
         set(v) { if (field != v) { field = v; scope.launch { applyNetwork() } } }
 
     private var browsing = false
+    private var netLogged = false
+    private var lastPeers: String? = null
     private var eventsJob: Job? = null
     private val lock = Mutex()
 
@@ -66,6 +69,7 @@ class SyncCoordinator(
     }
 
     suspend fun enterForeground() {
+        ActivityLog.debug("life", "sync foreground")
         isForeground = true
         core.setForeground(true)
         applyNetwork()
@@ -85,7 +89,10 @@ class SyncCoordinator(
     override suspend fun refreshAdvertisement() = lock.withLock {
         val info = if (discoveryWanted) core.discoveryInfo() else null
         val wanted = if (discoveryWanted) info else null
-        if (wanted != advertised) { advertiser.update(wanted); advertised = wanted }
+        if (wanted != advertised) {
+            ActivityLog.info("bonjour", if (wanted == null) "advertising off" else "advertising ${wanted.instanceName} port ${wanted.port}")
+            advertiser.update(wanted); advertised = wanted
+        }
     }
 
     /**
@@ -103,6 +110,7 @@ class SyncCoordinator(
 
     suspend fun applyNetwork() {
         val allowed = networkOverride ?: monitorAllowed
+        if (allowed != _networkAllowed.value || !netLogged) { netLogged = true; ActivityLog.info("net", if (allowed) "network allowed (Wi-Fi/Ethernet)" else "network not allowed (no Wi-Fi/Ethernet)") }
         _networkAllowed.value = allowed
         core.setNetworkAllowed(allowed)
         refreshAdvertisement()
@@ -113,24 +121,30 @@ class SyncCoordinator(
         val want = discoveryWanted
         if (want && !browsing) {
             browsing = true
+            ActivityLog.info("bonjour", "browsing on")
             browser.start(advertised?.serviceType ?: DiscoveryTxt.SERVICE_TYPE)
         } else if (!want && browsing) {
             browsing = false
+            ActivityLog.info("bonjour", "browsing off")
             browser.stop()
             _discovered.value = emptyList()
+            lastPeers = null
             core.peersChanged(emptyList())
         }
     }
 
     private fun stopDiscovery() {
         if (advertised != null) { advertiser.update(null); advertised = null }
-        if (browsing) { browsing = false; browser.stop() }
+        if (browsing) { browsing = false; ActivityLog.info("bonjour", "browsing off"); browser.stop() }
+        lastPeers = null
         _discovered.value = emptyList()
     }
 
     private fun handle(services: List<Discovered>) {
         val own = advertised?.instanceName
         val peers = services.filter { it.instanceName != own }.map { it.endpoint }
+        val summary = ActivityLog.peerSummary(peers)
+        if (summary != lastPeers) { lastPeers = summary; ActivityLog.info("bonjour", summary) }
         _discovered.value = peers
         scope.launch { core.peersChanged(peers) }
     }

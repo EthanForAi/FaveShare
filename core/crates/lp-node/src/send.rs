@@ -24,9 +24,8 @@ use lp_model::bytes::{from_cbor, to_cbor};
 use lp_model::clips::{CLIP_MAX_TEXT_BYTES, CLIP_THUMB_MAX_BYTES};
 use lp_model::ids::Key32;
 use lp_model::{
-    AssetHash, AssetPresence, AssetStore, CoreError, CoreEvent, DeviceId, DeviceKind,
-    EventSink, FavoriteKind, FrameReceiver, FrameSender, RecordId, Result, SyncStore,
-    MAX_FRAME_BYTES,
+    AssetHash, AssetPresence, AssetStore, CoreError, CoreEvent, DeviceId, DeviceKind, EventSink,
+    FavoriteKind, FrameReceiver, FrameSender, RecordId, Result, SyncStore, MAX_FRAME_BYTES,
 };
 use lp_net::{dial_endpoint, Endpoint, SocketOptions};
 use serde::{Deserialize, Serialize};
@@ -95,7 +94,10 @@ pub enum SendRefusal {
 pub enum SendOutcome {
     /// `stored` items are in the other device's History; `failed` arrived damaged or could
     /// not be written there.
-    Sent { stored: u32, failed: u32 },
+    Sent {
+        stored: u32,
+        failed: u32,
+    },
     Refused(SendRefusal),
 }
 
@@ -344,15 +346,11 @@ fn prepare(items: &[SendItem]) -> Result<Vec<OfferItem>> {
             .as_ref()
             .ok_or_else(|| CoreError::Invalid("a file item needs a file".into()))?;
         let (hash, size) = hash_file(path)?;
-        let name = it
-            .name
-            .as_deref()
-            .and_then(clean_name)
-            .or_else(|| {
-                path.file_name()
-                    .and_then(|n| n.to_str())
-                    .and_then(clean_name)
-            });
+        let name = it.name.as_deref().and_then(clean_name).or_else(|| {
+            path.file_name()
+                .and_then(|n| n.to_str())
+                .and_then(clean_name)
+        });
         out.push(OfferItem {
             kind: it.kind.as_str().to_string(),
             name,
@@ -847,7 +845,11 @@ impl Inner {
         }
     }
 
-    async fn receive<S: FrameSender, R: FrameReceiver>(self: &Arc<Self>, tx: S, rx: R) -> Result<()> {
+    async fn receive<S: FrameSender, R: FrameReceiver>(
+        self: &Arc<Self>,
+        tx: S,
+        rx: R,
+    ) -> Result<()> {
         let Some(cfg) = self.group.config()? else {
             return Ok(());
         };
@@ -1330,17 +1332,19 @@ mod tests {
             .unwrap();
         let (mut tx, rx, _) = conn.into_parts();
         tx.send(Preamble::Send.encode()).await.unwrap();
-        let (stx, srx, key) = secure_initiate(
-            tx,
-            rx,
-            &kit.identity(),
-            &send_prologue(&kit.group_id()),
-        )
-        .await
-        .unwrap();
+        let (stx, srx, key) =
+            secure_initiate(tx, rx, &kit.identity(), &send_prologue(&kit.group_id()))
+                .await
+                .unwrap();
         assert_eq!(key, target.dh_pub);
         let out = run_sender(stx, srx, &[item], &offer, None).await.unwrap();
-        assert_eq!(out, SendOutcome::Sent { stored: 0, failed: 1 });
+        assert_eq!(
+            out,
+            SendOutcome::Sent {
+                stored: 0,
+                failed: 1
+            }
+        );
         assert!(mac.store().history().list("", 0, 10).unwrap().is_empty());
         assert_eq!(
             mac.store().presence(&offer[0].hash.unwrap()).unwrap(),
@@ -1357,7 +1361,9 @@ mod tests {
         let addr = l.local_addr().unwrap();
         tokio::spawn(async move {
             loop {
-                let Ok((mut s, _)) = l.accept().await else { return };
+                let Ok((mut s, _)) = l.accept().await else {
+                    return;
+                };
                 use tokio::io::AsyncReadExt;
                 let mut b = [0u8; 20];
                 let _ = s.read_exact(&mut b).await;
@@ -1376,13 +1382,30 @@ mod tests {
             }]
         };
         let known = candidates(&[addr.to_string()], &[]);
-        let (out, ep) = deliver(&id, &[0; 16], Key32([9; 32]), known, text(), None, Duration::from_secs(3))
-            .await
-            .unwrap();
+        let (out, ep) = deliver(
+            &id,
+            &[0; 16],
+            Key32([9; 32]),
+            known,
+            text(),
+            None,
+            Duration::from_secs(3),
+        )
+        .await
+        .unwrap();
         assert_eq!(out, SendOutcome::Refused(SendRefusal::NeedsUpdate));
         assert_eq!(ep, None);
         let unknown = candidates(&[], &[addr.to_string()]);
-        let r = deliver(&id, &[0; 16], Key32([9; 32]), unknown, text(), None, Duration::from_secs(3)).await;
+        let r = deliver(
+            &id,
+            &[0; 16],
+            Key32([9; 32]),
+            unknown,
+            text(),
+            None,
+            Duration::from_secs(3),
+        )
+        .await;
         assert!(r.is_err());
     }
 

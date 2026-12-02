@@ -100,11 +100,11 @@ struct SidebarView: View {
             CollectionBadge(name: c.name, color: LP.collectionColor(c.colorIndex))
         }
         .contextMenu {
-            Button("Rename…") { lib.beginRename(c) }
+            Button("Rename…") { ActivityLog.ui("Tapped Rename…"); lib.beginRename(c) }
             if env.status.group.hasGroup {
                 Button(c.team ? "Make Only me…" : "Share with team") { Task { await lib.toggleTeam(c) } }
             }
-            Button("Delete…", role: .destructive) { lib.requestDeleteCollection(c) }
+            Button("Delete…", role: .destructive) { ActivityLog.ui("Tapped Delete…"); lib.requestDeleteCollection(c) }
         }
     }
 
@@ -163,7 +163,7 @@ struct CollectionEditorSheet: View {
             Text("Collections sync to all your devices.").font(.system(size: 12)).foregroundStyle(LP.muted)
             HStack {
                 Spacer()
-                Button("Cancel") { lib.collectionEditor = nil }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
+                Button("Cancel") { ActivityLog.ui("Tapped Cancel"); lib.collectionEditor = nil }.buttonStyle(.ghostPill).keyboardShortcut(.cancelAction)
                 Button(isNew ? "Create" : "Rename") { Task { await lib.commitCollectionEditor() } }
                     .buttonStyle(.primaryPill)
                     .keyboardShortcut(.defaultAction)

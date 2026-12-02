@@ -28,7 +28,7 @@ final class AppEnvironment {
     /// $0.99/month with a free first month (Mac App Store build); gates adding favorites and sync.
     /// The direct-download build and mock/test runs are always unlocked.
     let subscription: Subscription
-    var showPaywall = false
+    var showPaywall = false { didSet { if showPaywall && !oldValue { ActivityLog.screen("Subscription (paywall)") } } }
 
     @ObservationIgnored private(set) var quickPanel: QuickPanelController?
     @ObservationIgnored private let hotKeys = HotKeyCenter()
@@ -43,6 +43,7 @@ final class AppEnvironment {
     private(set) var started = false
     /// Re-reads the subscription whenever the app becomes active (see `start`).
     @ObservationIgnored private var activeObserver: NSObjectProtocol?
+    @ObservationIgnored private var lifecycleObservers: [NSObjectProtocol] = []
 
     /// `subscription` and `pasteboard` are for unit tests (a forced subscription state, a private
     /// pasteboard); the app passes neither.
@@ -125,8 +126,14 @@ final class AppEnvironment {
         subscription.start()
         // Coming back to FaveShare (from the App Store sheet, System Settings…): read the
         // subscription again, so a purchase, renewal or cancellation shows without a restart.
+        lifecycleObservers = [
+            NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
+                ActivityLog.info("life", "Background (another app active)")
+            },
+        ]
         activeObserver = NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification,
                                                                 object: nil, queue: .main) { [weak self] _ in
+            ActivityLog.info("life", "Foreground")
             Task { @MainActor in await self?.subscription.refresh() }
         }
         subscribe()
@@ -253,6 +260,7 @@ final class AppEnvironment {
         case .nearbyChanged:
             Task { await devices.reloadNearby() }
         case .inviteReceived(let inv):
+            ActivityLog.info("invite", "Invitation received (\(inv.mine ? "my devices" : "shared group"))")
             devices.incomingInvite = inv
             // An invitation lasts two minutes: bring the window forward so it is seen.
             openMainWindow()

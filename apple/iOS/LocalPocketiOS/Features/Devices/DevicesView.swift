@@ -24,7 +24,7 @@ struct DevicesView: View {
                     ScreenHeader(title: "Devices")
                     if !model.subscription.allowsPaidFeatures {
                         NoteBanner(icon: "pause.circle.fill", text: Text("Sync is paused. Subscribe to keep your Mac and iPhone in sync."), tint: LP.tang) {
-                            Button("Subscribe") { model.showPaywall = true }.buttonStyle(PillButtonStyle(prominent: true))
+                            Button("Subscribe") { ActivityLog.ui("Tapped Subscribe"); model.showPaywall = true }.buttonStyle(PillButtonStyle(prominent: true))
                         }
                         .accessibilityIdentifier("devices.subscribe")
                     } else {
@@ -32,12 +32,12 @@ struct DevicesView: View {
                     }
                     if let me = model.groupState?.members.first(where: \.isThisDevice), Self.isGenericName(me.name) {
                         NoteBanner(icon: "iphone", text: Text("Give this iPhone a name so your other devices can tell it apart."), tint: LP.primary) {
-                            Button("Name it") { startNaming(me.name) }.buttonStyle(PillButtonStyle(prominent: true))
+                            Button("Name it") { ActivityLog.ui("Tapped Name it"); startNaming(me.name) }.buttonStyle(PillButtonStyle(prominent: true))
                         }
                     }
                     if model.coordinator.browserState == .permissionDenied {
                         NoteBanner(icon: "wifi.slash", text: Text("Local Network is off for FaveShare, so it can't see your Mac. Turn it on in Settings."), tint: LP.coral) {
-                            Button("Settings") { openAppSettings() }.buttonStyle(PillButtonStyle())
+                            Button("Settings") { ActivityLog.ui("Tapped Settings"); openAppSettings() }.buttonStyle(PillButtonStyle())
                         }
                     }
 
@@ -46,7 +46,7 @@ struct DevicesView: View {
                         sectionHeader("person.crop.circle.fill", tint: LP.primary, "My devices",
                                       "Yours. They get all your favorites, including Only me.")
                         ForEach(g.people.first(where: \.isMe)?.devices ?? []) { m in memberCard(m) }
-                        Button { if model.requirePaid() { showAddMine = true } } label: { Label("Add my device", systemImage: "iphone.and.arrow.forward") }
+                        Button { ActivityLog.ui("Tapped Add my device"); if model.requirePaid() { showAddMine = true } } label: { Label("Add my device", systemImage: "iphone.and.arrow.forward") }
                             .buttonStyle(PillButtonStyle())
                             .accessibilityIdentifier("devices.addMine")
                         sectionHeader("person.2.fill", tint: LP.mint, "Shared group",
@@ -80,19 +80,19 @@ struct DevicesView: View {
 
                     if model.groupState?.hasGroup == false {
                         // Not in a group: ask to join one or create one (the welcome screen).
-                        Button { if model.requirePaid() { model.onboarding = .welcome } } label: { Label("Join or create a group", systemImage: "person.2.badge.plus") }
+                        Button { ActivityLog.ui("Tapped Join or create a group"); if model.requirePaid() { model.onboarding = .welcome } } label: { Label("Join or create a group", systemImage: "person.2.badge.plus") }
                             .buttonStyle(BigButtonStyle())
                             .accessibilityIdentifier("devices.joinOrCreate")
                     }
                     if model.groupState?.hasGroup == true {
-                        Button("Not connecting? Enter the device's address") { if model.requirePaid() { showAddress = true } }
+                        Button("Not connecting? Enter the device's address") { ActivityLog.ui("Tapped Not connecting? Enter the device's address"); if model.requirePaid() { showAddress = true } }
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .accessibilityIdentifier("devices.address")
                     }
 
                     if model.groupState?.hasGroup == true {
-                        Button(role: .destructive) { leaving = true } label: { Label("Stop syncing this iPhone", systemImage: "rectangle.portrait.and.arrow.right") }
+                        Button(role: .destructive) { ActivityLog.ui("Tapped Stop syncing this iPhone"); leaving = true } label: { Label("Stop syncing this iPhone", systemImage: "rectangle.portrait.and.arrow.right") }
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .accessibilityIdentifier("devices.leave")
@@ -111,12 +111,12 @@ struct DevicesView: View {
             .keyboardDismissal()
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.syncNow() }
-            .sheet(isPresented: $showAddMine) { AddMineSheet() }
+            .sheet(isPresented: $showAddMine) { AddMineSheet().logScreen("Add my device sheet") }
             .alert("Name this iPhone", isPresented: $naming) {
                 TextField("Name", text: $deviceName)
                     .accessibilityIdentifier("devices.deviceName")
-                Button("Cancel", role: .cancel) {}
-                Button("Save") {
+                Button("Cancel", role: .cancel) { ActivityLog.ui("Tapped Cancel");}
+                Button("Save") { ActivityLog.ui("Tapped Save");
                     let name = deviceName
                     Task { await model.renameThisDevice(name) }
                 }
@@ -125,10 +125,11 @@ struct DevicesView: View {
             }
             .sheet(isPresented: $showAddress) {
                 ManualAddressSheet { e in Task { await model.connect(to: e) } }
+                    .logScreen("Manual address sheet")
             }
             .confirmationDialog(Text("Remove \(removing?.name ?? "")?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                                 titleVisibility: .visible, presenting: removing) { d in
-                Button("Remove", role: .destructive) {
+                Button("Remove", role: .destructive) { ActivityLog.ui("Tapped Remove");
                     Task { await model.removeDevice(d) }
                 }
             } message: { _ in
@@ -137,7 +138,7 @@ struct DevicesView: View {
             .confirmationDialog(Text("Remove \(removingPerson?.name ?? String(localized: "this person")) and all their devices?"),
                                 isPresented: Binding(get: { removingPerson != nil }, set: { if !$0 { removingPerson = nil } }),
                                 titleVisibility: .visible, presenting: removingPerson) { p in
-                Button("Remove", role: .destructive) {
+                Button("Remove", role: .destructive) { ActivityLog.ui("Tapped Remove");
                     Task {
                         do { try await model.core.removePerson(personId: p.id); await model.reloadGroup() } catch { model.showError(error) }
                     }
@@ -146,7 +147,7 @@ struct DevicesView: View {
                 Text("All of their devices stop syncing with the group. What they already have stays on their devices.")
             }
             .confirmationDialog(Text("Leave the shared group?"), isPresented: $leavingShared, titleVisibility: .visible) {
-                Button("Leave shared group", role: .destructive) {
+                Button("Leave shared group", role: .destructive) { ActivityLog.ui("Tapped Leave shared group");
                     Task {
                         do {
                             try await model.leaveSharedGroup()
@@ -158,7 +159,7 @@ struct DevicesView: View {
                 Text("All your devices leave together and stay linked to each other. The others keep what they already have.")
             }
             .confirmationDialog(Text("Stop syncing this iPhone?"), isPresented: $leaving, titleVisibility: .visible) {
-                Button("Stop syncing", role: .destructive) {
+                Button("Stop syncing", role: .destructive) { ActivityLog.ui("Tapped Stop syncing");
                     Task {
                         do {
                             try await model.stopSyncing()
@@ -313,7 +314,7 @@ struct DevicesView: View {
                 .accessibilityIdentifier("devices.rename")
             } else if !shared {
                 Menu {
-                    Button(role: .destructive) { removing = m } label: { Label("Remove from group", systemImage: "person.crop.circle.badge.minus") }
+                    Button(role: .destructive) { ActivityLog.ui("Tapped Remove from group"); removing = m } label: { Label("Remove from group", systemImage: "person.crop.circle.badge.minus") }
                 } label: {
                     Image(systemName: "ellipsis").font(.headline).foregroundStyle(LP.muted).frame(width: 44, height: 44)
                 }
@@ -346,7 +347,7 @@ struct DevicesView: View {
             Label("Demo mode", systemImage: "wand.and.stars").font(.headline).foregroundStyle(LP.grape)
             Text("No Mac is linked. Simulate one to try sync, downloads and conflicts on this iPhone.")
                 .font(.subheadline).foregroundStyle(LP.muted)
-            Button("Simulate a Mac") { model.enableDemoMac(true) }.buttonStyle(PillButtonStyle(prominent: true))
+            Button("Simulate a Mac") { ActivityLog.ui("Tapped Simulate a Mac"); model.enableDemoMac(true) }.buttonStyle(PillButtonStyle(prominent: true))
         }
     }
     #endif
@@ -382,7 +383,7 @@ struct YourNameRow: View {
                 HStack {
                     Text(current).font(.body.weight(.semibold))
                     Spacer()
-                    Button("Change") { name = current; editing = true }.buttonStyle(PillButtonStyle())
+                    Button("Change") { ActivityLog.ui("Tapped Change"); name = current; editing = true }.buttonStyle(PillButtonStyle())
                 }
             }
         }

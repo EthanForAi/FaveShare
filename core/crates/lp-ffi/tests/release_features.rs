@@ -417,7 +417,10 @@ fn ask_to_join_and_its_events_through_the_ffi() {
         assert_eq!(near.len(), 1);
         assert!(near[0].can_ask_to_join && near[0].in_other_group);
 
-        let out = b.ask_to_join(inst.clone(), Some("Anna".into())).await.unwrap();
+        let out = b
+            .ask_to_join(inst.clone(), Some("Anna".into()))
+            .await
+            .unwrap();
         a.events.wait(10, "JoinRequestReceived", |e| {
             matches!(e, FfiEvent::JoinRequestReceived { .. })
         });
@@ -481,7 +484,10 @@ fn ask_to_join_and_its_events_through_the_ffi() {
         a.events.wait(10, "closed after accept", |e| {
             *e == FfiEvent::JoinRequestClosed { id: p.id }
         });
-        let (ga, gc) = (a.group_state().await.unwrap(), c.group_state().await.unwrap());
+        let (ga, gc) = (
+            a.group_state().await.unwrap(),
+            c.group_state().await.unwrap(),
+        );
         assert!(ga.in_shared && gc.in_shared && gc.is_team);
         assert_ne!(ga.my_person_id, gc.my_person_id);
         assert!(matches!(

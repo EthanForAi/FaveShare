@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 import LocalPocketKit
 import LocalPocketUI
 
@@ -35,7 +36,7 @@ struct SettingsView: View {
                         if m.loginItem == .needsApproval {
                             SettingsDivider()
                             SettingsRow(title: Text("macOS needs your OK in Login Items."), titleColor: LP.tang) {
-                                Button("Open Login Items") { LoginItem.openSystemSettings() }.buttonStyle(.ghostPill)
+                                Button("Open Login Items") { ActivityLog.ui("Tapped Open Login Items"); LoginItem.openSystemSettings() }.buttonStyle(.ghostPill)
                             }
                         }
                         SettingsDivider()
@@ -44,6 +45,7 @@ struct SettingsView: View {
                         SettingsRow(title: Text("Version")) { SettingsValue(Text("\(appVersion) · \(BuildFlavor.displayName)")) }
                     }
                     StorageSection()
+                    ActivityLogSection()
                     TrustFootnote().padding(.horizontal, 4)
                 }
                 .padding(.horizontal, 20)
@@ -56,6 +58,7 @@ struct SettingsView: View {
         .background(embedded ? LP.surface : LP.bg)
         .tint(LP.primary)
         .task { await m.refresh() }
+        .onAppear { ActivityLog.screen("Settings") }
     }
 
     private var appVersion: String {
@@ -110,7 +113,7 @@ struct SettingsView: View {
             SettingsRow(title: Text("Clipboard access"),
                         detail: Text("If macOS asks whether FaveShare may paste from other apps, choose Always Allow so History keeps up.")) {
                 SettingsValue(Text(ClipboardMonitor.systemAccessDescription()))
-                Button("Privacy Settings…") { SettingsModel.openPrivacySettings() }.buttonStyle(.ghostPill)
+                Button("Privacy Settings…") { ActivityLog.ui("Tapped Privacy Settings…"); SettingsModel.openPrivacySettings() }.buttonStyle(.ghostPill)
             }
         }
     }
@@ -240,7 +243,7 @@ private struct LanguageRows: View {
         if choice != AppLanguage.atLaunch {
             SettingsDivider()
             SettingsRow(title: Text("Restart FaveShare to switch language"), titleColor: LP.tang) {
-                Button("Restart now") { AppDelegate.relaunch() }.buttonStyle(.primaryPill)
+                Button("Restart now") { ActivityLog.ui("Tapped Restart now"); AppDelegate.relaunch() }.buttonStyle(.primaryPill)
             }
         }
     }
@@ -252,7 +255,7 @@ private struct ExcludedAppsRow: View {
     var body: some View {
         let m = env.settings
         SettingsRow(title: Text("Don't record copies from"), detail: Text("For example your password manager or banking app.")) {
-            Button("Add App…") { Task { await m.addExcludedApp() } }.buttonStyle(.ghostPill)
+            Button("Add App…") { ActivityLog.ui("Tapped Add App…"); Task { await m.addExcludedApp() } }.buttonStyle(.ghostPill)
         }
         ForEach(m.settings.excludedApps, id: \.self) { id in
             let info = SettingsModel.appInfo(id)
@@ -287,7 +290,7 @@ private struct HotKeyRow: View {
             .monospaced()
             .accessibilityLabel(Text("Quick panel shortcut, \(m.hotKey.display). Press to change."))
             if m.hotKey != .quickPanelDefault {
-                Button("Reset") { m.resetHotKey() }.buttonStyle(.textPill)
+                Button("Reset") { ActivityLog.ui("Tapped Reset"); m.resetHotKey() }.buttonStyle(.textPill)
             }
         }
         .onDisappear(perform: stopRecording)
@@ -349,6 +352,63 @@ private struct StorageSection: View {
                     .disabled(m.cleaning)
             }
         }
+    }
+}
+
+/// Settings › Activity log: export the log through a Save dialog, or clear it (docs/activity-log.md).
+private struct ActivityLogSection: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var bytes: UInt64 = ActivityLog.totalBytes
+    @State private var confirmClear = false
+
+    var body: some View {
+        SettingsGroup("Activity log", footer: "Records what you do in FaveShare and what it does, to help fix problems. Stays on this device until you share it. Never includes the content of your favorites.") {
+            SettingsRow(title: Text("Export activity log…"), detail: Text(Fmt.bytes(Int64(bytes)))) {
+                Button(String(localized: "Export…")) { export() }
+                    .buttonStyle(.ghostPill)
+                    .accessibilityIdentifier("settings.exportLog")
+            }
+            SettingsDivider()
+            SettingsRow(title: Text("Clear activity log")) {
+                Button(String(localized: "Clear…")) {
+                    ActivityLog.ui("Tapped Clear activity log")
+                    confirmClear = true
+                }
+                .buttonStyle(.ghostPill)
+                .accessibilityIdentifier("settings.clearLog")
+            }
+        }
+        .onAppear { bytes = ActivityLog.totalBytes }
+        .confirmationDialog(Text("Clear the activity log?"), isPresented: $confirmClear) {
+            Button(String(localized: "Clear activity log"), role: .destructive) {
+                ActivityLog.clear()
+                ActivityLog.ui("Cleared activity log")
+                bytes = ActivityLog.totalBytes
+            }
+            Button(String(localized: "Cancel"), role: .cancel) { ActivityLog.ui("Cancelled Clear activity log") }
+        }
+    }
+
+    private func export() {
+        ActivityLog.ui("Tapped Export activity log")
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = ActivityLog.exportFileName(deviceName: LaunchOptions.deviceName)
+        panel.allowedContentTypes = [.plainText]
+        panel.canCreateDirectories = true
+        guard panel.runModal() == .OK, let dest = panel.url else {
+            ActivityLog.ui("Cancelled Export activity log")
+            return
+        }
+        do {
+            let tmp = try ActivityLog.exportToTemporaryFile(deviceName: LaunchOptions.deviceName)
+            if FileManager.default.fileExists(atPath: dest.path) { try FileManager.default.removeItem(at: dest) }
+            try FileManager.default.moveItem(at: tmp, to: dest)
+            ActivityLog.info("ui", "Exported activity log (\(Fmt.bytes(Int64((try? dest.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0))))")
+            env.toasts.show(String(localized: "Activity log saved"), style: .success)
+        } catch {
+            env.toasts.show(error: error)
+        }
+        bytes = ActivityLog.totalBytes
     }
 }
 

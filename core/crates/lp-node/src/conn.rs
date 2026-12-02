@@ -108,10 +108,20 @@ impl Inner {
     }
 
     /// Admit a joining device (plain frames). Wrong passwords are counted and reported.
-    async fn admit_conn<S: FrameSender, R: FrameReceiver>(self: Arc<Self>, tx: S, mut rx: R, ip: IpAddr) {
+    async fn admit_conn<S: FrameSender, R: FrameReceiver>(
+        self: Arc<Self>,
+        tx: S,
+        mut rx: R,
+        ip: IpAddr,
+    ) {
         let deadline = Instant::now() + self.tuning.join_timeout;
         // The challenge comes from My devices, or from the shared group on a device without them.
-        let personal = self.group.config().ok().flatten().filter(|_| !lock(&self.state).removed);
+        let personal = self
+            .group
+            .config()
+            .ok()
+            .flatten()
+            .filter(|_| !lock(&self.state).removed);
         let (cfg, log) = match personal {
             Some(c) => (c, self.store.membership_log().unwrap_or_default()),
             None => match self.shared.config() {
@@ -220,7 +230,12 @@ impl Inner {
 
     // ------------------------------------------------------------------ outbound
 
-    pub(crate) fn set_dialer(self: &Arc<Self>, key: String, endpoints: Vec<Endpoint>, layer: Layer) {
+    pub(crate) fn set_dialer(
+        self: &Arc<Self>,
+        key: String,
+        endpoints: Vec<Endpoint>,
+        layer: Layer,
+    ) {
         let mut st = lock(&self.state);
         if st.shut {
             return;
@@ -237,6 +252,7 @@ impl Inner {
             backoff: self.tuning.dial_backoff.clone(),
             socket: SocketOptions::default(),
         };
+        tracing::info!(key = %key, layer = ?layer, endpoints = ?endpoints, "dialing a group device");
         let (dialer, rx) = PeerDialer::spawn(endpoints.clone(), self.gate.clone(), cfg);
         let dialer = Arc::new(dialer);
         // The Bonjour instance, for remembering where this device answered (`send.rs`).
@@ -255,6 +271,9 @@ impl Inner {
 
     pub(crate) fn remove_dialer(&self, key: &str) {
         let slot = lock(&self.state).dialers.remove(key);
+        if slot.is_some() {
+            tracing::info!(key = %key, "stopped dialing (gone from Bonjour)");
+        }
         drop(slot);
     }
 
@@ -272,7 +291,8 @@ impl Inner {
             // must not cut a running session.
             let me = self.clone();
             let inst = instance.clone();
-            let end = match tokio::spawn(async move { me.outbound(conn, layer, inst).await }).await {
+            let end = match tokio::spawn(async move { me.outbound(conn, layer, inst).await }).await
+            {
                 Ok(e) => e,
                 Err(_) => SessionEnd::Rejected(CoreError::Closed),
             };
@@ -293,7 +313,7 @@ impl Inner {
                 SessionEnd::SelfConnection => None,
                 SessionEnd::Evicted => Some(backoff.next_delay()),
                 SessionEnd::Rejected(e) => {
-                    tracing::debug!(error = %e, "outgoing sync connection refused");
+                    tracing::info!(error = %e, "outgoing sync connection refused");
                     Some(backoff.next_delay())
                 }
             };
@@ -489,6 +509,12 @@ impl Inner {
         drop(wakers);
 
         let started = Instant::now();
+        tracing::info!(
+            peer = %short_hex(&peer.to_hex()),
+            layer = ?layer,
+            initiated_here,
+            "sync session started"
+        );
         let gate = self.session_gate.clone();
         let (c_watch, c_run) = (cancel.clone(), cancel.clone());
         let watcher = async move {
@@ -555,8 +581,21 @@ impl Inner {
                 }
             }
         }
-        if let Err(e) = &result {
-            tracing::debug!(error = %e, "sync session ended with an error");
+        match &result {
+            Ok(o) => tracing::info!(
+                peer = %short_hex(&peer.to_hex()),
+                layer = ?layer,
+                lasted_ms = started.elapsed().as_millis() as u64,
+                reason = ?o.reason,
+                "sync session ended"
+            ),
+            Err(e) => tracing::info!(
+                peer = %short_hex(&peer.to_hex()),
+                layer = ?layer,
+                lasted_ms = started.elapsed().as_millis() as u64,
+                error = %e,
+                "sync session ended with an error"
+            ),
         }
         SessionEnd::Ran {
             lasted: started.elapsed(),
@@ -698,4 +737,9 @@ impl EventSink for RemovalEvents {
         }
         self.next.emit(event);
     }
+}
+
+/// The first 8 characters of a hex id (activity log).
+fn short_hex(h: &str) -> &str {
+    h.get(..8).unwrap_or(h)
 }

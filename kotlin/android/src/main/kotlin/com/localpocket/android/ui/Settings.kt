@@ -25,6 +25,7 @@ import com.localpocket.android.l10n.tf
 import com.localpocket.android.model.AppModel
 import com.localpocket.android.model.Fmt
 import com.localpocket.android.platform.LanguagePrefs
+import com.localpocket.core.ActivityLog
 import com.localpocket.core.CoreError
 import com.localpocket.core.StorageReport
 import com.localpocket.core.TrashItem
@@ -40,6 +41,10 @@ fun SettingsScreen(model: AppModel) {
     var report by remember { mutableStateOf<StorageReport?>(null) }
     var cleaning by remember { mutableStateOf(false) }
     var page by remember { mutableStateOf<String?>(null) }
+    var logBytes by remember { mutableStateOf(ActivityLog.info()?.totalBytes ?: 0L) }
+    var confirmClearLog by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(page) { com.localpocket.core.ActivityLog.screen(when (page) { "trash" -> "Recently Deleted"; "language" -> "Language"; else -> "Settings" }) }
     LaunchedEffect(model.libraryVersion) { report = runCatching { model.core.storageReport() }.getOrNull() }
     when (page) {
         "trash" -> { BackHandler { page = null }; TrashScreen(model) { page = null }; return }
@@ -50,7 +55,7 @@ fun SettingsScreen(model: AppModel) {
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ScreenHeader(t("Settings"))
         Section(t("Language")) {
-            NavRow(Icons.Outlined.Language, t("Language"), LanguagePrefs.choices.firstOrNull { it == platform.languageTag }?.let { if (it.isEmpty()) t("Follow system") else LanguagePrefs.nativeName(it) } ?: t("Follow system"), "settings.language") { page = "language" }
+            NavRow(Icons.Outlined.Language, t("Language"), LanguagePrefs.choices.firstOrNull { it == platform.languageTag }?.let { if (it.isEmpty()) t("Follow system") else LanguagePrefs.nativeName(it) } ?: t("Follow system"), "settings.language") { ActivityLog.ui("Open Language"); page = "language" }
         }
         Section(t("History"), t("FaveShare reads your latest copy once each time you open it, so iPhone may ask to allow paste. The Paste button in History never asks.")) {
             ToggleRow(Icons.Outlined.ContentPaste, t("Check clipboard when opening"), s.checkClipboardOnOpen, "settings.clipboard") { v -> model.updateSettings { it.copy(checkClipboardOnOpen = v) } }
@@ -76,6 +81,7 @@ fun SettingsScreen(model: AppModel) {
             } else CircularProgressIndicator(Modifier.size(20.dp))
             Hairline()
             NavRow(Icons.Outlined.AutoAwesome, if (cleaning) t("Cleaning up…") else t("Clean up now"), null, "settings.cleanup", chevron = false, enabled = !cleaning) {
+                ActivityLog.ui("Clean up now")
                 scope.launch {
                     cleaning = true
                     try { model.core.runMaintenance(); model.show(t("Cleaned up")) } catch (e: CoreError) { model.showError(e) }
@@ -84,7 +90,22 @@ fun SettingsScreen(model: AppModel) {
                 }
             }
             Hairline()
-            NavRow(Icons.Outlined.Delete, t("Recently Deleted"), null, "settings.trash") { page = "trash" }
+            NavRow(Icons.Outlined.Delete, t("Recently Deleted"), null, "settings.trash") { ActivityLog.ui("Open Recently Deleted"); page = "trash" }
+        }
+        Section(t("Activity log"), t("Records what you do in FaveShare and what it does, to help fix problems. Stays on this device until you share it. Never includes the content of your favorites.")) {
+            NavRow(Icons.Outlined.IosShare, t("Share activity log"), Fmt.bytes(logBytes), "settings.shareLog", chevron = false) {
+                ActivityLog.ui("Share activity log")
+                val me = model.groupState?.members?.firstOrNull { it.isThisDevice }?.name ?: android.os.Build.MODEL ?: "Android"
+                val dir = java.io.File(context.cacheDir, "log-export").apply { deleteRecursively(); mkdirs() }
+                val f = ActivityLog.export(dir, ActivityLog.exportFileName(me))
+                if (f == null || !f.exists()) model.show(t("Couldn't export the activity log."), com.localpocket.android.model.ToastTone.ERROR)
+                else platform.shareFile(f.path, f.name, "text/plain")
+                logBytes = ActivityLog.info()?.totalBytes ?: 0L
+            }
+            Hairline()
+            NavRow(Icons.Outlined.DeleteSweep, t("Clear activity log"), null, "settings.clearLog", chevron = false) {
+                ActivityLog.ui("Clear activity log…"); confirmClearLog = true
+            }
         }
         Section(t("About")) {
             Row(verticalAlignment = Alignment.CenterVertically) { Txt(t("Version"), Ty.body, modifier = Modifier.weight(1f)); Txt(platform.versionName, Ty.body, c.muted) }
@@ -94,6 +115,11 @@ fun SettingsScreen(model: AppModel) {
             }
         }
         TrustFootnote(Modifier.padding(start = 4.dp, top = 2.dp))
+    }
+    if (confirmClearLog) {
+        ConfirmDialog(t("Clear the activity log?"), t("This deletes the log files on this device. Your favorites and History stay."), t("Clear"),
+            { ActivityLog.ui("Clear activity log confirmed"); ActivityLog.clear(); logBytes = ActivityLog.info()?.totalBytes ?: 0L; model.show(t("Activity log cleared")) },
+            { confirmClearLog = false })
     }
 }
 
@@ -164,7 +190,7 @@ private fun LanguageScreen(onBack: () -> Unit) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
             Card(padding = 6.dp) {
                 LanguagePrefs.choices.forEach { tag ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { platform.setLanguage(tag); onBack() }.padding(horizontal = 10.dp).testTag("language.${tag.ifEmpty { "system" }}"),
+                    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { ActivityLog.ui("Language set to ${tag.ifEmpty { "system" }}"); platform.setLanguage(tag); onBack() }.padding(horizontal = 10.dp).testTag("language.${tag.ifEmpty { "system" }}"),
                         verticalAlignment = Alignment.CenterVertically) {
                         Txt(if (tag.isEmpty()) t("Follow system") else LanguagePrefs.nativeName(tag), Ty.body, modifier = Modifier.weight(1f))
                         if (tag == platform.languageTag) Icon(Icons.Filled.Check, null, tint = c.primary)
@@ -196,14 +222,14 @@ fun TrashScreen(model: AppModel, onBack: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         FaveKindTile(tr.kind, 36.dp)
                         Column(Modifier.weight(1f)) { Txt(tr.title, Ty.subSemi, maxLines = 1); Txt(tf("%lld days left", tr.daysLeft), Ty.caption, c.muted) }
-                        PillButton(t("Restore"), { scope.launch { runCatching { model.core.restore(listOf(tr.id)) }; model.show(t("Restored on all your devices")) } }, tag = "trash.restore")
-                        IconButton({ purging = tr }, Modifier.testTag("trash.purge")) { Icon(Icons.Outlined.DeleteForever, t("Delete now"), tint = c.danger) }
+                        PillButton(t("Restore"), { ActivityLog.ui("Restore ${tr.id.take(8)}"); scope.launch { runCatching { model.core.restore(listOf(tr.id)) }; model.show(t("Restored on all your devices")) } }, tag = "trash.restore")
+                        IconButton({ ActivityLog.ui("Delete now ${tr.id.take(8)}…"); purging = tr }, Modifier.testTag("trash.purge")) { Icon(Icons.Outlined.DeleteForever, t("Delete now"), tint = c.danger) }
                     }
                 }
             }
         }
     }
     purging?.let { tr ->
-        ConfirmDialog(tf("Delete “%@” for good?", tr.title), t("This can't be undone."), t("Delete on all devices"), { scope.launch { runCatching { model.core.purge(listOf(tr.id)) } } }, { purging = null })
+        ConfirmDialog(tf("Delete “%@” for good?", tr.title), t("This can't be undone."), t("Delete on all devices"), { ActivityLog.ui("Delete for good confirmed"); scope.launch { runCatching { model.core.purge(listOf(tr.id)) } } }, { purging = null })
     }
 }

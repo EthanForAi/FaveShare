@@ -12,6 +12,8 @@ import LocalPocketPlatform
 /// The extension builds its sender from the Keychain kit in `KitShareSender.swift`, which this
 /// bundle doesn't compile; here there is none.
 @MainActor func makeShareSender() -> ShareSending? { nil }
+/// The unit tests never start the extension's file log.
+@MainActor func startShareActivityLog() {}
 
 @MainActor
 final class FakeShareSender: ShareSending {

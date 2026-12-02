@@ -1,5 +1,6 @@
 package com.localpocket.windows.model
 
+import com.localpocket.core.ActivityLog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -36,6 +37,9 @@ class SettingsModel(
     var hotKeyError by mutableStateOf<String?>(null); private set
     var isRecordingHotKey by mutableStateOf(false)
     var cleaning by mutableStateOf(false); private set
+    /** Activity log size on disk (Settings › Activity log). */
+    var logBytes by mutableStateOf(0L); private set
+    var confirmClearLog by mutableStateOf(false)
     var language by mutableStateOf(prefs.get(AppPrefs.LANGUAGE) ?: "system"); private set
     val languageAtLaunch = language
 
@@ -56,7 +60,32 @@ class SettingsModel(
         )
     }
 
+    fun refreshLog() { logBytes = ActivityLog.info()?.totalBytes ?: 0L }
+
+    /** "Export activity log…": Save dialog, default `FaveShare-log-<device>-<YYYY-MM-DD-HHmm>.txt`. */
+    fun exportLog(desktop: com.localpocket.windows.platform.DesktopActions, deviceName: String): java.io.File? {
+        ActivityLog.ui("Export activity log…")
+        val target = desktop.saveAs(t("Export activity log…"), ActivityLog.exportFileName(deviceName))
+        if (target == null) { ActivityLog.ui("Export activity log cancelled"); return null }
+        val out = ActivityLog.export(target.absoluteFile.parentFile, target.name)
+        refreshLog()
+        if (out == null || !out.exists()) { toasts.show(t("Couldn't export the activity log."), Toasts.Style.ERROR); return null }
+        toasts.show(f("Saved “%@”", out.name), Toasts.Style.SUCCESS)
+        return out
+    }
+
+    fun requestClearLog() { ActivityLog.ui("Clear activity log…"); confirmClearLog = true }
+
+    fun clearLog() {
+        confirmClearLog = false
+        ActivityLog.ui("Clear activity log confirmed")
+        ActivityLog.clear()
+        refreshLog()
+        toasts.show(t("Activity log cleared"), Toasts.Style.SUCCESS)
+    }
+
     suspend fun refresh() {
+        refreshLog()
         runCatching { core.settings() }.getOrNull()?.let { settings = it }
         storage = runCatching { core.storageReport() }.getOrNull()
         loginOn = login.isOn
@@ -65,17 +94,20 @@ class SettingsModel(
     suspend fun update(change: (Settings) -> Settings) {
         val s = change(settings)
         if (s == settings) return
+        ActivityLog.settingsDiff(settings, s).forEach { ActivityLog.ui("Setting $it") }
         settings = s
         try { core.updateSettings(s) } catch (e: Exception) { toasts.show(e) }
         onChange()
     }
 
     fun setLogin(on: Boolean) {
+        ActivityLog.ui("Setting start at login: $on")
         if (!login.set(on)) toasts.show(t("Windows didn't allow that. Try again from the installed app."), Toasts.Style.WARNING)
         loginOn = login.isOn
     }
 
     fun changeHotKey(s: HotKeyShortcut) {
+        ActivityLog.ui("Setting quick panel shortcut: ${s.display}")
         isRecordingHotKey = false
         if (applyHotKey(s)) {
             hotKey = s
@@ -99,6 +131,7 @@ class SettingsModel(
     suspend fun removeExcludedApp(id: String) = update { it.copy(excludedApps = it.excludedApps - id) }
 
     suspend fun runCleanup() {
+        ActivityLog.ui("Clean up now")
         cleaning = true
         try {
             core.runMaintenance()
@@ -108,6 +141,7 @@ class SettingsModel(
     }
 
     fun changeLanguage(code: String) {
+        ActivityLog.ui("Language set to ${code.ifEmpty { "system" }}")
         language = code
         prefs.set(AppPrefs.LANGUAGE, if (code == "system") null else code)
     }
