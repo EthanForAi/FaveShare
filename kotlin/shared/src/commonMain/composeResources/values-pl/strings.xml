@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">Aparat jest niedostępny. Wróć, stuknij Znajdź moje urządzenia i wpisz kod.</string>
     <string name="the_clipboard_is_empty">Schowek jest pusty.</string>
     <string name="the_connection_closed_try_again">Połączenie zostało zamknięte. Spróbuj ponownie.</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">Urządzenie pod adresem %1$s jest w innej grupie. Dodaj je przez „Dodaj moje urządzenie”.</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">Pobieranie nie zakończyło się. Zostanie ponowione.</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">Plik nie przeszedł kontroli integralności. Zostanie pobrany ponownie.</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">To zaproszenie jest już nieaktualne. Poproś o ponowne zaproszenie.</string>

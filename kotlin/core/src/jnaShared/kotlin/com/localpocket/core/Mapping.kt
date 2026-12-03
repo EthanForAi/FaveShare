@@ -247,6 +247,7 @@ internal object Map {
     fun events(e: FfiEvent): List<CoreEvent> = when (e) {
         is FfiEvent.LibraryChanged -> listOf(CoreEvent.LibraryChanged)
         is FfiEvent.SentItemsArrived -> listOf(CoreEvent.HistoryChanged, CoreEvent.SentItemsArrived(e.from, e.fromName, e.clipIds))
+        is FfiEvent.PeerInOtherGroup -> listOf(CoreEvent.PeerInOtherGroup(e.address))
         is FfiEvent.HistoryChanged -> listOf(CoreEvent.HistoryChanged)
         is FfiEvent.MembersChanged -> listOf(CoreEvent.MembersChanged)
         is FfiEvent.ItemArrived -> listOf(CoreEvent.ItemArrived(e.id, e.title, e.fromName))

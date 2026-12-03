@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">카메라를 사용할 수 없습니다. 뒤로 가서 내 기기 찾기를 탭하고 코드를 입력하세요.</string>
     <string name="the_clipboard_is_empty">클립보드가 비어 있습니다.</string>
     <string name="the_connection_closed_try_again">연결이 닫혔습니다. 다시 시도하세요.</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">%1$s의 기기는 다른 그룹에 있습니다. ‘내 기기 추가’로 추가하세요.</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">다운로드가 완료되지 않았습니다. 다시 시도합니다.</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">파일이 무결성 검사를 통과하지 못했습니다. 다시 다운로드됩니다.</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">초대가 더 이상 유효하지 않습니다. 다시 초대해 달라고 요청하세요.</string>

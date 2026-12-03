@@ -440,6 +440,7 @@ mod tests {
             sessions: HashMap::new(),
             dialers: HashMap::new(),
             version_mismatch: HashMap::new(),
+            other_group: Default::default(),
         };
         if mismatch {
             st.version_mismatch.insert(PEER, 99);

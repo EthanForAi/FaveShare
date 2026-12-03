@@ -18,6 +18,7 @@
 mod ask;
 mod config;
 mod conn;
+mod diag;
 mod hub;
 mod invite;
 mod layer;

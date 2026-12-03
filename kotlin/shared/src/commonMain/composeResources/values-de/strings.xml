@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">Die Kamera ist nicht verfügbar. Geh zurück, tippe auf „Meine Geräte suchen“ und gib den Code ein.</string>
     <string name="the_clipboard_is_empty">Die Zwischenablage ist leer.</string>
     <string name="the_connection_closed_try_again">Die Verbindung wurde geschlossen. Versuche es erneut.</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">Das Gerät unter %1$s ist in einer anderen Gruppe. Füge es mit „Mein Gerät hinzufügen“ hinzu.</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">Der Download wurde nicht abgeschlossen. Er wird erneut versucht.</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">Die Datei hat die Integritätsprüfung nicht bestanden. Sie wird erneut geladen.</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">Die Einladung ist nicht mehr offen. Bitte die Person, dich erneut einzuladen.</string>

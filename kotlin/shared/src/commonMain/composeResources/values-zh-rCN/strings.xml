@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">相机不可用。请返回，轻点“查找我的设备”并输入代码。</string>
     <string name="the_clipboard_is_empty">剪贴板是空的。</string>
     <string name="the_connection_closed_try_again">连接已断开，请重试。</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">%1$s 上的设备在另一个群组中。请用“添加我的设备”添加它。</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">下载未完成，稍后会自动重试。</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">文件未通过完整性检查，将重新下载。</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">这个邀请已失效。请让对方重新邀请你。</string>

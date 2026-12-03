@@ -190,7 +190,7 @@ fn null_sink_accepts_every_event() {
     // Expected: nothing happens (no panic), from any thread (the trait is Send + Sync).
     let sink: Arc<dyn EventSink> = Arc::new(NullSink);
     let events = all_events();
-    assert_eq!(events.len(), 20, "one sample per variant");
+    assert_eq!(events.len(), 21, "one sample per variant");
     let s = sink.clone();
     std::thread::spawn(move || {
         for e in events {
@@ -268,6 +268,9 @@ fn all_events() -> Vec<CoreEvent> {
             from: dev(3),
             clips: vec![RecordId([1; 16]), RecordId([2; 16])],
         },
+        CoreEvent::PeerInOtherGroup {
+            address: "172.168.21.41:52346".into(),
+        },
     ]
 }
 
@@ -295,16 +298,17 @@ fn variant(e: &CoreEvent) -> &'static str {
         CoreEvent::JoinRequestClosed { .. } => "JoinRequestClosed",
         CoreEvent::JoinRequestAnswered { .. } => "JoinRequestAnswered",
         CoreEvent::SentItemsArrived { .. } => "SentItemsArrived",
+        CoreEvent::PeerInOtherGroup { .. } => "PeerInOtherGroup",
     }
 }
 
 #[test]
 fn the_samples_cover_every_event_variant_once() {
     // Case: the variant names of all_events().
-    // Expected: 20 distinct names (one sample per variant).
+    // Expected: 21 distinct names (one sample per variant).
     let names: std::collections::BTreeSet<&str> = all_events().iter().map(variant).collect();
-    assert_eq!(names.len(), 20);
-    assert_eq!(all_events().len(), 20);
+    assert_eq!(names.len(), 21);
+    assert_eq!(all_events().len(), 21);
 }
 
 #[test]

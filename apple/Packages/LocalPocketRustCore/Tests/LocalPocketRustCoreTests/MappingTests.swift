@@ -530,6 +530,11 @@ final class MappingTests: XCTestCase {
             ("join attempt failed", .joinAttemptFailed(attempts: 2), [.membersChanged]),
             ("nearby changed", .nearbyChanged, [.nearbyChanged]),
             ("invite closed", .inviteClosed(id: 3), [.inviteClosed(id: 3)]),
+            // A device entered by hand is in another group: the address is passed on as given,
+            // and nothing else is reloaded (nothing changed here).
+            ("peer in other group", .peerInOtherGroup(address: "172.168.21.41:52346"),
+             [.peerInOtherGroup(address: "172.168.21.41:52346")]),
+            ("peer in other group v6", .peerInOtherGroup(address: "[fe80::1]:7"), [.peerInOtherGroup(address: "[fe80::1]:7")]),
         ]
         for (label, e, expected) in rows { XCTAssertEqual(Map.events(e), expected, label) }
     }

@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">الكاميرا غير متاحة. ارجع واضغط «العثور على أجهزتي» واكتب الرمز بدلًا من ذلك.</string>
     <string name="the_clipboard_is_empty">الحافظة فارغة.</string>
     <string name="the_connection_closed_try_again">تم إغلاق الاتصال. حاول مرة أخرى.</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">الجهاز على %1$s في مجموعة أخرى. أضِفه عبر «إضافة جهازي».</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">لم يكتمل التنزيل. ستتم المحاولة مرة أخرى.</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">لم يجتز الملف فحص السلامة. سيتم تنزيله مرة أخرى.</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">لم تعد الدعوة متاحة. اطلب منه أن يدعوك مرة أخرى.</string>

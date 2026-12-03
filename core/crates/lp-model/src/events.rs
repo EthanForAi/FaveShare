@@ -89,6 +89,11 @@ pub enum CoreEvent {
         from: DeviceId,
         clips: Vec<RecordId>,
     },
+    /// The device at `address` ("host:port", entered by hand: "Not connecting? Enter the
+    /// device's address") answered, but it is in another group: the sync handshake failed, so
+    /// it never syncs from there. It has to be added with "Add my device". Reported once per
+    /// address, again after it is entered again or after it connected as a device of my group.
+    PeerInOtherGroup { address: String },
 }
 
 /// How an invitation this device sent ended.

@@ -40316,6 +40316,130 @@
         }
       }
     },
+    "The device at %@ is in another group. Add it with Add my device.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الجهاز على %@ في مجموعة أخرى. أضِفه عبر «إضافة جهازي»."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das Gerät unter %@ ist in einer anderen Gruppe. Füge es mit „Mein Gerät hinzufügen“ hinzu."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El dispositivo en %@ está en otro grupo. Añádelo con «Añadir mi dispositivo»."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’appareil à l’adresse %@ est dans un autre groupe. Ajoutez-le avec « Ajouter mon appareil »."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ पर मौजूद डिवाइस किसी दूसरे समूह में है। इसे “मेरा डिवाइस जोड़ें” से जोड़ें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perangkat di %@ ada di grup lain. Tambahkan lewat “Tambahkan perangkat saya”."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il dispositivo a %@ è in un altro gruppo. Aggiungilo con “Aggiungi il mio dispositivo”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ のデバイスは別のグループにあります。「自分のデバイスを追加」で追加してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 기기는 다른 그룹에 있습니다. ‘내 기기 추가’로 추가하세요."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Peranti di %@ berada dalam kumpulan lain. Tambahkannya melalui “Tambah peranti saya”."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het apparaat op %@ zit in een andere groep. Voeg het toe met ‘Mijn apparaat toevoegen’."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Urządzenie pod adresem %@ jest w innej grupie. Dodaj je przez „Dodaj moje urządzenie”."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O dispositivo em %@ está em outro grupo. Adicione-o com “Adicionar meu dispositivo”."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Устройство по адресу %@ состоит в другой группе. Добавьте его через «Добавить моё устройство»."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "อุปกรณ์ที่ %@ อยู่ในกลุ่มอื่น เพิ่มได้ด้วย “เพิ่มอุปกรณ์ของฉัน”"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ adresindeki cihaz başka bir grupta. “Cihazımı ekle” ile ekleyin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пристрій за адресою %@ в іншій групі. Додайте його через «Додати мій пристрій»."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thiết bị tại %@ đang ở nhóm khác. Hãy thêm bằng “Thêm thiết bị của tôi”."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的设备在另一个群组中。请用“添加我的设备”添加它。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的裝置在另一個群組中。請用「加入我的裝置」加入它。"
+          }
+        }
+      }
+    },
     "The original is gone, so it can't be copied again.": {
       "localizations": {
         "ar": {

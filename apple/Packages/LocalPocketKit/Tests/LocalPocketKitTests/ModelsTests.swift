@@ -562,6 +562,22 @@ final class ModelsTests: XCTestCase {
 
     // MARK: Android and Windows device kinds
 
+    func testHostOfAddressAsTyped() {
+        // Case: addresses as the core reports them for "PeerInOtherGroup" ("host:port"), plus odd input.
+        // Expected: IPv4 and names lose the port; bracketed IPv6 loses brackets and port; a bare host,
+        // a bare IPv6 address (several colons) and an empty string come back unchanged.
+        let rows: [(String, String)] = [
+            ("172.168.21.41:52346", "172.168.21.41"),
+            ("mac.local:7", "mac.local"),
+            ("[fe80::1]:7", "fe80::1"),
+            ("[::1]:52011", "::1"),
+            ("192.168.1.5", "192.168.1.5"),
+            ("fe80::1", "fe80::1"),
+            ("", ""),
+        ]
+        for (given, want) in rows { XCTAssertEqual(CoreEvent.host(ofAddress: given), want, given) }
+    }
+
     func testDeviceKindPhoneAndComputerForEveryKind() {
         // Case: every DeviceKind, including Android and Windows.
         // Expected: iPhone, iPad and Android are phones; Mac and Windows are computers; other is neither.

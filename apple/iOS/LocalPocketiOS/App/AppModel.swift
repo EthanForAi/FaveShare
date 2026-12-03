@@ -67,6 +67,8 @@ final class AppModel {
     /// Items that just arrived from another device (highlighted briefly).
     var arrived: Set<String> = []
     var toast: Toast?
+    /// Set to open the "Add my device" sheet on the Devices tab (from a toast).
+    var addMineRequested = false
     var tab: AppTab = .favorites { didSet { if tab != oldValue { ActivityLog.screen("tab \(tab.rawValue)") } } }
     var favoritesPath: [String] = []
     var showAddSheet = false { didSet { if showAddSheet && !oldValue { ActivityLog.screen("Add sheet") } } }
@@ -414,6 +416,16 @@ final class AppModel {
         case let .sentItemsArrived(_, fromName, clipIds):
             historyVersion += 1
             Task { await sentItemsArrived(clipIds: clipIds, fromName: fromName) }
+        case let .peerInOtherGroup(address):
+            // An address entered by hand reached a device of another group (it never syncs
+            // from there). The action opens "Add my device" on the Devices tab.
+            show(String(localized: "The device at \(CoreEvent.host(ofAddress: address)) is in another group. Add it with Add my device."),
+                 icon: "exclamationmark.triangle.fill", tint: LP.tang,
+                 actionTitle: String(localized: "Add my device")) { [weak self] in
+                ActivityLog.ui("Tapped Add my device (device in another group)")
+                self?.tab = .devices
+                self?.addMineRequested = true
+            }
         }
     }
 

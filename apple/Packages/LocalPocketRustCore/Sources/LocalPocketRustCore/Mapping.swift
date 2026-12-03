@@ -363,6 +363,8 @@ enum Map {
                                   : [.joinRequestAnswered(id: id, outcome: out)]
         case .sentItemsArrived(let from, let fromName, let clipIds):
             return [.sentItemsArrived(fromDeviceId: from, fromName: fromName, clipIds: clipIds), .historyChanged]
+        case .peerInOtherGroup(let address):
+            return [.peerInOtherGroup(address: address)]
         }
     }
 

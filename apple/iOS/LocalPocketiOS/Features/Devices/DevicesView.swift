@@ -112,6 +112,11 @@ struct DevicesView: View {
             .toolbar(.hidden, for: .navigationBar)
             .refreshable { await model.syncNow() }
             .sheet(isPresented: $showAddMine) { AddMineSheet().logScreen("Add my device sheet") }
+            .onChange(of: model.addMineRequested, initial: true) { _, asked in
+                guard asked else { return }
+                model.addMineRequested = false
+                showAddMine = true
+            }
             .alert("Name this iPhone", isPresented: $naming) {
                 TextField("Name", text: $deviceName)
                     .accessibilityIdentifier("devices.deviceName")

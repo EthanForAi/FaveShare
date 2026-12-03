@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">Không dùng được camera. Quay lại, chạm Tìm thiết bị của tôi và nhập mã.</string>
     <string name="the_clipboard_is_empty">Bảng nhớ tạm đang trống.</string>
     <string name="the_connection_closed_try_again">Kết nối đã đóng. Hãy thử lại.</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">Thiết bị tại %1$s đang ở nhóm khác. Hãy thêm bằng “Thêm thiết bị của tôi”.</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">Tải xuống chưa hoàn tất. Sẽ thử lại.</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">Tệp không vượt qua bước kiểm tra tính toàn vẹn. Tệp sẽ được tải xuống lại.</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">Lời mời không còn mở. Hãy nhờ họ mời bạn lại.</string>

@@ -34,6 +34,9 @@ pub(crate) struct Hub {
     sessions: Mutex<HashMap<u64, SessionWakers>>,
     /// `RemovedFromGroup` was passed on and this device has not been in a group since.
     removed_told: AtomicBool,
+    /// Signalled when the groups may have changed (members, removal): the node then writes
+    /// its group summary to the activity log again (`diag.rs`), off this thread.
+    pub groups_changed: Arc<tokio::sync::Notify>,
 }
 
 impl Hub {
@@ -42,6 +45,7 @@ impl Hub {
             user,
             sessions: Mutex::new(HashMap::new()),
             removed_told: AtomicBool::new(false),
+            groups_changed: Arc::new(tokio::sync::Notify::new()),
         })
     }
 
@@ -94,6 +98,7 @@ impl EventSink for Hub {
                 for w in self.all() {
                     w.control.membership_changed.notify_one();
                 }
+                self.groups_changed.notify_one();
             }
             // New copies are offered to this person's other devices.
             CoreEvent::HistoryChanged => {
@@ -102,6 +107,7 @@ impl EventSink for Hub {
                 }
             }
             CoreEvent::RemovedFromGroup => {
+                self.groups_changed.notify_one();
                 if self.removed_told.swap(true, Ordering::SeqCst) {
                     return;
                 }

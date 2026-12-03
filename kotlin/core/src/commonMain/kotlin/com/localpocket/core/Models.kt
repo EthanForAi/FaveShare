@@ -409,6 +409,18 @@ sealed interface CoreEvent {
     data class JoinRequestAnswered(val id: ULong, val outcome: InviteOutcome) : CoreEvent
     /** Another of my devices sent items here ("Send to …"); they are in History as [clipIds], oldest first. */
     data class SentItemsArrived(val fromDeviceId: String, val fromName: String, val clipIds: List<String>) : CoreEvent
+    /**
+     * The device at [address] ("host:port", entered by hand) answered but is in another group, so
+     * it never syncs from there: say so and point to "Add my device". Once per address.
+     */
+    data class PeerInOtherGroup(val address: String) : CoreEvent {
+        /** The host as the user typed it ("[fe80::1]:7" → "fe80::1", "10.0.0.2:5" → "10.0.0.2"). */
+        val host: String get() = when {
+            address.startsWith("[") && address.contains(']') -> address.substring(1, address.indexOf(']'))
+            address.count { it == ':' } == 1 -> address.substringBeforeLast(':')
+            else -> address
+        }
+    }
 }
 
 sealed interface TransferPauseReason {

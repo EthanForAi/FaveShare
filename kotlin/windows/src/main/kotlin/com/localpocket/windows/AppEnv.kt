@@ -192,6 +192,9 @@ class AppEnv(
                 scope.launch { devices.refresh(); status.refresh() }
             }
             CoreEvent.NearbyChanged -> scope.launch { devices.reloadNearby() }
+            // An address entered by hand reached a device of another group (it never syncs from there).
+            is CoreEvent.PeerInOtherGroup ->
+                toasts.show(f("The device at %@ is in another group. Add it with Add my device.", e.host), Toasts.Style.WARNING)
             // An invitation lasts two minutes: bring the window forward and flash the taskbar button
             // (Windows often keeps a background app from taking the focus).
             is CoreEvent.InviteReceived -> { ActivityLog.screen("Invitation prompt"); devices.incomingInvite = e.invite; openMainWindow(); services.attention.request() }

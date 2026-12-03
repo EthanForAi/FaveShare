@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">L'appareil photo n'est pas disponible. Revenez en arrière, touchez Trouver mes appareils et saisissez le code.</string>
     <string name="the_clipboard_is_empty">Le presse-papiers est vide.</string>
     <string name="the_connection_closed_try_again">La connexion s’est fermée. Réessayez.</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">L’appareil à l’adresse %1$s est dans un autre groupe. Ajoutez-le avec « Ajouter mon appareil ».</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">Le téléchargement n’a pas abouti. Une nouvelle tentative aura lieu.</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">Le fichier n’a pas réussi le contrôle d’intégrité. Il sera téléchargé à nouveau.</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">L’invitation n’est plus valable. Demandez à être invité de nouveau.</string>

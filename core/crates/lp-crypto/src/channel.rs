@@ -21,6 +21,16 @@ pub const MAX_FRAGMENT: usize = NOISE_MAX_MSG - TAG_LEN - 1;
 /// How long each handshake step may take.
 pub const HANDSHAKE_STEP_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// The error text of a handshake whose other side is in another group (its prologue differs)
+/// or answered with a bad key. Noise `XX` exchanges the static keys inside the handshake, so
+/// in practice it means the two devices are in different groups.
+pub const HANDSHAKE_MISMATCH: &str = "noise handshake failed (different group or bad key)";
+
+/// True when `e` is the handshake failure [`HANDSHAKE_MISMATCH`] describes.
+pub fn is_handshake_mismatch(e: &CoreError) -> bool {
+    matches!(e, CoreError::Crypto(m) if m == HANDSHAKE_MISMATCH)
+}
+
 const FLAG_FINAL: u8 = 0x00;
 const FLAG_MORE: u8 = 0x01;
 
@@ -63,9 +73,9 @@ async fn hs_write<S: FrameSender>(hs: &mut HandshakeState, tx: &mut S) -> Result
 
 fn hs_read(hs: &mut HandshakeState, msg: &[u8]) -> Result<()> {
     let mut buf = vec![0u8; NOISE_MAX_MSG];
-    hs.read_message(msg, &mut buf).map(|_| ()).map_err(|_| {
-        CoreError::Crypto("noise handshake failed (different group or bad key)".into())
-    })
+    hs.read_message(msg, &mut buf)
+        .map(|_| ())
+        .map_err(|_| CoreError::Crypto(HANDSHAKE_MISMATCH.into()))
 }
 
 fn finish<S: FrameSender, R: FrameReceiver>(

@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">相機無法使用。請返回，點一下「尋找我的裝置」並輸入代碼。</string>
     <string name="the_clipboard_is_empty">剪貼簿是空的。</string>
     <string name="the_connection_closed_try_again">連線已中斷，請再試一次。</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">%1$s 上的裝置在另一個群組中。請用「加入我的裝置」加入它。</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">下載未完成，稍後會自動重試。</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">檔案未通過完整性檢查，將重新下載。</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">這個邀請已失效。請對方重新邀請你。</string>

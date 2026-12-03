@@ -821,6 +821,7 @@ object StringKeys {
         "The camera isn't available. Go back, tap Find my devices and type the code instead." to "the_camera_isn_t_available_go_back_tap_cd87e0",
         "The clipboard is empty." to "the_clipboard_is_empty",
         "The connection closed. Try again." to "the_connection_closed_try_again",
+        "The device at %@ is in another group. Add it with Add my device." to "the_device_at_x_is_in_another_group_add_35d32f",
         "The download didn't finish. It will try again." to "the_download_didn_t_finish_it_will_try_a703de",
         "The file didn't pass its integrity check. It will be downloaded again." to "the_file_didn_t_pass_its_integrity_check_7b9a97",
         "The invitation is no longer open. Ask them to invite you again." to "the_invitation_is_no_longer_open_ask_302773",

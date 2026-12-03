@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">La fotocamera non è disponibile. Torna indietro, tocca Trova i miei dispositivi e digita il codice.</string>
     <string name="the_clipboard_is_empty">Gli appunti sono vuoti.</string>
     <string name="the_connection_closed_try_again">La connessione è stata chiusa. Riprova.</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">Il dispositivo a %1$s è in un altro gruppo. Aggiungilo con “Aggiungi il mio dispositivo”.</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">Il download non è terminato. Riproverà.</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">Il file non ha superato il controllo di integrità. Verrà scaricato di nuovo.</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">L’invito non è più valido. Chiedi di invitarti di nuovo.</string>

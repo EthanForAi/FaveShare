@@ -367,3 +367,80 @@ fn export_after_real_use_is_one_time_ordered_file() {
     assert_eq!(info.files.len(), 1, "{:?}", info.files);
     assert!(read(&logs).contains("Cleared the activity log"));
 }
+
+#[test]
+fn device_in_another_group_is_reported_and_both_logs_say_why() {
+    // Case: the field case of 2026-12-03 through the FFI. "Phone" and "Mac" each found their own
+    // group; the phone enters the Mac's address by hand (Bonjour blocked).
+    // Expected:
+    // - the phone gets exactly one FfiEvent::PeerInOtherGroup with "127.0.0.1:<port>", logged
+    //   as a WARN "PeerInOtherGroup at=127.0.0.1:<port>" event line;
+    // - the phone's log says "outgoing sync connection refused" and "the device at this address
+    //   is in another group";
+    // - the Mac's log says "incoming sync refused" with the phone's address: the phone ended the
+    //   handshake, "likely in another group" (before this, the answering side logged nothing);
+    // - both logs carry a "my_devices=<8 hex> (1 device)" summary, with two different
+    //   fingerprints, and an "address=" part.
+    let _s = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
+    let dir = tempfile::tempdir().unwrap();
+    let logs = start_log(dir.path());
+    let mac = start(&dir.path().join("mac"), "Mac");
+    let phone = start(&dir.path().join("phone"), "Phone");
+    let port = block(async {
+        mac.create_group(PW.into(), None).await.unwrap();
+        phone.create_group(PW.into(), None).await.unwrap();
+        mac.set_network_allowed(true).await;
+        phone.set_network_allowed(true).await;
+        let port = mac.discovery_info().expect("advertised").port;
+        phone.add_static_peer("127.0.0.1".into(), port).unwrap();
+        port
+    });
+    let address = format!("127.0.0.1:{port}");
+    phone.events.wait(10, "PeerInOtherGroup", |e| {
+        matches!(e, FfiEvent::PeerInOtherGroup { .. })
+    });
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    assert_eq!(
+        phone
+            .events
+            .count(|e| matches!(e, FfiEvent::PeerInOtherGroup { address: a } if *a == address)),
+        1
+    );
+    assert_eq!(
+        mac.events
+            .count(|e| matches!(e, FfiEvent::PeerInOtherGroup { .. })),
+        0
+    );
+    let text = read(&logs);
+    let ev = lines_with(&text, "PeerInOtherGroup at=");
+    assert_eq!(ev.len(), 1, "{text}");
+    assert!(
+        ev[0].contains("WARN") && ev[0].contains(&address),
+        "{}",
+        ev[0]
+    );
+    assert!(text.contains("outgoing sync connection refused"), "{text}");
+    assert!(
+        text.contains("the device at this address is in another group"),
+        "{text}"
+    );
+    let refused = lines_with(&text, "incoming sync refused");
+    assert!(!refused.is_empty(), "{text}");
+    assert!(
+        refused[0].contains("from=127.0.0.1") && refused[0].contains("likely in another group"),
+        "{}",
+        refused[0]
+    );
+    let fps: std::collections::BTreeSet<String> = lines_with(&text, "my_devices=")
+        .iter()
+        .filter_map(|l| {
+            let s = &l[l.find("my_devices=")? + "my_devices=".len()..];
+            s.ends_with("shared=none")
+                .then(|| s[..8].to_string())
+                .filter(|_| s.contains(" (1 device)"))
+        })
+        .collect();
+    assert_eq!(fps.len(), 2, "two groups, two fingerprints: {text}");
+    assert!(fps.iter().all(|f| f.chars().all(|c| c.is_ascii_hexdigit())));
+    assert!(text.contains("address="), "{text}");
+}

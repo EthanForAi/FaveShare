@@ -286,6 +286,11 @@ final class AppEnvironment {
                 await history.sentItemsArrived(clipIds: clipIds, fromName: fromName, toClipboard: on)
                 await library.refreshCounts()
             }
+        case .peerInOtherGroup(let address):
+            // An address entered by hand reached a device of another group (it never syncs
+            // from there).
+            toasts.show(String(localized: "The device at \(CoreEvent.host(ofAddress: address)) is in another group. Add it with Add my device."),
+                        style: .warning)
         }
     }
 

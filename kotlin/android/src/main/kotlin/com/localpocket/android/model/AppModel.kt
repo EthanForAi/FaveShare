@@ -82,6 +82,8 @@ class AppModel(
     private val requestedDownloads = HashSet<String>()
     val arrived = mutableStateListOf<String>()
     var toast by mutableStateOf<Toast?>(null)
+    /** Set to open the "Add my device" sheet on the Devices tab (from a toast). */
+    var addMineRequested by mutableStateOf(false)
     private var tabState by mutableStateOf(AppTab.FAVORITES)
     var tab: AppTab
         get() = tabState
@@ -147,6 +149,14 @@ class AppModel(
             CoreEvent.MembersChanged -> scope.launch { reloadGroup() }
             CoreEvent.SyncStatusChanged -> scope.launch { syncStatus = core.syncStatus() }
             is CoreEvent.SentItemsArrived -> scope.launch { sentArrived(e) }
+            // An address entered by hand reached a device of another group (it never syncs from
+            // there). The action opens "Add my device" on the Devices tab.
+            is CoreEvent.PeerInOtherGroup -> show(tf("The device at %@ is in another group. Add it with Add my device.", e.host),
+                ToastTone.WARN, t("Add my device")) {
+                ActivityLog.ui("Tapped Add my device (device in another group)")
+                tab = AppTab.DEVICES
+                addMineRequested = true
+            }
             is CoreEvent.ItemArrived -> {
                 arrived.add(e.id)
                 libraryVersion++

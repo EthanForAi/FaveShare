@@ -533,6 +533,27 @@ final class AppModelBehaviourTests: XCTestCase {
         await AppTest.eventually("highlight cleared", timeout: 4) { !m.arrived.contains("x") }
     }
 
+    func testDeviceInAnotherGroupToastOpensAddMyDevice() async {
+        // Case: peerInOtherGroup("172.168.21.41:52346") — an address entered by hand reached a device of
+        // another group (the field case of 2026-12-03); the user taps the toast's action.
+        // Expected: the warning "The device at 172.168.21.41 is in another group. Add it with Add my device."
+        // (host only) with the action "Add my device"; before the tap no sheet is asked for; the tap selects the
+        // Devices tab and asks for the Add my device sheet. An IPv6 address shows without brackets and port.
+        let m = AppTest.model(mock())
+        await m.start()
+        m.tab = .favorites
+        m.handle(.peerInOtherGroup(address: "172.168.21.41:52346"))
+        XCTAssertEqual(m.toast?.message, "The device at 172.168.21.41 is in another group. Add it with Add my device.")
+        XCTAssertEqual(m.toast?.actionTitle, "Add my device")
+        XCTAssertEqual(m.toast?.icon, "exclamationmark.triangle.fill")
+        XCTAssertFalse(m.addMineRequested)
+        m.toast?.action?()
+        XCTAssertEqual(m.tab, .devices)
+        XCTAssertTrue(m.addMineRequested)
+        m.handle(.peerInOtherGroup(address: "[fe80::1]:7"))
+        XCTAssertEqual(m.toast?.message, "The device at fe80::1 is in another group. Add it with Add my device.")
+    }
+
     func testHistoryChangedBumpsHistoryVersion() async {
         // Case: historyChanged event.
         // Expected: historyVersion + 1, libraryVersion unchanged.

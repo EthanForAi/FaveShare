@@ -113,6 +113,10 @@ pub enum FfiEvent {
         from_name: String,
         clip_ids: Vec<String>,
     },
+    /// The device at `address` ("host:port", entered by hand with `add_static_peer`) answered
+    /// but is in another group, so it cannot sync from there. Say so, and point to "Add my
+    /// device". Reported once per address (again after the address is entered again).
+    PeerInOtherGroup { address: String },
 }
 
 /// Implemented by the app. Called on the core's `lp-events` thread, one event at a time; the
@@ -263,6 +267,7 @@ pub(crate) fn convert(e: CoreEvent, r: Option<&dyn Resolve>) -> FfiEvent {
             from_name: name(&from),
             clip_ids: clips.iter().map(|c| c.to_hex()).collect(),
         },
+        CoreEvent::PeerInOtherGroup { address } => FfiEvent::PeerInOtherGroup { address },
     }
 }
 
@@ -420,6 +425,9 @@ fn log_event_summary(e: &FfiEvent) {
             Info,
             format!("SentItemsArrived from={} {from_name:?} items={}", short(from), clip_ids.len()),
         ),
+        FfiEvent::PeerInOtherGroup { address } => {
+            (Warn, format!("PeerInOtherGroup at={address}"))
+        }
     };
     write(level, "event", &text);
 }
@@ -965,6 +973,14 @@ mod more_tests {
             CoreEvent::JoinRequestClosed { id: 12 },
             FfiEvent::JoinRequestClosed { id: 12 },
         ));
+        // A device entered by hand is in another group: the address is copied as given
+        // (IPv4 and bracketed IPv6).
+        for a in ["172.168.21.41:52346", "[fe80::1]:7"] {
+            rows.push((
+                CoreEvent::PeerInOtherGroup { address: a.into() },
+                FfiEvent::PeerInOtherGroup { address: a.into() },
+            ));
+        }
         let r: &dyn Resolve = &Stub;
         for (core, want) in rows {
             let label = format!("{core:?}");

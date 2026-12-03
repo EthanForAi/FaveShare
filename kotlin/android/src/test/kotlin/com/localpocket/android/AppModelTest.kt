@@ -138,6 +138,23 @@ class AppModelTest {
         m.handle(CoreEvent.InviteClosed(7u)); assertNull(m.incomingInvite)
     }
 
+    @Test fun deviceInAnotherGroupToastOpensAddMyDevice() = runTest(UnconfinedTestDispatcher()) {
+        // Case: PeerInOtherGroup("172.168.21.41:52346") — an address entered by hand reached a device of another group;
+        // the user taps the toast's action.
+        // Expected: WARN toast "The device at 172.168.21.41 is in another group. Add it with Add my device." with the
+        // action "Add my device"; no sheet asked for before the tap; the tap selects DEVICES and asks for the sheet.
+        val m = model(); m.start()
+        m.tab = AppTab.FAVORITES
+        m.handle(CoreEvent.PeerInOtherGroup("172.168.21.41:52346"))
+        assertEquals("The device at 172.168.21.41 is in another group. Add it with Add my device.", m.toast?.message)
+        assertEquals(ToastTone.WARN, m.toast?.tone)
+        assertEquals("Add my device", m.toast?.actionTitle)
+        assertFalse(m.addMineRequested)
+        m.toast!!.action!!.invoke()
+        assertEquals(AppTab.DEVICES, m.tab)
+        assertTrue(m.addMineRequested)
+    }
+
     @Test fun outgoingInviteOutcome() = runTest(UnconfinedTestDispatcher()) {
         // Case: invite a nearby device and it joins.
         // Expected: outgoing set with the number; answer JOINED recorded with the joined name; outcome text.

@@ -4,6 +4,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.*
 import com.localpocket.core.*
 import com.localpocket.windows.model.SidebarItem
+import com.localpocket.windows.model.Toasts
 import com.localpocket.windows.platform.ClipFormats
 import com.localpocket.windows.platform.FakeSnapshot
 import com.localpocket.windows.platform.FlashTarget
@@ -276,6 +277,18 @@ class MacParityTest {
         }
         waitForIdle()
         assertEquals(2, app.attention.requests)
+    }
+
+    @Test fun deviceInAnotherGroupIsAWarning() = runComposeUiTest {
+        // Case: PeerInOtherGroup("172.168.21.41:52346") — an address entered by hand reached a device of another group.
+        // Expected: the warning toast "The device at 172.168.21.41 is in another group. Add it with Add my device."
+        // (host only), as on the Mac; no invitation prompt, no attention request.
+        val app = TestApp(); show(app)
+        waitForText("Wi-Fi at grandma's")
+        runOnIdle { app.env.handle(CoreEvent.PeerInOtherGroup("172.168.21.41:52346")) }
+        waitForText("The device at 172.168.21.41 is in another group. Add it with Add my device.")
+        assertEquals(Toasts.Style.WARNING, app.env.toasts.current?.style)
+        assertEquals(0, app.attention.requests)
     }
 
     @Test fun attentionOncePerJoinRequest() = runComposeUiTest {

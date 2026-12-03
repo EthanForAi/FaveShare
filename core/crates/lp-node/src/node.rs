@@ -76,6 +76,9 @@ pub(crate) struct State {
     pub dialers: HashMap<String, DialerSlot>,
     /// Peers that speak an incompatible protocol (their highest version).
     pub version_mismatch: HashMap<DeviceId, u32>,
+    /// Dialer keys of addresses entered by hand whose device turned out to be in another group,
+    /// already reported (`PeerInOtherGroup`); cleared when the address is entered again or syncs.
+    pub other_group: std::collections::HashSet<String>,
 }
 
 pub(crate) struct Inner {
@@ -127,6 +130,8 @@ pub(crate) struct Inner {
     /// Nearby invites: Bonjour results, the invitation on screen, invitations sent.
     pub invites: Mutex<crate::invite::InviteState>,
     pub next_invite: AtomicU64,
+    /// The last network and group summary written to the activity log (`diag.rs`).
+    pub last_net_summary: Mutex<String>,
 }
 
 /// A one-time code this device shows to let another device join: as one of this person's
@@ -389,6 +394,7 @@ impl Node {
                 sessions: HashMap::new(),
                 dialers: HashMap::new(),
                 version_mismatch: HashMap::new(),
+                other_group: Default::default(),
             }),
             sessions_gen: watch::Sender::new(0),
             kick: watch::Sender::new(0),
@@ -402,7 +408,9 @@ impl Node {
             shared_change: Mutex::new(()),
             invites: Mutex::new(Default::default()),
             next_invite: AtomicU64::new(1),
+            last_net_summary: Mutex::new(String::new()),
         });
+        inner.log_net_summary();
         // Remember which group we are in (devices from before group switches were tracked).
         if let Some(cfg) = inner.group.config()? {
             if inner.store.get_setting(SETTING_LAST_GROUP)?.is_none() {
@@ -412,6 +420,20 @@ impl Node {
                 )?;
             }
         }
+
+        // The group summary in the activity log follows membership changes (a join, a new
+        // group, a removal), a moment later so a burst of changes logs once.
+        let weak = Arc::downgrade(&inner);
+        let changed = inner.hub.groups_changed.clone();
+        let summary = tokio::spawn(async move {
+            loop {
+                changed.notified().await;
+                tokio::time::sleep(Duration::from_millis(200)).await;
+                let Some(inner) = weak.upgrade() else { return };
+                inner.log_net_summary();
+            }
+        });
+        lock(&inner.background).push(summary);
 
         // Inbound connections.
         let weak = Arc::downgrade(&inner);
@@ -799,6 +821,13 @@ impl Node {
             .set_setting(SETTING_STATIC_PEERS, &serde_json::Value::from(list))?;
         self.inner.remove_dialer(&format!("static:{ep}"));
         Ok(())
+    }
+
+    /// What the activity log says about this device's network and groups:
+    /// "address=<IPv4|unknown> my_devices=<none|fingerprint (n devices[, removed])> shared=…".
+    /// Two devices of one group show the same fingerprint; it is not the group id.
+    pub fn net_summary(&self) -> String {
+        self.inner.net_summary()
     }
 
     /// Fixed addresses this node dials (persisted; includes the member it joined through).
@@ -1569,6 +1598,7 @@ impl Inner {
         self.gate.set_allowed(allowed);
         self.session_gate.set_allowed(sessions);
         if allowed && !was {
+            self.log_net_summary();
             self.kick.send_modify(|k| *k += 1);
         }
     }
@@ -1585,6 +1615,10 @@ impl Inner {
     }
 
     pub(crate) fn add_static(self: &Arc<Self>, ep: Endpoint) -> Result<()> {
+        // Entered again: if that device is still in another group, say so again.
+        lock(&self.state)
+            .other_group
+            .remove(&format!("static:{ep}"));
         let mut list = self.static_peers()?;
         if !list.contains(&ep.to_string()) {
             list.push(ep.to_string());

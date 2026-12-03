@@ -670,6 +670,22 @@ public enum CoreEvent: Sendable, Equatable {
     /// Another of my devices sent these items here ("Send to …"); they are in History
     /// (`clipIds`, oldest first). Put them on the clipboard when `Settings.sentToClipboard`.
     case sentItemsArrived(fromDeviceId: String, fromName: String, clipIds: [String])
+    /// The device at `address` ("host:port", entered by hand) answered but is in another group,
+    /// so it never syncs from there: say so and point to "Add my device". Once per address.
+    case peerInOtherGroup(address: String)
+}
+
+public extension CoreEvent {
+    /// The host of a "host:port" address as the user typed it ("[fe80::1]:7" → "fe80::1").
+    static func host(ofAddress address: String) -> String {
+        if address.hasPrefix("["), let end = address.firstIndex(of: "]") {
+            return String(address[address.index(after: address.startIndex)..<end])
+        }
+        if let colon = address.lastIndex(of: ":"), address.filter({ $0 == ":" }).count == 1 {
+            return String(address[..<colon])
+        }
+        return address
+    }
 }
 
 public enum TransferPauseReason: Sendable, Equatable {

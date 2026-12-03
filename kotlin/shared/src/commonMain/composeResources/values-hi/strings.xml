@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">कैमरा उपलब्ध नहीं है। वापस जाएँ, मेरे डिवाइस खोजें पर टैप करें और कोड लिखें।</string>
     <string name="the_clipboard_is_empty">क्लिपबोर्ड खाली है।</string>
     <string name="the_connection_closed_try_again">कनेक्शन बंद हो गया। फिर कोशिश करें।</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">%1$s पर मौजूद डिवाइस किसी दूसरे समूह में है। इसे “मेरा डिवाइस जोड़ें” से जोड़ें।</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">डाउनलोड पूरा नहीं हुआ। यह फिर कोशिश करेगा।</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">फ़ाइल अखंडता जाँच में सफल नहीं हुई। उसे फिर से डाउनलोड किया जाएगा।</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">यह आमंत्रण अब खुला नहीं है। उनसे आपको फिर से आमंत्रित करने को कहें।</string>

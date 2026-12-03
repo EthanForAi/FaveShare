@@ -75,10 +75,11 @@ impl Inner {
         let (tx, mut rx, addr) = conn.into_parts();
         let first = tokio::time::timeout(self.tuning.handshake_timeout, rx.recv()).await;
         let Ok(Ok(Some(frame))) = first else { return };
+        let ip = addr.ip().to_canonical();
         let Ok(pre) = Preamble::decode(&frame) else {
+            tracing::info!(from = %ip, "incoming connection refused: unknown first message");
             return;
         };
-        let ip = addr.ip().to_canonical();
         match pre {
             Preamble::Join => self.clone().admit_conn(tx, rx, ip).await,
             Preamble::Invite => self.inbound_invite(tx, rx, ip).await,
@@ -91,9 +92,11 @@ impl Inner {
                     Layer::Personal
                 };
                 let Ok(Some(cfg)) = self.mgr(layer).config() else {
+                    tracing::info!(from = %ip, layer = ?layer, "incoming sync refused: not in a group here");
                     return;
                 };
                 if layer == Layer::Personal && lock(&self.state).removed {
+                    tracing::info!(from = %ip, "incoming sync refused: this device was removed from My devices");
                     return;
                 }
                 let hs = tokio::time::timeout(
@@ -101,7 +104,28 @@ impl Inner {
                     secure_respond(tx, rx, &self.identity, &session_prologue(&cfg.group_id)),
                 )
                 .await;
-                let Ok(Ok((stx, srx, key))) = hs else { return };
+                let (stx, srx, key) = match hs {
+                    Ok(Ok(c)) => c,
+                    // Noise XX: the dialing side finds a group mismatch first and hangs up, so
+                    // here it shows as the connection closing mid-handshake.
+                    Ok(Err(CoreError::Closed)) => {
+                        tracing::info!(
+                            from = %ip,
+                            layer = ?layer,
+                            "incoming sync refused: the other device ended the handshake \
+                             (it is likely in another group)"
+                        );
+                        return;
+                    }
+                    Ok(Err(e)) => {
+                        tracing::info!(from = %ip, layer = ?layer, error = %e, "incoming sync refused");
+                        return;
+                    }
+                    Err(_) => {
+                        tracing::info!(from = %ip, layer = ?layer, "incoming sync refused: handshake timed out");
+                        return;
+                    }
+                };
                 let _ = self.serve_session(stx, srx, key, false, nonce, layer).await;
             }
         }
@@ -257,7 +281,11 @@ impl Inner {
         let dialer = Arc::new(dialer);
         // The Bonjour instance, for remembering where this device answered (`send.rs`).
         let instance = key.strip_prefix("mdns:").map(str::to_string);
-        let task = tokio::spawn(self.clone().dial_loop(dialer.clone(), rx, layer, instance));
+        let task =
+            tokio::spawn(
+                self.clone()
+                    .dial_loop(dialer.clone(), rx, layer, instance, key.clone()),
+            );
         st.dialers.insert(
             key,
             DialerSlot {
@@ -284,6 +312,7 @@ impl Inner {
         mut rx: mpsc::Receiver<Connection>,
         layer: Layer,
         instance: Option<String>,
+        key: String,
     ) {
         let mut backoff = self.tuning.reconnect_backoff.clone();
         while let Some(conn) = rx.recv().await {
@@ -296,6 +325,16 @@ impl Inner {
                 Ok(e) => e,
                 Err(_) => SessionEnd::Rejected(CoreError::Closed),
             };
+            // The handshake passed (a session ran, or lost to another connection with the same
+            // device, or the device is in my group but not listed): it is in my group now, so
+            // if it is ever in another group again, say so again.
+            let same_group = match &end {
+                SessionEnd::Rejected(e) => matches!(e, CoreError::NotMember),
+                _ => true,
+            };
+            if same_group {
+                lock(&self.state).other_group.remove(&key);
+            }
             let delay = match end {
                 SessionEnd::Ran { lasted, result } => match result {
                     Ok(_) if lasted >= Duration::from_secs(10) => {
@@ -314,6 +353,9 @@ impl Inner {
                 SessionEnd::Evicted => Some(backoff.next_delay()),
                 SessionEnd::Rejected(e) => {
                     tracing::info!(error = %e, "outgoing sync connection refused");
+                    if lp_crypto::is_handshake_mismatch(&e) {
+                        self.other_group_at(&key, layer);
+                    }
                     Some(backoff.next_delay())
                 }
             };
@@ -322,6 +364,25 @@ impl Inner {
                 None => std::future::pending::<()>().await,
             }
             dialer.connection_lost();
+        }
+    }
+
+    /// The device a dialer reached is in another group (its handshake failed). An address
+    /// entered by hand is reported to the app once ([`CoreEvent::PeerInOtherGroup`]): the user
+    /// expects it to connect, and nothing else would tell them why it never does.
+    fn other_group_at(&self, key: &str, layer: Layer) {
+        let Some(address) = key.strip_prefix("static:") else {
+            return;
+        };
+        if layer != Layer::Personal {
+            return;
+        }
+        let first = lock(&self.state).other_group.insert(key.to_string());
+        if first {
+            tracing::warn!(at = %address, "the device at this address is in another group");
+            self.hub.emit(CoreEvent::PeerInOtherGroup {
+                address: address.to_string(),
+            });
         }
     }
 

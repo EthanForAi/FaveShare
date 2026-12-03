@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">A câmera não está disponível. Volte, toque em Buscar meus dispositivos e digite o código.</string>
     <string name="the_clipboard_is_empty">A área de transferência está vazia.</string>
     <string name="the_connection_closed_try_again">A conexão foi encerrada. Tente novamente.</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">O dispositivo em %1$s está em outro grupo. Adicione-o com “Adicionar meu dispositivo”.</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">O download não terminou. Ele tentará novamente.</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">O arquivo não passou na verificação de integridade. Ele será baixado novamente.</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">O convite não está mais aberto. Peça para convidarem você de novo.</string>

@@ -176,6 +176,20 @@ final class AppEnvironmentTests: XCTestCase {
         XCTAssertEqual(env.toasts.current?.style, .warning)
     }
 
+    func test_device_in_another_group_is_a_warning_with_the_host() async {
+        // Case: peerInOtherGroup("172.168.21.41:52346"), then "[fe80::1]:7" (addresses entered by hand that
+        // reached a device of another group).
+        // Expected: warning toasts "The device at 172.168.21.41 is in another group. Add it with Add my
+        // device." and "The device at fe80::1 is in another group. …" (host only); nothing else changes.
+        let env = startedEnv(MockCore(deviceName: "Mac", kind: .mac))
+        env.handle(.peerInOtherGroup(address: "172.168.21.41:52346"))
+        XCTAssertEqual(env.toasts.current?.message, "The device at 172.168.21.41 is in another group. Add it with Add my device.")
+        XCTAssertEqual(env.toasts.current?.style, .warning)
+        env.handle(.peerInOtherGroup(address: "[fe80::1]:7"))
+        XCTAssertEqual(env.toasts.current?.message, "The device at fe80::1 is in another group. Add it with Add my device.")
+        XCTAssertNil(env.devices.versionMismatchDevice)
+    }
+
     func test_invite_received_replaces_prompt_and_closed_matches_id() async {
         // Case: two invitations arrive one after the other; then inviteClosed for the first one.
         // Expected: the prompt shows the newest; closing the older id leaves it; closing its id hides it.

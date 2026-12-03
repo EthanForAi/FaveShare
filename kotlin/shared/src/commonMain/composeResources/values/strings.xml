@@ -814,6 +814,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">The camera isn't available. Go back, tap Find my devices and type the code instead.</string>
     <string name="the_clipboard_is_empty">The clipboard is empty.</string>
     <string name="the_connection_closed_try_again">The connection closed. Try again.</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">The device at %1$s is in another group. Add it with Add my device.</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">The download didn't finish. It will try again.</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">The file didn't pass its integrity check. It will be downloaded again.</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">The invitation is no longer open. Ask them to invite you again.</string>

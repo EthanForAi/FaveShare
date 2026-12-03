@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">Kamera tidak tersedia. Kembali, ketik Cari peranti saya dan taip kod.</string>
     <string name="the_clipboard_is_empty">Papan klip kosong.</string>
     <string name="the_connection_closed_try_again">Sambungan ditutup. Cuba lagi.</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">Peranti di %1$s berada dalam kumpulan lain. Tambahkannya melalui “Tambah peranti saya”.</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">Muat turun tidak selesai. Ia akan mencuba semula.</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">Fail tidak lulus semakan integritinya. Ia akan dimuat turun semula.</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">Jemputan ini tidak lagi dibuka. Minta mereka menjemput anda semula.</string>

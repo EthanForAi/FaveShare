@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">Kamera kullanılamıyor. Geri dönün, Cihazlarımı bul'a dokunun ve kodu yazın.</string>
     <string name="the_clipboard_is_empty">Pano boş.</string>
     <string name="the_connection_closed_try_again">Bağlantı kapandı. Tekrar deneyin.</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">%1$s adresindeki cihaz başka bir grupta. “Cihazımı ekle” ile ekleyin.</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">İndirme tamamlanmadı. Yeniden denenecek.</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">Dosya bütünlük denetimini geçemedi. Yeniden indirilecek.</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">Davet artık geçerli değil. Sizi yeniden davet etmelerini isteyin.</string>

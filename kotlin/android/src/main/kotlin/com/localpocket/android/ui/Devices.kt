@@ -55,6 +55,9 @@ fun DevicesScreen(model: AppModel) {
     val g = model.groupState
     var naming by remember { mutableStateOf<String?>(null) }
     var showAddMine by remember { mutableStateOf(false) }
+    LaunchedEffect(model.addMineRequested) {
+        if (model.addMineRequested) { model.addMineRequested = false; showAddMine = true }
+    }
     var removing by remember { mutableStateOf<DeviceInfo?>(null) }
     var removingPerson by remember { mutableStateOf<PersonGroup?>(null) }
     var leaving by remember { mutableStateOf(false) }

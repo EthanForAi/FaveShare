@@ -808,6 +808,7 @@
     <string name="the_camera_isn_t_available_go_back_tap_cd87e0">De camera is niet beschikbaar. Ga terug, tik op Mijn apparaten zoeken en typ de code.</string>
     <string name="the_clipboard_is_empty">Het klembord is leeg.</string>
     <string name="the_connection_closed_try_again">De verbinding is verbroken. Probeer het opnieuw.</string>
+    <string name="the_device_at_x_is_in_another_group_add_35d32f">Het apparaat op %1$s zit in een andere groep. Voeg het toe met ‘Mijn apparaat toevoegen’.</string>
     <string name="the_download_didn_t_finish_it_will_try_a703de">De download is niet voltooid. Er wordt opnieuw geprobeerd.</string>
     <string name="the_file_didn_t_pass_its_integrity_check_7b9a97">Het bestand is niet door de integriteitscontrole gekomen. Het wordt opnieuw gedownload.</string>
     <string name="the_invitation_is_no_longer_open_ask_302773">De uitnodiging is niet meer geldig. Vraag of ze je opnieuw uitnodigen.</string>

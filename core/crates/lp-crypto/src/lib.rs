@@ -28,7 +28,8 @@ pub use ask::{
     JOIN_REQUEST_PROLOGUE, JOIN_REQUEST_VERSION,
 };
 pub use channel::{
-    secure_initiate, secure_respond, session_prologue, SecureReceiver, SecureSender,
+    is_handshake_mismatch, secure_initiate, secure_respond, session_prologue, SecureReceiver,
+    SecureSender, HANDSHAKE_MISMATCH,
 };
 pub use group::{day_number, discovery_tag, tag_matches, GroupConfig, GroupManager};
 pub use identity::DeviceIdentity;
