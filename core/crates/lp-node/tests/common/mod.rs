@@ -204,7 +204,7 @@ impl Dev {
     }
 }
 
-async fn boot(
+pub async fn boot(
     name: &str,
     dir: &Path,
     profile: Profile,

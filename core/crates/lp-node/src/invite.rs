@@ -15,7 +15,8 @@ use crate::types::*;
 use crate::wire::Preamble;
 use lp_crypto::membership;
 use lp_crypto::{
-    day_number, invite_entry_in, sign_entry, InviteAnswer, InviteChannel, InviteJoiner, InviteOffer,
+    day_number, invite_entries_in, sign_entry, InviteAnswer, InviteChannel, InviteJoiner,
+    InviteOffer,
 };
 use lp_model::ids::Key32;
 use lp_model::{
@@ -471,7 +472,7 @@ impl Inner {
             } else {
                 None
             };
-            let entry = invite_entry_in(
+            let entries = invite_entries_in(
                 &log,
                 &identity,
                 &joiner2,
@@ -479,8 +480,17 @@ impl Inner {
                 mine,
                 own.as_deref(),
             )?;
-            let ok = membership::accept_members(&log, std::slice::from_ref(&entry));
-            if ok.is_empty() && !membership::is_member(&log, &joiner2.device) {
+            if entries.len() > 1 {
+                tracing::info!(
+                    device = %&joiner2.device.to_hex()[..8],
+                    "re-adding one of my devices that came back with new keys"
+                );
+            }
+            let ok = membership::accept_members(&log, &entries);
+            let readmit = entries.len() > 1;
+            if (readmit && ok.len() != entries.len())
+                || (ok.is_empty() && !membership::is_member(&log, &joiner2.device))
+            {
                 return Err(CoreError::Invalid("the device cannot be added".into()));
             }
             if !ok.is_empty() {

@@ -18,15 +18,15 @@
 
 use crate::channel::{secure_initiate_hashed, secure_respond_hashed, SecureReceiver, SecureSender};
 use crate::group::GroupConfig;
+use crate::identity::verify_signature;
 use crate::identity::DeviceIdentity;
 use crate::join::{checked_add, pop_message, sanitize_name, InviteSecret, JoinAs, JoinerInfo};
-use crate::identity::verify_signature;
 use crate::membership;
 use lp_model::bytes::{from_cbor, to_cbor};
 use lp_model::ids::Key32;
 use lp_model::{
-    CoreError, DeviceId, DeviceKind, FrameReceiver, FrameSender, Hlc, MemberEntry, Result,
-    MAX_FRAME_BYTES,
+    CoreError, DeviceId, DeviceKind, FrameReceiver, FrameSender, Hlc, MemberEntry, MemberOp,
+    Result, MAX_FRAME_BYTES,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -80,7 +80,9 @@ enum InviteeMsg {
     /// Already a member of the inviter's group.
     AlreadyMember,
     Declined,
-    Accepted { info: JoinerInfo },
+    Accepted {
+        info: JoinerInfo,
+    },
 }
 
 /// What the invited device shows.
@@ -155,9 +157,7 @@ fn transcript(handshake_hash: &[u8; 32]) -> [u8; 32] {
 }
 
 impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
-    fn from_parts(
-        (tx, rx, peer, hash): crate::channel::HashedChannel<S, R>,
-    ) -> Self {
+    fn from_parts((tx, rx, peer, hash): crate::channel::HashedChannel<S, R>) -> Self {
         InviteChannel {
             tx,
             rx,
@@ -229,9 +229,7 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
             InviteeMsg::Declined => InviteAnswer::Declined,
             InviteeMsg::Accepted { info } => {
                 if info.dh_pub != self.peer {
-                    return Err(CoreError::Invalid(
-                        "invited device used another key".into(),
-                    ));
+                    return Err(CoreError::Invalid("invited device used another key".into()));
                 }
                 if !verify_signature(&info.sign_pub, &pop_message(&self.th), &info.pop) {
                     return Err(CoreError::Invalid("invited device key proof failed".into()));
@@ -389,6 +387,57 @@ impl<S: FrameSender, R: FrameReceiver> InviteChannel<S, R> {
         }
         Ok((config, log))
     }
+}
+
+/// The entries that admit an accepted device: [`invite_entry_in`]'s `Add`, preceded by a
+/// `Remove` when the device is one of this device's own ("Add my device") that is still listed
+/// with other keys. That device lost its keys (a reinstall that kept the library, or before
+/// 1.2.1 another FaveShare app on the same Mac overwriting its Keychain item) and can never
+/// sync with its old entry: removing and re-adding it under its new keys is the only way back.
+/// Plain `Add` on a current member is a no-op (`membership::apply`), so both entries are
+/// needed, and older apps derive the same result from them.
+pub fn invite_entries_in(
+    log: &[MemberEntry],
+    identity: &DeviceIdentity,
+    joiner: &InviteJoiner,
+    now: Hlc,
+    mine: bool,
+    own_devices: Option<&[MemberEntry]>,
+) -> Result<Vec<MemberEntry>> {
+    let st = membership::derive(log);
+    let stale = st
+        .member(&joiner.device)
+        .filter(|m| !m.removed && (m.sign_pub != joiner.sign_pub || m.dh_pub != joiner.dh_pub));
+    let Some(stale) = stale else {
+        return invite_entry_in(log, identity, joiner, now, mine, own_devices).map(|e| vec![e]);
+    };
+    // Only one of my own devices coming back as my device; never this device itself, never
+    // someone else's device (that would let an invite evict another person's device).
+    let my_person = st.person_of(&identity.device());
+    if !mine || joiner.device == identity.device() || my_person != Some(stale.person) {
+        return Err(CoreError::Invalid("device id already in use".into()));
+    }
+    let remove = membership::sign_entry(
+        identity,
+        MemberOp::Remove {
+            device: joiner.device,
+        },
+        now,
+    );
+    let mut with_remove = log.to_vec();
+    with_remove.push(remove.clone());
+    if membership::accept_members(log, std::slice::from_ref(&remove)) != [remove.clone()] {
+        return Err(CoreError::Invalid("the old entry cannot be removed".into()));
+    }
+    let add = invite_entry_in(
+        &with_remove,
+        identity,
+        joiner,
+        Hlc(now.0 + 1),
+        mine,
+        own_devices,
+    )?;
+    Ok(vec![remove, add])
 }
 
 /// The `Add` entry for an accepted device: another device of this device's person (`mine`,

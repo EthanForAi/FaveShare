@@ -7,8 +7,8 @@ use super::join_edge::failures_recorded;
 use super::*;
 use crate::channel::{secure_initiate_hashed, secure_respond_hashed, SecureReceiver, SecureSender};
 use crate::invite::{
-    invite_entry, invite_number, InviteAnswer, InviteChannel, InviteJoiner, InviteOffer,
-    INVITE_ANSWER_TIMEOUT, INVITE_PROLOGUE, INVITE_VERSION,
+    invite_entries_in, invite_entry, invite_number, InviteAnswer, InviteChannel, InviteJoiner,
+    InviteOffer, INVITE_ANSWER_TIMEOUT, INVITE_PROLOGUE, INVITE_VERSION,
 };
 use crate::join::{JoinAs, JoinSecret};
 use ciborium::Value;
@@ -2674,4 +2674,142 @@ async fn a_device_that_left_can_be_invited_back_as_my_device_or_as_a_new_person(
         assert_eq!(m.person, want, "mine {mine}");
         assert_eq!(log.len(), f.log.len() + 1, "mine {mine}");
     }
+}
+
+// ================================================================== a device back with new keys
+
+/// The founder's group with a second device of the founder's person (device 30).
+fn founder_with_device_30() -> (Founder, DeviceIdentity) {
+    let mut f = founder();
+    let d = dev(30);
+    let e = invite_entry(
+        &f.log,
+        f.mgr.identity(),
+        &joiner_of(&d, "Mac", DeviceKind::Mac),
+        Hlc::new(2_000, 0),
+        true,
+    )
+    .unwrap();
+    f.log.push(e);
+    (f, d)
+}
+
+#[test]
+fn one_of_my_devices_back_with_new_keys_is_removed_and_added_again() {
+    // Case: device 30 (the founder's Mac) lost its keys and comes back with new ones under the
+    // same device id; the founder admits it with "Add my device" (invite_entries_in, mine).
+    // Expected: two entries, Remove(30) then Add(30, new keys, the founder's person); both
+    // accepted; afterwards 30 is a current member with the new keys only, the old keys are
+    // nobody's, and the group still has one person with two devices.
+    let (f, old) = founder_with_device_30();
+    let new = DeviceIdentity::generate(old.device());
+    let now = Hlc::new(5_000, 0);
+    let entries = invite_entries_in(
+        &f.log,
+        f.mgr.identity(),
+        &joiner_of(&new, "Mac", DeviceKind::Mac),
+        now,
+        true,
+        None,
+    )
+    .unwrap();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(
+        entries[0].op,
+        MemberOp::Remove {
+            device: old.device()
+        }
+    );
+    assert_eq!(
+        entries[1].op,
+        MemberOp::Add {
+            device: old.device(),
+            name: "Mac".into(),
+            kind: DeviceKind::Mac,
+            sign_pub: new.sign_pub(),
+            dh_pub: new.dh_pub(),
+            person: Some(f.mgr.device()),
+        }
+    );
+    assert!(entries[0].hlc < entries[1].hlc);
+    assert_eq!(membership::accept_members(&f.log, &entries), entries);
+    let log = [f.log.clone(), entries].concat();
+    let st = membership::derive(&log);
+    let m = st.member(&old.device()).unwrap();
+    assert!(!m.removed);
+    assert_eq!((m.sign_pub, m.dh_pub), (new.sign_pub(), new.dh_pub()));
+    assert_eq!(membership::member_by_dh_key(&log, &old.dh_pub()), None);
+    assert_eq!(
+        membership::member_by_dh_key(&log, &new.dh_pub()),
+        Some(old.device())
+    );
+    assert_eq!(st.people().count(), 1);
+    assert_eq!(st.members.iter().filter(|m| !m.removed).count(), 2);
+}
+
+#[test]
+fn a_device_back_with_its_old_keys_gets_its_existing_entry_only() {
+    // Case: invite_entries_in for device 30 with the keys it is listed with (a retried invite).
+    // Expected: one entry, the existing Add (nothing removed).
+    let (f, d) = founder_with_device_30();
+    let entries = invite_entries_in(
+        &f.log,
+        f.mgr.identity(),
+        &joiner_of(&d, "Mac", DeviceKind::Mac),
+        Hlc::new(5_000, 0),
+        true,
+        None,
+    )
+    .unwrap();
+    assert_eq!(entries, vec![f.log.last().unwrap().clone()]);
+}
+
+#[tokio::test]
+async fn new_keys_for_a_listed_device_are_refused_outside_my_own_devices() {
+    // Case: a device id that is a current member comes back with new keys, admitted:
+    // (a) as a new person (mine = false); (b) by the founder as "my device" although it is the
+    // teammate's device; (c) the inviter's own id with other keys; (d) through the old
+    // single-entry invite_entry.
+    // Expected: every one refused with Invalid("device id already in use") and nothing signed.
+    let (f, second, mate) = founder_with_second_device_and_teammate().await;
+    let now = Hlc::new(9_000, 0);
+    let back = |of: &DeviceIdentity| DeviceIdentity::generate(of.device());
+    let in_use = invalid("device id already in use");
+    let try_ = |by: &DeviceIdentity, who: &DeviceIdentity, mine: bool| {
+        err_of(invite_entries_in(
+            &f.log,
+            by,
+            &joiner_of(who, "D", DeviceKind::Mac),
+            now,
+            mine,
+            None,
+        ))
+    };
+    assert_eq!(try_(f.mgr.identity(), &back(&second), false), in_use, "(a)");
+    assert_eq!(try_(f.mgr.identity(), &back(&mate), true), in_use, "(b)");
+    assert_eq!(try_(&second, &back(&second), true), in_use, "(c)");
+    // The founder is the second device's own person: it may be re-added by it.
+    let founder_back = back(f.mgr.identity());
+    let ok = invite_entries_in(
+        &f.log,
+        &second,
+        &joiner_of(&founder_back, "Founder", DeviceKind::Mac),
+        now,
+        true,
+        None,
+    )
+    .unwrap();
+    assert_eq!(ok.len(), 2);
+    assert_eq!(membership::accept_members(&f.log, &ok), ok);
+    assert_eq!(
+        err_of(invite_entry(
+            &f.log,
+            f.mgr.identity(),
+            &joiner_of(&back(&second), "D", DeviceKind::Mac),
+            now,
+            true,
+        )),
+        in_use,
+        "(d)"
+    );
 }

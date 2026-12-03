@@ -494,8 +494,10 @@ async fn non_members_are_refused() {
     let port = a.port().await;
 
     // A stranger who even knows the group id (so the Noise prologue matches).
+    let (a_secrets, _) =
+        lp_crypto::DeviceSecrets::open(a.secrets.clone(), a.node.device_id()).unwrap();
     let mgr = lp_crypto::GroupManager::new(
-        a.secrets.clone(),
+        Arc::new(a_secrets),
         Arc::new(lp_crypto::DeviceIdentity::generate(
             lp_model::DeviceId::random(),
         )),

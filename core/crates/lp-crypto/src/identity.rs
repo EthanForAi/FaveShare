@@ -15,6 +15,12 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 /// Secret-store name of the identity blob.
 pub const IDENTITY_SECRET: &str = "lp.identity";
 
+/// The device a stored identity (`IDENTITY_SECRET`'s value) belongs to, or `None` if the
+/// value cannot be read.
+pub fn stored_identity_device(blob: &[u8]) -> Option<DeviceId> {
+    from_cbor::<StoredIdentity>(blob).ok().map(|s| s.device)
+}
+
 #[derive(Serialize, Deserialize, Zeroize, ZeroizeOnDrop)]
 struct StoredIdentity {
     #[zeroize(skip)]

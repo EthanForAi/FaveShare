@@ -33,21 +33,22 @@ pub use channel::{
 pub use group::{day_number, discovery_tag, tag_matches, GroupConfig, GroupManager};
 pub use identity::DeviceIdentity;
 pub use invite::{
-    invite_entry, invite_entry_in, invite_number, InviteAnswer, InviteChannel, InviteJoiner, InviteOffer,
-    INVITE_ANSWER_TIMEOUT,
+    invite_entries_in, invite_entry, invite_entry_in, invite_number, InviteAnswer, InviteChannel,
+    InviteJoiner, InviteOffer, INVITE_ANSWER_TIMEOUT,
 };
 pub use join::{
     admit, invite_verifier, join, normalize_code, AdmitContext, AdmitOutcome, InviteSecret, JoinAs,
-    SharedFn,
-    JoinOutcome, JoinSecret,
+    JoinOutcome, JoinSecret, SharedFn,
 };
 pub use kdf::{check_password_rules, KdfParams};
 pub use membership::{
-    accept_members, authenticate_member, is_member, member_by_dh_key, members, people, people_both, sign_entry,
-    verify_log,
+    accept_members, authenticate_member, is_member, member_by_dh_key, members, people, people_both,
+    sign_entry, verify_log,
 };
 pub use ratelimit::{Clock, ManualClock, RateLimitConfig, RateLimiter, SystemClock};
-pub use secret_store::{FileSecretStore, MemorySecretStore, SecretStore};
+pub use secret_store::{
+    DeviceSecrets, FileSecretStore, MemorySecretStore, SecretStore, SecretsOrigin, SECRET_NAMES,
+};
 
 #[cfg(test)]
 mod tests;

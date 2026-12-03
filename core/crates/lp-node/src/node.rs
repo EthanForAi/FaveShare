@@ -6,7 +6,9 @@ use crate::hub::Hub;
 use crate::types::*;
 use crate::wire::{Preamble, TapRx, TapTx};
 use lp_crypto::membership;
-use lp_crypto::{day_number, sign_entry, DeviceIdentity, GroupManager, JoinAs, RateLimiter};
+use lp_crypto::{
+    day_number, sign_entry, DeviceIdentity, GroupManager, JoinAs, RateLimiter, SecretStore,
+};
 use lp_model::{
     wall_ms, CoreError, DeviceId, DeviceKind, EventSink, FrameSender, MemberOp, RecordId, Result,
     SyncStore, PROTOCOL_VERSION,
@@ -282,7 +284,20 @@ impl Node {
             membership::people_both(personal, shared, me)
         }));
         let device = store.device_id();
-        let secrets = cfg.secrets.clone();
+        // Per-device secret names: another install sharing this secret store (the other
+        // FaveShare app on the same Mac) can no longer overwrite this device's keys.
+        let (scoped, origin) = lp_crypto::DeviceSecrets::open(cfg.secrets.clone(), device)?;
+        match origin {
+            lp_crypto::SecretsOrigin::Own | lp_crypto::SecretsOrigin::New => {}
+            lp_crypto::SecretsOrigin::Moved => {
+                tracing::info!("secrets moved to this device's own names");
+            }
+            lp_crypto::SecretsOrigin::OtherDevice(other) => tracing::warn!(
+                other = %&other.to_hex()[..8],
+                "the stored device key belongs to another install; this device's own keys are gone"
+            ),
+        }
+        let secrets: Arc<dyn SecretStore> = Arc::new(scoped);
         let identity = Arc::new(DeviceIdentity::load_or_create(secrets.as_ref(), device)?);
         let group = Arc::new(GroupManager::new(secrets.clone(), identity.clone()));
         let shared = Arc::new(GroupManager::shared(secrets, identity.clone()));
@@ -311,8 +326,23 @@ impl Node {
             .get_setting(SETTING_REMOVED)?
             .and_then(|v| v.as_bool())
             .unwrap_or(false);
+        // Listed in My devices with keys this device no longer has (they were lost or replaced):
+        // nobody accepts it under that entry, so it counts as removed until one of my devices
+        // adds it again ("Add my device" re-adds it under its new keys).
+        let keys_lost = membership::derive(&log).member(&device).is_some_and(|m| {
+            !m.removed && (m.dh_pub != identity.dh_pub() || m.sign_pub != identity.sign_pub())
+        });
+        if keys_lost && group.config()?.is_some() {
+            tracing::warn!(
+                "this device's keys no longer match its entry in My devices; \
+                 it has to be added again from another of my devices"
+            );
+            store.set_setting(SETTING_REMOVED, &serde_json::Value::from(true))?;
+        }
         let removed = group.config()?.is_some()
-            && (removed_flag || (!log.is_empty() && !membership::is_member(&log, &device)));
+            && (removed_flag
+                || keys_lost
+                || (!log.is_empty() && !membership::is_member(&log, &device)));
         hub.set_removed(removed);
 
         let listen = SocketAddr::new(

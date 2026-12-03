@@ -167,9 +167,11 @@ async fn a_removed_members_key_gets_only_the_eviction() {
     a.events.clear();
 
     // B's identity and group id, read from B's secret store as B itself would.
+    let (bs, _) = lp_crypto::DeviceSecrets::open(b.secrets.clone(), b.node.device_id()).unwrap();
+    let bs: Arc<dyn lp_crypto::SecretStore> = Arc::new(bs);
     let identity =
-        Arc::new(DeviceIdentity::load_or_create(b.secrets.as_ref(), b.node.device_id()).unwrap());
-    let cfg = GroupManager::new(b.secrets.clone(), identity.clone())
+        Arc::new(DeviceIdentity::load_or_create(bs.as_ref(), b.node.device_id()).unwrap());
+    let cfg = GroupManager::new(bs, identity.clone())
         .config()
         .unwrap()
         .unwrap();

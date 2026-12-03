@@ -3,12 +3,13 @@
 //! The apps implement [`SecretStore`] on the Keychain (device-only, not synchronizable).
 //! [`FileSecretStore`] is for the CLI and tests; [`MemorySecretStore`] for unit tests.
 
+use lp_model::DeviceId;
 use lp_model::{CoreError, Result};
 use std::collections::HashMap;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use zeroize::Zeroize;
 
 /// A key/value store for secrets. Names are short ASCII identifiers such as
@@ -34,6 +35,96 @@ pub fn validate_name(name: &str) -> Result<()> {
         Ok(())
     } else {
         Err(CoreError::Invalid("bad secret name".into()))
+    }
+}
+
+/// The secrets of one device, kept under names ending in its id (`lp.identity.<device hex>`).
+///
+/// Before 1.2.1 the names had no device part, so two installs sharing one secret store (on a
+/// Mac: the App Store app and the direct download, both in the login Keychain under service
+/// `com.localpocket.core`) read each other's identity, found it was not theirs, and each made a
+/// new one over it: the device that started last kept a key its group did not know, and its
+/// devices refused it. With per-device names neither can see the other's.
+///
+/// [`DeviceSecrets::open`] moves an install's secrets from the old names the first time, but
+/// only when the old identity is this device's own; the old items are left in place, so an
+/// older build of the same app still finds them.
+pub struct DeviceSecrets {
+    inner: Arc<dyn SecretStore>,
+    suffix: String,
+}
+
+/// What [`DeviceSecrets::open`] found.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SecretsOrigin {
+    /// Already under this device's names.
+    Own,
+    /// Moved from the old shared names (this device's identity was there).
+    Moved,
+    /// Nothing stored for this device yet (a new install).
+    New,
+    /// The old names hold another device's identity: this device's own secrets are gone
+    /// (overwritten by another install before 1.2.1, or never stored here).
+    OtherDevice(DeviceId),
+}
+
+/// Every secret name the core stores (all of them per device).
+pub const SECRET_NAMES: [&str; 5] = [
+    crate::identity::IDENTITY_SECRET,
+    crate::group::GROUP_CONFIG_SECRET,
+    crate::group::GROUP_PASSWORD_SECRET,
+    crate::group::SHARED_CONFIG_SECRET,
+    crate::group::SHARED_PASSWORD_SECRET,
+];
+
+impl DeviceSecrets {
+    /// `device`'s secrets in `inner`, moving them from the old names if they are there.
+    pub fn open(inner: Arc<dyn SecretStore>, device: DeviceId) -> Result<(Self, SecretsOrigin)> {
+        let me = Self {
+            inner,
+            suffix: device.to_hex(),
+        };
+        let id = crate::identity::IDENTITY_SECRET;
+        if me.inner.get(&me.scoped(id))?.is_some() {
+            return Ok((me, SecretsOrigin::Own));
+        }
+        let Some(old) = me.inner.get(id)? else {
+            return Ok((me, SecretsOrigin::New));
+        };
+        // Unreadable: refuse to start rather than replace what may be this device's keys
+        // (as `DeviceIdentity::load_or_create` does for its own name).
+        let owner = crate::identity::stored_identity_device(&old)
+            .ok_or_else(|| CoreError::Corrupt("stored identity".into()))?;
+        if owner != device {
+            return Ok((me, SecretsOrigin::OtherDevice(owner)));
+        }
+        // The identity goes last: until it is there, the move runs again at the next start.
+        for name in SECRET_NAMES.iter().filter(|n| **n != id) {
+            if let Some(mut v) = me.inner.get(name)? {
+                me.inner.set(&me.scoped(name), &v)?;
+                v.zeroize();
+            }
+        }
+        me.inner.set(&me.scoped(id), &old)?;
+        let mut old = old;
+        old.zeroize();
+        Ok((me, SecretsOrigin::Moved))
+    }
+
+    fn scoped(&self, name: &str) -> String {
+        format!("{name}.{}", self.suffix)
+    }
+}
+
+impl SecretStore for DeviceSecrets {
+    fn get(&self, name: &str) -> Result<Option<Vec<u8>>> {
+        self.inner.get(&self.scoped(name))
+    }
+    fn set(&self, name: &str, value: &[u8]) -> Result<()> {
+        self.inner.set(&self.scoped(name), value)
+    }
+    fn delete(&self, name: &str) -> Result<()> {
+        self.inner.delete(&self.scoped(name))
     }
 }
 
@@ -171,6 +262,151 @@ impl SecretStore for FileSecretStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::group::GROUP_CONFIG_SECRET;
+    use crate::identity::{DeviceIdentity, IDENTITY_SECRET};
+
+    fn dev(n: u8) -> DeviceId {
+        DeviceId([n; 16])
+    }
+
+    fn open(raw: &Arc<MemorySecretStore>, d: DeviceId) -> (DeviceSecrets, SecretsOrigin) {
+        DeviceSecrets::open(raw.clone(), d).unwrap()
+    }
+
+    // Case: two installs (devices A and B) share one secret store, as the Mac App Store app and
+    // the direct download share the login Keychain; they start A, B, A, B, A.
+    // Expected: each keeps the key it made first (same Noise key at every start); the store has
+    // one identity per device under its own name and none under the old shared name.
+    #[test]
+    fn two_devices_on_one_store_keep_their_own_keys() {
+        let raw = Arc::new(MemorySecretStore::new());
+        let (a, b) = (dev(1), dev(2));
+        let key = |d| {
+            let (s, _) = open(&raw, d);
+            DeviceIdentity::load_or_create(&s, d).unwrap().dh_pub()
+        };
+        let (ka, kb) = (key(a), key(b));
+        assert_ne!(ka, kb);
+        for _ in 0..2 {
+            assert_eq!(key(a), ka, "A keeps its key");
+            assert_eq!(key(b), kb, "B keeps its key");
+        }
+        assert!(raw
+            .get(&format!("{IDENTITY_SECRET}.{}", a.to_hex()))
+            .unwrap()
+            .is_some());
+        assert!(raw
+            .get(&format!("{IDENTITY_SECRET}.{}", b.to_hex()))
+            .unwrap()
+            .is_some());
+        assert_eq!(raw.get(IDENTITY_SECRET).unwrap(), None);
+        assert_eq!(open(&raw, a).1, SecretsOrigin::Own);
+    }
+
+    // Case: an install from before 1.2.1 (secrets under the old names: identity and group
+    // configuration of device A) starts with per-device names, then starts again.
+    // Expected: first start Moved, same key as before, the group configuration readable; the old
+    // items are still there; the second start Own (nothing moved again).
+    #[test]
+    fn old_names_move_once_to_their_owner() {
+        let raw = Arc::new(MemorySecretStore::new());
+        let a = dev(1);
+        let old_key = DeviceIdentity::load_or_create(raw.as_ref(), a)
+            .unwrap()
+            .dh_pub();
+        raw.set(GROUP_CONFIG_SECRET, b"config").unwrap();
+        let (s, origin) = open(&raw, a);
+        assert_eq!(origin, SecretsOrigin::Moved);
+        assert_eq!(
+            DeviceIdentity::load_or_create(&s, a).unwrap().dh_pub(),
+            old_key
+        );
+        assert_eq!(
+            s.get(GROUP_CONFIG_SECRET).unwrap().as_deref(),
+            Some(&b"config"[..])
+        );
+        assert!(
+            raw.get(IDENTITY_SECRET).unwrap().is_some(),
+            "old identity kept"
+        );
+        assert!(
+            raw.get(GROUP_CONFIG_SECRET).unwrap().is_some(),
+            "old config kept"
+        );
+        assert_eq!(open(&raw, a).1, SecretsOrigin::Own);
+    }
+
+    // Case: the old names hold device B's identity and group configuration (B wrote them
+    // last); device A starts.
+    // Expected: OtherDevice(B); A gets a new key of its own, does not see B's group
+    // configuration, and B's old items are untouched (B still moves them later).
+    #[test]
+    fn another_devices_old_secrets_are_not_taken() {
+        let raw = Arc::new(MemorySecretStore::new());
+        let (a, b) = (dev(1), dev(2));
+        let b_key = DeviceIdentity::load_or_create(raw.as_ref(), b)
+            .unwrap()
+            .dh_pub();
+        raw.set(GROUP_CONFIG_SECRET, b"b's config").unwrap();
+        let (s, origin) = open(&raw, a);
+        assert_eq!(origin, SecretsOrigin::OtherDevice(b));
+        assert_ne!(
+            DeviceIdentity::load_or_create(&s, a).unwrap().dh_pub(),
+            b_key
+        );
+        assert_eq!(s.get(GROUP_CONFIG_SECRET).unwrap(), None);
+        let (sb, origin) = open(&raw, b);
+        assert_eq!(origin, SecretsOrigin::Moved);
+        assert_eq!(
+            DeviceIdentity::load_or_create(&sb, b).unwrap().dh_pub(),
+            b_key
+        );
+        assert_eq!(
+            sb.get(GROUP_CONFIG_SECRET).unwrap().as_deref(),
+            Some(&b"b's config"[..])
+        );
+    }
+
+    // Case: an empty store; and a store whose old identity is not readable.
+    // Expected: New for the empty store; Corrupt("stored identity") for the unreadable one
+    // (the start fails instead of replacing keys that may be this device's).
+    #[test]
+    fn new_and_unreadable_old_identity() {
+        let raw = Arc::new(MemorySecretStore::new());
+        let (s1, origin) = open(&raw, dev(1));
+        assert_eq!(origin, SecretsOrigin::New);
+        DeviceIdentity::load_or_create(&s1, dev(1)).unwrap();
+        raw.set(IDENTITY_SECRET, b"not cbor").unwrap();
+        let err = DeviceSecrets::open(raw.clone(), dev(3)).err().unwrap();
+        assert_eq!(err, CoreError::Corrupt("stored identity".into()));
+        // A device that already has its own items is not affected by the old one.
+        assert_eq!(open(&raw, dev(1)).1, SecretsOrigin::Own);
+    }
+
+    // Case: set, get and delete through the per-device store of A and of B.
+    // Expected: each sees only its own values; deleting A's leaves B's.
+    #[test]
+    fn per_device_set_get_delete() {
+        let raw = Arc::new(MemorySecretStore::new());
+        let (sa, _) = open(&raw, dev(1));
+        let (sb, _) = open(&raw, dev(2));
+        sa.set("lp.group.password", b"a").unwrap();
+        sb.set("lp.group.password", b"b").unwrap();
+        assert_eq!(
+            sa.get("lp.group.password").unwrap().as_deref(),
+            Some(&b"a"[..])
+        );
+        assert_eq!(
+            sb.get("lp.group.password").unwrap().as_deref(),
+            Some(&b"b"[..])
+        );
+        sa.delete("lp.group.password").unwrap();
+        assert_eq!(sa.get("lp.group.password").unwrap(), None);
+        assert_eq!(
+            sb.get("lp.group.password").unwrap().as_deref(),
+            Some(&b"b"[..])
+        );
+    }
 
     fn exercise(s: &dyn SecretStore) {
         assert_eq!(s.get("a.b").unwrap(), None);

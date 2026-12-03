@@ -34,6 +34,25 @@ In the join handshake an unknown, unexpected or malformed message aborts the att
 | Group configuration | — | create group / join / password change | `lp.group.config` (CBOR `GroupConfig`) |
 | Plain password | — | only on the device where it was typed | `lp.group.password` (UTF-8) |
 
+**Per-device names (1.2.1).** Every name above is stored with the device id appended:
+`lp.identity.<device id hex>`, `lp.group.config.<device id hex>`, and so on (also
+`lp.shared.config` / `lp.shared.password`), by `lp_crypto::DeviceSecrets`, which `Node::start`
+wraps around the app's store. Before 1.2.1 the names had no device part, and two installs that
+share one secret store (on a Mac, the Mac App Store app and the direct download share the login
+Keychain under service `com.localpocket.core`) each found the other's identity, made a new one
+over it, and the one that started last had a key its group did not know: its devices refused it
+with `NotMember`. At the first start with per-device names, an install whose identity is under
+the old name moves its secrets to its own names (the old items stay for older builds); an old
+identity of another device is left alone, and an unreadable one fails the start
+(`Corrupt("stored identity")`).
+
+**Lost keys.** A device whose own entry in My devices has other keys than its identity (they
+were lost or replaced) counts as removed at start: it stops advertising the group tag, so my
+other devices list it nearby, and "Add my device" from one of them signs `Remove` then `Add`
+for the same device id with its new keys (`invite_entries_in`; only for a device of the
+inviter's own person, never the inviter itself). A plain `Add` for a current member is a no-op,
+so both entries are needed, and older apps derive the same membership from them.
+
 `GroupConfig` = `{ group_id: bytes16, epoch: u32, salt: bytes16, kdf: {m_kib, t, p},
 password_verifier: bytes32, group_secret: bytes32 }`.
 
