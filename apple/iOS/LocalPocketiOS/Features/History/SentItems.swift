@@ -14,8 +14,7 @@ enum SentItemsClipboard {
         var wrote = false
         switch SentClipboardPlan.make(clips) {
         case .text(let t, let link):
-            if link, let u = URL(string: t) { pb.url = u; pb.string = t } else { pb.string = t }
-            wrote = true
+            wrote = writeText(t, link: link, to: pb)
         case .picture(let id):
             if let c = clips.first(where: { $0.id == id }), let url = await file(id, core) {
                 wrote = PasteboardFile.write(url, kind: .image, filename: c.text, mime: c.mime, to: pb)
@@ -43,8 +42,36 @@ enum SentItemsClipboard {
         return wrote
     }
 
+    /// A text, or a link as a URL (with its text too, for apps that paste only strings).
+    static func writeText(_ t: String, link: Bool, to pb: UIPasteboard) -> Bool {
+        if link, let u = URL(string: t) { pb.url = u; pb.string = t } else { pb.string = t }
+        return true
+    }
+
     private static func file(_ id: String, _ core: any LocalPocketCore) async -> URL? {
         if case .file(let url)? = try? await core.clipContent(id: id) { return url }
         return nil
+    }
+}
+
+/// What I just copied on one of my computers, put on this phone's clipboard when FaveShare opens.
+/// The core picks the clip (newest, from my computer, not applied yet, newer than anything copied
+/// or sent here); this only writes it, the same way "Send to …" does, as FaveShare's own write.
+@MainActor
+enum DesktopClipClipboard {
+    /// Writes a `.text` or `.ready` clip to `pb`. Returns whether something was written.
+    @discardableResult
+    static func write(_ d: DesktopClip, to pb: UIPasteboard = .general, defaults: UserDefaults = .standard) -> Bool {
+        var wrote = false
+        switch d.action {
+        case .text:
+            wrote = SentItemsClipboard.writeText(d.clip.text, link: d.clip.kind == .link, to: pb)
+        case .ready(let url):
+            wrote = PasteboardFile.write(url, kind: d.clip.kind, filename: d.clip.text, mime: d.clip.mime, to: pb)
+        case .downloading, .tooBig:
+            break
+        }
+        if wrote { ClipboardReader.markOwnWrite(pb, defaults: defaults) }
+        return wrote
     }
 }

@@ -302,7 +302,20 @@ enum Map {
                  excludedApps: s.excludedApps, phoneAutoDownloadMB: Int(clamping: s.phoneAutoDownloadMb),
                  checkClipboardOnOpen: s.checkClipboardOnOpen, syncPaused: s.syncPaused,
                  clipboardSync: s.clipboardSync, clipFileMinutes: Int(s.clipFileMinutes),
-                 sentToClipboard: s.sentToClipboard)
+                 sentToClipboard: s.sentToClipboard, desktopClipToClipboard: s.desktopClipToClipboard)
+    }
+
+    static func desktopClip(_ d: FfiDesktopClip) -> DesktopClip {
+        DesktopClip(clip: clip(d.clip), action: desktopClipAction(d.action))
+    }
+
+    static func desktopClipAction(_ a: FfiDesktopClipAction) -> DesktopClipAction {
+        switch a {
+        case .text: return .text
+        case .ready(let path): return .ready(URL(fileURLWithPath: path))
+        case .downloading: return .downloading
+        case .tooBig: return .tooBig
+        }
     }
 
     static func ffiSettings(_ s: Settings) -> FfiSettings {
@@ -311,7 +324,7 @@ enum Map {
                     excludedApps: s.excludedApps, phoneAutoDownloadMb: Int64(s.phoneAutoDownloadMB),
                     checkClipboardOnOpen: s.checkClipboardOnOpen, syncPaused: s.syncPaused,
                     clipboardSync: s.clipboardSync, clipFileMinutes: UInt32(clamping: max(1, s.clipFileMinutes)),
-                    sentToClipboard: s.sentToClipboard)
+                    sentToClipboard: s.sentToClipboard, desktopClipToClipboard: s.desktopClipToClipboard)
     }
 
     static func storage(_ r: FfiStorageReport) -> StorageReport {

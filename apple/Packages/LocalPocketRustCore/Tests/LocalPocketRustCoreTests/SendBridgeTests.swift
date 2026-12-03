@@ -229,6 +229,62 @@ final class SendBridgeTests: RustCoreTestCase {
         let i = Map.sendItem(SendItem(kind: .video, name: "a.mov", mime: "video/quicktime", fileURL: URL(fileURLWithPath: "/tmp/a.mov")))
         XCTAssertEqual(i, FfiSendItem(kind: .video, name: "a.mov", mime: "video/quicktime", text: nil, path: "/tmp/a.mov", thumb: nil))
     }
+
+    // MARK: Computer clip → phone clipboard
+
+    // Case: the Mac copies a text; the phone (same person) asks.
+    // Expected: nil on the Mac itself (computers never); on the phone eventually .text with the
+    // exact text, from "Studio Mac"; after markDesktopClipApplied the phone gets nil.
+    func testDesktopTextClipReachesThePhoneOnceThenApplied() async throws {
+        let (mac, phone, _) = try await pair()
+        let text = "copied on the mac \(UUID().uuidString)"
+        _ = try await mac.recordClip(NewClip(content: .text(text), sourceApp: nil))
+        let onMac = await mac.desktopClipForClipboard()
+        XCTAssertNil(onMac)
+        await eventually("offered") { await phone.desktopClipForClipboard()?.clip.text == text }
+        let d = try unwrap(await phone.desktopClipForClipboard())
+        XCTAssertEqual(d.action, .text)
+        XCTAssertEqual(d.clip.kind, .text)
+        XCTAssertEqual(d.clip.fromDevice, "Studio Mac")
+        await phone.markDesktopClipApplied(id: d.clip.id)
+        let again = await phone.desktopClipForClipboard()
+        XCTAssertNil(again)
+    }
+
+    // Case: the phone turns desktopClipToClipboard off, then the Mac copies a text.
+    // Expected: the setting reads back false (default true) and the phone is offered nothing.
+    func testDesktopClipSettingOffOffersNothing() async throws {
+        let (mac, phone, _) = try await pair()
+        var s = await phone.settings()
+        XCTAssertTrue(s.desktopClipToClipboard)
+        s.desktopClipToClipboard = false
+        try await phone.updateSettings(s)
+        let back = await phone.settings()
+        XCTAssertFalse(back.desktopClipToClipboard)
+        let text = "not for the phone \(UUID().uuidString)"
+        _ = try await mac.recordClip(NewClip(content: .text(text), sourceApp: nil))
+        await eventually("synced") { try await phone.history(search: "").contains { $0.text == text } }
+        let d = await phone.desktopClipForClipboard()
+        XCTAssertNil(d)
+    }
+
+    // Case: the Mac copies a 40 KB PNG image (bytes); the phone asks until it is here.
+    // Expected: first .downloading or .ready; eventually .ready(url) whose file holds the same bytes.
+    func testDesktopImageClipDownloadsThenReady() async throws {
+        let (mac, phone, _) = try await pair()
+        let bytes = Data((0..<40_000).map { UInt8($0 % 251) })
+        _ = try await mac.recordClip(NewClip(content: .imageData(bytes, mime: "image/png"), sourceApp: nil))
+        await eventually("offered") { await phone.desktopClipForClipboard() != nil }
+        let first = try unwrap(await phone.desktopClipForClipboard())
+        XCTAssertEqual(first.clip.kind, .image)
+        XCTAssertTrue(first.action == .downloading || { if case .ready = first.action { return true }; return false }())
+        await eventually("ready") {
+            if case .ready = await phone.desktopClipForClipboard()?.action { return true }
+            return false
+        }
+        guard case .ready(let url) = try unwrap(await phone.desktopClipForClipboard()).action else { return XCTFail("not ready") }
+        XCTAssertEqual(try Data(contentsOf: url), bytes)
+    }
 }
 
 final class Calls: @unchecked Sendable {
@@ -236,4 +292,5 @@ final class Calls: @unchecked Sendable {
     private var calls: [(Int64, Int64)] = []
     func add(_ d: Int64, _ t: Int64) { lock.withLock { calls.append((d, t)) } }
     var all: [(Int64, Int64)] { lock.withLock { calls } }
+
 }

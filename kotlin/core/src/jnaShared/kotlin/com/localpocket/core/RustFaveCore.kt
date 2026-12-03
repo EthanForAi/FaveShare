@@ -421,6 +421,12 @@ class RustFaveCore private constructor(
         return Map.sendOutcome(ffi { node.sendItems(targetDeviceId, items.map(Map::ffiSendItem), cb) })
     }
 
+    // Desktop clip → phone clipboard
+
+    override suspend fun desktopClipForClipboard(): DesktopClip? = ffi { node.desktopClipForClipboard() }?.let(Map::desktopClip)
+
+    override suspend fun markDesktopClipApplied(id: String) = ffi { node.markDesktopClipApplied(id) }
+
     // Settings and storage
 
     override suspend fun settings(): Settings = io { runCatching { io { node.settings() } }.getOrNull()?.let(Map::settings) ?: Settings() }

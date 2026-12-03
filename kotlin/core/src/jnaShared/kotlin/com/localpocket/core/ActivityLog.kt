@@ -141,6 +141,7 @@ object ActivityLog {
         d("clipboardSync", a.clipboardSync, b.clipboardSync)
         d("clipFileMinutes", a.clipFileMinutes, b.clipFileMinutes)
         d("sentToClipboard", a.sentToClipboard, b.sentToClipboard)
+        d("desktopClipToClipboard", a.desktopClipToClipboard, b.desktopClipToClipboard)
         return out
     }
 

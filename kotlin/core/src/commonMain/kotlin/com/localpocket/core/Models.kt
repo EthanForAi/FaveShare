@@ -355,7 +355,26 @@ data class Settings(
     val clipFileMinutes: Int = 30,
     /** Put what my other devices send here ("Send to …") on the clipboard. */
     val sentToClipboard: Boolean = true,
+    /** On a phone: put what I just copied on my computer on this phone's clipboard when I open the app. */
+    val desktopClipToClipboard: Boolean = true,
 )
+
+/**
+ * The clip just copied on one of my computers to put on this phone's clipboard
+ * ([FaveCore.desktopClipForClipboard]); [clip].fromDevice is the computer's name.
+ */
+data class DesktopClip(val clip: HistoryClip, val action: DesktopClipAction)
+
+sealed interface DesktopClipAction {
+    /** Text, link or code: put [HistoryClip.text] on the clipboard now. */
+    data object Text : DesktopClipAction
+    /** The file is here under its real name. */
+    data class Ready(val path: String) : DesktopClipAction
+    /** Being downloaded; ask again when History changes. */
+    data object Downloading : DesktopClipAction
+    /** Too big to fetch automatically: hint, then mark applied. */
+    data object TooBig : DesktopClipAction
+}
 
 // Send to … (docs/protocol-send.md)
 

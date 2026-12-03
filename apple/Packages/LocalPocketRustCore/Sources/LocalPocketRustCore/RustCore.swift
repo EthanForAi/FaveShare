@@ -571,6 +571,15 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         try await ffi { try await node.sendKit() }
     }
 
+    public func desktopClipForClipboard() async -> DesktopClip? {
+        guard let d = try? await ffi({ try await node.desktopClipForClipboard() }) else { return nil }
+        return Map.desktopClip(d)
+    }
+
+    public func markDesktopClipApplied(id: String) async {
+        _ = try? await ffi { try await node.markDesktopClipApplied(id: id) }
+    }
+
     public func counts() async throws -> LibraryCounts {
         let c = try await ffi { try await node.counts() }
         return LibraryCounts(all: Int(clamping: c.all), unsorted: Int(clamping: c.unsorted),

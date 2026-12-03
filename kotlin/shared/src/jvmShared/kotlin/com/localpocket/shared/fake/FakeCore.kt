@@ -698,6 +698,28 @@ class FakeCore(
     // file already there) and it hears SentItemsArrived. Delivered at once, or thrown when the
     // device can't be reached.
 
+    // Desktop clip → phone clipboard. The pick rule lives in the Rust core (lp-store
+    // desktop_clip.rs); the fake answers what a test sets in [desktopClipAnswer], applying the
+    // same gates: the setting on, clipboard sharing and History on, not applied yet.
+
+    /** Tests: what [desktopClipForClipboard] answers while not applied (null = nothing to apply). */
+    @Volatile var desktopClipAnswer: DesktopClip? = null
+    /** Ids passed to [markDesktopClipApplied], in order. */
+    val desktopClipsApplied: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
+    /** How many times [desktopClipForClipboard] was asked. */
+    @Volatile var desktopClipAsks = 0
+
+    override suspend fun desktopClipForClipboard(): DesktopClip? {
+        desktopClipAsks++
+        if (!settings.desktopClipToClipboard || !sharesClips) return null
+        val d = desktopClipAnswer ?: return null
+        return if (d.clip.id in desktopClipsApplied) null else d
+    }
+
+    override suspend fun markDesktopClipApplied(id: String) {
+        if (id !in desktopClipsApplied) desktopClipsApplied.add(id)
+    }
+
     /** Extra targets for previews and UI tests (not backed by a fake: sends to them use [sendHook] or succeed). */
     var demoSendTargets: List<SendTarget> = emptyList()
     /** Tests: decide a send's result (return an outcome or throw); null = the normal fake behaviour. */

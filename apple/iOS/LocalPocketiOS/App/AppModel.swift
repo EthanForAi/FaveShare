@@ -271,12 +271,17 @@ final class AppModel {
         if incomingJoin == nil { incomingJoin = await core.pendingJoinRequest() }
         await reloadNearby()
         await ingestInbox()
-        if onboarding == nil { await checkClipboardOnOpen() }
+        if onboarding == nil {
+            // My own copy first: the core then sees it and keeps it if it is newer than the computer's.
+            await checkClipboardOnOpen()
+            await armDesktopClip()
+        }
     }
 
     /// Scene went to the background: let the core finish its batch inside a background-task window.
     func didEnterBackground() {
         ActivityLog.info("life", "Background")
+        desktopClipArmedUntil = nil
         let app = UIApplication.shared
         let box = BackgroundTaskBox()
         box.id = app.beginBackgroundTask(withName: "FaveShare sync") { box.end() }
@@ -325,6 +330,7 @@ final class AppModel {
             Task { await reloadCounts() }
         case .historyChanged:
             historyVersion += 1
+            if desktopClipArmed { Task { await applyDesktopClip() } }
         case .membersChanged:
             Task { await reloadGroup() }
         case .syncStatusChanged:
@@ -440,6 +446,65 @@ final class AppModel {
         let kinds = clips.isEmpty ? [FavoriteKind](repeating: .file, count: max(clipIds.count, 1)) : clips.map(\.kind)
         show(SendText.arrivalToast(kinds: kinds, from: fromName, copied: copied), icon: copied ? "doc.on.clipboard.fill" : "tray.and.arrow.down.fill")
         historyVersion += 1
+    }
+
+    // MARK: Computer clip → phone clipboard
+
+    /// How long after opening a clip copied on my computer may still land on the clipboard (it
+    /// may arrive by sync or finish downloading a moment later).
+    @ObservationIgnored var desktopClipWindow: TimeInterval = 25
+    @ObservationIgnored private(set) var desktopClipArmedUntil: Date?
+    @ObservationIgnored private var desktopClipRunning = false
+    @ObservationIgnored private var desktopClipAskAgain = false
+    /// The clip whose "Getting it…" toast was shown (once per clip).
+    @ObservationIgnored private var desktopClipAnnounced: String?
+
+    var desktopClipArmed: Bool { (desktopClipArmedUntil ?? .distantPast) > Date() }
+
+    /// On open: ask the core now and on every History change for the next `desktopClipWindow` seconds.
+    func armDesktopClip() async {
+        desktopClipArmedUntil = Date().addingTimeInterval(desktopClipWindow)
+        await applyDesktopClip()
+    }
+
+    /// Asks the core which clip from my computer to put on the clipboard, and does it.
+    func applyDesktopClip() async {
+        guard desktopClipArmed else { return }
+        if desktopClipRunning { desktopClipAskAgain = true; return }
+        desktopClipRunning = true
+        defer { desktopClipRunning = false }
+        repeat {
+            desktopClipAskAgain = false
+            await applyDesktopClipOnce()
+        } while desktopClipAskAgain && desktopClipArmed
+    }
+
+    private func applyDesktopClipOnce() async {
+        guard desktopClipArmed, let d = await core.desktopClipForClipboard(), desktopClipArmed else { return }
+        let c = d.clip
+        let name = c.fromDevice ?? String(localized: "your computer")
+        let size = c.byteSize.map { "\($0) bytes" } ?? "size unknown"
+        switch d.action {
+        case .text, .ready:
+            guard DesktopClipClipboard.write(d, to: pasteboard, defaults: pasteboardDefaults) else {
+                ActivityLog.info("clip", "Clip \(ActivityLog.short(c.id)) from my computer could not be put on the clipboard (\(c.kind.rawValue))")
+                return
+            }
+            await core.markDesktopClipApplied(id: c.id)
+            desktopClipArmedUntil = nil
+            ActivityLog.info("clip", "Put a clip from my computer on the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
+            show(String(localized: "Copied from \(name), ready to paste"), icon: "doc.on.clipboard.fill")
+        case .downloading:
+            guard desktopClipAnnounced != c.id else { return }
+            desktopClipAnnounced = c.id
+            ActivityLog.info("clip", "Getting a clip from my computer for the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
+            show(String(localized: "Getting what you copied on \(name)…"), icon: "arrow.down.circle")
+        case .tooBig:
+            await core.markDesktopClipApplied(id: c.id)
+            desktopClipArmedUntil = nil
+            ActivityLog.info("clip", "Clip from my computer too big for the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
+            show(String(localized: "What you copied on \(name) is large. Download it in History to paste it."), icon: "arrow.down.doc")
+        }
     }
 
     /// What the kit depends on in the group state: being in a group and the members' ids and names.
@@ -733,7 +798,7 @@ final class AppModel {
     /// The non-prompting checks run first so iOS shows its paste prompt only when there is new content.
     func checkClipboardOnOpen() async {
         guard settings.checkClipboardOnOpen, settings.historyEnabled, !launch.noClipboardCheck else { return }
-        guard let clip = ClipboardReader.readIfChanged() else { return }
+        guard let clip = ClipboardReader.readIfChanged(pasteboard, defaults: pasteboardDefaults) else { return }
         ActivityLog.info("clip", "Clipboard read on open: \(clip.logSummary)")
         if let id = try? await core.recordClip(clip) {
             historyVersion += 1
