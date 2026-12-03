@@ -76,6 +76,8 @@ final class AppEnvironment {
         self.clipboard = ClipboardMonitor(pasteboard: pasteboard, settings: { settingsBox?() ?? CoreSettings() },
                                           record: { clip in await history.record(clip) })
         settingsBox = { [unowned self] in self.cachedSettings }
+        let batchCore = core
+        clipboard.onChange = { change in Task { await batchCore.clipboardChanged(change: change) } }
         library.pasteboard = pasteboard
         history.pasteboard = pasteboard
         history.importFiles = { [unowned self] urls in await self.library.importFiles(urls) }
@@ -219,7 +221,11 @@ final class AppEnvironment {
         switch event {
         case .libraryChanged:
             library.libraryChanged()
-            Task { await status.refresh() }
+            Task {
+                await status.refresh()
+                // A favorite deleted or restored (Favorites, another device) turns History's star off or on.
+                await history.refresh()
+            }
         case .historyChanged:
             Task {
                 await history.refresh()

@@ -108,12 +108,21 @@ final class ShareModel {
         targets = SendText.ordered(sender?.targets() ?? [])
     }
 
-    /// Browses Bonjour briefly and marks the targets that answer as "Nearby".
+    /// The card's one Bonjour browse (started by `load`, or by a send that came first).
+    private var discovery: Task<Void, Never>?
+
+    /// Browses Bonjour briefly and marks the targets that answer as "Nearby". Once per card:
+    /// later calls wait for the same browse.
     func discover() async {
         guard let sender, !targets.isEmpty else { return }
-        let seen = await sender.browse()
-        targets = SendText.markNearby(targets, seenInstances: seen.instances)
-        ActivityLog.info("bonjour", "Share browse: \(seen.instances.count) instances, \(seen.endpoints.count) addresses; \(targets.filter(\.online).count) of \(targets.count) targets nearby")
+        if discovery == nil {
+            discovery = Task { @MainActor in
+                let seen = await sender.browse()
+                targets = SendText.markNearby(targets, seenInstances: seen.instances)
+                ActivityLog.info("bonjour", "Share browse: \(seen.instances.count) instances, \(seen.endpoints.count) addresses; \(targets.filter(\.online).count) of \(targets.count) targets nearby")
+            }
+        }
+        await discovery?.value
     }
 
     // MARK: Reading input
@@ -151,10 +160,16 @@ final class ShareModel {
             let url = await loadURL(p, t)
             return SharedItem(type: .link, provider: p, typeIdentifier: t, title: url?.host() ?? String(localized: "Link"), detail: url?.absoluteString ?? "")
         }
-        if let t = registered(conformingTo: .plainText) { return await textItem(p, t) }
-        // A file URL conforms to public.data too; an item that offers only the URL is handled below.
-        if let t = registered(conformingTo: .content) ?? (fileURLType == nil ? registered(conformingTo: .data) : nil) {
-            return SharedItem(type: .file, provider: p, typeIdentifier: t, title: name ?? String(localized: "File"),
+        // Text only when it is text: a .txt, .md, .csv or code file offers public.plain-text too,
+        // and stays a file (the Mac then puts the file itself on the clipboard, not its contents).
+        if let t = registered(conformingTo: .plainText), await !isFile(p, textType: t) { return await textItem(p, t) }
+        // A file URL conforms to public.data too (its bytes are the URL, not the file): a zip or
+        // another plain-data file is its own type; an item that offers only the URL is handled below.
+        let dataType = p.registeredTypeIdentifiers.first { UTType($0).map { $0.conforms(to: .data) && !$0.conforms(to: .url) } ?? false }
+        if let t = registered(conformingTo: .content) ?? dataType {
+            var title = name
+            if title == nil { title = await fileName(p) }
+            return SharedItem(type: .file, provider: p, typeIdentifier: t, title: title ?? String(localized: "File"),
                               detail: UTType(t)?.localizedDescription ?? String(localized: "File"))
         }
         if let t = fileURLType {
@@ -164,6 +179,30 @@ final class ShareModel {
                               detail: String(localized: "File"))
         }
         return nil
+    }
+
+    /// Documents that may also offer their text (a PDF's or a Word file's): the document is what was shared.
+    nonisolated private static let documentTypes: [UTType] =
+        [.pdf, .archive, .spreadsheet, .presentation, .epub] + ["doc", "pages", "key", "numbers"].compactMap { UTType(filenameExtension: $0) }
+
+    /// Whether a provider offering plain text (`t`) is really a file: a .txt, .md, .csv, .log or
+    /// code file from Files, Mail or another app offers the same type as a text selection. It is a
+    /// file when the provider also offers its file URL (Files does), its first and richest type is
+    /// a document (a PDF that also offers its text), its suggested name is a text file's name, or
+    /// the text type itself hands over a file (a file URL, or bytes with a file name). Rich text
+    /// (Notes, Mail) stays text.
+    nonisolated static func isFile(_ p: NSItemProvider, textType t: String) async -> Bool {
+        let types = p.registeredTypeIdentifiers.compactMap { UTType($0) }
+        if types.contains(where: { $0.conforms(to: .fileURL) }) { return true }
+        if let first = types.first, !first.conforms(to: .text), documentTypes.contains(where: { first.conforms(to: $0) }) { return true }
+        if let name = p.suggestedName, !(name as NSString).pathExtension.isEmpty,
+           UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: .text) == true { return true }
+        return await withCheckedContinuation { c in
+            let named = !(p.suggestedName ?? "").isEmpty
+            p.loadItem(forTypeIdentifier: t, options: nil) { item, _ in
+                if let u = item as? URL { c.resume(returning: u.isFileURL) } else { c.resume(returning: named && item is Data) }
+            }
+        }
     }
 
     private static func textItem(_ p: NSItemProvider, _ t: String) async -> SharedItem? {
@@ -176,11 +215,25 @@ final class ShareModel {
         await withCheckedContinuation { c in
             p.loadItem(forTypeIdentifier: t, options: nil) { item, _ in
                 if let u = item as? URL { c.resume(returning: u) }
-                else if let d = item as? Data { c.resume(returning: URL(dataRepresentation: d, relativeTo: nil)) }
+                else if let d = item as? Data { c.resume(returning: url(from: d, t)) }
                 else if let s = item as? String { c.resume(returning: URL(string: s)) }
                 else { c.resume(returning: nil) }
             }
         }
+    }
+
+    /// A URL handed over as data: archived by `NSURL` (an app sharing a URL object, and the system's
+    /// own file-URL provider), or the URL's bytes.
+    nonisolated static func url(from d: Data, _ t: String) -> URL? {
+        if let u = try? NSURL.object(withItemProviderData: d, typeIdentifier: t) as URL, u.scheme != nil { return u }
+        return URL(dataRepresentation: d, relativeTo: nil)
+    }
+
+    /// The name of the file a provider shares, from its file URL (Files offers one), when it has no suggested name.
+    nonisolated static func fileName(_ p: NSItemProvider) async -> String? {
+        guard let t = p.registeredTypeIdentifiers.first(where: { UTType($0)?.conforms(to: .fileURL) == true }),
+              let url = await loadURL(p, t), url.isFileURL, !url.lastPathComponent.isEmpty else { return nil }
+        return url.lastPathComponent
     }
 
     nonisolated static func loadText(_ p: NSItemProvider, _ t: String) async -> String? {
@@ -234,18 +287,30 @@ final class ShareModel {
         guard let sender, phase == .ready else { return }
         if case .sending = sendRows[target.id] ?? .idle { return }
         ActivityLog.ui("Tapped Send to \(target.kind.rawValue) \(ActivityLog.short(target.id)) (\(items.count) items)")
-        guard await sendingAllowed() else {
-            sendRows[target.id] = .failed(SendText.needsSubscription)
-            return
-        }
+        // Sending from here on, before anything is awaited: a second tap during the
+        // subscription check started a second send of the same photo (2026-12-03: one came
+        // back "busy", the other and a third tap both arrived).
         phase = .sending(name: target.name)
         sendRows[target.id] = .sending(fraction: nil)
+        guard await sendingAllowed() else {
+            sendRows[target.id] = .failed(SendText.needsSubscription)
+            phase = .ready
+            return
+        }
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("send-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tmp) }
         let outcome: SendOutcome
         do {
             var prepared: [SendItem] = []
             for item in items { prepared.append(try await Self.sendItem(item, tempDir: tmp)) }
+            // The browse has the device's current address; the kit only its last-known ones,
+            // which can be stale. A tap before the browse ended sent without it and timed out
+            // although the device was right there (2026-12-03, photos; a text worked only
+            // because the subscription check happened to take longer than the browse).
+            let waitStart = Date()
+            await discover()
+            let waited = Date().timeIntervalSince(waitStart)
+            if waited > 0.05 { ActivityLog.info("send", "Waited \(Int(waited * 1000)) ms for the browse") }
             let id = target.id
             let progress: SendProgressHandler = { [weak self] done, total in
                 guard total > 0 else { return }
@@ -288,20 +353,44 @@ final class ShareModel {
             let dest = try copy(url, name: url.lastPathComponent, into: tempDir)
             return SendItem(kind: Self.kind(forFile: dest), name: dest.lastPathComponent, mime: mime(dest), fileURL: dest)
         case .image, .movie, .file:
-            let p = item.provider, t = item.typeIdentifier, suggested = p.suggestedName
-            let dest: URL = try await withCheckedThrowingContinuation { c in
-                _ = p.loadFileRepresentation(forTypeIdentifier: t) { url, _ in
-                    guard let url else { c.resume(throwing: CoreError.sourceMissing); return }
-                    var name = url.lastPathComponent
-                    if let suggested, !suggested.isEmpty {
-                        let ext = url.pathExtension
-                        name = (suggested as NSString).pathExtension.isEmpty && !ext.isEmpty ? "\(suggested).\(ext)" : suggested
-                    }
-                    // The provider's file is only valid inside this callback: copy it now (streamed).
-                    do { c.resume(returning: try copy(url, name: name, into: tempDir)) } catch { c.resume(throwing: CoreError.sourceMissing) }
-                }
-            }
+            let t = item.typeIdentifier
+            let dest: URL
+            do {
+                dest = try await withFile(item.provider, t) { url, name in try copy(url, name: name, into: tempDir) }
+            } catch { throw CoreError.sourceMissing }
             return SendItem(kind: item.favoriteKind, name: dest.lastPathComponent, mime: mime(dest) ?? UTType(t)?.preferredMIMEType, fileURL: dest)
+        }
+    }
+
+    /// Calls `body` with the provider's file for `t` and the name to keep: its file
+    /// representation (only valid inside the callback, so `body` copies it at once, streamed), or,
+    /// when the provider hands over only a file URL (a text file from some apps), that file under
+    /// its security scope. The name is the suggested one, or the shared file's own, given the
+    /// file's extension when it has none.
+    nonisolated static func withFile<T: Sendable>(_ p: NSItemProvider, _ t: String,
+                                                  _ body: @escaping @Sendable (URL, String) throws -> T) async throws -> T {
+        // The file's own name: the system's copy is named after its type ("text.txt", "PDF document.pdf").
+        let suggested = p.suggestedName?.isEmpty == false ? p.suggestedName : await fileName(p)
+        func name(for url: URL) -> String {
+            guard let suggested, !suggested.isEmpty else { return url.lastPathComponent }
+            let ext = url.pathExtension
+            return (suggested as NSString).pathExtension.isEmpty && !ext.isEmpty ? "\(suggested).\(ext)" : suggested
+        }
+        // nil: the provider has no file representation for `t`.
+        let got: Result<T, Error>? = await withCheckedContinuation { c in
+            _ = p.loadFileRepresentation(forTypeIdentifier: t) { url, _ in
+                guard let url else { c.resume(returning: nil); return }
+                c.resume(returning: Result { try body(url, name(for: url)) })
+            }
+        }
+        switch got {
+        case .some(let r): return try r.get()
+        case .none:
+            let urlType = p.registeredTypeIdentifiers.first { UTType($0)?.conforms(to: .fileURL) == true } ?? t
+            guard let url = await loadURL(p, urlType), url.isFileURL else { throw CocoaError(.fileReadUnknown) }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            return try body(url, name(for: url))
         }
     }
 
@@ -363,20 +452,9 @@ final class ShareModel {
     /// Streams the provider's file into the inbox inside the provider callback (the temporary file
     /// is only valid there). Memory stays flat even for a 500 MB video.
     nonisolated static func copyFile(_ item: SharedItem, writer: InboxWriter, collection: String?) async throws {
-        let p = item.provider, type = item.type, t = item.typeIdentifier, suggested = p.suggestedName
-        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, Error>) in
-            _ = p.loadFileRepresentation(forTypeIdentifier: t) { url, error in
-                guard let url else { c.resume(throwing: error ?? CocoaError(.fileReadUnknown)); return }
-                var name = url.lastPathComponent
-                if let suggested, !suggested.isEmpty {
-                    let ext = url.pathExtension
-                    name = (suggested as NSString).pathExtension.isEmpty && !ext.isEmpty ? "\(suggested).\(ext)" : suggested
-                }
-                do {
-                    try writer.writeFile(copying: url, type: type, originalFilename: name, collectionId: collection)
-                    c.resume()
-                } catch { c.resume(throwing: error) }
-            }
+        let type = item.type
+        try await withFile(item.provider, item.typeIdentifier) { url, name in
+            try writer.writeFile(copying: url, type: type, originalFilename: name, collectionId: collection)
         }
     }
 }

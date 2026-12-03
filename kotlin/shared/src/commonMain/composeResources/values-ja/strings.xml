@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">%1$d項目をフル品質で保存済み</string>
     <string name="x_minutes">%1$d分</string>
     <string name="x_notes">%1$d 件のメモ</string>
+    <string name="x_of_x_saved_to_x">%2$d件中%1$d件を「%3$s」に保存しました</string>
     <string name="x_percent">%1$dパーセント</string>
     <string name="x_reminders">%1$d 件のリマインダー</string>
+    <string name="x_saved_to_x">%1$d件を「%2$s」に保存しました</string>
+    <string name="x_selected">%1$d件を選択</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · 準備完了と表示される前に確認済み</string>
     <string name="x_x_items">%1$d%2$s項目</string>
     <string name="x_version">(%1$sのバージョン)</string>
@@ -69,6 +72,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**履歴をオンにすると、コピーした内容が記録されます。**macOSから、FaveShareが他のAppからペーストすることを許可するか尋ねられる場合があります。履歴が最新に保たれるよう、**「常に許可」**を選択してください。</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**%1$sのFaveShareをアップデートしてください。**両方が互換性のあるバージョンになるまで、同期は一時停止されます。失われるデータはありません。</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOSがクリップボードへのアクセスをブロックしています。**システム設定 › プライバシーとセキュリティで、FaveShareが他のAppからペーストすることを許可してください。</string>
+    <string name="s_1_day_2d8a6f">1日</string>
     <string name="s_1_day_left_acfdca">残り1日</string>
     <string name="s_1_item_19884f">1項目</string>
     <string name="s_1_note_8ff604">1 件のメモ</string>
@@ -107,6 +111,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">すでにFaveShareにあり、二重に保存しなかったもの：%1$d</string>
     <string name="already_in_favorites">すでにお気に入りに入っています</string>
     <string name="already_saved_in_x_added_here_too">「%1$s」にはすでに保存されています。ここにも追加しました。</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">ほかのデバイスでコピーした画像やファイルにも適用されます。大きなファイルはプレビューとして届き、開くとき、または「オフラインで保持」をオンにするとダウンロードされます。ダウンロードにはWi-Fiのみ使用します。</string>
     <string name="also_bring_in_pdfs_photos_and_scans">PDF、写真、スキャンも読み込む</string>
     <string name="always">常に</string>
     <string name="android_phone">Androidスマートフォン</string>
@@ -126,7 +131,6 @@
     <string name="away">離れています</string>
     <string name="back">戻る</string>
     <string name="back_on_wi_fi">Wi-Fiに復帰</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">大きなファイルはプレビューとして届き、開くとき、または「オフラインで保持」をオンにするとダウンロードされます。ダウンロードにはWi-Fiのみ使用します。</string>
     <string name="blocked_in_system_settings">システム設定でブロック中</string>
     <string name="both_devices_then_share_all_favorites_f333c2">両方のデバイスで、「自分のみ」を含むすべてのお気に入りを共有します。</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">両方のバージョンは安全です。残すほうを選択してください。</string>
@@ -332,6 +336,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">フルディスクアクセスはオンです。FaveShareはメモのファイルを読むだけで、変更することはありません。</string>
     <string name="general">一般</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">チームのコレクションで共有されたものだけが届きます。自分のお気に入りは「自分のみ」のままです。</string>
+    <string name="getting_what_you_copied_on_x">%1$s でコピーしたものを取得中…</string>
     <string name="give_the_collection_a_name">コレクションに名前を付けてください。</string>
     <string name="give_this_device_a_name">このデバイスに名前を付けてください。</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">ほかのデバイスで見分けられるように、このiPhoneに名前を付けましょう。</string>
@@ -392,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">「最近削除した項目」に移動します。30日間は復元できます。</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">最初は「自分のみ」です。チームと共有するには長押しします。</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">空です。すべてのデバイスから削除されます。</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">チームのコレクションにあるため、全員のデバイスから削除されます。30日間は復元できます。</string>
     <string name="item">項目</string>
     <string name="join">参加</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Macを見つけるには、Wi-Fiネットワークに接続してください。FaveShareがモバイルデータ通信で同期することはありません。</string>
@@ -609,6 +615,7 @@
     <string name="put_all_notes_in">すべてのメモの保存先</string>
     <string name="put_all_reminders_in">すべてのリマインダーの保存先</string>
     <string name="put_items_sent_from_your_other_devices_15de29">ほかの機器から送られた項目をクリップボードに入れる</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">パソコンでコピーしたものをこのスマートフォンのクリップボードに入れる</string>
     <string name="qr_code">QRコード</string>
     <string name="quick_look">クイックルック</string>
     <string name="quick_panel_306480">クイックパネル</string>
@@ -637,9 +644,13 @@
     <string name="remove_x_57743a">%1$sを削除しますか?</string>
     <string name="remove_x_41a43c">%1$sを削除…</string>
     <string name="remove_x_items">%1$d項目を削除</string>
+    <string name="remove_for_everyone">全員から削除</string>
+    <string name="remove_from_favorites">お気に入りから削除</string>
+    <string name="remove_from_favorites_for_the_team">チーム全員のお気に入りから削除しますか？</string>
     <string name="remove_from_group">グループから削除</string>
     <string name="remove_tag_x">タグ%1$sを削除</string>
     <string name="remove_the_x">%1$sを削除しますか?</string>
+    <string name="removed_from_favorites">お気に入りから削除しました</string>
     <string name="removed_from_group">グループから削除しました</string>
     <string name="rename_d3f4cb">名称変更</string>
     <string name="rename_collection">コレクション名を変更</string>
@@ -668,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">使い回すテキスト、写真、ファイルを保存します。自分のWi-Fiで同期されます。アカウントもクラウドも不要です。</string>
     <string name="save_to">保存先</string>
     <string name="save_to_favorites">お気に入りに保存</string>
+    <string name="save_to_collection">コレクションに保存</string>
     <string name="saved">保存済み</string>
     <string name="saved_x_files">%1$dファイルを保存しました</string>
     <string name="saved_x_shared_items">共有項目%1$d件を保存しました</string>
@@ -678,6 +690,7 @@
     <string name="saved_here">ここに保存済み</string>
     <string name="saved_on_all_your_devices">すべてのデバイスに保存しました</string>
     <string name="saved_to_favorites">お気に入りに保存しました</string>
+    <string name="saved_to_x">「%1$s」に保存しました</string>
     <string name="saved_x_already_saved_in_x">「%1$s」を保存しました。「%2$s」にはすでに保存されています。</string>
     <string name="saved_already_saved_in_x">保存しました。「%1$s」にはすでに保存されています。</string>
     <string name="saved_also_in_x">保存しました。「%1$s」にもあります。</string>
@@ -693,6 +706,7 @@
     <string name="search_history_620fca">履歴を検索</string>
     <string name="search_titles_text_tags">タイトル、テキスト、タグを検索</string>
     <string name="search_your_favorites">お気に入りを検索</string>
+    <string name="select">選択</string>
     <string name="select_all">すべて選択</string>
     <string name="select_none">選択解除</string>
     <string name="select_a_favorite_to_see_it_here">お気に入りを選択すると、ここに表示されます。</string>
@@ -908,8 +922,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Wi-FiまたはEthernet待ち</string>
     <string name="waiting_for_someone_on_x">%1$sで応答を待っています…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">このコレクションの%1$d件のお気に入りをどうしますか?削除したお気に入りは、すべてのデバイスの「最近削除した項目」に30日間移動します。</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">コピーしたものは自分のほかのデバイスの履歴にだけ表示され、ほかの人には表示されません。画像やファイルはそこでタップしたときだけダウンロードされ、ダウンロードしたコピーは選んだ時間が過ぎると削除されます。</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">コピーしたものはほかのデバイスの履歴に表示されます。画像やファイルは、そこで「ダウンロード」をクリックしたときだけダウンロードされます。</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">%1$sでコピーしたものは大きすぎて自動では取得できません。履歴からダウンロードしてください。</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">コピーしたものは自分のほかのデバイスの履歴にだけ表示され、ほかの人には表示されません。200 MBまでの画像やファイルはFaveShareを開いている間に自動でダウンロードされ、ダウンロードしたコピーは選んだ時間が過ぎると削除されます。</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">コピーしたものはほかのデバイスの履歴に表示されます。200 MBまでの画像やファイルは自動でダウンロードされます。それより大きいものは「ダウンロード」をクリックしてください。</string>
     <string name="where_it_lives">保存場所</string>
     <string name="whose_device_is_this_mac">このMacは誰のものですか？</string>
     <string name="whose_iphone_is_this">このiPhoneは誰のものですか？</string>
@@ -970,6 +985,7 @@
     <string name="this_person">この人</string>
     <string name="today_2dd2be">今日</string>
     <string name="yesterday">昨日</string>
+    <string name="your_computer">パソコン</string>
     <string name="your_other_device">もう一方のデバイス</string>
     <string name="x_devices_fecbf4">· %1$d台のデバイス</string>
     <string name="x_arrived_from_x">「%1$s」が%2$sから届きました</string>

@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">항목 %1$d개를 원본 화질로 저장함</string>
     <string name="x_minutes">%1$d분</string>
     <string name="x_notes">메모 %1$d개</string>
+    <string name="x_of_x_saved_to_x">%2$d개 중 %1$d개를 “%3$s”에 저장함</string>
     <string name="x_percent">%1$d퍼센트</string>
     <string name="x_reminders">미리 알림 %1$d개</string>
+    <string name="x_saved_to_x">%1$d개를 “%2$s”에 저장함</string>
+    <string name="x_selected">%1$d개 선택됨</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · 확인 후 준비됨으로 표시됩니다</string>
     <string name="x_x_items">%1$d%2$s 항목</string>
     <string name="x_version">(%1$s 버전)</string>
@@ -69,6 +72,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**복사한 항목을 기록하려면 기록을 켜세요.** macOS에서 FaveShare가 다른 앱에서 붙여넣을 수 있는지 물어볼 수 있습니다. 기록이 계속 최신 상태로 유지되도록 **항상 허용**을 선택하세요.</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**%1$s에서 FaveShare를 업데이트하세요.** 두 기기가 호환되는 버전을 실행할 때까지 동기화가 일시 중단됩니다. 잃어버리는 항목은 없습니다.</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS에서 클립보드 접근을 차단하고 있습니다.** 시스템 설정 › 개인정보 보호 및 보안에서 FaveShare가 다른 앱에서 붙여넣을 수 있도록 허용하세요.</string>
+    <string name="s_1_day_2d8a6f">1일</string>
     <string name="s_1_day_left_acfdca">1일 남음</string>
     <string name="s_1_item_19884f">항목 1개</string>
     <string name="s_1_note_8ff604">메모 1개</string>
@@ -107,6 +111,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">이미 FaveShare에 있어 중복 저장하지 않음: %1$d</string>
     <string name="already_in_favorites">이미 즐겨찾기에 있음</string>
     <string name="already_saved_in_x_added_here_too">이미 “%1$s”에 저장되어 있습니다. 여기에도 추가되었습니다.</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">내 다른 기기에서 복사한 이미지와 파일에도 적용됩니다. 더 큰 파일은 미리보기로 도착하며 열 때 또는 오프라인 보관을 켜면 다운로드됩니다. 다운로드는 Wi-Fi만 사용합니다.</string>
     <string name="also_bring_in_pdfs_photos_and_scans">PDF, 사진 및 스캔도 가져오기</string>
     <string name="always">항상</string>
     <string name="android_phone">Android 휴대전화</string>
@@ -126,7 +131,6 @@
     <string name="away">멀리 있음</string>
     <string name="back">뒤로</string>
     <string name="back_on_wi_fi">Wi-Fi에 다시 연결됨</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">더 큰 파일은 미리보기로 도착하며 열 때 또는 오프라인 보관을 켜면 다운로드됩니다. 다운로드는 Wi-Fi만 사용합니다.</string>
     <string name="blocked_in_system_settings">시스템 설정에서 차단됨</string>
     <string name="both_devices_then_share_all_favorites_f333c2">두 기기가 나만 보기를 포함한 모든 즐겨찾기를 공유합니다.</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">두 버전 모두 안전합니다. 보관할 버전을 선택하세요.</string>
@@ -332,6 +336,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">전체 디스크 접근 권한이 켜져 있습니다. FaveShare는 메모의 파일을 읽기만 하고 절대 변경하지 않습니다.</string>
     <string name="general">일반</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">팀 컬렉션에서 공유한 항목만 받습니다. 내 즐겨찾기는 나만 보기로 유지됩니다.</string>
+    <string name="getting_what_you_copied_on_x">%1$s에서 복사한 것을 가져오는 중…</string>
     <string name="give_the_collection_a_name">컬렉션 이름을 입력하세요.</string>
     <string name="give_this_device_a_name">이 기기의 이름을 입력하세요.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">다른 기기에서 구분할 수 있도록 이 iPhone에 이름을 붙이세요.</string>
@@ -392,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">최근 삭제된 항목으로 이동됩니다. 30일 동안 복원할 수 있습니다.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">처음에는 나만 보기입니다. 길게 눌러 팀과 공유하세요.</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">비어 있습니다. 모든 기기에서 제거됩니다.</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">팀 컬렉션에 있어서 모든 사람의 기기에서 제거됩니다. 30일 동안 복원할 수 있습니다.</string>
     <string name="item">항목</string>
     <string name="join">참여</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Mac을 찾으려면 Wi-Fi 네트워크에 연결하세요. FaveShare는 모바일 데이터로 동기화하지 않습니다.</string>
@@ -609,6 +615,7 @@
     <string name="put_all_notes_in">모든 메모를 넣을 곳</string>
     <string name="put_all_reminders_in">모든 미리 알림 넣을 곳</string>
     <string name="put_items_sent_from_your_other_devices_15de29">내 다른 기기에서 보낸 항목을 클립보드에 넣기</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">컴퓨터에서 복사한 내용을 이 휴대전화의 클립보드에 넣기</string>
     <string name="qr_code">QR 코드</string>
     <string name="quick_look">빠른 미리보기</string>
     <string name="quick_panel_306480">빠른 패널</string>
@@ -637,9 +644,13 @@
     <string name="remove_x_57743a">%1$s을(를) 제거하시겠습니까?</string>
     <string name="remove_x_41a43c">%1$s 제거…</string>
     <string name="remove_x_items">항목 %1$d개 제거</string>
+    <string name="remove_for_everyone">모두에게서 제거</string>
+    <string name="remove_from_favorites">즐겨찾기에서 제거</string>
+    <string name="remove_from_favorites_for_the_team">팀 전체의 즐겨찾기에서 제거할까요?</string>
     <string name="remove_from_group">그룹에서 제거</string>
     <string name="remove_tag_x">태그 %1$s 제거</string>
     <string name="remove_the_x">%1$s을(를) 제거하시겠습니까?</string>
+    <string name="removed_from_favorites">즐겨찾기에서 제거됨</string>
     <string name="removed_from_group">그룹에서 제거됨</string>
     <string name="rename_d3f4cb">이름 변경</string>
     <string name="rename_collection">컬렉션 이름 변경</string>
@@ -668,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">자주 쓰는 텍스트, 사진, 파일을 저장하세요. 사용자의 Wi-Fi를 통해 동기화됩니다. 계정도, 클라우드도 없습니다.</string>
     <string name="save_to">저장 위치</string>
     <string name="save_to_favorites">즐겨찾기에 저장</string>
+    <string name="save_to_collection">컬렉션에 저장</string>
     <string name="saved">저장됨</string>
     <string name="saved_x_files">파일 %1$d개를 저장했습니다</string>
     <string name="saved_x_shared_items">공유 항목 %1$d개를 저장했습니다</string>
@@ -678,6 +690,7 @@
     <string name="saved_here">여기에 저장됨</string>
     <string name="saved_on_all_your_devices">모든 기기에 저장됨</string>
     <string name="saved_to_favorites">즐겨찾기에 저장됨</string>
+    <string name="saved_to_x">“%1$s”에 저장됨</string>
     <string name="saved_x_already_saved_in_x">“%1$s”을(를) 저장했습니다. 이미 “%2$s”에 저장되어 있습니다.</string>
     <string name="saved_already_saved_in_x">저장했습니다. 이미 “%1$s”에 저장되어 있습니다.</string>
     <string name="saved_also_in_x">저장했습니다. “%1$s”에도 있습니다.</string>
@@ -693,6 +706,7 @@
     <string name="search_history_620fca">기록 검색</string>
     <string name="search_titles_text_tags">제목, 텍스트, 태그 검색</string>
     <string name="search_your_favorites">즐겨찾기 검색</string>
+    <string name="select">선택</string>
     <string name="select_all">모두 선택</string>
     <string name="select_none">모두 선택 해제</string>
     <string name="select_a_favorite_to_see_it_here">즐겨찾기를 선택하면 여기에 표시됩니다.</string>
@@ -908,8 +922,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Wi-Fi 또는 이더넷 대기 중</string>
     <string name="waiting_for_someone_on_x">%1$s에서 응답을 기다리는 중…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">즐겨찾기 %1$d개를 어떻게 할까요? 삭제된 즐겨찾기는 모든 기기에서 30일 동안 최근 삭제된 항목으로 이동됩니다.</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">복사한 내용은 내 다른 기기의 기록에만 나타나고 다른 사람에게는 절대 나타나지 않습니다. 이미지와 파일은 그곳에서 탭할 때만 다운로드되며, 다운로드한 사본은 선택한 시간이 지나면 삭제됩니다.</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">복사한 내용은 다른 기기의 기록에 나타납니다. 이미지와 파일은 그곳에서 다운로드를 클릭할 때만 다운로드됩니다.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">%1$s에서 복사한 내용이 너무 커서 자동으로 가져올 수 없습니다. 기록에서 다운로드하세요.</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">복사한 내용은 내 다른 기기의 기록에만 나타나고 다른 사람에게는 절대 나타나지 않습니다. 200MB 이하의 이미지와 파일은 FaveShare가 열려 있는 동안 자동으로 다운로드되며, 다운로드한 사본은 선택한 시간이 지나면 삭제됩니다.</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">복사한 내용은 다른 기기의 기록에 나타납니다. 200MB 이하의 이미지와 파일은 자동으로 다운로드되며, 더 큰 파일은 다운로드를 클릭하세요.</string>
     <string name="where_it_lives">저장 위치</string>
     <string name="whose_device_is_this_mac">이 Mac은 누구의 기기인가요?</string>
     <string name="whose_iphone_is_this">이 iPhone은 누구의 기기인가요?</string>
@@ -970,6 +985,7 @@
     <string name="this_person">이 사람</string>
     <string name="today_2dd2be">오늘</string>
     <string name="yesterday">어제</string>
+    <string name="your_computer">컴퓨터</string>
     <string name="your_other_device">다른 기기</string>
     <string name="x_devices_fecbf4">· 기기 %1$d대</string>
     <string name="x_arrived_from_x">“%1$s”이(가) %2$s에서 도착함</string>

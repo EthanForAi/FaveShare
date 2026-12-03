@@ -280,6 +280,29 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         return Map.save(r)
     }
 
+    /// "Save to collection…": file clips' bookmarks are resolved here and their security scopes
+    /// held for the whole call (as for the star); the core does the rest per clip.
+    public func saveClips(ids: [String], toCollection collectionId: String?) async throws -> SaveClipsResult {
+        var items: [FfiClipToSave] = []
+        var scoped: [URL] = []
+        defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
+        for id in ids {
+            var resolved: URL?
+            if case .reference(_, let bookmark)? = try? await ffi({ try await node.clipContent(id: id) }), let bookmark {
+                resolved = Bookmarks.resolve(bookmark)
+            }
+            if let u = resolved, u.startAccessingSecurityScopedResource() { scoped.append(u) }
+            items.append(FfiClipToSave(clipId: id, resolvedPath: resolved?.path))
+        }
+        let out = try await ffi { try await node.saveClipsToCollection(clips: items, collectionId: collectionId) }
+        for o in out { if case .saved(let s) = o.outcome, s.alreadyIn == nil { thumbnails?.schedule(favoriteId: s.favoriteId) } }
+        return Map.saveClips(out)
+    }
+
+    public func unfavoriteClip(id: String) async throws -> String? {
+        try await ffi { try await node.unfavoriteClip(clipId: id) }
+    }
+
     public func setClipPinned(id: String, pinned: Bool) async throws {
         try await ffi { try await node.setClipPinned(id: id, pinned: pinned) }
     }
@@ -303,6 +326,19 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
             return .unavailable
         case .unavailable: return .unavailable
         }
+    }
+
+    public func filesForClipboard(ids: [String]) async throws -> [ClipboardFile] {
+        try await ffi { try await node.filesForClipboard(ids: ids) }
+            .map { ClipboardFile(clipId: $0.clipId, url: URL(fileURLWithPath: $0.path), named: $0.named) }
+    }
+
+    public func clipboardWritten(change: Int) async {
+        try? await node.clipboardWritten(change: Int64(change))
+    }
+
+    public func clipboardChanged(change: Int) async {
+        try? await node.clipboardChanged(change: Int64(change))
     }
 
     // MARK: Group and sync

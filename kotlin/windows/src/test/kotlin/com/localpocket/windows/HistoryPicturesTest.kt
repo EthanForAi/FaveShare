@@ -60,11 +60,12 @@ class HistoryPicturesTest {
     }
 
     @Test fun aPictureCopiedOnTheIphoneEndToEndWithFakeCore() {
-        // Case: FakeCore "iPhone 17" linked to this PC copies a 1600×1200 PNG file; the PC row loads; the iPhone then
+        // Case: the PC's automatic-download cap is lowered to 1 byte (standing in for a file over 200 MB, which waits for
+        // a click); FakeCore "iPhone 17" linked to this PC copies a 1600×1200 PNG file; the PC row loads; the iPhone then
         // attaches a 240×180 JPEG preview; the PC row loads again; the PC downloads; the large view loads.
         // Expected: row null (no preview yet, not here), then 160×120; large after download 1200×900.
         val phone = FakeCore("iPhone 17", DeviceKind.IPHONE, seed = false)
-        val pc = FakeCore("Ann's PC", DeviceKind.WINDOWS, seed = false)
+        val pc = FakeCore("Ann's PC", DeviceKind.WINDOWS, seed = false).apply { clipAutoDownloadMaxBytes = 1 }
         FakeCore.link(phone, pc)
         val p = HistoryPictures.create()
         val id = runBlocking { phone.recordClip(NewClip(NewClip.Content.File(file("IMG_0001.png", image(1600, 1200, "png")), false), null)) }!!

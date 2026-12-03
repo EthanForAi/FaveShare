@@ -33,9 +33,9 @@ final class MappingTests: XCTestCase {
     static func clip(kind: FfiFavoriteKind = .text, text: String = "hello", storedAs: FfiStoredAs = .text(bytes: 5),
                      sourceMissing: Bool = false, favoritedAs: String? = nil, byteSize: UInt64? = 5, pinned: Bool = false,
                      sourceApp: String? = nil, mime: String? = nil, fromDeviceName: String? = nil,
-                     receivedFile: FfiReceivedFile? = nil, sent: Bool = false) -> FfiHistoryClip {
+                     receivedFile: FfiReceivedFile? = nil, sent: Bool = false, favoriteTeam: Bool = false) -> FfiHistoryClip {
         FfiHistoryClip(id: "c1", kind: kind, text: text, sourceApp: sourceApp, copiedMs: 1_500, byteSize: byteSize, storedAs: storedAs,
-                       pinned: pinned, sourceMissing: sourceMissing, favoritedAs: favoritedAs, mime: mime,
+                       pinned: pinned, sourceMissing: sourceMissing, favoritedAs: favoritedAs, favoriteTeam: favoriteTeam, mime: mime,
                        fromDeviceName: fromDeviceName, receivedFile: receivedFile, sent: sent)
     }
 
@@ -360,6 +360,12 @@ final class MappingTests: XCTestCase {
         XCTAssertNil(n.byteSize)
         XCTAssertFalse(n.favorited)
         XCTAssertFalse(Map.clip(Self.clip(kind: .file, text: "a", storedAs: .reference)).nameOnly)
+        // Case: a clip whose live favorite is in a Team collection; one in an Only me collection.
+        // Expected: favoriteTeam true / false, favorited true for both.
+        let team = Map.clip(Self.clip(favoritedAs: "f2", favoriteTeam: true))
+        XCTAssertEqual([team.favorited, team.favoriteTeam], [true, true])
+        let mine = Map.clip(Self.clip(favoritedAs: "f3"))
+        XCTAssertEqual([mine.favorited, mine.favoriteTeam], [true, false])
     }
 
     func testNewClipMapsEveryContentKind() throws {

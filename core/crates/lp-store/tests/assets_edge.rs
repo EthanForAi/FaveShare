@@ -1300,20 +1300,21 @@ fn purged_favorites_want_nothing() {
 #[test]
 fn phone_auto_download_threshold_table() {
     // Case (iPhone): remote files of 0 bytes, 5 MiB, exactly 20 MiB, 20 MiB + 1 and 100 MiB;
-    // the setting phone_auto_download_mb is unset, 5, 100, 0, -1, and the invalid values
+    // the setting phone_auto_download_mb is unset, 20, 5, 100, 0, -1, and the invalid values
     // "abc" and 2.5.
-    // Expected: files at or under the threshold are wanted: default 20 MiB → the first
-    // three; 5 → two; 100 → all five; 0 → only the empty file; -1 → all five; an invalid
-    // value falls back to the 20 MiB default → three.
+    // Expected: files at or under the threshold are wanted: unset = the default Always (since
+    // 1.2.1) → all five; 20 → the first three; 5 → two; 100 → all five; 0 → only the empty
+    // file; -1 → all five; an invalid value falls back to the default Always → all five.
     let sizes = [0, 5 * MIB, 20 * MIB, 20 * MIB + 1, 100 * MIB];
-    let rows: [(&str, Option<serde_json::Value>, usize); 7] = [
-        ("unset", None, 3),
+    let rows: [(&str, Option<serde_json::Value>, usize); 8] = [
+        ("unset", None, 5),
+        ("20", Some(serde_json::json!(20)), 3),
         ("5", Some(serde_json::json!(5)), 2),
         ("100", Some(serde_json::json!(100)), 5),
         ("0", Some(serde_json::json!(0)), 1),
         ("-1", Some(serde_json::json!(-1)), 5),
-        ("text", Some(serde_json::json!("abc")), 3),
-        ("fraction", Some(serde_json::json!(2.5)), 3),
+        ("text", Some(serde_json::json!("abc")), 5),
+        ("fraction", Some(serde_json::json!(2.5)), 5),
     ];
     for (label, setting, want) in rows {
         let dir = tempfile::tempdir().unwrap();
@@ -1337,13 +1338,15 @@ fn phone_auto_download_threshold_table() {
 
 #[test]
 fn phone_policy_per_favorite_state() {
-    // Case (iPhone): a 100 MiB remote file (above the threshold) in each state: plain,
+    // Case (iPhone, "Up to 20 MB"): a 100 MiB remote file (above the threshold) in each state: plain,
     // Keep offline, requested, Keep offline but in Recently Deleted; and a small file in
     // Recently Deleted that has a thumbnail.
     // Expected: wanted = the Keep-offline file and the requested file, plus the trashed
     // favorite's thumbnail; not the plain large file, not files of trashed favorites.
     let dir = tempfile::tempdir().unwrap();
     let (s, _) = open_with(dir.path(), "iPhone", Profile::Phone);
+    s.set_setting("phone_auto_download_mb", &serde_json::json!(20))
+        .unwrap();
     let plain = remote_sized(1, 100 * MIB);
     let keep = remote_sized(2, 100 * MIB);
     let requested = remote_sized(3, 100 * MIB);

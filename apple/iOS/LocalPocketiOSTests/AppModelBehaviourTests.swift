@@ -406,13 +406,17 @@ final class AppModelBehaviourTests: XCTestCase {
         XCTAssertEqual(m.toast?.message, "The download didn't finish. It will try again.")
     }
 
-    func testFinishedWithoutIdToasts() async {
-        // Case: transferFinished(nil id, ok) (a transfer the core can't tie to a favorite).
-        // Expected: treated as requested: toast "Downloaded and checked. Ready offline."
+    func testFinishedWithoutIdIsQuietUnlessItFailed() async {
+        // Case: transferFinished(nil id) — a History clip from my other device that downloaded by
+        // itself (or a file this iPhone sent) — first ok, then failed.
+        // Expected: ok: no toast (the History row shows it is here); failed: toast "The download
+        // didn't finish. It will try again."
         let m = AppTest.model(mock())
         await m.start()
         m.handle(.transferFinished(favoriteId: nil, ok: true))
-        XCTAssertEqual(m.toast?.message, "Downloaded and checked. Ready offline.")
+        XCTAssertNil(m.toast)
+        m.handle(.transferFinished(favoriteId: nil, ok: false))
+        XCTAssertEqual(m.toast?.message, "The download didn't finish. It will try again.")
     }
 
     func testPausedReasonsForAnAutomaticDownloadDoNotToast() async {

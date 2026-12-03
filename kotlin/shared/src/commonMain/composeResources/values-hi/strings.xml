@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">पूरी क्वालिटी में सहेजे गए आइटम: %1$d</string>
     <string name="x_minutes">%1$d मिनट</string>
     <string name="x_notes">%1$d नोट्स</string>
+    <string name="x_of_x_saved_to_x">%2$d में से %1$d “%3$s” में सहेजे गए</string>
     <string name="x_percent">%1$d प्रतिशत</string>
     <string name="x_reminders">%1$d रिमाइंडर</string>
+    <string name="x_saved_to_x">%1$d “%2$s” में सहेजे गए</string>
+    <string name="x_selected">%1$d चुने गए</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · तैयार दिखाने से पहले जाँचा गया</string>
     <string name="x_x_items">आइटम: %1$d%2$s</string>
     <string name="x_version">(%1$s वर्शन)</string>
@@ -69,6 +72,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**आप जो कॉपी करते हैं उसे रिकॉर्ड करने के लिए इतिहास चालू करें।** macOS पूछ सकता है कि क्या FaveShare अन्य ऐप से पेस्ट कर सकता है। इतिहास सही चलता रहे, इसके लिए **हमेशा अनुमति दें** चुनें।</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**%1$s पर FaveShare अपडेट करें।** दोनों पर संगत वर्शन चलने तक उसके साथ सिंक रुका रहेगा। कुछ भी खोया नहीं है।</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS क्लिपबोर्ड एक्सेस को ब्लॉक कर रहा है।** सिस्टम सेटिंग › गोपनीयता और सुरक्षा में FaveShare को अन्य ऐप से पेस्ट करने की अनुमति दें।</string>
+    <string name="s_1_day_2d8a6f">1 दिन</string>
     <string name="s_1_day_left_acfdca">1 दिन शेष</string>
     <string name="s_1_item_19884f">1 आइटम</string>
     <string name="s_1_note_8ff604">1 नोट</string>
@@ -107,6 +111,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">पहले से FaveShare में, दोबारा सहेजे नहीं गए: %1$d</string>
     <string name="already_in_favorites">पहले से पसंदीदा में है</string>
     <string name="already_saved_in_x_added_here_too">“%1$s” में पहले से सहेजा हुआ है। यहाँ भी जोड़ा गया।</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">यह आपके दूसरे डिवाइस पर कॉपी की गई छवियों और फ़ाइलों पर भी लागू होता है। बड़ी फ़ाइलें पूर्वावलोकन के रूप में आती हैं और खोलने पर या “ऑफ़लाइन रखें” चालू करने पर डाउनलोड होती हैं। डाउनलोड केवल Wi-Fi का उपयोग करते हैं।</string>
     <string name="also_bring_in_pdfs_photos_and_scans">PDF, फ़ोटो और स्कैन भी लाएँ</string>
     <string name="always">हमेशा</string>
     <string name="android_phone">Android फ़ोन</string>
@@ -126,7 +131,6 @@
     <string name="away">दूर</string>
     <string name="back">वापस</string>
     <string name="back_on_wi_fi">Wi-Fi पर वापस</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">बड़ी फ़ाइलें पूर्वावलोकन के रूप में आती हैं और खोलने पर या “ऑफ़लाइन रखें” चालू करने पर डाउनलोड होती हैं। डाउनलोड केवल Wi-Fi का उपयोग करते हैं।</string>
     <string name="blocked_in_system_settings">सिस्टम सेटिंग में ब्लॉक किया गया</string>
     <string name="both_devices_then_share_all_favorites_f333c2">इसके बाद दोनों डिवाइस सभी पसंदीदा साझा करते हैं, सिर्फ़ मैं वाले भी।</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">दोनों वर्शन सुरक्षित हैं। जिसे रखना है उसे चुनें।</string>
@@ -332,6 +336,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">पूर्ण डिस्क ऐक्सेस चालू है। FaveShare नोट्स की फ़ाइलें सिर्फ़ पढ़ता है, कभी बदलता नहीं।</string>
     <string name="general">सामान्य</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">सिर्फ़ वही मिलता है जो टीम, टीम संग्रहों में साझा करती है। आपके पसंदीदा सिर्फ़ मैं रहते हैं।</string>
+    <string name="getting_what_you_copied_on_x">%1$s पर कॉपी की गई चीज़ लाई जा रही है…</string>
     <string name="give_the_collection_a_name">संग्रह को कोई नाम दें।</string>
     <string name="give_this_device_a_name">इस डिवाइस को कोई नाम दें।</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">इस iPhone को नाम दें ताकि आपके दूसरे डिवाइस इसे पहचान सकें।</string>
@@ -392,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">यह हाल ही में हटाए गए में चला जाता है। आप इसे 30 दिन तक पुनर्स्थापित कर सकते हैं।</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">यह सिर्फ़ मैं के रूप में शुरू होता है। इसे अपनी टीम के साथ साझा करने के लिए दबाकर रखें।</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">यह खाली है। इससे यह आपके सभी डिवाइस से हट जाएगा।</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">यह टीम संग्रह में है, इसलिए यह सबके डिवाइस से हट जाएगा। आप इसे 30 दिन तक वापस ला सकते हैं।</string>
     <string name="item">आइटम</string>
     <string name="join">जुड़ें</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">अपना Mac ढूँढने के लिए किसी Wi-Fi नेटवर्क से जुड़ें। FaveShare मोबाइल डेटा पर कभी सिंक नहीं करता।</string>
@@ -609,6 +615,7 @@
     <string name="put_all_notes_in">सभी नोट्स यहाँ रखें</string>
     <string name="put_all_reminders_in">सभी रिमाइंडर यहाँ रखें</string>
     <string name="put_items_sent_from_your_other_devices_15de29">अपने दूसरे डिवाइस से भेजे गए आइटम क्लिपबोर्ड पर रखें</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">मेरे कंप्यूटर पर कॉपी की गई चीज़ इस फ़ोन के क्लिपबोर्ड पर रखें</string>
     <string name="qr_code">QR कोड</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">क्विक पैनल</string>
@@ -637,9 +644,13 @@
     <string name="remove_x_57743a">%1$s हटाएँ?</string>
     <string name="remove_x_41a43c">%1$s को हटाएँ…</string>
     <string name="remove_x_items">आइटम हटाएँ: %1$d</string>
+    <string name="remove_for_everyone">सबके लिए हटाएँ</string>
+    <string name="remove_from_favorites">पसंदीदा से हटाएँ</string>
+    <string name="remove_from_favorites_for_the_team">पूरी टीम के लिए पसंदीदा से हटाएँ?</string>
     <string name="remove_from_group">समूह से हटाएँ</string>
     <string name="remove_tag_x">टैग %1$s हटाएँ</string>
     <string name="remove_the_x">%1$s हटाएँ?</string>
+    <string name="removed_from_favorites">पसंदीदा से हटाया गया</string>
     <string name="removed_from_group">समूह से हटाया गया</string>
     <string name="rename_d3f4cb">नाम बदलें</string>
     <string name="rename_collection">संग्रह का नाम बदलें</string>
@@ -668,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">जो टेक्स्ट, फ़ोटो और फ़ाइलें आप बार-बार इस्तेमाल करते हैं उन्हें सहेजें। वे आपके अपने Wi-Fi पर सिंक होती हैं। कोई अकाउंट नहीं, कोई क्लाउड नहीं।</string>
     <string name="save_to">यहाँ सहेजें</string>
     <string name="save_to_favorites">पसंदीदा में सहेजें</string>
+    <string name="save_to_collection">संग्रह में सहेजें</string>
     <string name="saved">सहेजा गया</string>
     <string name="saved_x_files">सहेजी गई फ़ाइलें: %1$d</string>
     <string name="saved_x_shared_items">सहेजे गए साझा आइटम: %1$d</string>
@@ -678,6 +690,7 @@
     <string name="saved_here">यहाँ सहेजा गया</string>
     <string name="saved_on_all_your_devices">आपके सभी डिवाइस पर सहेजा गया</string>
     <string name="saved_to_favorites">पसंदीदा में सहेजा गया</string>
+    <string name="saved_to_x">“%1$s” में सहेजा गया</string>
     <string name="saved_x_already_saved_in_x">“%1$s” सहेजा गया। “%2$s” में पहले से सहेजा हुआ है।</string>
     <string name="saved_already_saved_in_x">सहेजा गया। “%1$s” में पहले से सहेजा हुआ है।</string>
     <string name="saved_also_in_x">सहेजा गया। “%1$s” में भी है।</string>
@@ -693,6 +706,7 @@
     <string name="search_history_620fca">इतिहास खोजें</string>
     <string name="search_titles_text_tags">शीर्षक, टेक्स्ट, टैग खोजें</string>
     <string name="search_your_favorites">अपने पसंदीदा खोजें</string>
+    <string name="select">चुनें</string>
     <string name="select_all">सभी चुनें</string>
     <string name="select_none">कोई न चुनें</string>
     <string name="select_a_favorite_to_see_it_here">यहाँ देखने के लिए कोई पसंदीदा चुनें।</string>
@@ -908,8 +922,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Wi-Fi या ईथरनेट की प्रतीक्षा में</string>
     <string name="waiting_for_someone_on_x">%1$s पर किसी के जवाब की प्रतीक्षा में…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">इसके %1$d पसंदीदा का क्या किया जाए? हटाए गए पसंदीदा आपके सभी डिवाइस पर 30 दिन तक हाल ही में हटाए गए में रहते हैं।</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">आप जो कॉपी करते हैं, वह सिर्फ़ आपके दूसरे डिवाइस के इतिहास में दिखता है, किसी और के यहाँ कभी नहीं। छवियाँ और फ़ाइलें वहाँ टैप करने पर ही डाउनलोड होती हैं, और डाउनलोड की गई कॉपी चुने गए समय के बाद हट जाती है।</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">आप जो कॉपी करते हैं, वह आपके दूसरे डिवाइस के इतिहास में दिखता है। छवियाँ और फ़ाइलें तभी डाउनलोड होती हैं जब आप वहाँ डाउनलोड पर क्लिक करते हैं।</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">%1$s पर कॉपी की गई चीज़ अपने-आप लाने के लिए बहुत बड़ी है। इसे इतिहास में डाउनलोड करें।</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">आप जो कॉपी करते हैं, वह सिर्फ़ आपके दूसरे डिवाइस के इतिहास में दिखता है, किसी और के यहाँ कभी नहीं। 200 MB तक की छवियाँ और फ़ाइलें FaveShare खुला रहने पर अपने-आप डाउनलोड होती हैं, और डाउनलोड की गई कॉपी चुने गए समय के बाद हट जाती है।</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">आप जो कॉपी करते हैं, वह आपके दूसरे डिवाइस के इतिहास में दिखता है। 200 MB तक की छवियाँ और फ़ाइलें अपने-आप डाउनलोड होती हैं; बड़ी फ़ाइलों के लिए डाउनलोड पर क्लिक करें।</string>
     <string name="where_it_lives">यह कहाँ रहता है</string>
     <string name="whose_device_is_this_mac">यह Mac किसका है?</string>
     <string name="whose_iphone_is_this">यह iPhone किसका है?</string>
@@ -970,6 +985,7 @@
     <string name="this_person">इस व्यक्ति</string>
     <string name="today_2dd2be">आज</string>
     <string name="yesterday">कल</string>
+    <string name="your_computer">आपका कंप्यूटर</string>
     <string name="your_other_device">आपके दूसरे डिवाइस</string>
     <string name="x_devices_fecbf4">· %1$d डिवाइस</string>
     <string name="x_arrived_from_x">“%1$s” %2$s से आया</string>

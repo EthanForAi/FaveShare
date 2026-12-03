@@ -60,7 +60,7 @@ fun SettingsScreen(model: AppModel) {
         Section(t("History"), t("FaveShare reads your latest copy once each time you open it, so iPhone may ask to allow paste. The Paste button in History never asks.")) {
             ToggleRow(Icons.Outlined.ContentPaste, t("Check clipboard when opening"), s.checkClipboardOnOpen, "settings.clipboard") { v -> model.updateSettings { it.copy(checkClipboardOnOpen = v) } }
         }
-        Section(t("Clipboard"), t("What you copy shows up in History on your other devices, never on anyone else's. Images and files download only when you tap them there, and the downloaded copy is deleted after the time you pick.")) {
+        Section(t("Clipboard"), t("What you copy shows up in History on your other devices, never on anyone else's. Images and files up to 200 MB download by themselves while FaveShare is open, and the downloaded copy is deleted after the time you pick.")) {
             ToggleRow(Icons.Outlined.Devices, t("Share with my devices"), s.clipboardSync, "settings.clipboardSync") { v -> model.updateSettings { it.copy(clipboardSync = v) } }
             Hairline()
             ToggleRow(Icons.Outlined.ContentPaste, t("Put items sent from your other devices on the clipboard"), s.sentToClipboard, "settings.sentToClipboard") { v -> model.updateSettings { it.copy(sentToClipboard = v) } }
@@ -73,7 +73,7 @@ fun SettingsScreen(model: AppModel) {
                 model.updateSettings { it.copy(clipFileMinutes = v) }
             }
         }
-        Section(t("Files on this iPhone"), t("Bigger files arrive as a preview and download when you open them or turn on Keep offline. Downloads use Wi-Fi only.")) {
+        Section(t("Files on this iPhone"), t("Also applies to images and files you copy on your other devices. Bigger files arrive as a preview and download when you open them or turn on Keep offline. Downloads use Wi-Fi only.")) {
             PickerRow(Icons.Outlined.Download, t("Download automatically"), listOf(5 to t("Up to 5 MB"), 20 to t("Up to 20 MB"), 100 to t("Up to 100 MB"), -1 to t("Always")),
                 s.phoneAutoDownloadMB, true, "settings.autoDownload") { v -> model.updateSettings { it.copy(phoneAutoDownloadMB = v) } }
         }

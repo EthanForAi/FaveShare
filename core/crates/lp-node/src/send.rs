@@ -412,6 +412,23 @@ pub(crate) fn candidates(known: &[String], other: &[String]) -> Vec<Candidate> {
     out
 }
 
+/// The Share Extension's candidates: what a Bonjour browse found just now first, then the kit's
+/// last-known addresses. The kit's can be stale (an old port, a `.local` name the extension
+/// resolves slowly, an address from another network), and each one that hangs costs a whole
+/// connect timeout before the next is dialed: with them first, a photo send to a Mac that was
+/// right there timed out after 13–29 s (2026-12-03). An address in both lists stays `known`.
+pub(crate) fn kit_candidates(kit: &[String], fresh: &[String]) -> Vec<Candidate> {
+    let known: Vec<Endpoint> = candidates(kit, &[])
+        .into_iter()
+        .map(|c| c.endpoint)
+        .collect();
+    let mut out = candidates(fresh, kit);
+    for c in &mut out {
+        c.known = known.contains(&c.endpoint);
+    }
+    out
+}
+
 /// Dials the candidates until the target answers, then sends. Returns the outcome and the
 /// address that worked.
 pub(crate) async fn deliver(
@@ -636,8 +653,9 @@ fn read_full(f: &mut std::fs::File, buf: &mut [u8]) -> Result<usize> {
 }
 
 /// Sends `items` to `target` with a kit from [`Node::send_kit`], without a running node (the
-/// iPhone Share Extension). `extra_endpoints`: addresses found by browsing Bonjour just now;
-/// the kit's own addresses for the target are tried first.
+/// iPhone Share Extension). `extra_endpoints`: addresses found by browsing Bonjour just now,
+/// the target's own first; they are tried before the kit's last-known addresses (see
+/// [`kit_candidates`]).
 pub async fn send_with_kit(
     kit: &SendKit,
     target: &DeviceId,
@@ -652,7 +670,7 @@ pub async fn send_with_kit(
         .find(|t| t.device == *target)
         .ok_or_else(|| CoreError::NotFound("that device".into()))?;
     let identity = kit.identity();
-    let cands = candidates(&t.endpoints, extra_endpoints);
+    let cands = kit_candidates(&t.endpoints, extra_endpoints);
     let (outcome, _) = deliver(
         &identity,
         &kit.group_id(),
@@ -1267,6 +1285,31 @@ mod tests {
         assert!(!c[1].known);
         assert_eq!(format_endpoint("fe80::1", 7001), "[fe80::1]:7001");
         assert_eq!(format_endpoint("Mac.local", 7001), "Mac.local:7001");
+    }
+
+    // Case: the Share Extension's kit remembers two old addresses of the Mac; a browse just now
+    // found the Mac's current address (also in the kit) and another device's.
+    // Expected: the browse's addresses first in their order, then the kit's other one; the
+    // address in both lists is `known`, the other device's isn't, the kit-only one is.
+    #[test]
+    fn kit_candidates_try_the_fresh_browse_first() {
+        let c = kit_candidates(
+            &["Mac.local:59176".into(), "192.168.3.224:59228".into()],
+            &["192.168.3.224:59228".into(), "192.168.3.9:6000".into()],
+        );
+        let eps: Vec<String> = c.iter().map(|c| c.endpoint.to_string()).collect();
+        assert_eq!(
+            eps,
+            ["192.168.3.224:59228", "192.168.3.9:6000", "Mac.local:59176"]
+        );
+        assert_eq!(
+            c.iter().map(|c| c.known).collect::<Vec<_>>(),
+            [true, false, true]
+        );
+        // No browse result: the kit's own addresses, as before.
+        let only_kit = kit_candidates(&["Mac.local:59176".into()], &[]);
+        assert_eq!(only_kit.len(), 1);
+        assert!(only_kit[0].known);
     }
 
     async fn node(dir: &std::path::Path, name: &str) -> Node {

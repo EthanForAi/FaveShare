@@ -67,8 +67,26 @@ class HistoryPicturesTest {
         assertNull(runBlocking { p.load(clip("c", notHere), HistoryPictures.ROW_PX, Use.ROW, { "garbage".toByteArray() }, { png }) })
     }
 
+    @Test fun aPictureFromMyMacDownloadsByItselfWhileHistoryIsOpen() {
+        // Case: default settings ("Download automatically" Always); History tab open on the phone; FakeCore
+        // "MacBook Air" (linked, my device) copies a 600×400 PNG and never attaches a preview; nobody taps.
+        // Expected: the row appears with no Download button and its picture is drawn from the downloaded file (one
+        // "history.thumb"); the clip is downloaded in the core.
+        val phone = FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false)
+        val mac = FakeCore("MacBook Air", DeviceKind.MAC, seed = false)
+        FakeCore.link(mac, phone)
+        rule.launch(phone)
+        rule.onNodeWithTag("tab.history").tap()
+        runBlocking { mac.recordClip(NewClip(NewClip.Content.File(file("IMG_0002.png", image(600, 400, Bitmap.CompressFormat.PNG)), false), null)) }!!
+        rule.waitUntil(5000) { rule.onAllNodesWithTag("history.thumb", useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
+        rule.waitForIdle()
+        assertTrue(rule.onAllNodesWithTag("history.download").fetchSemanticsNodes().isEmpty())
+        assertEquals(true, runBlocking { phone.history("") }.single().receivedFile?.downloaded)
+    }
+
     @Test fun aRowPictureFromMyMacAppearsWhenItsPreviewComesAfterTheClip() {
-        // Case: History tab on the phone; FakeCore "MacBook Air" (linked, my device) copies a 600×400 PNG; then attaches
+        // Case: the phone's "Download automatically" is Never; History tab on the phone; FakeCore "MacBook Air" (linked,
+        // my device) copies a 600×400 PNG; then attaches
         // its 240×180 preview (after the clip); then the phone downloads the file.
         // Expected (unmerged tree: the row is clickable and merges its children): the row first shows the kind tile
         // (no "history.thumb"), then the picture without any tap (one
@@ -76,6 +94,7 @@ class HistoryPicturesTest {
         val phone = FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false)
         val mac = FakeCore("MacBook Air", DeviceKind.MAC, seed = false)
         FakeCore.link(mac, phone)
+        runBlocking { phone.updateSettings(phone.settings().copy(phoneAutoDownloadMB = 0)) }
         rule.launch(phone)
         rule.onNodeWithTag("tab.history").tap()
         val id = runBlocking { mac.recordClip(NewClip(NewClip.Content.File(file("IMG_0001.png", image(600, 400, Bitmap.CompressFormat.PNG)), false), null)) }!!

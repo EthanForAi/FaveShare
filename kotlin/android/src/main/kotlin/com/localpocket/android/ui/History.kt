@@ -1,10 +1,14 @@
 package com.localpocket.android.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -37,6 +41,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** History tab: captured on app open and with the Paste button. Never synced. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun HistoryScreen(model: AppModel) {
     val c = Fave.colors
@@ -65,11 +70,13 @@ fun HistoryScreen(model: AppModel) {
         }
     }
 
-    LaunchedEffect(query, model.historyVersion) {
+    // A favorite deleted or restored in Favorites (or on another device) changes the star: LibraryChanged too.
+    LaunchedEffect(query, model.historyVersion, model.libraryVersion) {
         val r = runCatching { model.core.history(query) }.getOrNull() ?: return@LaunchedEffect
         val newest = r.firstOrNull()?.id
         if (newest != null && clips.isNotEmpty() && clips.first().id != newest) freshId = newest
         clips = r
+        model.historySelection?.let { sel -> model.historySelection = sel.filterTo(HashSet()) { id -> r.any { it.id == id } } }
         refreshes++
         openWhenDownloaded?.let { id ->
             val cl = r.firstOrNull { it.id == id }
@@ -82,7 +89,9 @@ fun HistoryScreen(model: AppModel) {
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Column(Modifier.statusBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ScreenHeader(t("History")) {
+                val selection = model.historySelection
+                if (selection != null) HistorySelectionBar(model, selection, clips)
+                else ScreenHeader(t("History")) {
                     Box {
                         IconButton({ menu = true }, Modifier.testTag("history.more")) { Icon(Icons.Filled.MoreHoriz, t("More"), tint = c.primary) }
                         DropdownMenu(menu, { menu = false }, containerColor = c.surface) {
@@ -112,18 +121,9 @@ fun HistoryScreen(model: AppModel) {
         items(clips, key = { it.id }) { cl ->
             SwipeRowPlain(if (cl.pinned) t("Unpin") else t("Pin"), { scope.launch { runCatching { model.core.setClipPinned(cl.id, !cl.pinned) } } },
                 t("Remove"), { scope.launch { runCatching { model.core.removeClips(listOf(cl.id)) } } }) {
+                val selection = model.historySelection
                 HistoryRow(model, cl, cl.id == freshId, refreshes,
-                    onStar = {
-                        scope.launch {
-                            if (cl.favorited) { model.show(t("Already in Favorites"), ToastTone.SUN); return@launch }
-                            if (cl.sourceMissing) { model.showError(CoreError.SourceMissing()); return@launch }
-                            if (!model.requirePaid()) return@launch
-                            try {
-                                val r = model.core.favoriteFromHistory(cl.id)
-                                model.show(r.alreadyIn?.let { tf("Saved. Also in “%@”.", it) } ?: model.savedMessage(), ToastTone.SUN)
-                            } catch (e: CoreError) { model.showError(e) }
-                        }
-                    },
+                    onStar = { scope.launch { model.starClip(cl) } },
                     onCopy = {
                         scope.launch {
                             when (val content = runCatching { model.core.clipContent(cl.id) }.getOrElse { model.showError(it); return@launch }) {
@@ -143,23 +143,75 @@ fun HistoryScreen(model: AppModel) {
                             } catch (e: CoreError) { model.showError(e) }
                         }
                     },
-                    onOpen = if (cl.kind.isTextual) null else ({ open(cl) }))
+                    onOpen = if (cl.kind.isTextual) null else ({ open(cl) }),
+                    selected = selection?.contains(cl.id),
+                    onLongPress = { if (selection == null) model.startHistorySelection(cl.id) else model.toggleHistorySelected(cl.id) },
+                    onToggle = { model.toggleHistorySelected(cl.id) })
             }
         }
+    }
+    if (model.historySelection != null) BackHandler { model.exitHistorySelection() }
+    model.historyTeamConfirm?.let { clip ->
+        // ConfirmDialog dismisses (clears the request) before onConfirm runs: remove the captured clip.
+        ConfirmDialog(SaveClipsText.teamConfirmTitle, SaveClipsText.teamConfirmMessage, SaveClipsText.teamConfirmButton,
+            { scope.launch { model.unfavoriteClip(clip) } }, { model.historyTeamConfirm = null })
     }
     if (confirmClear) ConfirmDialog(t("Clear history on this iPhone?"), t("Pinned items stay. Favorites are not affected."), t("Clear history"),
         { scope.launch { runCatching { model.core.clearHistory() } } }, { confirmClear = false })
 }
 
+/** The top bar in selection mode: close, "%lld selected", "Save to collection" (picker). */
 @Composable
-fun HistoryRow(model: AppModel, clip: HistoryClip, fresh: Boolean, refreshes: Int, onStar: () -> Unit, onCopy: () -> Unit, onDownload: () -> Unit, onOpen: (() -> Unit)?) {
+fun HistorySelectionBar(model: AppModel, selection: Set<String>, clips: List<HistoryClip>) {
     val c = Fave.colors
-    val bg by animateColorAsState(if (fresh) c.primarySoft else c.surface, label = "bg")
-    Row(Modifier.fillMaxWidth().background(bg, RadiusL).border(1.dp, if (fresh) c.primary.copy(alpha = 0.5f) else c.line, RadiusL)
+    val scope = rememberCoroutineScope()
+    var picking by remember { mutableStateOf(false) }
+    // Nothing to save when every selected clip is still on another device.
+    val canSave = clips.any { it.id in selection && it.receivedFile?.downloaded != false }
+    Row(Modifier.fillMaxWidth().padding(top = 6.dp).testTag("history.selectionBar"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        IconButton({ model.exitHistorySelection() }, Modifier.testTag("history.selection.close")) { Icon(Icons.Filled.Close, t("Close"), tint = c.primary) }
+        Txt(SaveClipsText.selected(selection.size), Ty.headline, modifier = Modifier.weight(1f).testTag("history.selection.title"))
+        Box {
+            PillButton(SaveClipsText.saveToCollection, { picking = true }, prominent = true, icon = Icons.Filled.Star,
+                enabled = canSave && selection.isNotEmpty(), tag = "history.saveToCollection")
+            CollectionPickerMenu(model, picking, { picking = false }) { col ->
+                scope.launch { model.saveClipsTo(clips.map { it.id }.filter { it in selection }, col, clips) }
+            }
+        }
+    }
+}
+
+/** "Unsorted" first, then the collections (Only me, then Team, marked with the team icon like the chips). */
+@Composable
+fun CollectionPickerMenu(model: AppModel, open: Boolean, onDismiss: () -> Unit, onPick: (CollectionInfo?) -> Unit) {
+    val c = Fave.colors
+    DropdownMenu(open, onDismiss, containerColor = c.surface, modifier = Modifier.testTag("history.collectionPicker")) {
+        DropdownMenuItem({ Text(t("Unsorted")) }, { onDismiss(); onPick(null) }, Modifier.testTag("pick.unsorted"),
+            leadingIcon = { Box(Modifier.size(8.dp).background(c.muted, CircleShape)) })
+        val sorted = model.collections.filter { !it.team } + model.collections.filter { it.team }
+        sorted.forEach { col ->
+            DropdownMenuItem({ Text(col.name) }, { onDismiss(); onPick(col) }, Modifier.testTag("pick.${col.name}"),
+                leadingIcon = { Box(Modifier.size(8.dp).background(c.collectionColor(col.colorIndex), CircleShape)) },
+                trailingIcon = { if (col.team) Icon(Icons.Filled.People, t("Shared with your team"), Modifier.size(14.dp), tint = c.muted) })
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun HistoryRow(model: AppModel, clip: HistoryClip, fresh: Boolean, refreshes: Int, onStar: () -> Unit, onCopy: () -> Unit, onDownload: () -> Unit, onOpen: (() -> Unit)?,
+               /** null = not in selection mode; else whether this row is selected. */
+               selected: Boolean? = null, onLongPress: (() -> Unit)? = null, onToggle: () -> Unit = {}) {
+    val c = Fave.colors
+    val bg by animateColorAsState(if (selected == true || fresh) c.primarySoft else c.surface, label = "bg")
+    Row(Modifier.fillMaxWidth().background(bg, RadiusL).border(1.dp, if (selected == true || fresh) c.primary.copy(alpha = 0.5f) else c.line, RadiusL)
         .padding(start = 12.dp, end = 4.dp, top = 8.dp, bottom = 8.dp).testTag("history.row.${clip.text.take(40)}"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.weight(1f).then(if (onOpen != null) Modifier.clickable(onClick = onOpen).testTag("history.open") else Modifier),
+        val tap: (() -> Unit)? = if (selected != null) onToggle else onOpen
+        Row(Modifier.weight(1f).then(if (tap != null || onLongPress != null) Modifier.combinedClickable(onLongClick = onLongPress, onClick = tap ?: {}).testTag("history.open") else Modifier),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (selected != null) Icon(if (selected) Icons.Filled.CheckCircle else Icons.Outlined.Circle, null,
+                Modifier.size(22.dp).testTag("history.check"), tint = if (selected) c.primary else c.muted)
             ClipThumb(model, clip, refreshes)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {

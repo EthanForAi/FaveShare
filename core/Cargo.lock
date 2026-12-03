@@ -960,6 +960,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+ "tracing",
  "unicode-normalization",
  "uuid",
  "windows-sys 0.61.2",

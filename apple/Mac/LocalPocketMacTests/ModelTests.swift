@@ -225,7 +225,8 @@ final class HistoryModelTests: XCTestCase {
 
     func testStarTextAndMissingSource() async throws {   // TC05
         // Case: star a text clip twice, then the clip whose file is missing.
-        // Expected: one favorite made, then "Already in Favorites"; the missing one shows an error and creates nothing (9 favorites).
+        // Expected: one favorite made; the second tap turns the star off (History → Favorites: "Removed from Favorites"
+        // replaced "Already in Favorites"), leaving 8 live favorites; the missing one shows an error and creates nothing.
         let (core, toasts, h) = make()
         await h.refresh()
         let text = h.clips.first { $0.kind == .text }!
@@ -235,12 +236,12 @@ final class HistoryModelTests: XCTestCase {
         let favs = try await core.favorites(FavoriteQuery(text: "Happy birthday, Grandpa"))
         XCTAssertEqual(favs.count, 1)
         await h.star(h.clips.first { $0.id == text.id }!)
-        XCTAssertEqual(toasts.current?.message, "Already in Favorites")
+        XCTAssertEqual(toasts.current?.message, "Removed from Favorites")
         let missing = h.clips.first(where: \.sourceMissing)!
         await h.star(missing)
         XCTAssertEqual(toasts.current?.style, .error)
         let count = try await core.favorites(FavoriteQuery()).count
-        XCTAssertEqual(count, 9, "nothing is created for a missing source")
+        XCTAssertEqual(count, 8, "nothing is created for a missing source (the starred one was removed)")
     }
 
     func testOnlyNameOnlyClipsNeedAFilePick() async {   // TC44

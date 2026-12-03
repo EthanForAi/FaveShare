@@ -60,6 +60,15 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     /// Returns the clip id, or nil if it was a repeat of the latest clip (its time is updated).
     @discardableResult func recordClip(_ clip: NewClip) async throws -> String?
     func favoriteFromHistory(clipId: String) async throws -> SaveResult
+    /// "Save to collection…" from History, for one clip or a selection (`collectionId` nil =
+    /// Unsorted; a Team collection shares them with the team). New favorites land in the
+    /// collection; clips that are already favorites move there; images or files still on another
+    /// device are skipped (`notDownloaded`). Throws only when the collection is gone.
+    func saveClips(ids: [String], toCollection collectionId: String?) async throws -> SaveClipsResult
+    /// The star turned off in History: the clip's favorite goes to Recently Deleted on every
+    /// device that has it (a Team favorite leaves teammates' devices too), like Delete in
+    /// Favorites. Returns its id for Undo (`restore(ids:)`), or nil when it was not a favorite.
+    func unfavoriteClip(id: String) async throws -> String?
     func setClipPinned(id: String, pinned: Bool) async throws
     func removeClips(ids: [String]) async throws
     func clearHistory() async throws
@@ -119,6 +128,17 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     func counts() async throws -> LibraryCounts
     /// The content of a history clip, for copying it again.
     func clipContent(id: String) async throws -> ClipContent
+
+    // MARK: Clipboard batches (docs/batch-clipboard.md; default implementations below)
+    /// The received files of `ids` to put on the clipboard as one batch, in that order, each under
+    /// its real name (unique within the batch). Text clips, clips not from another device and files
+    /// not here are left out. Write them, then call `clipboardWritten(change:)`.
+    func filesForClipboard(ids: [String]) async throws -> [ClipboardFile]
+    /// The newest batch is on the clipboard; `change` is the clipboard's change count right after.
+    func clipboardWritten(change: Int) async
+    /// The clipboard is at `change` (every change the app notices, and once at start). Another
+    /// count than the batch's own write starts its 15-minute grace period.
+    func clipboardChanged(change: Int) async
     /// Connect to a device by address (manual entry when Bonjour is blocked). Kept across restarts.
     func addPeer(host: String, port: UInt16) async throws
 
@@ -173,6 +193,8 @@ public protocol LocalPocketCore: AnyObject, Sendable {
 }
 
 public extension LocalPocketCore {
+    func saveClips(ids: [String], toCollection collectionId: String?) async throws -> SaveClipsResult { throw CoreError.notFound }
+    func unfavoriteClip(id: String) async throws -> String? { nil }
     func addPeer(host: String, port: UInt16) async throws {}
     func nearbyDevices() async -> [NearbyDevice] { [] }
     func invite(nearbyId: String, mine: Bool) async throws -> OutgoingInvite { throw CoreError.notFound }
@@ -209,4 +231,16 @@ public extension LocalPocketCore {
         guard let c = try await history(search: "").first(where: { $0.id == id }) else { throw CoreError.notFound }
         return c.kind.isTextual ? .text(c.text) : .unavailable
     }
+
+    func filesForClipboard(ids: [String]) async throws -> [ClipboardFile] {
+        let all = try await history(search: "")
+        var out: [ClipboardFile] = []
+        for id in ids {
+            guard let c = all.first(where: { $0.id == id }), !c.kind.isTextual, c.fromDevice != nil else { continue }
+            if case .file(let url) = try await clipContent(id: id) { out.append(ClipboardFile(clipId: id, url: url, named: true)) }
+        }
+        return out
+    }
+    func clipboardWritten(change: Int) async {}
+    func clipboardChanged(change: Int) async {}
 }

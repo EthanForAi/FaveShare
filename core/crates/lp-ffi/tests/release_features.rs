@@ -32,13 +32,14 @@ async fn clip_of(n: &LocalPocketNode, text: &str) -> Option<FfiHistoryClip> {
 }
 
 // Case: two of my devices (A "Studio", B "Laptop"); A records a text and a 20 000-byte file;
-// A adds a 9 000-byte preview (and tries 30 000 bytes); B taps the file; unknown ids are used.
+// A adds a 9 000-byte preview (and tries 30 000 bytes); B downloads the file by itself
+// (automatic download, no tap); B taps Download anyway; unknown ids are used.
 // Expected: on B the text is listed from "Studio" with no received_file; the file is listed
-// from "Studio" with received_file {requested: false, downloaded: false, expires_ms = copied +
-// 30 min}; its content is Unavailable before the tap; the 30 000-byte preview is Invalid and
-// the 9 000-byte one reaches B; after download_clip received_file is {requested: true,
-// downloaded: true} with expires_ms 30 min after the download, and clip_content is a File with
-// the exact bytes; unknown ids are NotFound for download_clip and clip_thumbnail.
+// from "Studio" with its size and the same id, already requested (or downloaded) when it shows
+// up; the 30 000-byte preview is Invalid and the 9 000-byte one reaches B; without any tap
+// received_file becomes {requested: true, downloaded: true} with expires_ms 30 min after the
+// download, and clip_content is a File with the exact bytes; a tap afterwards is Ok and changes
+// nothing; unknown ids are NotFound for download_clip and clip_thumbnail.
 #[test]
 fn clipboard_between_my_devices_through_the_ffi() {
     let ta = tempfile::tempdir().unwrap();
@@ -65,6 +66,8 @@ fn clipboard_between_my_devices_through_the_ffi() {
         assert_eq!(t.received_file, None);
         assert_eq!(t.kind, FfiFavoriteKind::Text);
 
+        // The download starts once the offer arrives, so after this moment.
+        let before = lp_model::wall_ms() as i64;
         let path = ta.path().join("Report.pdf");
         let content: Vec<u8> = (0..20_000u32).map(|i| (i % 251) as u8).collect();
         std::fs::write(&path, &content).unwrap();
@@ -89,18 +92,18 @@ fn clipboard_between_my_devices_through_the_ffi() {
         assert_eq!(f.id, id, "same id on every device");
         assert_eq!(f.from_device_name.as_deref(), Some("Studio"));
         assert_eq!(f.byte_size, Some(20_000));
-        assert_eq!(
-            f.received_file,
-            Some(FfiReceivedFile {
-                requested: false,
-                downloaded: false,
-                expires_ms: f.copied_ms + 30 * 60_000,
-            })
-        );
-        assert_eq!(
-            b.clip_content(id.clone()).await,
-            Ok(FfiClipContent::Unavailable)
-        );
+        let r = f.received_file.unwrap();
+        assert!(r.requested, "wanted as soon as it is listed: {r:?}");
+        if !r.downloaded {
+            assert_eq!(
+                r,
+                FfiReceivedFile {
+                    requested: true,
+                    downloaded: false,
+                    expires_ms: f.copied_ms + 30 * 60_000,
+                }
+            );
+        }
 
         assert!(matches!(
             a.set_clip_thumbnail(id.clone(), vec![1; 30_000]).await,
@@ -115,16 +118,20 @@ fn clipboard_between_my_devices_through_the_ffi() {
         })
         .await;
 
-        let before = lp_model::wall_ms() as i64;
-        b.download_clip(id.clone()).await.unwrap();
-        wait_for("downloaded", 15, || async {
+        wait_for("downloaded without a tap", 15, || async {
             clip_of(&b, "Report.pdf")
                 .await
                 .and_then(|c| c.received_file)
-                // The file lands a moment before its download time is stored.
-                .is_some_and(|r| r.downloaded && r.expires_ms >= before + 30 * 60_000)
+                .is_some_and(|r| r.downloaded)
         })
         .await;
+        let after_download = clip_of(&b, "Report.pdf").await.unwrap().received_file;
+        // A tap on a file that is already here changes nothing.
+        b.download_clip(id.clone()).await.unwrap();
+        assert_eq!(
+            clip_of(&b, "Report.pdf").await.unwrap().received_file,
+            after_download
+        );
         let r = clip_of(&b, "Report.pdf")
             .await
             .unwrap()

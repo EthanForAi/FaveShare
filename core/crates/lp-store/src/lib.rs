@@ -20,6 +20,8 @@
 //! [`Store`] implements [`lp_model::SyncStore`] and [`lp_model::AssetStore`].
 
 mod assets;
+mod clip_auto;
+mod clipboard_batch;
 mod clips;
 mod desktop_clip;
 mod history;
@@ -37,12 +39,17 @@ mod util;
 pub use assets::{
     DedupeHint, GcReport, ImportOptions, LocalState, RecoveryReport, SaveResult, RECENT_OPEN_MS,
 };
+pub use clip_auto::{
+    pick_auto_downloads, ClipAutoRules, CLIP_AUTO_DOWNLOAD_MAX_BYTES, CLIP_REMOVED_KEEP,
+};
+pub use clipboard_batch::{BatchSweep, ClipboardBatchInfo, ClipboardFile, CLIPBOARD_GRACE_MS};
 pub use desktop_clip::{
     pick_desktop_clip, DesktopClipAction, DesktopClipPick, DesktopClipRules,
     DESKTOP_CLIP_APPLIED_KEEP, DESKTOP_CLIP_AUTO_MAX_BYTES,
 };
 pub use history::{
-    CleanupReport, ClipContent, HistoryClip, HistoryPolicy, HistoryStore, NewClip, StoredAs,
+    CleanupReport, ClipContent, ClipSaveOutcome, HistoryClip, HistoryPolicy, HistoryStore, NewClip,
+    StoredAs,
 };
 pub use library::{
     CollectionInfo, FavoriteDetail, FavoriteSummary, LibraryCounts, NewText, TrashItem,

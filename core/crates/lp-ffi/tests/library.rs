@@ -940,12 +940,13 @@ fn history_paging_search_and_policy() {
     });
 }
 
-// Case: settings: read the defaults, write every field with unusual values (0 = forever,
-// -1 = always, many excluded apps with unicode, clipboard sharing off, 1-minute and 1440-minute
+// Case: settings: read the defaults, write every field with unusual values (0 = forever, 100 MB,
+// many excluded apps with unicode, clipboard sharing off, 1-minute and 1440-minute
 // clip files), read back; then clip-file minutes out of range (0, 1441, u32::MAX); storage
 // report and maintenance on a small library.
-// Expected: defaults are history on / 30 days / 500 MB / skip concealed / no excluded apps /
-// 20 MB / check clipboard / not paused / clipboard sharing on / 30 minutes; what is written is
+// Expected: defaults are history on / 1 day / 500 MB / skip concealed / no excluded apps /
+// Always (-1) / check clipboard / not paused / clipboard sharing on / 30 minutes (1 day and
+// Always since 1.2.1); what is written is
 // read back exactly; clip-file minutes are clamped to 1..=1440 (0 → 1, 1441 and u32::MAX →
 // 1440) with the other fields unchanged; the storage
 // report counts the imported file's bytes under favorites; maintenance with nothing to clean
@@ -959,11 +960,11 @@ fn settings_storage_and_maintenance() {
             n.settings().await.unwrap(),
             FfiSettings {
                 history_enabled: true,
-                history_retention_days: 30,
+                history_retention_days: 1,
                 history_cache_limit_mb: 500,
                 skip_concealed: true,
                 excluded_apps: vec![],
-                phone_auto_download_mb: 20,
+                phone_auto_download_mb: -1,
                 check_clipboard_on_open: true,
                 sync_paused: false,
                 clipboard_sync: true,
@@ -978,7 +979,7 @@ fn settings_storage_and_maintenance() {
             history_cache_limit_mb: 2048,
             skip_concealed: false,
             excluded_apps: vec!["com.a".into(), "com.例子.密码".into(), "com.c".into()],
-            phone_auto_download_mb: -1,
+            phone_auto_download_mb: 100,
             check_clipboard_on_open: false,
             sync_paused: false,
             clipboard_sync: false,

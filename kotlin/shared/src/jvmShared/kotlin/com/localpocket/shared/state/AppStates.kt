@@ -14,6 +14,10 @@ import kotlinx.coroutines.launch
 /**
  * History (never synced): search (debounced), pin, remove, clear, star to save, and recording
  * a clip (the Paste button; the Windows clipboard watcher). Saving is gated by [canAdd].
+ * History → Favorites: the star on a favorited clip removes the favorite (a Team one after
+ * [teamConfirm]; Undo restores it), "Save to collection" saves one clip or the selection
+ * ([Ui.selecting]). Reloads on HistoryChanged and LibraryChanged (the star follows a favorite
+ * deleted or restored in Favorites or on another device).
  */
 class HistoryState(
     core: FaveCore,
@@ -21,7 +25,18 @@ class HistoryState(
     private val searchDebounceMs: Long = 250,
     private val canAdd: () -> Boolean = { true },
 ) : StateHolder(core, scope) {
-    data class Ui(val search: String = "", val clips: List<HistoryClip> = emptyList(), val loaded: Boolean = false)
+    data class Ui(
+        val search: String = "", val clips: List<HistoryClip> = emptyList(), val loaded: Boolean = false,
+        /** Selection mode (Android long-press; batch "Save to collection"). */
+        val selecting: Boolean = false,
+        val selected: Set<String> = emptySet(),
+    )
+
+    /**
+     * The last History → Favorites message: [success] = all saved (else a warning), [undoFavoriteId]
+     * = Undo restores that favorite ([undo]).
+     */
+    data class Notice(val text: String, val success: Boolean = true, val undoFavoriteId: String? = null)
 
     private val _ui = MutableStateFlow(Ui())
     val ui: StateFlow<Ui> = _ui.asStateFlow()
@@ -33,16 +48,31 @@ class HistoryState(
     private val _paywall = MutableStateFlow(false)
     val paywallRequested: StateFlow<Boolean> = _paywall.asStateFlow()
 
+    private val _saveNotice = MutableStateFlow<Notice?>(null)
+    /** Message after "Save to collection" or the star turned off (with Undo). */
+    val saveNotice: StateFlow<Notice?> = _saveNotice.asStateFlow()
+
+    private val _teamConfirm = MutableStateFlow<HistoryClip?>(null)
+    /** A Team favorite waits for "Remove for everyone" ([confirmUnfavorite]) or Cancel ([cancelUnfavorite]). */
+    val teamConfirm: StateFlow<HistoryClip?> = _teamConfirm.asStateFlow()
+
     private var searchJob: Job? = null
 
     init {
-        reloadOn({ it == CoreEvent.HistoryChanged }) { reload() }
+        reloadOn({ it == CoreEvent.HistoryChanged || it == CoreEvent.LibraryChanged }) { reload() }
     }
 
     suspend fun reload() {
         val q = _ui.value.search
         val clips = core.history(q.trim())
-        _ui.update { if (it.search != q) it else it.copy(clips = clips, loaded = true) }
+        _ui.update {
+            if (it.search != q) it
+            else {
+                // Clips removed meanwhile leave the selection (a search keeps hidden ones selected).
+                val kept = if (q.isEmpty()) it.selected.intersect(clips.map { c -> c.id }.toSet()) else it.selected
+                it.copy(clips = clips, loaded = true, selected = kept)
+            }
+        }
     }
 
     fun setSearch(text: String) {
@@ -74,8 +104,73 @@ class HistoryState(
         return r
     }
 
-    fun clearNotice() { _notice.value = null }
+    fun clearNotice() { _notice.value = null; _saveNotice.value = null }
     fun dismissPaywall() { _paywall.value = false }
+
+    // History → Favorites
+
+    /**
+     * The star: saves a clip that is not a favorite ([save]); on a favorite it removes it, at
+     * once for Only me, after [teamConfirm] for a Team favorite.
+     */
+    suspend fun star(clip: HistoryClip) {
+        if (!clip.favorited) { save(clip.id); return }
+        if (clip.favoriteTeam) { _teamConfirm.value = clip; return }
+        unfavorite(clip)
+    }
+
+    /** The star turned off: the favorite goes to Recently Deleted (not paywalled). Returns its id. */
+    suspend fun unfavorite(clip: HistoryClip): String? {
+        val fav = attempt { core.unfavoriteClip(clip.id) } ?: return null
+        _saveNotice.value = Notice(SaveClipsText.removed, success = true, undoFavoriteId = fav)
+        _notice.value = SaveClipsText.removed
+        return fav
+    }
+
+    /** "Remove for everyone" on the Team confirmation. */
+    suspend fun confirmUnfavorite(): String? {
+        val c = _teamConfirm.value ?: return null
+        _teamConfirm.value = null
+        return unfavorite(c)
+    }
+
+    fun cancelUnfavorite() { _teamConfirm.value = null }
+
+    /** Undo after the star was turned off: restores the favorite. */
+    fun undo(favoriteId: String) = action {
+        core.restore(listOf(favoriteId))
+        if (_saveNotice.value?.undoFavoriteId == favoriteId) _saveNotice.value = null
+    }
+
+    /**
+     * "Save to collection" for [ids] (`collectionId` null = Unsorted, named [collectionName]).
+     * Gated like the star. Leaves selection mode. Returns the toast, or null when gated or failed.
+     */
+    suspend fun saveToCollection(ids: List<String>, collectionId: String?, collectionName: String?): SaveClipsText.Toast? {
+        if (ids.isEmpty()) return null
+        if (!canAdd()) { _paywall.value = true; return null }
+        val clips = _ui.value.clips
+        val from = ids.firstNotNullOfOrNull { id -> clips.firstOrNull { it.id == id }?.takeIf { it.receivedFile?.downloaded == false }?.fromDevice }
+        val r = attempt { core.saveClips(ids, collectionId) } ?: return null
+        val toast = SaveClipsText.toast(r, if (collectionId == null) null else collectionName, from)
+        _saveNotice.value = Notice(toast.text, success = toast.allSaved)
+        _notice.value = toast.text
+        exitSelection()
+        return toast
+    }
+
+    /** "Save to collection" on one row: not offered for a clip still on another device. */
+    fun canSaveToCollection(clip: HistoryClip): Boolean = clip.receivedFile?.downloaded != false
+
+    // Selection mode
+
+    fun startSelection(id: String? = null) = _ui.update { it.copy(selecting = true, selected = if (id != null) setOf(id) else emptySet()) }
+    fun toggleSelected(id: String) = _ui.update {
+        it.copy(selecting = true, selected = if (id in it.selected) it.selected - id else it.selected + id)
+    }
+    fun exitSelection() = _ui.update { it.copy(selecting = false, selected = emptySet()) }
+    /** "%lld selected" for the selection bar. */
+    val selectionTitle: String get() = SaveClipsText.selected(_ui.value.selected.size)
 }
 
 /**
@@ -286,7 +381,7 @@ class SettingsState(core: FaveCore, scope: CoroutineScope) : StateHolder(core, s
 
     companion object {
         /** The choices the Apple apps offer. */
-        val retentionChoices = listOf(7, 30, 90, 0)
+        val retentionChoices = listOf(1, 7, 30, 90, 0)
         val cacheLimitChoicesMB = listOf(200, 500, 1024, 2048)
         val autoDownloadChoicesMB = listOf(5, 20, 100, -1)
     }

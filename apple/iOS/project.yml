@@ -16,7 +16,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.2.2"
-    CURRENT_PROJECT_VERSION: "25"
+    CURRENT_PROJECT_VERSION: "28"
     TARGETED_DEVICE_FAMILY: "1"
     # Simulator builds need no team: ad-hoc "Sign to Run Locally" keeps the App Group entitlement.
     # For device builds set DEVELOPMENT_TEAM and CODE_SIGN_STYLE: Automatic (see docs/agents/ios-app.md).
@@ -138,10 +138,12 @@ targets:
             NSExtensionActivationRule:
               NSExtensionActivationSupportsText: true
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
-              NSExtensionActivationSupportsImageWithMaxCount: 20
-              NSExtensionActivationSupportsMovieWithMaxCount: 10
-              NSExtensionActivationSupportsFileWithMaxCount: 20
-              NSExtensionActivationSupportsAttachmentsWithMaxCount: 20
+              # Up to 50 items (20 videos) in one share: sent as one batch (docs/batch-clipboard.md);
+              # files are streamed, so memory stays flat. The protocol allows 100.
+              NSExtensionActivationSupportsImageWithMaxCount: 50
+              NSExtensionActivationSupportsMovieWithMaxCount: 20
+              NSExtensionActivationSupportsFileWithMaxCount: 50
+              NSExtensionActivationSupportsAttachmentsWithMaxCount: 50
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.localpocket.ios.share

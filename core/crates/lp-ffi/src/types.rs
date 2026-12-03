@@ -499,6 +499,62 @@ impl From<store::SaveResult> for FfiSaveResult {
     }
 }
 
+/// A History clip to save, with the file path the app resolved from its bookmark (if any).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiClipToSave {
+    pub clip_id: String,
+    pub resolved_path: Option<String>,
+}
+
+/// What happened to one clip in `save_clips_to_collection`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiClipSaveOutcome {
+    /// A new favorite in the collection.
+    Saved { result: FfiSaveResult },
+    /// It was already a favorite elsewhere and moved into the collection.
+    Moved { favorite_id: String },
+    /// It was already a favorite in the collection; nothing changed.
+    AlreadyThere { favorite_id: String },
+    /// An image or file still on another of my devices: download it first.
+    NotDownloaded,
+    /// The original file is gone (the clip is marked).
+    SourceMissing,
+    /// The clip was removed or expired.
+    NotFound,
+    /// Anything else (disk full, I/O error…): the core's message, for the log.
+    Failed { message: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiClipSave {
+    pub clip_id: String,
+    pub outcome: FfiClipSaveOutcome,
+}
+
+impl From<(RecordId, store::ClipSaveOutcome)> for FfiClipSave {
+    fn from((id, o): (RecordId, store::ClipSaveOutcome)) -> Self {
+        use store::ClipSaveOutcome as O;
+        FfiClipSave {
+            clip_id: id.to_hex(),
+            outcome: match o {
+                O::Saved(r) => FfiClipSaveOutcome::Saved { result: r.into() },
+                O::Moved(f) => FfiClipSaveOutcome::Moved {
+                    favorite_id: f.to_hex(),
+                },
+                O::AlreadyThere(f) => FfiClipSaveOutcome::AlreadyThere {
+                    favorite_id: f.to_hex(),
+                },
+                O::NotDownloaded => FfiClipSaveOutcome::NotDownloaded,
+                O::SourceMissing => FfiClipSaveOutcome::SourceMissing,
+                O::NotFound => FfiClipSaveOutcome::NotFound,
+                O::Failed(e) => FfiClipSaveOutcome::Failed {
+                    message: e.to_string(),
+                },
+            },
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct FfiTrashItem {
     pub id: String,
@@ -627,8 +683,11 @@ pub struct FfiHistoryClip {
     pub stored_as: FfiStoredAs,
     pub pinned: bool,
     pub source_missing: bool,
-    /// The favorite created from this clip, if any.
+    /// The favorite created from this clip, while it is live (deleting it anywhere clears this;
+    /// restoring it brings it back). History shows the star from it.
     pub favorited_as: Option<String>,
+    /// That favorite is in a Team collection: removing it from History removes it for the team.
+    pub favorite_team: bool,
     pub mime: Option<String>,
     /// Name of the device it was copied on, when it came from another of your devices.
     pub from_device_name: Option<String>,
@@ -660,10 +719,11 @@ pub struct FfiDesktopClip {
     pub action: FfiDesktopClipAction,
 }
 
-/// A clipboard file copied on another of your devices (downloaded only on tap).
+/// A clipboard file copied on another of your devices (downloads by itself when it qualifies,
+/// see `lp_store::clip_auto`; otherwise on a tap).
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct FfiReceivedFile {
-    /// The user tapped to download it.
+    /// Being downloaded or downloaded: the user tapped it, or it downloads by itself.
     pub requested: bool,
     /// The file is on this device.
     pub downloaded: bool,
@@ -697,6 +757,7 @@ impl From<store::HistoryClip> for FfiHistoryClip {
             pinned: c.pinned,
             source_missing: c.source_missing,
             favorited_as: c.favorited_as.map(|f| f.to_hex()),
+            favorite_team: false,
             from_device_name: None,
             received_file: None,
             mime: c.mime,
@@ -764,6 +825,16 @@ impl From<FfiNewClip> for store::NewClip {
             copied_at_ms: None,
         }
     }
+}
+
+/// One file of a clipboard batch (`files_for_clipboard`).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiClipboardFile {
+    pub clip_id: String,
+    /// Absolute path to put on the clipboard.
+    pub path: String,
+    /// False when only the stored file (no name, no extension) could be given.
+    pub named: bool,
 }
 
 /// A clip's content, for copying it again.
@@ -2137,6 +2208,7 @@ mod conversion_tests {
                 pinned: true,
                 source_missing: false,
                 favorited_as: Some(hex16("b2")),
+                favorite_team: false,
                 mime: Some("image/png".into()),
                 from_device_name: None,
                 received_file: None,
@@ -2174,6 +2246,7 @@ mod conversion_tests {
                 pinned: false,
                 source_missing: true,
                 favorited_as: None,
+                favorite_team: false,
                 mime: None,
                 from_device_name: None,
                 received_file: None,
@@ -2891,7 +2964,8 @@ mod conversion_tests {
                 fd.clipboard_sync,
                 fd.clip_file_minutes
             ),
-            (true, 30, 500, true, 0, 20, true, false, true, 30),
+            // 1 day of History and "Download automatically: Always" since 1.2.1.
+            (true, 1, 500, true, 0, -1, true, false, true, 30),
             "the documented defaults"
         );
         assert_eq!(store::Settings::from(fd), d);

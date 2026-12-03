@@ -65,6 +65,19 @@ interface FaveCore {
     /** Returns the clip id, or null if it repeated the latest clip (its time is updated). */
     suspend fun recordClip(clip: NewClip): String?
     suspend fun favoriteFromHistory(clipId: String): SaveResult
+    /**
+     * "Save to collection…" from History, for one clip or a selection (`collectionId` null =
+     * Unsorted; a Team collection shares them with the team). New favorites land in the
+     * collection; clips that are already favorites move there; images or files still on another
+     * device are skipped ([SaveClipsResult.notDownloaded]). Throws only when the collection is gone.
+     */
+    suspend fun saveClips(ids: List<String>, toCollection: String?): SaveClipsResult = throw CoreError.NotFound()
+    /**
+     * The star turned off in History: the clip's favorite goes to Recently Deleted on every device
+     * that has it (a Team favorite leaves teammates' devices too), like Delete in Favorites.
+     * Returns its id for Undo ([restore]), or null when it was not a favorite.
+     */
+    suspend fun unfavoriteClip(id: String): String? = null
     suspend fun setClipPinned(id: String, pinned: Boolean)
     suspend fun removeClips(ids: List<String>)
     suspend fun clearHistory()
@@ -122,6 +135,27 @@ interface FaveCore {
     suspend fun counts(): LibraryCounts
     /** The content of a history clip, for copying it again. */
     suspend fun clipContent(id: String): ClipContent
+
+    // Clipboard batches (docs/batch-clipboard.md)
+    /**
+     * The received files of [ids] to put on the clipboard as one batch, in that order, each under its
+     * real name (unique within the batch). Text clips, clips not from another device and files not
+     * here are left out. Write them, then call [clipboardWritten].
+     */
+    suspend fun filesForClipboard(ids: List<String>): List<ClipboardFile> {
+        val all = history("").associateBy { it.id }
+        return ids.mapNotNull { id ->
+            val c = all[id]?.takeIf { !it.kind.isTextual && it.fromDevice != null } ?: return@mapNotNull null
+            (clipContent(id) as? ClipContent.File)?.let { ClipboardFile(id, it.path, true) }
+        }
+    }
+    /** The newest batch is on the clipboard; [change] is the clipboard's sequence number right after. */
+    suspend fun clipboardWritten(change: Long) {}
+    /**
+     * The clipboard is at [change] (every change the app notices, and once at start). Another number
+     * than the batch's own write starts its 15-minute grace period.
+     */
+    suspend fun clipboardChanged(change: Long) {}
     /** Connect to a device by address (manual entry when multicast is blocked). Kept across restarts. */
     suspend fun addPeer(host: String, port: Int)
 

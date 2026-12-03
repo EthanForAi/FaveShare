@@ -315,8 +315,8 @@ fn remote_file(size: u64, seed: u8) -> lp_model::FavoriteRecord {
 
 // Case: a 1 MiB and a 500 MiB remote file (each with a thumbnail) on a desktop, a phone, a phone
 // with auto-download -1 and a phone with keep offline.
-// Expected: desktop wants 4, largest last; phone wants 3 (not the big file) and the big file is
-// Remote until request_download adds it; always-download phone wants 2; keep-offline goes from 1 to
+// Expected: desktop wants 4, largest last; phone set to "Up to 20 MB" wants 3 (not the big
+// file) and the big file is Remote until request_download adds it; always-download phone wants 2; keep-offline goes from 1 to
 // 2 and keep_offline is true.
 #[test]
 fn wanted_by_profile() {
@@ -336,6 +336,10 @@ fn wanted_by_profile() {
 
     let pd = tempfile::tempdir().unwrap();
     let (phone, _) = open_with(pd.path(), "iPhone", Profile::Phone);
+    // "Up to 20 MB" (the default is Always since 1.2.1).
+    phone
+        .set_setting("phone_auto_download_mb", &serde_json::json!(20))
+        .unwrap();
     for r in [&small, &big] {
         phone
             .put_merged(SyncRecord::Favorite(r.clone()), vec![])
@@ -368,9 +372,12 @@ fn wanted_by_profile() {
         .put_merged(SyncRecord::Favorite(big.clone()), vec![])
         .unwrap();
     assert_eq!(phone2.wanted().unwrap().len(), 2);
-    // Keep offline.
+    // Keep offline ("Up to 20 MB").
     let pd3 = tempfile::tempdir().unwrap();
     let (phone3, _) = open_with(pd3.path(), "iPhone", Profile::Phone);
+    phone3
+        .set_setting("phone_auto_download_mb", &serde_json::json!(20))
+        .unwrap();
     phone3
         .put_merged(SyncRecord::Favorite(big.clone()), vec![])
         .unwrap();

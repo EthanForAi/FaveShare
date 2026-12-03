@@ -117,6 +117,13 @@ One card, two ways out:
    computers first. Each row: the device's kind icon and name; "Nearby" under it when it is
    online (Android: `online`; iPhone extension: its Bonjour browse found the device's
    instance). Tapping a row sends everything shown on the card to that device.
+   - What each shared item is (Save and Send alike): a shared **file** stays a file, with its
+     own name and extension, so the receiving clipboard gets the file — text-type files too
+     (.txt, .md, .csv, .json, .log, code), although their apps also offer them as plain text.
+     The iPhone extension treats an item as a file when it offers its file URL (Files does), its
+     first type is a document (a PDF that also offers its text), its suggested name is a text
+     file's, or its text type hands over a file. Only shared text (a selection, a note) is
+     text, and only a web URL is a link. Android: a stream (`EXTRA_STREAM`) is always a file.
    - While sending: "Sending to %@…" with a progress bar (bytes from the progress callback;
      text-only sends show an indeterminate bar).
    - Done: "Sent to %@" with the check mark, then the card closes after 0.9 s, like Save.
@@ -146,6 +153,14 @@ One card, two ways out:
     (a single link stays a link); exactly one picture and nothing else → the picture (image
     data and its file, so it pastes into chats, documents and AI coding tools); otherwise →
     all the files (text items are left out; they are in History).
+  - Computers put files on the clipboard as **one batch** (`docs/batch-clipboard.md`): the
+    core's `files_for_clipboard(ids)` gives each file under its real name in a folder of its
+    own (names unique within the batch, hard links), all of them in one paste (Mac: one
+    `NSPasteboardItem` per file URL; Windows: one `CF_HDROP` + `Preferred DropEffect` copy).
+    Several files carry no image data. The app then calls `clipboard_written(change)`, and
+    reports every clipboard change it sees with `clipboard_changed(change)`; a batch is deleted
+    15 minutes after the clipboard changed (History keeps the files). History's Copy of a
+    received file uses a batch too.
   - Writing the clipboard must not be captured again as a new History clip (use the same
     path History's "Copy" uses).
   - Toast: one item: "%1$@ from %2$@ · copied, ready to paste" where %1$@ is "Photo",

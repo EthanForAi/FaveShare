@@ -799,7 +799,12 @@ impl LocalPocketNode {
                             (c.downloaded_at_ms.unwrap_or(c.copied_at_ms) + ttl) as i64
                         },
                     });
+                // The star follows the favorite: off once it is deleted (here, in Favorites
+                // or on another device), on again when it is restored.
+                let live = store.clip_favorite(&c)?;
                 let mut f: FfiHistoryClip = c.into();
+                f.favorited_as = live.map(|(id, _)| id.to_hex());
+                f.favorite_team = live.is_some_and(|(_, team)| team);
                 f.from_device_name = from.map(|d| store.device_display_name(&d));
                 f.received_file = received;
                 out.push(f);
@@ -843,6 +848,64 @@ impl LocalPocketNode {
         op_result
     }
 
+    /// "Save to collection…" from History, for one clip or a selection (`collection_id`
+    /// `None` = Unsorted). New favorites land in the collection; clips that are already
+    /// favorites move there. Each clip gets its own outcome (see
+    /// `lp_store::Store::save_clips_to_collection`); the call fails only for a missing
+    /// collection or a malformed id. File clips carry the path the app resolved.
+    pub async fn save_clips_to_collection(
+        &self,
+        clips: Vec<FfiClipToSave>,
+        collection_id: Option<String>,
+    ) -> Result<Vec<FfiClipSave>, FfiError> {
+        let op_detail = format!(
+            "{} to={}",
+            ids_list(&clips.iter().map(|c| c.clip_id.clone()).collect::<Vec<_>>()),
+            short_opt(&collection_id)
+        );
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                let ids = clips
+                    .iter()
+                    .map(|c| rid(&c.clip_id))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let resolved = clips
+                    .iter()
+                    .zip(&ids)
+                    .filter_map(|(c, id)| c.resolved_path.as_ref().map(|p| (*id, PathBuf::from(p))))
+                    .collect::<Vec<_>>();
+                let collection = opt_rid(&collection_id)?;
+                Ok(n.store()
+                    .save_clips_to_collection(&ids, &resolved, collection)?
+                    .into_iter()
+                    .map(FfiClipSave::from)
+                    .collect::<Vec<_>>())
+            })
+            .await
+        }
+        .await;
+        op_log("clip.save_to_collection", &op_detail, &op_result);
+        op_result
+    }
+
+    /// The star turned off in History: the clip's favorite goes to Recently Deleted on every
+    /// device that has it (teammates' too for a Team favorite), like Delete in Favorites.
+    /// Returns its id for Undo (`restore`), or `None` when the clip is not a live favorite.
+    pub async fn unfavorite_clip(&self, clip_id: String) -> Result<Option<String>, FfiError> {
+        let op_detail = format!("clip={}", short(&clip_id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                Ok(n.store()
+                    .unfavorite_clip(&rid(&clip_id)?)?
+                    .map(|f| f.to_hex()))
+            })
+            .await
+        }
+        .await;
+        op_log("clip.unfavorite", &op_detail, &op_result);
+        op_result
+    }
+
     /// A clip's content, for copying it again.
     pub async fn clip_content(&self, id: String) -> Result<FfiClipContent, FfiError> {
         self.blocking(move |n| {
@@ -855,6 +918,94 @@ impl LocalPocketNode {
                 });
             }
             Ok(clip_content(c))
+        })
+        .await
+    }
+
+    /// The received files of `ids` for the clipboard, in that order, each under its real name
+    /// in a folder of their own ("batch", docs/batch-clipboard.md): names unique within the
+    /// batch, hard links (no extra space) or copies. Write the paths to the clipboard, then call
+    /// `clipboard_written` with the clipboard's change count. Text clips, clips not received
+    /// from another device and files not here are skipped. The batch stays while it is on the
+    /// clipboard and is deleted 15 minutes after the clipboard changed; the files' History rows
+    /// keep their own copy.
+    pub async fn files_for_clipboard(
+        &self,
+        ids: Vec<String>,
+    ) -> Result<Vec<FfiClipboardFile>, FfiError> {
+        let asked = ids.len();
+        let op_result: Result<_, FfiError> = self
+            .blocking(move |n| {
+                let ids = ids.iter().map(|i| rid(i)).collect::<Result<Vec<_>, _>>()?;
+                let files = n.store().files_for_clipboard(&ids, wall_ms())?;
+                let mut kinds: std::collections::BTreeMap<&'static str, usize> = Default::default();
+                let mut bytes = 0u64;
+                for f in &files {
+                    if let Ok(c) = n.store().history().get(&f.clip_id) {
+                        *kinds.entry(c.kind.as_str()).or_default() += 1;
+                        bytes += c.byte_size.unwrap_or(0);
+                    }
+                }
+                let kinds = kinds
+                    .iter()
+                    .map(|(k, v)| format!("{k}:{v}"))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                let unnamed = files.iter().filter(|f| !f.named).count();
+                Ok((files, kinds, bytes, unnamed))
+            })
+            .await;
+        let detail = match &op_result {
+            Ok((files, kinds, bytes, unnamed)) => format!(
+                "asked={asked} files={} kinds={kinds} bytes={bytes} unnamed={unnamed}",
+                files.len()
+            ),
+            Err(_) => format!("asked={asked}"),
+        };
+        op_log("clip.batch", &detail, &op_result);
+        op_result.map(|(files, ..)| {
+            files
+                .into_iter()
+                .map(|f| FfiClipboardFile {
+                    clip_id: f.clip_id.to_hex(),
+                    path: path_str(&f.path),
+                    named: f.named,
+                })
+                .collect()
+        })
+    }
+
+    /// The app wrote the newest `files_for_clipboard` batch to the clipboard; `change` is the
+    /// clipboard's change count right after (Mac `changeCount`, Windows
+    /// `GetClipboardSequenceNumber`).
+    pub async fn clipboard_written(&self, change: i64) -> Result<(), FfiError> {
+        self.blocking(move |n| Ok(n.store().clipboard_written(change)?))
+            .await
+    }
+
+    /// The app saw the clipboard at `change`: on every change it notices (its own writes
+    /// included) and once when it starts. Any count other than the batch's own write means the
+    /// batch left the clipboard; its files are deleted 15 minutes later. Cheap when nothing is
+    /// on the clipboard from FaveShare.
+    pub async fn clipboard_changed(&self, change: i64) -> Result<(), FfiError> {
+        let r: Result<bool, FfiError> = self
+            .blocking(move |n| Ok(n.store().clipboard_changed(change, wall_ms())?))
+            .await;
+        match &r {
+            Ok(true) => op_note("clip.batch_replaced", ""),
+            Ok(false) => {}
+            Err(_) => op_log("clip.batch_replaced", "", &r),
+        }
+        r.map(|_| ())
+    }
+
+    /// Deletes clipboard batches whose 15 minutes are over (the core also does this every
+    /// minute). `now_ms` stands in for the clock (tests); `None` = now. Returns how many batch
+    /// folders were deleted.
+    pub async fn sweep_clipboard_batches(&self, now_ms: Option<i64>) -> Result<u32, FfiError> {
+        self.blocking(move |n| {
+            let now = now_ms.map(|t| t.max(0) as u64).unwrap_or_else(wall_ms);
+            Ok(n.store().sweep_clipboard_batches(now)?.removed as u32)
         })
         .await
     }
@@ -980,7 +1131,7 @@ impl LocalPocketNode {
     pub async fn remove_clips(&self, ids: Vec<String>) -> Result<u64, FfiError> {
         let op_detail = ids_list(&ids);
         let op_result: Result<_, FfiError> = async {
-            self.blocking(move |n| Ok(n.store().history().remove(&rids(&ids)?)? as u64))
+            self.blocking(move |n| Ok(n.store().remove_clips(&rids(&ids)?)? as u64))
                 .await
         }
         .await;
@@ -991,11 +1142,8 @@ impl LocalPocketNode {
     /// Clears history except pinned clips; returns how many were removed.
     pub async fn clear_history(&self) -> Result<u64, FfiError> {
         let op_detail = String::new();
-        let op_result: Result<_, FfiError> = async {
-            self.blocking(|n| Ok(n.store().history().clear()? as u64))
-                .await
-        }
-        .await;
+        let op_result: Result<_, FfiError> =
+            async { self.blocking(|n| Ok(n.store().clear_clips()? as u64)).await }.await;
         op_log("clip.clear_history", &op_detail, &op_result);
         op_result
     }
@@ -1527,7 +1675,13 @@ impl LocalPocketNode {
                 if old.sync_paused != new.sync_paused {
                     n.set_sync_paused(new.sync_paused)?;
                 }
-                if old.phone_auto_download_mb != new.phone_auto_download_mb {
+                // What downloads by itself depends on these (favorites' files on a phone, and
+                // clipboard files from my other devices everywhere).
+                if old.phone_auto_download_mb != new.phone_auto_download_mb
+                    || old.clipboard_sync != new.clipboard_sync
+                    || old.history_enabled != new.history_enabled
+                    || old.clip_file_minutes != new.clip_file_minutes
+                {
                     n.notify_assets_changed();
                 }
                 Ok(old.sync_paused && !new.sync_paused)

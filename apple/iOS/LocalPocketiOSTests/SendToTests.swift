@@ -24,12 +24,25 @@ final class FakeShareSender: ShareSending {
     /// What each send got, with whether each file existed at send time.
     var sent: [(target: String, items: [SendItem], filesExisted: [Bool])] = []
     var browsed = 0
+    /// How long a browse takes / a send takes before it answers (0: at once).
+    var browseDelay: Duration = .zero
+    var sendDelay: Duration = .zero
+    /// "browse-start", "browse-end", "send" in the order they happened.
+    var events: [String] = []
 
     init(_ targets: [SendTarget]) { list = targets }
     func targets() -> [SendTarget] { list }
-    func browse() async -> (instances: Set<String>, endpoints: [String]) { browsed += 1; return (seen, []) }
+    func browse() async -> (instances: Set<String>, endpoints: [String]) {
+        browsed += 1
+        events.append("browse-start")
+        if browseDelay > .zero { try? await Task.sleep(for: browseDelay) }
+        events.append("browse-end")
+        return (seen, [])
+    }
     func send(to target: SendTarget, items: [SendItem], progress: @escaping SendProgressHandler) async throws -> SendOutcome {
+        events.append("send")
         sent.append((target.id, items, items.map { $0.fileURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? true }))
+        if sendDelay > .zero { try? await Task.sleep(for: sendDelay) }
         for (d, t) in progressSteps { progress(d, t) }
         return try result.get()
     }
@@ -156,6 +169,61 @@ final class ShareSendTests: XCTestCase {
         XCTAssertEqual(m.phase, .sent(name: "Studio Mac"))
         XCTAssertEqual(m.sendRows["mac1"], .idle)
         XCTAssertEqual(fake.sent.count, cases.count + 1)
+    }
+
+    func testASendWaitsForTheBrowseThatIsStillRunning() async {
+        // Case (2026-12-03 report): the card's browse takes 300 ms; the Mac is tapped while it runs.
+        // Expected: the send starts only after the browse ended (so it gets the Mac's fresh address),
+        // there is exactly one browse, the Mac is marked Nearby, and the send succeeds.
+        let fake = FakeShareSender([mac])
+        fake.seen = ["lp-mac"]
+        fake.browseDelay = .milliseconds(300)
+        let m = model(fake)
+        m.items = [textItem("x")]
+        m.phase = .ready
+        let browse = Task { await m.discover() }
+        await Task.yield()
+        await m.send(to: mac)
+        await browse.value
+        XCTAssertEqual(fake.events, ["browse-start", "browse-end", "send"])
+        XCTAssertEqual(fake.browsed, 1)
+        XCTAssertEqual(m.targets.map(\.online), [true])
+        XCTAssertEqual(m.phase, .sent(name: "Studio Mac"))
+    }
+
+    func testASendBeforeAnyBrowseBrowsesFirstAndOnlyOnce() async {
+        // Case: a send with no browse started yet, then discover() again (as load would).
+        // Expected: the send browses first; the later discover() reuses that browse (one browse in all).
+        let fake = FakeShareSender([mac])
+        let m = model(fake)
+        m.items = [textItem("x")]
+        m.phase = .ready
+        await m.send(to: mac)
+        await m.discover()
+        XCTAssertEqual(fake.events, ["browse-start", "browse-end", "send"])
+        XCTAssertEqual(fake.browsed, 1)
+    }
+
+    func testASecondTapDuringTheSubscriptionCheckSendsNothingMore() async {
+        // Case (2026-12-03 report): the subscription check takes 200 ms; the Mac is tapped twice
+        // within it, and once more while the first send is still running.
+        // Expected: one send only; the row shows sending meanwhile; the card ends as Sent.
+        let fake = FakeShareSender([mac])
+        fake.sendDelay = .milliseconds(200)
+        let m = model(fake)
+        m.sendingAllowed = { try? await Task.sleep(for: .milliseconds(200)); return true }
+        m.items = [textItem("x")]
+        m.phase = .ready
+        let first = Task { await m.send(to: mac) }
+        await Task.yield()
+        XCTAssertEqual(m.phase, .sending(name: "Studio Mac"))
+        XCTAssertEqual(m.sendRows["mac1"], .sending(fraction: nil))
+        await m.send(to: mac)                       // second tap, during the check
+        try? await Task.sleep(for: .milliseconds(300))
+        await m.send(to: mac)                       // third tap, while the first send runs
+        await first.value
+        XCTAssertEqual(fake.sent.count, 1)
+        XCTAssertEqual(m.phase, .sent(name: "Studio Mac"))
     }
 
     func testSubscriptionGate() async {

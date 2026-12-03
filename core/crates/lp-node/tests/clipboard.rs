@@ -1,5 +1,6 @@
-//! Clipboard sharing between one person's own devices: text automatically, files on tap,
-//! received files expire, teammates never get anything. Real TCP, Noise and SQLite.
+//! Clipboard sharing between one person's own devices: text automatically, files by
+//! themselves (automatic download, `lp_store::clip_auto`) or on tap when skipped, received
+//! files expire, teammates never get anything. Real TCP, Noise and SQLite.
 
 mod common;
 
@@ -22,9 +23,11 @@ fn clips_from_others(d: &Dev) -> Vec<lp_store::HistoryClip> {
         .collect()
 }
 
-// Case: my Mac and my iPhone (password join, "Add my device") and my wife's Mac (new person);
-// text, then a 250 000-byte file copied on the Mac; the Mac adds a 9 000-byte preview (and
-// tries a 30 000-byte one); the phone taps the file; 31 minutes pass on the phone.
+// Case: my Mac and my iPhone (phone profile, "Download automatically" set to 0 so nothing
+// downloads by itself and the tap path is what is tested; password join, "Add my device")
+// and my wife's Mac (new person); text, then a 250 000-byte file copied on the Mac; the Mac
+// adds a 9 000-byte preview (and tries a 30 000-byte one); the phone taps the file; 31
+// minutes pass on the phone.
 // Expected: the text lands in the phone's History by itself; the file arrives as name and size
 // only (no download, no file) until the tap; the 30 000-byte preview is refused and the
 // 9 000-byte one follows the offer; after the tap the phone has the exact bytes; the wife's
@@ -34,7 +37,16 @@ fn clips_from_others(d: &Dev) -> Vec<lp_store::HistoryClip> {
 async fn clipboard_reaches_my_devices_only_files_on_tap_and_received_copies_expire() {
     let root = tmp();
     let mac = Dev::start("My Mac", &root.path().join("mac")).await;
-    let phone = Dev::start("My iPhone", &root.path().join("phone")).await;
+    let phone = Dev::start_with(
+        "My iPhone",
+        &root.path().join("phone"),
+        lp_store::Profile::Phone,
+        tuning(),
+    )
+    .await;
+    let mut s = phone.node.store().settings().unwrap();
+    s.phone_auto_download_mb = 0;
+    phone.node.store().update_settings(&s).unwrap();
     let wife = Dev::start("Wife's Mac", &root.path().join("wife")).await;
     mac.node.create_team(PW, Some("Wen")).await.unwrap();
     phone.join_mine(&mac, PW).await.unwrap();

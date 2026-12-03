@@ -79,18 +79,45 @@ final class RustCoreClipboardTests: XCTestCase {
         XCTAssertEqual(content, .text("Gate code 4711"))
     }
 
-    func testMacImageCopyArrivesOnTapAndDownloadsWhenAsked() async throws {
-        // Case: the Mac copies a PNG; then the phone taps Download (downloadClip).
-        // Expected: the clip arrives as an image from "Studio Mac" with receivedFile requested false, downloaded false;
-        // after downloadClip: requested true, then downloaded true; clipContent is a file with the same bytes.
-        let (mac, phone, _, _) = try await ownPair()
-        let png = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { ctx in
+    private func tealPNG() throws -> Data {
+        try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 64, height: 64)).image { ctx in
             UIColor.systemTeal.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
         }.pngData())
+    }
+
+    func testMacImageCopyDownloadsByItselfOnThePhone() async throws {
+        // Case: default settings ("Download automatically" Always); the Mac copies a PNG; nobody taps on the phone.
+        // Expected: the clip arrives as an image from "Studio Mac" and downloads by itself: requested true,
+        // downloaded true; clipContent is a file with the same bytes.
+        let (mac, phone, _, _) = try await ownPair()
+        let png = try tealPNG()
+        _ = try await mac.recordClip(NewClip(content: .imageData(png, mime: "image/png"), sourceApp: nil))
+        await AppTest.eventually("downloaded by itself", timeout: 15) {
+            try await self.clipsFromOthers(phone).first { $0.kind == .image }?.receivedFile?.downloaded == true
+        }
+        let all = try await clipsFromOthers(phone)
+        let clip = try XCTUnwrap(all.first { $0.kind == .image })
+        XCTAssertEqual(clip.fromDevice, "Studio Mac")
+        XCTAssertEqual(clip.receivedFile?.requested, true)
+        guard case .file(let url) = try await phone.clipContent(id: clip.id) else { return XCTFail("file expected") }
+        XCTAssertEqual(try Data(contentsOf: url), png)
+    }
+
+    func testWithNeverTheMacImageWaitsForATapThenDownloads() async throws {
+        // Case: the phone's "Download automatically" is Never (0); the Mac copies a PNG; 1.5 s later the phone taps
+        // Download (downloadClip).
+        // Expected: the clip arrives as an image from "Studio Mac" with receivedFile requested false, downloaded false
+        // (still so after 1.5 s); after downloadClip: downloaded true; clipContent is a file with the same bytes.
+        let (mac, phone, _, _) = try await ownPair()
+        var s = await phone.settings()
+        s.phoneAutoDownloadMB = 0
+        try await phone.updateSettings(s)
+        let png = try tealPNG()
         _ = try await mac.recordClip(NewClip(content: .imageData(png, mime: "image/png"), sourceApp: nil))
         await AppTest.eventually("image offer", timeout: 15) { try await self.clipsFromOthers(phone).contains { $0.kind == .image } }
-        let arrived = try await clipsFromOthers(phone)
-        let offered = try XCTUnwrap(arrived.first { $0.kind == .image })
+        try await Task.sleep(for: .milliseconds(1500))
+        let listed = try await clipsFromOthers(phone)
+        let offered = try XCTUnwrap(listed.first { $0.kind == .image })
         XCTAssertEqual(offered.fromDevice, "Studio Mac")
         XCTAssertEqual(offered.receivedFile?.requested, false)
         XCTAssertEqual(offered.receivedFile?.downloaded, false)
@@ -104,11 +131,15 @@ final class RustCoreClipboardTests: XCTestCase {
     }
 
     func testMacPhotoShowsItsPreviewOnThePhoneBeforeAndAfterDownload() async throws {
-        // Case: the Mac copies a 1600×1200 PNG and attaches its preview the way the Mac app does (ClipThumbnails.attach,
-        // right after recording); the phone's History row draws its picture; then the phone downloads it.
-        // Expected: before download the row's picture is the Mac's preview (longest side ≤ 240, 4:3); after download the
-        // row still has a picture and the file is the same bytes.
+        // Case: the phone's "Download automatically" is Never (so the file waits); the Mac copies a 1600×1200 PNG and
+        // attaches its preview the way the Mac app does (ClipThumbnails.attach, right after recording); the phone's
+        // History row draws its picture; then the phone downloads it.
+        // Expected: before download the row's picture is the Mac's preview (longest side ≤ 240, 4:3) and the clip is
+        // not downloaded; after download the row still has a picture and the file is the same bytes.
         let (mac, phone, _, _) = try await ownPair()
+        var s = await phone.settings()
+        s.phoneAutoDownloadMB = 0
+        try await phone.updateSettings(s)
         let png = try XCTUnwrap(UIGraphicsImageRenderer(size: CGSize(width: 1600, height: 1200), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { ctx in
             UIColor.systemOrange.setFill(); ctx.fill(CGRect(x: 0, y: 0, width: 1600, height: 1200))
         }.pngData())
@@ -122,6 +153,7 @@ final class RustCoreClipboardTests: XCTestCase {
             return false
         }
         var c = try XCTUnwrap(offered)
+        XCTAssertEqual(c.receivedFile?.downloaded, false)
         func row() async -> UIImage? {
             let id = c.id
             return await ClipThumb.picture(for: c, preview: { await phone.clipThumbnail(id: id) },

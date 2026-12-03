@@ -207,6 +207,13 @@ fn has_clip(d: &Dev, t: &str) -> bool {
     received(d).iter().any(|(x, _)| x == t)
 }
 
+/// A phone's "Download automatically" size in MB (0: nothing downloads by itself).
+fn set_auto_mb(d: &Dev, mb: i64) {
+    let mut s = d.node.store().settings().unwrap();
+    s.phone_auto_download_mb = mb;
+    d.node.store().update_settings(&s).unwrap();
+}
+
 fn set_sharing(d: &Dev, on: bool) {
     let mut s = d.node.store().settings().unwrap();
     s.clipboard_sync = on;
@@ -1003,13 +1010,18 @@ async fn file_clip_downloaded_by_a_phone_after_the_mac_is_gone() {
     down(&rest).await;
 }
 
-// Case: one person; Mac1 copies a file; nobody downloads it; Mac1 shuts down; Phone2 taps it.
+// Case: one person; nothing downloads by itself (both phones' "Download automatically" at 0,
+// Mac2's clipboard sharing off); Mac1 copies a file; nobody downloads it; Mac1 shuts down;
+// Phone2 taps it.
 // Expected: download_clip is accepted (Ok) but no file arrives within 2 s (nobody holds it);
 // the entry stays listed.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn file_clip_nobody_holds_cannot_arrive() {
     let root = tmp();
     let (m1, p1, m2, p2) = one_person(root.path()).await;
+    set_auto_mb(&p1, 0);
+    set_auto_mb(&p2, 0);
+    set_sharing(&m2, false);
     let f = root.path().join("Lost.pdf");
     std::fs::write(&f, bytes(8, 20_000)).unwrap();
     let id = copy_file(&m1, &f);
@@ -1058,10 +1070,11 @@ async fn backgrounded_phones_get_clips_on_foreground() {
     down(&all).await;
 }
 
-// Case: one person; Mac1 copies a text and a 10 000-byte file; Phone1 downloads the file; Phone1's
-// expiry runs 31 minutes later, then 25 hours later.
-// Expected: after 31 min the received file entry is removed and its bytes deleted, the received text
-// stays; Mac1 keeps both of its own clips.
+// Case: one person; Mac1 copies a text and a 10 000-byte file; every other device downloads the
+// file by itself (no tap); Phone1's expiry runs 31 minutes later.
+// Expected: Phone1, Phone2 and Mac2 all hold the exact bytes without a tap; after 31 min Phone1's
+// received file entry is removed and its bytes deleted, the received text stays (also a moment
+// later: offers already passed on are not sent again); Mac1 keeps both of its own clips.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn received_clips_expire_on_the_phone() {
     let root = tmp();
@@ -1075,13 +1088,21 @@ async fn received_clips_expire_on_the_phone() {
         has_clip(&p1, "gate B12") && has_clip(&p1, "Ticket.pdf")
     })
     .await;
-    p1.node.download_clip(&id).unwrap();
     let mut path = None;
-    wait_until(15, "downloaded", || {
+    settle(15, "downloaded everywhere without a tap", &all, || {
         path = p1.node.store().clip_file(&id).unwrap();
         path.is_some()
+            && p2.node.store().clip_file(&id).unwrap().is_some()
+            && m2.node.store().clip_file(&id).unwrap().is_some()
     })
     .await;
+    for d in [&p1, &p2, &m2] {
+        let p = d.node.store().clip_file(&id).unwrap().unwrap();
+        assert_eq!(std::fs::read(p).unwrap(), bytes(9, 10_000));
+    }
+    // Let the copies Phone2 and Mac2 pass on reach Phone1 first (as they do within seconds,
+    // long before 30 minutes pass).
+    tokio::time::sleep(Duration::from_millis(800)).await;
     assert!(
         p1.node
             .store()
@@ -1090,6 +1111,11 @@ async fn received_clips_expire_on_the_phone() {
             >= 1
     );
     assert!(!path.unwrap().exists());
+    assert_eq!(
+        received(&p1),
+        vec![("gate B12".into(), m1.node.device_id())]
+    );
+    tokio::time::sleep(Duration::from_millis(600)).await;
     assert_eq!(
         received(&p1),
         vec![("gate B12".into(), m1.node.device_id())]

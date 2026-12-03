@@ -316,8 +316,10 @@ final class SettingsModelTests: XCTestCase {
 
     func test_labels() {
         // Case: retention choices and cache choices.
-        // Expected: "7 days", "30 days", "90 days", "Forever"; cache 200 MB … 2 GB as the file-size formatter says.
-        XCTAssertEqual(SettingsModel.retentionChoices.map(SettingsModel.retentionLabel), ["7 days", "30 days", "90 days", "Forever"])
+        // Expected: "1 day" (the default, listed first), "7 days", "30 days", "90 days", "Forever";
+        // cache 200 MB … 2 GB as the file-size formatter says.
+        XCTAssertEqual(SettingsModel.retentionChoices.map(SettingsModel.retentionLabel), ["1 day", "7 days", "30 days", "90 days", "Forever"])
+        XCTAssertEqual(SettingsModel.retentionChoices.first, Settings().historyRetentionDays)
         XCTAssertEqual(SettingsModel.cacheChoices.map(SettingsModel.cacheLabel),
                        SettingsModel.cacheChoices.map { ByteCountFormatter.string(fromByteCount: Int64($0) * 1_048_576, countStyle: .file) })
     }

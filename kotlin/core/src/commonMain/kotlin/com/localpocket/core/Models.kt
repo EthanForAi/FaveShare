@@ -123,6 +123,7 @@ data class HistoryClip(
     val storedAs: String,
     val pinned: Boolean,
     val sourceMissing: Boolean,
+    /** Saved as a favorite that is still in Favorites (off once it is deleted anywhere, on again when restored). */
     val favorited: Boolean,
     val nameOnly: Boolean = false,
     val fromDevice: String? = null,
@@ -130,7 +131,32 @@ data class HistoryClip(
     val mime: String? = null,
     /** Sent here on purpose from another of my devices ("Send to …"): no expiry, file already here. */
     val sent: Boolean = false,
+    /** Its favorite is in a Team collection: turning the star off removes it for the team. */
+    val favoriteTeam: Boolean = false,
 )
+
+/** What "Save to collection…" did with History clips ([FaveCore.saveClips]), counted per outcome. */
+data class SaveClipsResult(
+    /** New favorites made in the collection. */
+    val saved: Int = 0,
+    /** Clips that were already favorites elsewhere and moved into the collection. */
+    val moved: Int = 0,
+    /** Clips that were already favorites in that collection (nothing changed). */
+    val alreadyThere: Int = 0,
+    /** Images or files still on another device: download them first. */
+    val notDownloaded: Int = 0,
+    /** The original file is gone, or the clip was removed meanwhile. */
+    val missing: Int = 0,
+    /** Anything else (disk full…). */
+    val failed: Int = 0,
+    /** The favorites now in the collection (saved, moved and already there), in clip order. */
+    val favoriteIds: List<String> = emptyList(),
+) {
+    /** Clips now in the collection. */
+    val inCollection: Int get() = saved + moved + alreadyThere
+    /** Clips that could not be saved. */
+    val notSaved: Int get() = notDownloaded + missing + failed
+}
 
 data class ReceivedFile(val requested: Boolean, val downloaded: Boolean, val expiresAtMs: Long)
 
@@ -194,6 +220,9 @@ sealed interface ClipContent {
     data class File(val path: String) : ClipContent
     data object Unavailable : ClipContent
 }
+
+/** One file of a clipboard batch ([FaveCore.filesForClipboard]); [named] is false when only the stored file (no name) could be given. */
+data class ClipboardFile(val clipId: String, val path: String, val named: Boolean)
 
 data class LibraryCounts(val all: Int, val unsorted: Int, val byCollection: Map<String, Int>, val history: Int, val trash: Int)
 
@@ -339,16 +368,16 @@ data class DuplicateGroup(val id: String, val favoriteIds: List<String>, val tit
 
 data class Settings(
     val historyEnabled: Boolean = true,
-    /** 7, 30, 90, 0 = forever. */
-    val historyRetentionDays: Int = 30,
+    /** 1 (default), 7, 30, 90, 0 = forever. */
+    val historyRetentionDays: Int = 1,
     /** 200, 500, 1024, 2048. */
     val historyCacheLimitMB: Int = 500,
     /** Skip clips password managers mark as concealed / sensitive. */
     val skipConcealed: Boolean = true,
     /** App ids (Windows process names, Android packages) whose clips are not recorded. */
     val excludedApps: List<String> = emptyList(),
-    /** 5, 20, 100, -1 = always. */
-    val phoneAutoDownloadMB: Int = 20,
+    /** 0 = never, 5, 20, 100, -1 = always (default). */
+    val phoneAutoDownloadMB: Int = -1,
     val checkClipboardOnOpen: Boolean = true,
     val syncPaused: Boolean = false,
     val clipboardSync: Boolean = true,

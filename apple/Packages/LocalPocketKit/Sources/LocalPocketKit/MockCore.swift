@@ -21,6 +21,9 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     private var favs: [String: Fav] = [:]
     private var colls: [String: CollectionInfo] = [:]
     private var clips: [HistoryClip] = []
+    /// History clip → the favorite it was saved as (like the core's `favorited_as`). History
+    /// shows the star while that favorite is live.
+    private var clipFavorites: [String: String] = [:]
     private var trashed: [String: Date] = [:]
     /// Purged favorites and deleted collections: the core keeps their tombstones, so calls that
     /// name them again are no-ops there, not `notFound`.
@@ -493,8 +496,22 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     public func history(search: String) async throws -> [HistoryClip] {
         let n = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         // Like the core: pinned clips first, then newest first (`clips` is kept newest first).
-        let found = lock.withLock { clips.filter { n.isEmpty || $0.text.lowercased().contains(n) } }
+        let found = lock.withLock {
+            clips.filter { n.isEmpty || $0.text.lowercased().contains(n) }.map { c -> HistoryClip in
+                var c = c
+                let fav = liveFavorite(ofClip: c.id)
+                c.favorited = fav != nil
+                c.favoriteTeam = fav.flatMap { favs[$0]?.s.collectionId }.flatMap { colls[$0]?.team } ?? false
+                return c
+            }
+        }
         return found.filter(\.pinned) + found.filter { !$0.pinned }
+    }
+
+    /// The clip's favorite while it is live (not in Recently Deleted, not purged). Call under `lock`.
+    private func liveFavorite(ofClip id: String) -> String? {
+        guard let f = clipFavorites[id], favs[f] != nil, trashed[f] == nil else { return nil }
+        return f
     }
 
     public func recordClip(_ clip: NewClip) async throws -> String? {
@@ -538,10 +555,51 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             s.localState = .local
             id = add(Fav(s: s, filename: c.text, origin: deviceName))
         }
-        lock.withLock { if let i = clips.firstIndex(where: { $0.id == clipId }) { clips[i].favorited = true } }
+        lock.withLock { clipFavorites[clipId] = id }
         emit(.historyChanged)
         let dup = lock.withLock { favs.values.first { $0.s.id != id && $0.s.title == c.text } }
         return SaveResult(favoriteId: id, alreadyIn: dup.map { d in lock.withLock { d.s.collectionId.flatMap { colls[$0]?.name } ?? CoreText.unsorted } })
+    }
+
+    public func saveClips(ids: [String], toCollection collectionId: String?) async throws -> SaveClipsResult {
+        let target = try existingCollection(collectionId)
+        var r = SaveClipsResult()
+        var seen = Set<String>()
+        for clipId in ids where seen.insert(clipId).inserted {
+            guard let c = lock.withLock({ clips.first { $0.id == clipId } }) else { r.missing += 1; continue }
+            if let fav = lock.withLock({ liveFavorite(ofClip: clipId) }) {
+                if lock.withLock({ favs[fav]?.s.collectionId }) == target {
+                    r.alreadyThere += 1
+                } else {
+                    try await move(ids: [fav], toCollection: target)
+                    emit(.historyChanged)
+                    r.moved += 1
+                }
+                r.favoriteIds.append(fav)
+                continue
+            }
+            if let f = c.receivedFile, !f.downloaded { r.notDownloaded += 1; continue }
+            if c.sourceMissing || c.nameOnly { r.missing += 1; continue }
+            do {
+                let saved = try await favoriteFromHistory(clipId: clipId)
+                if target != nil { try await move(ids: [saved.favoriteId], toCollection: target) }
+                r.saved += 1
+                r.favoriteIds.append(saved.favoriteId)
+            } catch CoreError.sourceMissing {
+                r.missing += 1
+            } catch {
+                r.failed += 1
+            }
+        }
+        return r
+    }
+
+    public func unfavoriteClip(id: String) async throws -> String? {
+        guard lock.withLock({ clips.contains { $0.id == id } }) else { throw CoreError.notFound }
+        guard let fav = lock.withLock({ liveFavorite(ofClip: id) }) else { return nil }
+        try await delete(ids: [fav])
+        emit(.historyChanged)
+        return fav
     }
 
     public func setClipPinned(id: String, pinned: Bool) async throws {
@@ -683,7 +741,8 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
 
     /// The bytes of clips copied on another device, until downloaded.
     private var receivedFiles: [String: Data] = [:]
-    /// `downloadClip` finishes at once; false leaves it downloading until `simulateClipDownloadFinished`.
+    /// `downloadClip` and automatic downloads finish at once; false leaves them downloading until
+    /// `simulateClipDownloadFinished`.
     public var finishClipDownloads = true
     /// How long a received file is kept: the clipboard file setting, like the core.
     private var clipFileTTL: TimeInterval { TimeInterval(lock.withLock { _settings.clipFileMinutes }) * 60 }
@@ -692,17 +751,21 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         lock.withLock { if let i = clips.firstIndex(where: { $0.id == id }) { change(&clips[i]) } }
     }
 
-    /// An image, video or file copied on `device` arrives in History, as the core shows it: not
-    /// downloaded, "Download until" copy time + the clipboard file setting, with the sender's
-    /// preview if it came with the offer (pass nil and use `simulateClipPreviewArrived` for one that
-    /// comes later). Text copied elsewhere arrives as plain text.
+    /// An image, video or file copied on `device` (one of my devices: teammates' clips never reach
+    /// the core) arrives in History, as the core shows it: "Download until" copy time + the clipboard
+    /// file setting, with the sender's preview if it came with the offer (pass nil and use
+    /// `simulateClipPreviewArrived` for one that comes later). Like the core, it then downloads by
+    /// itself when it qualifies (`autoDownloadClips`); otherwise it waits for a tap. `byteSize` is
+    /// the size the offer claims (default: the size of `data`), to simulate a file over a limit.
+    /// Text copied elsewhere arrives as plain text.
     @discardableResult
     public func simulateReceivedClip(kind: FavoriteKind = .image, text: String? = nil, data: Data, mime: String? = nil,
-                                     from device: String = "iPhone 17", preview: Data? = nil, copiedAt: Date = Date()) -> String {
+                                     from device: String = "iPhone 17", preview: Data? = nil, copiedAt: Date = Date(),
+                                     byteSize: Int64? = nil) -> String {
         let id = Self.newId()
         let textual = kind.isTextual
         let c = HistoryClip(id: id, kind: kind, text: text ?? (textual ? String(decoding: data, as: UTF8.self) : CoreText.kindWord(kind)),
-                            sourceApp: nil, copiedAt: copiedAt, byteSize: Int64(data.count),
+                            sourceApp: nil, copiedAt: copiedAt, byteSize: byteSize ?? Int64(data.count),
                             // Like the core: a received file lives in the shared file store, not the History
                             // cache, so the core reports it as an expired temporary copy (apps show the
                             // "Download until / Here until" wording instead).
@@ -717,16 +780,54 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             if let preview, !textual { clipThumbs[id] = preview }
         }
         emit(.historyChanged)
+        autoDownloadClips()
         return id
     }
 
-    /// Sample photos copied on "iPhone 17" for the app's mock mode and screen snapshots: one not
-    /// downloaded (its preview came along) and one downloaded, older than the other sample clips.
-    /// Not part of the default sample, whose exact History the tests rely on.
+    /// Like the core (`CLIP_AUTO_DOWNLOAD_MAX_BYTES`): the most an image, video or file copied on
+    /// another of my devices may weigh to download by itself; bigger ones wait for a tap.
+    public static let clipAutoDownloadMaxBytes: Int64 = 200 * 1_048_576
+
+    /// Like the core's `clip_auto_download_limit`: a computer takes up to the cap; a phone also
+    /// follows "Download automatically" (-1 Always = the cap, 0 = nothing by itself).
+    private var clipAutoDownloadLimit: Int64 {
+        let cap = Self.clipAutoDownloadMaxBytes
+        guard deviceKind.isPhone else { return cap }
+        let mb = lock.withLock { _settings.phoneAutoDownloadMB }
+        return mb < 0 ? cap : min(Int64(mb) * 1_048_576, cap)
+    }
+
+    /// Like the core's `auto_download_clips`: every received image, video or file that is still in
+    /// its window, not requested or downloaded yet, and no bigger than the limit starts downloading
+    /// (and, with `finishClipDownloads`, finishes at once). Needs clipboard sharing and History on.
+    /// Never touches any clipboard.
+    private func autoDownloadClips() {
+        let (on, ttl) = lock.withLock { (_settings.clipboardSync && _settings.historyEnabled, TimeInterval(_settings.clipFileMinutes) * 60) }
+        let limit = clipAutoDownloadLimit
+        guard on, limit > 0 else { return }
+        let now = Date()
+        let ids: [String] = lock.withLock {
+            clips.filter { c in
+                guard let r = c.receivedFile, !r.requested, !r.downloaded, !c.sent, receivedFiles[c.id] != nil,
+                      c.copiedAt.addingTimeInterval(ttl) >= now, let size = c.byteSize, size <= limit else { return false }
+                return true
+            }.map(\.id)
+        }
+        guard !ids.isEmpty else { return }
+        ids.forEach { id in updateClip(id) { $0.receivedFile?.requested = true } }
+        emit(.historyChanged)
+        if finishClipDownloads { ids.forEach { simulateClipDownloadFinished(id: $0) } }
+    }
+
+    /// Samples copied on "iPhone 17" for the app's mock mode and screen snapshots, older than the
+    /// other sample clips: a 480 MB video over the automatic-download cap (not downloaded; its
+    /// preview came along) and a photo that downloaded by itself. Not part of the default sample,
+    /// whose exact History the tests rely on.
     public func seedReceivedSamples() {
         let now = Date()
-        simulateReceivedClip(kind: .image, data: Self.sampleJPEG(width: 1600, height: 1200), mime: "image/jpeg",
-                             preview: Self.sampleJPEG(width: 240, height: 180), copiedAt: now.addingTimeInterval(-1000))
+        simulateReceivedClip(kind: .video, data: Self.sampleJPEG(width: 1600, height: 1200), mime: "video/quicktime",
+                             preview: Self.sampleJPEG(width: 240, height: 180), copiedAt: now.addingTimeInterval(-1000),
+                             byteSize: 480 * 1_048_576)
         let here = simulateReceivedClip(kind: .image, data: Self.sampleJPEG(width: 1200, height: 1600), mime: "image/jpeg",
                                         preview: Self.sampleJPEG(width: 180, height: 240), copiedAt: now.addingTimeInterval(-1500))
         simulateClipDownloadFinished(id: here)
@@ -1206,6 +1307,8 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         _settings = s
         emit(.syncStatusChanged)
         if !s.syncPaused { flush() }
+        // Like the core: a bigger limit (or sharing turned back on) starts what now qualifies.
+        autoDownloadClips()
     }
     public func storageReport() async throws -> StorageReport {
         let fav = lock.withLock { favs.values.compactMap { $0.s.localState == .local ? $0.s.byteSize : nil }.reduce(0, +) }
@@ -1230,6 +1333,54 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         let url = filesDir.appendingPathComponent(c.text)
         if !FileManager.default.fileExists(atPath: url.path) { try? Data("FaveShare sample clip".utf8).write(to: url) }
         return .file(url)
+    }
+
+    // MARK: Clipboard batches (like the core: docs/batch-clipboard.md)
+
+    /// What the app told this mock about the clipboard, in order, for tests:
+    /// "batch <n files>", "written <count>", "changed <count>".
+    public private(set) var clipboardLog: [String] = []
+    /// The batch on the clipboard: its files, the count of its write, and when it was replaced.
+    public private(set) var clipboardBatch: (files: [ClipboardFile], change: Int?, replaced: Bool)?
+
+    public func filesForClipboard(ids: [String]) async throws -> [ClipboardFile] {
+        var out: [ClipboardFile] = []
+        var taken = Set<String>()
+        for id in ids {
+            guard let c = lock.withLock({ clips.first { $0.id == id } }), !c.kind.isTextual, c.fromDevice != nil,
+                  case .file(let src) = try await clipContent(id: id) else { continue }
+            // Unique names within the batch ("Photo.jpg", "Photo 2.jpg"), like the core.
+            var name = src.lastPathComponent
+            let stem = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
+            var k = 2
+            while taken.contains(name.lowercased()) { name = ext.isEmpty ? "\(stem) \(k)" : "\(stem) \(k).\(ext)"; k += 1 }
+            taken.insert(name.lowercased())
+            let dir = filesDir.appendingPathComponent("batch-\(clipboardLog.count)", isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let dest = dir.appendingPathComponent(name)
+            try? FileManager.default.removeItem(at: dest)
+            if (try? FileManager.default.linkItem(at: src, to: dest)) == nil { try? FileManager.default.copyItem(at: src, to: dest) }
+            out.append(ClipboardFile(clipId: id, url: dest, named: true))
+        }
+        lock.withLock {
+            clipboardLog.append("batch \(out.count)")
+            if !out.isEmpty { clipboardBatch = (out, nil, false) }
+        }
+        return out
+    }
+
+    public func clipboardWritten(change: Int) async {
+        lock.withLock {
+            clipboardLog.append("written \(change)")
+            if var b = clipboardBatch, !b.replaced { b.change = change; clipboardBatch = b }
+        }
+    }
+
+    public func clipboardChanged(change: Int) async {
+        lock.withLock {
+            clipboardLog.append("changed \(change)")
+            if var b = clipboardBatch, !b.replaced, b.change != change { b.replaced = true; clipboardBatch = b }
+        }
     }
 
     // MARK: Helpers

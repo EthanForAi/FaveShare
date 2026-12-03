@@ -355,7 +355,9 @@ final class AppModel {
                 pausedTransfers[fid] = nil
             }
         case let .transferFinished(fid, ok):
-            var requested = true
+            // No favorite: a History clip (they download by themselves; the row shows it) or a file
+            // this iPhone sent. Quiet when it worked.
+            var requested = false
             if let fid {
                 transfers[fid] = nil
                 pausedTransfers[fid] = nil
@@ -497,7 +499,7 @@ final class AppModel {
             // Stay armed: the next copy on the computer lands too (the core never repeats this one).
             await core.markDesktopClipApplied(id: c.id)
             ActivityLog.info("clip", "Put a clip from my computer on the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
-            show(String(localized: "Copied from \(name), ready to paste"), icon: "doc.on.clipboard.fill")
+            show(SendText.arrivalToast(kinds: [c.kind], from: name, copied: true), icon: "doc.on.clipboard.fill")
         case .downloading:
             guard desktopClipAnnounced != c.id else { return }
             desktopClipAnnounced = c.id
@@ -507,7 +509,7 @@ final class AppModel {
             // Stay armed: the next copy on the computer lands too (the core never repeats this one).
             await core.markDesktopClipApplied(id: c.id)
             ActivityLog.info("clip", "Clip from my computer too big for the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
-            show(String(localized: "What you copied on \(name) is large. Download it in History to paste it."), icon: "arrow.down.doc")
+            show(String(localized: "What you copied on \(name) is too big to get automatically. Download it in History."), icon: "arrow.down.doc")
         }
     }
 

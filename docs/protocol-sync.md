@@ -240,10 +240,17 @@ that never send `thumb` (or `size`) still work.
 A device offers text it copied in the last 24 h and image/file clips within the file window
 (default 30 min, setting `clips.file_minutes`), to peers of its own person only, and never
 offers a clip back to the device it came from. Received text lands in History. A file is
-fetched with the normal `asset_want` flow only after the user taps Download; the source serves
-it from its original file, and only to its own person's devices (a teammate asking for that
-hash gets `asset_unavailable`). The downloaded copy is deleted when the window ends; the
-source file is never touched. Turning off `clips.sync` (or History) stops offers.
+fetched with the normal `asset_want` flow: by itself (no wire change; rule in
+`lp-store/src/clip_auto.rs`) when the offer's origin is one of this person's devices, it is
+inside the file window and its size is at most 200 MB and, on a phone, at most the "Download
+automatically" setting (`phone_auto_download_mb`, default -1 = Always); otherwise when the user
+taps Download. A phone gets offers, and so downloads, when the app opens and while it stays
+open; a half-downloaded file is kept and resumed. The source serves it from its original file,
+and only to its own person's devices (a teammate asking for that hash gets
+`asset_unavailable`). The downloaded copy is deleted `clips.file_minutes` after it arrived; the
+source file is never touched. A received clip removed from History is remembered
+(`clips.removed`, newest 1000 ids) so a repeated offer does not bring it back. Turning off
+`clips.sync` (or History) stops offers.
 
 **Computer clipboard on the phone (no wire change).** When a phone app (iPhone, Android) comes
 to the foreground, and again on every History change while it stays open, it asks the core (`desktop_clip_for_clipboard`, rule in
@@ -251,8 +258,9 @@ to the foreground, and again on every History change while it stays open, it ask
 Mac/Windows devices, within the file window, not applied before (`clips.applied`, newest 200
 ids), and newer than the phone's own newest copy or a Send-to item. Text goes on the clipboard
 at once; an image or file up to 200 MB is downloaded through the same `asset_want` flow as a
-Download tap and then put on the clipboard with its type and name; larger files stay a manual
-Download. Setting `clips.to_phone_clipboard` (default on, phones only, needs `clips.sync`).
+Download tap (usually already started by the automatic download: one transfer, never two) and
+then put on the clipboard with its type and name; larger files stay a manual Download. The
+automatic download itself never touches any clipboard. Setting `clips.to_phone_clipboard` (default on, phones only, needs `clips.sync`).
 
 `index_request`, `record_reply`, `asset_ack`, `asset_cancel` and `idle` are additions to the
 list in the architecture; `index` gained `more` and `record_reply` replaces "records as reply".

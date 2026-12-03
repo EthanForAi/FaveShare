@@ -176,7 +176,8 @@ final class ShareExtensionTests: XCTestCase {
 
     func testActivationRuleLimits() throws {
         // Case: the built ShareExtension.appex Info.plist inside the app.
-        // Expected: text allowed; at most 1 web URL, 20 images, 10 movies, 20 files, 20 attachments; principal class set.
+        // Expected: text allowed; at most 1 web URL, 50 images, 20 movies, 50 files, 50 attachments (one batch,
+        // docs/batch-clipboard.md); principal class set.
         let appex = try XCTUnwrap(Bundle.main.builtInPlugInsURL?.appendingPathComponent("ShareExtension.appex"))
         let info = try XCTUnwrap(NSDictionary(contentsOf: appex.appendingPathComponent("Info.plist")) as? [String: Any])
         let ext = try XCTUnwrap(info["NSExtension"] as? [String: Any])
@@ -185,10 +186,10 @@ final class ShareExtensionTests: XCTestCase {
         let rule = try XCTUnwrap((ext["NSExtensionAttributes"] as? [String: Any])?["NSExtensionActivationRule"] as? [String: Any])
         XCTAssertEqual(rule["NSExtensionActivationSupportsText"] as? Bool, true)
         XCTAssertEqual(rule["NSExtensionActivationSupportsWebURLWithMaxCount"] as? Int, 1)
-        XCTAssertEqual(rule["NSExtensionActivationSupportsImageWithMaxCount"] as? Int, 20)
-        XCTAssertEqual(rule["NSExtensionActivationSupportsMovieWithMaxCount"] as? Int, 10)
-        XCTAssertEqual(rule["NSExtensionActivationSupportsFileWithMaxCount"] as? Int, 20)
-        XCTAssertEqual(rule["NSExtensionActivationSupportsAttachmentsWithMaxCount"] as? Int, 20)
+        XCTAssertEqual(rule["NSExtensionActivationSupportsImageWithMaxCount"] as? Int, 50)
+        XCTAssertEqual(rule["NSExtensionActivationSupportsMovieWithMaxCount"] as? Int, 20)
+        XCTAssertEqual(rule["NSExtensionActivationSupportsFileWithMaxCount"] as? Int, 50)
+        XCTAssertEqual(rule["NSExtensionActivationSupportsAttachmentsWithMaxCount"] as? Int, 50)
         XCTAssertEqual(info["CFBundleIdentifier"] as? String, "com.localpocket.ios.share")
     }
 

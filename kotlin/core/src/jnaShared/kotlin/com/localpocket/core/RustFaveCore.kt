@@ -192,9 +192,21 @@ class RustFaveCore private constructor(
     override suspend fun favoriteFromHistory(clipId: String): SaveResult =
         Map.save(ffi { node.favoriteFromHistory(clipId, null) })
 
+    override suspend fun saveClips(ids: List<String>, toCollection: String?): SaveClipsResult =
+        Map.saveClips(ffi { node.saveClipsToCollection(ids.map { FfiClipToSave(it, null) }, toCollection) })
+
+    override suspend fun unfavoriteClip(id: String): String? = ffi { node.unfavoriteClip(id) }
+
     override suspend fun setClipPinned(id: String, pinned: Boolean) = ffi { node.setClipPinned(id, pinned) }
     override suspend fun removeClips(ids: List<String>) { ffi { node.removeClips(ids) } }
     override suspend fun clearHistory() { ffi { node.clearHistory() } }
+
+    override suspend fun filesForClipboard(ids: List<String>): List<ClipboardFile> =
+        ffi { node.filesForClipboard(ids) }.map { ClipboardFile(it.clipId, it.path, it.named) }
+
+    override suspend fun clipboardWritten(change: Long) { runCatching { ffi { node.clipboardWritten(change) } } }
+
+    override suspend fun clipboardChanged(change: Long) { runCatching { ffi { node.clipboardChanged(change) } } }
 
     override suspend fun clipContent(id: String): ClipContent = when (val c = ffi { node.clipContent(id) }) {
         is FfiClipContent.Text -> ClipContent.Text(c.text)

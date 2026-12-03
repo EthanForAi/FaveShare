@@ -39,6 +39,8 @@ interface ClipboardSource {
     /** Increases on every clipboard change (GetClipboardSequenceNumber on Windows). */
     fun sequence(): Long
     fun snapshot(): ClipboardSnapshot?
+    /** True when the clipboard holds FaveShare's own write (checked without reading the content). */
+    fun holdsOwnWrite(): Boolean
 }
 
 /** What FaveShare puts on the clipboard (copy from Favorites, History, the quick panel). */
@@ -51,6 +53,8 @@ sealed interface ClipWrite {
 interface ClipboardWriter {
     /** Writes everything at once (text, image and files can go together), marked as our own. False if nothing was written. */
     fun write(items: List<ClipWrite>): Boolean
+    /** The clipboard's change number now (right after a write: the number of that write). */
+    fun sequence(): Long
 }
 
 /**
@@ -64,6 +68,13 @@ class ClipboardMonitor(
     private val record: suspend (NewClip) -> Unit,
     private val intervalMs: Long = 250, // sequence() is cheap; sooner on my phone
     private val tempDirs: List<String> = ClipboardRules.defaultTempDirs(),
+    /**
+     * Every sequence number the watcher notices except FaveShare's own writes, and the one at start:
+     * the core uses it to know when a batch of files left the clipboard (docs/batch-clipboard.md).
+     * Own writes are left out so this never races the app's `clipboardWritten` for the same number.
+     * Needs no read of the contents, so it runs while History is paused.
+     */
+    private val onChange: ((Long) -> Unit)? = null,
 ) {
     enum class Access { RUNNING, PAUSED, STOPPED }
 
@@ -75,6 +86,7 @@ class ClipboardMonitor(
     fun start(scope: CoroutineScope) {
         if (job != null) return
         last = runCatching { source.sequence() }.getOrDefault(-1)
+        if (last >= 0) onChange?.invoke(last)
         ActivityLog.info("clip", "clipboard watching started")
         updateAccess()
         job = scope.launch(Dispatchers.IO) {
@@ -98,6 +110,7 @@ class ClipboardMonitor(
         val seq = source.sequence()
         if (seq == last) return emptyList()
         last = seq
+        if (onChange != null && !runCatching { source.holdsOwnWrite() }.getOrDefault(false)) onChange.invoke(seq)
         updateAccess()
         if (_access.value != Access.RUNNING) return emptyList()
         return capture()
@@ -155,6 +168,8 @@ class WindowsClipboard : ClipboardSource, ClipboardWriter {
     private val dropEffect by lazy { u.RegisterClipboardFormatW(ClipFormats.PREFERRED_DROP_EFFECT) }
 
     override fun sequence(): Long = u.GetClipboardSequenceNumber().toLong() and 0xffffffffL
+
+    override fun holdsOwnWrite(): Boolean = u.IsClipboardFormatAvailable(own)
 
     private fun <T> open(block: () -> T): T? {
         // Another app may hold the clipboard for a moment: retry briefly.
@@ -274,6 +289,8 @@ class AwtClipboard(private val clipboard: Clipboard = Toolkit.getDefaultToolkit(
         parts.toString().hashCode().toLong()
     }.getOrDefault(0)
 
+    override fun holdsOwnWrite(): Boolean = runCatching { clipboard.getContents(null)?.isDataFlavorSupported(ownFlavor) == true }.getOrDefault(false)
+
     override fun snapshot(): ClipboardSnapshot? = runCatching {
         val t = clipboard.getContents(null) ?: return null
         val formats = HashSet<String>()
@@ -337,6 +354,7 @@ class MemoryClipboard : ClipboardSource, ClipboardWriter {
     val written = ArrayList<List<ClipWrite>>()
     override fun sequence() = seq
     override fun snapshot() = current
+    override fun holdsOwnWrite() = current?.formats?.contains(ClipFormats.OWN_WRITE) == true
     override fun write(items: List<ClipWrite>): Boolean {
         if (items.isEmpty()) return false
         written.add(items)

@@ -30,19 +30,19 @@ fn raw_setting(s: &Store, key: &str, raw: &str) {
 #[test]
 fn default_settings() {
     // Case: settings() on a new store (nothing stored).
-    // Expected: history on, 30 days, 500 MB cache, skip concealed on, no excluded apps,
-    // phone auto-download 20 MB, check clipboard on open on, sync not paused, clipboard
+    // Expected: history on, 1 day (24 hours, since 1.2.1), 500 MB cache, skip concealed on, no
+    // excluded apps, phone auto-download Always (-1, since 1.2.1), check clipboard on open on, sync not paused, clipboard
     // sharing with my devices on, received clipboard files kept 30 minutes; and
     // Settings::default() is the same value.
     let dir = tempfile::tempdir().unwrap();
     let s = open(dir.path());
     let want = Settings {
         history_enabled: true,
-        history_retention_days: 30,
+        history_retention_days: 1,
         history_cache_limit_mb: 500,
         skip_concealed: true,
         excluded_apps: Vec::new(),
-        phone_auto_download_mb: 20,
+        phone_auto_download_mb: -1,
         check_clipboard_on_open: true,
         sync_paused: false,
         clipboard_sync: true,
@@ -67,7 +67,7 @@ fn typed_settings_round_trip_and_survive_a_restart() {
         history_cache_limit_mb: 2048,
         skip_concealed: false,
         excluded_apps: vec!["com.1password.1password".into(), "银行.app".into()],
-        phone_auto_download_mb: -1,
+        phone_auto_download_mb: 100,
         check_clipboard_on_open: false,
         sync_paused: true,
         clipboard_sync: false,
@@ -88,7 +88,7 @@ fn typed_settings_round_trip_and_survive_a_restart() {
                 "history.excluded_apps",
                 json!(["com.1password.1password", "银行.app"]),
             ),
-            ("phone_auto_download_mb", json!(-1)),
+            ("phone_auto_download_mb", json!(100)),
             ("check_clipboard_on_open", json!(false)),
             ("sync_paused", json!(true)),
             ("clips.sync", json!(false)),

@@ -32,6 +32,8 @@ class FakeCore(
     private val favs = LinkedHashMap<String, Fav>()
     private val colls = LinkedHashMap<String, CollectionInfo>()
     private val clips = ArrayList<HistoryClip>()          // newest first
+    /** History clip → the favorite it was saved as (like the core); the star shows while it is live. */
+    private val clipFavorites = HashMap<String, String>()
     private val trashed = HashMap<String, Long>()
     private val purgedIds = HashSet<String>()
     private val deletedCollections = HashSet<String>()
@@ -93,6 +95,8 @@ class FakeCore(
         const val DEMO_DEVICE_CODE = "K7Q2-M9XD"
         /** A declined asker hears Declined without a prompt for this long (lp-node DECLINE_MUTE). */
         const val DECLINE_MUTE_MS = 600_000L
+        /** Like lp-store `CLIP_AUTO_DOWNLOAD_MAX_BYTES`: bigger images, videos and files from my other device wait for a tap. */
+        const val CLIP_AUTO_DOWNLOAD_MAX_BYTES = 200L * 1_048_576
 
         fun newId(): String = UUID.randomUUID().toString().replace("-", "")
 
@@ -496,8 +500,58 @@ class FakeCore(
 
     override suspend fun history(search: String): List<HistoryClip> {
         val n = search.trim().lowercase()
-        val found = synchronized(lock) { clips.filter { n.isEmpty() || n in it.text.lowercase() } }
+        val found = synchronized(lock) {
+            clips.filter { n.isEmpty() || n in it.text.lowercase() }.map { c ->
+                val fav = liveFavorite(c.id)
+                c.copy(favorited = fav != null,
+                    favoriteTeam = fav?.let { favs[it]?.s?.collectionId }?.let { colls[it]?.team } ?: false)
+            }
+        }
         return found.filter { it.pinned } + found.filter { !it.pinned }
+    }
+
+    /** The clip's favorite while it is live (not in Recently Deleted, not purged). Call under `lock`. */
+    private fun liveFavorite(clipId: String): String? =
+        clipFavorites[clipId]?.takeIf { favs[it] != null && trashed[it] == null }
+
+    override suspend fun saveClips(ids: List<String>, toCollection: String?): SaveClipsResult {
+        val target = existingCollection(toCollection)
+        var r = SaveClipsResult()
+        for (clipId in ids.distinct()) {
+            val c = synchronized(lock) { clips.firstOrNull { it.id == clipId } }
+            if (c == null) { r = r.copy(missing = r.missing + 1); continue }
+            val fav = synchronized(lock) { liveFavorite(clipId) }
+            if (fav != null) {
+                r = if (synchronized(lock) { favs[fav]?.s?.collectionId } == target) {
+                    r.copy(alreadyThere = r.alreadyThere + 1, favoriteIds = r.favoriteIds + fav)
+                } else {
+                    move(listOf(fav), target)
+                    emit(CoreEvent.HistoryChanged)
+                    r.copy(moved = r.moved + 1, favoriteIds = r.favoriteIds + fav)
+                }
+                continue
+            }
+            if (c.receivedFile?.downloaded == false) { r = r.copy(notDownloaded = r.notDownloaded + 1); continue }
+            if (c.sourceMissing || c.nameOnly) { r = r.copy(missing = r.missing + 1); continue }
+            r = try {
+                val saved = favoriteFromHistory(clipId)
+                if (target != null) move(listOf(saved.favoriteId), target)
+                r.copy(saved = r.saved + 1, favoriteIds = r.favoriteIds + saved.favoriteId)
+            } catch (e: CoreError.SourceMissing) {
+                r.copy(missing = r.missing + 1)
+            } catch (e: CoreError) {
+                r.copy(failed = r.failed + 1)
+            }
+        }
+        return r
+    }
+
+    override suspend fun unfavoriteClip(id: String): String? {
+        if (synchronized(lock) { clips.none { it.id == id } }) throw CoreError.NotFound()
+        val fav = synchronized(lock) { liveFavorite(id) } ?: return null
+        delete(listOf(fav))
+        emit(CoreEvent.HistoryChanged)
+        return fav
     }
 
     override suspend fun recordClip(clip: NewClip): String? {
@@ -541,9 +595,10 @@ class FakeCore(
     }
 
     // Clipboard sharing with the linked peer (my own other device), like lp-store clips.rs:
-    // text arrives like a local copy; an image or file arrives as name, size and preview only
-    // (clipContent is Unavailable) until downloadClip brings the file. A preview attached after
-    // the clip follows it. Delivered at once while the peer is reachable, queued otherwise.
+    // text arrives like a local copy; an image or file arrives as name, size and preview
+    // (clipContent is Unavailable until the file is here). Like lp-store clip_auto.rs it then
+    // downloads by itself when it qualifies; otherwise downloadClip brings it. A preview attached
+    // after the clip follows it. Delivered at once while the peer is reachable, queued otherwise.
 
     private val sharesClips: Boolean get() = settings.clipboardSync && settings.historyEnabled
     private val clipTtlMs: Long get() = maxOf(1, settings.clipFileMinutes).toLong() * 60_000
@@ -582,6 +637,44 @@ class FakeCore(
             if (thumb != null && !o.kind.isTextual) clipThumbs[o.id] = thumb
         }
         emit(CoreEvent.HistoryChanged)
+        autoDownloadClips()
+    }
+
+    /** The automatic-download cap ([CLIP_AUTO_DOWNLOAD_MAX_BYTES]). Tests lower it so a small file stands in for
+     *  one over 200 MB (a computer has no setting that holds files back). */
+    var clipAutoDownloadMaxBytes: Long = CLIP_AUTO_DOWNLOAD_MAX_BYTES
+
+    /** Like lp-store `clip_auto_download_limit`: a computer takes up to the cap; a phone also follows
+     *  "Download automatically" (-1 Always = the cap, 0 = nothing by itself). */
+    private val clipAutoDownloadLimit: Long get() {
+        val phone = deviceKind == DeviceKind.IPHONE || deviceKind == DeviceKind.IPAD || deviceKind == DeviceKind.ANDROID
+        val cap = clipAutoDownloadMaxBytes
+        if (!phone) return cap
+        val mb = settings.phoneAutoDownloadMB
+        return if (mb < 0) cap else minOf(mb.toLong() * 1_048_576, cap)
+    }
+
+    /** Like lp-store `auto_download_clips`: every received image, video or file still in its window,
+     *  not requested or downloaded yet and no bigger than the limit becomes wanted and is fetched now if
+     *  the peer is reachable (else when it is back). Needs clipboard sharing and History on. Never
+     *  touches any clipboard. */
+    private fun autoDownloadClips() {
+        if (!sharesClips) return
+        val limit = clipAutoDownloadLimit
+        if (limit <= 0) return
+        val ttl = clipTtlMs
+        val t = now()
+        val ids = synchronized(lock) {
+            clips.indices.filter { i ->
+                val c = clips[i]
+                val r = c.receivedFile
+                r != null && !r.requested && !r.downloaded && !c.sent && c.copiedAtMs + ttl >= t && (c.byteSize ?: Long.MAX_VALUE) <= limit
+            }.map { i -> clips[i] = clips[i].copy(receivedFile = clips[i].receivedFile!!.copy(requested = true)); clips[i].id }
+        }
+        if (ids.isEmpty()) return
+        emit(CoreEvent.HistoryChanged)
+        val p = peer
+        if (p != null && canSend) for (id in ids) fetchClip(id, p)
     }
 
     /** The preview came later than the offer: kept only for a received clip without one. */
@@ -625,7 +718,7 @@ class FakeCore(
                 .copy(byteSize = c.byteSize, localState = AssetLocalState.LOCAL)
             add(Fav(s, filename = c.text, created = now(), origin = deviceName))
         }
-        synchronized(lock) { val i = clips.indexOfFirst { it.id == clipId }; if (i >= 0) clips[i] = clips[i].copy(favorited = true) }
+        synchronized(lock) { clipFavorites[clipId] = id }
         emit(CoreEvent.HistoryChanged)
         val dup = synchronized(lock) { favs.values.firstOrNull { it.s.id != id && it.s.title == c.text && trashed[it.s.id] == null } }
         return SaveResult(id, dup?.let { d -> synchronized(lock) { d.s.collectionId?.let { colls[it]?.name } } ?: CoreText.unsorted })
@@ -666,6 +759,46 @@ class FakeCore(
             emit(CoreEvent.HistoryChanged)
         }
         return ClipContent.Unavailable
+    }
+
+    // Clipboard batches (like the real core: docs/batch-clipboard.md)
+
+    /** What the app told this fake about the clipboard, in order, for tests: "batch N", "written S", "changed S". */
+    val clipboardLog: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
+    data class ClipboardBatch(val files: List<ClipboardFile>, val change: Long?, val replaced: Boolean)
+    /** The batch on the clipboard (or replaced, waiting for its grace period). */
+    @Volatile var clipboardBatch: ClipboardBatch? = null; private set
+    private var batches = 0
+
+    override suspend fun filesForClipboard(ids: List<String>): List<ClipboardFile> {
+        val dir = File(filesDir, "batch-${synchronized(lock) { ++batches }}").apply { mkdirs() }
+        val taken = HashSet<String>()
+        val out = ids.mapNotNull { id ->
+            val c = synchronized(lock) { clips.firstOrNull { it.id == id } } ?: return@mapNotNull null
+            if (c.kind.isTextual || c.fromDevice == null) return@mapNotNull null
+            val src = (runCatching { clipContent(id) }.getOrNull() as? ClipContent.File)?.path?.let(::File) ?: return@mapNotNull null
+            // Unique within the batch ("Photo.jpg", "Photo 2.jpg"), ignoring case, like the core.
+            var name = src.name
+            var k = 2
+            while (name.lowercase() in taken) { name = if (src.extension.isEmpty()) "${src.nameWithoutExtension} $k" else "${src.nameWithoutExtension} $k.${src.extension}"; k++ }
+            taken.add(name.lowercase())
+            val dst = File(dir, name)
+            src.copyTo(dst, overwrite = true)
+            ClipboardFile(id, dst.path, true)
+        }
+        clipboardLog.add("batch ${out.size}")
+        if (out.isNotEmpty()) clipboardBatch = ClipboardBatch(out, null, false) else dir.delete()
+        return out
+    }
+
+    override suspend fun clipboardWritten(change: Long) {
+        clipboardLog.add("written $change")
+        clipboardBatch?.let { if (!it.replaced) clipboardBatch = it.copy(change = change) }
+    }
+
+    override suspend fun clipboardChanged(change: Long) {
+        clipboardLog.add("changed $change")
+        clipboardBatch?.let { if (!it.replaced && it.change != change) clipboardBatch = it.copy(replaced = true) }
     }
 
     /** A received file: wanted, then brought from the peer at once if it is reachable (else when it is back). */
@@ -1213,6 +1346,8 @@ class FakeCore(
         this.settings = settings
         emit(CoreEvent.SyncStatusChanged)
         if (wasPaused && !settings.syncPaused) { flush(); peer?.flush() }
+        // Like the core: a bigger limit (or sharing turned back on) starts what now qualifies.
+        autoDownloadClips()
     }
 
     override suspend fun storageReport(): StorageReport {

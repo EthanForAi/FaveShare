@@ -446,7 +446,7 @@ impl Node {
         });
         lock(&inner.background).push(router);
 
-        // Received clipboard files expire (every minute, they only live for minutes).
+        // Received clipboard files expire, and clipboard batches are swept (every minute).
         {
             let weak = Arc::downgrade(&inner);
             let task = tokio::spawn(async move {
@@ -455,8 +455,16 @@ impl Node {
                     let Some(inner) = weak.upgrade() else { return };
                     let store = inner.store.clone();
                     drop(inner);
-                    let r =
-                        tokio::task::spawn_blocking(move || store.expire_clips(wall_ms())).await;
+                    let r = tokio::task::spawn_blocking(move || {
+                        let expired = store.expire_clips(wall_ms());
+                        // Batches of files put on the clipboard: their grace period after the
+                        // clipboard changed (docs/batch-clipboard.md).
+                        if let Err(e) = store.sweep_clipboard_batches(wall_ms()) {
+                            tracing::warn!(error = %e, "clipboard batch sweep failed");
+                        }
+                        expired
+                    })
+                    .await;
                     if let Ok(Err(e)) = r {
                         tracing::warn!(error = %e, "clipboard expiry failed");
                     }

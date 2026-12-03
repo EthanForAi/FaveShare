@@ -91,12 +91,13 @@ final class InviteFlowTests: RustCoreTestCase {
 
     func testInviteAsMyDeviceGetsOnlyMeFavoritesAndMyClipboard() async throws {
         // Case: my Mac (no group) has an Only me note; it invites my MacBook as "my device"; then copies
-        // a text and an image (with a preview); the MacBook taps the image.
+        // a text and an image (with a preview); then the MacBook taps the image anyway.
         // Expected: the invitation says mine, from "Wen's Mac"; afterwards both are in one auto-password
         // group, one person (not a team, same person id), no password to reveal on the MacBook; the
         // Only me note arrives; the text arrives in History from "Wen's Mac" as text; the image arrives as
-        // a received file (not requested, not downloaded, expiring 30 min after it was copied) with the
-        // preview; after downloadClip it is downloaded and its content is the same bytes.
+        // a received file with the preview and downloads by itself, no tap (requested and downloaded,
+        // kept 30 min from the download, so at least 30 min after the copy); its content is the same
+        // bytes; the later tap changes nothing (still downloaded, same expiry).
         let mac = try await device("Wen's Mac"), book = try await device("Wen's MacBook")
         let note = try await mac.core.createText(title: "Only me", body: "private note", kind: .text, collectionId: nil)
         let inv = try await invite(mac, book, mine: true, name: nil)
@@ -132,18 +133,21 @@ final class InviteFlowTests: RustCoreTestCase {
         await eventually("image clip on my MacBook", timeout: 10) { try await book.core.history(search: "").contains { $0.kind == .image } }
         let ic = try unwrap(try await book.core.history(search: "").first { $0.kind == .image })
         XCTAssertEqual(ic.fromDevice, "Wen's Mac")
-        let rf = try unwrap(ic.receivedFile, "received file")
-        XCTAssertFalse(rf.requested)
-        XCTAssertFalse(rf.downloaded)
-        XCTAssertEqual(rf.expiresAt.timeIntervalSince(ic.copiedAt), 30 * 60, accuracy: 1)
+        XCTAssertNotNil(ic.receivedFile, "received file")
         await eventually("preview on my MacBook") { await book.core.clipThumbnail(id: ic.id) == preview }
-        try await book.core.downloadClip(id: ic.id)
-        await book.events.wait("historyChanged after the tap") { $0 == .historyChanged }
-        await eventually("image downloaded", timeout: 10) {
+        await eventually("image downloaded by itself", timeout: 10) {
             try await book.core.history(search: "").first { $0.id == ic.id }?.receivedFile?.downloaded == true
         }
+        let done = try unwrap(try await book.core.history(search: "").first { $0.id == ic.id }?.receivedFile)
+        XCTAssertTrue(done.requested)
+        XCTAssertTrue(done.downloaded)
+        XCTAssertGreaterThanOrEqual(done.expiresAt.timeIntervalSince(ic.copiedAt), 30 * 60 - 1)
+        XCTAssertEqual(done.expiresAt.timeIntervalSinceNow, 30 * 60, accuracy: 15)
         guard case .file(let url) = try await book.core.clipContent(id: ic.id) else { return XCTFail("no file after download") }
         XCTAssertEqual(try Data(contentsOf: url), png)
+        try await book.core.downloadClip(id: ic.id)
+        let after = try unwrap(try await book.core.history(search: "").first { $0.id == ic.id }?.receivedFile)
+        XCTAssertEqual(after, done)
     }
 
     // MARK: Invite as a new person

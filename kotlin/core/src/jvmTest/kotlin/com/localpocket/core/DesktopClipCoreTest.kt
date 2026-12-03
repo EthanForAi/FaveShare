@@ -27,7 +27,7 @@ class DesktopClipCoreTest {
     private fun ffiClip(kind: FfiFavoriteKind = FfiFavoriteKind.TEXT, text: String = "Dinner at 7") = FfiHistoryClip(
         id = "0123456789abcdef", kind = kind, text = text, sourceApp = null, copiedMs = 1_000L, byteSize = 11uL,
         storedAs = FfiStoredAs.Text(11uL), pinned = false, sourceMissing = false, favoritedAs = null, mime = null,
-        fromDeviceName = "Ann's Mac", receivedFile = null, sent = false,
+        fromDeviceName = "Ann's Mac", receivedFile = null, sent = false, favoriteTeam = false,
     )
 
     @Test
@@ -126,8 +126,9 @@ class DesktopClipCoreTest {
 
     @Test
     fun macTextThenFileReachThePhoneClipboardOnce() = runBlocking {
-        // Case: Ann copies a note on her Mac; the phone asks; then she copies a 300 000-byte
-        // PDF on the Mac; the phone asks, again until the file is here; marks it applied.
+        // Case: Ann copies a note on her Mac; the phone asks; then, with the phone's "Download
+        // automatically" set to Never, she copies a 300 000-byte PDF on the Mac; the phone asks,
+        // again until the file is here; marks it applied.
         // Expected: the note: Text with the note's text and fromDevice "Ann's Mac"; after
         // marking it applied the phone's answer is null until the file arrives. The file: first
         // Downloading (the call starts the download), then Ready with a path whose file name is
@@ -144,6 +145,9 @@ class DesktopClipCoreTest {
         phone.markDesktopClipApplied(t.clip.id)
         assertNull(phone.desktopClipForClipboard())
 
+        // "Download automatically" Never on the phone, so the PDF stays on the Mac until the
+        // phone asks for it here (with Always it may already be here; the core's clip_auto_download tests cover that).
+        phone.updateSettings(phone.settings().copy(phoneAutoDownloadMB = 0))
         val pdf = File(tempDir("src"), "Plan.pdf").apply { writeBytes(ByteArray(300_000) { (it % 251).toByte() }) }
         assertNotNull(mac.recordClip(NewClip(NewClip.Content.File(pdf.path, false), null)))
         waitUntil("file offered") { phone.history("").any { it.kind != FavoriteKind.TEXT && it.id != t.clip.id } }

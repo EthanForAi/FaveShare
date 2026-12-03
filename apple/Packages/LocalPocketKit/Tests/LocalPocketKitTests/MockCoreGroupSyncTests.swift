@@ -373,7 +373,7 @@ final class MockCoreGroupSyncTests: XCTestCase {
         let defaults = await core.settings()
         XCTAssertEqual(defaults, Settings())
         let changed = Settings(historyEnabled: false, historyRetentionDays: 0, historyCacheLimitMB: 2048, skipConcealed: false,
-                               excludedApps: ["com.example.bank"], phoneAutoDownloadMB: -1, checkClipboardOnOpen: false, syncPaused: true,
+                               excludedApps: ["com.example.bank"], phoneAutoDownloadMB: 100, checkClipboardOnOpen: false, syncPaused: true,
                                clipboardSync: false, clipFileMinutes: 60)
         try await core.updateSettings(changed)
         let stored = await core.settings()

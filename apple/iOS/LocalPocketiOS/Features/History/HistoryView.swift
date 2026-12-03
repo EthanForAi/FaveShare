@@ -15,16 +15,33 @@ struct HistoryView: View {
     @State private var query = ""
     @State private var confirmClear = false
     @State private var freshId: String?
+    /// Select mode: tap rows to pick them, then "Save to collection".
+    @State private var selecting = false
+    @State private var selected: Set<String> = []
+    /// A Team favorite whose star was tapped: confirm before it leaves everyone's devices.
+    @State private var confirmUnfavorite: HistoryClip?
 
     var body: some View {
         NavigationStack {
             List {
                 Group {
-                    ScreenHeader(title: "History") {
+                    ScreenHeader(title: selecting ? LocalizedStringKey(SaveClipsText.selected(selected.count)) : "History") {
+                        if selecting {
+                            Button("Select All") { selected = Set(clips.map(\.id)) }
+                                .accessibilityIdentifier("history.selectAll")
+                            Button("Done") { endSelecting() }
+                                .fontWeight(.semibold)
+                                .accessibilityIdentifier("history.selectDone")
+                        } else {
+                        if !clips.isEmpty {
+                            Button(SaveClipsText.select) { ActivityLog.ui("Tapped Select"); selected = []; withAnimation(LP.spring) { selecting = true } }
+                                .accessibilityIdentifier("history.select")
+                        }
                         Menu {
                             Button(role: .destructive) { ActivityLog.ui("Tapped Clear history"); confirmClear = true } label: { Label("Clear history", systemImage: "trash") }
                         } label: { Image(systemName: "ellipsis.circle").font(.title2).foregroundStyle(LP.primary).frame(minWidth: 44, minHeight: 44) }
                         .accessibilityLabel("More")
+                        }
                     }
                     SearchField(text: $query, prompt: "Search history")
                     NoteBanner(icon: "lock.fill", text: Text("**Only on this iPhone.** Star to keep and sync."), tint: LP.primary)
@@ -46,7 +63,15 @@ struct HistoryView: View {
 
                 ForEach(clips) { c in
                     HistoryRow(clip: c, fresh: c.id == freshId, onStar: { Task { await star(c) } }, onCopy: { copy(c) },
-                               onDownload: { download(c) }, onOpen: c.kind.isTextual ? nil : { open(c) })
+                               onDownload: { download(c) }, onOpen: c.kind.isTextual ? nil : { open(c) },
+                               selection: selecting ? selected.contains(c.id) : nil, onToggle: { toggle(c.id) })
+                        .contextMenu {
+                            if !selecting, HistorySave.canSaveToCollection(c) {
+                                SaveToCollectionMenu(pick: { d in Task { await model.saveClips([c.id], to: d, clips: clips) } }) {
+                                    Label(SaveClipsText.saveToCollection, systemImage: "folder.badge.plus")
+                                }
+                            }
+                        }
                         .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
@@ -73,7 +98,16 @@ struct HistoryView: View {
             } message: {
                 Text("Pinned items stay. Favorites are not affected.")
             }
-            .task(id: "\(query)|\(model.historyVersion)") { await load() }
+            .confirmationDialog(SaveClipsText.teamConfirmTitle, isPresented: Binding(get: { confirmUnfavorite != nil }, set: { if !$0 { confirmUnfavorite = nil } }),
+                                titleVisibility: .visible, presenting: confirmUnfavorite) { c in
+                Button(SaveClipsText.teamConfirmButton, role: .destructive) { Task { await model.unfavoriteClip(c) } }
+                Button("Cancel", role: .cancel) { ActivityLog.ui("Tapped Cancel") }
+            } message: { _ in
+                Text(SaveClipsText.teamConfirmMessage)
+            }
+            .safeAreaInset(edge: .bottom) { if selecting { selectionBar } }
+            // Favorites deleted or restored (here, in Favorites or on another device) turn the star off or on.
+            .task(id: "\(query)|\(model.historyVersion)|\(model.libraryVersion)") { await load() }
             .quickLookPreview($previewURL)
         }
     }
@@ -99,11 +133,40 @@ struct HistoryView: View {
         .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line))
     }
 
+    /// Select mode's bar: Cancel, and "Save to collection" for the selected clips.
+    private var selectionBar: some View {
+        HStack(spacing: 12) {
+            Button("Cancel") { endSelecting() }
+                .accessibilityIdentifier("history.selectCancel")
+            Spacer()
+            SaveToCollectionMenu(pick: { d in
+                let ids = HistorySave.ordered(selected, in: clips)
+                Task { if await model.saveClips(ids, to: d, clips: clips) { endSelecting() } }
+            }) {
+                Label(SaveClipsText.saveToCollection, systemImage: "folder.badge.plus").fontWeight(.semibold)
+            }
+            .disabled(selected.isEmpty)
+            .accessibilityIdentifier("history.saveToCollection")
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
+        .background(.bar)
+    }
+
+    private func toggle(_ id: String) {
+        if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
+    }
+
+    private func endSelecting() {
+        withAnimation(LP.spring) { selecting = false }
+        selected = []
+    }
+
     private func load() async {
         guard let r = try? await model.core.history(search: query) else { return }
         let newest = r.first?.id
         if let newest, !clips.isEmpty, clips.first?.id != newest { freshId = newest }
         withAnimation(LP.spring) { clips = r }
+        selected.formIntersection(r.map(\.id))
         // Tapped before it was here: open it as soon as the download finished.
         if let id = openWhenDownloaded, let c = r.first(where: { $0.id == id }) {
             if c.receivedFile?.downloaded == true { openWhenDownloaded = nil; open(c) }
@@ -116,8 +179,12 @@ struct HistoryView: View {
     }
 
     private func star(_ c: HistoryClip) async {
-        if c.favorited { model.show(String(localized: "Already in Favorites"), icon: "star.fill", tint: LP.sun); return }
-        if c.sourceMissing { model.showError(CoreError.sourceMissing); return }
+        switch HistorySave.starAction(c) {
+        case .unfavorite(confirm: true): confirmUnfavorite = c; return
+        case .unfavorite(confirm: false): await model.unfavoriteClip(c); return
+        case .sourceMissing: model.showError(CoreError.sourceMissing); return
+        case .save: break
+        }
         guard model.requirePaid() else { return }
         do {
             let r = try await model.core.favoriteFromHistory(clipId: c.id)
@@ -189,10 +256,25 @@ struct HistoryRow: View {
     var onDownload: () -> Void = {}
     /// Tap to view an image, video or file in the app.
     var onOpen: (() -> Void)? = nil
+    /// Select mode: whether this row is selected (nil = not selecting).
+    var selection: Bool? = nil
+    var onToggle: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 10) {
-            if let onOpen {
+            if let selection {
+                Button(action: onToggle) {
+                    HStack(spacing: 10) {
+                        Image(systemName: selection ? "checkmark.circle.fill" : "circle")
+                            .font(.title3).foregroundStyle(selection ? LP.primary : LP.muted)
+                        summary
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection ? .isSelected : [])
+                .accessibilityIdentifier("history.selectRow")
+            } else if let onOpen {
                 Button(action: onOpen) { summary.contentShape(Rectangle()) }
                     .buttonStyle(PressScaleStyle(scale: 0.98))
                     .accessibilityHint(Text("Shows it here"))
@@ -200,7 +282,9 @@ struct HistoryRow: View {
             } else {
                 summary
             }
-            if let r = clip.receivedFile, !r.downloaded {
+            if selection != nil {
+                EmptyView()
+            } else if let r = clip.receivedFile, !r.downloaded {
                 if r.requested {
                     ProgressView().frame(width: 44, height: 44).accessibilityLabel(Text("Downloading"))
                 } else {
@@ -219,7 +303,7 @@ struct HistoryRow: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Copy")
-                StarButton(on: clip.favorited, disabled: clip.sourceMissing, action: onStar)
+                StarButton(on: clip.favorited, disabled: clip.sourceMissing, onLabel: SaveClipsText.removeLabel, action: onStar)
                     .accessibilityIdentifier("history.star")
             }
         }

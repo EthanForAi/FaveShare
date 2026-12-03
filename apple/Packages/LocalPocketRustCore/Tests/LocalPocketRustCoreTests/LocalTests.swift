@@ -261,7 +261,7 @@ final class LocalTests: RustCoreTestCase {
         s.historyRetentionDays = 90
         s.historyCacheLimitMB = 1024
         s.excludedApps = ["com.agilebits.onepassword7"]
-        s.phoneAutoDownloadMB = -1
+        s.phoneAutoDownloadMB = 5
         s.checkClipboardOnOpen = false
         s.skipConcealed = false
         try await core.updateSettings(s)

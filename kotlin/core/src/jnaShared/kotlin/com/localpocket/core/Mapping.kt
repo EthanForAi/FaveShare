@@ -128,7 +128,23 @@ internal object Map {
             receivedFile = c.receivedFile?.let { ReceivedFile(it.requested, it.downloaded, it.expiresMs) },
             mime = c.mime,
             sent = c.sent,
+            favoriteTeam = c.favoriteTeam,
         )
+    }
+
+    /** Counts the per-clip outcomes of `saveClipsToCollection`. */
+    fun saveClips(out: List<FfiClipSave>): SaveClipsResult {
+        var saved = 0; var moved = 0; var there = 0; var notDl = 0; var missing = 0; var failed = 0
+        val ids = ArrayList<String>()
+        for (o in out) when (val x = o.outcome) {
+            is FfiClipSaveOutcome.Saved -> { saved++; ids += x.result.favoriteId }
+            is FfiClipSaveOutcome.Moved -> { moved++; ids += x.favoriteId }
+            is FfiClipSaveOutcome.AlreadyThere -> { there++; ids += x.favoriteId }
+            FfiClipSaveOutcome.NotDownloaded -> notDl++
+            FfiClipSaveOutcome.SourceMissing, FfiClipSaveOutcome.NotFound -> missing++
+            is FfiClipSaveOutcome.Failed -> failed++
+        }
+        return SaveClipsResult(saved, moved, there, notDl, missing, failed, ids)
     }
 
     fun newClip(c: NewClip): FfiNewClip {

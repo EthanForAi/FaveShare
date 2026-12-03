@@ -83,7 +83,8 @@ class AppEnv(
     val settings = SettingsModel(core, toasts, prefs, login)
     val quick = QuickPanelModel(core, scope)
     private var cachedSettings = Settings()
-    val clipboard = ClipboardMonitor(services.clipboardSource, { cachedSettings }, { history.record(it) })
+    val clipboard = ClipboardMonitor(services.clipboardSource, { cachedSettings }, { history.record(it) },
+        onChange = { seq -> scope.launch { core.clipboardChanged(seq) } })
     var sync: SyncCoordinator? = null; private set
     val thumbnails: ThumbnailJobs? = (core as? RustFaveCore)?.let { ThumbnailJobs(it, services.thumbnails, scope) }
 
@@ -168,7 +169,8 @@ class AppEnv(
 
     fun handle(e: CoreEvent) {
         when (e) {
-            CoreEvent.LibraryChanged -> { library.libraryChanged(); scope.launch { status.refresh() }; thumbnails?.kick() }
+            // A favorite deleted or restored changes History's star too.
+            CoreEvent.LibraryChanged -> { library.libraryChanged(); scope.launch { status.refresh(); history.refresh() }; thumbnails?.kick() }
             CoreEvent.HistoryChanged -> scope.launch { history.refresh(); library.refreshCounts() }
             CoreEvent.MembersChanged -> scope.launch { status.refresh(); devices.refresh(); library.libraryChanged() }
             CoreEvent.SyncStatusChanged -> scope.launch { status.refresh(); devices.refresh() }

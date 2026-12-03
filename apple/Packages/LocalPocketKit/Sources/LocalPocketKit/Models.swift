@@ -197,6 +197,33 @@ public struct SaveResult: Hashable, Sendable {
     public init(favoriteId: String, alreadyIn: String?) { self.favoriteId = favoriteId; self.alreadyIn = alreadyIn }
 }
 
+/// What "Save to collection…" did with History clips (`saveClips`), counted per outcome.
+public struct SaveClipsResult: Hashable, Sendable {
+    /// New favorites made in the collection.
+    public var saved: Int
+    /// Clips that were already favorites elsewhere and moved into the collection.
+    public var moved: Int
+    /// Clips that were already favorites in that collection (nothing changed).
+    public var alreadyThere: Int
+    /// Images or files still on another device: download them first.
+    public var notDownloaded: Int
+    /// The original file is gone, or the clip was removed meanwhile.
+    public var missing: Int
+    /// Anything else (disk full…).
+    public var failed: Int
+    /// The favorites now in the collection (saved, moved and already there), in clip order.
+    public var favoriteIds: [String]
+    public init(saved: Int = 0, moved: Int = 0, alreadyThere: Int = 0, notDownloaded: Int = 0, missing: Int = 0, failed: Int = 0,
+                favoriteIds: [String] = []) {
+        self.saved = saved; self.moved = moved; self.alreadyThere = alreadyThere
+        self.notDownloaded = notDownloaded; self.missing = missing; self.failed = failed; self.favoriteIds = favoriteIds
+    }
+    /// Clips now in the collection.
+    public var inCollection: Int { saved + moved + alreadyThere }
+    /// Clips that could not be saved.
+    public var notSaved: Int { notDownloaded + missing + failed }
+}
+
 // MARK: History
 
 public struct HistoryClip: Identifiable, Hashable, Sendable {
@@ -212,7 +239,8 @@ public struct HistoryClip: Identifiable, Hashable, Sendable {
     public var pinned: Bool
     /// The original file was moved or deleted; it cannot be saved.
     public var sourceMissing: Bool
-    /// Already saved as a favorite.
+    /// Saved as a favorite that is still in Favorites (off again once that favorite is deleted,
+    /// here or on another device; on again when it is restored).
     public var favorited: Bool
     /// Only the file name was recorded (Mac App Store build): drag the file in to save it.
     public var nameOnly: Bool
@@ -225,11 +253,14 @@ public struct HistoryClip: Identifiable, Hashable, Sendable {
     /// Sent here on purpose from another of your devices ("Send to …"): kept like any History
     /// item, already downloaded, no expiry.
     public var sent: Bool
+    /// Its favorite is in a Team collection: turning the star off removes it for the team.
+    public var favoriteTeam: Bool
     public init(id: String, kind: FavoriteKind, text: String, sourceApp: String?, copiedAt: Date, byteSize: Int64?, storedAs: String,
                 pinned: Bool, sourceMissing: Bool, favorited: Bool, nameOnly: Bool = false, fromDevice: String? = nil,
-                receivedFile: ReceivedFile? = nil, mime: String? = nil, sent: Bool = false) {
+                receivedFile: ReceivedFile? = nil, mime: String? = nil, sent: Bool = false, favoriteTeam: Bool = false) {
         self.mime = mime
         self.sent = sent
+        self.favoriteTeam = favoriteTeam
         self.id = id; self.kind = kind; self.text = text; self.sourceApp = sourceApp; self.copiedAt = copiedAt; self.byteSize = byteSize
         self.storedAs = storedAs; self.pinned = pinned; self.sourceMissing = sourceMissing; self.favorited = favorited; self.nameOnly = nameOnly
         self.fromDevice = fromDevice; self.receivedFile = receivedFile
@@ -323,6 +354,16 @@ public enum ClipContent: Sendable, Equatable {
     case file(URL)
     /// The content is gone (source moved, cache expired, or name-only reference).
     case unavailable
+}
+
+/// One file of a clipboard batch (`filesForClipboard`, docs/batch-clipboard.md).
+public struct ClipboardFile: Sendable, Equatable {
+    public var clipId: String
+    /// The file to put on the clipboard (its real name, in the batch's own folder).
+    public var url: URL
+    /// False when only the stored file (no name) could be given.
+    public var named: Bool
+    public init(clipId: String, url: URL, named: Bool) { self.clipId = clipId; self.url = url; self.named = named }
 }
 
 /// Counts for the sidebar, computed by the core without listing rows.
@@ -633,11 +674,11 @@ public struct DuplicateGroup: Identifiable, Hashable, Sendable {
 
 public struct Settings: Hashable, Sendable {
     public var historyEnabled: Bool
-    public var historyRetentionDays: Int          // 7, 30, 90, 0 = forever
+    public var historyRetentionDays: Int          // 1 (default), 7, 30, 90, 0 = forever
     public var historyCacheLimitMB: Int           // 200, 500, 1024, 2048
     public var skipConcealed: Bool                // password managers
     public var excludedApps: [String]             // bundle ids
-    public var phoneAutoDownloadMB: Int           // 5, 20, 100, -1 = always
+    public var phoneAutoDownloadMB: Int           // 0 = never, 5, 20, 100, -1 = always (default)
     public var checkClipboardOnOpen: Bool         // iPhone
     public var syncPaused: Bool
     /// Share copied text, images and files with your other devices (never teammates).
@@ -649,8 +690,8 @@ public struct Settings: Hashable, Sendable {
     /// iPhone: on opening the app, put what I just copied on one of my computers on this phone's
     /// clipboard (the core decides which clip, `desktopClipForClipboard`).
     public var desktopClipToClipboard: Bool
-    public init(historyEnabled: Bool = true, historyRetentionDays: Int = 30, historyCacheLimitMB: Int = 500, skipConcealed: Bool = true,
-                excludedApps: [String] = [], phoneAutoDownloadMB: Int = 20, checkClipboardOnOpen: Bool = true, syncPaused: Bool = false,
+    public init(historyEnabled: Bool = true, historyRetentionDays: Int = 1, historyCacheLimitMB: Int = 500, skipConcealed: Bool = true,
+                excludedApps: [String] = [], phoneAutoDownloadMB: Int = -1, checkClipboardOnOpen: Bool = true, syncPaused: Bool = false,
                 clipboardSync: Bool = true, clipFileMinutes: Int = 30, sentToClipboard: Bool = true,
                 desktopClipToClipboard: Bool = true) {
         self.sentToClipboard = sentToClipboard

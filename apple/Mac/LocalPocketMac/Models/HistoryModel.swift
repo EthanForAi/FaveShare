@@ -29,6 +29,8 @@ final class HistoryModel {
     /// Ids whose star just turned on (drives the burst animation).
     private(set) var justStarred: Set<String> = []
     var confirmClear = false
+    /// A Team favorite whose star was turned off: confirm before it leaves everyone's devices.
+    var pendingUnfavorite: HistoryClip?
     @ObservationIgnored private var knownIds: Set<String>?
 
     init(core: any LocalPocketCore, toasts: ToastCenter, status: SyncStatusModel) {
@@ -93,10 +95,14 @@ final class HistoryModel {
         clip.nameOnly
     }
 
-    /// Star = save as a favorite (runs the commit flow in the core).
+    /// Star = save as a favorite (runs the commit flow in the core); on a favorite it turns the
+    /// star off (Team favorites ask first; not paywalled, like Delete in Favorites).
     func star(_ clip: HistoryClip) async {
+        if clip.favorited {
+            if clip.favoriteTeam { pendingUnfavorite = clip } else { await unfavorite(clip) }
+            return
+        }
         guard requirePaid() else { return }
-        if clip.favorited { toasts.show(String(localized: "Already in Favorites")); return }
         if clip.sourceMissing {
             toasts.show(CoreError.sourceMissing.errorDescription ?? "", style: .error)
             return
@@ -117,6 +123,41 @@ final class HistoryModel {
         } catch {
             toasts.show(error: error)
         }
+    }
+
+    /// The star turned off: the favorite goes to Recently Deleted; the toast offers Undo.
+    func unfavorite(_ clip: HistoryClip) async {
+        pendingUnfavorite = nil
+        do {
+            guard let favId = try await core.unfavoriteClip(id: clip.id) else { await refresh(); return }
+            await refresh()
+            toasts.show(SaveClipsText.removed, undo: { [weak self] in
+                guard let self else { return }
+                do {
+                    try await self.core.restore(ids: [favId])
+                    await self.refresh()
+                } catch { self.toasts.show(error: error) }
+            })
+        } catch { toasts.show(error: error) }
+    }
+
+    /// "Save to collection" applies to clips that are here (not an image or file still on another device).
+    static func canSaveToCollection(_ clip: HistoryClip) -> Bool {
+        clip.receivedFile?.downloaded != false
+    }
+
+    /// "Save to collection" for one clip or a selection (`collection` nil = Unsorted). Paywalled
+    /// like the star. Ids are sent in list order.
+    func saveClips(ids: Set<String>, to collection: CollectionInfo?) async {
+        guard !ids.isEmpty, requirePaid() else { return }
+        let ordered = clips.map(\.id).filter { ids.contains($0) }
+        let from = clips.first { ids.contains($0.id) && $0.receivedFile?.downloaded == false }?.fromDevice
+        do {
+            let r = try await core.saveClips(ids: ordered.isEmpty ? Array(ids) : ordered, toCollection: collection?.id)
+            let t = SaveClipsText.toast(r, collection: collection?.name, fromDevice: from)
+            toasts.show(t.text, style: t.allSaved ? .success : .warning)
+            await refresh()
+        } catch { toasts.show(error: error) }
     }
 
     private func pickAndSave(_ clip: HistoryClip) async {
@@ -169,6 +210,23 @@ final class HistoryModel {
             toasts.show(String(localized: "Only the file name was kept. Copy the file in Finder again."), style: .warning)
             return
         }
+        if clip.fromDevice != nil, clip.receivedFile?.downloaded ?? true {
+            // From another device (sent here or downloaded): its own batch under its real name,
+            // kept while it is on the clipboard (docs/batch-clipboard.md).
+            do {
+                guard let f = try await core.filesForClipboard(ids: [clip.id]).first else {
+                    toasts.show(String(localized: "The original is gone, so it can't be copied again."), style: .warning)
+                    await refresh()
+                    return
+                }
+                PasteboardWriter.write([.file(f.url, kind: clip.kind)], to: pasteboard)
+                await core.clipboardWritten(change: pasteboard.changeCount)
+                toasts.show(String(localized: "Copied “\(Fmt.short(f.url.lastPathComponent, 26))”. Paste it anywhere."), style: .success)
+            } catch {
+                toasts.show(error: error)
+            }
+            return
+        }
         do {
             switch try await core.clipContent(id: clip.id) {
             case .text(let t):
@@ -197,26 +255,33 @@ final class HistoryModel {
         let kinds = arrived.isEmpty ? [FavoriteKind](repeating: .file, count: max(clipIds.count, 1)) : arrived.map(\.kind)
         var copied = false
         if toClipboard {
-            var contents: [PasteboardWriter.Content] = []
             switch SentClipboardPlan.make(arrived) {
-            case .text(let t, let link): contents = [link ? .link(t) : .text(t)]
-            case .picture(let id): contents = await fileContents([id], in: arrived)
-            case .files(let ids): contents = await fileContents(ids, in: arrived)
+            case .text(let t, let link):
+                copied = PasteboardWriter.write([link ? .link(t) : .text(t)], to: pasteboard)
+            case .picture(let id):
+                // One picture: its image data and its file.
+                copied = await writeBatch([id], in: arrived, imageData: true)
+            case .files(let ids):
+                // Several items: all the files in one batch, files only (docs/batch-clipboard.md).
+                copied = await writeBatch(ids, in: arrived, imageData: false)
             case .nothing: break
             }
-            copied = PasteboardWriter.write(contents, to: pasteboard)
         }
         toasts.show(SendText.arrivalToast(kinds: kinds, from: fromName, copied: copied), style: .success)
         return copied
     }
 
-    private func fileContents(_ ids: [String], in clips: [HistoryClip]) async -> [PasteboardWriter.Content] {
-        var out: [PasteboardWriter.Content] = []
-        for id in ids {
-            guard let c = clips.first(where: { $0.id == id }) else { continue }
-            if case .file(let url)? = try? await core.clipContent(id: id) { out.append(.file(url, kind: c.kind)) }
+    /// Puts the files of `ids` on the clipboard as one batch (the core names them and keeps them
+    /// while they are there), then tells the core which clipboard change is ours.
+    private func writeBatch(_ ids: [String], in clips: [HistoryClip], imageData: Bool) async -> Bool {
+        let files = (try? await core.filesForClipboard(ids: ids)) ?? []
+        let contents: [PasteboardWriter.Content] = files.compactMap { f in
+            clips.first(where: { $0.id == f.clipId }).map { .file(f.url, kind: $0.kind) }
         }
-        return out
+        guard PasteboardWriter.write(contents, to: pasteboard, imageData: imageData) else { return false }
+        await core.clipboardWritten(change: pasteboard.changeCount)
+        ActivityLog.info("send", "Clipboard batch: \(contents.count) of \(ids.count) file(s)")
+        return true
     }
 
     /// Reveals the clip's file in Finder: the original for references, or FaveShare's
