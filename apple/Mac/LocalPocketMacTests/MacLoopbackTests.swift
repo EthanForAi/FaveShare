@@ -467,4 +467,41 @@ final class MacLoopbackTests: XCTestCase {
         XCTAssertEqual(Set(mineOnB ?? []), ["Studio Mac", "MacBook Air"])
         withExtendedLifetime(other) {}
     }
+
+    // MARK: Activity log sent to the Mac (docs/activity-log.md "Logs sent to the Mac")
+
+    func test_activity_log_sent_over_the_real_link_lands_in_received_logs() async throws {
+        // Case: my two Macs; the MacBook Air sends its activity-log export to the Studio Mac with
+        // Send to … (the same `send_items` the iPhone's Settings › Send activity log uses), together
+        // with a note. Expected: the Studio Mac keeps the log byte for byte in
+        // `received-logs/MacBook Air/<name>`, the real core's History no longer has it, the note is
+        // in History, and the toast is "Activity log from MacBook Air saved".
+        let (a, b) = try await myTwoMacs()
+        let folder = a.receivedLogs.root.appendingPathComponent("MacBook Air")
+        try? FileManager.default.removeItem(at: folder)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let name = "FaveShare-log-MacBook Air-2026-12-03-1700.txt"
+        let body = "FaveShare activity log\nLines: 1\n\n2026-12-03 17:00:00.000 +08:00 INFO  ui       Tapped Sync now\n"
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lp-loop-log-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent(name)
+        try Data(body.utf8).write(to: file)
+
+        let targets = try await b.core.sendTargets()
+        let target = try XCTUnwrap(targets.first { $0.name == "Studio Mac" })
+        let out = try await b.core.sendItems(to: target.id, items: [
+            SendItem(kind: .file, name: name, mime: "text/plain", fileURL: file),
+            SendItem(kind: .text, text: "see the log"),
+        ], progress: nil)
+        XCTAssertEqual(out, .sent(stored: 2, failed: 0))
+
+        let saved = folder.appendingPathComponent(name)
+        await waitUntil("log kept on the Studio Mac", timeout: 10) { FileManager.default.fileExists(atPath: saved.path) }
+        XCTAssertEqual(try String(contentsOf: saved, encoding: .utf8), body)
+        await waitUntil("toast", timeout: 5) { a.toasts.current?.message == "Activity log from MacBook Air saved" }
+        let history = try await a.core.history(search: "")
+        XCTAssertFalse(history.contains { $0.text == name }, "the log left History")
+        XCTAssertTrue(history.contains { $0.text == "see the log" && $0.sent }, "the note stays in History")
+    }
 }

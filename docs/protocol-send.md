@@ -95,6 +95,9 @@ the same addresses to the extension.
 - Their files are kept while the entry exists; maintenance deletes them after removal.
 - One event, `SentItemsArrived { from, clips }`, after the send. The app puts the items on
   the clipboard when `Settings.sent_to_clipboard` (default on) is set, and says so.
+- Mac app: a file named like an activity-log export (`FaveShare-log-<device>-<YYYY-MM-DD-HHmm>.txt`)
+  is moved to `<data dir>/received-logs/<device>/` and removed from History before that (never on
+  the clipboard); see `docs/activity-log.md` "Logs sent to the Mac".
 
 ## 7. Tests
 

@@ -283,6 +283,7 @@ final class AppModel {
     /// Scene went to the background: let the core finish its batch inside a background-task window.
     func didEnterBackground() {
         ActivityLog.info("life", "Background")
+        DeviceLogMirror.shared.flush()
         desktopClipArmedUntil = nil
         let app = UIApplication.shared
         let box = BackgroundTaskBox()
@@ -312,6 +313,7 @@ final class AppModel {
             }
             if !coordinator.isForeground { await core.setForeground(false) }
         }
+        DeviceLogMirror.shared.flush()
         scheduleRefresh()
     }
 
@@ -962,6 +964,42 @@ final class AppModel {
             await core.syncNow()
             show(String(localized: "Connecting to \(endpoint.host):\(String(endpoint.port))…"), icon: "network")
         } catch { showError(error) }
+    }
+
+    // MARK: Activity log → my computer
+
+    /// My computers the activity log can be sent to (Settings › Activity log), computers only.
+    func activityLogTargets() async -> [SendTarget] {
+        SendText.ordered(((try? await core.sendTargets()) ?? []).filter { $0.kind.isComputer })
+    }
+
+    /// Settings › Send activity log to …: the merged log as one file over FaveShare's own link.
+    /// The Mac keeps it in `received-logs` instead of History (docs/activity-log.md). Not gated
+    /// by the subscription: it is for fixing problems. Returns whether it arrived.
+    @discardableResult
+    func sendActivityLog(to target: SendTarget, deviceName: String = CoreProvider.deviceName) async -> Bool {
+        ActivityLog.ui("Tapped Send activity log to \(target.name)")
+        let file: URL
+        do {
+            file = try ActivityLog.exportToTemporaryFile(deviceName: deviceName)
+        } catch {
+            showError(error)
+            return false
+        }
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let item = SendItem(kind: .file, name: file.lastPathComponent, mime: "text/plain", fileURL: file)
+        do {
+            let outcome = try await core.sendItems(to: target.id, items: [item], progress: nil)
+            if let problem = SendText.message(for: outcome, itemCount: 1, target: target.name) {
+                show(problem, icon: "exclamationmark.triangle.fill", tint: LP.coral)
+                return false
+            }
+            show(SendText.sent(to: target.name), icon: "paperplane.fill")
+            return true
+        } catch {
+            show(SendText.message(for: error, target: target.name), icon: "exclamationmark.triangle.fill", tint: LP.coral)
+            return false
+        }
     }
 
     // MARK: Toasts

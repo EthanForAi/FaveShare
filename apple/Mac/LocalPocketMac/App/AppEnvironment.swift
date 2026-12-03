@@ -25,6 +25,8 @@ final class AppEnvironment {
     let notesImport: NotesImportModel
     /// File › Import from Reminders…
     let remindersImport: RemindersImportModel
+    /// Activity logs my other devices send here (`<data dir>/received-logs`).
+    let receivedLogs: ReceivedLogs
     /// $0.99/month with a free first month (Mac App Store build); gates adding favorites and sync.
     /// The direct-download build and mock/test runs are always unlocked.
     let subscription: Subscription
@@ -66,6 +68,7 @@ final class AppEnvironment {
                                             storage: notesStorage)
         self.remindersImport = RemindersImportModel(core: core, source: core is MockCore ? DemoRemindersSource() : EventKitRemindersSource(),
                                                     ledgerURL: LaunchOptions.dataDirectory.appendingPathComponent("reminders-import.json"))
+        self.receivedLogs = ReceivedLogs(dataDirectory: LaunchOptions.dataDirectory)
         let forced = Subscription.forcedState(LaunchOptions.subscription)
         let askStore = LaunchOptions.subscription == "store"   // StoreKit even on demo data
         self.subscription = subscription ?? Subscription(
@@ -287,17 +290,30 @@ final class AppEnvironment {
             devices.joinRequestAnswered(id: id, outcome: outcome)
             if outcome == .joined { Task { await status.refresh() } }
         case .sentItemsArrived(_, let fromName, let clipIds):
-            Task {
-                let on = await core.settings().sentToClipboard
-                await history.sentItemsArrived(clipIds: clipIds, fromName: fromName, toClipboard: on)
-                await library.refreshCounts()
-            }
+            Task { await sentItemsArrived(clipIds: clipIds, fromName: fromName) }
         case .peerInOtherGroup(let address):
             // An address entered by hand reached a device of another group (it never syncs
             // from there).
             toasts.show(String(localized: "The device at \(CoreEvent.host(ofAddress: address)) is in another group. Add it with Add my device."),
                         style: .warning)
         }
+    }
+
+    /// Items another of my devices sent here: activity logs go to `received-logs` (not History
+    /// or the clipboard); the rest land in History and maybe on the clipboard.
+    func sentItemsArrived(clipIds: [String], fromName: String) async {
+        let logs = await receivedLogs.take(clipIds: clipIds, fromName: fromName, core: core)
+        if !logs.rest.isEmpty {
+            let on = await core.settings().sentToClipboard
+            await history.sentItemsArrived(clipIds: logs.rest, fromName: fromName, toClipboard: on)
+        } else {
+            await history.refresh()
+        }
+        // After the History toast, so this one is what stays on screen.
+        if !logs.saved.isEmpty {
+            toasts.show(String(localized: "Activity log from \(fromName) saved"), style: .success)
+        }
+        await library.refreshCounts()
     }
 
     // MARK: Window and panel

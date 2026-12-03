@@ -128,9 +128,14 @@ struct ActivityLogSection: View {
     @Environment(AppModel.self) private var model
     @State private var bytes: UInt64 = ActivityLog.totalBytes
     @State private var confirmClear = false
+    /// My computers (Send activity log to …); empty hides the row.
+    @State private var computers: [SendTarget] = []
+    /// The computer the log is going to right now.
+    @State private var sendingTo: String?
 
     var body: some View {
         Section {
+            sendRow
             Button {
                 ActivityLog.ui("Tapped Share activity log")
                 do {
@@ -157,6 +162,7 @@ struct ActivityLogSection: View {
             Text("Records what you do in FaveShare and what it does, to help fix problems. Stays on this device until you share it. Never includes the content of your favorites.")
         }
         .onAppear { bytes = ActivityLog.totalBytes }
+        .task(id: model.groupState?.members.count) { computers = await model.activityLogTargets() }
         .confirmationDialog(Text("Clear the activity log?"), isPresented: $confirmClear, titleVisibility: .visible) {
             Button("Clear activity log", role: .destructive) { ActivityLog.ui("Tapped Clear activity log");
                 ActivityLog.clear()
@@ -164,6 +170,46 @@ struct ActivityLogSection: View {
                 bytes = ActivityLog.totalBytes
             }
             Button("Cancel", role: .cancel) { ActivityLog.ui("Cancelled Clear activity log") }
+        }
+    }
+}
+
+extension ActivityLogSection {
+    /// "Send activity log to <Mac>" (one computer) or a menu of my computers; while sending,
+    /// "Sending to <Mac>…" with a spinner.
+    @ViewBuilder private var sendRow: some View {
+        if let name = sendingTo {
+            Label {
+                HStack {
+                    Text(SendText.sending(to: name))
+                    Spacer()
+                    ProgressView()
+                }
+            } icon: { Image(systemName: "paperplane") }
+            .foregroundStyle(LP.muted)
+        } else if computers.count == 1, let target = computers.first {
+            Button { send(to: target) } label: {
+                Label("Send activity log to \(target.name)", systemImage: "paperplane")
+            }
+            .accessibilityIdentifier("settings.sendLog")
+        } else if computers.count > 1 {
+            Menu {
+                ForEach(computers) { target in
+                    Button { send(to: target) } label: { Text(verbatim: target.name) }
+                }
+            } label: {
+                Label("Send activity log to…", systemImage: "paperplane")
+            }
+            .accessibilityIdentifier("settings.sendLog")
+        }
+    }
+
+    private func send(to target: SendTarget) {
+        sendingTo = target.name
+        Task {
+            await model.sendActivityLog(to: target)
+            sendingTo = nil
+            bytes = ActivityLog.totalBytes
         }
     }
 }

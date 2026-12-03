@@ -32,6 +32,8 @@ enum CoreProvider {
         }
         RustActivityLog.start(dir: dir, process: "app", header: header())
         ActivityLog.info("start", "Core: \(launch.useMock ? "mock" : "rust")\(AppGroup.isProvisioned ? "" : ", no App Group")")
+        // Development builds: a copy a Mac can read without exporting (scripts/device-logs.sh).
+        DeviceLogMirror.shared.start(source: dir)
     }
 
     static func header() -> [String] {
