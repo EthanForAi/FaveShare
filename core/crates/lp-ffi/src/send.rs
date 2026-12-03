@@ -241,11 +241,19 @@ impl FfiKitSender {
         items: Vec<FfiSendItem>,
         progress: Option<Arc<dyn FfiSendProgress>>,
     ) -> Result<FfiSendOutcome, FfiError> {
+        // The kit's last-known addresses too (tried after the browse's): a send that times out
+        // shows which ones it waited on.
+        let kit_endpoints = did(&target_device_id)
+            .ok()
+            .and_then(|d| self.kit.targets.iter().find(|t| t.device == d))
+            .map(|t| t.endpoints.join(","))
+            .unwrap_or_default();
         let detail = format!(
-            "to={} {} extra_endpoints={}",
+            "to={} {} extra_endpoints={} kit_endpoints={}",
             crate::node::short(&target_device_id),
             items_summary(&items),
-            extra_endpoints.join(",")
+            extra_endpoints.join(","),
+            kit_endpoints
         );
         let started = std::time::Instant::now();
         let r = self

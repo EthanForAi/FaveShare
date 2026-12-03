@@ -108,12 +108,21 @@ final class ShareModel {
         targets = SendText.ordered(sender?.targets() ?? [])
     }
 
-    /// Browses Bonjour briefly and marks the targets that answer as "Nearby".
+    /// The card's one Bonjour browse (started by `load`, or by a send that came first).
+    private var discovery: Task<Void, Never>?
+
+    /// Browses Bonjour briefly and marks the targets that answer as "Nearby". Once per card:
+    /// later calls wait for the same browse.
     func discover() async {
         guard let sender, !targets.isEmpty else { return }
-        let seen = await sender.browse()
-        targets = SendText.markNearby(targets, seenInstances: seen.instances)
-        ActivityLog.info("bonjour", "Share browse: \(seen.instances.count) instances, \(seen.endpoints.count) addresses; \(targets.filter(\.online).count) of \(targets.count) targets nearby")
+        if discovery == nil {
+            discovery = Task { @MainActor in
+                let seen = await sender.browse()
+                targets = SendText.markNearby(targets, seenInstances: seen.instances)
+                ActivityLog.info("bonjour", "Share browse: \(seen.instances.count) instances, \(seen.endpoints.count) addresses; \(targets.filter(\.online).count) of \(targets.count) targets nearby")
+            }
+        }
+        await discovery?.value
     }
 
     // MARK: Reading input
@@ -234,18 +243,30 @@ final class ShareModel {
         guard let sender, phase == .ready else { return }
         if case .sending = sendRows[target.id] ?? .idle { return }
         ActivityLog.ui("Tapped Send to \(target.kind.rawValue) \(ActivityLog.short(target.id)) (\(items.count) items)")
-        guard await sendingAllowed() else {
-            sendRows[target.id] = .failed(SendText.needsSubscription)
-            return
-        }
+        // Sending from here on, before anything is awaited: a second tap during the
+        // subscription check started a second send of the same photo (2026-12-03: one came
+        // back "busy", the other and a third tap both arrived).
         phase = .sending(name: target.name)
         sendRows[target.id] = .sending(fraction: nil)
+        guard await sendingAllowed() else {
+            sendRows[target.id] = .failed(SendText.needsSubscription)
+            phase = .ready
+            return
+        }
         let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("send-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tmp) }
         let outcome: SendOutcome
         do {
             var prepared: [SendItem] = []
             for item in items { prepared.append(try await Self.sendItem(item, tempDir: tmp)) }
+            // The browse has the device's current address; the kit only its last-known ones,
+            // which can be stale. A tap before the browse ended sent without it and timed out
+            // although the device was right there (2026-12-03, photos; a text worked only
+            // because the subscription check happened to take longer than the browse).
+            let waitStart = Date()
+            await discover()
+            let waited = Date().timeIntervalSince(waitStart)
+            if waited > 0.05 { ActivityLog.info("send", "Waited \(Int(waited * 1000)) ms for the browse") }
             let id = target.id
             let progress: SendProgressHandler = { [weak self] done, total in
                 guard total > 0 else { return }

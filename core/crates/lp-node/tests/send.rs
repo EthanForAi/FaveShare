@@ -354,6 +354,59 @@ async fn the_share_extension_sends_with_a_kit() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_fresh_browse_address_beats_stale_kit_addresses() {
+    // Case (the 2026-12-03 report): the kit's last-known addresses for the Mac are stale; here
+    // two that accept a connection and then never answer (the worst kind: each would hold a
+    // send for the whole 60 s step timeout). The Share Extension's browse found the Mac's
+    // current address.
+    // Expected: the fresh address is dialed first, so the photo arrives within a few seconds
+    // (Sent { stored: 1, failed: 0 }) instead of waiting on the stale ones; the Mac has it.
+    let d = tempfile::tempdir().unwrap();
+    let (mac, devs) = my_devices(d.path(), &[("iPhone", DeviceKind::Iphone)]).await;
+    let phone = &devs[0];
+    let mut stale = Vec::new();
+    for _ in 0..2 {
+        let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        stale.push(l.local_addr().unwrap().to_string());
+        tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((s, _)) = l.accept().await {
+                held.push(s); // keep it open, say nothing
+            }
+        });
+    }
+    let mut k = kit(phone);
+    k.targets[0].endpoints = stale.clone();
+    let data = bytes(5, 300_000);
+    let path = write(&d.path().join("x"), "photo.jpg", &data);
+    let started = std::time::Instant::now();
+    let out = tokio::time::timeout(
+        Duration::from_secs(15),
+        send_with_kit(
+            &k,
+            &mac.node.device_id(),
+            &[mac.addr().await],
+            vec![file_item(FavoriteKind::Image, &path, "image/jpeg")],
+            None,
+            T,
+        ),
+    )
+    .await
+    .expect("not held up by the stale addresses")
+    .unwrap();
+    assert_eq!(
+        out,
+        SendOutcome::Sent {
+            stored: 1,
+            failed: 0
+        }
+    );
+    assert!(started.elapsed() < Duration::from_secs(10));
+    let c = &sent_clips(&mac)[0];
+    assert_eq!(file_bytes(&mac, &c.id), data);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_wrong_device_answering_is_skipped() {
     // Case: Mac, PC and iPhone; the iPhone's kit has no address for the PC (it only ever
     // dialed the Mac), so the helper tries the Mac's address first and then the PC's.
