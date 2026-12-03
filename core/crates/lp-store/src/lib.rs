@@ -37,7 +37,9 @@ mod util;
 pub use assets::{
     DedupeHint, GcReport, ImportOptions, LocalState, RecoveryReport, SaveResult, RECENT_OPEN_MS,
 };
-pub use clipboard_batch::{BatchSweep, ClipboardBatchInfo, ClipboardFile, CLIPBOARD_GRACE_MS};
+pub use clipboard_batch::{
+    BatchSweep, ClipboardBatchInfo, ClipboardFile, CLIPBOARD_GRACE_MS, CLIPBOARD_JOIN_MS,
+};
 pub use history::{
     CleanupReport, ClipContent, HistoryClip, HistoryPolicy, HistoryStore, NewClip, StoredAs,
 };

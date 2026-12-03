@@ -82,8 +82,8 @@ class SentToTest {
 
     @Test fun onePictureGoesAsFileAndImage() {
         // Case: one PNG picture "Cat.png".
-        // Expected: one write with the received file (name Cat.png, same bytes) and the image data;
-        // toast "Photo from Ann's Pixel · copied, ready to paste"; the watcher does not record it.
+        // Expected: one write with the received file (name Cat.png, same bytes), the image data and the
+        // batch marker; toast "Photo from Ann's Pixel · copied, ready to paste"; the watcher does not record it.
         val (app, phone) = app()
         val pic = png("Cat.png")
         send(app, phone, SendItem(FavoriteKind.IMAGE, name = "Cat.png", mime = "image/png", path = pic.path))
@@ -94,13 +94,14 @@ class SentToTest {
         assertTrue(files[0].endsWith("Cat.png"), files[0])
         assertTrue(pic.readBytes().contentEquals(File(files[0]).readBytes()))
         assertIs<ClipWrite.Image>(w[1])
-        assertEquals(2, w.size)
+        assertEquals(ClipWrite.BatchMark, w[2])
+        assertEquals(3, w.size)
         assertEquals(emptyList(), runBlocking { app.env.clipboard.poll() })
     }
 
     @Test fun mixedSendsPutOnlyTheFiles() {
         // Case: a picture, a PDF and a note in one send.
-        // Expected: one write with only the two files (no text, no image data); toast "3 items from Ann's Pixel ·
+        // Expected: one write with only the two files and the batch marker (no text, no image data); toast "3 items from Ann's Pixel ·
         // copied, ready to paste"; all three are in History.
         val (app, phone) = app()
         val pdf = File(dir, "Report.pdf").apply { writeBytes(ByteArray(500) { 1 }) }
@@ -108,7 +109,8 @@ class SentToTest {
             SendItem(FavoriteKind.FILE, name = "Report.pdf", path = pdf.path), SendItem(FavoriteKind.TEXT, text = "see these"))
         waitFor("toast") { app.env.toasts.log.contains("3 items from Ann's Pixel · copied, ready to paste") }
         val w = app.clipboard.written.single()
-        assertEquals(1, w.size)
+        assertEquals(2, w.size)
+        assertEquals(ClipWrite.BatchMark, w[1])
         assertEquals(listOf("Cat.png", "Report.pdf"), assertIs<ClipWrite.Files>(w[0]).paths.map { File(it).name })
         waitFor("history") { app.env.history.clips.size == 3 }
     }

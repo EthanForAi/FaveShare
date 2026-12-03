@@ -178,7 +178,7 @@ final class HistoryModel {
                     await refresh()
                     return
                 }
-                PasteboardWriter.write([.file(f.url, kind: clip.kind)], to: pasteboard)
+                PasteboardWriter.write([.file(f.url, kind: clip.kind)], to: pasteboard, batch: true)
                 await core.clipboardWritten(change: pasteboard.changeCount)
                 toasts.show(String(localized: "Copied “\(Fmt.short(f.url.lastPathComponent, 26))”. Paste it anywhere."), style: .success)
             } catch {
@@ -211,19 +211,25 @@ final class HistoryModel {
         await refresh()
         let all = (try? await core.history(search: "")) ?? clips
         let arrived = SentClipboardPlan.clips(clipIds, in: all)
-        let kinds = arrived.isEmpty ? [FavoriteKind](repeating: .file, count: max(clipIds.count, 1)) : arrived.map(\.kind)
+        var kinds = arrived.isEmpty ? [FavoriteKind](repeating: .file, count: max(clipIds.count, 1)) : arrived.map(\.kind)
         var copied = false
         if toClipboard {
+            var batch: [HistoryClip]?
             switch SentClipboardPlan.make(arrived) {
             case .text(let t, let link):
                 copied = PasteboardWriter.write([link ? .link(t) : .text(t)], to: pasteboard)
             case .picture(let id):
-                // One picture: its image data and its file.
-                copied = await writeBatch([id], in: arrived, imageData: true)
+                // One picture: its image data and its file (files only when it joined earlier ones).
+                batch = await writeBatch([id], in: all, imageData: true, sent: true)
             case .files(let ids):
                 // Several items: all the files in one batch, files only (docs/batch-clipboard.md).
-                copied = await writeBatch(ids, in: arrived, imageData: false)
+                batch = await writeBatch(ids, in: all, imageData: false, sent: true)
             case .nothing: break
+            }
+            if let batch {
+                copied = true
+                // Joined items sent a moment ago: the toast counts everything on the clipboard now.
+                if batch.count > arrived.filter({ !$0.kind.isTextual }).count { kinds = batch.map(\.kind) }
             }
         }
         toasts.show(SendText.arrivalToast(kinds: kinds, from: fromName, copied: copied), style: .success)
@@ -231,16 +237,23 @@ final class HistoryModel {
     }
 
     /// Puts the files of `ids` on the clipboard as one batch (the core names them and keeps them
-    /// while they are there), then tells the core which clipboard change is ours.
-    private func writeBatch(_ ids: [String], in clips: [HistoryClip], imageData: Bool) async -> Bool {
-        let files = (try? await core.filesForClipboard(ids: ids)) ?? []
-        let contents: [PasteboardWriter.Content] = files.compactMap { f in
-            clips.first(where: { $0.id == f.clipId }).map { .file(f.url, kind: $0.kind) }
+    /// while they are there), then tells the core which clipboard change is ours. `sent`: items
+    /// that were just sent here, which join the batch of a send a moment ago (the result is then
+    /// the whole batch). Returns the clips now on the clipboard, nil when nothing was written.
+    private func writeBatch(_ ids: [String], in clips: [HistoryClip], imageData: Bool, sent: Bool) async -> [HistoryClip]? {
+        let files = (try? await (sent ? core.filesForSentClipboard(ids: ids) : core.filesForClipboard(ids: ids))) ?? []
+        var written: [HistoryClip] = []
+        var contents: [PasteboardWriter.Content] = []
+        for f in files {
+            let clip = clips.first(where: { $0.id == f.clipId })
+            contents.append(.file(f.url, kind: clip?.kind ?? .file))
+            if let clip { written.append(clip) }
         }
-        guard PasteboardWriter.write(contents, to: pasteboard, imageData: imageData) else { return false }
+        // Image data only for a single picture: with several files, apps would take one picture.
+        guard PasteboardWriter.write(contents, to: pasteboard, imageData: imageData && contents.count == 1, batch: true) else { return nil }
         await core.clipboardWritten(change: pasteboard.changeCount)
-        ActivityLog.info("send", "Clipboard batch: \(contents.count) of \(ids.count) file(s)")
-        return true
+        ActivityLog.info("send", "Clipboard batch: \(contents.count) file(s) for \(ids.count) sent")
+        return written
     }
 
     /// Reveals the clip's file in Finder: the original for references, or FaveShare's

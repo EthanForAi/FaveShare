@@ -9,7 +9,7 @@ use common::*;
 #[cfg(unix)]
 use lp_model::AssetHash;
 use lp_model::{wall_ms, DeviceId, FavoriteKind, RecordId};
-use lp_store::{ClipContent, NewClip, Store, CLIPBOARD_GRACE_MS};
+use lp_store::{ClipContent, NewClip, Store, CLIPBOARD_GRACE_MS, CLIPBOARD_JOIN_MS};
 use std::path::{Path, PathBuf};
 
 const OTHER: DeviceId = DeviceId([7; 16]);
@@ -647,4 +647,226 @@ fn at_most_fifty_batches_are_remembered() {
     assert_eq!(info.pending.len(), 49);
     assert!(info.current.is_some());
     assert_eq!(batch_dirs(d.path()).len(), 50);
+}
+
+// Sent one at a time: sends within a minute of the last one join the batch on the clipboard.
+
+fn dir_of(f: &lp_store::ClipboardFile) -> PathBuf {
+    f.path.parent().unwrap().to_path_buf()
+}
+
+#[test]
+fn two_photos_sent_one_at_a_time_join_one_batch() {
+    // Case: one photo is sent and written (count 5); a second photo is sent 7 s later.
+    // Expected: the second call returns both files, the first one first, under their names, in
+    //           the first batch's folder; it is the only batch (current, nothing pending); the
+    //           new write (count 6) is ours, so seeing 6 replaces nothing; seeing 7 (another
+    //           copy) replaces it.
+    let d = tempfile::tempdir().unwrap();
+    let s = open(d.path());
+    let ids = six(&s);
+    let t = wall_ms();
+    let a = s.files_for_sent_clipboard(&ids[..1], t).unwrap();
+    assert_eq!(names(&a), ["Beach.jpg"]);
+    s.clipboard_written(5).unwrap();
+    let b = s.files_for_sent_clipboard(&ids[1..2], t + 7_000).unwrap();
+    assert_eq!(names(&b), ["Beach.jpg", "Kids.HEIC"]);
+    assert_eq!(b[0].clip_id, ids[0]);
+    assert_eq!(b[1].clip_id, ids[1]);
+    assert_eq!(dir_of(&b[0]), dir_of(&a[0]));
+    assert_eq!(dir_of(&b[1]), dir_of(&a[0]));
+    assert!(b.iter().all(|f| f.named && f.path.is_file()));
+    assert_eq!(batch_dirs(d.path()).len(), 1);
+    let info = s.clipboard_batches();
+    assert_eq!(info.current, Some(dir_of(&a[0])));
+    assert!(info.pending.is_empty());
+    s.clipboard_written(6).unwrap();
+    assert!(!s.clipboard_changed(6, t + 8_000).unwrap());
+    assert!(s.clipboard_changed(7, t + 9_000).unwrap());
+}
+
+#[test]
+fn the_minute_counts_from_the_last_send_and_ends_exactly_after_it() {
+    // Case: sends at t, t + 50 s, t + 100 s (each under a minute after the one before), then one
+    //       at exactly 60 s after that, then one 60.001 s after the last.
+    // Expected: the first four make one growing batch (1, 2, 3, 4 files); the fifth starts a new
+    //           batch with only its file, and the four-file batch is pending since then.
+    let d = tempfile::tempdir().unwrap();
+    let s = open(d.path());
+    let ids = six(&s);
+    let t = wall_ms();
+    let mut at = t;
+    let mut last = Vec::new();
+    for (i, gap) in [0, 50_000, 50_000, CLIPBOARD_JOIN_MS]
+        .into_iter()
+        .enumerate()
+    {
+        at += gap;
+        last = s.files_for_sent_clipboard(&ids[i..i + 1], at).unwrap();
+        s.clipboard_written(10 + i as i64).unwrap();
+        assert_eq!(last.len(), i + 1, "send {i}");
+    }
+    let first_dir = dir_of(&last[0]);
+    let e = s
+        .files_for_sent_clipboard(&ids[4..5], at + CLIPBOARD_JOIN_MS + 1)
+        .unwrap();
+    assert_eq!(names(&e), ["Notes.txt"]);
+    assert_ne!(dir_of(&e[0]), first_dir);
+    let info = s.clipboard_batches();
+    assert_eq!(info.current, Some(dir_of(&e[0])));
+    assert_eq!(info.pending, vec![(first_dir, at + CLIPBOARD_JOIN_MS + 1)]);
+}
+
+#[test]
+fn a_change_in_between_starts_a_new_batch() {
+    // Case: one photo sent and written (5); the clipboard changes (another app, or FaveShare
+    //       writing a text: 6); a second photo arrives 5 s later.
+    // Expected: the second call returns only the new photo, in a new folder; the first batch is
+    //           pending since the change.
+    let d = tempfile::tempdir().unwrap();
+    let s = open(d.path());
+    let ids = six(&s);
+    let t = wall_ms();
+    let a = s.files_for_sent_clipboard(&ids[..1], t).unwrap();
+    s.clipboard_written(5).unwrap();
+    assert!(s.clipboard_changed(6, t + 2_000).unwrap());
+    let b = s.files_for_sent_clipboard(&ids[1..2], t + 5_000).unwrap();
+    assert_eq!(names(&b), ["Kids.HEIC"]);
+    assert_ne!(dir_of(&b[0]), dir_of(&a[0]));
+    assert_eq!(
+        s.clipboard_batches().pending,
+        vec![(dir_of(&a[0]), t + 2_000)]
+    );
+}
+
+#[test]
+fn history_copies_never_join_and_are_never_joined() {
+    // Case: (1) a sent photo, then History's Copy of a file 5 s later; (2) History's Copy, then
+    //       a sent photo 5 s later.
+    // Expected: (1) the copy is its own one-file batch and the sent one is pending; (2) the
+    //           send is its own one-file batch too (a History copy takes no sends).
+    let d = tempfile::tempdir().unwrap();
+    let s = open(d.path());
+    let ids = six(&s);
+    let t = wall_ms();
+    let a = s.files_for_sent_clipboard(&ids[..1], t).unwrap();
+    s.clipboard_written(5).unwrap();
+    let c = s.files_for_clipboard(&ids[2..3], t + 5_000).unwrap();
+    assert_eq!(names(&c), ["Report.pdf"]);
+    assert_ne!(dir_of(&c[0]), dir_of(&a[0]));
+    s.clipboard_written(6).unwrap();
+    let b = s.files_for_sent_clipboard(&ids[1..2], t + 10_000).unwrap();
+    assert_eq!(names(&b), ["Kids.HEIC"]);
+    assert_ne!(dir_of(&b[0]), dir_of(&c[0]));
+    assert_eq!(s.clipboard_batches().pending.len(), 2);
+}
+
+#[test]
+fn same_names_across_sends_get_a_number() {
+    // Case: two different photos both named "IMG_0001.JPG" (different bytes) sent one at a time,
+    //       then a third "img_0001.jpg".
+    // Expected: "IMG_0001.JPG", "IMG_0001 2.JPG", "img_0001 3.jpg", each with its own bytes.
+    let d = tempfile::tempdir().unwrap();
+    let s = open(d.path());
+    let p1 = sent(&s, FavoriteKind::Image, "IMG_0001.JPG", None, b"one");
+    let p2 = sent(&s, FavoriteKind::Image, "IMG_0001.JPG", None, b"two");
+    let p3 = sent(&s, FavoriteKind::Image, "img_0001.jpg", None, b"three");
+    let t = wall_ms();
+    s.files_for_sent_clipboard(&[p1], t).unwrap();
+    s.files_for_sent_clipboard(&[p2], t + 1_000).unwrap();
+    let all = s.files_for_sent_clipboard(&[p3], t + 2_000).unwrap();
+    assert_eq!(
+        names(&all),
+        ["IMG_0001.JPG", "IMG_0001 2.JPG", "img_0001 3.jpg"]
+    );
+    assert_eq!(std::fs::read(&all[1].path).unwrap(), b"two");
+    assert_eq!(std::fs::read(&all[2].path).unwrap(), b"three");
+}
+
+#[test]
+fn a_send_with_no_file_leaves_the_batch_alone() {
+    // Case: a photo batch is on the clipboard; then only a text is sent (no file qualifies).
+    // Expected: an empty list; the photo batch is untouched (still current, same files, no new
+    //           folder).
+    let d = tempfile::tempdir().unwrap();
+    let s = open(d.path());
+    let ids = six(&s);
+    let note = sent_text(&s, "Dinner at 7");
+    let t = wall_ms();
+    let a = s.files_for_sent_clipboard(&ids[..1], t).unwrap();
+    assert!(s
+        .files_for_sent_clipboard(&[note], t + 1_000)
+        .unwrap()
+        .is_empty());
+    assert_eq!(s.clipboard_batches().current, Some(dir_of(&a[0])));
+    assert!(a[0].path.is_file());
+    assert_eq!(batch_dirs(d.path()).len(), 1);
+}
+
+#[test]
+fn a_file_removed_from_history_is_left_out_when_the_next_one_joins() {
+    // Case: two photos sent one at a time; the user removes the first from History and a sweep
+    //       runs; a third file is sent within the minute.
+    // Expected: the result is the second photo and the new file only.
+    let d = tempfile::tempdir().unwrap();
+    let s = open(d.path());
+    let ids = six(&s);
+    let t = wall_ms();
+    s.files_for_sent_clipboard(&ids[..1], t).unwrap();
+    s.files_for_sent_clipboard(&ids[1..2], t + 1_000).unwrap();
+    s.history().remove(&[ids[0]]).unwrap();
+    s.sweep_clipboard_batches(t + 2_000).unwrap();
+    let all = s.files_for_sent_clipboard(&ids[2..3], t + 3_000).unwrap();
+    assert_eq!(names(&all), ["Kids.HEIC", "Report.pdf"]);
+}
+
+#[test]
+fn joining_survives_a_restart() {
+    // Case: a photo is sent and written (5); the app quits and starts again, sees count 5 (still
+    //       ours) and a second photo arrives 20 s after the first.
+    // Expected: it joins: both files in the first folder.
+    let d = tempfile::tempdir().unwrap();
+    let t = wall_ms();
+    let (ids, first) = {
+        let s = open(d.path());
+        let ids = six(&s);
+        let a = s.files_for_sent_clipboard(&ids[..1], t).unwrap();
+        s.clipboard_written(5).unwrap();
+        (ids, dir_of(&a[0]))
+    };
+    let s = open(d.path());
+    assert!(!s.clipboard_changed(5, t + 10_000).unwrap());
+    let b = s.files_for_sent_clipboard(&ids[1..2], t + 20_000).unwrap();
+    assert_eq!(names(&b), ["Beach.jpg", "Kids.HEIC"]);
+    assert_eq!(dir_of(&b[1]), first);
+}
+
+#[test]
+fn the_joined_batch_is_swept_whole_after_its_grace() {
+    // Case: three files sent one at a time, then another app copies; sweeps at the grace edge.
+    // Expected: one folder; kept 1 ms before the 15 minutes are over, deleted with all three
+    //           files at 15 minutes; History's files untouched.
+    let d = tempfile::tempdir().unwrap();
+    let s = open(d.path());
+    let ids = six(&s);
+    let t = wall_ms();
+    s.files_for_sent_clipboard(&ids[..1], t).unwrap();
+    s.files_for_sent_clipboard(&ids[1..2], t + 1_000).unwrap();
+    let all = s.files_for_sent_clipboard(&ids[2..3], t + 2_000).unwrap();
+    s.clipboard_written(5).unwrap();
+    assert!(s.clipboard_changed(6, t + 3_000).unwrap());
+    let r = s
+        .sweep_clipboard_batches(t + 3_000 + CLIPBOARD_GRACE_MS - 1)
+        .unwrap();
+    assert_eq!(r.removed, 0);
+    assert!(all.iter().all(|f| f.path.is_file()));
+    let r = s
+        .sweep_clipboard_batches(t + 3_000 + CLIPBOARD_GRACE_MS)
+        .unwrap();
+    assert_eq!(r.removed, 1);
+    assert!(all.iter().all(|f| !f.path.exists()));
+    assert!(batch_dirs(d.path()).is_empty());
+    for id in &ids[..3] {
+        assert!(s.clip_file(id).unwrap().unwrap().is_file());
+    }
 }

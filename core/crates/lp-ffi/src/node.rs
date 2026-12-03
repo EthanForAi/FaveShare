@@ -75,6 +75,58 @@ impl LocalPocketNode {
         }
     }
 
+    /// `files_for_clipboard` / `files_for_sent_clipboard` (`sent`), with the activity log line.
+    async fn clipboard_batch(
+        &self,
+        ids: Vec<String>,
+        sent: bool,
+    ) -> Result<Vec<FfiClipboardFile>, FfiError> {
+        let asked = ids.len();
+        let op_result: Result<_, FfiError> = self
+            .blocking(move |n| {
+                let ids = ids.iter().map(|i| rid(i)).collect::<Result<Vec<_>, _>>()?;
+                let files = if sent {
+                    n.store().files_for_sent_clipboard(&ids, wall_ms())?
+                } else {
+                    n.store().files_for_clipboard(&ids, wall_ms())?
+                };
+                let mut kinds: std::collections::BTreeMap<&'static str, usize> = Default::default();
+                let mut bytes = 0u64;
+                for f in &files {
+                    if let Ok(c) = n.store().history().get(&f.clip_id) {
+                        *kinds.entry(c.kind.as_str()).or_default() += 1;
+                        bytes += c.byte_size.unwrap_or(0);
+                    }
+                }
+                let kinds = kinds
+                    .iter()
+                    .map(|(k, v)| format!("{k}:{v}"))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                let unnamed = files.iter().filter(|f| !f.named).count();
+                Ok((files, kinds, bytes, unnamed))
+            })
+            .await;
+        let detail = match &op_result {
+            Ok((files, kinds, bytes, unnamed)) => format!(
+                "asked={asked}{} files={} kinds={kinds} bytes={bytes} unnamed={unnamed}",
+                if sent { " sent=true" } else { "" },
+                files.len()
+            ),
+            Err(_) => format!("asked={asked}"),
+        };
+        op_log("clip.batch", &detail, &op_result);
+        op_result.map(|(files, ..)| {
+            files
+                .into_iter()
+                .map(|f| FfiClipboardFile {
+                    clip_id: f.clip_id.to_hex(),
+                    path: path_str(&f.path),
+                    named: f.named,
+                })
+                .collect()
+        })
+    }
     /// Runs a store/node call on the runtime's blocking pool.
     async fn blocking<T, F>(&self, f: F) -> Result<T, FfiError>
     where
@@ -870,46 +922,18 @@ impl LocalPocketNode {
         &self,
         ids: Vec<String>,
     ) -> Result<Vec<FfiClipboardFile>, FfiError> {
-        let asked = ids.len();
-        let op_result: Result<_, FfiError> = self
-            .blocking(move |n| {
-                let ids = ids.iter().map(|i| rid(i)).collect::<Result<Vec<_>, _>>()?;
-                let files = n.store().files_for_clipboard(&ids, wall_ms())?;
-                let mut kinds: std::collections::BTreeMap<&'static str, usize> = Default::default();
-                let mut bytes = 0u64;
-                for f in &files {
-                    if let Ok(c) = n.store().history().get(&f.clip_id) {
-                        *kinds.entry(c.kind.as_str()).or_default() += 1;
-                        bytes += c.byte_size.unwrap_or(0);
-                    }
-                }
-                let kinds = kinds
-                    .iter()
-                    .map(|(k, v)| format!("{k}:{v}"))
-                    .collect::<Vec<_>>()
-                    .join(",");
-                let unnamed = files.iter().filter(|f| !f.named).count();
-                Ok((files, kinds, bytes, unnamed))
-            })
-            .await;
-        let detail = match &op_result {
-            Ok((files, kinds, bytes, unnamed)) => format!(
-                "asked={asked} files={} kinds={kinds} bytes={bytes} unnamed={unnamed}",
-                files.len()
-            ),
-            Err(_) => format!("asked={asked}"),
-        };
-        op_log("clip.batch", &detail, &op_result);
-        op_result.map(|(files, ..)| {
-            files
-                .into_iter()
-                .map(|f| FfiClipboardFile {
-                    clip_id: f.clip_id.to_hex(),
-                    path: path_str(&f.path),
-                    named: f.named,
-                })
-                .collect()
-        })
+        self.clipboard_batch(ids, false).await
+    }
+
+    /// For items that were just sent here: like `files_for_clipboard`, but when the batch on
+    /// the clipboard also came from sends within the last minute, the new files join it and
+    /// the whole batch comes back (earlier files first), so items shared one at a time paste
+    /// together. Write all of them, then call `clipboard_written`.
+    pub async fn files_for_sent_clipboard(
+        &self,
+        ids: Vec<String>,
+    ) -> Result<Vec<FfiClipboardFile>, FfiError> {
+        self.clipboard_batch(ids, true).await
     }
 
     /// The app wrote the newest `files_for_clipboard` batch to the clipboard; `change` is the

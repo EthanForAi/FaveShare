@@ -197,6 +197,30 @@ class RealCoreSendTest {
     }
 
     @Test
+    fun photosSharedOneAtATimePasteTogether() = runBlocking {
+        // Case: the phone shares one photo; the PC puts it on the clipboard (5); the phone shares a second photo
+        // as its own send a moment later (docs/batch-clipboard.md §4a).
+        // Expected: filesForSentClipboard for the second returns both, "Beach.jpg" then "Kids.jpg", in the first
+        // one's folder; History's Copy (filesForClipboard) of the first is a folder of its own.
+        val (pc, phone) = pair()
+        val a = File(tempDir("one1"), "Beach.jpg").apply { writeBytes(ByteArray(1500) { 3 }) }
+        val first = pc.next(start = { phone.sendItems(pc.deviceId, listOf(SendItem(FavoriteKind.IMAGE, name = a.name, path = a.path))) }) { it as? CoreEvent.SentItemsArrived }
+        val one = pc.filesForSentClipboard(first.clipIds)
+        assertEquals(listOf("Beach.jpg"), one.map { File(it.path).name })
+        pc.clipboardWritten(5)
+        val b = File(tempDir("one2"), "Kids.jpg").apply { writeBytes(ByteArray(1600) { 4 }) }
+        val second = pc.next(start = { phone.sendItems(pc.deviceId, listOf(SendItem(FavoriteKind.IMAGE, name = b.name, path = b.path))) }) { it as? CoreEvent.SentItemsArrived }
+        val both = pc.filesForSentClipboard(second.clipIds)
+        assertEquals(listOf("Beach.jpg", "Kids.jpg"), both.map { File(it.path).name })
+        assertEquals(first.clipIds + second.clipIds, both.map { it.clipId })
+        assertEquals(setOf(File(one[0].path).parentFile), both.map { File(it.path).parentFile }.toSet())
+        pc.clipboardWritten(6)
+        val copy = pc.filesForClipboard(first.clipIds)
+        assertEquals(listOf("Beach.jpg"), copy.map { File(it.path).name })
+        assertTrue(File(copy[0].path).parentFile != File(one[0].path).parentFile)
+    }
+
+    @Test
     fun historyOffOnTheReceiverRefusesAndNothingArrives() = runBlocking {
         // Case: the PC turns History off; the phone sends a note.
         // Expected: Refused(HISTORY_OFF, 0); the PC's History stays empty.

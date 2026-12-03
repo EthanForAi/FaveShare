@@ -39,8 +39,8 @@ interface ClipboardSource {
     /** Increases on every clipboard change (GetClipboardSequenceNumber on Windows). */
     fun sequence(): Long
     fun snapshot(): ClipboardSnapshot?
-    /** True when the clipboard holds FaveShare's own write (checked without reading the content). */
-    fun holdsOwnWrite(): Boolean
+    /** True when the clipboard holds FaveShare's own write of a batch (checked without reading the content). */
+    fun holdsOwnBatch(): Boolean
 }
 
 /** What FaveShare puts on the clipboard (copy from Favorites, History, the quick panel). */
@@ -48,6 +48,11 @@ sealed interface ClipWrite {
     data class Text(val text: String) : ClipWrite
     data class Image(val png: ByteArray) : ClipWrite
     data class Files(val paths: List<String>) : ClipWrite
+    /**
+     * Marks the write as a batch of received files from the core, whose number the app reports itself
+     * (`clipboardWritten`); every other write is a change that ends the batch (docs/batch-clipboard.md).
+     */
+    data object BatchMark : ClipWrite
 }
 
 interface ClipboardWriter {
@@ -69,10 +74,11 @@ class ClipboardMonitor(
     private val intervalMs: Long = 500,
     private val tempDirs: List<String> = ClipboardRules.defaultTempDirs(),
     /**
-     * Every sequence number the watcher notices except FaveShare's own writes, and the one at start:
-     * the core uses it to know when a batch of files left the clipboard (docs/batch-clipboard.md).
-     * Own writes are left out so this never races the app's `clipboardWritten` for the same number.
-     * Needs no read of the contents, so it runs while History is paused.
+     * Every sequence number the watcher notices except FaveShare's own writes of a batch, and the one
+     * at start: the core uses it to know when a batch of files left the clipboard
+     * (docs/batch-clipboard.md). Batch writes are left out so this never races the app's
+     * `clipboardWritten` for the same number; FaveShare's other writes (a text, a favorite) end the
+     * batch like any copy. Needs no read of the contents, so it runs while History is paused.
      */
     private val onChange: ((Long) -> Unit)? = null,
 ) {
@@ -110,7 +116,7 @@ class ClipboardMonitor(
         val seq = source.sequence()
         if (seq == last) return emptyList()
         last = seq
-        if (onChange != null && !runCatching { source.holdsOwnWrite() }.getOrDefault(false)) onChange.invoke(seq)
+        if (onChange != null && !runCatching { source.holdsOwnBatch() }.getOrDefault(false)) onChange.invoke(seq)
         updateAccess()
         if (_access.value != Access.RUNNING) return emptyList()
         return capture()
@@ -165,11 +171,12 @@ class WindowsClipboard : ClipboardSource, ClipboardWriter {
     private val k = WinGlobal.K
     private val png by lazy { u.RegisterClipboardFormatW(ClipFormats.PNG) }
     private val own by lazy { u.RegisterClipboardFormatW(ClipFormats.OWN_WRITE) }
+    private val ownBatch by lazy { u.RegisterClipboardFormatW(ClipFormats.OWN_BATCH) }
     private val dropEffect by lazy { u.RegisterClipboardFormatW(ClipFormats.PREFERRED_DROP_EFFECT) }
 
     override fun sequence(): Long = u.GetClipboardSequenceNumber().toLong() and 0xffffffffL
 
-    override fun holdsOwnWrite(): Boolean = u.IsClipboardFormatAvailable(own)
+    override fun holdsOwnBatch(): Boolean = u.IsClipboardFormatAvailable(ownBatch)
 
     private fun <T> open(block: () -> T): T? {
         // Another app may hold the clipboard for a moment: retry briefly.
@@ -265,6 +272,7 @@ class WindowsClipboard : ClipboardSource, ClipboardWriter {
                 ImageIO.read(ByteArrayInputStream(img.png))?.let { set(ClipFormats.CF_DIB, Dib.fromImage(it)) }
             }
             set(own, byteArrayOf(1))
+            if (ClipWrite.BatchMark in items) set(ownBatch, byteArrayOf(1))
             true
         } ?: false
     }
@@ -279,6 +287,7 @@ class WindowsClipboard : ClipboardSource, ClipboardWriter {
  */
 class AwtClipboard(private val clipboard: Clipboard = Toolkit.getDefaultToolkit().systemClipboard) : ClipboardSource, ClipboardWriter {
     private val ownFlavor = DataFlavor("application/x-faveshare-own-write; class=java.lang.String", "FaveShare")
+    private val batchFlavor = DataFlavor("application/x-faveshare-batch; class=java.lang.String", "FaveShare batch")
 
     override fun sequence(): Long = runCatching {
         val t = clipboard.getContents(null) ?: return 0
@@ -289,7 +298,7 @@ class AwtClipboard(private val clipboard: Clipboard = Toolkit.getDefaultToolkit(
         parts.toString().hashCode().toLong()
     }.getOrDefault(0)
 
-    override fun holdsOwnWrite(): Boolean = runCatching { clipboard.getContents(null)?.isDataFlavorSupported(ownFlavor) == true }.getOrDefault(false)
+    override fun holdsOwnBatch(): Boolean = runCatching { clipboard.getContents(null)?.isDataFlavorSupported(batchFlavor) == true }.getOrDefault(false)
 
     override fun snapshot(): ClipboardSnapshot? = runCatching {
         val t = clipboard.getContents(null) ?: return null
@@ -321,6 +330,7 @@ class AwtClipboard(private val clipboard: Clipboard = Toolkit.getDefaultToolkit(
         val image = items.filterIsInstance<ClipWrite.Image>().firstOrNull()?.let { ImageIO.read(ByteArrayInputStream(it.png)) }
         val flavors = buildList {
             add(ownFlavor)
+            if (ClipWrite.BatchMark in items) add(batchFlavor)
             if (files.isNotEmpty()) add(DataFlavor.javaFileListFlavor)
             if (image != null) add(DataFlavor.imageFlavor)
             if (text != null || files.isNotEmpty()) add(DataFlavor.stringFlavor)
@@ -329,7 +339,7 @@ class AwtClipboard(private val clipboard: Clipboard = Toolkit.getDefaultToolkit(
             override fun getTransferDataFlavors() = flavors
             override fun isDataFlavorSupported(flavor: DataFlavor) = flavors.any { it == flavor }
             override fun getTransferData(flavor: DataFlavor): Any = when (flavor) {
-                ownFlavor -> "1"
+                ownFlavor, batchFlavor -> "1"
                 DataFlavor.javaFileListFlavor -> files
                 DataFlavor.imageFlavor -> image ?: throw UnsupportedFlavorException(flavor)
                 DataFlavor.stringFlavor -> text ?: files.joinToString("\n") { it.path }
@@ -354,7 +364,7 @@ class MemoryClipboard : ClipboardSource, ClipboardWriter {
     val written = ArrayList<List<ClipWrite>>()
     override fun sequence() = seq
     override fun snapshot() = current
-    override fun holdsOwnWrite() = current?.formats?.contains(ClipFormats.OWN_WRITE) == true
+    override fun holdsOwnBatch() = current?.formats?.contains(ClipFormats.OWN_BATCH) == true
     override fun write(items: List<ClipWrite>): Boolean {
         if (items.isEmpty()) return false
         written.add(items)
@@ -362,6 +372,7 @@ class MemoryClipboard : ClipboardSource, ClipboardWriter {
         current = FakeSnapshot(
             formats = buildSet {
                 add(ClipFormats.OWN_WRITE)
+                if (ClipWrite.BatchMark in items) add(ClipFormats.OWN_BATCH)
                 if (items.any { it is ClipWrite.Text }) add(ClipFormats.TEXT)
                 if (items.any { it is ClipWrite.Files }) add(ClipFormats.HDROP)
                 if (items.any { it is ClipWrite.Image }) add(ClipFormats.PNG)

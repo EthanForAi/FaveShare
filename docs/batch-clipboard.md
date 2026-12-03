@@ -22,6 +22,11 @@ never the phone's originals and never anything already pasted or saved elsewhere
 5. Android lost each item's type in a mixed share (the intent's type is `*/*`), so photos and
    videos arrived as "File". Each item's own type is now used.
 6. The iPhone share sheet accepted at most 20 items (10 videos). Raised to 50 (20 videos).
+7. **Items shared one at a time add up** (added 2026-12-03 after the first device test: some
+   share sheets, such as WeChat's or a single photo's, take one item per share, and each send
+   replaced the last on the clipboard). A send that arrives within **1 minute** of the last one,
+   while that batch is still on the clipboard, joins it: the clipboard then holds all of them.
+   See §4a.
 
 ## 1. What already worked (checked in code)
 
@@ -113,6 +118,26 @@ History files and Favorites.
 loses that file within a minute, so a link never keeps removed bytes alive; batch folders the
 bookkeeping doesn't know (a crash between link and record) are removed after an hour.
 
+## 4a. Sends one at a time join the batch on the clipboard
+
+The receiving app asks `files_for_sent_clipboard(ids)` for items just sent here. The new files
+join the batch on the clipboard, and the call returns the whole batch (earlier files first) for
+the app to write again, when all of these hold:
+
+- that batch also came from sends (History's Copy makes batches that never join or are joined);
+- it is still on the clipboard (no change since its write: another app's copy, or FaveShare's
+  own text or favorite copy, ends it);
+- its last send was at most `CLIPBOARD_JOIN_MS` = 60 s ago (counted from the last send, so a
+  steady stream of one-photo shares keeps adding up).
+
+Otherwise the files make a new batch, as before. Names stay unique across the joined sends
+("IMG_0001 2.JPG"); a joined batch with several files is files only (no image data); the toast
+counts everything on the clipboard ("2 items from iPhone 17 · copied, ready to paste", an existing
+string). The join state is in the bookkeeping, so it survives a restart.
+
+**Trade-off:** sending one photo, pasting it, and sending another within the minute pastes both
+the second time. The minute keeps that rare, and "Copy" in History puts a single item back.
+
 ## 5. Detecting the change
 
 | | Mac | Windows |
@@ -121,13 +146,14 @@ bookkeeping doesn't know (a crash between link and record) are removed after an 
 | Our own write | The count right after our write (`PasteboardWriter`), now also kept across restarts | Our private format `IsClipboardFormatAvailable` (no clipboard open needed) |
 | Reads content? | No. The cleanup signal needs no read, so it works with History paused and never raises macOS 15.4's paste prompt | No |
 | App restart | On start, if the clipboard isn't our last write → "changed" (grace starts then) | Same, by the marker |
-| Reported to the core | Every change except our own writes, so the poll can never race the app's own "written" report for the same count | Same |
+| Reported to the core | Every change except our own *batch* writes, so the poll can never race the app's own "written" report for the same count. FaveShare's other writes (a text sent here, a favorite copied) are reported and end the batch | Same, by a second private format `FaveShare.Batch` on batch writes |
 
 The bookkeeping (which batch is on the clipboard, which are in their grace period) is in the
 core's settings table, so it survives quits, crashes and restarts; the sweep runs in the core's
 existing one-minute timer. The core functions are shared by both computers:
 `files_for_clipboard(ids)` (makes the batch folder, records it as on the clipboard; the previous
-batch is "replaced" now) and `clipboard_changed()`.
+batch is "replaced" now), `files_for_sent_clipboard(ids)` (the same, or joins the batch of a
+send a moment ago: §4a) and `clipboard_changed()`.
 
 ## 6. Other limits and risks
 
@@ -148,24 +174,23 @@ batch is "replaced" now) and `clipboard_changed()`.
 - **Pasting the same batch twice in one folder** gets the OS's own "keep both / replace" question
   (the names inside one batch are unique).
 - **Windows Terminal and some image-only apps** take nothing from a file batch (§2).
-- **Copying a favorite from FaveShare itself** right after a batch is an own write, so it is not
-  reported; the batch is marked replaced at the next copy in any other app (or the next batch).
-  Only the folder of links waits that long; the bytes belong to History either way.
 
 ## 7. Tests
 
-New cases (each with `// Case:` / `// Expected:`):
+New cases (each with `// Case:` / `// Expected:`); the second number is the cases added for
+§4a (sends one at a time):
 
 | Suite | File | New cases |
 |---|---|---|
-| Rust store | `core/crates/lp-store/tests/clipboard_batch.rs` + 2 unit tests in `src/clipboard_batch.rs` | 17 + 2 |
-| Rust bridge (FFI) | `core/crates/lp-ffi/tests/clipboard_batch.rs` | 2 |
-| Swift bridge | `LocalPocketRustCoreTests/ClipboardBatchBridgeTests.swift` | 1 |
-| Mac app | `LocalPocketMacTests/BatchClipboardMacTests.swift` | 10 |
+| Rust store | `core/crates/lp-store/tests/clipboard_batch.rs` + 2 unit tests in `src/clipboard_batch.rs` | 17 + 2, then 9 |
+| Rust bridge (FFI) | `core/crates/lp-ffi/tests/clipboard_batch.rs` | 2, then 1 |
+| Swift bridge | `LocalPocketRustCoreTests/ClipboardBatchBridgeTests.swift` | 1, then 1 |
+| Mac app | `LocalPocketMacTests/BatchClipboardMacTests.swift` | 10, then 7 |
 | iPhone | `LocalPocketiOSTests/ShareBatchTests.swift` (+ the share-sheet limits case updated) | 3 |
-| Windows | `windows/src/test/.../BatchClipboardTest.kt` | 10 |
-| Kotlin core (real Rust core) | `RealCoreSendTest.aMixedBatchGoesOnTheClipboardUnderItsRealNames` | 1 |
+| Windows | `windows/src/test/.../BatchClipboardTest.kt` (+ `SentToTest` expects the batch marker) | 10, then 7 |
+| Kotlin core (real Rust core) | `RealCoreSendTest` | 1, then 1 |
 | Android | `android/src/test/.../ShareBatchTest.kt` | 5 |
 
-Full suites run on the branch (all pass): Rust workspace 2050; Mac app 312; iPhone 246;
-LocalPocketKit 362; Rust bridge (Swift) 12; Kotlin core 43, shared 97, Windows 173, Android 111.
+Full suites on the branch after §4a (all pass): Rust workspace 2060; Mac app 319; LocalPocketKit
+362; Swift bridge 258 (1 opt-in Keychain test skipped); Kotlin core 44, shared 97, Windows 180,
+Android 111. iPhone 246 before §4a (§4a changes no iPhone code).

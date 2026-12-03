@@ -70,8 +70,8 @@ class BatchClipboardTest {
     @Test fun sixMixedFilesAreOnePasteOfFilesOnly() {
         // Case: 2 photos + 3 documents + 1 video + 1 note from the iPhone; setting on.
         // Expected: toast "7 items from Ann's iPhone · copied, ready to paste"; exactly one clipboard write
-        // holding one ClipWrite.Files with the 6 files in the order sent (real names, the sent bytes) and no
-        // image data or text; the core got the batch of 6 and the clipboard's number right after the write;
+        // holding one ClipWrite.Files with the 6 files in the order sent (real names, the sent bytes) and the
+        // batch marker, no image data or text; the core got the batch of 6 and the clipboard's number right after the write;
         // the watcher's poll records nothing and does not report our own write as a change (so it can't race
         // the write's report), the batch stays on the clipboard; History has 7 rows.
         val (app, phone) = app()
@@ -79,7 +79,8 @@ class BatchClipboardTest {
         assertEquals(SendOutcome.Sent(7, 0), send(app, phone, items))
         waitFor("toast") { app.env.toasts.log.contains("7 items from Ann's iPhone · copied, ready to paste") }
         val w = app.clipboard.written.single()
-        assertEquals(1, w.size)
+        assertEquals(2, w.size)
+        assertEquals(ClipWrite.BatchMark, w[1])
         val paths = assertIs<ClipWrite.Files>(w[0]).paths
         assertEquals(listOf("Beach.png", "Kids.png", "Lease.pdf", "预算 表.xlsx", "Notes.txt", "Party.mp4"), paths.map { File(it).name })
         for ((p, i) in paths.zip(items)) assertTrue(File(i.path!!).readBytes().contentEquals(File(p).readBytes()), p)
@@ -211,5 +212,135 @@ class BatchClipboardTest {
         Thread.sleep(200)
         assertEquals(emptyList(), app.clipboard.written)
         assertNull(app.fake.clipboardBatch)
+    }
+
+    // Sent one at a time (sends within a minute join the batch on the clipboard)
+
+    private fun photo(name: String) = SendItem(FavoriteKind.IMAGE, name = name, mime = "image/png", path = png(name).path)
+    private fun lastFiles(app: TestApp) = app.clipboard.written.last().filterIsInstance<ClipWrite.Files>().single().paths.map { File(it).name }
+
+    @Test fun twoPhotosSentOneAtATimePasteTogether() {
+        // Case: the phone shares one photo, then another a moment later (a share sheet that takes one photo
+        // per share).
+        // Expected: the first write is "Beach.png" with its image data; the second write holds both files
+        // "Beach.png", "Kids.png" in that order, no image data (several files: files only), with the batch
+        // marker; the core joined 1 to 2 and recorded the second write's number; the watcher reports
+        // neither write as a change; toast "2 items from Ann's iPhone · copied, ready to paste".
+        val (app, phone) = app()
+        send(app, phone, listOf(photo("Beach.png")))
+        waitFor("first") { app.env.toasts.log.contains("Photo from Ann's iPhone · copied, ready to paste") }
+        assertIs<ClipWrite.Image>(app.clipboard.written.last()[1])
+        runBlocking { app.env.clipboard.poll() }
+        send(app, phone, listOf(photo("Kids.png")))
+        waitFor("second") { app.env.toasts.log.contains("2 items from Ann's iPhone · copied, ready to paste") }
+        assertEquals(listOf("Beach.png", "Kids.png"), lastFiles(app))
+        assertFalse(app.clipboard.written.last().any { it is ClipWrite.Image })
+        assertTrue(ClipWrite.BatchMark in app.clipboard.written.last())
+        assertTrue(app.fake.clipboardLog.contains("joined 1 to 2"), "${app.fake.clipboardLog}")
+        waitFor("written") { app.fake.clipboardBatch?.change == app.clipboard.seq }
+        runBlocking { app.env.clipboard.poll() }
+        Thread.sleep(100)
+        assertFalse(app.fake.clipboardLog.any { it.startsWith("changed") }, "${app.fake.clipboardLog}")
+        assertEquals(false, app.fake.clipboardBatch?.replaced)
+    }
+
+    @Test fun threeSendsAddUpAndSameNamesGetANumber() {
+        // Case: one-photo shares "IMG_0001.png", "IMG_0001.png" (another photo), "Kids.png", then two documents.
+        // Expected: the last write holds 5 files from one folder: "IMG_0001.png", "IMG_0001 2.png", "Kids.png",
+        // "Lease.pdf", "Notes.txt"; toast "5 items from Ann's iPhone · copied, ready to paste".
+        val (app, phone) = app()
+        send(app, phone, listOf(photo("IMG_0001.png")))
+        waitFor("1") { app.clipboard.written.size == 1 }
+        send(app, phone, listOf(photo("IMG_0001.png")))
+        waitFor("2") { app.clipboard.written.size == 2 }
+        send(app, phone, listOf(photo("Kids.png")))
+        waitFor("3") { app.clipboard.written.size == 3 }
+        send(app, phone, listOf(SendItem(FavoriteKind.FILE, name = "Lease.pdf", path = file("Lease.pdf", "%PDF".toByteArray()).path),
+            SendItem(FavoriteKind.FILE, name = "Notes.txt", path = file("Notes.txt", "n".toByteArray()).path)))
+        waitFor("toast") { app.env.toasts.log.contains("5 items from Ann's iPhone · copied, ready to paste") }
+        assertEquals(listOf("IMG_0001.png", "IMG_0001 2.png", "Kids.png", "Lease.pdf", "Notes.txt"), lastFiles(app))
+        val paths = app.clipboard.written.last().filterIsInstance<ClipWrite.Files>().single().paths
+        assertEquals(1, paths.map { File(it).parent }.toSet().size)
+    }
+
+    @Test fun aSendAfterTheMinuteStartsANewBatch() {
+        // Case: the join window is over (shortened to 0 ms here) when the second photo arrives.
+        // Expected: the second write holds only "Kids.png" with its image data; "batch 1" twice, no "joined";
+        // both toasts "Photo from Ann's iPhone · copied, ready to paste".
+        val (app, phone) = app()
+        app.fake.clipboardJoinMs = 0
+        send(app, phone, listOf(photo("Beach.png")))
+        waitFor("1") { app.clipboard.written.size == 1 }
+        send(app, phone, listOf(photo("Kids.png")))
+        waitFor("2") { app.clipboard.written.size == 2 }
+        assertEquals(listOf("Kids.png"), lastFiles(app))
+        assertIs<ClipWrite.Image>(app.clipboard.written.last()[1])
+        assertEquals(2, app.fake.clipboardLog.count { it == "batch 1" }, "${app.fake.clipboardLog}")
+        assertFalse(app.fake.clipboardLog.any { it.startsWith("joined") })
+        waitFor("toasts") { app.env.toasts.log.count { it == "Photo from Ann's iPhone · copied, ready to paste" } == 2 }
+    }
+
+    @Test fun aCopyInAnotherAppInBetweenStartsANewBatch() {
+        // Case: one photo arrives, another app copies text (the watcher polls), the next photo arrives
+        // within the minute.
+        // Expected: the copy is reported and ends the first batch; the next write holds only "Kids.png".
+        val (app, phone) = app()
+        send(app, phone, listOf(photo("Beach.png")))
+        waitFor("1") { app.fake.clipboardBatch?.change != null }
+        app.clipboard.copy(FakeSnapshot(setOf(ClipFormats.TEXT), text = "copied elsewhere"))
+        runBlocking { app.env.clipboard.poll() }
+        waitFor("replaced") { app.fake.clipboardBatch?.replaced == true }
+        send(app, phone, listOf(photo("Kids.png")))
+        waitFor("2") { app.clipboard.written.size == 2 }
+        assertEquals(listOf("Kids.png"), lastFiles(app))
+        assertFalse(app.fake.clipboardLog.any { it.startsWith("joined") }, "${app.fake.clipboardLog}")
+    }
+
+    @Test fun aTextSentInBetweenEndsTheBatch() {
+        // Case: a photo arrives, then a text sent from the phone (FaveShare writes the text, without the
+        // batch marker), the watcher polls, then another photo within the minute.
+        // Expected: the text write is reported as a change and ends the first batch; the last write holds
+        // only "Kids.png".
+        val (app, phone) = app()
+        send(app, phone, listOf(photo("Beach.png")))
+        waitFor("1") { app.fake.clipboardBatch?.change != null }
+        send(app, phone, listOf(SendItem(FavoriteKind.TEXT, text = "Dinner at 7")))
+        waitFor("text") { app.clipboard.written.size == 2 }
+        assertEquals(listOf<ClipWrite>(ClipWrite.Text("Dinner at 7")), app.clipboard.written.last())
+        runBlocking { app.env.clipboard.poll() }
+        waitFor("replaced") { app.fake.clipboardBatch?.replaced == true }
+        assertTrue(app.fake.clipboardLog.contains("changed ${app.clipboard.seq}"))
+        send(app, phone, listOf(photo("Kids.png")))
+        waitFor("3") { app.clipboard.written.size == 3 }
+        assertEquals(listOf("Kids.png"), lastFiles(app))
+    }
+
+    @Test fun historyCopyNeverJoinsAndIsNeverJoined() {
+        // Case: a photo arrives; within the minute the user copies it again from History; then another photo.
+        // Expected: the History copy is a fresh one-file batch ("batch 1" twice); the next send doesn't join
+        // it: the last write holds only "Kids.png"; no "joined".
+        val (app, phone) = app()
+        send(app, phone, listOf(photo("Beach.png")))
+        waitFor("1") { app.fake.clipboardBatch?.change != null }
+        waitFor("history") { app.env.history.clips.size == 1 }
+        runBlocking { app.env.history.copy(app.env.history.clips.single()) }
+        assertEquals(listOf("Beach.png"), lastFiles(app))
+        assertEquals(2, app.fake.clipboardLog.count { it == "batch 1" }, "${app.fake.clipboardLog}")
+        send(app, phone, listOf(photo("Kids.png")))
+        waitFor("3") { app.clipboard.written.size == 3 }
+        assertEquals(listOf("Kids.png"), lastFiles(app))
+        assertFalse(app.fake.clipboardLog.any { it.startsWith("joined") }, "${app.fake.clipboardLog}")
+    }
+
+    @Test fun onlyBatchWritesCarryTheBatchMarker() {
+        // Case: the in-memory clipboard gets a text write, then files with the batch marker, then a text again.
+        // Expected: holdsOwnBatch is false, true, false.
+        val mem = MemoryClipboard()
+        mem.write(listOf(ClipWrite.Text("hello")))
+        assertFalse(mem.holdsOwnBatch())
+        mem.write(listOf(ClipWrite.Files(listOf("C:\\a.pdf")), ClipWrite.BatchMark))
+        assertTrue(mem.holdsOwnBatch())
+        mem.write(listOf(ClipWrite.Text("again")))
+        assertFalse(mem.holdsOwnBatch())
     }
 }

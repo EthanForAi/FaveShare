@@ -136,6 +136,12 @@ interface FaveCore {
             (clipContent(id) as? ClipContent.File)?.let { ClipboardFile(id, it.path, true) }
         }
     }
+    /**
+     * For items that were just sent here: like [filesForClipboard], but when the batch on the clipboard
+     * also came from sends within the last minute, the new files join it and the whole batch comes back
+     * (earlier files first), so items shared one at a time paste together.
+     */
+    suspend fun filesForSentClipboard(ids: List<String>): List<ClipboardFile> = filesForClipboard(ids)
     /** The newest batch is on the clipboard; [change] is the clipboard's sequence number right after. */
     suspend fun clipboardWritten(change: Long) {}
     /**

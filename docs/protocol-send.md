@@ -154,13 +154,17 @@ One card, two ways out:
     data and its file, so it pastes into chats, documents and AI coding tools); otherwise →
     all the files (text items are left out; they are in History).
   - Computers put files on the clipboard as **one batch** (`docs/batch-clipboard.md`): the
-    core's `files_for_clipboard(ids)` gives each file under its real name in a folder of its
-    own (names unique within the batch, hard links), all of them in one paste (Mac: one
+    core's `files_for_sent_clipboard(ids)` gives each file under its real name in a folder of
+    its own (names unique within the batch, hard links), all of them in one paste (Mac: one
     `NSPasteboardItem` per file URL; Windows: one `CF_HDROP` + `Preferred DropEffect` copy).
-    Several files carry no image data. The app then calls `clipboard_written(change)`, and
-    reports every clipboard change it sees with `clipboard_changed(change)`; a batch is deleted
-    15 minutes after the clipboard changed (History keeps the files). History's Copy of a
-    received file uses a batch too.
+    Items sent **one at a time** add up: a send within a minute of the last one, while that
+    batch is still on the clipboard, joins it, and the call returns the whole batch to write
+    again. Several files carry no image data. The app then calls `clipboard_written(change)`,
+    and reports every other clipboard change it sees (FaveShare's own non-batch writes
+    included) with `clipboard_changed(change)`; a batch is deleted 15 minutes after the
+    clipboard changed (History keeps the files). History's Copy of a received file uses a
+    batch of its own (`files_for_clipboard`), which never joins or is joined. The toast
+    counts everything now on the clipboard ("2 items from …").
   - Writing the clipboard must not be captured again as a new History clip (use the same
     path History's "Copy" uses).
   - Toast: one item: "%1$@ from %2$@ · copied, ready to paste" where %1$@ is "Photo",

@@ -199,6 +199,9 @@ class RustFaveCore private constructor(
     override suspend fun filesForClipboard(ids: List<String>): List<ClipboardFile> =
         ffi { node.filesForClipboard(ids) }.map { ClipboardFile(it.clipId, it.path, it.named) }
 
+    override suspend fun filesForSentClipboard(ids: List<String>): List<ClipboardFile> =
+        ffi { node.filesForSentClipboard(ids) }.map { ClipboardFile(it.clipId, it.path, it.named) }
+
     override suspend fun clipboardWritten(change: Long) { runCatching { ffi { node.clipboardWritten(change) } } }
 
     override suspend fun clipboardChanged(change: Long) { runCatching { ffi { node.clipboardChanged(change) } } }
