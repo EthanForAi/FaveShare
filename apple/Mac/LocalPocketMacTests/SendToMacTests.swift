@@ -175,4 +175,91 @@ final class SendToMacTests: XCTestCase {
         let on = await mac.settings().sentToClipboard
         XCTAssertTrue(on)
     }
+
+    // MARK: Text-type files stay files (bug 2026-12-03: a .txt sent from the iPhone landed here as its raw text)
+
+    func test_a_sent_text_file_is_copied_as_the_file_not_its_text() async throws {
+        // Case: the iPhone sends "notes.txt" (text/plain, "Buy milk\nCall Grandma\n") as a file; setting on.
+        // Expected: toast "File from iPhone 17 · copied, ready to paste"; the pasteboard holds one item: the
+        // file URL of "notes.txt" with the same bytes, marked as FaveShare's own write, and no plain text
+        // (so it pastes as a file in Finder, Mail and chats). History's row is kind file titled "notes.txt".
+        let body = Data("Buy milk\nCall Grandma\n".utf8)
+        try await send([SendItem(kind: .file, name: "notes.txt", mime: "text/plain", fileURL: tempFile("notes.txt", body))])
+        await waitUntil("toast") { self.env.toasts.current?.message == "File from iPhone 17 · copied, ready to paste" }
+        XCTAssertEqual(pb.pasteboardItems?.count, 1)
+        XCTAssertEqual(fileURLs().map(\.lastPathComponent), ["notes.txt"])
+        XCTAssertEqual(try Data(contentsOf: try XCTUnwrap(fileURLs().first)), body)
+        XCTAssertNil(pb.string(forType: .string))
+        XCTAssertTrue(PasteboardWriter.holdsOwnWrite(pb))
+        let row = try XCTUnwrap(env.history.clips.first)
+        XCTAssertEqual(row.kind, .file)
+        XCTAssertEqual(row.text, "notes.txt")
+        XCTAssertEqual(row.sent, true)
+    }
+
+    func test_copy_from_history_of_a_sent_text_file_copies_the_file() async throws {
+        // Case: a sent "README.md" row; the user copies "other" elsewhere, then Copy on the row.
+        // Expected: the pasteboard holds the file README.md again (same bytes), no plain text; toast
+        // "Copied “README.md”. Paste it anywhere."
+        let body = Data("# Trip\n".utf8)
+        try await send([SendItem(kind: .file, name: "README.md", mime: "text/markdown", fileURL: tempFile("README.md", body))])
+        await waitUntil("row") { self.env.history.clips.first?.sent == true }
+        pb.clearContents(); pb.setString("other", forType: .string)
+        await env.history.copy(env.history.clips[0])
+        XCTAssertEqual(fileURLs().map(\.lastPathComponent), ["README.md"])
+        XCTAssertEqual(try Data(contentsOf: try XCTUnwrap(fileURLs().first)), body)
+        XCTAssertNil(pb.string(forType: .string))
+        XCTAssertEqual(env.toasts.current?.message, "Copied “README.md”. Paste it anywhere.")
+    }
+
+    func test_text_files_and_a_text_in_one_send_copy_only_the_files() async throws {
+        // Case: one send with "a.txt", the text "call Mom" and "b.json".
+        // Expected: toast "3 items from iPhone 17 · copied, ready to paste"; the pasteboard holds the two
+        // files a.txt and b.json, in order, and not the text (it is in History).
+        try await send([SendItem(kind: .file, name: "a.txt", mime: "text/plain", fileURL: tempFile("a.txt", Data("a".utf8))),
+                        SendItem(kind: .text, text: "call Mom"),
+                        SendItem(kind: .file, name: "b.json", mime: "application/json", fileURL: tempFile("b.json", Data("{}".utf8)))])
+        await waitUntil("toast") { self.env.toasts.current?.message == "3 items from iPhone 17 · copied, ready to paste" }
+        XCTAssertEqual(fileURLs().map(\.lastPathComponent), ["a.txt", "b.json"])
+        XCTAssertNil(pb.string(forType: .string))
+        await waitUntil("history") { self.env.history.clips.filter(\.sent).count == 3 }
+        XCTAssertEqual(env.history.clips.filter(\.sent).map(\.kind).sorted { $0.rawValue < $1.rawValue }, [.file, .file, .text])
+    }
+
+    func test_setting_off_a_sent_text_file_leaves_the_clipboard_alone() async throws {
+        // Case: setting off, the pasteboard holds "before"; the iPhone sends "notes.txt".
+        // Expected: pasteboard unchanged ("before", no file); toast "File from iPhone 17 is in History";
+        // the row is a file "notes.txt".
+        await env.settings.update { $0.sentToClipboard = false }
+        pb.clearContents(); pb.setString("before", forType: .string)
+        try await send([SendItem(kind: .file, name: "notes.txt", mime: "text/plain", fileURL: tempFile("notes.txt", Data("x".utf8)))])
+        await waitUntil("toast") { self.env.toasts.current?.message == "File from iPhone 17 is in History" }
+        XCTAssertEqual(pb.string(forType: .string), "before")
+        XCTAssertEqual(fileURLs(), [])
+        XCTAssertEqual(env.history.clips.first?.kind, .file)
+        XCTAssertEqual(env.history.clips.first?.text, "notes.txt")
+    }
+
+    func test_a_sent_text_file_is_not_recaptured_by_the_clipboard_monitor() async throws {
+        // Case: a clipboard monitor on the same pasteboard; "notes.txt" is sent, then the user copies "marker".
+        // Expected: the monitor records only "marker" (FaveShare's own write of the file is skipped); the
+        // Mac's History has exactly one notes.txt clip.
+        var recorded: [NewClip] = []
+        let monitor = ClipboardMonitor(pasteboard: pb, settings: { CoreSettings() }, record: { recorded.append($0) })
+        monitor.assumeConsent = true
+        monitor.interval = 0.03
+        monitor.start()
+        defer { monitor.stop() }
+        try await send([SendItem(kind: .file, name: "notes.txt", mime: "text/plain", fileURL: tempFile("notes.txt", Data("Buy milk".utf8)))])
+        await waitUntil("copied") { self.fileURLs().map(\.lastPathComponent) == ["notes.txt"] }
+        await settle(150)
+        pb.clearContents(); pb.setString("marker", forType: .string)
+        await waitUntil("marker") { !recorded.isEmpty }
+        await settle(100)
+        XCTAssertEqual(recorded.count, 1)
+        guard case .text(let t)? = recorded.first?.content else { return XCTFail("recorded \(recorded)") }
+        XCTAssertEqual(t, "marker")
+        let h = try await mac.history(search: "notes.txt")
+        XCTAssertEqual(h.count, 1)
+    }
 }

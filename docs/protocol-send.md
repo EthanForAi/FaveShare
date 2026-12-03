@@ -117,6 +117,13 @@ One card, two ways out:
    computers first. Each row: the device's kind icon and name; "Nearby" under it when it is
    online (Android: `online`; iPhone extension: its Bonjour browse found the device's
    instance). Tapping a row sends everything shown on the card to that device.
+   - What each shared item is (Save and Send alike): a shared **file** stays a file, with its
+     own name and extension, so the receiving clipboard gets the file — text-type files too
+     (.txt, .md, .csv, .json, .log, code), although their apps also offer them as plain text.
+     The iPhone extension treats an item as a file when it offers its file URL (Files does), its
+     first type is a document (a PDF that also offers its text), its suggested name is a text
+     file's, or its text type hands over a file. Only shared text (a selection, a note) is
+     text, and only a web URL is a link. Android: a stream (`EXTRA_STREAM`) is always a file.
    - While sending: "Sending to %@…" with a progress bar (bytes from the progress callback;
      text-only sends show an indeterminate bar).
    - Done: "Sent to %@" with the check mark, then the card closes after 0.9 s, like Save.
