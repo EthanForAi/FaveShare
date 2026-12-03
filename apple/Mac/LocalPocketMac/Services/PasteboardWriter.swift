@@ -8,8 +8,14 @@ enum PasteboardWriter {
     /// `changeCount` right after our last write, per pasteboard name.
     private static var lastOwnChange: [NSPasteboard.Name: Int] = [:]
 
+    /// `changeCount` right after our last write of a batch of received files, per pasteboard name.
+    private static var lastOwnBatchChange: [NSPasteboard.Name: Int] = [:]
+
     /// True when the pasteboard still holds what FaveShare wrote last.
     static func holdsOwnWrite(_ pb: NSPasteboard) -> Bool { lastOwnChange[pb.name] == pb.changeCount }
+    /// True when the pasteboard still holds a batch FaveShare wrote last (`write(…, batch: true)`):
+    /// the app reports that count to the core itself (docs/batch-clipboard.md).
+    static func holdsOwnBatchWrite(_ pb: NSPasteboard) -> Bool { lastOwnBatchChange[pb.name] == pb.changeCount }
 
     /// What to put on the pasteboard.
     enum Content: Equatable {
@@ -32,8 +38,11 @@ enum PasteboardWriter {
     /// `imageData: false` writes pictures as files only (a batch of files sent here: apps that
     /// prefer image data would take the first picture and drop the rest, and 20 photos with
     /// their TIFF copies would sit in memory; docs/batch-clipboard.md §3).
+    /// `batch: true` for a batch of received files from the core (`filesForClipboard`), whose
+    /// change count the caller reports with `clipboardWritten`; every other write is a change
+    /// that ends the batch.
     @discardableResult
-    static func write(_ contents: [Content], to pb: NSPasteboard = .general, imageData: Bool = true) -> Bool {
+    static func write(_ contents: [Content], to pb: NSPasteboard = .general, imageData: Bool = true, batch: Bool = false) -> Bool {
         guard !contents.isEmpty else { return false }
         pb.clearContents()
         var items: [NSPasteboardItem] = []
@@ -61,6 +70,7 @@ enum PasteboardWriter {
         }
         let ok = pb.writeObjects(items)
         lastOwnChange[pb.name] = pb.changeCount
+        lastOwnBatchChange[pb.name] = batch ? pb.changeCount : nil
         return ok
     }
 }

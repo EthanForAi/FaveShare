@@ -333,6 +333,11 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
             .map { ClipboardFile(clipId: $0.clipId, url: URL(fileURLWithPath: $0.path), named: $0.named) }
     }
 
+    public func filesForSentClipboard(ids: [String]) async throws -> [ClipboardFile] {
+        try await ffi { try await node.filesForSentClipboard(ids: ids) }
+            .map { ClipboardFile(clipId: $0.clipId, url: URL(fileURLWithPath: $0.path), named: $0.named) }
+    }
+
     public func clipboardWritten(change: Int) async {
         try? await node.clipboardWritten(change: Int64(change))
     }

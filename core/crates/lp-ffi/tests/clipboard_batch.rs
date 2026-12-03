@@ -251,3 +251,91 @@ fn nothing_to_put_on_the_clipboard() {
         assert_eq!(mac.sweep_clipboard_batches(None).await.unwrap(), 0);
     });
 }
+
+// Case: an iPhone shares one photo, the Mac puts it on the clipboard (count 5); a few seconds
+//       later the iPhone shares a second photo (another share, its own send).
+// Expected: two arrivals of one clip each; `files_for_sent_clipboard` for the second returns
+//           both photos, the first one first, in the first one's folder, with the sent bytes;
+//           History's Copy (`files_for_clipboard`) of the first afterwards is a one-file batch
+//           of its own.
+#[test]
+fn photos_shared_one_at_a_time_paste_together() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut mac_cfg = config(&tmp.path().join("mac"), "Studio Mac");
+    mac_cfg.device_kind = FfiDeviceKind::Mac;
+    let mac = start_with(mac_cfg, Arc::new(MemSecrets::default()));
+    let iphone = phone(&tmp.path().join("iphone"), "Ann's iPhone");
+    let src = tmp.path().join("src");
+    std::fs::create_dir_all(&src).unwrap();
+    block(async {
+        pair(&mac, &iphone).await;
+        // The clip ids of the n-th arrival (waits up to 5 s for it).
+        let arrivals = |n: usize| {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+            loop {
+                let all: Vec<Vec<String>> = mac
+                    .events
+                    .all()
+                    .into_iter()
+                    .filter_map(|e| match e {
+                        FfiEvent::SentItemsArrived { clip_ids, .. } => Some(clip_ids),
+                        _ => None,
+                    })
+                    .collect();
+                if all.len() >= n {
+                    return all[n - 1].clone();
+                }
+                assert!(std::time::Instant::now() < deadline, "arrival {n}");
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        };
+        let one = item(
+            &src,
+            FfiFavoriteKind::Image,
+            "IMG_0001.HEIC",
+            "image/heic",
+            b"heic one",
+        );
+        iphone
+            .send_items(mac.device_id(), vec![one], None)
+            .await
+            .unwrap();
+        let first = arrivals(1);
+        assert_eq!(first.len(), 1);
+        let a = mac.files_for_sent_clipboard(first.clone()).await.unwrap();
+        assert_eq!(file_names(&a), ["IMG_0001.HEIC"]);
+        mac.clipboard_written(5).await.unwrap();
+
+        let two = item(
+            &src,
+            FfiFavoriteKind::Image,
+            "IMG_0002.JPG",
+            "image/jpeg",
+            b"jpeg two",
+        );
+        iphone
+            .send_items(mac.device_id(), vec![two], None)
+            .await
+            .unwrap();
+        let second = arrivals(2);
+        assert_eq!(second.len(), 1);
+        let b = mac.files_for_sent_clipboard(second.clone()).await.unwrap();
+        assert_eq!(file_names(&b), ["IMG_0001.HEIC", "IMG_0002.JPG"]);
+        assert_eq!(b[0].clip_id, first[0]);
+        assert_eq!(b[1].clip_id, second[0]);
+        let dir = |f: &FfiClipboardFile| {
+            std::path::Path::new(&f.path)
+                .parent()
+                .unwrap()
+                .to_path_buf()
+        };
+        assert_eq!(dir(&b[0]), dir(&a[0]));
+        assert_eq!(dir(&b[1]), dir(&a[0]));
+        assert_eq!(std::fs::read(&b[1].path).unwrap(), b"jpeg two");
+        mac.clipboard_written(6).await.unwrap();
+
+        let copy = mac.files_for_clipboard(first.clone()).await.unwrap();
+        assert_eq!(file_names(&copy), ["IMG_0001.HEIC"]);
+        assert_ne!(dir(&copy[0]), dir(&a[0]));
+    });
+}

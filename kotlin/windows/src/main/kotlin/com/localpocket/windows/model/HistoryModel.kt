@@ -223,7 +223,7 @@ class HistoryModel(
                     refresh()
                     return
                 }
-                if (clipboard.write(fileWrites(listOf(f.path), picture = clip.kind == FavoriteKind.IMAGE))) core.clipboardWritten(clipboard.sequence())
+                if (clipboard.write(fileWrites(listOf(f.path), picture = clip.kind == FavoriteKind.IMAGE) + ClipWrite.BatchMark)) core.clipboardWritten(clipboard.sequence())
                 toasts.show(f("Copied “%@”. Paste it anywhere.", Fmt.short(File(f.path).name, 26)), Toasts.Style.SUCCESS)
             } catch (e: Exception) { toasts.show(e) }
             return
@@ -254,28 +254,31 @@ class HistoryModel(
     /**
      * "Send to …" arrival (protocol-send §8): puts the items on the clipboard by the §8 rule, through
      * the same writer as Copy (marked as our own write, so the watcher does not record it again).
-     * Returns true when something was written.
+     * Returns how many items are on the clipboard now (0: nothing was written). Files sent a moment ago
+     * that are still there are joined (docs/batch-clipboard.md), so this can be more than [clips].
      */
-    suspend fun copySent(clips: List<HistoryClip>): Boolean = when (val p = SentItems.plan(core, clips)) {
-        is SentItems.Plan.Text -> clipboard.write(listOf(ClipWrite.Text(p.text)))
-        // One picture: its image data and its file.
+    suspend fun copySent(clips: List<HistoryClip>): Int = when (val p = SentItems.plan(core, clips)) {
+        is SentItems.Plan.Text -> if (clipboard.write(listOf(ClipWrite.Text(p.text)))) clips.size else 0
+        // One picture: its image data and its file (files only when it joined earlier ones).
         is SentItems.Plan.Picture -> writeBatch(listOf(p.clipId), picture = true)
         // Several items: all the files in one CF_HDROP, files only (docs/batch-clipboard.md).
         is SentItems.Plan.Files -> writeBatch(p.files.map { it.clipId }, picture = false)
-        SentItems.Plan.Nothing -> false
+        SentItems.Plan.Nothing -> 0
     }
 
     /**
-     * Puts the files of [ids] on the clipboard as one batch (the core names them and keeps them while
-     * they are there), then tells the core which clipboard change is ours.
+     * Puts the files of [ids], which were just sent here, on the clipboard as one batch (the core
+     * names them and keeps them while they are there; files sent a moment ago join them), then tells
+     * the core which clipboard change is ours. Returns the number of files written (0: none).
      */
-    private suspend fun writeBatch(ids: List<String>, picture: Boolean): Boolean {
-        val files = runCatching { core.filesForClipboard(ids) }.getOrDefault(emptyList())
-        if (files.isEmpty()) return false
-        if (!clipboard.write(fileWrites(files.map { it.path }, picture = picture && files.size == 1))) return false
+    private suspend fun writeBatch(ids: List<String>, picture: Boolean): Int {
+        val files = runCatching { core.filesForSentClipboard(ids) }.getOrDefault(emptyList())
+        if (files.isEmpty()) return 0
+        // Image data only for a single picture: with several files, apps would take one picture.
+        if (!clipboard.write(fileWrites(files.map { it.path }, picture = picture && files.size == 1) + ClipWrite.BatchMark)) return 0
         core.clipboardWritten(clipboard.sequence())
-        ActivityLog.info("send", "clipboard batch: ${files.size} of ${ids.size} file(s)")
-        return true
+        ActivityLog.info("send", "clipboard batch: ${files.size} file(s) for ${ids.size} sent")
+        return files.size
     }
 
     /** SentItemsArrived: refresh History, copy when the setting is on, then the §8 toast. */
@@ -283,8 +286,9 @@ class HistoryModel(
         ActivityLog.info("send", "${clipIds.size} sent item(s) arrived, to clipboard: $toClipboard")
         refresh()
         val clips = SentItems.load(core, clipIds)
-        val copied = toClipboard && clips.isNotEmpty() && runCatching { copySent(clips) }.getOrDefault(false)
-        toasts.show(SentItems.toast(clips, clipIds.size, fromName, copied, { t(it) }, { k, a -> f(k, *a) }), Toasts.Style.SUCCESS)
+        val onClipboard = if (toClipboard && clips.isNotEmpty()) runCatching { copySent(clips) }.getOrDefault(0) else 0
+        // Joined items sent a moment ago: the toast counts everything on the clipboard now.
+        toasts.show(SentItems.toast(clips, maxOf(clipIds.size, onClipboard), fromName, onClipboard > 0, { t(it) }, { k, a -> f(k, *a) }), Toasts.Style.SUCCESS)
     }
 
     suspend fun showInFolder(clip: HistoryClip) {

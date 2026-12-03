@@ -18,6 +18,10 @@
 //!   sweep, so a link never keeps removed bytes alive. Folders the bookkeeping doesn't know
 //!   (a crash between link and record) go after an hour.
 //! * Only `named/batch-*` folders this module made are ever deleted.
+//! * Items sent here one at a time (a share sheet that takes one photo per share) add up:
+//!   [`Store::files_for_sent_clipboard`] adds them to the batch still on the clipboard when
+//!   that batch also came from sends and its last addition was under [`CLIPBOARD_JOIN_MS`] ago,
+//!   so one paste gives them all.
 //!
 //! The bookkeeping is a setting (`clipboard.batches`), so it survives quits and restarts.
 
@@ -31,6 +35,9 @@ use std::path::{Path, PathBuf};
 
 /// How long a batch's files stay after the clipboard changed (15 minutes).
 pub const CLIPBOARD_GRACE_MS: u64 = 15 * 60_000;
+/// Items sent here within this long of the last send (1 minute) join the batch still on the
+/// clipboard instead of replacing it.
+pub const CLIPBOARD_JOIN_MS: u64 = 60_000;
 /// Setting key of the bookkeeping.
 const BATCHES_KEY: &str = "clipboard.batches";
 /// Batches remembered at most (the oldest replaced ones are deleted first beyond this).
@@ -65,6 +72,10 @@ struct Batch {
     files: Vec<BatchFile>,
     /// When it was made (Unix ms).
     at: u64,
+    /// When files were last added to it by a send (Unix ms); only batches made by sends have it,
+    /// and only those take later sends ([`CLIPBOARD_JOIN_MS`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sent_at: Option<u64>,
     /// The clipboard change count right after the app wrote it, once reported.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     change: Option<i64>,
@@ -124,16 +135,64 @@ impl Store {
     /// unique within the batch ("Photo.jpg", "Photo 2.jpg"; compared ignoring case). Returns an
     /// empty list (and records nothing) when no file qualifies.
     pub fn files_for_clipboard(&self, ids: &[RecordId], now_ms: u64) -> Result<Vec<ClipboardFile>> {
+        self.make_batch(ids, now_ms, false)
+    }
+
+    /// Like [`Store::files_for_clipboard`], for items that were just sent here: when the batch
+    /// on the clipboard also came from sends and its last send was at most
+    /// [`CLIPBOARD_JOIN_MS`] ago, the new files join it and the result is the whole batch
+    /// (its earlier files first, then the new ones), so the app puts all of them on the
+    /// clipboard again. Otherwise a new batch, as [`Store::files_for_clipboard`].
+    pub fn files_for_sent_clipboard(
+        &self,
+        ids: &[RecordId],
+        now_ms: u64,
+    ) -> Result<Vec<ClipboardFile>> {
+        self.make_batch(ids, now_ms, true)
+    }
+
+    fn make_batch(&self, ids: &[RecordId], now_ms: u64, sent: bool) -> Result<Vec<ClipboardFile>> {
         let mut state = self.load_batches();
         let named_dir = self.named_dir();
+        // The batch these files join, if any: the current one, made by sends, recently.
+        let join = if sent {
+            state.batches.iter().rposition(|b| {
+                b.replaced.is_none()
+                    && b.sent_at
+                        .is_some_and(|t| now_ms >= t && now_ms - t <= CLIPBOARD_JOIN_MS)
+                    && named_dir.join(&b.dir).is_dir()
+            })
+        } else {
+            None
+        };
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let dir_name = format!("{BATCH_PREFIX}{now_ms}-{}-{n}", std::process::id());
+        let dir_name = match join {
+            Some(i) => state.batches[i].dir.clone(),
+            None => {
+                let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                format!("{BATCH_PREFIX}{now_ms}-{}-{n}", std::process::id())
+            }
+        };
         let dir = named_dir.join(&dir_name);
 
         let mut out = Vec::new();
         let mut files = Vec::new();
         let mut taken: HashSet<String> = HashSet::new();
+        // The joined batch's files that are still there come first, under the names they have.
+        let mut earlier = Vec::new();
+        if let Some(i) = join {
+            for f in &state.batches[i].files {
+                taken.insert(f.name.to_lowercase());
+                let path = dir.join(&f.name);
+                if let (Some(id), true) = (RecordId::from_hex(&f.clip), path.is_file()) {
+                    earlier.push(ClipboardFile {
+                        clip_id: id,
+                        path,
+                        named: true,
+                    });
+                }
+            }
+        }
         for id in ids {
             let clip = match self.history().get(id) {
                 Ok(c) => c,
@@ -177,22 +236,35 @@ impl Store {
             }
         }
         if out.is_empty() {
-            let _ = std::fs::remove_dir(&dir);
+            if join.is_none() {
+                let _ = std::fs::remove_dir(&dir);
+            }
             return Ok(out);
         }
-        for b in state.batches.iter_mut() {
-            if b.replaced.is_none() {
-                b.replaced = Some(now_ms);
+        if let Some(i) = join {
+            // The same batch, written again: its change count comes with the new write.
+            let b = &mut state.batches[i];
+            b.files.extend(files);
+            b.sent_at = Some(now_ms);
+            b.change = None;
+            earlier.extend(out);
+            out = earlier;
+        } else {
+            for b in state.batches.iter_mut() {
+                if b.replaced.is_none() {
+                    b.replaced = Some(now_ms);
+                }
             }
-        }
-        if !files.is_empty() {
-            state.batches.push(Batch {
-                dir: dir_name,
-                files,
-                at: now_ms,
-                change: None,
-                replaced: None,
-            });
+            if !files.is_empty() {
+                state.batches.push(Batch {
+                    dir: dir_name,
+                    files,
+                    at: now_ms,
+                    sent_at: sent.then_some(now_ms),
+                    change: None,
+                    replaced: None,
+                });
+            }
         }
         self.trim_batches(&mut state);
         self.save_batches(&state)?;

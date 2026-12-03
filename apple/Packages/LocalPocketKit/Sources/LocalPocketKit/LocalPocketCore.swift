@@ -134,6 +134,10 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     /// its real name (unique within the batch). Text clips, clips not from another device and files
     /// not here are left out. Write them, then call `clipboardWritten(change:)`.
     func filesForClipboard(ids: [String]) async throws -> [ClipboardFile]
+    /// For items that were just sent here: like `filesForClipboard`, but when the batch on the
+    /// clipboard also came from sends within the last minute, the new files join it and the whole
+    /// batch comes back (earlier files first), so items shared one at a time paste together.
+    func filesForSentClipboard(ids: [String]) async throws -> [ClipboardFile]
     /// The newest batch is on the clipboard; `change` is the clipboard's change count right after.
     func clipboardWritten(change: Int) async
     /// The clipboard is at `change` (every change the app notices, and once at start). Another
@@ -241,6 +245,7 @@ public extension LocalPocketCore {
         }
         return out
     }
+    func filesForSentClipboard(ids: [String]) async throws -> [ClipboardFile] { try await filesForClipboard(ids: ids) }
     func clipboardWritten(change: Int) async {}
     func clipboardChanged(change: Int) async {}
 }

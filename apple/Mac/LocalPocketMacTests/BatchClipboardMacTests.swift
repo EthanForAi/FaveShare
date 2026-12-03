@@ -206,4 +206,142 @@ final class BatchClipboardMacTests: XCTestCase {
         XCTAssertEqual(pb.pasteboardItems?.compactMap { $0.data(forType: .png) }.count, 0)
         XCTAssertEqual(pb.pasteboardItems?.compactMap { $0.string(forType: .fileURL) }.count, 2)
     }
+
+    // MARK: Sent one at a time (sends within a minute join the batch on the clipboard)
+
+    private func photo(_ name: String, _ size: Int) -> SendItem {
+        SendItem(kind: .image, name: name, mime: "image/png", fileURL: tempFile(name, pngData(size, size)))
+    }
+
+    private func pngItems() -> Int { (pb.pasteboardItems ?? []).compactMap { $0.data(forType: .png) }.count }
+
+    func test_two_photos_sent_one_at_a_time_paste_together() async throws {
+        // Case: the phone shares one photo, then 2 seconds later another (a share sheet that takes one
+        // photo per share); the Mac puts sent items on the clipboard.
+        // Expected: after the first, one item "Beach.png" with its image data. After the second, the
+        // pasteboard holds both files "Beach.png", "Kids.png" in that order and no image data (several
+        // files: files only); the core joined 1 to 2; the write is recorded and the batch stays on the
+        // clipboard; toast "2 items from iPhone 17 · copied, ready to paste".
+        try await send([photo("Beach.png", 3)])
+        await waitUntil("first") { self.mac.clipboardBatch?.change == self.pb.changeCount }
+        XCTAssertEqual(fileURLs().map(\.lastPathComponent), ["Beach.png"])
+        XCTAssertEqual(pngItems(), 1)
+        let c1 = pb.changeCount
+        try await send([photo("Kids.png", 4)])
+        await waitUntil("second") { self.fileURLs().count == 2 }
+        XCTAssertEqual(fileURLs().map(\.lastPathComponent), ["Beach.png", "Kids.png"])
+        XCTAssertEqual(pngItems(), 0)
+        XCTAssertTrue(mac.clipboardLog.contains("joined 1 to 2"), "\(mac.clipboardLog)")
+        await waitUntil("written") { self.mac.clipboardBatch?.change == self.pb.changeCount }
+        XCTAssertEqual(mac.clipboardBatch?.replaced, false)
+        XCTAssertEqual(env.toasts.current?.message, "2 items from iPhone 17 · copied, ready to paste")
+        await settle(150)
+        let c2 = pb.changeCount
+        XCTAssertFalse(mac.clipboardLog.contains("changed \(c1)") || mac.clipboardLog.contains("changed \(c2)"),
+                       "our batch writes are not changes: \(mac.clipboardLog)")
+    }
+
+    func test_three_sends_add_up_and_same_names_get_a_number() async throws {
+        // Case: three one-photo shares in a row, two of them both called "IMG_0001.png", then a share
+        // of two documents.
+        // Expected: one batch growing to 5 files: "IMG_0001.png", "IMG_0001 2.png", "Kids.png",
+        // "Lease.pdf", "Notes.txt"; toast "5 items from iPhone 17 · copied, ready to paste".
+        try await send([photo("IMG_0001.png", 2)])
+        await waitUntil("1") { self.fileURLs().count == 1 }
+        try await send([photo("IMG_0001.png", 5)])
+        await waitUntil("2") { self.fileURLs().count == 2 }
+        try await send([photo("Kids.png", 3)])
+        await waitUntil("3") { self.fileURLs().count == 3 }
+        try await send([SendItem(kind: .file, name: "Lease.pdf", fileURL: tempFile("Lease.pdf", Data("%PDF".utf8))),
+                        SendItem(kind: .file, name: "Notes.txt", fileURL: tempFile("Notes.txt", Data("n".utf8)))])
+        await waitUntil("5") { self.fileURLs().count == 5 }
+        XCTAssertEqual(fileURLs().map(\.lastPathComponent), ["IMG_0001.png", "IMG_0001 2.png", "Kids.png", "Lease.pdf", "Notes.txt"])
+        XCTAssertEqual(Set(fileURLs().map { $0.deletingLastPathComponent() }).count, 1, "one folder")
+        XCTAssertEqual(env.toasts.current?.message, "5 items from iPhone 17 · copied, ready to paste")
+    }
+
+    func test_a_send_after_the_minute_starts_a_new_batch() async throws {
+        // Case: the join window is over (shortened to 0 s here) when the second photo arrives.
+        // Expected: the pasteboard holds only "Kids.png", with its image data; two separate batches
+        // ("batch 1" twice, no "joined"); toast "Photo from iPhone 17 · copied, ready to paste".
+        mac.clipboardJoinSeconds = 0
+        try await send([photo("Beach.png", 3)])
+        await waitUntil("first") { self.mac.clipboardBatch?.change == self.pb.changeCount }
+        try await send([photo("Kids.png", 4)])
+        await waitUntil("second") { self.fileURLs().map(\.lastPathComponent) == ["Kids.png"] }
+        XCTAssertEqual(fileURLs().map(\.lastPathComponent), ["Kids.png"])
+        XCTAssertEqual(pngItems(), 1)
+        XCTAssertEqual(mac.clipboardLog.filter { $0 == "batch 1" }.count, 2, "\(mac.clipboardLog)")
+        XCTAssertFalse(mac.clipboardLog.contains { $0.hasPrefix("joined") })
+        XCTAssertEqual(env.toasts.current?.message, "Photo from iPhone 17 · copied, ready to paste")
+    }
+
+    func test_a_copy_in_another_app_in_between_starts_a_new_batch() async throws {
+        // Case: one photo arrives, the user copies text in another app, then the next photo arrives
+        // within the minute.
+        // Expected: the copy is reported and ends the first batch; the pasteboard then holds only
+        // "Kids.png" (with its image data), not the earlier photo.
+        try await send([photo("Beach.png", 3)])
+        await waitUntil("first") { self.mac.clipboardBatch?.change == self.pb.changeCount }
+        pb.clearContents()
+        pb.setString("copied elsewhere", forType: .string)
+        let count = pb.changeCount
+        await waitUntil("changed") { self.mac.clipboardLog.contains("changed \(count)") }
+        try await send([photo("Kids.png", 4)])
+        await waitUntil("second") { !self.fileURLs().isEmpty }
+        XCTAssertEqual(fileURLs().map(\.lastPathComponent), ["Kids.png"])
+        XCTAssertEqual(pngItems(), 1)
+        XCTAssertFalse(mac.clipboardLog.contains { $0.hasPrefix("joined") }, "\(mac.clipboardLog)")
+    }
+
+    func test_a_text_sent_in_between_ends_the_batch() async throws {
+        // Case: a photo arrives, then a text sent from the phone (FaveShare writes the text itself),
+        // then another photo within the minute.
+        // Expected: FaveShare's own text write is reported as a change (it isn't a batch) and ends
+        // the first batch; after the text the pasteboard holds "Dinner at 7"; after the last photo it
+        // holds only "Kids.png".
+        try await send([photo("Beach.png", 3)])
+        await waitUntil("first") { self.mac.clipboardBatch?.change == self.pb.changeCount }
+        try await send([SendItem(kind: .text, text: "Dinner at 7")])
+        await waitUntil("text") { self.pb.string(forType: .string) == "Dinner at 7" }
+        let count = pb.changeCount
+        await waitUntil("changed") { self.mac.clipboardLog.contains("changed \(count)") }
+        XCTAssertEqual(mac.clipboardBatch?.replaced, true)
+        try await send([photo("Kids.png", 4)])
+        await waitUntil("second") { !self.fileURLs().isEmpty }
+        XCTAssertEqual(fileURLs().map(\.lastPathComponent), ["Kids.png"])
+    }
+
+    func test_history_copy_never_joins_and_is_never_joined() async throws {
+        // Case: a photo arrives; within the minute the user copies it again from History; then another
+        // photo arrives within the minute.
+        // Expected: the History copy is a fresh one-file batch (not added to); the next send doesn't
+        // join a History copy either: the pasteboard holds only "Kids.png".
+        try await send([photo("Beach.png", 3)])
+        await waitUntil("first") { self.mac.clipboardBatch?.change == self.pb.changeCount }
+        guard let beach = env.history.clips.first(where: { $0.text == "Beach.png" }) else { return XCTFail("no row") }
+        await env.history.copy(beach)
+        XCTAssertEqual(fileURLs().map(\.lastPathComponent), ["Beach.png"])
+        XCTAssertEqual(mac.clipboardLog.filter { $0 == "batch 1" }.count, 2, "\(mac.clipboardLog)")
+        try await send([photo("Kids.png", 4)])
+        await waitUntil("second") { self.fileURLs().map(\.lastPathComponent) == ["Kids.png"] }
+        XCTAssertEqual(fileURLs().map(\.lastPathComponent), ["Kids.png"])
+        XCTAssertFalse(mac.clipboardLog.contains { $0.hasPrefix("joined") }, "\(mac.clipboardLog)")
+    }
+
+    func test_favorites_copy_is_reported_as_a_change() {
+        // Case: FaveShare writes a non-batch (a favorite, a text) and then a batch to the same pasteboard.
+        // Expected: after the non-batch write, holdsOwnWrite is true but holdsOwnBatchWrite false (so the
+        // monitor reports it and the batch ends); after a batch write both are true.
+        let pb = privatePasteboard()
+        defer { pb.releaseGlobally() }
+        XCTAssertTrue(PasteboardWriter.write([.text("hello")], to: pb))
+        XCTAssertTrue(PasteboardWriter.holdsOwnWrite(pb))
+        XCTAssertFalse(PasteboardWriter.holdsOwnBatchWrite(pb))
+        XCTAssertTrue(PasteboardWriter.write([.file(tempFile("a.pdf", Data("a".utf8)), kind: .file)], to: pb, batch: true))
+        XCTAssertTrue(PasteboardWriter.holdsOwnWrite(pb))
+        XCTAssertTrue(PasteboardWriter.holdsOwnBatchWrite(pb))
+        XCTAssertTrue(PasteboardWriter.write([.text("again")], to: pb))
+        XCTAssertFalse(PasteboardWriter.holdsOwnBatchWrite(pb))
+    }
 }

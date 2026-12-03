@@ -769,10 +769,25 @@ class FakeCore(
     /** The batch on the clipboard (or replaced, waiting for its grace period). */
     @Volatile var clipboardBatch: ClipboardBatch? = null; private set
     private var batches = 0
+    /** How long after a send the next one joins its batch (the real core: 1 minute); tests shorten it. */
+    @Volatile var clipboardJoinMs: Long = 60_000
+    /** When the batch on the clipboard last took a send (null: not made by sends), and its folder. */
+    private var batchSentAt: Long? = null
+    private var batchDir: File? = null
 
-    override suspend fun filesForClipboard(ids: List<String>): List<ClipboardFile> {
-        val dir = File(filesDir, "batch-${synchronized(lock) { ++batches }}").apply { mkdirs() }
-        val taken = HashSet<String>()
+    override suspend fun filesForClipboard(ids: List<String>): List<ClipboardFile> = makeBatch(ids, sent = false)
+
+    override suspend fun filesForSentClipboard(ids: List<String>): List<ClipboardFile> = makeBatch(ids, sent = true)
+
+    private suspend fun makeBatch(ids: List<String>, sent: Boolean): List<ClipboardFile> {
+        val now = System.currentTimeMillis()
+        val joined = synchronized(lock) {
+            val b = clipboardBatch
+            val at = batchSentAt
+            if (sent && b != null && !b.replaced && at != null && now - at <= clipboardJoinMs) b.files else null
+        }
+        val dir = (if (joined != null) batchDir else null) ?: File(filesDir, "batch-${synchronized(lock) { ++batches }}").apply { mkdirs() }
+        val taken = HashSet<String>(joined.orEmpty().map { File(it.path).name.lowercase() })
         val out = ids.mapNotNull { id ->
             val c = synchronized(lock) { clips.firstOrNull { it.id == id } } ?: return@mapNotNull null
             if (c.kind.isTextual || c.fromDevice == null) return@mapNotNull null
@@ -786,9 +801,19 @@ class FakeCore(
             src.copyTo(dst, overwrite = true)
             ClipboardFile(id, dst.path, true)
         }
-        clipboardLog.add("batch ${out.size}")
-        if (out.isNotEmpty()) clipboardBatch = ClipboardBatch(out, null, false) else dir.delete()
-        return out
+        if (out.isEmpty()) {
+            clipboardLog.add("batch 0")
+            if (joined == null) dir.delete()
+            return out
+        }
+        val all = joined.orEmpty() + out
+        clipboardLog.add(if (joined == null) "batch ${out.size}" else "joined ${out.size} to ${all.size}")
+        synchronized(lock) {
+            clipboardBatch = ClipboardBatch(all, null, false)
+            batchDir = dir
+            batchSentAt = if (sent) now else null
+        }
+        return all
     }
 
     override suspend fun clipboardWritten(change: Long) {

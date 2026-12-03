@@ -38,11 +38,12 @@ final class ClipboardMonitor {
     @ObservationIgnored private var lastChangeCount: Int
     @ObservationIgnored private var lastAccessCheck = Date.distantPast
     @ObservationIgnored var interval: TimeInterval = 0.5
-    /// Every change count the monitor notices except FaveShare's own writes, and the count at
-    /// start: the core uses it to know when a batch of files left the clipboard
-    /// (docs/batch-clipboard.md). Own writes are left out so this never races the app's
-    /// `clipboardWritten` for the same count. Needs no read of the contents, so it also runs
-    /// while History is paused or waiting for consent.
+    /// Every change count the monitor notices except FaveShare's own writes of a batch, and the
+    /// count at start: the core uses it to know when a batch of files left the clipboard
+    /// (docs/batch-clipboard.md). Batch writes are left out so this never races the app's
+    /// `clipboardWritten` for the same count; FaveShare's other writes (a text, a favorite) end
+    /// the batch like any copy. Needs no read of the contents, so it also runs while History is
+    /// paused or waiting for consent.
     @ObservationIgnored var onChange: ((Int) -> Void)?
     @ObservationIgnored var fullFileAccess = BuildFlavor.fullFileAccess
 
@@ -132,7 +133,7 @@ final class ClipboardMonitor {
         let count = pasteboard.changeCount
         guard count != lastChangeCount else { return }
         lastChangeCount = count
-        if !PasteboardWriter.holdsOwnWrite(pasteboard) { onChange?(count) }
+        if !PasteboardWriter.holdsOwnBatchWrite(pasteboard) { onChange?(count) }
         guard access == .running else { return }
         capture(force: false)
     }

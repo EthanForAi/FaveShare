@@ -64,4 +64,38 @@ final class ClipboardBatchBridgeTests: RustCoreTestCase {
         let textOnly = try await mac.filesForClipboard(ids: [ids[6]])
         XCTAssertEqual(textOnly, [])
     }
+
+    // Case: the iPhone shares one photo, the Mac puts it on the clipboard (5); the iPhone shares a second
+    //       photo as its own send a moment later.
+    // Expected: `filesForSentClipboard` for the second returns both, "IMG_0001.HEIC" then "IMG_0002.JPG",
+    //           in one folder; History's Copy (`filesForClipboard`) of the first afterwards is a folder of
+    //           its own with just that file.
+    func testPhotosSharedOneAtATimeJoinThroughTheBridge() async throws {
+        let (mac, phone) = try await pair()
+        let em = EventRecorder(mac)
+        func arrivals() -> [[String]] {
+            em.all.compactMap { if case .sentItemsArrived(_, _, let ids) = $0 { return ids }; return nil }
+        }
+        func arrival(_ n: Int) async throws -> [String] {
+            await eventually("arrival \(n)") { arrivals().count >= n }
+            return try unwrap(arrivals().dropFirst(n - 1).first)
+        }
+        let a = try file("IMG_0001.HEIC", bytes: 1100)
+        _ = try await phone.sendItems(to: mac.deviceId, items: [SendItem(kind: .image, name: a.lastPathComponent, fileURL: a)], progress: nil)
+        let first = try await arrival(1)
+        let one = try await mac.filesForSentClipboard(ids: first)
+        XCTAssertEqual(one.map(\.url.lastPathComponent), ["IMG_0001.HEIC"])
+        await mac.clipboardWritten(change: 5)
+        let b = try file("IMG_0002.JPG", bytes: 1200)
+        _ = try await phone.sendItems(to: mac.deviceId, items: [SendItem(kind: .image, name: b.lastPathComponent, fileURL: b)], progress: nil)
+        let second = try await arrival(2)
+        let both = try await mac.filesForSentClipboard(ids: second)
+        XCTAssertEqual(both.map(\.url.lastPathComponent), ["IMG_0001.HEIC", "IMG_0002.JPG"])
+        XCTAssertEqual(both.map(\.clipId), first + second)
+        XCTAssertEqual(Set(both.map { $0.url.deletingLastPathComponent() }), [one[0].url.deletingLastPathComponent()])
+        await mac.clipboardWritten(change: 6)
+        let copy = try await mac.filesForClipboard(ids: first)
+        XCTAssertEqual(copy.map(\.url.lastPathComponent), ["IMG_0001.HEIC"])
+        XCTAssertNotEqual(copy[0].url.deletingLastPathComponent(), one[0].url.deletingLastPathComponent())
+    }
 }

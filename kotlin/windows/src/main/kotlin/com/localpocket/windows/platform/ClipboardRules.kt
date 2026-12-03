@@ -20,6 +20,8 @@ object ClipFormats {
     const val RTF = "Rich Text Format"
     /** Marker on everything FaveShare writes, so the monitor ignores its own copies. */
     const val OWN_WRITE = "FaveShare.OwnWrite"
+    /** Also on FaveShare's writes of a batch of received files (docs/batch-clipboard.md). */
+    const val OWN_BATCH = "FaveShare.Batch"
     /** Password managers / "don't record me" markers (Windows clipboard history conventions). */
     const val EXCLUDE_MONITOR = "ExcludeClipboardContentFromMonitorProcessing"
     const val CAN_INCLUDE_IN_HISTORY = "CanIncludeInClipboardHistory"

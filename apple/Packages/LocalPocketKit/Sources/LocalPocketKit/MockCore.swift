@@ -1343,9 +1343,29 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     /// The batch on the clipboard: its files, the count of its write, and when it was replaced.
     public private(set) var clipboardBatch: (files: [ClipboardFile], change: Int?, replaced: Bool)?
 
+    /// How long after a send the next one joins its batch (the core: 1 minute); tests shorten it.
+    public var clipboardJoinSeconds: TimeInterval = 60
+    /// When the batch on the clipboard last took a send (nil: not made by sends).
+    private var batchSentAt: Date?
+
     public func filesForClipboard(ids: [String]) async throws -> [ClipboardFile] {
+        try await makeBatch(ids: ids, sent: false)
+    }
+
+    public func filesForSentClipboard(ids: [String]) async throws -> [ClipboardFile] {
+        try await makeBatch(ids: ids, sent: true)
+    }
+
+    private func makeBatch(ids: [String], sent: Bool) async throws -> [ClipboardFile] {
+        let window = clipboardJoinSeconds
+        let joined: [ClipboardFile]? = lock.withLock {
+            guard sent, let b = clipboardBatch, !b.replaced, let at = batchSentAt,
+                  Date().timeIntervalSince(at) <= window else { return nil }
+            return b.files
+        }
         var out: [ClipboardFile] = []
-        var taken = Set<String>()
+        var taken = Set((joined ?? []).map { $0.url.lastPathComponent.lowercased() })
+        let dirIndex = lock.withLock { joined == nil ? clipboardLog.count : (clipboardBatchDir ?? clipboardLog.count) }
         for id in ids {
             guard let c = lock.withLock({ clips.first { $0.id == id } }), !c.kind.isTextual, c.fromDevice != nil,
                   case .file(let src) = try await clipContent(id: id) else { continue }
@@ -1355,19 +1375,27 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             var k = 2
             while taken.contains(name.lowercased()) { name = ext.isEmpty ? "\(stem) \(k)" : "\(stem) \(k).\(ext)"; k += 1 }
             taken.insert(name.lowercased())
-            let dir = filesDir.appendingPathComponent("batch-\(clipboardLog.count)", isDirectory: true)
+            let dir = filesDir.appendingPathComponent("batch-\(dirIndex)", isDirectory: true)
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let dest = dir.appendingPathComponent(name)
             try? FileManager.default.removeItem(at: dest)
             if (try? FileManager.default.linkItem(at: src, to: dest)) == nil { try? FileManager.default.copyItem(at: src, to: dest) }
             out.append(ClipboardFile(clipId: id, url: dest, named: true))
         }
-        lock.withLock {
-            clipboardLog.append("batch \(out.count)")
-            if !out.isEmpty { clipboardBatch = (out, nil, false) }
+        if out.isEmpty {
+            lock.withLock { clipboardLog.append("batch 0") }
+            return out
         }
-        return out
+        let all = (joined ?? []) + out
+        lock.withLock {
+            clipboardLog.append(joined == nil ? "batch \(out.count)" : "joined \(out.count) to \(all.count)")
+            clipboardBatch = (all, nil, false)
+            clipboardBatchDir = dirIndex
+            batchSentAt = sent ? Date() : nil
+        }
+        return all
     }
+    private var clipboardBatchDir: Int?
 
     public func clipboardWritten(change: Int) async {
         lock.withLock {

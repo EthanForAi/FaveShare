@@ -42,7 +42,9 @@ pub use assets::{
 pub use clip_auto::{
     pick_auto_downloads, ClipAutoRules, CLIP_AUTO_DOWNLOAD_MAX_BYTES, CLIP_REMOVED_KEEP,
 };
-pub use clipboard_batch::{BatchSweep, ClipboardBatchInfo, ClipboardFile, CLIPBOARD_GRACE_MS};
+pub use clipboard_batch::{
+    BatchSweep, ClipboardBatchInfo, ClipboardFile, CLIPBOARD_GRACE_MS, CLIPBOARD_JOIN_MS,
+};
 pub use desktop_clip::{
     pick_desktop_clip, DesktopClipAction, DesktopClipPick, DesktopClipRules,
     DESKTOP_CLIP_APPLIED_KEEP, DESKTOP_CLIP_AUTO_MAX_BYTES,
