@@ -14,7 +14,7 @@
 <link rel="alternate" hreflang="en" href="how-it-works.html">
 <link rel="alternate" hreflang="zh-Hans" href="zh-hans/how-it-works.html">
 <link rel="alternate" hreflang="zh-Hant" href="zh-hant/how-it-works.html">
-<link rel="stylesheet" href="assets/styles.css?v=20261127">
+<link rel="stylesheet" href="assets/styles.css?v=20261129">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -348,7 +348,7 @@
 <g opacity="0"><rect x="255" y="139" width="48" height="24" rx="8" fill="none" style="stroke:var(--primary);stroke-width:2.2"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.50;0.53;0.64;0.66;1" dur="6s" repeatCount="indefinite"/></g>
 <g opacity="0"><circle cx="256" cy="96" r="22" class="mt"/><path d="M245 96 l7 7 l14 -15" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.66;0.69;0.97;0.99;1" dur="6s" repeatCount="indefinite"/></g></svg></div>
         <h3>Add your own devices</h3>
-        <p>Click Add on one, tap Accept on the other. No password.</p>
+        <p>Click Add on one, tap Accept on the other. Nothing to type.</p>
       </article>
       <article class="scene reveal">
         <div class="art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="Mei taps Invite next to Wei’s iPhone on the same Wi-Fi; both screens show 47; Wei taps Accept and joins the shared group."><defs><marker id="ah-hinv" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="6" y="14" width="164" height="164" rx="12" class="sf ln"/>
@@ -538,14 +538,14 @@
       <div class="reveal">
         <span class="eyebrow">Adding devices and people</span>
         <h2>Same Wi-Fi, same number. Nothing to type.</h2>
-        <p class="lede">Your first device starts on its own: choose <b>This is my first device</b>. To add another of your devices, click <b>Add</b> next to it under Nearby and tap <b>Accept</b> on it. To add someone in your family, click <b>Invite</b> under <b>Invite to shared group</b>; both screens show the same two-digit number, and they tap <b>Accept</b>. If a device doesn't show up nearby, a one-time code or QR code does the same job.</p>
+        <p class="lede">Your first device starts on its own: choose <b>This is my first device</b>. To add another of your devices, click <b>Add</b> next to it under Nearby and tap <b>Accept</b> on it. To add someone in your family, click <b>Invite</b> under <b>Invite to shared group</b>; both screens show the same two-digit number, and they tap <b>Accept</b>. Joining someone else's family? Tap <b>Ask to join</b> next to one of their devices; they see the same number and tap <b>Accept</b>.</p>
         <ul class="checks">
           <li><span><b>A number you can compare.</b> The invitation runs inside an encrypted <span class="tech">Noise XX</span> handshake, and both screens show a two-digit number taken from it. A device in the middle would end up with a different handshake — and, 99 times in 100, a different number. Accept only if they match.</span></li>
           <li><span><b>Nothing waits in a mailbox.</b> Both devices must be on the same network at the same time. An invitation nobody answers within 2 minutes is gone; nothing is stored for later.</span></li>
           <li><span><b>No invitation spam.</b> A device shows one invitation at a time and takes at most 10 invitation connections per 10 minutes. Tap Decline and it ignores that device for 10 minutes.</span></li>
           <li><span><b>You see them first.</b> Before you answer, you see the inviting device's name and the names of the people in its group. They learn nothing about your device until you tap Accept.</span></li>
-          <li><span><b>Codes as a fallback.</b> <b>Add my device</b> and <b>Invite family</b> codes — 8 characters, valid for 10 minutes, good for one use — are checked with a password-authenticated key exchange (<span class="tech">SPAKE2</span>). Someone recording your Wi-Fi learns nothing they could use, and after 5 wrong tries the code is withdrawn.</span></li>
-          <li><span><b>No password to remember.</b> Groups made by invitation use a random password nobody ever types, and it changes by itself when someone is removed. A group password you chose in an earlier version still works as a last fallback.</span></li>
+          <li><span><b>Ask to join, safely.</b> A request runs inside its own encrypted handshake with the same two-digit number. The member sees only the name the newcomer typed; device names and keys travel only after Accept. A request joins your shared group as a new person — never as one of your own devices.</span></li>
+          <li><span><b>Only on screen, only with Accept.</b> Every way in needs a person nearby to tap Accept. The group secret is random, nobody ever types it, and it changes by itself when someone is removed.</span></li>
         </ul>
       </div>
       <ol class="steps reveal">
@@ -563,10 +563,10 @@
       <p class="lede">Devices in your group talk to each other directly. Nothing sits in the middle, so there is nothing in the middle to trust.</p>
     </div>
     <div class="grid c3">
-      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></div><h3>Device keys</h3><p>Each device creates its own signing and encryption keys on first launch. They are stored in the Keychain for this device only, and never synced to iCloud.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--primary)"><svg class="ic" aria-hidden="true"><use href="#i-key"/></svg></div><h3>Device keys</h3><p>Each device creates its own signing and encryption keys on first launch. They stay in the system's secure store for this device only — Keychain (never synced to iCloud), Android Keystore or Windows Data Protection.</p></div>
       <div class="card mini reveal"><div class="badge-ic" style="--c:var(--mint)"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg></div><h3>Encrypted sessions</h3><p>Sync runs in a <span class="tech">Noise XX</span> session (X25519, ChaCha20-Poly1305, BLAKE2s). Both devices prove who they are, and a device from another group can't complete the handshake.</p></div>
-      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></div><h3>LAN only</h3><p>Sync happens on your Wi-Fi or Ethernet, and it works without an internet connection. iPhones sync on Wi-Fi only, never on mobile data.</p></div>
-      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></div><h3>Quiet discovery</h3><p>Bonjour adverts carry only what's needed to connect: the device's model (like “iPhone 17”, never its name), a short pairing code and group tags that change every day. Never a favorite, never History.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--sky)"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg></div><h3>LAN only</h3><p>Sync happens on your Wi-Fi or Ethernet, and it works without an internet connection. Phones sync on Wi-Fi only, never on mobile data.</p></div>
+      <div class="card mini reveal"><div class="badge-ic" style="--c:var(--grape)"><svg class="ic" aria-hidden="true"><use href="#i-eyeoff"/></svg></div><h3>Quiet discovery</h3><p>Bonjour adverts carry only what's needed to connect: the device's model (like “iPhone 17”, never its name), a short device code and group tags that change every day. Never a favorite, never History.</p></div>
       <div class="card mini reveal"><div class="badge-ic" style="--c:var(--tang)"><svg class="ic" aria-hidden="true"><use href="#i-cloudoff"/></svg></div><h3>No account, no analytics</h3><p>There is no FaveShare server to sign in to, and nothing is reported back to us. Logs never contain the text of what you copied or saved.</p></div>
       <div class="card mini reveal"><div class="badge-ic" style="--c:var(--coral)"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg></div><h3>Checked on arrival</h3><p>Every device checks the type, size and path of whatever it receives, so a member can't write files outside FaveShare's own folders.</p></div>
     </div>
@@ -576,11 +576,11 @@
       <div class="reveal">
         <span class="eyebrow">Who's in the group</span>
         <h2>Signed member lists, and removal that sticks.</h2>
-        <p class="lede">Your devices are one signed list (My devices); your shared group is another. Everyone in a list is trusted equally; there are no roles. A device admitted by any member is trusted by all — and a device removed by any member is removed everywhere.</p>
+        <p class="lede">Your devices are one signed list (My devices); your shared group is another. Everyone in a list is trusted equally; there are no roles. A device admitted by any member is trusted by all — and a removal by any member applies everywhere.</p>
         <ul class="checks">
           <li><span><b>Nobody adds devices for someone else.</b> A member can add their own devices or a new person — never a device for someone else, so nobody can get someone else’s Only me favorites.</span></li>
-          <li><span><b>Group-wide removal.</b> Remove a device on any member. Online members apply it at once; offline ones as soon as they reconnect to anyone in the group. Remove a person from the shared group and all their devices leave it — still linked to each other.</span></li>
-          <li><span><b>The keys change.</b> In a group made by invitation, the group secret changes by itself after a removal. If you chose a group password yourself, FaveShare asks you to change it. Either way, the removed device can't get back in with the old one.</span></li>
+          <li><span><b>Group-wide removal.</b> Remove one of your own devices, or remove a teammate as a whole person (<b>Remove Anna</b>) — all their devices leave the shared group together, still linked to each other. Online members apply it at once; offline ones as soon as they reconnect to anyone in the group.</span></li>
+          <li><span><b>The keys change.</b> The group secret changes by itself after a removal, so the removed device can't get back in with the old one.</span></li>
           <li><span><b>Removed devices can't come back in.</b> Changes a removed device sends after the group knows about the removal are rejected, even if it tries to back-date them.</span></li>
         </ul>
       </div>
@@ -588,7 +588,7 @@
         <div class="callout" style="--c:var(--tang)">
           <svg class="ic" aria-hidden="true"><use href="#i-help"/></svg>
           <div>
-            <p><b>What removal doesn't do.</b> There is no remote erase. A removed device stops syncing, but it keeps the favorites it had already received. If a device is lost or stolen, remove it and change the password — and treat what was on it as exposed.</p>
+            <p><b>What removal doesn't do.</b> There is no remote erase. A removed device stops syncing, but it keeps the favorites it had already received. If a device is lost or stolen, remove it — and treat what was on it as exposed.</p>
           </div>
         </div>
         <figure class="sp-top">
@@ -627,20 +627,20 @@
     <div class="section-head">
       <span class="eyebrow">How it's built</span>
       <h2>Native apps on a shared, tested core.</h2>
-      <p class="lede">The Mac and iPhone apps are native SwiftUI. Everything that has to behave identically on every device — storage, search, sync and cryptography — is one Rust library that both apps share.</p>
+      <p class="lede">The Mac and iPhone apps are native SwiftUI; the Android and Windows apps are Kotlin with Compose. Everything that has to behave identically on every device — storage, search, sync and cryptography — is one Rust library that all four share.</p>
     </div>
     <div class="arch reveal">
       <div class="arch-layer">
-        <b>Apps<small>Swift · SwiftUI · AppKit</small></b>
-        <div class="mods"><span>Mac: library window, History, quick panel, menu bar</span><span>iPhone: tabs, detail, start screen</span><span>Notes and Reminders import</span><span>Share Extension</span></div>
+        <b>Apps<small>Swift · SwiftUI · AppKit — Kotlin · Compose</small></b>
+        <div class="mods"><span>Mac: library window, History, quick panel, menu bar</span><span>iPhone and Android: tabs, detail, start screen</span><span>Windows: library window, History, quick panel, tray</span><span>Notes and Reminders import</span><span>Share Extension</span></div>
       </div>
       <div class="arch-layer">
-        <b>Platform services<small>Swift</small></b>
-        <div class="mods"><span>Clipboard monitor</span><span>Bonjour discovery and invitations</span><span>Keychain</span><span>Network monitor</span><span>Thumbnails</span><span>File bookmarks</span><span>Background tasks</span></div>
+        <b>Platform services<small>Swift · Kotlin</small></b>
+        <div class="mods"><span>Clipboard monitor</span><span>Bonjour / DNS-SD discovery and invitations</span><span>Keychain, Android Keystore, Windows DPAPI</span><span>Network monitor</span><span>Thumbnails</span><span>File bookmarks</span><span>Background tasks</span></div>
       </div>
-      <p class="arch-arrow">generated Swift bindings (UniFFI)</p>
+      <p class="arch-arrow">generated Swift and Kotlin bindings (UniFFI)</p>
       <div class="arch-layer core">
-        <b>FaveShare core<small>Rust · same code on both</small></b>
+        <b>FaveShare core<small>Rust · same code on all four</small></b>
         <div class="mods">
           <span><code>lp-model</code> records, clocks, version vectors</span>
           <span><code>lp-store</code> SQLite, files, search</span>
@@ -654,12 +654,12 @@
     </div>
 
     <div class="grid c3 decisions sp-top">
-      <div class="card mini reveal"><h3>One sync engine, written once</h3><p>The sync engine is the hardest part to get right. Writing it once in Rust means the Mac, the iPhone — and future Windows and Android apps — run exactly the same logic.</p></div>
+      <div class="card mini reveal"><h3>One sync engine, written once</h3><p>The sync engine is the hardest part to get right. Writing it once in Rust means iPhone, Mac, Android and Windows run exactly the same logic.</p></div>
       <div class="card mini reveal"><h3>Two databases</h3><p>Your favorites library and your History are separate files. The sync engine can only open the library, which is why History can't leak into sync.</p></div>
       <div class="card mini reveal"><h3>State-based sync</h3><p>Devices exchange the current state of changed records rather than a log of operations, so receiving the same change twice is harmless and any device can relay another's changes.</p></div>
       <div class="card mini reveal"><h3>Content-addressed files</h3><p>Files are stored once under their SHA-256. That gives deduplication, integrity checks and resumable transfers, and lets a phone hold a favorite's details without the file.</p></div>
-      <div class="card mini reveal"><h3>Foreground-first on iPhone</h3><p>iOS doesn't allow a phone to run a network service all the time. The iPhone syncs while FaveShare is open and says plainly what is and isn't on the phone.</p></div>
-      <div class="card mini reveal"><h3>No primary device</h3><p>Any two members can sync. After your Mac syncs with your iPhone, the iPhone can pass those changes on to another Mac — even with the first one switched off.</p></div>
+      <div class="card mini reveal"><h3>Foreground-first on phones</h3><p>Phones don't let an app run a network service all the time. iPhone and Android sync while FaveShare is open (Android also catches up briefly in the background) and say plainly what is and isn't on the phone.</p></div>
+      <div class="card mini reveal"><h3>No primary device</h3><p>Any two members can sync. After your Mac syncs with your iPhone, the iPhone can pass those changes on to a Windows PC — even with the Mac switched off.</p></div>
     </div>
   
 
@@ -668,10 +668,10 @@
       <h2>Testing, in numbers.</h2>
     </div>
     <div class="stats">
-      <div class="stat reveal"><b>3,033</b><span>automated tests across the Rust core and both apps</span></div>
+      <div class="stat reveal"><b>3,500+</b><span>automated tests across the Rust core and all four apps</span></div>
       <div class="stat reveal"><b>1,089,233</b><span>random steps in a deterministic multi-device sync simulator — no divergence, no lost record</span></div>
       <div class="stat reveal"><b>45</b><span>acceptance scenarios in the product requirements, from interrupted transfers to removed devices</span></div>
-      <div class="stat reveal"><b>9 / 9</b><span>steps of the full Mac + iPhone scenario passing: join, sync, files, delete and restore, conflicts, removal</span></div>
+      <div class="stat reveal"><b>144 · 0 failed</b><span>checks of the four-app run (iPhone, Mac, Android, Windows) passing: invite, ask to join, sync, files, Team vs Only me, removal</span></div>
       <div class="stat reveal"><b>0</b><span>History items found in sync traffic when every message was inspected</span></div>
     </div>
 
@@ -694,24 +694,25 @@
 <section class="section" id="platforms">
   <div class="wrap">
     <div class="section-head center">
-      <span class="eyebrow">Mac and iPhone</span>
-      <h2>One library, two shapes.</h2>
+      <span class="eyebrow">iPhone, Mac, Android, Windows</span>
+      <h2>One library, four shapes.</h2>
     </div>
 <div class="table-wrap reveal">
       <table>
-        <thead><tr><th scope="col">Capability</th><th scope="col">Mac</th><th scope="col">iPhone</th></tr></thead>
+        <thead><tr><th scope="col">Capability</th><th scope="col">Mac</th><th scope="col">Windows</th><th scope="col">iPhone</th><th scope="col">Android</th></tr></thead>
         <tbody>
-          <tr><td>Clipboard History</td><td class="y">Automatic</td><td class="p">When you open the app + Paste button</td></tr>
-          <tr><td>Favorites, collections, search, offline use</td><td class="y">Yes</td><td class="y">Yes</td></tr>
-          <tr><td>Sync network</td><td class="y">Wi-Fi or Ethernet</td><td class="y">Wi-Fi only</td></tr>
-          <tr><td>Background sync</td><td class="y">Continuous while running</td><td class="p">While the app is open</td></tr>
-          <tr><td>Files on the device</td><td class="y">Full copy of everything</td><td class="p">Up to 20 MB automatically</td></tr>
-          <tr><td>Bringing things in</td><td class="y">Copy, star, drop, file picker, New</td><td class="y">Share Extension, Paste, Photos, Files, New</td></tr>
-          <tr><td>Sending things out</td><td class="y">Copy, drag out, Share menu, quick panel</td><td class="y">Share sheet, Copy</td></tr>
-          <tr><td>Global shortcuts</td><td class="y">Yes, customizable</td><td class="n">Not needed</td></tr>
-          <tr><td>Import</td><td class="y">Apple Notes, Reminders</td><td class="y">Reminders</td></tr>
-          <tr><td>Adding devices and family</td><td class="y">Nearby invitation, code</td><td class="y">Nearby invitation, code, QR code</td></tr>
-          <tr><td>Languages</td><td class="y">21 languages</td><td class="y">21 languages</td></tr>
+          <tr><td>Clipboard History</td><td class="y">Automatic</td><td class="y">Automatic</td><td class="p">When you open the app + Paste button</td><td class="p">When you open the app + Paste button</td></tr>
+          <tr><td>Favorites, collections, search, offline use</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td><td class="y">Yes</td></tr>
+          <tr><td>Sync network</td><td class="y">Wi-Fi or Ethernet</td><td class="y">Wi-Fi or Ethernet</td><td class="y">Wi-Fi only</td><td class="y">Wi-Fi only</td></tr>
+          <tr><td>Background sync</td><td class="y">Continuous while running</td><td class="y">Continuous, from the tray</td><td class="p">While the app is open</td><td class="p">While open, plus short catch-ups</td></tr>
+          <tr><td>Files on the device</td><td class="y">Full copy of everything</td><td class="y">Full copy of everything</td><td class="p">Up to 20 MB automatically</td><td class="p">Up to 20 MB automatically</td></tr>
+          <tr><td>Bringing things in</td><td class="y">Copy, star, drop, file picker, New</td><td class="y">Copy, star, drop, file picker, New</td><td class="y">Share Extension, Paste, Photos, Files, New</td><td class="y">Share › FaveShare, Paste, Photos, Files, New</td></tr>
+          <tr><td>Sending things out</td><td class="y">Copy, drag out, Share menu, quick panel</td><td class="y">Copy, drag out, Save as, quick panel</td><td class="y">Share sheet, Copy</td><td class="y">Share sheet, Copy</td></tr>
+          <tr><td>Global shortcuts</td><td class="y">Yes, customizable</td><td class="y">Yes, customizable</td><td class="n">Not needed</td><td class="n">Not needed</td></tr>
+          <tr><td>Import</td><td class="y">Apple Notes, Reminders</td><td class="n">—</td><td class="y">Reminders</td><td class="n">—</td></tr>
+          <tr><td>Adding devices and family</td><td class="y">Add my device, Invite, Ask to join</td><td class="y">Add my device, Invite, Ask to join</td><td class="y">Add my device, Invite, Ask to join</td><td class="y">Add my device, Invite, Ask to join</td></tr>
+          <tr><td>Price</td><td class="p">App Store subscription</td><td class="y">Free</td><td class="p">App Store subscription</td><td class="y">Free</td></tr>
+          <tr><td>Languages</td><td class="y">21 languages</td><td class="y">21 languages</td><td class="y">21 languages</td><td class="y">21 languages</td></tr>
         </tbody>
       </table>
     </div>
@@ -722,7 +723,7 @@
   <div class="cta reveal">
     <div>
       <h2>Save it once. Share it anywhere.</h2>
-      <p>Mac and iPhone. No account, no password.</p>
+      <p>iPhone, Mac, Android and Windows. No account, no cloud.</p>
       <div class="btn-row sp-top">
         <a class="btn sun" href="download.html">Get FaveShare</a>
         <a class="btn ghost" href="how-it-works.html#privacy">How it stays private</a>
@@ -739,15 +740,15 @@
     <div class="foot-grid">
       <div>
         <a class="brand" href="index.html"><span class="mark"><svg class="ic" aria-hidden="true"><use href="#i-pocket"/></svg><span class="star"><svg aria-hidden="true"><use href="#i-star"/></svg></span></span>FaveShare</a>
-        <p>Save the things you send again and again, and share them in two taps from your Mac or iPhone. No account, no cloud.</p>
+        <p>Save the things you send again and again, and share them in two taps from your phone or computer. No account, no cloud.</p>
       </div>
-      <div><h4>Product</h4><ul><li><a href="use-cases.html">Use cases</a></li><li><a href="how-it-works.html">How it works</a></li><li><a href="apps.html#mac">Mac app</a></li><li><a href="apps.html#iphone">iPhone app</a></li><li><a href="download.html">Download</a></li></ul></div>
-      <div><h4>Trust</h4><ul><li><a href="how-it-works.html#privacy">Privacy &amp; security</a></li><li><a href="how-it-works.html#architecture">How it's built</a></li><li><a href="privacy.html">Privacy policy</a></li></ul></div>
+      <div><h4>Product</h4><ul><li><a href="use-cases.html">Use cases</a></li><li><a href="how-it-works.html">How it works</a></li><li><a href="apps.html#iphone">iPhone</a></li><li><a href="apps.html#mac">Mac</a></li><li><a href="apps.html#android">Android</a></li><li><a href="apps.html#windows">Windows</a></li><li><a href="download.html">Download</a></li></ul></div>
+      <div><h4>Trust</h4><ul><li><a href="how-it-works.html#privacy">Privacy &amp; security</a></li><li><a href="how-it-works.html#architecture">How it's built</a></li><li><a href="privacy.html">Privacy policy</a></li><li><a href="terms.html">Terms of use</a></li></ul></div>
       <div><h4>Help</h4><ul><li><a href="support.html">Support &amp; FAQ</a></li><li><a href="support.html#troubleshooting">Sync troubleshooting</a></li><li><a href="download.html#requirements">System requirements</a></li></ul></div>
     </div>
-    <div class="foot-base"><span>© 2026 FaveShare</span><span class="foot-langs"><a href="how-it-works.html" aria-current="true">English</a> · <a href="zh-hans/how-it-works.html" lang="zh-Hans">简体中文</a> · <a href="zh-hant/how-it-works.html" lang="zh-Hant">繁體中文</a></span><span>Your favorites stay on your devices.</span></div>
+    <div class="foot-base"><span>© 2026 OPENIM CORPORATION LIMITED</span><span class="foot-langs"><a href="how-it-works.html" aria-current="true">English</a> · <a href="zh-hans/how-it-works.html" lang="zh-Hans">简体中文</a> · <a href="zh-hant/how-it-works.html" lang="zh-Hant">繁體中文</a></span><span>Your favorites stay on your devices.</span></div>
   </div>
 </footer>
-<script src="assets/site.js?v=20261127"></script>
+<script src="assets/site.js?v=20261201"></script>
 </body>
 </html>

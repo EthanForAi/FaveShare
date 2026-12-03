@@ -53,6 +53,8 @@
     menubar: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 8h18M15.5 6h2"/>',
     power: '<path d="M12 3v8"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/>',
     help: '<circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.5a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6M12 17h.01"/>',
+    android: '<path d="M6 17V11a6 6 0 0 1 12 0v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 6 17z"/><path d="M6 12.5h12M8 5l-1.5-2M16 5l1.5-2"/><circle cx="9.5" cy="9.3" r=".5"/><circle cx="14.5" cy="9.3" r=".5"/>',
+    windows: '<rect x="3.5" y="3.5" width="7.5" height="7.5" rx="1"/><rect x="13" y="3.5" width="7.5" height="7.5" rx="1"/><rect x="3.5" y="13" width="7.5" height="7.5" rx="1"/><rect x="13" y="13" width="7.5" height="7.5" rx="1"/>',
     apple: '<path d="M15.5 3.5c-1 .1-2.2.8-2.8 1.6-.6.7-1 1.8-.9 2.8 1.1.1 2.2-.6 2.8-1.4.6-.8 1-1.9.9-3zM18.6 16.6c-.5 1.1-.8 1.6-1.4 2.6-.9 1.4-2.2 3.1-3.8 3.1-1.4 0-1.8-.9-3.7-.9s-2.4.9-3.8.9c-1.6 0-2.8-1.6-3.7-3C.3 15.6 0 11 1.5 8.6 2.6 6.9 4.3 6 5.9 6c1.6 0 2.7.9 4 .9 1.3 0 2.1-.9 4-.9 1.4 0 2.9.8 4 2.1-3.5 1.9-2.9 6.9.7 8.5z"/>'
   };
   var sprite = '<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">';
@@ -105,6 +107,21 @@
     }, { rootMargin: '0px 0px -8% 0px' });
     els.forEach(function (el) { io.observe(el); });
   } else { els.forEach(function (el) { el.classList.add('in'); }); }
+
+  /* ---------- store links: flip `live` (and set `url`) here when a store opens ----------
+     Markup: <a data-store="play|windows" aria-disabled="true">…<span data-soon> · Coming soon</span></a> */
+  var STORES = {
+    play: { live: false, url: 'https://play.google.com/store/apps/details?id=com.localpocket.android' },
+    windows: { live: true, url: '/downloads/FaveShare-1.2.1.msi?v=122', download: true }
+  };
+  document.querySelectorAll('[data-store]').forEach(function (a) {
+    var st = STORES[a.getAttribute('data-store')];
+    if (!st || !st.live) return;
+    a.setAttribute('href', st.url);
+    if (st.download) a.setAttribute('download', '');
+    a.removeAttribute('aria-disabled'); a.removeAttribute('tabindex');
+    a.querySelectorAll('[data-soon]').forEach(function (x) { x.remove(); });
+  });
 
   /* ---------- tabs ---------- */
   document.querySelectorAll('[role="tablist"]').forEach(function (list) {
