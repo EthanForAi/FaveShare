@@ -1202,6 +1202,20 @@ impl Node {
         Ok(())
     }
 
+    /// On a phone opening: the clip just copied on one of this person's computers to put on
+    /// the clipboard (`lp_store::desktop_clip`). A file that must be downloaded first is
+    /// requested and the transfers are woken, as for a Download tap.
+    pub fn desktop_clip_for_clipboard(&self) -> Result<Option<lp_store::DesktopClipPick>> {
+        let p = self.inner.store.desktop_clip_for_clipboard()?;
+        if matches!(
+            p.as_ref().map(|p| &p.action),
+            Some(lp_store::DesktopClipAction::Downloading)
+        ) {
+            self.inner.hub.wake_assets();
+        }
+        Ok(p)
+    }
+
     /// Leave the group on this device only: a signed self-removal (pushed to connected
     /// members, so teammates see this device removed), then the group is forgotten and the
     /// library kept. This device can then create or join a group again. Members that were not

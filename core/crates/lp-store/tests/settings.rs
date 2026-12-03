@@ -48,6 +48,7 @@ fn default_settings() {
         clipboard_sync: true,
         clip_file_minutes: 30,
         sent_to_clipboard: true,
+        desktop_clip_to_clipboard: true,
     };
     assert_eq!(s.settings().unwrap(), want);
     assert_eq!(Settings::default(), want);
@@ -72,6 +73,7 @@ fn typed_settings_round_trip_and_survive_a_restart() {
         clipboard_sync: false,
         clip_file_minutes: 1440,
         sent_to_clipboard: false,
+        desktop_clip_to_clipboard: false,
     };
     {
         let s = open(dir.path());
@@ -92,6 +94,7 @@ fn typed_settings_round_trip_and_survive_a_restart() {
             ("clips.sync", json!(false)),
             ("clips.file_minutes", json!(1440)),
             ("sent.clipboard", json!(false)),
+            ("clips.to_phone_clipboard", json!(false)),
         ];
         for (key, want) in rows {
             assert_eq!(s.get_setting(key).unwrap(), Some(want), "{key}");

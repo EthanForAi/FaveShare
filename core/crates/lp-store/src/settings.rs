@@ -30,6 +30,9 @@ pub struct Settings {
     /// Put what another of this person's devices sends here ("Send to …") on the clipboard,
     /// ready to paste. The apps read it; the core only stores it.
     pub sent_to_clipboard: bool,
+    /// On a phone: put what was just copied on one of this person's computers on the phone's
+    /// clipboard when the app opens (see `desktop_clip`). Default on.
+    pub desktop_clip_to_clipboard: bool,
 }
 
 impl Default for Settings {
@@ -46,6 +49,7 @@ impl Default for Settings {
             clipboard_sync: true,
             clip_file_minutes: (lp_model::clips::CLIP_FILE_TTL_MS / 60_000) as u32,
             sent_to_clipboard: true,
+            desktop_clip_to_clipboard: true,
         }
     }
 }
@@ -161,12 +165,13 @@ impl Store {
                 .map(|v| v.clamp(1, 24 * 60) as u32)
                 .unwrap_or(d.clip_file_minutes),
             sent_to_clipboard: b("sent.clipboard", d.sent_to_clipboard),
+            desktop_clip_to_clipboard: b("clips.to_phone_clipboard", d.desktop_clip_to_clipboard),
         })
     }
 
     /// Save typed settings.
     pub fn update_settings(&self, s: &Settings) -> Result<()> {
-        let pairs: [(&str, Value); 11] = [
+        let pairs: [(&str, Value); 12] = [
             ("history.enabled", Value::from(s.history_enabled)),
             (
                 "history.retention_days",
@@ -196,6 +201,10 @@ impl Store {
                 Value::from(s.clip_file_minutes.clamp(1, 24 * 60)),
             ),
             ("sent.clipboard", Value::from(s.sent_to_clipboard)),
+            (
+                "clips.to_phone_clipboard",
+                Value::from(s.desktop_clip_to_clipboard),
+            ),
         ];
         let mut conn = lock(&self.db);
         let tx = conn.transaction().db()?;

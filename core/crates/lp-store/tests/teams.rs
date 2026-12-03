@@ -191,7 +191,8 @@ fn reset_sharing_makes_everything_mine_and_drops_withdrawn_copies() {
         Hlc::new(5, 0),
     ));
     lp_sync::merge::hide_collection(&mut hc);
-    s.put_merged(SyncRecord::Collection(hc.clone()), vec![]).unwrap();
+    s.put_merged(SyncRecord::Collection(hc.clone()), vec![])
+        .unwrap();
     let gone = s
         .create_text(FavoriteKind::Text, None, "purged", None)
         .unwrap();

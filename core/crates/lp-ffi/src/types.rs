@@ -639,6 +639,27 @@ pub struct FfiHistoryClip {
     pub sent: bool,
 }
 
+/// What a phone does with the clip copied on one of your computers (see
+/// `LocalPocketNode::desktop_clip_for_clipboard`).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum FfiDesktopClipAction {
+    /// Text, link or code: put `clip.text` on the clipboard now.
+    Text,
+    /// The file is here under a real name (`path`): put it on the clipboard as its type.
+    Ready { path: String },
+    /// It is downloading; ask again when the transfer finishes (History changes).
+    Downloading,
+    /// Larger than the automatic limit (200 MB): show a hint, the user downloads it by hand.
+    TooBig,
+}
+
+/// The clip a phone should put on its clipboard when it opens.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiDesktopClip {
+    pub clip: FfiHistoryClip,
+    pub action: FfiDesktopClipAction,
+}
+
 /// A clipboard file copied on another of your devices (downloaded only on tap).
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct FfiReceivedFile {
@@ -1123,6 +1144,9 @@ pub struct FfiSettings {
     pub clip_file_minutes: u32,
     /// Put what your other devices send here ("Send to …") on the clipboard (default on).
     pub sent_to_clipboard: bool,
+    /// On a phone: put what was just copied on one of your computers on this phone's
+    /// clipboard when the app opens (default on; only while `clipboard_sync` is on).
+    pub desktop_clip_to_clipboard: bool,
 }
 
 impl From<store::Settings> for FfiSettings {
@@ -1139,6 +1163,7 @@ impl From<store::Settings> for FfiSettings {
             clipboard_sync: s.clipboard_sync,
             clip_file_minutes: s.clip_file_minutes,
             sent_to_clipboard: s.sent_to_clipboard,
+            desktop_clip_to_clipboard: s.desktop_clip_to_clipboard,
         }
     }
 }
@@ -1157,6 +1182,7 @@ impl From<FfiSettings> for store::Settings {
             clipboard_sync: s.clipboard_sync,
             clip_file_minutes: s.clip_file_minutes,
             sent_to_clipboard: s.sent_to_clipboard,
+            desktop_clip_to_clipboard: s.desktop_clip_to_clipboard,
         }
     }
 }
@@ -2829,6 +2855,7 @@ mod conversion_tests {
             clipboard_sync: false,
             clip_file_minutes: 5,
             sent_to_clipboard: false,
+            desktop_clip_to_clipboard: false,
         };
         let f = FfiSettings::from(s.clone());
         assert_eq!(
@@ -2845,6 +2872,7 @@ mod conversion_tests {
                 clipboard_sync: false,
                 clip_file_minutes: 5,
                 sent_to_clipboard: false,
+                desktop_clip_to_clipboard: false,
             }
         );
         assert_eq!(store::Settings::from(f), s);

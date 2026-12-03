@@ -269,6 +269,7 @@ fn every_call_after_shutdown_is_closed_or_a_no_op() {
             clipboard_sync: true,
             clip_file_minutes: 30,
             sent_to_clipboard: true,
+            desktop_clip_to_clipboard: true,
         };
         let clip = FfiNewClip {
             content: FfiClipInput::Text { text: s("t") },
