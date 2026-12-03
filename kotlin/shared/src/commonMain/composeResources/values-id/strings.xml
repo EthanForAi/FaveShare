@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">%1$d item disimpan dalam kualitas penuh</string>
     <string name="x_minutes">%1$d menit</string>
     <string name="x_notes">%1$d catatan</string>
+    <string name="x_of_x_saved_to_x">%1$d dari %2$d disimpan ke “%3$s”</string>
     <string name="x_percent">%1$d persen</string>
     <string name="x_reminders">%1$d pengingat</string>
+    <string name="x_saved_to_x">%1$d disimpan ke “%2$s”</string>
+    <string name="x_selected">%1$d dipilih</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · diperiksa sebelum ditampilkan siap</string>
     <string name="x_x_items">%1$d%2$s item</string>
     <string name="x_version">(versi %1$s)</string>
@@ -394,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Item ini dipindahkan ke Baru Dihapus. Anda dapat memulihkannya selama 30 hari.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Awalnya Hanya saya. Tekan lama untuk membagikannya dengan tim Anda.</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">Kosong. Ini menghapusnya di semua perangkat Anda.</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">Item ini ada di koleksi Tim, jadi akan dihapus dari perangkat semua orang. Anda dapat memulihkannya selama 30 hari.</string>
     <string name="item">Item</string>
     <string name="join">Gabung</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Hubungkan ke jaringan Wi-Fi untuk menemukan Mac Anda. FaveShare tidak pernah menyinkronkan lewat data seluler.</string>
@@ -640,9 +644,13 @@
     <string name="remove_x_57743a">Keluarkan %1$s?</string>
     <string name="remove_x_41a43c">Hapus %1$s…</string>
     <string name="remove_x_items">Keluarkan %1$d Item</string>
+    <string name="remove_for_everyone">Hapus untuk semua</string>
+    <string name="remove_from_favorites">Hapus dari Favorit</string>
+    <string name="remove_from_favorites_for_the_team">Hapus dari Favorit untuk seluruh tim?</string>
     <string name="remove_from_group">Keluarkan dari Grup</string>
     <string name="remove_tag_x">Hapus tag %1$s</string>
     <string name="remove_the_x">Keluarkan %1$s?</string>
+    <string name="removed_from_favorites">Dihapus dari Favorit</string>
     <string name="removed_from_group">Dikeluarkan dari grup</string>
     <string name="rename_d3f4cb">Ganti Nama</string>
     <string name="rename_collection">Ganti Nama Koleksi</string>
@@ -671,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Simpan teks, foto, dan file yang sering Anda pakai. Semuanya disinkronkan lewat Wi-Fi Anda sendiri. Tanpa akun, tanpa cloud.</string>
     <string name="save_to">Simpan ke</string>
     <string name="save_to_favorites">Simpan ke Favorit</string>
+    <string name="save_to_collection">Simpan ke koleksi</string>
     <string name="saved">Tersimpan</string>
     <string name="saved_x_files">%1$d file disimpan</string>
     <string name="saved_x_shared_items">%1$d item bersama disimpan</string>
@@ -681,6 +690,7 @@
     <string name="saved_here">Tersimpan di sini</string>
     <string name="saved_on_all_your_devices">Disimpan di semua perangkat Anda</string>
     <string name="saved_to_favorites">Disimpan ke Favorit</string>
+    <string name="saved_to_x">Disimpan ke “%1$s”</string>
     <string name="saved_x_already_saved_in_x">“%1$s” disimpan. Sudah tersimpan di “%2$s”.</string>
     <string name="saved_already_saved_in_x">Disimpan. Sudah tersimpan di “%1$s”.</string>
     <string name="saved_also_in_x">Disimpan. Juga di “%1$s”.</string>
@@ -696,6 +706,7 @@
     <string name="search_history_620fca">Cari riwayat</string>
     <string name="search_titles_text_tags">Cari judul, teks, tag</string>
     <string name="search_your_favorites">Cari favorit Anda</string>
+    <string name="select">Pilih</string>
     <string name="select_all">Pilih Semua</string>
     <string name="select_none">Batalkan Pilihan</string>
     <string name="select_a_favorite_to_see_it_here">Pilih favorit untuk melihatnya di sini.</string>

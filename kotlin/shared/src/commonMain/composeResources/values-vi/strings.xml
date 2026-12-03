@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">%1$d mục đã lưu ở chất lượng đầy đủ</string>
     <string name="x_minutes">%1$d phút</string>
     <string name="x_notes">%1$d ghi chú</string>
+    <string name="x_of_x_saved_to_x">Đã lưu %1$d/%2$d mục vào “%3$s”</string>
     <string name="x_percent">%1$d phần trăm</string>
     <string name="x_reminders">%1$d lời nhắc</string>
+    <string name="x_saved_to_x">Đã lưu %1$d mục vào “%2$s”</string>
+    <string name="x_selected">Đã chọn %1$d</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · được kiểm tra trước khi hiển thị là sẵn sàng</string>
     <string name="x_x_items">%1$d%2$s mục</string>
     <string name="x_version">(phiên bản %1$s)</string>
@@ -394,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Mục này sẽ chuyển đến Đã xóa gần đây. Bạn có thể khôi phục trong 30 ngày.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Ban đầu là Chỉ mình tôi. Nhấn giữ để chia sẻ với nhóm của bạn.</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">Mục này trống. Thao tác này sẽ xóa mục trên tất cả thiết bị của bạn.</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">Mục này nằm trong bộ sưu tập của nhóm nên sẽ bị gỡ khỏi thiết bị của mọi người. Bạn có thể khôi phục trong 30 ngày.</string>
     <string name="item">Mục</string>
     <string name="join">Tham gia</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Hãy tham gia một mạng Wi-Fi để tìm Mac của bạn. FaveShare không bao giờ đồng bộ qua dữ liệu di động.</string>
@@ -640,9 +644,13 @@
     <string name="remove_x_57743a">Gỡ %1$s?</string>
     <string name="remove_x_41a43c">Xóa %1$s…</string>
     <string name="remove_x_items">Gỡ %1$d mục</string>
+    <string name="remove_for_everyone">Xóa cho mọi người</string>
+    <string name="remove_from_favorites">Xóa khỏi Yêu thích</string>
+    <string name="remove_from_favorites_for_the_team">Xóa khỏi Yêu thích cho cả nhóm?</string>
     <string name="remove_from_group">Gỡ khỏi nhóm</string>
     <string name="remove_tag_x">Gỡ thẻ %1$s</string>
     <string name="remove_the_x">Gỡ %1$s?</string>
+    <string name="removed_from_favorites">Đã xóa khỏi Yêu thích</string>
     <string name="removed_from_group">Đã gỡ khỏi nhóm</string>
     <string name="rename_d3f4cb">Đổi tên</string>
     <string name="rename_collection">Đổi tên bộ sưu tập</string>
@@ -671,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Lưu văn bản, ảnh và tệp bạn dùng lại. Chúng được đồng bộ qua Wi-Fi của riêng bạn. Không tài khoản, không đám mây.</string>
     <string name="save_to">Lưu vào</string>
     <string name="save_to_favorites">Lưu vào Yêu thích</string>
+    <string name="save_to_collection">Lưu vào bộ sưu tập</string>
     <string name="saved">Đã lưu</string>
     <string name="saved_x_files">Đã lưu %1$d tệp</string>
     <string name="saved_x_shared_items">Đã lưu %1$d mục được chia sẻ</string>
@@ -681,6 +690,7 @@
     <string name="saved_here">Đã lưu tại đây</string>
     <string name="saved_on_all_your_devices">Đã lưu trên tất cả thiết bị của bạn</string>
     <string name="saved_to_favorites">Đã lưu vào Yêu thích</string>
+    <string name="saved_to_x">Đã lưu vào “%1$s”</string>
     <string name="saved_x_already_saved_in_x">Đã lưu “%1$s”. Đã được lưu trong “%2$s”.</string>
     <string name="saved_already_saved_in_x">Đã lưu. Đã được lưu trong “%1$s”.</string>
     <string name="saved_also_in_x">Đã lưu. Cũng có trong “%1$s”.</string>
@@ -696,6 +706,7 @@
     <string name="search_history_620fca">Tìm trong lịch sử</string>
     <string name="search_titles_text_tags">Tìm tiêu đề, văn bản, thẻ</string>
     <string name="search_your_favorites">Tìm trong mục yêu thích của bạn</string>
+    <string name="select">Chọn</string>
     <string name="select_all">Chọn tất cả</string>
     <string name="select_none">Bỏ chọn tất cả</string>
     <string name="select_a_favorite_to_see_it_here">Chọn một mục yêu thích để xem tại đây.</string>

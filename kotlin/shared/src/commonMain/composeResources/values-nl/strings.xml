@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">Onderdelen in volledige kwaliteit bewaard: %1$d</string>
     <string name="x_minutes">%1$d minuten</string>
     <string name="x_notes">%1$d notities</string>
+    <string name="x_of_x_saved_to_x">%1$d van %2$d bewaard in “%3$s”</string>
     <string name="x_percent">%1$d procent</string>
     <string name="x_reminders">%1$d herinneringen</string>
+    <string name="x_saved_to_x">%1$d bewaard in “%2$s”</string>
+    <string name="x_selected">%1$d geselecteerd</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · gecontroleerd voordat het als gereed wordt getoond</string>
     <string name="x_x_items">Onderdelen: %1$d%2$s</string>
     <string name="x_version">(versie van %1$s)</string>
@@ -394,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Het wordt naar Onlangs verwijderd verplaatst. Je kunt het 30 dagen herstellen.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Hij begint als Alleen ik. Houd hem ingedrukt om hem met je team te delen.</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">Het is leeg. Dit verwijdert het op al je apparaten.</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">Het staat in een teamcollectie, dus het verdwijnt van ieders apparaten. Je kunt het 30 dagen terugzetten.</string>
     <string name="item">Item</string>
     <string name="join">Neem deel</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Maak verbinding met een wifi-netwerk om je Mac te vinden. FaveShare synchroniseert nooit via mobiele data.</string>
@@ -640,9 +644,13 @@
     <string name="remove_x_57743a">Wil je %1$s verwijderen?</string>
     <string name="remove_x_41a43c">Verwijder %1$s…</string>
     <string name="remove_x_items">Verwijder onderdelen: %1$d</string>
+    <string name="remove_for_everyone">Verwijder voor iedereen</string>
+    <string name="remove_from_favorites">Verwijder uit Favorieten</string>
+    <string name="remove_from_favorites_for_the_team">Uit Favorieten verwijderen voor het hele team?</string>
     <string name="remove_from_group">Verwijder uit groep</string>
     <string name="remove_tag_x">Verwijder tag %1$s</string>
     <string name="remove_the_x">Wil je de %1$s verwijderen?</string>
+    <string name="removed_from_favorites">Verwijderd uit Favorieten</string>
     <string name="removed_from_group">Uit groep verwijderd</string>
     <string name="rename_d3f4cb">Wijzig naam</string>
     <string name="rename_collection">Wijzig naam van collectie</string>
@@ -671,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Bewaar de tekst, foto's en bestanden die je hergebruikt. Ze synchroniseren via je eigen wifi. Geen account, geen cloud.</string>
     <string name="save_to">Bewaar in</string>
     <string name="save_to_favorites">Bewaar in Favorieten</string>
+    <string name="save_to_collection">Bewaar in collectie</string>
     <string name="saved">Bewaard</string>
     <string name="saved_x_files">Bewaarde bestanden: %1$d</string>
     <string name="saved_x_shared_items">Bewaarde gedeelde onderdelen: %1$d</string>
@@ -681,6 +690,7 @@
     <string name="saved_here">Hier bewaard</string>
     <string name="saved_on_all_your_devices">Bewaard op al je apparaten</string>
     <string name="saved_to_favorites">Bewaard in Favorieten</string>
+    <string name="saved_to_x">Bewaard in “%1$s”</string>
     <string name="saved_x_already_saved_in_x">“%1$s” is bewaard. Staat al in “%2$s”.</string>
     <string name="saved_already_saved_in_x">Bewaard. Staat al in “%1$s”.</string>
     <string name="saved_also_in_x">Bewaard. Ook in “%1$s”.</string>
@@ -696,6 +706,7 @@
     <string name="search_history_620fca">Zoek in geschiedenis</string>
     <string name="search_titles_text_tags">Zoek op titels, tekst en tags</string>
     <string name="search_your_favorites">Zoek in je favorieten</string>
+    <string name="select">Selecteer</string>
     <string name="select_all">Selecteer alles</string>
     <string name="select_none">Selecteer niets</string>
     <string name="select_a_favorite_to_see_it_here">Selecteer een favoriet om die hier te zien.</string>

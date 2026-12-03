@@ -63,6 +63,13 @@ struct HistoryScreen: View {
         } message: {
             Text("Pinned items stay. Favorites are not touched.")
         }
+        .confirmationDialog(Text(SaveClipsText.teamConfirmTitle), isPresented: Binding(get: { h.pendingUnfavorite != nil }, set: { if !$0 { h.pendingUnfavorite = nil } }),
+                            titleVisibility: .visible, presenting: h.pendingUnfavorite) { c in
+            Button(SaveClipsText.teamConfirmButton, role: .destructive) { ActivityLog.ui("Tapped Remove for everyone"); Task { await h.unfavorite(c) } }
+            Button("Cancel", role: .cancel) { ActivityLog.ui("Tapped Cancel"); h.pendingUnfavorite = nil }
+        } message: { _ in
+            Text(SaveClipsText.teamConfirmMessage)
+        }
     }
 
     private var privacyText: Text {
@@ -126,11 +133,14 @@ struct HistoryScreen: View {
                         Button("Open in its app") { ActivityLog.ui("Tapped Open in its app"); Task { await h.open(c) } }
                         Button("Show in Finder") { ActivityLog.ui("Tapped Show in Finder"); Task { await h.showInFinder(c) } }
                     }
-                    Button(c.favorited ? "In Favorites" : "Save to Favorites") { Task { await h.star(c) } }
-                        .disabled(c.favorited || c.sourceMissing)
+                    Button(c.favorited ? SaveClipsText.removeLabel : String(localized: "Save to Favorites")) { Task { await h.star(c) } }
+                        .disabled(!c.favorited && c.sourceMissing)
                     Button(c.pinned ? "Unpin" : "Pin") { Task { await h.togglePin(c) } }
-                    Divider()
                 }
+                if selected.contains(where: HistoryModel.canSaveToCollection) {
+                    SaveToCollectionMenu(ids: Set(selected.map(\.id)))
+                }
+                if !selected.isEmpty { Divider() }
                 Button(selected.count > 1 ? "Remove \(selected.count) Items" : "Remove", role: .destructive) {
                     Task { await h.remove(ids: Array(ids)) }
                 }
@@ -177,7 +187,7 @@ struct HistoryRow: View {
                         .accessibilityIdentifier("history.download")
                 }
             } else {
-                StarButton(on: clip.favorited, dimmed: clip.sourceMissing, burst: burst, action: star)
+                StarButton(on: clip.favorited, dimmed: clip.sourceMissing, burst: burst, onLabel: SaveClipsText.removeLabel, action: star)
             }
         }
         .padding(.vertical, 4)
@@ -263,6 +273,8 @@ struct HistoryInfoPanel: View {
                         .padding(16)
                 }
             }
+        } else if env.history.selection.count > 1 {
+            HistoryBulkPanel(ids: env.history.selection)
         } else if env.history.visibleClips.isEmpty {
             // Nothing to select: the list's empty state says what to do.
             Color.clear
@@ -275,6 +287,59 @@ struct HistoryInfoPanel: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.top, 96)
         }
+    }
+}
+
+/// "Save to collection": Unsorted, then the collections (Team ones with the team symbol), like
+/// Favorites' "Move to".
+struct SaveToCollectionMenu: View {
+    @Environment(AppEnvironment.self) private var env
+    let ids: Set<String>
+    var iconOnly = false
+
+    var body: some View {
+        Menu {
+            Button(CoreText.unsorted) { ActivityLog.ui("Tapped Unsorted"); Task { await env.history.saveClips(ids: ids, to: nil) } }
+            Divider()
+            ForEach(env.library.collections) { c in
+                Button { Task { await env.history.saveClips(ids: ids, to: c) } } label: {
+                    if c.team { Label(c.name, systemImage: "person.2.fill") } else { Text(c.name) }
+                }
+            }
+        } label: {
+            if iconOnly { Image(systemName: "folder.badge.plus") } else { Text(SaveClipsText.saveToCollection) }
+        }
+        .help(Text(SaveClipsText.saveToCollection))
+        .accessibilityLabel(Text(SaveClipsText.saveToCollection))
+    }
+}
+
+/// Shown when several History items are selected: save them to a collection.
+private struct HistoryBulkPanel: View {
+    @Environment(AppEnvironment.self) private var env
+    let ids: Set<String>
+
+    var body: some View {
+        let clips = env.history.clips.filter { ids.contains($0.id) }
+        VStack(alignment: .leading, spacing: 14) {
+            ZStack {
+                ForEach(Array(clips.prefix(3).enumerated()), id: \.offset) { i, c in
+                    HistoryThumb(clip: c, size: 52)
+                        .offset(x: CGFloat(i - 1) * 18, y: CGFloat(i - 1) * -4)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 70)
+            Text(SaveClipsText.selected(ids.count)).font(LP.display(15, .semibold)).foregroundStyle(LP.ink)
+                .frame(maxWidth: .infinity, alignment: .center)
+            Card(title: LocalizedStringKey(SaveClipsText.saveToCollection)) {
+                SaveToCollectionMenu(ids: ids)
+                    .menuStyle(.borderlessButton)
+                    .disabled(!clips.contains(where: HistoryModel.canSaveToCollection))
+                    .accessibilityIdentifier("history.bulk.saveToCollection")
+            }
+            Spacer()
+        }
+        .padding(16)
     }
 }
 
@@ -303,11 +368,15 @@ private struct HistoryClipHeader: View {
                     .disabled(clip.nameOnly || clip.sourceMissing)
                     .accessibilityIdentifier("history.panel.copy")
                 Button { Task { await h.star(clip) } } label: {
-                    Label(clip.favorited ? "In Favorites" : "Save to Favorites", systemImage: clip.favorited ? "star.fill" : "star")
+                    Label(clip.favorited ? SaveClipsText.removeLabel : String(localized: "Save to Favorites"), systemImage: clip.favorited ? "star.slash" : "star")
                 }
                 .buttonStyle(.ghostPill)
-                .disabled(clip.favorited || clip.sourceMissing)
+                .disabled(!clip.favorited && clip.sourceMissing)
                 .accessibilityIdentifier("history.panel.save")
+                if HistoryModel.canSaveToCollection(clip) {
+                    SaveToCollectionMenu(ids: [clip.id], iconOnly: true)
+                        .accessibilityIdentifier("history.panel.saveToCollection")
+                }
                 if HistoryModel.canShowInFinder(clip) {
                     IconButton(symbol: "arrow.up.forward.app", label: "Open in its app") { Task { await h.open(clip) } }
                         .accessibilityIdentifier("history.panel.open")

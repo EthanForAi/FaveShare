@@ -56,8 +56,11 @@
     <string name="x_items_saved_in_full_quality">%1$d items saved in full quality</string>
     <string name="x_minutes">%1$d minutes</string>
     <string name="x_notes">%1$d notes</string>
+    <string name="x_of_x_saved_to_x">%1$d of %2$d saved to “%3$s”</string>
     <string name="x_percent">%1$d percent</string>
     <string name="x_reminders">%1$d reminders</string>
+    <string name="x_saved_to_x">%1$d saved to “%2$s”</string>
+    <string name="x_selected">%1$d selected</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · checked before it's shown as ready</string>
     <string name="x_x_items">%1$d%2$s items</string>
     <string name="x_version">(%1$s version)</string>
@@ -400,6 +403,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">It moves to Recently deleted. You can restore it for 30 days.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">It starts as Only me. Press and hold it to share it with your team.</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">It's empty. This removes it on all your devices.</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">It's in a Team collection, so it leaves everyone's devices. You can restore it for 30 days.</string>
     <string name="item">Item</string>
     <string name="join">Join</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Join a Wi-Fi network to find your Mac. FaveShare never syncs over mobile data.</string>
@@ -646,9 +650,13 @@
     <string name="remove_x_57743a">Remove %1$s?</string>
     <string name="remove_x_41a43c">Remove %1$s…</string>
     <string name="remove_x_items">Remove %1$d Items</string>
+    <string name="remove_for_everyone">Remove for everyone</string>
+    <string name="remove_from_favorites">Remove from Favorites</string>
+    <string name="remove_from_favorites_for_the_team">Remove from Favorites for the team?</string>
     <string name="remove_from_group">Remove from group</string>
     <string name="remove_tag_x">Remove tag %1$s</string>
     <string name="remove_the_x">Remove the %1$s?</string>
+    <string name="removed_from_favorites">Removed from Favorites</string>
     <string name="removed_from_group">Removed from group</string>
     <string name="rename_d3f4cb">Rename</string>
     <string name="rename_collection">Rename collection</string>
@@ -677,6 +685,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Save the text, photos and files you reuse. They sync over your own Wi-Fi. No account, no cloud.</string>
     <string name="save_to">Save to</string>
     <string name="save_to_favorites">Save to Favorites</string>
+    <string name="save_to_collection">Save to collection</string>
     <string name="saved">Saved</string>
     <string name="saved_x_files">Saved %1$d files</string>
     <string name="saved_x_shared_items">Saved %1$d shared items</string>
@@ -687,6 +696,7 @@
     <string name="saved_here">Saved here</string>
     <string name="saved_on_all_your_devices">Saved on all your devices</string>
     <string name="saved_to_favorites">Saved to Favorites</string>
+    <string name="saved_to_x">Saved to “%1$s”</string>
     <string name="saved_x_already_saved_in_x">Saved “%1$s”. Already saved in “%2$s”.</string>
     <string name="saved_already_saved_in_x">Saved. Already saved in “%1$s”.</string>
     <string name="saved_also_in_x">Saved. Also in “%1$s”.</string>
@@ -702,6 +712,7 @@
     <string name="search_history_620fca">Search history</string>
     <string name="search_titles_text_tags">Search titles, text, tags</string>
     <string name="search_your_favorites">Search your favorites</string>
+    <string name="select">Select</string>
     <string name="select_all">Select All</string>
     <string name="select_none">Select None</string>
     <string name="select_a_favorite_to_see_it_here">Select a favorite to see it here.</string>

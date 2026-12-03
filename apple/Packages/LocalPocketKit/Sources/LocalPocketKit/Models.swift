@@ -197,6 +197,33 @@ public struct SaveResult: Hashable, Sendable {
     public init(favoriteId: String, alreadyIn: String?) { self.favoriteId = favoriteId; self.alreadyIn = alreadyIn }
 }
 
+/// What "Save to collection…" did with History clips (`saveClips`), counted per outcome.
+public struct SaveClipsResult: Hashable, Sendable {
+    /// New favorites made in the collection.
+    public var saved: Int
+    /// Clips that were already favorites elsewhere and moved into the collection.
+    public var moved: Int
+    /// Clips that were already favorites in that collection (nothing changed).
+    public var alreadyThere: Int
+    /// Images or files still on another device: download them first.
+    public var notDownloaded: Int
+    /// The original file is gone, or the clip was removed meanwhile.
+    public var missing: Int
+    /// Anything else (disk full…).
+    public var failed: Int
+    /// The favorites now in the collection (saved, moved and already there), in clip order.
+    public var favoriteIds: [String]
+    public init(saved: Int = 0, moved: Int = 0, alreadyThere: Int = 0, notDownloaded: Int = 0, missing: Int = 0, failed: Int = 0,
+                favoriteIds: [String] = []) {
+        self.saved = saved; self.moved = moved; self.alreadyThere = alreadyThere
+        self.notDownloaded = notDownloaded; self.missing = missing; self.failed = failed; self.favoriteIds = favoriteIds
+    }
+    /// Clips now in the collection.
+    public var inCollection: Int { saved + moved + alreadyThere }
+    /// Clips that could not be saved.
+    public var notSaved: Int { notDownloaded + missing + failed }
+}
+
 // MARK: History
 
 public struct HistoryClip: Identifiable, Hashable, Sendable {
@@ -212,7 +239,8 @@ public struct HistoryClip: Identifiable, Hashable, Sendable {
     public var pinned: Bool
     /// The original file was moved or deleted; it cannot be saved.
     public var sourceMissing: Bool
-    /// Already saved as a favorite.
+    /// Saved as a favorite that is still in Favorites (off again once that favorite is deleted,
+    /// here or on another device; on again when it is restored).
     public var favorited: Bool
     /// Only the file name was recorded (Mac App Store build): drag the file in to save it.
     public var nameOnly: Bool
@@ -225,11 +253,14 @@ public struct HistoryClip: Identifiable, Hashable, Sendable {
     /// Sent here on purpose from another of your devices ("Send to …"): kept like any History
     /// item, already downloaded, no expiry.
     public var sent: Bool
+    /// Its favorite is in a Team collection: turning the star off removes it for the team.
+    public var favoriteTeam: Bool
     public init(id: String, kind: FavoriteKind, text: String, sourceApp: String?, copiedAt: Date, byteSize: Int64?, storedAs: String,
                 pinned: Bool, sourceMissing: Bool, favorited: Bool, nameOnly: Bool = false, fromDevice: String? = nil,
-                receivedFile: ReceivedFile? = nil, mime: String? = nil, sent: Bool = false) {
+                receivedFile: ReceivedFile? = nil, mime: String? = nil, sent: Bool = false, favoriteTeam: Bool = false) {
         self.mime = mime
         self.sent = sent
+        self.favoriteTeam = favoriteTeam
         self.id = id; self.kind = kind; self.text = text; self.sourceApp = sourceApp; self.copiedAt = copiedAt; self.byteSize = byteSize
         self.storedAs = storedAs; self.pinned = pinned; self.sourceMissing = sourceMissing; self.favorited = favorited; self.nameOnly = nameOnly
         self.fromDevice = fromDevice; self.receivedFile = receivedFile

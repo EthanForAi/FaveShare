@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">Itens salvos em qualidade total: %1$d</string>
     <string name="x_minutes">%1$d minutos</string>
     <string name="x_notes">%1$d notas</string>
+    <string name="x_of_x_saved_to_x">%1$d de %2$d salvos em “%3$s”</string>
     <string name="x_percent">%1$d por cento</string>
     <string name="x_reminders">%1$d lembretes</string>
+    <string name="x_saved_to_x">%1$d salvos em “%2$s”</string>
+    <string name="x_selected">Selecionados: %1$d</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · verificado antes de aparecer como pronto</string>
     <string name="x_x_items">Itens: %1$d%2$s</string>
     <string name="x_version">(versão do %1$s)</string>
@@ -394,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Ele vai para Apagados recentemente. Você pode restaurá-lo por 30 dias.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Começa como Só eu. Toque e segure para compartilhar com sua equipe.</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">Está vazia. Isso a remove de todos os seus dispositivos.</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">Ele está em uma coleção da equipe, então sai dos dispositivos de todos. Você pode restaurá-lo por 30 dias.</string>
     <string name="item">Item</string>
     <string name="join">Entrar</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Conecte-se a uma rede Wi-Fi para encontrar seu Mac. O FaveShare nunca sincroniza por dados móveis.</string>
@@ -640,9 +644,13 @@
     <string name="remove_x_57743a">Remover %1$s?</string>
     <string name="remove_x_41a43c">Remover %1$s…</string>
     <string name="remove_x_items">Remover itens: %1$d</string>
+    <string name="remove_for_everyone">Remover para todos</string>
+    <string name="remove_from_favorites">Remover dos Favoritos</string>
+    <string name="remove_from_favorites_for_the_team">Remover dos Favoritos para toda a equipe?</string>
     <string name="remove_from_group">Remover do grupo</string>
     <string name="remove_tag_x">Remover etiqueta %1$s</string>
     <string name="remove_the_x">Remover o %1$s?</string>
+    <string name="removed_from_favorites">Removido dos Favoritos</string>
     <string name="removed_from_group">Removido do grupo</string>
     <string name="rename_d3f4cb">Renomear</string>
     <string name="rename_collection">Renomear coleção</string>
@@ -671,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Salve os textos, fotos e arquivos que você reutiliza. Eles sincronizam pelo seu próprio Wi-Fi. Sem conta, sem nuvem.</string>
     <string name="save_to">Salvar em</string>
     <string name="save_to_favorites">Salvar em Favoritos</string>
+    <string name="save_to_collection">Salvar em coleção</string>
     <string name="saved">Salvo</string>
     <string name="saved_x_files">Arquivos salvos: %1$d</string>
     <string name="saved_x_shared_items">Itens compartilhados salvos: %1$d</string>
@@ -681,6 +690,7 @@
     <string name="saved_here">Salvo aqui</string>
     <string name="saved_on_all_your_devices">Salvo em todos os seus dispositivos</string>
     <string name="saved_to_favorites">Salvo em Favoritos</string>
+    <string name="saved_to_x">Salvo em “%1$s”</string>
     <string name="saved_x_already_saved_in_x">“%1$s” salvo. Já estava salvo em “%2$s”.</string>
     <string name="saved_already_saved_in_x">Salvo. Já estava salvo em “%1$s”.</string>
     <string name="saved_also_in_x">Salvo. Também em “%1$s”.</string>
@@ -696,6 +706,7 @@
     <string name="search_history_620fca">Buscar no histórico</string>
     <string name="search_titles_text_tags">Buscar títulos, textos, etiquetas</string>
     <string name="search_your_favorites">Buscar nos seus favoritos</string>
+    <string name="select">Selecionar</string>
     <string name="select_all">Selecionar Tudo</string>
     <string name="select_none">Desmarcar Tudo</string>
     <string name="select_a_favorite_to_see_it_here">Selecione um favorito para vê-lo aqui.</string>

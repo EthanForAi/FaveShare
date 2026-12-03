@@ -201,7 +201,23 @@ enum Map {
                            fromDevice: c.fromDeviceName,
                            receivedFile: c.receivedFile.map { ReceivedFile(requested: $0.requested, downloaded: $0.downloaded,
                                                                             expiresAt: date($0.expiresMs)) },
-                           mime: c.mime, sent: c.sent)
+                           mime: c.mime, sent: c.sent, favoriteTeam: c.favoriteTeam)
+    }
+
+    /// Counts the per-clip outcomes of `saveClipsToCollection`.
+    static func saveClips(_ out: [FfiClipSave]) -> SaveClipsResult {
+        var r = SaveClipsResult()
+        for o in out {
+            switch o.outcome {
+            case .saved(let s): r.saved += 1; r.favoriteIds.append(s.favoriteId)
+            case .moved(let f): r.moved += 1; r.favoriteIds.append(f)
+            case .alreadyThere(let f): r.alreadyThere += 1; r.favoriteIds.append(f)
+            case .notDownloaded: r.notDownloaded += 1
+            case .sourceMissing, .notFound: r.missing += 1
+            case .failed: r.failed += 1
+            }
+        }
+        return r
     }
 
     static func newClip(_ c: NewClip) -> FfiNewClip {

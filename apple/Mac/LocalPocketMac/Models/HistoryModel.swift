@@ -29,6 +29,8 @@ final class HistoryModel {
     /// Ids whose star just turned on (drives the burst animation).
     private(set) var justStarred: Set<String> = []
     var confirmClear = false
+    /// A Team favorite whose star was turned off: confirm before it leaves everyone's devices.
+    var pendingUnfavorite: HistoryClip?
     @ObservationIgnored private var knownIds: Set<String>?
 
     init(core: any LocalPocketCore, toasts: ToastCenter, status: SyncStatusModel) {
@@ -93,10 +95,14 @@ final class HistoryModel {
         clip.nameOnly
     }
 
-    /// Star = save as a favorite (runs the commit flow in the core).
+    /// Star = save as a favorite (runs the commit flow in the core); on a favorite it turns the
+    /// star off (Team favorites ask first; not paywalled, like Delete in Favorites).
     func star(_ clip: HistoryClip) async {
+        if clip.favorited {
+            if clip.favoriteTeam { pendingUnfavorite = clip } else { await unfavorite(clip) }
+            return
+        }
         guard requirePaid() else { return }
-        if clip.favorited { toasts.show(String(localized: "Already in Favorites")); return }
         if clip.sourceMissing {
             toasts.show(CoreError.sourceMissing.errorDescription ?? "", style: .error)
             return
@@ -117,6 +123,41 @@ final class HistoryModel {
         } catch {
             toasts.show(error: error)
         }
+    }
+
+    /// The star turned off: the favorite goes to Recently Deleted; the toast offers Undo.
+    func unfavorite(_ clip: HistoryClip) async {
+        pendingUnfavorite = nil
+        do {
+            guard let favId = try await core.unfavoriteClip(id: clip.id) else { await refresh(); return }
+            await refresh()
+            toasts.show(SaveClipsText.removed, undo: { [weak self] in
+                guard let self else { return }
+                do {
+                    try await self.core.restore(ids: [favId])
+                    await self.refresh()
+                } catch { self.toasts.show(error: error) }
+            })
+        } catch { toasts.show(error: error) }
+    }
+
+    /// "Save to collection" applies to clips that are here (not an image or file still on another device).
+    static func canSaveToCollection(_ clip: HistoryClip) -> Bool {
+        clip.receivedFile?.downloaded != false
+    }
+
+    /// "Save to collection" for one clip or a selection (`collection` nil = Unsorted). Paywalled
+    /// like the star. Ids are sent in list order.
+    func saveClips(ids: Set<String>, to collection: CollectionInfo?) async {
+        guard !ids.isEmpty, requirePaid() else { return }
+        let ordered = clips.map(\.id).filter { ids.contains($0) }
+        let from = clips.first { ids.contains($0.id) && $0.receivedFile?.downloaded == false }?.fromDevice
+        do {
+            let r = try await core.saveClips(ids: ordered.isEmpty ? Array(ids) : ordered, toCollection: collection?.id)
+            let t = SaveClipsText.toast(r, collection: collection?.name, fromDevice: from)
+            toasts.show(t.text, style: t.allSaved ? .success : .warning)
+            await refresh()
+        } catch { toasts.show(error: error) }
     }
 
     private func pickAndSave(_ clip: HistoryClip) async {

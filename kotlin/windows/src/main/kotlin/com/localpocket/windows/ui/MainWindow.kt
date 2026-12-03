@@ -1,5 +1,7 @@
 package com.localpocket.windows.ui
 
+import com.localpocket.core.SaveClipsText
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -213,6 +215,11 @@ fun Dialogs(env: AppEnv) {
         ConfirmDialog(lib.pendingDeleteTitle, env.status.deleteExplanation,
             listOf(DialogButton(env.status.deleteButtonTitle, destructive = true, tag = "confirm.delete") { scope.launch { lib.confirmDelete() } }),
             onCancel = { lib.pendingDelete = null })
+    }
+    env.history.teamConfirm?.let {
+        ConfirmDialog(SaveClipsText.teamConfirmTitle, SaveClipsText.teamConfirmMessage,
+            listOf(DialogButton(SaveClipsText.teamConfirmButton, destructive = true, tag = "confirm.unfavorite") { scope.launch { env.history.confirmUnfavorite() } }),
+            onCancel = { env.history.teamConfirm = null })
     }
     lib.pendingPurge?.let {
         ConfirmDialog(t("Delete permanently?"), t("This removes it from all your devices. It can't be undone."),

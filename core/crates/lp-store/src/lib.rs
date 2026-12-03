@@ -48,7 +48,8 @@ pub use desktop_clip::{
     DESKTOP_CLIP_APPLIED_KEEP, DESKTOP_CLIP_AUTO_MAX_BYTES,
 };
 pub use history::{
-    CleanupReport, ClipContent, HistoryClip, HistoryPolicy, HistoryStore, NewClip, StoredAs,
+    CleanupReport, ClipContent, ClipSaveOutcome, HistoryClip, HistoryPolicy, HistoryStore, NewClip,
+    StoredAs,
 };
 pub use library::{
     CollectionInfo, FavoriteDetail, FavoriteSummary, LibraryCounts, NewText, TrashItem,

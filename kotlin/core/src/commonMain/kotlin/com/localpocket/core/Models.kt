@@ -123,6 +123,7 @@ data class HistoryClip(
     val storedAs: String,
     val pinned: Boolean,
     val sourceMissing: Boolean,
+    /** Saved as a favorite that is still in Favorites (off once it is deleted anywhere, on again when restored). */
     val favorited: Boolean,
     val nameOnly: Boolean = false,
     val fromDevice: String? = null,
@@ -130,7 +131,32 @@ data class HistoryClip(
     val mime: String? = null,
     /** Sent here on purpose from another of my devices ("Send to …"): no expiry, file already here. */
     val sent: Boolean = false,
+    /** Its favorite is in a Team collection: turning the star off removes it for the team. */
+    val favoriteTeam: Boolean = false,
 )
+
+/** What "Save to collection…" did with History clips ([FaveCore.saveClips]), counted per outcome. */
+data class SaveClipsResult(
+    /** New favorites made in the collection. */
+    val saved: Int = 0,
+    /** Clips that were already favorites elsewhere and moved into the collection. */
+    val moved: Int = 0,
+    /** Clips that were already favorites in that collection (nothing changed). */
+    val alreadyThere: Int = 0,
+    /** Images or files still on another device: download them first. */
+    val notDownloaded: Int = 0,
+    /** The original file is gone, or the clip was removed meanwhile. */
+    val missing: Int = 0,
+    /** Anything else (disk full…). */
+    val failed: Int = 0,
+    /** The favorites now in the collection (saved, moved and already there), in clip order. */
+    val favoriteIds: List<String> = emptyList(),
+) {
+    /** Clips now in the collection. */
+    val inCollection: Int get() = saved + moved + alreadyThere
+    /** Clips that could not be saved. */
+    val notSaved: Int get() = notDownloaded + missing + failed
+}
 
 data class ReceivedFile(val requested: Boolean, val downloaded: Boolean, val expiresAtMs: Long)
 

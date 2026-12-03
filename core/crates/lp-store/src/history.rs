@@ -113,6 +113,25 @@ pub struct HistoryClip {
     pub sent: bool,
 }
 
+/// What happened to one clip in [`Store::save_clips_to_collection`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ClipSaveOutcome {
+    /// A new favorite in the collection.
+    Saved(SaveResult),
+    /// It was already a favorite elsewhere and moved into the collection.
+    Moved(RecordId),
+    /// It was already a favorite in the collection; nothing changed.
+    AlreadyThere(RecordId),
+    /// An image or file still on another of my devices: download it first.
+    NotDownloaded,
+    /// The original file is gone (the clip is marked, as for the star).
+    SourceMissing,
+    /// The clip was removed or expired.
+    NotFound,
+    /// Anything else (disk full, I/O error…).
+    Failed(CoreError),
+}
+
 /// Cleanup limits (from settings).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HistoryPolicy {
@@ -1020,6 +1039,147 @@ impl Store {
                 }
             }
         }
+        self.save_clip_as_new_favorite(clip, resolved_path, None)
+    }
+
+    /// Whether a clip is an image or file still on another of my devices (offered, not
+    /// downloaded here yet): it can't be saved until it is here.
+    fn clip_not_downloaded(&self, clip: &HistoryClip, resolved_path: &Option<PathBuf>) -> bool {
+        match (clip.from_device, clip.asset_hash) {
+            (Some(_), Some(h)) if !clip.kind.is_textual() && resolved_path.is_none() => {
+                !self.paths.asset(&h).is_file()
+            }
+            _ => false,
+        }
+    }
+
+    /// Save History clips into one collection ("Save to collection…", one clip or a
+    /// selection). `collection`: `None` = Unsorted; a Team collection shares the new favorites
+    /// with the team. Each clip gets its own outcome, in the order given (a repeated id is
+    /// handled once, at its first place); one clip that can't be saved never stops the others:
+    ///
+    /// - not a favorite yet → a new favorite in `collection` (`Saved`);
+    /// - already a live favorite elsewhere → that favorite moves into `collection` (`Moved`),
+    ///   like "Move to" in Favorites; already in it → `AlreadyThere`, nothing changes;
+    /// - an image or file still on another of my devices → `NotDownloaded` (download it first;
+    ///   the clip is not marked as missing);
+    /// - the original file is gone → `SourceMissing` (the clip is marked, as for the star);
+    /// - the clip was removed or expired → `NotFound`.
+    ///
+    /// The whole call fails (nothing saved) only when `collection` doesn't exist or was
+    /// deleted. `resolved`: file paths the app resolved from bookmarks, by clip id.
+    pub fn save_clips_to_collection(
+        &self,
+        clip_ids: &[RecordId],
+        resolved: &[(RecordId, PathBuf)],
+        collection: Option<RecordId>,
+    ) -> Result<Vec<(RecordId, ClipSaveOutcome)>> {
+        if let Some(cid) = collection {
+            match self.collection_record(&cid)? {
+                Some(c) if c.deleted.value.is_none() && !c.hidden => {}
+                _ => return Err(CoreError::NotFound(format!("collection {cid}"))),
+            }
+        }
+        let mut out: Vec<(RecordId, ClipSaveOutcome)> = Vec::with_capacity(clip_ids.len());
+        for id in clip_ids {
+            if out.iter().any(|(done, _)| done == id) {
+                continue;
+            }
+            let path = resolved
+                .iter()
+                .find(|(c, _)| c == id)
+                .map(|(_, p)| p.clone());
+            let outcome = match self.save_clip_into(id, path, collection) {
+                Ok(o) => o,
+                Err(CoreError::SourceMissing) => ClipSaveOutcome::SourceMissing,
+                Err(CoreError::NotFound(_)) => ClipSaveOutcome::NotFound,
+                Err(e) => ClipSaveOutcome::Failed(e),
+            };
+            out.push((*id, outcome));
+        }
+        Ok(out)
+    }
+
+    fn save_clip_into(
+        &self,
+        clip_id: &RecordId,
+        resolved_path: Option<PathBuf>,
+        collection: Option<RecordId>,
+    ) -> Result<ClipSaveOutcome> {
+        let clip = self.history.get(clip_id)?;
+        if let Some(fav) = clip.favorited_as {
+            if let Some(rec) = self.favorite_record(&fav)? {
+                if rec.is_live() {
+                    let team_now = crate::rows::is_team(&rec.visibility);
+                    let team_there = match collection {
+                        Some(c) => self
+                            .collection_record(&c)?
+                            .is_some_and(|c| crate::rows::is_team(&c.visibility)),
+                        None => false,
+                    };
+                    if rec.collection.value == collection && team_now == team_there {
+                        return Ok(ClipSaveOutcome::AlreadyThere(fav));
+                    }
+                    self.move_to(&[fav], collection)?;
+                    self.history.notify_changed();
+                    return Ok(ClipSaveOutcome::Moved(fav));
+                }
+            }
+        }
+        if self.clip_not_downloaded(&clip, &resolved_path) {
+            return Ok(ClipSaveOutcome::NotDownloaded);
+        }
+        Ok(ClipSaveOutcome::Saved(self.save_clip_as_new_favorite(
+            clip,
+            resolved_path,
+            collection,
+        )?))
+    }
+
+    /// Remove the favorite a History clip was saved as (the star turned off): it goes to
+    /// Recently Deleted, on every device that has it, like Delete in Favorites (a Team
+    /// favorite leaves every teammate's devices too). The clip keeps its link, so restoring
+    /// the favorite (Undo) shows the star again. Returns the favorite's id, or `None` when the
+    /// clip is not a live favorite (nothing changes).
+    pub fn unfavorite_clip(&self, clip_id: &RecordId) -> Result<Option<RecordId>> {
+        let clip = self.history.get(clip_id)?;
+        let Some(fav) = clip.favorited_as else {
+            return Ok(None);
+        };
+        match self.favorite_record(&fav)? {
+            Some(rec) if rec.is_live() => {}
+            _ => return Ok(None),
+        }
+        self.delete(&[fav])?;
+        self.history.notify_changed();
+        Ok(Some(fav))
+    }
+
+    /// The favorite a clip is saved as, if it is live (not in Recently Deleted, not purged or
+    /// withdrawn), and whether it is shared with the team. History shows the star from this,
+    /// so deleting the favorite anywhere turns the star off and restoring it turns it on.
+    pub fn clip_favorite(&self, clip: &HistoryClip) -> Result<Option<(RecordId, bool)>> {
+        let Some(fav) = clip.favorited_as else {
+            return Ok(None);
+        };
+        Ok(self
+            .favorite_record(&fav)?
+            .filter(|r| r.is_live())
+            .map(|r| (fav, crate::rows::is_team(&r.visibility))))
+    }
+
+    /// Create a new favorite from a clip in `collection` and link the clip to it.
+    fn save_clip_as_new_favorite(
+        &self,
+        clip: HistoryClip,
+        resolved_path: Option<PathBuf>,
+        collection: Option<RecordId>,
+    ) -> Result<SaveResult> {
+        let clip_id = &clip.id;
+        if self.clip_not_downloaded(&clip, &resolved_path) {
+            // Still on another of my devices: not missing, just not here yet.
+            return Err(CoreError::Invalid("download it first".into()));
+        }
         // A file from another of my devices (sent here, or a downloaded clipboard file): its
         // bytes are in the asset store under its hash, with no path of its own.
         let received_asset = match (clip.from_device, clip.asset_hash) {
@@ -1038,12 +1198,13 @@ impl Store {
                     ImportOptions {
                         filename: Some(filename),
                         mime: clip.mime.clone(),
+                        collection,
                         ..Default::default()
                     },
                 )?
             }
             k if k.is_textual() => {
-                let id = self.create_text(k, None, &clip.text, None)?;
+                let id = self.create_text(k, None, &clip.text, collection)?;
                 SaveResult {
                     favorite_id: id,
                     already_in: None,
@@ -1067,6 +1228,7 @@ impl Store {
                     ImportOptions {
                         filename: Some(filename),
                         mime: Some(mime),
+                        collection,
                         ..Default::default()
                     },
                 )?
@@ -1086,6 +1248,7 @@ impl Store {
                     &path,
                     ImportOptions {
                         filename,
+                        collection,
                         ..Default::default()
                     },
                 ) {

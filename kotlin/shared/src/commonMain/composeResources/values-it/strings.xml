@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">Elementi salvati in qualità originale: %1$d</string>
     <string name="x_minutes">%1$d minuti</string>
     <string name="x_notes">%1$d note</string>
+    <string name="x_of_x_saved_to_x">%1$d di %2$d salvati in “%3$s”</string>
     <string name="x_percent">%1$d percento</string>
     <string name="x_reminders">%1$d promemoria</string>
+    <string name="x_saved_to_x">%1$d salvati in “%2$s”</string>
+    <string name="x_selected">Selezionati: %1$d</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · verificato prima di essere mostrato come pronto</string>
     <string name="x_x_items">Elementi: %1$d%2$s</string>
     <string name="x_version">(versione di %1$s)</string>
@@ -394,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Viene spostato in Eliminati di recente. Puoi ripristinarlo per 30 giorni.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">All'inizio è Solo io. Tienila premuta per condividerla con il tuo team.</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">È vuota. L’operazione la rimuove su tutti i tuoi dispositivi.</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">È in una raccolta del team, quindi sparisce dai dispositivi di tutti. Puoi ripristinarlo per 30 giorni.</string>
     <string name="item">Elemento</string>
     <string name="join">Unisciti</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Collegati a una rete Wi-Fi per trovare il tuo Mac. FaveShare non si sincronizza mai con i dati cellulare.</string>
@@ -640,9 +644,13 @@
     <string name="remove_x_57743a">Rimuovere %1$s?</string>
     <string name="remove_x_41a43c">Rimuovi %1$s…</string>
     <string name="remove_x_items">Rimuovi elementi (%1$d)</string>
+    <string name="remove_for_everyone">Rimuovi per tutti</string>
+    <string name="remove_from_favorites">Rimuovi dai Preferiti</string>
+    <string name="remove_from_favorites_for_the_team">Rimuovere dai Preferiti per tutto il team?</string>
     <string name="remove_from_group">Rimuovi dal gruppo</string>
     <string name="remove_tag_x">Rimuovi il tag %1$s</string>
     <string name="remove_the_x">Rimuovere il %1$s?</string>
+    <string name="removed_from_favorites">Rimosso dai Preferiti</string>
     <string name="removed_from_group">Rimosso dal gruppo</string>
     <string name="rename_d3f4cb">Rinomina</string>
     <string name="rename_collection">Rinomina raccolta</string>
@@ -671,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Salva testi, foto e file che riutilizzi. Si sincronizzano sulla tua rete Wi-Fi. Nessun account, nessun cloud.</string>
     <string name="save_to">Salva in</string>
     <string name="save_to_favorites">Salva nei Preferiti</string>
+    <string name="save_to_collection">Salva in una raccolta</string>
     <string name="saved">Salvato</string>
     <string name="saved_x_files">File salvati: %1$d</string>
     <string name="saved_x_shared_items">Elementi condivisi salvati: %1$d</string>
@@ -681,6 +690,7 @@
     <string name="saved_here">Salvato qui</string>
     <string name="saved_on_all_your_devices">Salvato su tutti i tuoi dispositivi</string>
     <string name="saved_to_favorites">Salvato nei Preferiti</string>
+    <string name="saved_to_x">Salvato in “%1$s”</string>
     <string name="saved_x_already_saved_in_x">“%1$s” salvato. Già salvato in “%2$s”.</string>
     <string name="saved_already_saved_in_x">Salvato. Già salvato in “%1$s”.</string>
     <string name="saved_also_in_x">Salvato. Anche in “%1$s”.</string>
@@ -696,6 +706,7 @@
     <string name="search_history_620fca">Cerca nella cronologia</string>
     <string name="search_titles_text_tags">Cerca titoli, testo, tag</string>
     <string name="search_your_favorites">Cerca tra i tuoi preferiti</string>
+    <string name="select">Seleziona</string>
     <string name="select_all">Seleziona tutto</string>
     <string name="select_none">Deseleziona tutto</string>
     <string name="select_a_favorite_to_see_it_here">Seleziona un preferito per vederlo qui.</string>

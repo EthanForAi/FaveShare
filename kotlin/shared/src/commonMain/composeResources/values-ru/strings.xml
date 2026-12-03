@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">Сохранено в полном качестве: %1$d</string>
     <string name="x_minutes">%1$d мин</string>
     <string name="x_notes">Заметок: %1$d</string>
+    <string name="x_of_x_saved_to_x">Сохранено в «%3$s»: %1$d из %2$d</string>
     <string name="x_percent">%1$d %</string>
     <string name="x_reminders">Напоминаний: %1$d</string>
+    <string name="x_saved_to_x">Сохранено в «%2$s»: %1$d</string>
+    <string name="x_selected">Выбрано: %1$d</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · проверяется, прежде чем будет готово</string>
     <string name="x_x_items">Элементов: %1$d%2$s</string>
     <string name="x_version">(версия: %1$s)</string>
@@ -394,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Он переместится в «Недавно удалённые». В течение 30 дней его можно восстановить.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Сначала она «Только я». Нажмите и удерживайте, чтобы поделиться с командой.</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">Он пуст. Он будет удалён на всех ваших устройствах.</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">Это в коллекции команды, поэтому исчезнет с устройств у всех. Восстановить можно в течение 30 дней.</string>
     <string name="item">Элемент</string>
     <string name="join">Присоединиться</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Подключитесь к сети Wi-Fi, чтобы найти Mac. FaveShare никогда не синхронизируется по мобильной сети.</string>
@@ -640,9 +644,13 @@
     <string name="remove_x_57743a">Удалить %1$s?</string>
     <string name="remove_x_41a43c">Удалить: %1$s…</string>
     <string name="remove_x_items">Удалить элементы: %1$d</string>
+    <string name="remove_for_everyone">Удалить у всех</string>
+    <string name="remove_from_favorites">Удалить из Избранного</string>
+    <string name="remove_from_favorites_for_the_team">Удалить из Избранного для всей команды?</string>
     <string name="remove_from_group">Удалить из группы</string>
     <string name="remove_tag_x">Удалить тег %1$s</string>
     <string name="remove_the_x">Удалить %1$s?</string>
+    <string name="removed_from_favorites">Удалено из Избранного</string>
     <string name="removed_from_group">Удалено из группы</string>
     <string name="rename_d3f4cb">Переименовать</string>
     <string name="rename_collection">Переименовать коллекцию</string>
@@ -671,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Сохраняйте тексты, фото и файлы, которыми пользуетесь снова и снова. Они синхронизируются по вашей сети Wi-Fi. Без учётной записи и облака.</string>
     <string name="save_to">Сохранить в</string>
     <string name="save_to_favorites">Сохранить в Избранное</string>
+    <string name="save_to_collection">Сохранить в коллекцию</string>
     <string name="saved">Сохранено</string>
     <string name="saved_x_files">Сохранено файлов: %1$d</string>
     <string name="saved_x_shared_items">Сохранено объектов: %1$d</string>
@@ -681,6 +690,7 @@
     <string name="saved_here">Сохранено здесь</string>
     <string name="saved_on_all_your_devices">Сохранено на всех ваших устройствах</string>
     <string name="saved_to_favorites">Сохранено в Избранное</string>
+    <string name="saved_to_x">Сохранено в «%1$s»</string>
     <string name="saved_x_already_saved_in_x">«%1$s» сохранено. Уже сохранено в «%2$s».</string>
     <string name="saved_already_saved_in_x">Сохранено. Уже сохранено в «%1$s».</string>
     <string name="saved_also_in_x">Сохранено. Также в «%1$s».</string>
@@ -696,6 +706,7 @@
     <string name="search_history_620fca">Поиск в истории</string>
     <string name="search_titles_text_tags">Поиск по названиям, тексту, тегам</string>
     <string name="search_your_favorites">Искать в избранном</string>
+    <string name="select">Выбрать</string>
     <string name="select_all">Выбрать все</string>
     <string name="select_none">Снять выбор</string>
     <string name="select_a_favorite_to_see_it_here">Выберите избранное, чтобы увидеть его здесь.</string>

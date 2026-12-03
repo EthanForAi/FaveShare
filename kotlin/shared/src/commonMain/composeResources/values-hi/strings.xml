@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">पूरी क्वालिटी में सहेजे गए आइटम: %1$d</string>
     <string name="x_minutes">%1$d मिनट</string>
     <string name="x_notes">%1$d नोट्स</string>
+    <string name="x_of_x_saved_to_x">%2$d में से %1$d “%3$s” में सहेजे गए</string>
     <string name="x_percent">%1$d प्रतिशत</string>
     <string name="x_reminders">%1$d रिमाइंडर</string>
+    <string name="x_saved_to_x">%1$d “%2$s” में सहेजे गए</string>
+    <string name="x_selected">%1$d चुने गए</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · तैयार दिखाने से पहले जाँचा गया</string>
     <string name="x_x_items">आइटम: %1$d%2$s</string>
     <string name="x_version">(%1$s वर्शन)</string>
@@ -394,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">यह हाल ही में हटाए गए में चला जाता है। आप इसे 30 दिन तक पुनर्स्थापित कर सकते हैं।</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">यह सिर्फ़ मैं के रूप में शुरू होता है। इसे अपनी टीम के साथ साझा करने के लिए दबाकर रखें।</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">यह खाली है। इससे यह आपके सभी डिवाइस से हट जाएगा।</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">यह टीम संग्रह में है, इसलिए यह सबके डिवाइस से हट जाएगा। आप इसे 30 दिन तक वापस ला सकते हैं।</string>
     <string name="item">आइटम</string>
     <string name="join">जुड़ें</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">अपना Mac ढूँढने के लिए किसी Wi-Fi नेटवर्क से जुड़ें। FaveShare मोबाइल डेटा पर कभी सिंक नहीं करता।</string>
@@ -640,9 +644,13 @@
     <string name="remove_x_57743a">%1$s हटाएँ?</string>
     <string name="remove_x_41a43c">%1$s को हटाएँ…</string>
     <string name="remove_x_items">आइटम हटाएँ: %1$d</string>
+    <string name="remove_for_everyone">सबके लिए हटाएँ</string>
+    <string name="remove_from_favorites">पसंदीदा से हटाएँ</string>
+    <string name="remove_from_favorites_for_the_team">पूरी टीम के लिए पसंदीदा से हटाएँ?</string>
     <string name="remove_from_group">समूह से हटाएँ</string>
     <string name="remove_tag_x">टैग %1$s हटाएँ</string>
     <string name="remove_the_x">%1$s हटाएँ?</string>
+    <string name="removed_from_favorites">पसंदीदा से हटाया गया</string>
     <string name="removed_from_group">समूह से हटाया गया</string>
     <string name="rename_d3f4cb">नाम बदलें</string>
     <string name="rename_collection">संग्रह का नाम बदलें</string>
@@ -671,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">जो टेक्स्ट, फ़ोटो और फ़ाइलें आप बार-बार इस्तेमाल करते हैं उन्हें सहेजें। वे आपके अपने Wi-Fi पर सिंक होती हैं। कोई अकाउंट नहीं, कोई क्लाउड नहीं।</string>
     <string name="save_to">यहाँ सहेजें</string>
     <string name="save_to_favorites">पसंदीदा में सहेजें</string>
+    <string name="save_to_collection">संग्रह में सहेजें</string>
     <string name="saved">सहेजा गया</string>
     <string name="saved_x_files">सहेजी गई फ़ाइलें: %1$d</string>
     <string name="saved_x_shared_items">सहेजे गए साझा आइटम: %1$d</string>
@@ -681,6 +690,7 @@
     <string name="saved_here">यहाँ सहेजा गया</string>
     <string name="saved_on_all_your_devices">आपके सभी डिवाइस पर सहेजा गया</string>
     <string name="saved_to_favorites">पसंदीदा में सहेजा गया</string>
+    <string name="saved_to_x">“%1$s” में सहेजा गया</string>
     <string name="saved_x_already_saved_in_x">“%1$s” सहेजा गया। “%2$s” में पहले से सहेजा हुआ है।</string>
     <string name="saved_already_saved_in_x">सहेजा गया। “%1$s” में पहले से सहेजा हुआ है।</string>
     <string name="saved_also_in_x">सहेजा गया। “%1$s” में भी है।</string>
@@ -696,6 +706,7 @@
     <string name="search_history_620fca">इतिहास खोजें</string>
     <string name="search_titles_text_tags">शीर्षक, टेक्स्ट, टैग खोजें</string>
     <string name="search_your_favorites">अपने पसंदीदा खोजें</string>
+    <string name="select">चुनें</string>
     <string name="select_all">सभी चुनें</string>
     <string name="select_none">कोई न चुनें</string>
     <string name="select_a_favorite_to_see_it_here">यहाँ देखने के लिए कोई पसंदीदा चुनें।</string>

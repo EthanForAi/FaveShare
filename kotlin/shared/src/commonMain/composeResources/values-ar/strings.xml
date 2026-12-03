@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">%1$d عناصر محفوظة بجودة كاملة</string>
     <string name="x_minutes">%1$d دقيقة</string>
     <string name="x_notes">%1$d ملاحظة</string>
+    <string name="x_of_x_saved_to_x">تم حفظ %1$d من %2$d في “%3$s”</string>
     <string name="x_percent">%1$d بالمائة</string>
     <string name="x_reminders">التذكيرات: %1$d</string>
+    <string name="x_saved_to_x">تم حفظ %1$d في “%2$s”</string>
+    <string name="x_selected">المحدد: %1$d</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · يتم التحقق منه قبل عرضه كجاهز</string>
     <string name="x_x_items">%1$d%2$s عناصر</string>
     <string name="x_version">(نسخة %1$s)</string>
@@ -394,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">ينتقل إلى المحذوفة مؤخرًا. يمكنك استعادته لمدة 30 يومًا.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">تبدأ بوضع «أنا فقط». اضغط عليها مطولًا لمشاركتها مع فريقك.</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">إنها فارغة. سيؤدي هذا إلى إزالتها من كل أجهزتك.</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">إنه في مجموعة للفريق، لذا سيُزال من أجهزة الجميع. يمكنك استعادته خلال 30 يومًا.</string>
     <string name="item">عنصر</string>
     <string name="join">انضمام</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">اتصل بشبكة Wi-Fi للعثور على الـ Mac. لا يزامن FaveShare عبر بيانات الجوال أبدًا.</string>
@@ -640,9 +644,13 @@
     <string name="remove_x_57743a">هل تريد إزالة %1$s؟</string>
     <string name="remove_x_41a43c">إزالة %1$s…</string>
     <string name="remove_x_items">إزالة %1$d عناصر</string>
+    <string name="remove_for_everyone">إزالة للجميع</string>
+    <string name="remove_from_favorites">إزالة من المفضلة</string>
+    <string name="remove_from_favorites_for_the_team">إزالة من المفضلة للفريق كله؟</string>
     <string name="remove_from_group">إزالة من المجموعة</string>
     <string name="remove_tag_x">إزالة الوسم %1$s</string>
     <string name="remove_the_x">هل تريد إزالة %1$s؟</string>
+    <string name="removed_from_favorites">تمت الإزالة من المفضلة</string>
     <string name="removed_from_group">تمت الإزالة من المجموعة</string>
     <string name="rename_d3f4cb">إعادة تسمية</string>
     <string name="rename_collection">إعادة تسمية المجموعة</string>
@@ -671,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">احفظ النصوص والصور والملفات التي تعيد استخدامها. تتم مزامنتها عبر شبكة Wi-Fi الخاصة بك. لا حساب ولا سحابة.</string>
     <string name="save_to">حفظ في</string>
     <string name="save_to_favorites">حفظ في المفضلة</string>
+    <string name="save_to_collection">حفظ في مجموعة</string>
     <string name="saved">تم الحفظ</string>
     <string name="saved_x_files">تم حفظ %1$d ملفات</string>
     <string name="saved_x_shared_items">تم حفظ %1$d عناصر مشتركة</string>
@@ -681,6 +690,7 @@
     <string name="saved_here">محفوظ هنا</string>
     <string name="saved_on_all_your_devices">تم الحفظ على كل أجهزتك</string>
     <string name="saved_to_favorites">تم الحفظ في المفضلة</string>
+    <string name="saved_to_x">تم الحفظ في “%1$s”</string>
     <string name="saved_x_already_saved_in_x">تم حفظ “%1$s”. محفوظ بالفعل في “%2$s”.</string>
     <string name="saved_already_saved_in_x">تم الحفظ. محفوظ بالفعل في “%1$s”.</string>
     <string name="saved_also_in_x">تم الحفظ. وهو أيضًا في “%1$s”.</string>
@@ -696,6 +706,7 @@
     <string name="search_history_620fca">بحث في السجل</string>
     <string name="search_titles_text_tags">ابحث في العناوين والنصوص والوسوم</string>
     <string name="search_your_favorites">ابحث في المفضلة</string>
+    <string name="select">تحديد</string>
     <string name="select_all">تحديد الكل</string>
     <string name="select_none">إلغاء تحديد الكل</string>
     <string name="select_a_favorite_to_see_it_here">حدد عنصرًا من المفضلة لعرضه هنا.</string>

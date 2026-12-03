@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">%1$d項目をフル品質で保存済み</string>
     <string name="x_minutes">%1$d分</string>
     <string name="x_notes">%1$d 件のメモ</string>
+    <string name="x_of_x_saved_to_x">%2$d件中%1$d件を「%3$s」に保存しました</string>
     <string name="x_percent">%1$dパーセント</string>
     <string name="x_reminders">%1$d 件のリマインダー</string>
+    <string name="x_saved_to_x">%1$d件を「%2$s」に保存しました</string>
+    <string name="x_selected">%1$d件を選択</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · 準備完了と表示される前に確認済み</string>
     <string name="x_x_items">%1$d%2$s項目</string>
     <string name="x_version">(%1$sのバージョン)</string>
@@ -394,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">「最近削除した項目」に移動します。30日間は復元できます。</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">最初は「自分のみ」です。チームと共有するには長押しします。</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">空です。すべてのデバイスから削除されます。</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">チームのコレクションにあるため、全員のデバイスから削除されます。30日間は復元できます。</string>
     <string name="item">項目</string>
     <string name="join">参加</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Macを見つけるには、Wi-Fiネットワークに接続してください。FaveShareがモバイルデータ通信で同期することはありません。</string>
@@ -640,9 +644,13 @@
     <string name="remove_x_57743a">%1$sを削除しますか?</string>
     <string name="remove_x_41a43c">%1$sを削除…</string>
     <string name="remove_x_items">%1$d項目を削除</string>
+    <string name="remove_for_everyone">全員から削除</string>
+    <string name="remove_from_favorites">お気に入りから削除</string>
+    <string name="remove_from_favorites_for_the_team">チーム全員のお気に入りから削除しますか？</string>
     <string name="remove_from_group">グループから削除</string>
     <string name="remove_tag_x">タグ%1$sを削除</string>
     <string name="remove_the_x">%1$sを削除しますか?</string>
+    <string name="removed_from_favorites">お気に入りから削除しました</string>
     <string name="removed_from_group">グループから削除しました</string>
     <string name="rename_d3f4cb">名称変更</string>
     <string name="rename_collection">コレクション名を変更</string>
@@ -671,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">使い回すテキスト、写真、ファイルを保存します。自分のWi-Fiで同期されます。アカウントもクラウドも不要です。</string>
     <string name="save_to">保存先</string>
     <string name="save_to_favorites">お気に入りに保存</string>
+    <string name="save_to_collection">コレクションに保存</string>
     <string name="saved">保存済み</string>
     <string name="saved_x_files">%1$dファイルを保存しました</string>
     <string name="saved_x_shared_items">共有項目%1$d件を保存しました</string>
@@ -681,6 +690,7 @@
     <string name="saved_here">ここに保存済み</string>
     <string name="saved_on_all_your_devices">すべてのデバイスに保存しました</string>
     <string name="saved_to_favorites">お気に入りに保存しました</string>
+    <string name="saved_to_x">「%1$s」に保存しました</string>
     <string name="saved_x_already_saved_in_x">「%1$s」を保存しました。「%2$s」にはすでに保存されています。</string>
     <string name="saved_already_saved_in_x">保存しました。「%1$s」にはすでに保存されています。</string>
     <string name="saved_also_in_x">保存しました。「%1$s」にもあります。</string>
@@ -696,6 +706,7 @@
     <string name="search_history_620fca">履歴を検索</string>
     <string name="search_titles_text_tags">タイトル、テキスト、タグを検索</string>
     <string name="search_your_favorites">お気に入りを検索</string>
+    <string name="select">選択</string>
     <string name="select_all">すべて選択</string>
     <string name="select_none">選択解除</string>
     <string name="select_a_favorite_to_see_it_here">お気に入りを選択すると、ここに表示されます。</string>

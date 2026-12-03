@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">已以原画质保存 %1$d 项</string>
     <string name="x_minutes">%1$d 分钟</string>
     <string name="x_notes">%1$d 条笔记</string>
+    <string name="x_of_x_saved_to_x">已将 %2$d 项中的 %1$d 项保存到“%3$s”</string>
     <string name="x_percent">%1$d%</string>
     <string name="x_reminders">%1$d 个提醒事项</string>
+    <string name="x_saved_to_x">已将 %1$d 项保存到“%2$s”</string>
+    <string name="x_selected">已选择 %1$d 项</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · 校验通过后才显示为可用</string>
     <string name="x_x_items">%1$d%2$s 项</string>
     <string name="x_version">（%1$s 的版本）</string>
@@ -394,6 +397,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">它会移到“最近删除”，30 天内可以恢复。</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">新建时为“仅自己”。长按即可与团队共享。</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">这是空收藏夹，将在你的所有设备上移除。</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">它在团队收藏夹中，所以会从所有人的设备上移除。30 天内可以恢复。</string>
     <string name="item">项目</string>
     <string name="join">加入</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">请连接 Wi-Fi 来查找你的 Mac。FaveShare 绝不通过蜂窝数据同步。</string>
@@ -640,9 +644,13 @@
     <string name="remove_x_57743a">移除 %1$s？</string>
     <string name="remove_x_41a43c">移除 %1$s…</string>
     <string name="remove_x_items">移除 %1$d 项</string>
+    <string name="remove_for_everyone">为所有人移除</string>
+    <string name="remove_from_favorites">取消收藏</string>
+    <string name="remove_from_favorites_for_the_team">要为整个团队取消收藏吗？</string>
     <string name="remove_from_group">移出同步组</string>
     <string name="remove_tag_x">移除标签 %1$s</string>
     <string name="remove_the_x">移除 %1$s？</string>
+    <string name="removed_from_favorites">已取消收藏</string>
     <string name="removed_from_group">已被移出同步组</string>
     <string name="rename_d3f4cb">重命名</string>
     <string name="rename_collection">重命名收藏夹</string>
@@ -671,6 +679,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">保存常用的文字、照片和文件，通过你自己的 Wi-Fi 同步。无需账号，不上云。</string>
     <string name="save_to">保存到</string>
     <string name="save_to_favorites">保存到收藏</string>
+    <string name="save_to_collection">保存到收藏夹</string>
     <string name="saved">已保存</string>
     <string name="saved_x_files">已保存 %1$d 个文件</string>
     <string name="saved_x_shared_items">已保存 %1$d 个分享项目</string>
@@ -681,6 +690,7 @@
     <string name="saved_here">保存在这里</string>
     <string name="saved_on_all_your_devices">已在所有设备上保存</string>
     <string name="saved_to_favorites">已保存到收藏</string>
+    <string name="saved_to_x">已保存到“%1$s”</string>
     <string name="saved_x_already_saved_in_x">已保存“%1$s”。“%2$s”中已有相同文件。</string>
     <string name="saved_already_saved_in_x">已保存。“%1$s”中已有相同内容。</string>
     <string name="saved_also_in_x">已保存。“%1$s”中也有。</string>
@@ -696,6 +706,7 @@
     <string name="search_history_620fca">搜索历史</string>
     <string name="search_titles_text_tags">搜索标题、文字、标签</string>
     <string name="search_your_favorites">搜索你的收藏</string>
+    <string name="select">选择</string>
     <string name="select_all">全选</string>
     <string name="select_none">全不选</string>
     <string name="select_a_favorite_to_see_it_here">选择一个收藏，在这里查看。</string>
