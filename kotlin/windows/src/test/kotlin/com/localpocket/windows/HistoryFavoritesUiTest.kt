@@ -93,7 +93,7 @@ class HistoryFavoritesUiTest {
     }
 
     @Test fun contextMenuAvailability() {
-        // Case: menus for a plain clip, a favorited clip, a picture still on the Mac, and a selection of 2; the
+        // Case: menus for a plain clip, a favorited clip, a picture still on the Mac (over the auto-download limit), and a selection of 2; the
         // "Save to collection" picker.
         // Expected: plain: Copy, Save to Favorites, Pin, Save to collection, Remove; favorited: "Remove from Favorites";
         // the not-downloaded picture: no "Save to collection"; a selection: "Save to collection" then "Remove 2 Items";
@@ -101,6 +101,7 @@ class HistoryFavoritesUiTest {
         val app = TestApp()
         val mac = FakeCore("MacBook Air", DeviceKind.MAC, seed = false)
         FakeCore.link(mac, app.fake)
+        app.fake.clipAutoDownloadMaxBytes = 1 // the 2-byte picture stands in for one over the 200 MB auto-download limit
         seed(app)
         core { mac.recordClip(NewClip(NewClip.Content.ImageData(byteArrayOf(1, 2), "image/png"), null)) }
         core { app.env.history.refresh() }

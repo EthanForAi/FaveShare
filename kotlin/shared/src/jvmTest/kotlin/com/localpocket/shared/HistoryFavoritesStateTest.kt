@@ -104,12 +104,13 @@ class HistoryFavoritesStateTest {
 
     @Test
     fun notDownloadedAndMissingClipsAreSkippedWithTheRightToast() = runTest {
-        // Case: a picture copied on a linked Mac (not downloaded here), a name-only file (source missing) and a text, in
+        // Case: "Download automatically" Never on this phone; a picture copied on a linked Mac (not downloaded here), a name-only file (source missing) and a text, in
         // combinations: the picture alone; the name-only file alone; all three together.
         // Expected: "Download it first: it's still on MacBook Air." (warning); the SourceMissing message (warning);
         // "1 of 3 saved to “Unsorted”" (warning). canSaveToCollection is false only for the picture.
         val mac = FakeCore("MacBook Air", DeviceKind.MAC, seed = false, now = TickClock())
         val core = emptyFake(group = true)
+        core.updateSettings(core.settings().copy(phoneAutoDownloadMB = 0)) // "Download automatically": Never
         FakeCore.link(mac, core)
         val s = holder(core)
         val pic = assertNotNull(mac.recordClip(NewClip(NewClip.Content.ImageData(byteArrayOf(9, 9), "image/png"), null)))

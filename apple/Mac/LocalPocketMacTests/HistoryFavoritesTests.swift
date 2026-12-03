@@ -72,8 +72,8 @@ final class HistoryFavoritesTests: XCTestCase {
     }
 
     func test_batch_save_every_kind_with_not_downloaded_and_missing() async throws {
-        // Case: select link, text, image, video, code (samples), a recorded PDF file, a photo from "iPhone 17" not
-        // downloaded yet, and the sample whose original is missing (8 clips); Save to collection › School.
+        // Case: select link, text, image, video, code (samples), a recorded PDF file, a 300 MB photo from "iPhone 17"
+        // not downloaded yet (over the 200 MB a Mac downloads by itself), and the sample whose original is missing (8 clips); Save to collection › School.
         // Expected: warning toast exactly "6 of 8 saved to “School”"; the six saveable clips are starred, the
         // not-downloaded and missing ones are not; 8 + 6 = 14 favorites; School holds 3 + 6 = 9.
         let (core, toasts, h) = make()
@@ -81,7 +81,8 @@ final class HistoryFavoritesTests: XCTestCase {
         try Data("pdf".utf8).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
         _ = try await core.recordClip(NewClip(content: .file(url: url, bookmark: nil, nameOnly: false), sourceApp: "Finder"))
-        let remote = core.simulateReceivedClip(kind: .image, text: "Beach.jpg", data: pngData(), from: "iPhone 17")
+        let remote = core.simulateReceivedClip(kind: .image, text: "Beach.jpg", data: pngData(), from: "iPhone 17",
+                                              byteSize: 300 * 1_048_576)
         await h.refresh()
         XCTAssertEqual(h.clips.count, 8)
         let schoolBefore = try await core.favorites(FavoriteQuery(collectionId: school)).count
@@ -100,12 +101,14 @@ final class HistoryFavoritesTests: XCTestCase {
     }
 
     func test_batch_all_saved_and_none_saved_toasts() async throws {
-        // Case: (1) link + text to Recipes; (2) only a not-downloaded photo from "iPhone 17" to Recipes;
+        // Case: (1) link + text to Recipes; (2) only a not-downloaded 300 MB photo from "iPhone 17" (over the
+        // 200 MB auto-download limit) to Recipes;
         // (3) only the missing-original file to Recipes.
         // Expected: (1) success "2 saved to “Recipes”"; (2) warning "Download it first: it's still on iPhone 17.";
         // (3) warning with the core's missing-original text; (2) and (3) create nothing.
         let (core, toasts, h) = make()
-        let remote = core.simulateReceivedClip(kind: .image, text: "Beach.jpg", data: pngData(), from: "iPhone 17")
+        let remote = core.simulateReceivedClip(kind: .image, text: "Beach.jpg", data: pngData(), from: "iPhone 17",
+                                              byteSize: 300 * 1_048_576)
         await h.refresh()
         let rec = try await collection(core, recipes)
         let link = try XCTUnwrap(h.clips.first { $0.kind == .link })

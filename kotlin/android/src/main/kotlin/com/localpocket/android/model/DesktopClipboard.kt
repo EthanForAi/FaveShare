@@ -27,8 +27,8 @@ object DesktopClipboard {
             if (!File(a.path).isFile) null
             else {
                 val name = d.clip.text.takeIf { it.isNotBlank() } ?: File(a.path).name
-                if (d.clip.kind == FavoriteKind.IMAGE) SentItems.Plan.Picture(a.path, name, d.clip.mime)
-                else SentItems.Plan.Files(listOf(SentItems.FileRef(a.path, name, d.clip.mime)))
+                if (d.clip.kind == FavoriteKind.IMAGE) SentItems.Plan.Picture(a.path, name, d.clip.mime, d.clip.id)
+                else SentItems.Plan.Files(listOf(SentItems.FileRef(a.path, name, d.clip.mime, d.clip.id)))
             }
         }
         DesktopClipAction.Downloading, DesktopClipAction.TooBig -> null

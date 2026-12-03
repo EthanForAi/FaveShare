@@ -189,7 +189,8 @@ fn a_team_favorite_from_history_reaches_and_leaves_teammates() {
     });
 }
 
-// Case: the Mac copies a 40 000-byte PNG file; on the iPhone it is a clip offer (not here).
+// Case: the iPhone's "Download automatically" is Never; the Mac copies a 40 000-byte PNG
+//       file; on the iPhone it is a clip offer (not here).
 //       The phone saves it to "Photos"; then opens (desktop_clip_for_clipboard starts the
 //       download, as when the computer's clip goes on the phone clipboard); once it is here
 //       the phone copies a text and saves both to Photos.
@@ -203,6 +204,12 @@ fn a_clip_still_on_the_computer_is_saved_once_it_is_downloaded() {
     let iphone = phone(&tmp.path().join("iphone"), "iPhone");
     block(async {
         pair(&mac, &iphone).await;
+        // "Download automatically" set to never (0 MB) on the phone, so the picture stays on
+        // the computer until something asks for it (with the default, Always, it would arrive
+        // by itself; clip_auto_download.rs covers that).
+        let mut s = iphone.settings().await.unwrap();
+        s.phone_auto_download_mb = 0;
+        iphone.update_settings(s).await.unwrap();
         let bytes: Vec<u8> = (0..40_000u32).map(|i| (i % 241) as u8).collect();
         let path = tmp.path().join("shot.png");
         std::fs::write(&path, &bytes).unwrap();

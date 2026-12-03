@@ -122,10 +122,11 @@ class HistoryFavoritesAndroidTest {
     }
 
     @Test fun modelSaveSkipsANotDownloadedClipAndNamesTheDevice() {
-        // Case: a picture copied on the linked Mac (not downloaded) saved alone, then with a text, via the model.
+        // Case: "Download automatically" Never; a picture copied on the linked Mac (not downloaded) saved alone, then with a text, via the model.
         // Expected: "Download it first: it's still on MacBook Air." then "1 of 2 saved to “Unsorted”"; the save
         // action is disabled when only the picture is selected.
         val core = FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false)
+        runBlocking { core.updateSettings(core.settings().copy(phoneAutoDownloadMB = 0)) } // "Download automatically": Never
         val mac = FakeCore("MacBook Air", DeviceKind.MAC, seed = false)
         FakeCore.link(mac, core)
         val h = rule.launch(core)

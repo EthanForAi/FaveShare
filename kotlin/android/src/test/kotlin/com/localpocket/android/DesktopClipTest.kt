@@ -146,7 +146,7 @@ class DesktopClipTest {
         val f = file("Beach.jpg")
         e.core.desktopClipAnswer = DesktopClip(clip("i1", FavoriteKind.IMAGE, "Beach.jpg", "image/jpeg"), DesktopClipAction.Ready(f.path))
         open(e)
-        assertEquals(listOf<SentItems.Plan>(SentItems.Plan.Picture(f.path, "Beach.jpg", "image/jpeg")), e.plans)
+        assertEquals(listOf<SentItems.Plan>(SentItems.Plan.Picture(f.path, "Beach.jpg", "image/jpeg", "i1")), e.plans)
         assertFileOnClipboard("image/jpeg", "Beach.jpg")
         assertEquals("Photo from Ann's Mac · copied, ready to paste", e.model.toast?.message)
         assertEquals(listOf("i1"), e.core.desktopClipsApplied)
@@ -159,7 +159,7 @@ class DesktopClipTest {
         val f = file("Trip.mp4")
         e.core.desktopClipAnswer = DesktopClip(clip("v1", FavoriteKind.VIDEO, "Trip.mp4", "video/mp4"), DesktopClipAction.Ready(f.path))
         open(e)
-        assertEquals(listOf<SentItems.Plan>(SentItems.Plan.Files(listOf(SentItems.FileRef(f.path, "Trip.mp4", "video/mp4")))), e.plans)
+        assertEquals(listOf<SentItems.Plan>(SentItems.Plan.Files(listOf(SentItems.FileRef(f.path, "Trip.mp4", "video/mp4", "v1")))), e.plans)
         assertFileOnClipboard("video/mp4", "Trip.mp4")
         assertEquals("Video from Ann's Mac · copied, ready to paste", e.model.toast?.message)
     }
