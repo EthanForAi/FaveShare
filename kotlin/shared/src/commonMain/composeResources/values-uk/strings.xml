@@ -84,6 +84,7 @@
     <string name="about">Про програму</string>
     <string name="accept">Прийняти</string>
     <string name="activity_log">Журнал дій</string>
+    <string name="activity_log_from_x_saved">Журнал активності з %1$s збережено</string>
     <string name="activity_log_saved">Журнал дій збережено</string>
     <string name="add">Додати</string>
     <string name="add_app">Додати програму…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">Для FaveShare вимкнено «Локальну мережу», тому він не бачить ваш Mac. Увімкніть її в Параметрах.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">Для FaveShare вимкнено «Локальну мережу». Увімкніть її в Параметрах, щоб знайти Mac.</string>
     <string name="locked_notes_skipped_x">Пропущено захищених нотаток: %1$d</string>
+    <string name="logs_from_my_devices">Журнали з моїх пристроїв</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac поза мережею</string>
     <string name="mac_on_wi_fi">Mac у Wi-Fi</string>
@@ -711,6 +713,8 @@
     <string name="select_none">Зняти вибір</string>
     <string name="select_a_favorite_to_see_it_here">Виберіть елемент вибраного, щоб побачити його тут.</string>
     <string name="select_an_item_to_see_it_here">Виберіть елемент, щоб побачити його тут.</string>
+    <string name="send_activity_log_to_x">Надіслати журнал активності на %1$s</string>
+    <string name="send_activity_log_to">Надіслати журнал активності на…</string>
     <string name="send_to">Надіслати на</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Для надсилання потрібна підписка FaveShare. Відкрийте FaveShare, щоб почати безплатний місяць.</string>
     <string name="sending_to_x">Надсилання на %1$s…</string>

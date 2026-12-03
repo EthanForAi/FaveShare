@@ -88,6 +88,7 @@
     <string name="about">About</string>
     <string name="accept">Accept</string>
     <string name="activity_log">Activity log</string>
+    <string name="activity_log_from_x_saved">Activity log from %1$s saved</string>
     <string name="activity_log_saved">Activity log saved</string>
     <string name="add">Add</string>
     <string name="add_app">Add App…</string>
@@ -450,6 +451,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">Local Network is off for FaveShare, so it can't see your Mac. Turn it on in Settings.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">Local Network is off for FaveShare. Turn it on in Settings to find your Mac.</string>
     <string name="locked_notes_skipped_x">Locked notes skipped: %1$d</string>
+    <string name="logs_from_my_devices">Logs from my devices</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac away</string>
     <string name="mac_on_wi_fi">Mac on Wi-Fi</string>
@@ -717,6 +719,8 @@
     <string name="select_none">Select None</string>
     <string name="select_a_favorite_to_see_it_here">Select a favorite to see it here.</string>
     <string name="select_an_item_to_see_it_here">Select an item to see it here.</string>
+    <string name="send_activity_log_to_x">Send activity log to %1$s</string>
+    <string name="send_activity_log_to">Send activity log to…</string>
     <string name="send_to">Send to</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Sending needs a FaveShare subscription. Open FaveShare to start your free month.</string>
     <string name="sending_to_x">Sending to %1$s…</string>

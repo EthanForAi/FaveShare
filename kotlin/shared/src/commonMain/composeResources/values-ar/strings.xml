@@ -84,6 +84,7 @@
     <string name="about">حول</string>
     <string name="accept">قبول</string>
     <string name="activity_log">سجل النشاط</string>
+    <string name="activity_log_from_x_saved">تم حفظ سجل النشاط من %1$s</string>
     <string name="activity_log_saved">تم حفظ سجل النشاط</string>
     <string name="add">إضافة</string>
     <string name="add_app">إضافة تطبيق…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">الشبكة المحلية متوقفة لـ FaveShare، لذا لا يستطيع رؤية الـ Mac. فعّلها في الإعدادات.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">الشبكة المحلية متوقفة لـ FaveShare. فعّلها في الإعدادات للعثور على الـ Mac.</string>
     <string name="locked_notes_skipped_x">ملاحظات مقفلة تم تخطيها: %1$d</string>
+    <string name="logs_from_my_devices">السجلات من أجهزتي</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac بعيد</string>
     <string name="mac_on_wi_fi">Mac على Wi-Fi</string>
@@ -711,6 +713,8 @@
     <string name="select_none">إلغاء تحديد الكل</string>
     <string name="select_a_favorite_to_see_it_here">حدد عنصرًا من المفضلة لعرضه هنا.</string>
     <string name="select_an_item_to_see_it_here">حدد عنصرًا لعرضه هنا.</string>
+    <string name="send_activity_log_to_x">إرسال سجل النشاط إلى %1$s</string>
+    <string name="send_activity_log_to">إرسال سجل النشاط إلى…</string>
     <string name="send_to">إرسال إلى</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">يتطلب الإرسال اشتراكًا في FaveShare. افتح FaveShare لبدء شهرك المجاني.</string>
     <string name="sending_to_x">جارٍ الإرسال إلى %1$s…</string>

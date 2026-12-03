@@ -84,6 +84,7 @@
     <string name="about">Informacje</string>
     <string name="accept">Akceptuj</string>
     <string name="activity_log">Dziennik aktywności</string>
+    <string name="activity_log_from_x_saved">Zapisano dziennik aktywności z %1$s</string>
     <string name="activity_log_saved">Zapisano dziennik aktywności</string>
     <string name="add">Dodaj</string>
     <string name="add_app">Dodaj aplikację…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">Sieć lokalna jest wyłączona dla FaveShare, więc nie widzi Twojego Maca. Włącz ją w Ustawieniach.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">Sieć lokalna jest wyłączona dla FaveShare. Włącz ją w Ustawieniach, aby znaleźć Maca.</string>
     <string name="locked_notes_skipped_x">Pominięte zablokowane notatki: %1$d</string>
+    <string name="logs_from_my_devices">Dzienniki z moich urządzeń</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac poza zasięgiem</string>
     <string name="mac_on_wi_fi">Mac w Wi-Fi</string>
@@ -711,6 +713,8 @@
     <string name="select_none">Odznacz wszystko</string>
     <string name="select_a_favorite_to_see_it_here">Wybierz ulubiony, aby zobaczyć go tutaj.</string>
     <string name="select_an_item_to_see_it_here">Wybierz element, aby zobaczyć go tutaj.</string>
+    <string name="send_activity_log_to_x">Wyślij dziennik aktywności do %1$s</string>
+    <string name="send_activity_log_to">Wyślij dziennik aktywności do…</string>
     <string name="send_to">Wyślij do</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Wysyłanie wymaga subskrypcji FaveShare. Otwórz FaveShare, aby zacząć darmowy miesiąc.</string>
     <string name="sending_to_x">Wysyłanie do %1$s…</string>

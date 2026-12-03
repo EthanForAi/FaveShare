@@ -71,7 +71,7 @@ class ClipboardMonitor(
     private val source: ClipboardSource,
     private val settings: () -> Settings,
     private val record: suspend (NewClip) -> Unit,
-    private val intervalMs: Long = 500,
+    private val intervalMs: Long = 250, // sequence() is cheap; sooner on my phone
     private val tempDirs: List<String> = ClipboardRules.defaultTempDirs(),
     /**
      * Every sequence number the watcher notices except FaveShare's own writes of a batch, and the one

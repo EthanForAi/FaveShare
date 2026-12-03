@@ -84,6 +84,7 @@
     <string name="about">เกี่ยวกับ</string>
     <string name="accept">ยอมรับ</string>
     <string name="activity_log">บันทึกกิจกรรม</string>
+    <string name="activity_log_from_x_saved">บันทึกกิจกรรมจาก %1$s แล้ว</string>
     <string name="activity_log_saved">บันทึกบันทึกกิจกรรมแล้ว</string>
     <string name="add">เพิ่ม</string>
     <string name="add_app">เพิ่มแอป…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">เครือข่ายในพื้นที่ปิดอยู่สำหรับ FaveShare จึงมองไม่เห็น Mac ของคุณ เปิดได้ในการตั้งค่า</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">เครือข่ายในพื้นที่ปิดอยู่สำหรับ FaveShare เปิดในการตั้งค่าเพื่อค้นหา Mac ของคุณ</string>
     <string name="locked_notes_skipped_x">โน้ตที่ล็อกซึ่งข้ามไป: %1$d</string>
+    <string name="logs_from_my_devices">บันทึกจากอุปกรณ์ของฉัน</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac ไม่อยู่ใกล้</string>
     <string name="mac_on_wi_fi">Mac บน Wi-Fi</string>
@@ -711,6 +713,8 @@
     <string name="select_none">ไม่เลือกเลย</string>
     <string name="select_a_favorite_to_see_it_here">เลือกรายการโปรดเพื่อดูที่นี่</string>
     <string name="select_an_item_to_see_it_here">เลือกรายการเพื่อดูที่นี่</string>
+    <string name="send_activity_log_to_x">ส่งบันทึกกิจกรรมไปที่ %1$s</string>
+    <string name="send_activity_log_to">ส่งบันทึกกิจกรรมไปที่…</string>
     <string name="send_to">ส่งไปที่</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">การส่งต้องใช้การสมัครสมาชิก FaveShare เปิด FaveShare เพื่อเริ่มเดือนฟรีของคุณ</string>
     <string name="sending_to_x">กำลังส่งไปที่ %1$s…</string>

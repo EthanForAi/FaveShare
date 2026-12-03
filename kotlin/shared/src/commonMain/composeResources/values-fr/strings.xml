@@ -84,6 +84,7 @@
     <string name="about">À propos</string>
     <string name="accept">Accepter</string>
     <string name="activity_log">Journal d’activité</string>
+    <string name="activity_log_from_x_saved">Journal d’activité de %1$s enregistré</string>
     <string name="activity_log_saved">Journal d’activité enregistré</string>
     <string name="add">Ajouter</string>
     <string name="add_app">Ajouter une app…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">Le réseau local est désactivé pour FaveShare, qui ne peut donc pas voir votre Mac. Activez-le dans Réglages.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">Le réseau local est désactivé pour FaveShare. Activez-le dans Réglages pour trouver votre Mac.</string>
     <string name="locked_notes_skipped_x">Notes verrouillées ignorées : %1$d</string>
+    <string name="logs_from_my_devices">Journaux de mes appareils</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac hors de portée</string>
     <string name="mac_on_wi_fi">Mac sur Wi-Fi</string>
@@ -711,6 +713,8 @@
     <string name="select_none">Ne rien sélectionner</string>
     <string name="select_a_favorite_to_see_it_here">Sélectionnez un favori pour l’afficher ici.</string>
     <string name="select_an_item_to_see_it_here">Sélectionnez un élément pour l’afficher ici.</string>
+    <string name="send_activity_log_to_x">Envoyer le journal d’activité à %1$s</string>
+    <string name="send_activity_log_to">Envoyer le journal d’activité à…</string>
     <string name="send_to">Envoyer à</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">L'envoi nécessite un abonnement FaveShare. Ouvrez FaveShare pour commencer votre mois gratuit.</string>
     <string name="sending_to_x">Envoi à %1$s…</string>

@@ -84,6 +84,7 @@
     <string name="about">Hakkında</string>
     <string name="accept">Kabul Et</string>
     <string name="activity_log">Etkinlik kaydı</string>
+    <string name="activity_log_from_x_saved">%1$s etkinlik kaydı kaydedildi</string>
     <string name="activity_log_saved">Etkinlik kaydı kaydedildi</string>
     <string name="add">Ekle</string>
     <string name="add_app">Uygulama Ekle…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">FaveShare için Yerel Ağ kapalı, bu yüzden Mac'inizi göremiyor. Ayarlar'dan açın.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">FaveShare için Yerel Ağ kapalı. Mac'inizi bulmak için Ayarlar'dan açın.</string>
     <string name="locked_notes_skipped_x">Atlanan kilitli notlar: %1$d</string>
+    <string name="logs_from_my_devices">Cihazlarımdan gelen kayıtlar</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac uzakta</string>
     <string name="mac_on_wi_fi">Mac Wi-Fi'de</string>
@@ -711,6 +713,8 @@
     <string name="select_none">Hiçbirini Seçme</string>
     <string name="select_a_favorite_to_see_it_here">Burada görmek için bir favori seçin.</string>
     <string name="select_an_item_to_see_it_here">Burada görmek için bir öğe seçin.</string>
+    <string name="send_activity_log_to_x">Etkinlik kaydını %1$s cihazına gönder</string>
+    <string name="send_activity_log_to">Etkinlik kaydını gönder…</string>
     <string name="send_to">Gönder</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Göndermek için FaveShare aboneliği gerekir. Ücretsiz ayını başlatmak için FaveShare'i aç.</string>
     <string name="sending_to_x">%1$s cihazına gönderiliyor…</string>

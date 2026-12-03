@@ -46,6 +46,53 @@ What the core writes on its own:
 | Android | `<filesDir>/logs` (inside the data dir the core uses is fine) | `app` |
 | Windows | `<data dir>\logs` | `app` |
 
+## Reading the iPhone log from a Mac (development builds)
+
+`scripts/device-logs.sh` reads the log off a connected iPhone over USB or Wi-Fi, with no export on
+the phone, for people and agents:
+
+```sh
+scripts/device-logs.sh              # pull: ./device-logs/merged.log (+ raw/ per-process files)
+scripts/device-logs.sh tail -n 300  # pull and print the last 300 lines
+scripts/device-logs.sh watch -i 5   # print new lines as they come
+scripts/device-logs.sh exports      # newest file from Settings > Share activity log (any dev build)
+scripts/device-logs.sh devices      # iPhones and how they are connected (USB / Wi-Fi)
+```
+
+- `devicectl` can read an app's own data container (development-signed builds only), but not its App
+  Group container. So on development-signed builds (`get-task-allow`; never App Store, TestFlight or
+  ad hoc) the app copies `<App Group>/logs` to `Library/Caches/DeviceLogs` every 3 s while it runs
+  and when it goes to the background (`DeviceLogMirror.swift`; files are APFS clones, only changed
+  ones are copied, pruned/cleared ones are removed). Lines written while the app is suspended (Share
+  Extension) arrive at the next copy, the next time the app runs.
+- Wi-Fi: pair once over USB, tick **Connect via network** in Xcode > Devices and Simulators, keep the
+  iPhone on the Mac's network. `devicectl` picks USB or Wi-Fi itself; `devices` shows which.
+- Pick a device with `--device <id|name>` or `FAVESHARE_DEVICE`; otherwise the first reachable iPhone.
+
+## Logs sent to the Mac (every build, TestFlight and App Store too)
+
+`devicectl` can't read a TestFlight or App Store build, so the iPhone can also send its log to one
+of my computers over FaveShare's own link (Send to …, `docs/protocol-send.md`; the wire format is
+unchanged):
+
+- **iPhone:** Settings › Activity log › **Send activity log to <Mac>** (a menu when there are
+  several computers; hidden when there is none). It sends the merged export
+  (`FaveShare-log-<device>-<YYYY-MM-DD-HHmm>.txt`, `text/plain`) with `send_items`. Same words as
+  Send to … ("Sending to %@…", "Sent to %@", the failure lines). **Not gated by the subscription**:
+  it is for fixing problems. `AppModel.sendActivityLog(to:)`.
+- **Mac:** an arriving file with that export name is kept in
+  `<data dir>/received-logs/<sender device name>/` (" 2", " 3"… when the name is taken; newest 20
+  per device), removed from History, never put on the clipboard; toast "Activity log from %@
+  saved"; a `log` line. Other items of the same send follow the usual rules. Settings › Activity
+  log › **Logs from my devices › Show in Finder** once one has arrived. `ReceivedLogs.swift`.
+- The name is what marks a log, so a log shared from any phone's share sheet with Send to … (an
+  Android log, or the iPhone's "Share activity log" → FaveShare → Send to) lands there too. An
+  older Mac shows it in History like any file.
+- Data dir: direct download `~/Library/Application Support/LocalPocket`; App Store edition
+  `~/Library/Containers/com.localpocket.ios/Data/Library/Application Support/LocalPocket`.
+- Agents: `scripts/device-logs.sh received` prints the newest file's path (`-n 300` prints its last
+  lines, `--from "iPhone 17"` picks a device). Both data dirs are searched.
+
 ## Header (passed to `log_start` and again to `log_export`)
 
 `App <version> (<build>) <edition/channel>`, `<OS name> <OS version>`, `Device: <model> "<device name>"`,

@@ -84,6 +84,7 @@
     <string name="about">关于</string>
     <string name="accept">接受</string>
     <string name="activity_log">活动日志</string>
+    <string name="activity_log_from_x_saved">已保存来自 %1$s 的活动日志</string>
     <string name="activity_log_saved">活动日志已存储</string>
     <string name="add">添加</string>
     <string name="add_app">添加应用…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">FaveShare 的“本地网络”权限已关闭，因此找不到你的 Mac。请在“设置”中打开。</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">FaveShare 的“本地网络”权限已关闭。请在“设置”中打开以查找你的 Mac。</string>
     <string name="locked_notes_skipped_x">跳过的锁定笔记：%1$d</string>
+    <string name="logs_from_my_devices">来自我的设备的日志</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac 不在附近</string>
     <string name="mac_on_wi_fi">Mac 已连接 Wi-Fi</string>
@@ -711,6 +713,8 @@
     <string name="select_none">全不选</string>
     <string name="select_a_favorite_to_see_it_here">选择一个收藏，在这里查看。</string>
     <string name="select_an_item_to_see_it_here">选择一条记录，在这里查看内容。</string>
+    <string name="send_activity_log_to_x">将活动日志发送到 %1$s</string>
+    <string name="send_activity_log_to">将活动日志发送到…</string>
     <string name="send_to">发送到</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">发送需要订阅 FaveShare。打开 FaveShare，开始你的免费月。</string>
     <string name="sending_to_x">正在发送到 %1$s…</string>

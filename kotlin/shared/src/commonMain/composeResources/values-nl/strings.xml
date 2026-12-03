@@ -84,6 +84,7 @@
     <string name="about">Over</string>
     <string name="accept">Accepteer</string>
     <string name="activity_log">Activiteitenlog</string>
+    <string name="activity_log_from_x_saved">Activiteitenlog van %1$s bewaard</string>
     <string name="activity_log_saved">Activiteitenlog bewaard</string>
     <string name="add">Voeg toe</string>
     <string name="add_app">Voeg app toe…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">Lokaal netwerk staat uit voor FaveShare, dus het kan je Mac niet zien. Zet het aan in Instellingen.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">Lokaal netwerk staat uit voor FaveShare. Zet het aan in Instellingen om je Mac te vinden.</string>
     <string name="locked_notes_skipped_x">Overgeslagen vergrendelde notities: %1$d</string>
+    <string name="logs_from_my_devices">Logs van mijn apparaten</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac niet in de buurt</string>
     <string name="mac_on_wi_fi">Mac op wifi</string>
@@ -711,6 +713,8 @@
     <string name="select_none">Selecteer niets</string>
     <string name="select_a_favorite_to_see_it_here">Selecteer een favoriet om die hier te zien.</string>
     <string name="select_an_item_to_see_it_here">Selecteer een onderdeel om dat hier te zien.</string>
+    <string name="send_activity_log_to_x">Activiteitenlog naar %1$s sturen</string>
+    <string name="send_activity_log_to">Activiteitenlog sturen naar…</string>
     <string name="send_to">Versturen naar</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Voor versturen heb je een FaveShare-abonnement nodig. Open FaveShare om je gratis maand te starten.</string>
     <string name="sending_to_x">Versturen naar %1$s…</string>

@@ -84,6 +84,7 @@
     <string name="about">情報</string>
     <string name="accept">承諾</string>
     <string name="activity_log">アクティビティログ</string>
+    <string name="activity_log_from_x_saved">%1$sのアクティビティログを保存しました</string>
     <string name="activity_log_saved">アクティビティログを保存しました</string>
     <string name="add">追加</string>
     <string name="add_app">Appを追加…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">FaveShareのローカルネットワークがオフのため、Macを見つけられません。設定でオンにしてください。</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">FaveShareのローカルネットワークがオフです。Macを見つけるには、設定でオンにしてください。</string>
     <string name="locked_notes_skipped_x">スキップしたロック中のメモ：%1$d</string>
+    <string name="logs_from_my_devices">自分のデバイスのログ</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Macが離れています</string>
     <string name="mac_on_wi_fi">MacがWi-Fiに接続</string>
@@ -711,6 +713,8 @@
     <string name="select_none">選択解除</string>
     <string name="select_a_favorite_to_see_it_here">お気に入りを選択すると、ここに表示されます。</string>
     <string name="select_an_item_to_see_it_here">項目を選択すると、ここに表示されます。</string>
+    <string name="send_activity_log_to_x">アクティビティログを%1$sに送信</string>
+    <string name="send_activity_log_to">アクティビティログを送信…</string>
     <string name="send_to">送信先</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">送信には FaveShare のサブスクリプションが必要です。FaveShare を開いて無料の1か月を始めましょう。</string>
     <string name="sending_to_x">%1$sに送信中…</string>

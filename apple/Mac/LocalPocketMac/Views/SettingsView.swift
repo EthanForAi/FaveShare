@@ -360,6 +360,7 @@ private struct ActivityLogSection: View {
     @Environment(AppEnvironment.self) private var env
     @State private var bytes: UInt64 = ActivityLog.totalBytes
     @State private var confirmClear = false
+    @State private var hasReceived = false
 
     var body: some View {
         SettingsGroup("Activity log", footer: "Records what you do in FaveShare and what it does, to help fix problems. Stays on this device until you share it. Never includes the content of your favorites.") {
@@ -377,8 +378,23 @@ private struct ActivityLogSection: View {
                 .buttonStyle(.ghostPill)
                 .accessibilityIdentifier("settings.clearLog")
             }
+            if hasReceived {
+                // Logs my other devices sent here (docs/activity-log.md "Logs sent to the Mac").
+                SettingsDivider()
+                SettingsRow(title: Text("Logs from my devices")) {
+                    Button(String(localized: "Show in Finder")) {
+                        ActivityLog.ui("Tapped Show logs from my devices")
+                        NSWorkspace.shared.activateFileViewerSelecting([env.receivedLogs.root])
+                    }
+                    .buttonStyle(.ghostPill)
+                    .accessibilityIdentifier("settings.receivedLogs")
+                }
+            }
         }
-        .onAppear { bytes = ActivityLog.totalBytes }
+        .onAppear {
+            bytes = ActivityLog.totalBytes
+            hasReceived = env.receivedLogs.hasLogs
+        }
         .confirmationDialog(Text("Clear the activity log?"), isPresented: $confirmClear) {
             Button(String(localized: "Clear activity log"), role: .destructive) {
                 ActivityLog.clear()

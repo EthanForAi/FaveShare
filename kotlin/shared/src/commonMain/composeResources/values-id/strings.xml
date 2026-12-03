@@ -84,6 +84,7 @@
     <string name="about">Tentang</string>
     <string name="accept">Terima</string>
     <string name="activity_log">Log aktivitas</string>
+    <string name="activity_log_from_x_saved">Log aktivitas dari %1$s disimpan</string>
     <string name="activity_log_saved">Log aktivitas disimpan</string>
     <string name="add">Tambah</string>
     <string name="add_app">Tambah App…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">Jaringan Lokal nonaktif untuk FaveShare, sehingga tidak dapat melihat Mac Anda. Aktifkan di Pengaturan.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">Jaringan Lokal nonaktif untuk FaveShare. Aktifkan di Pengaturan untuk menemukan Mac Anda.</string>
     <string name="locked_notes_skipped_x">Catatan terkunci dilewati: %1$d</string>
+    <string name="logs_from_my_devices">Log dari perangkat saya</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac jauh</string>
     <string name="mac_on_wi_fi">Mac di Wi-Fi</string>
@@ -711,6 +713,8 @@
     <string name="select_none">Batalkan Pilihan</string>
     <string name="select_a_favorite_to_see_it_here">Pilih favorit untuk melihatnya di sini.</string>
     <string name="select_an_item_to_see_it_here">Pilih item untuk melihatnya di sini.</string>
+    <string name="send_activity_log_to_x">Kirim log aktivitas ke %1$s</string>
+    <string name="send_activity_log_to">Kirim log aktivitas ke…</string>
     <string name="send_to">Kirim ke</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Mengirim memerlukan langganan FaveShare. Buka FaveShare untuk memulai bulan gratis Anda.</string>
     <string name="sending_to_x">Mengirim ke %1$s…</string>

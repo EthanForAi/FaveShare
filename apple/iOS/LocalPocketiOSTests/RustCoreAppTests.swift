@@ -151,6 +151,10 @@ final class RustCoreAppTests: XCTestCase {
         await eventually("note reached the Mac") { try await mac.favorites(FavoriteQuery()).contains { $0.id == fromPhone } }
 
         // A file larger than the 20 MB auto-download threshold stays remote until asked for.
+        // (New installs default to "Always"; this case is about the 20 MB choice.)
+        var ps = await phone.settings()
+        ps.phoneAutoDownloadMB = 20
+        try await phone.updateSettings(ps)
         let big = tempDir("big").appendingPathComponent("Product demo.mov")
         try FileManager.default.createDirectory(at: big.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(count: 24 * 1024 * 1024).write(to: big)

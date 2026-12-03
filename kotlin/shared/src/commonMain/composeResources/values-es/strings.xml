@@ -84,6 +84,7 @@
     <string name="about">Acerca de</string>
     <string name="accept">Aceptar</string>
     <string name="activity_log">Registro de actividad</string>
+    <string name="activity_log_from_x_saved">Registro de actividad de %1$s guardado</string>
     <string name="activity_log_saved">Registro de actividad guardado</string>
     <string name="add">Añadir</string>
     <string name="add_app">Añadir app…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">La red local está desactivada para FaveShare, así que no puede ver tu Mac. Actívala en Ajustes.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">La red local está desactivada para FaveShare. Actívala en Ajustes para encontrar tu Mac.</string>
     <string name="locked_notes_skipped_x">Notas bloqueadas omitidas: %1$d</string>
+    <string name="logs_from_my_devices">Registros de mis dispositivos</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac lejos</string>
     <string name="mac_on_wi_fi">Mac con Wi-Fi</string>
@@ -711,6 +713,8 @@
     <string name="select_none">No seleccionar nada</string>
     <string name="select_a_favorite_to_see_it_here">Selecciona un favorito para verlo aquí.</string>
     <string name="select_an_item_to_see_it_here">Selecciona un elemento para verlo aquí.</string>
+    <string name="send_activity_log_to_x">Enviar registro de actividad a %1$s</string>
+    <string name="send_activity_log_to">Enviar registro de actividad a…</string>
     <string name="send_to">Enviar a</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Para enviar necesitas una suscripción a FaveShare. Abre FaveShare para empezar tu mes gratis.</string>
     <string name="sending_to_x">Enviando a %1$s…</string>

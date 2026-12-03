@@ -37,7 +37,8 @@ final class ClipboardMonitor {
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var lastChangeCount: Int
     @ObservationIgnored private var lastAccessCheck = Date.distantPast
-    @ObservationIgnored var interval: TimeInterval = 0.5
+    /// Checking the change count is cheap; a short interval gets a copy to my phone sooner.
+    @ObservationIgnored var interval: TimeInterval = 0.25
     /// Every change count the monitor notices except FaveShare's own writes of a batch, and the
     /// count at start: the core uses it to know when a batch of files left the clipboard
     /// (docs/batch-clipboard.md). Batch writes are left out so this never races the app's
@@ -100,7 +101,7 @@ final class ClipboardMonitor {
         let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.poll() }
         }
-        t.tolerance = 0.1
+        t.tolerance = 0.05
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }

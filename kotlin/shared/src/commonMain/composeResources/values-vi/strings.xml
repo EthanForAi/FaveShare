@@ -84,6 +84,7 @@
     <string name="about">Giới thiệu</string>
     <string name="accept">Chấp nhận</string>
     <string name="activity_log">Nhật ký hoạt động</string>
+    <string name="activity_log_from_x_saved">Đã lưu nhật ký hoạt động từ %1$s</string>
     <string name="activity_log_saved">Đã lưu nhật ký hoạt động</string>
     <string name="add">Thêm</string>
     <string name="add_app">Thêm app…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">Mạng cục bộ đang tắt đối với FaveShare, nên không thể thấy Mac của bạn. Hãy bật trong Cài đặt.</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">Mạng cục bộ đang tắt đối với FaveShare. Hãy bật trong Cài đặt để tìm Mac của bạn.</string>
     <string name="locked_notes_skipped_x">Ghi chú bị khóa đã bỏ qua: %1$d</string>
+    <string name="logs_from_my_devices">Nhật ký từ thiết bị của tôi</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac ở xa</string>
     <string name="mac_on_wi_fi">Mac trên Wi-Fi</string>
@@ -711,6 +713,8 @@
     <string name="select_none">Bỏ chọn tất cả</string>
     <string name="select_a_favorite_to_see_it_here">Chọn một mục yêu thích để xem tại đây.</string>
     <string name="select_an_item_to_see_it_here">Chọn một mục để xem tại đây.</string>
+    <string name="send_activity_log_to_x">Gửi nhật ký hoạt động đến %1$s</string>
+    <string name="send_activity_log_to">Gửi nhật ký hoạt động đến…</string>
     <string name="send_to">Gửi tới</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Cần gói đăng ký FaveShare để gửi. Mở FaveShare để bắt đầu tháng miễn phí.</string>
     <string name="sending_to_x">Đang gửi tới %1$s…</string>

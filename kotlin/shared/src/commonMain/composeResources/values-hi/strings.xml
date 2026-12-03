@@ -84,6 +84,7 @@
     <string name="about">परिचय</string>
     <string name="accept">स्वीकार करें</string>
     <string name="activity_log">गतिविधि लॉग</string>
+    <string name="activity_log_from_x_saved">%1$s का गतिविधि लॉग सहेजा गया</string>
     <string name="activity_log_saved">गतिविधि लॉग सहेजा गया</string>
     <string name="add">जोड़ें</string>
     <string name="add_app">ऐप जोड़ें…</string>
@@ -444,6 +445,7 @@
     <string name="local_network_is_off_for_faveshare_so_it_9a79a6">FaveShare के लिए स्थानीय नेटवर्क बंद है, इसलिए वह आपका Mac नहीं देख सकता। इसे सेटिंग में चालू करें।</string>
     <string name="local_network_is_off_for_faveshare_turn_e8576b">FaveShare के लिए स्थानीय नेटवर्क बंद है। अपना Mac ढूँढने के लिए इसे सेटिंग में चालू करें।</string>
     <string name="locked_notes_skipped_x">छोड़े गए लॉक नोट्स: %1$d</string>
+    <string name="logs_from_my_devices">मेरे डिवाइस के लॉग</string>
     <string name="mac">Mac</string>
     <string name="mac_away">Mac दूर है</string>
     <string name="mac_on_wi_fi">Wi-Fi पर Mac</string>
@@ -711,6 +713,8 @@
     <string name="select_none">कोई न चुनें</string>
     <string name="select_a_favorite_to_see_it_here">यहाँ देखने के लिए कोई पसंदीदा चुनें।</string>
     <string name="select_an_item_to_see_it_here">यहाँ देखने के लिए कोई आइटम चुनें।</string>
+    <string name="send_activity_log_to_x">गतिविधि लॉग %1$s को भेजें</string>
+    <string name="send_activity_log_to">गतिविधि लॉग भेजें…</string>
     <string name="send_to">इसे भेजें</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">भेजने के लिए FaveShare सदस्यता चाहिए। अपना मुफ़्त महीना शुरू करने के लिए FaveShare खोलें।</string>
     <string name="sending_to_x">%1$s को भेजा जा रहा है…</string>

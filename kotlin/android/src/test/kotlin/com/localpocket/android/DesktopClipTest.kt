@@ -65,7 +65,7 @@ class DesktopClipTest {
 
     class Env(val core: FakeCore, val mac: FakeCore, val model: AppModel, val access: ClipboardAccess, val plans: MutableList<SentItems.Plan>)
 
-    private fun env(readOnOpen: Boolean = false): Env {
+    private fun env(readOnOpen: Boolean = false, windowMs: Long? = com.localpocket.android.model.DesktopClipboard.WINDOW_MS): Env {
         val core = FakeCore("Ann's Pixel", DeviceKind.ANDROID, seed = false)
         val mac = FakeCore("Ann's Mac", DeviceKind.MAC, seed = false)
         FakeCore.link(core, mac)
@@ -73,7 +73,7 @@ class DesktopClipTest {
         val plans = ArrayList<SentItems.Plan>()
         val model = AppModel(core, CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), FakeSync(true), SubscriptionState(true),
             readClipboardIfChanged = if (readOnOpen) { skip -> access.readIfChanged(skip) } else null,
-            toastMs = 60_000, now = { clock },
+            toastMs = 60_000, now = { clock }, desktopClipWindowMs = windowMs,
             writeSentToClipboard = { p -> plans.add(p); SentClipboard.write(ctx, access, p) })
         return Env(core, mac, model, access, plans)
     }
@@ -91,7 +91,7 @@ class DesktopClipTest {
     @Test fun textGoesOnTheClipboard() {
         // Case: on open the core answers a note copied on Ann's Mac (Text).
         // Expected: the clipboard holds "Dinner at 7" as plain text; toast "Text from Ann's Mac · copied, ready to
-        // paste"; the clip is marked applied once; the window is closed.
+        // paste"; the clip is marked applied once; still armed (a later copy on the Mac lands too).
         val e = env()
         e.core.desktopClipAnswer = DesktopClip(clip("c1", FavoriteKind.TEXT, "Dinner at 7"), DesktopClipAction.Text)
         open(e)
@@ -100,7 +100,7 @@ class DesktopClipTest {
         assertEquals(listOf<SentItems.Plan>(SentItems.Plan.Text("Dinner at 7", false)), e.plans)
         assertEquals("Text from Ann's Mac · copied, ready to paste", e.model.toast?.message)
         assertEquals(listOf("c1"), e.core.desktopClipsApplied)
-        assertFalse(e.model.desktopClipArmed)
+        assertTrue(e.model.desktopClipArmed)
     }
 
     @Test fun linkGoesOnTheClipboardAsText() {
@@ -244,7 +244,7 @@ class DesktopClipTest {
     @Test fun tooBigShowsAHintAndIsMarkedApplied() {
         // Case: the core answers TooBig for a 900 MB video.
         // Expected: toast "What you copied on Ann's Mac is too big to get automatically. Download it in History.";
-        // marked applied; nothing written; disarmed.
+        // marked applied; nothing written; still armed.
         val e = env()
         e.core.desktopClipAnswer = DesktopClip(clip("b1", FavoriteKind.VIDEO, "Big.mp4"), DesktopClipAction.TooBig)
         open(e)
@@ -252,7 +252,7 @@ class DesktopClipTest {
         assertEquals(listOf("b1"), e.core.desktopClipsApplied)
         assertEquals(0, e.plans.size)
         assertNull(cm.primaryClip)
-        assertFalse(e.model.desktopClipArmed)
+        assertTrue(e.model.desktopClipArmed)
     }
 
     @Test fun downloadingThenHistoryChangeWritesOnce() {
@@ -260,7 +260,7 @@ class DesktopClipTest {
         // ready and History changes; then History changes twice more.
         // Expected: toast "Getting what you copied on Ann's Mac…" once; nothing written while downloading; written
         // exactly once when Ready (image/jpeg on the clipboard, toast "Photo from …"); applied once; later History
-        // changes do not ask the core again.
+        // changes ask the core again (still armed) but it answers nothing, so nothing more is written.
         val e = env()
         val c = clip("d1", FavoriteKind.IMAGE, "Beach.jpg", "image/jpeg")
         e.core.desktopClipAnswer = DesktopClip(c, DesktopClipAction.Downloading)
@@ -281,7 +281,7 @@ class DesktopClipTest {
         val asks = e.core.desktopClipAsks
         e.model.handle(CoreEvent.HistoryChanged)
         e.model.handle(CoreEvent.HistoryChanged)
-        assertEquals(asks, e.core.desktopClipAsks)
+        assertEquals(asks + 2, e.core.desktopClipAsks)
         assertEquals(1, e.plans.size)
         assertEquals(listOf("d1"), e.core.desktopClipsApplied)
     }
@@ -308,10 +308,33 @@ class DesktopClipTest {
 
     // MARK: Window
 
-    @Test fun windowExpiresAfter25Seconds() {
-        // Case: Downloading on open; 25 s pass; the file is ready and History changes.
-        // Expected: not armed any more; the core is not asked again; nothing written; not applied. A new open writes it.
+    @Test fun aCopyOnTheMacWhileTheAppIsOpenLands() {
+        // Case: the app opens with nothing waiting; 3 hours later (still open) a note copied on the Mac arrives by
+        // sync (History changes); 1 minute later a second note arrives.
+        // Expected: still armed after 3 hours; the first note is on the clipboard with its toast, applied; then the
+        // second note replaces it, applied; each written exactly once.
         val e = env()
+        open(e)
+        assertTrue(e.model.desktopClipArmed)
+        clock += 3 * 60 * 60 * 1000L
+        assertTrue(e.model.desktopClipArmed)
+        e.core.desktopClipAnswer = DesktopClip(clip("live1", FavoriteKind.TEXT, "Gate B12"), DesktopClipAction.Text)
+        e.model.handle(CoreEvent.HistoryChanged)
+        assertEquals("Gate B12", cm.primaryClip!!.getItemAt(0).text.toString())
+        assertEquals("Text from Ann's Mac · copied, ready to paste", e.model.toast?.message)
+        clock += 60_000
+        e.core.desktopClipAnswer = DesktopClip(clip("live2", FavoriteKind.TEXT, "Seat 14C"), DesktopClipAction.Text)
+        e.model.handle(CoreEvent.HistoryChanged)
+        assertEquals("Seat 14C", cm.primaryClip!!.getItemAt(0).text.toString())
+        assertEquals(listOf("live1", "live2"), e.core.desktopClipsApplied)
+        assertEquals(2, e.plans.size)
+        assertTrue(e.model.desktopClipArmed)
+    }
+
+    @Test fun aWindowWhenSetExpires() {
+        // Case: a 25 s window (set for the test); Downloading on open; 25 s pass; the file is ready and History changes.
+        // Expected: not armed any more; the core is not asked again; nothing written; not applied. A new open writes it.
+        val e = env(windowMs = 25_000)
         val c = clip("w1", FavoriteKind.FILE, "Plan.pdf", "application/pdf")
         e.core.desktopClipAnswer = DesktopClip(c, DesktopClipAction.Downloading)
         open(e)

@@ -263,6 +263,13 @@ final class AppModel {
     func didBecomeActive() async {
         ActivityLog.info("life", "Foreground")
         await start()
+        if onboarding == nil {
+            // Before anything slow (StoreKit, invites, nearby, the Share inbox): what was just
+            // copied on my computer should be ready to paste as soon as possible. My own copy
+            // first: the core then keeps it if it is newer than the computer's.
+            await checkClipboardOnOpen()
+            await armDesktopClip()
+        }
         // Back from the App Store sheet, Settings or another app: read the subscription again, so
         // a purchase, renewal or cancellation shows without restarting the app.
         await subscription.refresh()
@@ -271,16 +278,12 @@ final class AppModel {
         if incomingJoin == nil { incomingJoin = await core.pendingJoinRequest() }
         await reloadNearby()
         await ingestInbox()
-        if onboarding == nil {
-            // My own copy first: the core then sees it and keeps it if it is newer than the computer's.
-            await checkClipboardOnOpen()
-            await armDesktopClip()
-        }
     }
 
     /// Scene went to the background: let the core finish its batch inside a background-task window.
     func didEnterBackground() {
         ActivityLog.info("life", "Background")
+        DeviceLogMirror.shared.flush()
         desktopClipArmedUntil = nil
         let app = UIApplication.shared
         let box = BackgroundTaskBox()
@@ -310,6 +313,7 @@ final class AppModel {
             }
             if !coordinator.isForeground { await core.setForeground(false) }
         }
+        DeviceLogMirror.shared.flush()
         scheduleRefresh()
     }
 
@@ -452,9 +456,10 @@ final class AppModel {
 
     // MARK: Computer clip → phone clipboard
 
-    /// How long after opening a clip copied on my computer may still land on the clipboard (it
-    /// may arrive by sync or finish downloading a moment later).
-    @ObservationIgnored var desktopClipWindow: TimeInterval = 25
+    /// How long after opening a clip copied on my computer may still land on the clipboard.
+    /// `nil` (the app): the whole time the app is open, so a copy made on the computer while
+    /// FaveShare is on screen lands too. Tests set a short window.
+    @ObservationIgnored var desktopClipWindow: TimeInterval?
     @ObservationIgnored private(set) var desktopClipArmedUntil: Date?
     @ObservationIgnored private var desktopClipRunning = false
     @ObservationIgnored private var desktopClipAskAgain = false
@@ -463,9 +468,10 @@ final class AppModel {
 
     var desktopClipArmed: Bool { (desktopClipArmedUntil ?? .distantPast) > Date() }
 
-    /// On open: ask the core now and on every History change for the next `desktopClipWindow` seconds.
+    /// On open: ask the core now and on every History change while the app is open (or for
+    /// `desktopClipWindow` seconds when set).
     func armDesktopClip() async {
-        desktopClipArmedUntil = Date().addingTimeInterval(desktopClipWindow)
+        desktopClipArmedUntil = desktopClipWindow.map { Date().addingTimeInterval($0) } ?? .distantFuture
         await applyDesktopClip()
     }
 
@@ -492,8 +498,8 @@ final class AppModel {
                 ActivityLog.info("clip", "Clip \(ActivityLog.short(c.id)) from my computer could not be put on the clipboard (\(c.kind.rawValue))")
                 return
             }
+            // Stay armed: the next copy on the computer lands too (the core never repeats this one).
             await core.markDesktopClipApplied(id: c.id)
-            desktopClipArmedUntil = nil
             ActivityLog.info("clip", "Put a clip from my computer on the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
             show(SendText.arrivalToast(kinds: [c.kind], from: name, copied: true), icon: "doc.on.clipboard.fill")
         case .downloading:
@@ -502,8 +508,8 @@ final class AppModel {
             ActivityLog.info("clip", "Getting a clip from my computer for the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
             show(String(localized: "Getting what you copied on \(name)…"), icon: "arrow.down.circle")
         case .tooBig:
+            // Stay armed: the next copy on the computer lands too (the core never repeats this one).
             await core.markDesktopClipApplied(id: c.id)
-            desktopClipArmedUntil = nil
             ActivityLog.info("clip", "Clip from my computer too big for the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
             show(String(localized: "What you copied on \(name) is too big to get automatically. Download it in History."), icon: "arrow.down.doc")
         }
@@ -958,6 +964,42 @@ final class AppModel {
             await core.syncNow()
             show(String(localized: "Connecting to \(endpoint.host):\(String(endpoint.port))…"), icon: "network")
         } catch { showError(error) }
+    }
+
+    // MARK: Activity log → my computer
+
+    /// My computers the activity log can be sent to (Settings › Activity log), computers only.
+    func activityLogTargets() async -> [SendTarget] {
+        SendText.ordered(((try? await core.sendTargets()) ?? []).filter { $0.kind.isComputer })
+    }
+
+    /// Settings › Send activity log to …: the merged log as one file over FaveShare's own link.
+    /// The Mac keeps it in `received-logs` instead of History (docs/activity-log.md). Not gated
+    /// by the subscription: it is for fixing problems. Returns whether it arrived.
+    @discardableResult
+    func sendActivityLog(to target: SendTarget, deviceName: String = CoreProvider.deviceName) async -> Bool {
+        ActivityLog.ui("Tapped Send activity log to \(target.name)")
+        let file: URL
+        do {
+            file = try ActivityLog.exportToTemporaryFile(deviceName: deviceName)
+        } catch {
+            showError(error)
+            return false
+        }
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let item = SendItem(kind: .file, name: file.lastPathComponent, mime: "text/plain", fileURL: file)
+        do {
+            let outcome = try await core.sendItems(to: target.id, items: [item], progress: nil)
+            if let problem = SendText.message(for: outcome, itemCount: 1, target: target.name) {
+                show(problem, icon: "exclamationmark.triangle.fill", tint: LP.coral)
+                return false
+            }
+            show(SendText.sent(to: target.name), icon: "paperplane.fill")
+            return true
+        } catch {
+            show(SendText.message(for: error, target: target.name), icon: "exclamationmark.triangle.fill", tint: LP.coral)
+            return false
+        }
     }
 
     // MARK: Toasts
