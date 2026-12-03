@@ -69,6 +69,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**Bật Lịch sử để ghi lại những gì bạn sao chép.** macOS có thể hỏi liệu FaveShare có được dán từ các app khác không. Hãy chọn **Luôn cho phép** để Lịch sử luôn cập nhật.</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**Hãy cập nhật FaveShare trên %1$s.** Đồng bộ với thiết bị này đang tạm dừng cho đến khi cả hai chạy phiên bản tương thích. Không có gì bị mất.</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS đang chặn quyền truy cập bảng nhớ tạm.** Hãy cho phép FaveShare dán từ các app khác trong Cài đặt hệ thống › Quyền riêng tư &amp; Bảo mật.</string>
+    <string name="s_1_day_2d8a6f">1 ngày</string>
     <string name="s_1_day_left_acfdca">Còn 1 ngày</string>
     <string name="s_1_item_19884f">1 mục</string>
     <string name="s_1_note_8ff604">1 ghi chú</string>
@@ -107,6 +108,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">Đã có trong FaveShare, không lưu hai lần: %1$d</string>
     <string name="already_in_favorites">Đã có trong Yêu thích</string>
     <string name="already_saved_in_x_added_here_too">Đã lưu trong “%1$s”. Cũng đã thêm vào đây.</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">Cũng áp dụng cho ảnh và tệp bạn sao chép trên các thiết bị khác của mình. Các tệp lớn hơn đến dưới dạng bản xem trước và được tải xuống khi bạn mở hoặc bật Giữ ngoại tuyến. Chỉ tải xuống qua Wi-Fi.</string>
     <string name="also_bring_in_pdfs_photos_and_scans">Đưa cả PDF, ảnh và bản quét vào</string>
     <string name="always">Luôn luôn</string>
     <string name="android_phone">Điện thoại Android</string>
@@ -126,7 +128,6 @@
     <string name="away">Ở xa</string>
     <string name="back">Quay lại</string>
     <string name="back_on_wi_fi">Đã có Wi-Fi trở lại</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">Các tệp lớn hơn đến dưới dạng bản xem trước và được tải xuống khi bạn mở hoặc bật Giữ ngoại tuyến. Chỉ tải xuống qua Wi-Fi.</string>
     <string name="blocked_in_system_settings">Bị chặn trong Cài đặt hệ thống</string>
     <string name="both_devices_then_share_all_favorites_f333c2">Khi đó cả hai thiết bị chia sẻ mọi mục yêu thích, kể cả Chỉ mình tôi.</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">Cả hai phiên bản đều an toàn. Hãy chọn phiên bản để giữ.</string>
@@ -332,6 +333,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">“Quyền truy cập đầy đủ vào ổ đĩa” đã bật. FaveShare chỉ đọc tệp của Ghi chú, không bao giờ thay đổi chúng.</string>
     <string name="general">Chung</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Chỉ nhận nội dung nhóm chia sẻ trong bộ sưu tập Nhóm. Mục yêu thích của bạn vẫn là Chỉ mình tôi.</string>
+    <string name="getting_what_you_copied_on_x">Đang lấy nội dung bạn đã sao chép trên %1$s…</string>
     <string name="give_the_collection_a_name">Hãy đặt tên cho bộ sưu tập.</string>
     <string name="give_this_device_a_name">Hãy đặt tên cho thiết bị này.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Đặt tên cho iPhone này để các thiết bị khác phân biệt được.</string>
@@ -609,6 +611,7 @@
     <string name="put_all_notes_in">Đặt tất cả ghi chú vào</string>
     <string name="put_all_reminders_in">Đặt tất cả lời nhắc vào</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Đưa các mục gửi từ thiết bị khác của bạn vào bảng nhớ tạm</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Đưa nội dung tôi sao chép trên máy tính vào bảng nhớ tạm của điện thoại này</string>
     <string name="qr_code">Mã QR</string>
     <string name="quick_look">Xem nhanh</string>
     <string name="quick_panel_306480">Bảng nhanh</string>
@@ -908,8 +911,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Đang chờ Wi-Fi hoặc Ethernet</string>
     <string name="waiting_for_someone_on_x">Đang chờ ai đó trên %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">Bạn muốn làm gì với %1$d mục yêu thích của thiết bị này? Các mục yêu thích đã xóa sẽ chuyển đến Đã xóa gần đây trên tất cả thiết bị của bạn trong 30 ngày.</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">Những gì bạn sao chép hiện trong Lịch sử trên thiết bị khác của bạn, không bao giờ trên thiết bị của người khác. Ảnh và tệp chỉ tải về khi bạn chạm vào chúng ở đó, và bản đã tải sẽ bị xóa sau thời gian bạn chọn.</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">Những gì bạn sao chép sẽ hiện trong Lịch sử trên thiết bị khác của bạn. Ảnh và tệp chỉ tải về khi bạn bấm Tải về ở đó.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">Nội dung bạn sao chép trên %1$s quá lớn để tự động lấy. Hãy tải xuống trong Lịch sử.</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">Những gì bạn sao chép hiện trong Lịch sử trên thiết bị khác của bạn, không bao giờ trên thiết bị của người khác. Ảnh và tệp đến 200 MB tự tải về khi FaveShare đang mở, và bản đã tải sẽ bị xóa sau thời gian bạn chọn.</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">Những gì bạn sao chép sẽ hiện trong Lịch sử trên thiết bị khác của bạn. Ảnh và tệp đến 200 MB tự tải về; với tệp lớn hơn, hãy bấm Tải về.</string>
     <string name="where_it_lives">Vị trí lưu</string>
     <string name="whose_device_is_this_mac">Máy Mac này của ai?</string>
     <string name="whose_iphone_is_this">iPhone này của ai?</string>
@@ -970,6 +974,7 @@
     <string name="this_person">người này</string>
     <string name="today_2dd2be">hôm nay</string>
     <string name="yesterday">hôm qua</string>
+    <string name="your_computer">máy tính của bạn</string>
     <string name="your_other_device">thiết bị kia của bạn</string>
     <string name="x_devices_fecbf4">· %1$d thiết bị</string>
     <string name="x_arrived_from_x">“%1$s” đã đến từ %2$s</string>

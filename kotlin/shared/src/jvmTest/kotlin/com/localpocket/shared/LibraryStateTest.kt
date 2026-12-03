@@ -281,13 +281,14 @@ class FavoriteDetailStateTest {
 
     @Test
     fun downloadProgressFollowsTransferEvents() = runTest {
-        // Case: a phone fake receives a 50 MB file from a linked desktop (auto-download 20 MB),
-        // then downloads it.
+        // Case: a phone fake with "Download automatically" set to 20 MB receives a 50 MB file from a
+        // linked desktop, then downloads it.
         // Expected: the item arrives REMOTE ("Downloads when opened" here); download() returns REMOTE
         // and afterwards the detail is LOCAL with no progress.
         val mac = FakeCore("Mac", DeviceKind.MAC, seed = false, hasGroup = true, now = TickClock())
         val phone = FakeCore("Phone", DeviceKind.ANDROID, seed = false, hasGroup = true, now = TickClock())
         FakeCore.link(mac, phone)
+        phone.updateSettings(phone.settings().copy(phoneAutoDownloadMB = 20))
         val f = File.createTempFile("big", ".mov").apply { deleteOnExit() }
         java.io.RandomAccessFile(f, "rw").use { it.setLength(50L * 1_048_576) }
         val id = mac.importFile(f.path, null, null).favoriteId

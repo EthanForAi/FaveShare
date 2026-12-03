@@ -683,7 +683,8 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
 
     /// The bytes of clips copied on another device, until downloaded.
     private var receivedFiles: [String: Data] = [:]
-    /// `downloadClip` finishes at once; false leaves it downloading until `simulateClipDownloadFinished`.
+    /// `downloadClip` and automatic downloads finish at once; false leaves them downloading until
+    /// `simulateClipDownloadFinished`.
     public var finishClipDownloads = true
     /// How long a received file is kept: the clipboard file setting, like the core.
     private var clipFileTTL: TimeInterval { TimeInterval(lock.withLock { _settings.clipFileMinutes }) * 60 }
@@ -692,17 +693,21 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         lock.withLock { if let i = clips.firstIndex(where: { $0.id == id }) { change(&clips[i]) } }
     }
 
-    /// An image, video or file copied on `device` arrives in History, as the core shows it: not
-    /// downloaded, "Download until" copy time + the clipboard file setting, with the sender's
-    /// preview if it came with the offer (pass nil and use `simulateClipPreviewArrived` for one that
-    /// comes later). Text copied elsewhere arrives as plain text.
+    /// An image, video or file copied on `device` (one of my devices: teammates' clips never reach
+    /// the core) arrives in History, as the core shows it: "Download until" copy time + the clipboard
+    /// file setting, with the sender's preview if it came with the offer (pass nil and use
+    /// `simulateClipPreviewArrived` for one that comes later). Like the core, it then downloads by
+    /// itself when it qualifies (`autoDownloadClips`); otherwise it waits for a tap. `byteSize` is
+    /// the size the offer claims (default: the size of `data`), to simulate a file over a limit.
+    /// Text copied elsewhere arrives as plain text.
     @discardableResult
     public func simulateReceivedClip(kind: FavoriteKind = .image, text: String? = nil, data: Data, mime: String? = nil,
-                                     from device: String = "iPhone 17", preview: Data? = nil, copiedAt: Date = Date()) -> String {
+                                     from device: String = "iPhone 17", preview: Data? = nil, copiedAt: Date = Date(),
+                                     byteSize: Int64? = nil) -> String {
         let id = Self.newId()
         let textual = kind.isTextual
         let c = HistoryClip(id: id, kind: kind, text: text ?? (textual ? String(decoding: data, as: UTF8.self) : CoreText.kindWord(kind)),
-                            sourceApp: nil, copiedAt: copiedAt, byteSize: Int64(data.count),
+                            sourceApp: nil, copiedAt: copiedAt, byteSize: byteSize ?? Int64(data.count),
                             // Like the core: a received file lives in the shared file store, not the History
                             // cache, so the core reports it as an expired temporary copy (apps show the
                             // "Download until / Here until" wording instead).
@@ -717,16 +722,54 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             if let preview, !textual { clipThumbs[id] = preview }
         }
         emit(.historyChanged)
+        autoDownloadClips()
         return id
     }
 
-    /// Sample photos copied on "iPhone 17" for the app's mock mode and screen snapshots: one not
-    /// downloaded (its preview came along) and one downloaded, older than the other sample clips.
-    /// Not part of the default sample, whose exact History the tests rely on.
+    /// Like the core (`CLIP_AUTO_DOWNLOAD_MAX_BYTES`): the most an image, video or file copied on
+    /// another of my devices may weigh to download by itself; bigger ones wait for a tap.
+    public static let clipAutoDownloadMaxBytes: Int64 = 200 * 1_048_576
+
+    /// Like the core's `clip_auto_download_limit`: a computer takes up to the cap; a phone also
+    /// follows "Download automatically" (-1 Always = the cap, 0 = nothing by itself).
+    private var clipAutoDownloadLimit: Int64 {
+        let cap = Self.clipAutoDownloadMaxBytes
+        guard deviceKind.isPhone else { return cap }
+        let mb = lock.withLock { _settings.phoneAutoDownloadMB }
+        return mb < 0 ? cap : min(Int64(mb) * 1_048_576, cap)
+    }
+
+    /// Like the core's `auto_download_clips`: every received image, video or file that is still in
+    /// its window, not requested or downloaded yet, and no bigger than the limit starts downloading
+    /// (and, with `finishClipDownloads`, finishes at once). Needs clipboard sharing and History on.
+    /// Never touches any clipboard.
+    private func autoDownloadClips() {
+        let (on, ttl) = lock.withLock { (_settings.clipboardSync && _settings.historyEnabled, TimeInterval(_settings.clipFileMinutes) * 60) }
+        let limit = clipAutoDownloadLimit
+        guard on, limit > 0 else { return }
+        let now = Date()
+        let ids: [String] = lock.withLock {
+            clips.filter { c in
+                guard let r = c.receivedFile, !r.requested, !r.downloaded, !c.sent, receivedFiles[c.id] != nil,
+                      c.copiedAt.addingTimeInterval(ttl) >= now, let size = c.byteSize, size <= limit else { return false }
+                return true
+            }.map(\.id)
+        }
+        guard !ids.isEmpty else { return }
+        ids.forEach { id in updateClip(id) { $0.receivedFile?.requested = true } }
+        emit(.historyChanged)
+        if finishClipDownloads { ids.forEach { simulateClipDownloadFinished(id: $0) } }
+    }
+
+    /// Samples copied on "iPhone 17" for the app's mock mode and screen snapshots, older than the
+    /// other sample clips: a 480 MB video over the automatic-download cap (not downloaded; its
+    /// preview came along) and a photo that downloaded by itself. Not part of the default sample,
+    /// whose exact History the tests rely on.
     public func seedReceivedSamples() {
         let now = Date()
-        simulateReceivedClip(kind: .image, data: Self.sampleJPEG(width: 1600, height: 1200), mime: "image/jpeg",
-                             preview: Self.sampleJPEG(width: 240, height: 180), copiedAt: now.addingTimeInterval(-1000))
+        simulateReceivedClip(kind: .video, data: Self.sampleJPEG(width: 1600, height: 1200), mime: "video/quicktime",
+                             preview: Self.sampleJPEG(width: 240, height: 180), copiedAt: now.addingTimeInterval(-1000),
+                             byteSize: 480 * 1_048_576)
         let here = simulateReceivedClip(kind: .image, data: Self.sampleJPEG(width: 1200, height: 1600), mime: "image/jpeg",
                                         preview: Self.sampleJPEG(width: 180, height: 240), copiedAt: now.addingTimeInterval(-1500))
         simulateClipDownloadFinished(id: here)
@@ -1206,6 +1249,8 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         _settings = s
         emit(.syncStatusChanged)
         if !s.syncPaused { flush() }
+        // Like the core: a bigger limit (or sharing turned back on) starts what now qualifies.
+        autoDownloadClips()
     }
     public func storageReport() async throws -> StorageReport {
         let fav = lock.withLock { favs.values.compactMap { $0.s.localState == .local ? $0.s.byteSize : nil }.reduce(0, +) }

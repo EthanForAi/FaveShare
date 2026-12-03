@@ -69,6 +69,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**履歴をオンにすると、コピーした内容が記録されます。**macOSから、FaveShareが他のAppからペーストすることを許可するか尋ねられる場合があります。履歴が最新に保たれるよう、**「常に許可」**を選択してください。</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**%1$sのFaveShareをアップデートしてください。**両方が互換性のあるバージョンになるまで、同期は一時停止されます。失われるデータはありません。</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOSがクリップボードへのアクセスをブロックしています。**システム設定 › プライバシーとセキュリティで、FaveShareが他のAppからペーストすることを許可してください。</string>
+    <string name="s_1_day_2d8a6f">1日</string>
     <string name="s_1_day_left_acfdca">残り1日</string>
     <string name="s_1_item_19884f">1項目</string>
     <string name="s_1_note_8ff604">1 件のメモ</string>
@@ -107,6 +108,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">すでにFaveShareにあり、二重に保存しなかったもの：%1$d</string>
     <string name="already_in_favorites">すでにお気に入りに入っています</string>
     <string name="already_saved_in_x_added_here_too">「%1$s」にはすでに保存されています。ここにも追加しました。</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">ほかのデバイスでコピーした画像やファイルにも適用されます。大きなファイルはプレビューとして届き、開くとき、または「オフラインで保持」をオンにするとダウンロードされます。ダウンロードにはWi-Fiのみ使用します。</string>
     <string name="also_bring_in_pdfs_photos_and_scans">PDF、写真、スキャンも読み込む</string>
     <string name="always">常に</string>
     <string name="android_phone">Androidスマートフォン</string>
@@ -126,7 +128,6 @@
     <string name="away">離れています</string>
     <string name="back">戻る</string>
     <string name="back_on_wi_fi">Wi-Fiに復帰</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">大きなファイルはプレビューとして届き、開くとき、または「オフラインで保持」をオンにするとダウンロードされます。ダウンロードにはWi-Fiのみ使用します。</string>
     <string name="blocked_in_system_settings">システム設定でブロック中</string>
     <string name="both_devices_then_share_all_favorites_f333c2">両方のデバイスで、「自分のみ」を含むすべてのお気に入りを共有します。</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">両方のバージョンは安全です。残すほうを選択してください。</string>
@@ -332,6 +333,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">フルディスクアクセスはオンです。FaveShareはメモのファイルを読むだけで、変更することはありません。</string>
     <string name="general">一般</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">チームのコレクションで共有されたものだけが届きます。自分のお気に入りは「自分のみ」のままです。</string>
+    <string name="getting_what_you_copied_on_x">%1$s でコピーしたものを取得中…</string>
     <string name="give_the_collection_a_name">コレクションに名前を付けてください。</string>
     <string name="give_this_device_a_name">このデバイスに名前を付けてください。</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">ほかのデバイスで見分けられるように、このiPhoneに名前を付けましょう。</string>
@@ -609,6 +611,7 @@
     <string name="put_all_notes_in">すべてのメモの保存先</string>
     <string name="put_all_reminders_in">すべてのリマインダーの保存先</string>
     <string name="put_items_sent_from_your_other_devices_15de29">ほかの機器から送られた項目をクリップボードに入れる</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">パソコンでコピーしたものをこのスマートフォンのクリップボードに入れる</string>
     <string name="qr_code">QRコード</string>
     <string name="quick_look">クイックルック</string>
     <string name="quick_panel_306480">クイックパネル</string>
@@ -908,8 +911,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Wi-FiまたはEthernet待ち</string>
     <string name="waiting_for_someone_on_x">%1$sで応答を待っています…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">このコレクションの%1$d件のお気に入りをどうしますか?削除したお気に入りは、すべてのデバイスの「最近削除した項目」に30日間移動します。</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">コピーしたものは自分のほかのデバイスの履歴にだけ表示され、ほかの人には表示されません。画像やファイルはそこでタップしたときだけダウンロードされ、ダウンロードしたコピーは選んだ時間が過ぎると削除されます。</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">コピーしたものはほかのデバイスの履歴に表示されます。画像やファイルは、そこで「ダウンロード」をクリックしたときだけダウンロードされます。</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">%1$sでコピーしたものは大きすぎて自動では取得できません。履歴からダウンロードしてください。</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">コピーしたものは自分のほかのデバイスの履歴にだけ表示され、ほかの人には表示されません。200 MBまでの画像やファイルはFaveShareを開いている間に自動でダウンロードされ、ダウンロードしたコピーは選んだ時間が過ぎると削除されます。</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">コピーしたものはほかのデバイスの履歴に表示されます。200 MBまでの画像やファイルは自動でダウンロードされます。それより大きいものは「ダウンロード」をクリックしてください。</string>
     <string name="where_it_lives">保存場所</string>
     <string name="whose_device_is_this_mac">このMacは誰のものですか？</string>
     <string name="whose_iphone_is_this">このiPhoneは誰のものですか？</string>
@@ -970,6 +974,7 @@
     <string name="this_person">この人</string>
     <string name="today_2dd2be">今日</string>
     <string name="yesterday">昨日</string>
+    <string name="your_computer">パソコン</string>
     <string name="your_other_device">もう一方のデバイス</string>
     <string name="x_devices_fecbf4">· %1$d台のデバイス</string>
     <string name="x_arrived_from_x">「%1$s」が%2$sから届きました</string>

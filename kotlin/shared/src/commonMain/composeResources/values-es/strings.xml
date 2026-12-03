@@ -69,6 +69,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**Activa el historial para registrar lo que copias.** Es posible que macOS pregunte si FaveShare puede pegar desde otras apps. Elige **Permitir siempre** para que el historial funcione bien.</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**Actualiza FaveShare en %1$s.** La sincronización con él está en pausa hasta que ambos tengan una versión compatible. No se pierde nada.</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS está bloqueando el acceso al portapapeles.** Permite que FaveShare pegue desde otras apps en Ajustes del Sistema › Privacidad y seguridad.</string>
+    <string name="s_1_day_2d8a6f">1 día</string>
     <string name="s_1_day_left_acfdca">Queda 1 día</string>
     <string name="s_1_item_19884f">1 elemento</string>
     <string name="s_1_note_8ff604">1 nota</string>
@@ -107,6 +108,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">Ya en FaveShare, no se guardaron dos veces: %1$d</string>
     <string name="already_in_favorites">Ya está en Favoritos</string>
     <string name="already_saved_in_x_added_here_too">Ya estaba guardado en «%1$s». También se añadió aquí.</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">También se aplica a las imágenes y archivos que copias en tus otros dispositivos. Los archivos más grandes llegan como vista previa y se descargan al abrirlos o al activar Mantener sin conexión. Las descargas solo usan Wi-Fi.</string>
     <string name="also_bring_in_pdfs_photos_and_scans">Traer también PDF, fotos y escaneos</string>
     <string name="always">Siempre</string>
     <string name="android_phone">Teléfono Android</string>
@@ -126,7 +128,6 @@
     <string name="away">No está cerca</string>
     <string name="back">Atrás</string>
     <string name="back_on_wi_fi">De nuevo con Wi-Fi</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">Los archivos más grandes llegan como vista previa y se descargan al abrirlos o al activar Mantener sin conexión. Las descargas solo usan Wi-Fi.</string>
     <string name="blocked_in_system_settings">Bloqueado en Ajustes del Sistema</string>
     <string name="both_devices_then_share_all_favorites_f333c2">Ambos dispositivos compartirán todos los favoritos, incluidos los de Solo yo.</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">Ambas versiones están a salvo. Elige la que quieres conservar.</string>
@@ -332,6 +333,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">El acceso total al disco está activado. FaveShare solo lee los archivos de Notas, nunca los cambia.</string>
     <string name="general">General</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Recibe solo lo que el equipo comparte en colecciones del equipo. Tus favoritos siguen siendo Solo yo.</string>
+    <string name="getting_what_you_copied_on_x">Trayendo lo que copiaste en %1$s…</string>
     <string name="give_the_collection_a_name">Ponle un nombre a la colección.</string>
     <string name="give_this_device_a_name">Ponle un nombre a este dispositivo.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Ponle un nombre a este iPhone para que tus otros dispositivos lo distingan.</string>
@@ -609,6 +611,7 @@
     <string name="put_all_notes_in">Poner todas las notas en</string>
     <string name="put_all_reminders_in">Poner todos los recordatorios en</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Poner en el portapapeles lo que envíes desde tus otros dispositivos</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Poner lo que copio en mi ordenador en el portapapeles de este teléfono</string>
     <string name="qr_code">Código QR</string>
     <string name="quick_look">Vista rápida</string>
     <string name="quick_panel_306480">Panel rápido</string>
@@ -908,8 +911,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Esperando Wi-Fi o Ethernet</string>
     <string name="waiting_for_someone_on_x">Esperando a alguien en %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">¿Qué quieres hacer con sus favoritos (%1$d)? Los favoritos eliminados pasan a Eliminados recientemente en todos tus dispositivos durante 30 días.</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">Lo que copias aparece en el historial de tus otros dispositivos, nunca en los de otras personas. Las imágenes y los archivos solo se descargan cuando los tocas allí, y la copia descargada se borra tras el tiempo que elijas.</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">Lo que copias aparece en el historial de tus otros dispositivos. Las imágenes y los archivos solo se descargan cuando haces clic en Descargar allí.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">Lo que copiaste en %1$s es demasiado grande para obtenerlo automáticamente. Descárgalo en Historial.</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">Lo que copias aparece en el historial de tus otros dispositivos, nunca en los de otras personas. Las imágenes y los archivos de hasta 200 MB se descargan solos mientras FaveShare está abierto, y la copia descargada se borra tras el tiempo que elijas.</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">Lo que copias aparece en el historial de tus otros dispositivos. Las imágenes y los archivos de hasta 200 MB se descargan solos; para los más grandes, haz clic en Descargar.</string>
     <string name="where_it_lives">Dónde está</string>
     <string name="whose_device_is_this_mac">¿De quién es este Mac?</string>
     <string name="whose_iphone_is_this">¿De quién es este iPhone?</string>
@@ -970,6 +974,7 @@
     <string name="this_person">esta persona</string>
     <string name="today_2dd2be">hoy</string>
     <string name="yesterday">ayer</string>
+    <string name="your_computer">tu ordenador</string>
     <string name="your_other_device">tu otro dispositivo</string>
     <string name="x_devices_fecbf4">· %1$d dispositivos</string>
     <string name="x_arrived_from_x">«%1$s» llegó desde %2$s</string>

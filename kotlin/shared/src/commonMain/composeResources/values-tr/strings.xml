@@ -69,6 +69,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**Kopyaladıklarınızı kaydetmek için Geçmiş'i açın.** macOS, FaveShare'in diğer uygulamalardan yapıştırıp yapıştıramayacağını sorabilir. Geçmiş'in güncel kalması için **Her Zaman İzin Ver**'i seçin.</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**%1$s aygıtında FaveShare'i güncelleyin.** İkisi de uyumlu bir sürümü çalıştırana kadar eşitleme duraklatılır. Hiçbir şey kaybolmaz.</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS pano erişimini engelliyor.** Sistem Ayarları › Gizlilik ve Güvenlik bölümünde FaveShare'in diğer uygulamalardan yapıştırmasına izin verin.</string>
+    <string name="s_1_day_2d8a6f">1 gün</string>
     <string name="s_1_day_left_acfdca">1 gün kaldı</string>
     <string name="s_1_item_19884f">1 öğe</string>
     <string name="s_1_note_8ff604">1 not</string>
@@ -107,6 +108,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">Zaten FaveShare'de, iki kez kaydedilmedi: %1$d</string>
     <string name="already_in_favorites">Zaten Favoriler'de</string>
     <string name="already_saved_in_x_added_here_too">Zaten “%1$s” içinde kayıtlı. Buraya da eklendi.</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">Diğer cihazlarınızda kopyaladığınız görüntüler ve dosyalar için de geçerlidir. Daha büyük dosyalar önizleme olarak gelir ve siz açtığınızda veya Çevrimdışı sakla'yı açtığınızda indirilir. İndirmeler yalnızca Wi-Fi kullanır.</string>
     <string name="also_bring_in_pdfs_photos_and_scans">PDF'leri, fotoğrafları ve taramaları da getir</string>
     <string name="always">Her zaman</string>
     <string name="android_phone">Android telefon</string>
@@ -126,7 +128,6 @@
     <string name="away">Uzakta</string>
     <string name="back">Geri</string>
     <string name="back_on_wi_fi">Wi-Fi'ye geri döndü</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">Daha büyük dosyalar önizleme olarak gelir ve siz açtığınızda veya Çevrimdışı sakla'yı açtığınızda indirilir. İndirmeler yalnızca Wi-Fi kullanır.</string>
     <string name="blocked_in_system_settings">Sistem Ayarları'nda engellendi</string>
     <string name="both_devices_then_share_all_favorites_f333c2">Ardından iki cihaz, Yalnızca ben dahil tüm favorileri paylaşır.</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">Her iki sürüm de güvende. Saklanacak olanı seçin.</string>
@@ -332,6 +333,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Tam Disk Erişimi açık. FaveShare, Notlar'ın dosyalarını yalnızca okur, asla değiştirmez.</string>
     <string name="general">Genel</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Yalnızca ekibin Ekip koleksiyonlarında paylaştıklarını alır. Kendi favorileriniz Yalnızca ben olarak kalır.</string>
+    <string name="getting_what_you_copied_on_x">%1$s cihazında kopyaladığınız alınıyor…</string>
     <string name="give_the_collection_a_name">Koleksiyona bir ad verin.</string>
     <string name="give_this_device_a_name">Bu aygıta bir ad verin.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Diğer cihazlarınızın ayırt edebilmesi için bu iPhone'a bir ad verin.</string>
@@ -609,6 +611,7 @@
     <string name="put_all_notes_in">Tüm notları şuraya koy</string>
     <string name="put_all_reminders_in">Tüm anımsatıcıları şuraya koy</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Diğer cihazlarınızdan gönderilen öğeleri panoya koy</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Bilgisayarımda kopyaladığımı bu telefonun panosuna koy</string>
     <string name="qr_code">QR kodu</string>
     <string name="quick_look">Hızlı Bakış</string>
     <string name="quick_panel_306480">Hızlı Panel</string>
@@ -908,8 +911,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Wi-Fi veya Ethernet bekleniyor</string>
     <string name="waiting_for_someone_on_x">%1$s üzerinde biri bekleniyor…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">%1$d favorisine ne olsun? Silinen favoriler 30 gün boyunca tüm aygıtlarınızda Yakınlarda Silinenler'e gider.</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">Kopyaladıklarınız diğer cihazlarınızın Geçmiş'inde görünür, asla başkasınınkinde değil. Görüntüler ve dosyalar yalnızca orada dokunduğunuzda iner ve indirilen kopya seçtiğiniz süreden sonra silinir.</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">Kopyaladıklarınız diğer cihazlarınızın Geçmiş'inde görünür. Görüntüler ve dosyalar yalnızca orada İndir'e tıkladığınızda iner.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">%1$s üzerinde kopyaladığın otomatik alınamayacak kadar büyük. Geçmiş'ten indir.</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">Kopyaladıklarınız diğer cihazlarınızın Geçmiş'inde görünür, asla başkasınınkinde değil. 200 MB'a kadar görüntüler ve dosyalar FaveShare açıkken kendiliğinden iner ve indirilen kopya seçtiğiniz süreden sonra silinir.</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">Kopyaladıklarınız diğer cihazlarınızın Geçmiş'inde görünür. 200 MB'a kadar görüntüler ve dosyalar kendiliğinden iner; daha büyükleri için İndir'e tıklayın.</string>
     <string name="where_it_lives">Nerede bulunur</string>
     <string name="whose_device_is_this_mac">Bu Mac kimin?</string>
     <string name="whose_iphone_is_this">Bu iPhone kimin?</string>
@@ -970,6 +974,7 @@
     <string name="this_person">bu kişi</string>
     <string name="today_2dd2be">bugün</string>
     <string name="yesterday">dün</string>
+    <string name="your_computer">bilgisayarınız</string>
     <string name="your_other_device">diğer cihazınız</string>
     <string name="x_devices_fecbf4">· %1$d cihaz</string>
     <string name="x_arrived_from_x">“%1$s”, %2$s aygıtından geldi</string>

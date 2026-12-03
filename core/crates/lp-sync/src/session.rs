@@ -1896,6 +1896,8 @@ impl Engine {
         {
             tracing::warn!(error = %e, "storing received clips failed");
         }
+        // Received images and files may now be wanted (automatic download): plan downloads.
+        self.assets_dirty = true;
         Ok(())
     }
 

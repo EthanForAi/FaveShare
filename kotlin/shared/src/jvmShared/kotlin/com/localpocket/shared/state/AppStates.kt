@@ -286,7 +286,7 @@ class SettingsState(core: FaveCore, scope: CoroutineScope) : StateHolder(core, s
 
     companion object {
         /** The choices the Apple apps offer. */
-        val retentionChoices = listOf(7, 30, 90, 0)
+        val retentionChoices = listOf(1, 7, 30, 90, 0)
         val cacheLimitChoicesMB = listOf(200, 500, 1024, 2048)
         val autoDownloadChoicesMB = listOf(5, 20, 100, -1)
     }

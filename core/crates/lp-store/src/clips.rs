@@ -3,8 +3,10 @@
 //! * Offers: clips copied here (and ones received, so a third device can get them through a
 //!   second) from the last 24 hours for text and the last `clip_file_minutes` for images and
 //!   files. A file is hashed the first time it is offered; the file itself stays where it is.
-//! * Receiving: text goes into History like a local copy; a file arrives only as name, size
-//!   and hash. [`Store::download_clip`] (a tap) makes it wanted; the normal file transfer
+//! * Receiving: text goes into History like a local copy; a file arrives as name, size and
+//!   hash and downloads by itself when it qualifies (`crate::clip_auto`: my devices, inside
+//!   the window, at most 200 MB and the phone's "Download automatically" size); otherwise
+//!   [`Store::download_clip`] (a tap) makes it wanted. Either way the normal file transfer
 //!   brings it, from whichever of our devices has it, into the asset store.
 //! * Expiry ([`Store::expire_clips`]): a received file is deleted `clip_file_minutes` after it
 //!   arrived (or after it was copied, if never downloaded). The source is never touched.
@@ -360,9 +362,11 @@ impl ClipSource for Store {
         }
         let now = wall_ms();
         let ttl = self.clip_file_ttl_ms();
+        let removed = self.removed_clip_ids()?;
         let mut n = 0;
         for o in offers {
-            if o.origin == self.device {
+            // Removed from History here: the offer still going round must not bring it back.
+            if o.origin == self.device || removed.contains(&o.id) {
                 continue;
             }
             let fresh = if o.kind.is_textual() {
@@ -377,6 +381,9 @@ impl ClipSource for Store {
         if n > 0 {
             self.history().notify_changed();
         }
+        // Images and files from my devices download by themselves (`crate::clip_auto`). Also
+        // for offers that were here already: a phone gets them again each time it opens.
+        self.auto_download_clips_at(now)?;
         Ok(n)
     }
 

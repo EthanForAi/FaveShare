@@ -44,5 +44,10 @@ pub const CHUNK_BYTES: usize = 1024 * 1024;
 pub const TRASH_RETENTION_MS: u64 = 30 * 24 * 60 * 60 * 1000;
 /// A member not seen for this long is stale and must do a full reconciliation.
 pub const STALE_MEMBER_MS: u64 = 90 * 24 * 60 * 60 * 1000;
-/// Files larger than this download on demand on phones (default; user setting).
+/// The "Up to 20 MB" choice of the phone "Download automatically" setting (the default until
+/// 1.2.1; files larger than the chosen size download on demand on phones).
 pub const PHONE_AUTO_DOWNLOAD_BYTES: u64 = 20 * 1024 * 1024;
+/// Default of the phone "Download automatically" setting (`phone_auto_download_mb`): -1 = Always.
+pub const PHONE_AUTO_DOWNLOAD_DEFAULT_MB: i64 = -1;
+/// Default History retention in days (1 = 24 hours).
+pub const HISTORY_RETENTION_DEFAULT_DAYS: u32 = 1;

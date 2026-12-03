@@ -86,13 +86,15 @@ final class ClipThumbTests: XCTestCase {
     }
 
     func test_late_preview_moves_history_version_and_then_shows() async throws {
-        // Case: the app on the fake core; a photo from "MacBook" arrives without a preview; then the preview arrives.
+        // Case: the app on the fake core; a photo from "MacBook" over the automatic-download cap (so its file is not
+        // here) arrives without a preview; then the preview arrives.
         // Expected: no picture at first; History's version goes up when the preview arrives (so the row's key changes),
         // and the picture is then the 240×180 preview.
         let core = MockCore(deviceName: "iPhone", kind: .iphone, seed: false)
         let model = AppTest.model(core)
         await model.start()
-        let id = core.simulateReceivedClip(data: MockCore.sampleJPEG(width: 1600, height: 1200), from: "MacBook")
+        let id = core.simulateReceivedClip(data: MockCore.sampleJPEG(width: 1600, height: 1200), from: "MacBook",
+                                           byteSize: MockCore.clipAutoDownloadMaxBytes + 1)
         let list = try await core.history(search: "")
         let c = try XCTUnwrap(list.first { $0.id == id })
         let first = await ClipThumb.picture(for: c, preview: { await core.clipThumbnail(id: id) }, file: { nil }, render: { _ in nil })

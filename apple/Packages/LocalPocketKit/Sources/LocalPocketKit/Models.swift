@@ -633,11 +633,11 @@ public struct DuplicateGroup: Identifiable, Hashable, Sendable {
 
 public struct Settings: Hashable, Sendable {
     public var historyEnabled: Bool
-    public var historyRetentionDays: Int          // 7, 30, 90, 0 = forever
+    public var historyRetentionDays: Int          // 1 (default), 7, 30, 90, 0 = forever
     public var historyCacheLimitMB: Int           // 200, 500, 1024, 2048
     public var skipConcealed: Bool                // password managers
     public var excludedApps: [String]             // bundle ids
-    public var phoneAutoDownloadMB: Int           // 5, 20, 100, -1 = always
+    public var phoneAutoDownloadMB: Int           // 0 = never, 5, 20, 100, -1 = always (default)
     public var checkClipboardOnOpen: Bool         // iPhone
     public var syncPaused: Bool
     /// Share copied text, images and files with your other devices (never teammates).
@@ -649,8 +649,8 @@ public struct Settings: Hashable, Sendable {
     /// iPhone: on opening the app, put what I just copied on one of my computers on this phone's
     /// clipboard (the core decides which clip, `desktopClipForClipboard`).
     public var desktopClipToClipboard: Bool
-    public init(historyEnabled: Bool = true, historyRetentionDays: Int = 30, historyCacheLimitMB: Int = 500, skipConcealed: Bool = true,
-                excludedApps: [String] = [], phoneAutoDownloadMB: Int = 20, checkClipboardOnOpen: Bool = true, syncPaused: Bool = false,
+    public init(historyEnabled: Bool = true, historyRetentionDays: Int = 1, historyCacheLimitMB: Int = 500, skipConcealed: Bool = true,
+                excludedApps: [String] = [], phoneAutoDownloadMB: Int = -1, checkClipboardOnOpen: Bool = true, syncPaused: Bool = false,
                 clipboardSync: Bool = true, clipFileMinutes: Int = 30, sentToClipboard: Bool = true,
                 desktopClipToClipboard: Bool = true) {
         self.sentToClipboard = sentToClipboard

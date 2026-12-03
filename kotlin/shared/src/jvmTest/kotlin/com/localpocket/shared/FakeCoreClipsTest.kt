@@ -22,9 +22,9 @@ import kotlin.test.assertTrue
 
 /**
  * FakeCore's clipboard sharing between two of my devices, checked against the real core
- * (lp-store clips.rs, lp-ffi node.rs clip_content / history): received clips carry fromDevice and
- * receivedFile, have no content until downloaded, and show the sender's preview, also one attached
- * after the clip.
+ * (lp-store clips.rs and clip_auto.rs, lp-ffi node.rs clip_content / history): received clips carry
+ * fromDevice and receivedFile, have no content until downloaded, download by themselves when they
+ * qualify, and show the sender's preview, also one attached after the clip.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class FakeCoreClipsTest {
@@ -43,15 +43,19 @@ class FakeCoreClipsTest {
     }
     @AfterTest fun cleanUp() { tmp.deleteRecursively() }
 
+    /** The phone's "Download automatically": 0 = Never (only a tap downloads), -1 = Always. */
+    private suspend fun phoneLimit(mb: Int) = phone.updateSettings(phone.settings().copy(phoneAutoDownloadMB = mb))
+
     @Test fun aPictureCopiedOnTheMacArrivesWithoutItsFileThenThePreviewThenTheFile() = runTest {
-        // Case: the Mac records image data at t=1,000,000 ms and attaches a preview right after; the phone downloads it
-        // at t=1,060,000 ms. Clip setting: 30 minutes.
+        // Case: the phone's "Download automatically" is Never; the Mac records image data at t=1,000,000 ms and
+        // attaches a preview right after; the phone downloads it at t=1,060,000 ms. Clip setting: 30 minutes.
         // Expected: on the phone, the same id from "MacBook Air", receivedFile(requested=false, downloaded=false,
         // expires 2,800,000), stored as "Temporary copy expired", no source app; clipContent Unavailable; no preview
         // until the Mac attaches it, then exactly the Mac's bytes and a HistoryChanged on the phone. After the
         // download: receivedFile(true, true, 2,860,000) and clipContent a file holding the PNG bytes. On the Mac the
         // clip stays local (no fromDevice) and its content is the cached copy with the same bytes.
         val events = mutableListOf<CoreEvent>()
+        phoneLimit(0)
         backgroundScope.launch(Dispatchers.Unconfined) { phone.events().collect { events.add(it) } }
         runCurrent()
         val id = mac.recordClip(NewClip(NewClip.Content.ImageData(png, "image/png"), "Preview"))!!
@@ -95,11 +99,13 @@ class FakeCoreClipsTest {
     }
 
     @Test fun whileThePhoneIsAwayTheClipAndItsPreviewWaitAndADownloadWaitsForTheMac() = runTest {
-        // Case: the phone's network is off; the Mac copies a file "menu.pdf" and attaches a preview; the network comes
-        // back. Then the Mac goes offline and the phone taps download; the Mac comes back.
+        // Case: the phone's "Download automatically" is Never and its network is off; the Mac copies a file "menu.pdf"
+        // and attaches a preview; the network comes back. Then the Mac goes offline and the phone taps download; the
+        // Mac comes back.
         // Expected: nothing on the phone while away; after: the PDF with the preview; the download stays
         // requested (not downloaded, content Unavailable) while the Mac is away and is downloaded once it is back.
         val pdf = File(tmp, "menu.pdf").apply { writeBytes(byteArrayOf(1, 2, 3)) }
+        phoneLimit(0)
         phone.setNetworkAllowed(false)
         val id = mac.recordClip(NewClip(NewClip.Content.File(pdf.path, false), null))!!
         mac.setClipThumbnail(id, jpeg)
@@ -159,7 +165,7 @@ class FakeCoreClipsTest {
     }
 
     @Test fun clipPicturesOnTheReceivingDeviceFollowTheFakeCore() = runTest {
-        // Case: end to end with ClipPictures on the phone: the Mac copies a photo (file "file:800x600"); the phone's row
+        // Case: end to end with ClipPictures on the phone ("Download automatically" Never): the Mac copies a photo (file "file:800x600"); the phone's row
         // loads before the preview came, then after (preview "preview:240x180"); then the phone downloads it and the
         // large view loads.
         // Expected: row null, then the preview at 160×120; large after download = the file at 800×600.
@@ -170,6 +176,7 @@ class FakeCoreClipsTest {
             return Triple(prefix, (w * k).toInt(), (h * k).toInt())
         }
         val pics = ClipPictures({ b, m -> parse(String(b), "preview", m) }, { p, m -> parse(File(p).readText(), "file", m) }, io = Dispatchers.Unconfined)
+        phoneLimit(0)
         val id = mac.recordClip(NewClip(NewClip.Content.File(photo.path, false), null))!!
         val row = ClipPictures.Use.ROW
         assertNull(pics.load(phone, phone.history("").single(), 160, row))
@@ -177,5 +184,82 @@ class FakeCoreClipsTest {
         assertEquals(Triple("preview", 160, 120), pics.load(phone, phone.history("").single(), 160, row))
         phone.downloadClip(id)
         assertEquals(Triple("file", 800, 600), pics.load(phone, phone.history("").single(), 1200, ClipPictures.Use.LARGE))
+    }
+
+    // Downloading by itself (like lp-store clip_auto.rs)
+
+    @Test fun aPictureFromTheMacDownloadsByItselfOnThePhoneAndTheMacGetsThePhonesFile() = runTest {
+        // Case: default settings (phone: "Download automatically" Always); the Mac records image data at t=1,000,000
+        // ms; then the phone copies a file "ticket.pdf" (4 bytes).
+        // Expected: on the phone, no tap: receivedFile(true, true, 2,800,000) and content a file with the PNG bytes;
+        // on the Mac, the phone's PDF arrives downloaded with its exact bytes.
+        val id = mac.recordClip(NewClip(NewClip.Content.ImageData(png, "image/png"), null))!!
+        val r = phone.history("").single()
+        assertEquals(ReceivedFile(requested = true, downloaded = true, expiresAtMs = 2_800_000), r.receivedFile)
+        assertContentEquals(png, File(assertIs<ClipContent.File>(phone.clipContent(id)).path).readBytes())
+        val pdf = File(tmp, "ticket.pdf").apply { writeBytes(byteArrayOf(4, 3, 2, 1)) }
+        val id2 = phone.recordClip(NewClip(NewClip.Content.File(pdf.path, false), null))!!
+        val onMac = mac.history("").first { it.id == id2 }
+        assertEquals(true, onMac.receivedFile?.downloaded)
+        assertContentEquals(byteArrayOf(4, 3, 2, 1), File(assertIs<ClipContent.File>(mac.clipContent(id2)).path).readBytes())
+    }
+
+    @Test fun thePhoneSettingHoldsBackBiggerFilesUntilItIsRaised() = runTest {
+        // Case: the phone's "Download automatically" is 5 MB; the Mac copies files of 5 MiB and 5 MiB + 1 byte; then the
+        // phone picks 20 MB; then it picks 5 MB again.
+        // Expected: the 5 MiB file downloads by itself, the bigger one waits (requested false, content Unavailable);
+        // right after picking 20 MB it is downloaded too; going back to 5 MB keeps both downloaded.
+        phoneLimit(5)
+        val mib = 1_048_576
+        val small = File(tmp, "small.bin").apply { writeBytes(ByteArray(5 * mib)) }
+        val big = File(tmp, "big.bin").apply { writeBytes(ByteArray(5 * mib + 1)) }
+        val a = mac.recordClip(NewClip(NewClip.Content.File(small.path, false), null))!!
+        val b = mac.recordClip(NewClip(NewClip.Content.File(big.path, false), null))!!
+        fun state(id: String) = runCatching { kotlinx.coroutines.runBlocking { phone.history("").first { it.id == id }.receivedFile } }.getOrNull()
+        assertEquals(true, state(a)?.downloaded)
+        assertEquals(false, state(b)?.requested)
+        assertEquals(ClipContent.Unavailable, phone.clipContent(b))
+        phoneLimit(20)
+        assertEquals(true, state(b)?.downloaded)
+        phoneLimit(5)
+        assertEquals(listOf(true, true), listOf(state(a)?.downloaded, state(b)?.downloaded))
+    }
+
+    @Test fun aNeverPhoneWaitsForATapButAMacIgnoresThePhoneSetting() = runTest {
+        // Case: both devices store "Download automatically" Never; the Mac copies image data; the phone copies image data.
+        // Expected: on the phone the Mac's picture waits (requested false); on the Mac the phone's picture is downloaded
+        // (computers ignore the phone setting).
+        phoneLimit(0)
+        mac.updateSettings(mac.settings().copy(phoneAutoDownloadMB = 0))
+        val fromMac = mac.recordClip(NewClip(NewClip.Content.ImageData(png, "image/png"), null))!!
+        val fromPhone = phone.recordClip(NewClip(NewClip.Content.ImageData(jpeg, "image/jpeg"), null))!!
+        assertEquals(false, phone.history("").first { it.id == fromMac }.receivedFile?.requested)
+        assertEquals(true, mac.history("").first { it.id == fromPhone }.receivedFile?.downloaded)
+    }
+
+    @Test fun whileTheMacIsAwayTheAutomaticDownloadWaitsThenFinishes() = runTest {
+        // Case: the phone's network is off; the Mac copies "menu.pdf"; the network comes back while the Mac's is off;
+        // then the Mac's comes back.
+        // Expected: nothing while the phone is away; once both are reachable the PDF is listed and downloaded with
+        // the exact bytes, without a tap.
+        val pdf = File(tmp, "menu.pdf").apply { writeBytes(byteArrayOf(7, 7, 7)) }
+        phone.setNetworkAllowed(false)
+        val id = mac.recordClip(NewClip(NewClip.Content.File(pdf.path, false), null))!!
+        assertEquals(0, phone.history("").size)
+        phone.setNetworkAllowed(true)
+        assertEquals(true, phone.history("").single().receivedFile?.downloaded)
+        assertContentEquals(byteArrayOf(7, 7, 7), File(assertIs<ClipContent.File>(phone.clipContent(id)).path).readBytes())
+    }
+
+    @Test fun nothingDownloadsByItselfOutsideTheWindow() = runTest {
+        // Case: the phone's "Download automatically" is Never; the Mac copies a picture; the clock moves 30 min + 1 ms;
+        // then the phone picks Always.
+        // Expected: the expired picture is never requested, even after picking Always; a tap is NotFound.
+        phoneLimit(0)
+        val id = mac.recordClip(NewClip(NewClip.Content.ImageData(png, "image/png"), null))!!
+        clock += 30 * 60_000 + 1
+        phoneLimit(-1)
+        assertEquals(ReceivedFile(requested = false, downloaded = false, expiresAtMs = 2_800_000), phone.history("").single().receivedFile)
+        assertFailsWith<CoreError.NotFound> { phone.downloadClip(id) }
     }
 }

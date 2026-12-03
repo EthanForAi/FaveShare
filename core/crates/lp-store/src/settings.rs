@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Settings {
     pub history_enabled: bool,
-    /// 7, 30, 90; 0 = forever.
+    /// 1, 7, 30, 90; 0 = forever. Default 1 (24 hours).
     pub history_retention_days: u32,
     /// 200, 500, 1024, 2048.
     pub history_cache_limit_mb: u64,
@@ -19,7 +19,8 @@ pub struct Settings {
     pub skip_concealed: bool,
     /// Bundle ids whose copies are not recorded.
     pub excluded_apps: Vec<String>,
-    /// 5, 20, 100; -1 = always download.
+    /// 5, 20, 100; -1 = always download (the default). On a phone it limits favorites' files
+    /// and, with the 200 MB cap, clipboard files from my other devices (`clip_auto`).
     pub phone_auto_download_mb: i64,
     pub check_clipboard_on_open: bool,
     pub sync_paused: bool,
@@ -39,11 +40,11 @@ impl Default for Settings {
     fn default() -> Self {
         Settings {
             history_enabled: true,
-            history_retention_days: 30,
+            history_retention_days: lp_model::HISTORY_RETENTION_DEFAULT_DAYS,
             history_cache_limit_mb: 500,
             skip_concealed: true,
             excluded_apps: Vec::new(),
-            phone_auto_download_mb: (lp_model::PHONE_AUTO_DOWNLOAD_BYTES / (1024 * 1024)) as i64,
+            phone_auto_download_mb: lp_model::PHONE_AUTO_DOWNLOAD_DEFAULT_MB,
             check_clipboard_on_open: true,
             sync_paused: false,
             clipboard_sync: true,
@@ -169,9 +170,41 @@ impl Store {
         })
     }
 
-    /// Save typed settings.
+    /// Save typed settings. Only values that differ from the current ones are written: a
+    /// setting the user never changed stays unstored and follows the default, so a later
+    /// release can change a default (as 1.2.1 did for History retention and automatic
+    /// downloads) without overriding anyone's choice. Then re-checks automatic clip downloads.
     pub fn update_settings(&self, s: &Settings) -> Result<()> {
-        let pairs: [(&str, Value); 12] = [
+        let current = Self::setting_pairs(&self.settings()?);
+        let pairs: Vec<(&str, Value)> = Self::setting_pairs(s)
+            .into_iter()
+            .zip(current)
+            .filter(|((_, new), (_, old))| new != old)
+            .map(|(p, _)| p)
+            .collect();
+        if pairs.is_empty() {
+            return Ok(());
+        }
+        {
+            let mut conn = lock(&self.db);
+            let tx = conn.transaction().db()?;
+            for (k, v) in pairs {
+                tx.execute(
+                    "INSERT INTO setting(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    rusqlite::params![k, v.to_string()],
+                )
+                .db()?;
+            }
+            tx.commit().db()?;
+        }
+        // A bigger size, clipboard sharing turned on, …: start what now qualifies.
+        self.auto_download_clips()?;
+        Ok(())
+    }
+
+    /// Every typed setting as (key, stored value), in a fixed order.
+    fn setting_pairs(s: &Settings) -> [(&'static str, Value); 12] {
+        [
             ("history.enabled", Value::from(s.history_enabled)),
             (
                 "history.retention_days",
@@ -205,18 +238,7 @@ impl Store {
                 "clips.to_phone_clipboard",
                 Value::from(s.desktop_clip_to_clipboard),
             ),
-        ];
-        let mut conn = lock(&self.db);
-        let tx = conn.transaction().db()?;
-        for (k, v) in pairs {
-            tx.execute(
-                "INSERT INTO setting(key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                rusqlite::params![k, v.to_string()],
-            )
-            .db()?;
-        }
-        tx.commit().db()?;
-        Ok(())
+        ]
     }
 
     /// Disk usage report.

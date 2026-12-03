@@ -6594,126 +6594,126 @@
         }
       }
     },
-    "Bigger files arrive as a preview and download when you open them or turn on Keep offline. Downloads use Wi-Fi only.": {
+    "Also applies to images and files you copy on your other devices. Bigger files arrive as a preview and download when you open them or turn on Keep offline. Downloads use Wi-Fi only.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تصل الملفات الأكبر كمعاينة وتُنزَّل عند فتحها أو عند تفعيل الاحتفاظ دون اتصال. يستخدم التنزيل Wi-Fi فقط."
+            "value": "ينطبق أيضًا على الصور والملفات التي تنسخها على أجهزتك الأخرى. تصل الملفات الأكبر كمعاينة وتُنزَّل عند فتحها أو عند تفعيل الاحتفاظ دون اتصال. يستخدم التنزيل Wi-Fi فقط."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Größere Dateien kommen als Vorschau an und werden geladen, wenn du sie öffnest oder „Offline behalten“ aktivierst. Downloads nutzen nur WLAN."
+            "value": "Gilt auch für Bilder und Dateien, die du auf deinen anderen Geräten kopierst. Größere Dateien kommen als Vorschau an und werden geladen, wenn du sie öffnest oder „Offline behalten“ aktivierst. Downloads nutzen nur WLAN."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Los archivos más grandes llegan como vista previa y se descargan al abrirlos o al activar Mantener sin conexión. Las descargas solo usan Wi-Fi."
+            "value": "También se aplica a las imágenes y archivos que copias en tus otros dispositivos. Los archivos más grandes llegan como vista previa y se descargan al abrirlos o al activar Mantener sin conexión. Las descargas solo usan Wi-Fi."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Les fichiers plus volumineux arrivent sous forme d’aperçu et se téléchargent quand vous les ouvrez ou activez Conserver hors ligne. Les téléchargements utilisent uniquement le Wi-Fi."
+            "value": "S'applique aussi aux images et fichiers que vous copiez sur vos autres appareils. Les fichiers plus volumineux arrivent sous forme d’aperçu et se téléchargent quand vous les ouvrez ou activez Conserver hors ligne. Les téléchargements utilisent uniquement le Wi-Fi."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "बड़ी फ़ाइलें पूर्वावलोकन के रूप में आती हैं और खोलने पर या “ऑफ़लाइन रखें” चालू करने पर डाउनलोड होती हैं। डाउनलोड केवल Wi-Fi का उपयोग करते हैं।"
+            "value": "यह आपके दूसरे डिवाइस पर कॉपी की गई छवियों और फ़ाइलों पर भी लागू होता है। बड़ी फ़ाइलें पूर्वावलोकन के रूप में आती हैं और खोलने पर या “ऑफ़लाइन रखें” चालू करने पर डाउनलोड होती हैं। डाउनलोड केवल Wi-Fi का उपयोग करते हैं।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "File yang lebih besar tiba sebagai pratinjau dan diunduh saat Anda membukanya atau mengaktifkan Simpan Luring. Unduhan hanya memakai Wi-Fi."
+            "value": "Juga berlaku untuk gambar dan file yang Anda salin di perangkat Anda yang lain. File yang lebih besar tiba sebagai pratinjau dan diunduh saat Anda membukanya atau mengaktifkan Simpan Luring. Unduhan hanya memakai Wi-Fi."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "I file più grandi arrivano come anteprima e si scaricano quando li apri o attivi Conserva offline. I download usano solo il Wi-Fi."
+            "value": "Vale anche per immagini e file che copi sugli altri tuoi dispositivi. I file più grandi arrivano come anteprima e si scaricano quando li apri o attivi Conserva offline. I download usano solo il Wi-Fi."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "大きなファイルはプレビューとして届き、開くとき、または「オフラインで保持」をオンにするとダウンロードされます。ダウンロードにはWi-Fiのみ使用します。"
+            "value": "ほかのデバイスでコピーした画像やファイルにも適用されます。大きなファイルはプレビューとして届き、開くとき、または「オフラインで保持」をオンにするとダウンロードされます。ダウンロードにはWi-Fiのみ使用します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "더 큰 파일은 미리보기로 도착하며 열 때 또는 오프라인 보관을 켜면 다운로드됩니다. 다운로드는 Wi-Fi만 사용합니다."
+            "value": "내 다른 기기에서 복사한 이미지와 파일에도 적용됩니다. 더 큰 파일은 미리보기로 도착하며 열 때 또는 오프라인 보관을 켜면 다운로드됩니다. 다운로드는 Wi-Fi만 사용합니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fail yang lebih besar tiba sebagai pratonton dan dimuat turun apabila anda membukanya atau menghidupkan Simpan luar talian. Muat turun hanya menggunakan Wi-Fi."
+            "value": "Juga terpakai pada imej dan fail yang anda salin pada peranti anda yang lain. Fail yang lebih besar tiba sebagai pratonton dan dimuat turun apabila anda membukanya atau menghidupkan Simpan luar talian. Muat turun hanya menggunakan Wi-Fi."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Grotere bestanden komen aan als voorvertoning en worden gedownload wanneer je ze opent of Houd offline aanzet. Downloads gebruiken alleen wifi."
+            "value": "Geldt ook voor afbeeldingen en bestanden die je op je andere apparaten kopieert. Grotere bestanden komen aan als voorvertoning en worden gedownload wanneer je ze opent of Houd offline aanzet. Downloads gebruiken alleen wifi."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Większe pliki docierają jako podgląd i pobierają się po otwarciu lub po włączeniu opcji Zachowaj offline. Pobieranie odbywa się tylko przez Wi-Fi."
+            "value": "Dotyczy też obrazów i plików kopiowanych na innych Twoich urządzeniach. Większe pliki docierają jako podgląd i pobierają się po otwarciu lub po włączeniu opcji Zachowaj offline. Pobieranie odbywa się tylko przez Wi-Fi."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arquivos maiores chegam como pré-visualização e são baixados quando você os abre ou ativa Manter off-line. Os downloads usam somente Wi-Fi."
+            "value": "Também vale para imagens e arquivos que você copia nos seus outros dispositivos. Arquivos maiores chegam como pré-visualização e são baixados quando você os abre ou ativa Manter off-line. Os downloads usam somente Wi-Fi."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Большие файлы приходят как превью и загружаются, когда вы их открываете или включаете «Хранить офлайн». Загрузка идёт только по Wi-Fi."
+            "value": "Также действует для изображений и файлов, скопированных на других ваших устройствах. Большие файлы приходят как превью и загружаются, когда вы их открываете или включаете «Хранить офлайн». Загрузка идёт только по Wi-Fi."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "ไฟล์ขนาดใหญ่จะมาเป็นตัวอย่างและดาวน์โหลดเมื่อคุณเปิดหรือเปิดใช้เก็บไว้ออฟไลน์ การดาวน์โหลดใช้ Wi-Fi เท่านั้น"
+            "value": "ใช้กับรูปภาพและไฟล์ที่คุณคัดลอกบนอุปกรณ์อื่นของคุณด้วย ไฟล์ขนาดใหญ่จะมาเป็นตัวอย่างและดาวน์โหลดเมื่อคุณเปิดหรือเปิดใช้เก็บไว้ออฟไลน์ การดาวน์โหลดใช้ Wi-Fi เท่านั้น"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Daha büyük dosyalar önizleme olarak gelir ve siz açtığınızda veya Çevrimdışı sakla'yı açtığınızda indirilir. İndirmeler yalnızca Wi-Fi kullanır."
+            "value": "Diğer cihazlarınızda kopyaladığınız görüntüler ve dosyalar için de geçerlidir. Daha büyük dosyalar önizleme olarak gelir ve siz açtığınızda veya Çevrimdışı sakla'yı açtığınızda indirilir. İndirmeler yalnızca Wi-Fi kullanır."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Більші файли надходять як попередній перегляд і завантажуються, коли ви їх відкриваєте або вмикаєте «Зберігати офлайн». Завантаження відбувається лише через Wi-Fi."
+            "value": "Також діє для зображень і файлів, скопійованих на інших ваших пристроях. Більші файли надходять як попередній перегляд і завантажуються, коли ви їх відкриваєте або вмикаєте «Зберігати офлайн». Завантаження відбувається лише через Wi-Fi."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Các tệp lớn hơn đến dưới dạng bản xem trước và được tải xuống khi bạn mở hoặc bật Giữ ngoại tuyến. Chỉ tải xuống qua Wi-Fi."
+            "value": "Cũng áp dụng cho ảnh và tệp bạn sao chép trên các thiết bị khác của mình. Các tệp lớn hơn đến dưới dạng bản xem trước và được tải xuống khi bạn mở hoặc bật Giữ ngoại tuyến. Chỉ tải xuống qua Wi-Fi."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更大的文件先显示预览，打开或开启“离线保留”时才下载。只通过 Wi-Fi 下载。"
+            "value": "也适用于你在其他设备上复制的图片和文件。更大的文件先显示预览，打开或开启“离线保留”时才下载。只通过 Wi-Fi 下载。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "更大的檔案先顯示預覽，點開或開啟「離線保留」時才下載。只透過 Wi-Fi 下載。"
+            "value": "也適用於你在其他裝置上拷貝的圖片和檔案。更大的檔案先顯示預覽，點開或開啟「離線保留」時才下載。只透過 Wi-Fi 下載。"
           }
         }
       }
@@ -46312,126 +46312,126 @@
         }
       }
     },
-    "What you copy shows up in History on your other devices, never on anyone else's. Images and files download only when you tap them there, and the downloaded copy is deleted after the time you pick.": {
+    "What you copy shows up in History on your other devices, never on anyone else's. Images and files up to 200 MB download by themselves while FaveShare is open, and the downloaded copy is deleted after the time you pick.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ما تنسخه يظهر في السجل على أجهزتك الأخرى فقط، ولا يظهر أبدًا على أجهزة غيرك. تُنزَّل الصور والملفات فقط عند النقر عليها هناك، وتُحذف النسخة المنزّلة بعد المدة التي تختارها."
+            "value": "ما تنسخه يظهر في السجل على أجهزتك الأخرى فقط، ولا يظهر أبدًا على أجهزة غيرك. تُنزَّل الصور والملفات حتى 200 ميغابايت تلقائيًا ما دام FaveShare مفتوحًا، وتُحذف النسخة المنزّلة بعد المدة التي تختارها."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Was du kopierst, erscheint im Verlauf deiner anderen Geräte, nie bei anderen Personen. Bilder und Dateien werden nur geladen, wenn du sie dort antippst, und die geladene Kopie wird nach der gewählten Zeit gelöscht."
+            "value": "Was du kopierst, erscheint im Verlauf deiner anderen Geräte, nie bei anderen Personen. Bilder und Dateien bis 200 MB werden automatisch geladen, solange FaveShare geöffnet ist, und die geladene Kopie wird nach der gewählten Zeit gelöscht."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lo que copias aparece en el historial de tus otros dispositivos, nunca en los de otras personas. Las imágenes y los archivos solo se descargan cuando los tocas allí, y la copia descargada se borra tras el tiempo que elijas."
+            "value": "Lo que copias aparece en el historial de tus otros dispositivos, nunca en los de otras personas. Las imágenes y los archivos de hasta 200 MB se descargan solos mientras FaveShare está abierto, y la copia descargada se borra tras el tiempo que elijas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce que vous copiez apparaît dans l'historique de vos autres appareils, jamais chez quelqu'un d'autre. Images et fichiers ne se téléchargent que si vous les touchez là-bas, et la copie téléchargée est supprimée après la durée choisie."
+            "value": "Ce que vous copiez apparaît dans l'historique de vos autres appareils, jamais chez quelqu'un d'autre. Les images et fichiers jusqu'à 200 Mo se téléchargent automatiquement quand FaveShare est ouvert, et la copie téléchargée est supprimée après la durée choisie."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "आप जो कॉपी करते हैं, वह सिर्फ़ आपके दूसरे डिवाइस के इतिहास में दिखता है, किसी और के यहाँ कभी नहीं। छवियाँ और फ़ाइलें वहाँ टैप करने पर ही डाउनलोड होती हैं, और डाउनलोड की गई कॉपी चुने गए समय के बाद हट जाती है।"
+            "value": "आप जो कॉपी करते हैं, वह सिर्फ़ आपके दूसरे डिवाइस के इतिहास में दिखता है, किसी और के यहाँ कभी नहीं। 200 MB तक की छवियाँ और फ़ाइलें FaveShare खुला रहने पर अपने-आप डाउनलोड होती हैं, और डाउनलोड की गई कॉपी चुने गए समय के बाद हट जाती है।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yang Anda salin muncul di Riwayat perangkat Anda yang lain, tidak pernah di perangkat orang lain. Gambar dan file hanya diunduh saat Anda mengetuknya di sana, dan salinan unduhan dihapus setelah waktu yang Anda pilih."
+            "value": "Yang Anda salin muncul di Riwayat perangkat Anda yang lain, tidak pernah di perangkat orang lain. Gambar dan file hingga 200 MB diunduh otomatis selama FaveShare terbuka, dan salinan unduhan dihapus setelah waktu yang Anda pilih."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ciò che copi compare nella cronologia degli altri tuoi dispositivi, mai su quelli di altre persone. Immagini e file si scaricano solo quando li tocchi lì, e la copia scaricata viene eliminata dopo il tempo scelto."
+            "value": "Ciò che copi compare nella cronologia degli altri tuoi dispositivi, mai su quelli di altre persone. Immagini e file fino a 200 MB si scaricano da soli mentre FaveShare è aperto, e la copia scaricata viene eliminata dopo il tempo scelto."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "コピーしたものは自分のほかのデバイスの履歴にだけ表示され、ほかの人には表示されません。画像やファイルはそこでタップしたときだけダウンロードされ、ダウンロードしたコピーは選んだ時間が過ぎると削除されます。"
+            "value": "コピーしたものは自分のほかのデバイスの履歴にだけ表示され、ほかの人には表示されません。200 MBまでの画像やファイルはFaveShareを開いている間に自動でダウンロードされ、ダウンロードしたコピーは選んだ時間が過ぎると削除されます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "복사한 내용은 내 다른 기기의 기록에만 나타나고 다른 사람에게는 절대 나타나지 않습니다. 이미지와 파일은 그곳에서 탭할 때만 다운로드되며, 다운로드한 사본은 선택한 시간이 지나면 삭제됩니다."
+            "value": "복사한 내용은 내 다른 기기의 기록에만 나타나고 다른 사람에게는 절대 나타나지 않습니다. 200MB 이하의 이미지와 파일은 FaveShare가 열려 있는 동안 자동으로 다운로드되며, 다운로드한 사본은 선택한 시간이 지나면 삭제됩니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apa yang anda salin muncul dalam Sejarah peranti anda yang lain, tidak pernah pada orang lain. Imej dan fail hanya dimuat turun apabila anda mengetiknya di sana, dan salinan dimuat turun dipadam selepas masa yang anda pilih."
+            "value": "Apa yang anda salin muncul dalam Sejarah peranti anda yang lain, tidak pernah pada orang lain. Imej dan fail sehingga 200 MB dimuat turun secara automatik semasa FaveShare dibuka, dan salinan dimuat turun dipadam selepas masa yang anda pilih."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wat je kopieert, verschijnt in de geschiedenis op je andere apparaten, nooit bij iemand anders. Afbeeldingen en bestanden worden pas gedownload als je ze daar aantikt, en de gedownloade kopie wordt na de gekozen tijd verwijderd."
+            "value": "Wat je kopieert, verschijnt in de geschiedenis op je andere apparaten, nooit bij iemand anders. Afbeeldingen en bestanden tot 200 MB worden vanzelf gedownload zolang FaveShare open is, en de gedownloade kopie wordt na de gekozen tijd verwijderd."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "To, co kopiujesz, pojawia się w historii na innych Twoich urządzeniach, nigdy u innych osób. Obrazy i pliki pobierają się dopiero po stuknięciu tam, a pobrana kopia jest usuwana po wybranym czasie."
+            "value": "To, co kopiujesz, pojawia się w historii na innych Twoich urządzeniach, nigdy u innych osób. Obrazy i pliki do 200 MB pobierają się same, gdy FaveShare jest otwarty, a pobrana kopia jest usuwana po wybranym czasie."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O que você copia aparece no histórico dos seus outros dispositivos, nunca nos de outra pessoa. Imagens e arquivos só são baixados quando você toca neles lá, e a cópia baixada é apagada após o tempo escolhido."
+            "value": "O que você copia aparece no histórico dos seus outros dispositivos, nunca nos de outra pessoa. Imagens e arquivos de até 200 MB são baixados automaticamente enquanto o FaveShare está aberto, e a cópia baixada é apagada após o tempo escolhido."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "То, что вы копируете, появляется в истории на других ваших устройствах и никогда у других людей. Изображения и файлы загружаются, только когда вы нажимаете на них там, а загруженная копия удаляется через выбранное время."
+            "value": "То, что вы копируете, появляется в истории на других ваших устройствах и никогда у других людей. Изображения и файлы до 200 МБ загружаются сами, пока FaveShare открыт, а загруженная копия удаляется через выбранное время."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "สิ่งที่คุณคัดลอกจะแสดงในประวัติบนอุปกรณ์อื่นของคุณเท่านั้น ไม่แสดงบนอุปกรณ์ของคนอื่นเลย รูปภาพและไฟล์จะดาวน์โหลดเมื่อคุณแตะที่นั่นเท่านั้น และสำเนาที่ดาวน์โหลดจะถูกลบหลังเวลาที่คุณเลือก"
+            "value": "สิ่งที่คุณคัดลอกจะแสดงในประวัติบนอุปกรณ์อื่นของคุณเท่านั้น ไม่แสดงบนอุปกรณ์ของคนอื่นเลย รูปภาพและไฟล์ขนาดไม่เกิน 200 MB จะดาวน์โหลดเองขณะที่ FaveShare เปิดอยู่ และสำเนาที่ดาวน์โหลดจะถูกลบหลังเวลาที่คุณเลือก"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kopyaladıklarınız diğer cihazlarınızın Geçmiş'inde görünür, asla başkasınınkinde değil. Görüntüler ve dosyalar yalnızca orada dokunduğunuzda iner ve indirilen kopya seçtiğiniz süreden sonra silinir."
+            "value": "Kopyaladıklarınız diğer cihazlarınızın Geçmiş'inde görünür, asla başkasınınkinde değil. 200 MB'a kadar görüntüler ve dosyalar FaveShare açıkken kendiliğinden iner ve indirilen kopya seçtiğiniz süreden sonra silinir."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Те, що ви копіюєте, з'являється в історії на інших ваших пристроях і ніколи в інших людей. Зображення й файли завантажуються, лише коли ви торкаєтеся їх там, а завантажена копія видаляється через вибраний час."
+            "value": "Те, що ви копіюєте, з'являється в історії на інших ваших пристроях і ніколи в інших людей. Зображення й файли до 200 МБ завантажуються самі, поки FaveShare відкрито, а завантажена копія видаляється через вибраний час."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Những gì bạn sao chép hiện trong Lịch sử trên thiết bị khác của bạn, không bao giờ trên thiết bị của người khác. Ảnh và tệp chỉ tải về khi bạn chạm vào chúng ở đó, và bản đã tải sẽ bị xóa sau thời gian bạn chọn."
+            "value": "Những gì bạn sao chép hiện trong Lịch sử trên thiết bị khác của bạn, không bao giờ trên thiết bị của người khác. Ảnh và tệp đến 200 MB tự tải về khi FaveShare đang mở, và bản đã tải sẽ bị xóa sau thời gian bạn chọn."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你复制的内容会出现在你其他设备的历史记录中，绝不会出现在别人的设备上。图片和文件只有在那边轻点时才会下载，下载的副本会在你选择的时间后删除。"
+            "value": "你复制的内容会出现在你其他设备的历史记录中，绝不会出现在别人的设备上。200 MB 以内的图片和文件会在 FaveShare 打开时自动下载，下载的副本会在你选择的时间后删除。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你拷貝的內容會出現在你其他裝置的歷史記錄中，絕不會出現在別人的裝置上。圖片和檔案只有在那邊點一下時才會下載，下載的副本會在你選擇的時間後刪除。"
+            "value": "你拷貝的內容會出現在你其他裝置的歷史記錄中，絕不會出現在別人的裝置上。200 MB 以內的圖片和檔案會在 FaveShare 開啟時自動下載，下載的副本會在你選擇的時間後刪除。"
           }
         }
       }

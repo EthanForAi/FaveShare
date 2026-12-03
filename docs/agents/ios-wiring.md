@@ -39,8 +39,8 @@ screenshots and the demo tools.
   flashed first. Found while testing in the simulator.
 - `counts: LibraryCounts?` from `core.counts()`, reloaded on `libraryChanged`.
 - Downloads: `download(_:)` marks the request, clears the spinner if `ensureLocal` finds the file
-  already local; `transferFinished` toasts only for downloads the user asked for (automatic ≤ 20 MB
-  downloads arrive quietly; failures always toast); `pausedTransfers[id]` keeps the pause reason for
+  already local; `transferFinished` toasts only for downloads the user asked for (automatic downloads and
+  History clips, which have no favorite id, arrive quietly; failures always toast); `pausedTransfers[id]` keeps the pause reason for
   the detail screen; `transferPaused` toasts only for requested downloads.
 - `setKeepOffline(_:keep:isRemote:)`: turning it on for a remote file also starts the download (on
   Wi-Fi) so progress shows.

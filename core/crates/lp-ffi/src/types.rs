@@ -660,10 +660,11 @@ pub struct FfiDesktopClip {
     pub action: FfiDesktopClipAction,
 }
 
-/// A clipboard file copied on another of your devices (downloaded only on tap).
+/// A clipboard file copied on another of your devices (downloads by itself when it qualifies,
+/// see `lp_store::clip_auto`; otherwise on a tap).
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct FfiReceivedFile {
-    /// The user tapped to download it.
+    /// Being downloaded or downloaded: the user tapped it, or it downloads by itself.
     pub requested: bool,
     /// The file is on this device.
     pub downloaded: bool,
@@ -2891,7 +2892,8 @@ mod conversion_tests {
                 fd.clipboard_sync,
                 fd.clip_file_minutes
             ),
-            (true, 30, 500, true, 0, 20, true, false, true, 30),
+            // 1 day of History and "Download automatically: Always" since 1.2.1.
+            (true, 1, 500, true, 0, -1, true, false, true, 30),
             "the documented defaults"
         );
         assert_eq!(store::Settings::from(fd), d);

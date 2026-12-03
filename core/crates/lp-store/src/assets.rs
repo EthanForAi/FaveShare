@@ -16,7 +16,7 @@ use crate::util::{
 use crate::{Profile, Store};
 use lp_model::{
     AssetHash, AssetPresence, AssetRef, AssetStore, CoreError, CoreEvent, FavoriteRecord, RecordId,
-    Result, WantedAsset, PHONE_AUTO_DOWNLOAD_BYTES,
+    Result, WantedAsset,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use sha2::{Digest, Sha256};
@@ -531,15 +531,17 @@ impl Store {
         })
     }
 
-    /// Auto-download threshold for phones (setting `phone_auto_download_mb`; -1 = always).
+    /// Auto-download threshold for phones (setting `phone_auto_download_mb`; -1 = always, the
+    /// default; an unreadable value counts as the default, as in [`Store::settings`]).
     pub(crate) fn phone_threshold(&self) -> Result<u64> {
-        Ok(match self.get_setting("phone_auto_download_mb")? {
-            Some(v) => match v.as_i64() {
-                Some(n) if n < 0 => u64::MAX,
-                Some(n) => (n as u64).saturating_mul(1024 * 1024),
-                None => PHONE_AUTO_DOWNLOAD_BYTES,
-            },
-            None => PHONE_AUTO_DOWNLOAD_BYTES,
+        let mb = self
+            .get_setting("phone_auto_download_mb")?
+            .and_then(|v| v.as_i64())
+            .unwrap_or(lp_model::PHONE_AUTO_DOWNLOAD_DEFAULT_MB);
+        Ok(if mb < 0 {
+            u64::MAX
+        } else {
+            (mb as u64).saturating_mul(1024 * 1024)
         })
     }
 
@@ -764,7 +766,7 @@ impl Store {
                     None => false,
                     Some(h) => {
                         !self.paths.asset(&h).is_file()
-                            && conn
+                            && (conn
                                 .query_row(
                                     "SELECT EXISTS(SELECT 1 FROM favorite WHERE purged = 0 AND (asset_hash = ?1 OR thumb_hash = ?1))",
                                     [&h.0[..]],
@@ -772,6 +774,9 @@ impl Store {
                                 )
                                 .db()?
                                 != 0
+                                // A clipboard file still being downloaded (tapped or
+                                // automatic): resume it instead of starting over.
+                                || self.history().received_needs(&h)?)
                     }
                 };
                 if keep {

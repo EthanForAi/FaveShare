@@ -20,6 +20,7 @@
 //! [`Store`] implements [`lp_model::SyncStore`] and [`lp_model::AssetStore`].
 
 mod assets;
+mod clip_auto;
 mod clips;
 mod desktop_clip;
 mod history;
@@ -36,6 +37,9 @@ mod util;
 
 pub use assets::{
     DedupeHint, GcReport, ImportOptions, LocalState, RecoveryReport, SaveResult, RECENT_OPEN_MS,
+};
+pub use clip_auto::{
+    pick_auto_downloads, ClipAutoRules, CLIP_AUTO_DOWNLOAD_MAX_BYTES, CLIP_REMOVED_KEEP,
 };
 pub use desktop_clip::{
     pick_desktop_clip, DesktopClipAction, DesktopClipPick, DesktopClipRules,

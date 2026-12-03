@@ -228,7 +228,9 @@ class AppModel(
                 if (fid != null && e.total > 0) { transfers[fid] = minOf(1.0, e.done.toDouble() / e.total); pausedTransfers.remove(fid) }
             }
             is CoreEvent.TransferFinished -> {
-                var requested = true
+                // No favorite: a History clip (they download by themselves; the row shows it) or a
+                // file this phone sent. Quiet when it worked.
+                var requested = false
                 e.favoriteId?.let { transfers.remove(it); pausedTransfers.remove(it); requested = requestedDownloads.remove(it) }
                 libraryVersion++
                 if (requested || !e.ok) {

@@ -73,7 +73,7 @@ class ActivityLogWindowsTest {
     @Test fun userActionsWriteUiLines() {
         // Case: on a running app: open Devices, pause sync, create a note, change a setting, clear History, a warning toast.
         // Expected: one line each: screen "sidebar Devices", ui "Toggle Pause Sync" + "Setting syncPaused: false → true",
-        //   ui "New favorite (N chars)", ui "Setting historyRetentionDays: 30 → 7", ui "Clear History",
+        //   ui "New favorite (N chars)", ui "Setting historyRetentionDays: 1 → 7", ui "Clear History",
         //   warn error "<toast text>"; all of them also in the log file.
         val (app, data) = started()
         val env = app.env
@@ -86,7 +86,7 @@ class ActivityLogWindowsTest {
             env.toasts.show("Couldn't reach Ann's Mac.", com.localpocket.windows.model.Toasts.Style.WARNING)
         }
         for (l in listOf("INFO screen sidebar Devices", "INFO ui Toggle Pause Sync", "INFO ui Setting syncPaused: false → true", "INFO ui New favorite (8 chars)",
-                "INFO ui Setting historyRetentionDays: 30 → 7", "INFO ui Clear History", "WARN error Couldn't reach Ann's Mac.")) {
+                "INFO ui Setting historyRetentionDays: 1 → 7", "INFO ui Clear History", "WARN error Couldn't reach Ann's Mac.")) {
             assertTrue(logged(l), "missing '$l' in ${ActivityLog.recent()}")
         }
         val text = logText(data)

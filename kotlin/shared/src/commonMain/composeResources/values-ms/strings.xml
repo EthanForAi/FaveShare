@@ -69,6 +69,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**Hidupkan Sejarah untuk merekod apa yang anda salin.** macOS mungkin bertanya sama ada FaveShare boleh menampal daripada app lain. Pilih **Sentiasa Benarkan** supaya Sejarah sentiasa terkini.</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**Kemas kini FaveShare pada %1$s.** Penyegerakan dengannya dijeda sehingga kedua-duanya menjalankan versi yang serasi. Tiada apa yang hilang.</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS menyekat akses papan klip.** Benarkan FaveShare menampal daripada app lain dalam Tetapan Sistem › Privasi &amp; Keselamatan.</string>
+    <string name="s_1_day_2d8a6f">1 hari</string>
     <string name="s_1_day_left_acfdca">1 hari lagi</string>
     <string name="s_1_item_19884f">1 item</string>
     <string name="s_1_note_8ff604">1 nota</string>
@@ -107,6 +108,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">Sudah ada dalam FaveShare, tidak disimpan dua kali: %1$d</string>
     <string name="already_in_favorites">Sudah ada dalam Kegemaran</string>
     <string name="already_saved_in_x_added_here_too">Sudah disimpan dalam “%1$s”. Ditambah di sini juga.</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">Juga terpakai pada imej dan fail yang anda salin pada peranti anda yang lain. Fail yang lebih besar tiba sebagai pratonton dan dimuat turun apabila anda membukanya atau menghidupkan Simpan luar talian. Muat turun hanya menggunakan Wi-Fi.</string>
     <string name="also_bring_in_pdfs_photos_and_scans">Bawa masuk juga PDF, foto dan imbasan</string>
     <string name="always">Sentiasa</string>
     <string name="android_phone">Telefon Android</string>
@@ -126,7 +128,6 @@
     <string name="away">Tiada berdekatan</string>
     <string name="back">Kembali</string>
     <string name="back_on_wi_fi">Kembali pada Wi-Fi</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">Fail yang lebih besar tiba sebagai pratonton dan dimuat turun apabila anda membukanya atau menghidupkan Simpan luar talian. Muat turun hanya menggunakan Wi-Fi.</string>
     <string name="blocked_in_system_settings">Disekat dalam Tetapan Sistem</string>
     <string name="both_devices_then_share_all_favorites_f333c2">Kedua-dua peranti kemudian berkongsi semua kegemaran, termasuk Saya sahaja.</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">Kedua-dua versi selamat. Pilih yang hendak disimpan.</string>
@@ -332,6 +333,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Akses Cakera Penuh dihidupkan. FaveShare hanya membaca fail Nota, tidak pernah mengubahnya.</string>
     <string name="general">Umum</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Hanya mendapat apa yang dikongsi dalam koleksi Pasukan. Kegemaran anda kekal Saya sahaja.</string>
+    <string name="getting_what_you_copied_on_x">Mengambil apa yang anda salin pada %1$s…</string>
     <string name="give_the_collection_a_name">Berikan nama kepada koleksi.</string>
     <string name="give_this_device_a_name">Berikan nama kepada peranti ini.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Namakan iPhone ini supaya peranti anda yang lain dapat membezakannya.</string>
@@ -609,6 +611,7 @@
     <string name="put_all_notes_in">Letakkan semua nota dalam</string>
     <string name="put_all_reminders_in">Letakkan semua peringatan dalam</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Letakkan item yang dihantar dari peranti lain anda pada papan keratan</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Letakkan apa yang saya salin pada komputer ke papan klip telefon ini</string>
     <string name="qr_code">Kod QR</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">Panel Pantas</string>
@@ -908,8 +911,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Menunggu Wi-Fi atau Ethernet</string>
     <string name="waiting_for_someone_on_x">Menunggu seseorang pada %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">Apakah yang perlu berlaku kepada kegemarannya (%1$d)? Kegemaran yang dipadam masuk ke Baru-baru ini dipadam pada semua peranti anda selama 30 hari.</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">Apa yang anda salin muncul dalam Sejarah peranti anda yang lain, tidak pernah pada orang lain. Imej dan fail hanya dimuat turun apabila anda mengetiknya di sana, dan salinan dimuat turun dipadam selepas masa yang anda pilih.</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">Apa yang anda salin muncul dalam Sejarah peranti anda yang lain. Imej dan fail hanya dimuat turun apabila anda mengklik Muat turun di sana.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">Apa yang anda salin pada %1$s terlalu besar untuk didapatkan secara automatik. Muat turunnya dalam Sejarah.</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">Apa yang anda salin muncul dalam Sejarah peranti anda yang lain, tidak pernah pada orang lain. Imej dan fail sehingga 200 MB dimuat turun secara automatik semasa FaveShare dibuka, dan salinan dimuat turun dipadam selepas masa yang anda pilih.</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">Apa yang anda salin muncul dalam Sejarah peranti anda yang lain. Imej dan fail sehingga 200 MB dimuat turun secara automatik; untuk yang lebih besar, klik Muat turun.</string>
     <string name="where_it_lives">Di mana ia disimpan</string>
     <string name="whose_device_is_this_mac">Mac ini milik siapa?</string>
     <string name="whose_iphone_is_this">iPhone ini milik siapa?</string>
@@ -970,6 +974,7 @@
     <string name="this_person">orang ini</string>
     <string name="today_2dd2be">hari ini</string>
     <string name="yesterday">semalam</string>
+    <string name="your_computer">komputer anda</string>
     <string name="your_other_device">peranti anda yang lain</string>
     <string name="x_devices_fecbf4">· %1$d peranti</string>
     <string name="x_arrived_from_x">“%1$s” diterima daripada %2$s</string>
