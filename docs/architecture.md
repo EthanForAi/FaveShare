@@ -277,7 +277,7 @@ SQLite FTS5 over title, body, file name, tags and notes.
 
 - **Mac:** the clipboard monitor records text, links, images and file references. A copied file is stored as a bookmark plus name and size (0 bytes copied, TC01). Pathless images go to `history-cache/` under the size and age caps.
 - **iPhone:** a clip is recorded only when the app opens and reads the pasteboard (system prompt) or when the user taps the Paste button (`UIPasteControl`, no prompt) (TC45).
-- Cleanup: 1 day by default (setting: 1 / 7 / 30 / 90 days / Forever), 10,000 entries, cache 500 MB / 7 days; pinned entries keep their metadata. Cleanup touches `history.sqlite` and `history-cache/` only (TC04).
+- Cleanup: 1 day by default (setting "Keep History for": 1 / 7 / 30 / 90 days / Forever, in Settings on every app; each device keeps its own value), 10,000 entries, cache 500 MB / 7 days; pinned entries keep their metadata. Cleanup touches `history.sqlite` and `history-cache/` only (TC04).
 - Starring a clip runs the commit flow in §5.4. If the source file is gone, the star fails with a clear message and nothing is created (TC05).
 
 ---

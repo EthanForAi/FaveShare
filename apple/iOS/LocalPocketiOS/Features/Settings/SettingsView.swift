@@ -25,6 +25,14 @@ struct SettingsView: View {
                     }
                     .tint(LP.primary)
                     .accessibilityIdentifier("settings.clipboard")
+                    Picker(selection: Binding(get: { model.settings.historyRetentionDays }, set: { v in model.updateSettings { $0.historyRetentionDays = v } })) {
+                        ForEach(HistoryRetention.choices(current: model.settings.historyRetentionDays), id: \.self) { d in
+                            Text(HistoryRetention.label(d)).tag(d)
+                        }
+                    } label: {
+                        Label("Keep History for", systemImage: "clock.arrow.circlepath")
+                    }
+                    .accessibilityIdentifier("settings.retention")
                 } header: { Text("History") } footer: {
                     Text("FaveShare reads your latest copy once each time you open it, so iPhone may ask to allow paste. The Paste button in History never asks.")
                 }
@@ -119,6 +127,25 @@ struct SettingsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .task(id: model.libraryVersion) { report = try? await model.core.storageReport() }
             .onAppear { ActivityLog.screen("Settings") }
+        }
+    }
+}
+
+/// Settings › History › "Keep History for": the Mac's choices (1 / 7 / 30 / 90 days / Forever, 0 = forever).
+/// The setting is per device: it decides how long this iPhone keeps its own History. Favorites never expire.
+enum HistoryRetention {
+    static let standard = [1, 7, 30, 90, 0]
+
+    /// The standard choices, plus a stored value that isn't one of them (so the picker never shows blank).
+    static func choices(current: Int) -> [Int] {
+        standard.contains(current) ? standard : (standard.filter { $0 != 0 } + [current]).sorted() + [0]
+    }
+
+    static func label(_ days: Int) -> String {
+        switch days {
+        case 0: String(localized: "Forever")
+        case 1: String(localized: "1 day")
+        default: String(localized: "\(days) days")
         }
     }
 }
