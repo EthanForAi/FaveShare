@@ -346,6 +346,27 @@ final class Build5UITests: XCTestCase {
         }
     }
 
+    func testKeepHistoryForPickerInSettings() {
+        // Case: Settings › History on a fresh demo iPhone; open "Keep History for" and pick "7 days"; open it again.
+        // Expected: the row shows "1 day" at first; the menu offers 1 day, 7 days, 30 days, 90 days and Forever;
+        // after the pick the row shows "7 days" (the choice is saved and read back).
+        let app = launch(["-LPScreen", "settings"])
+        XCTAssertTrue(app.tabBars.buttons["Settings"].waitForExistence(timeout: 10))
+        let row = app.buttons["settings.retention"]
+        reveal(row, in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Keep History for"), row.label)
+        XCTAssertTrue(row.label.contains("1 day"), row.label)
+        row.tap()
+        for choice in ["1 day", "7 days", "30 days", "90 days", "Forever"] {
+            XCTAssertTrue(app.buttons[choice].waitForExistence(timeout: 5), choice)
+        }
+        app.buttons["7 days"].tap()
+        let picked = NSPredicate(format: "label CONTAINS '7 days'")
+        expectation(for: picked, evaluatedWith: row)
+        waitForExpectations(timeout: 5)
+    }
+
     func testDevicesSubscribeButtonOpensPaywall() {
         // Case: -LPSubscription inactive, Devices › "Sync is paused" banner › Subscribe.
         // Expected: the paywall.

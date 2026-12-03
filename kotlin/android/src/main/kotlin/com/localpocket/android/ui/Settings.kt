@@ -59,6 +59,9 @@ fun SettingsScreen(model: AppModel) {
         }
         Section(t("History"), t("FaveShare reads your latest copy once each time you open it, so iPhone may ask to allow paste. The Paste button in History never asks.")) {
             ToggleRow(Icons.Outlined.ContentPaste, t("Check clipboard when opening"), s.checkClipboardOnOpen, "settings.clipboard") { v -> model.updateSettings { it.copy(checkClipboardOnOpen = v) } }
+            Hairline()
+            PickerRow(Icons.Outlined.History, t("Keep History for"), HistoryRetention.choices(s.historyRetentionDays).map { it to HistoryRetention.label(it) },
+                s.historyRetentionDays, true, "settings.retention") { v -> model.updateSettings { it.copy(historyRetentionDays = v) } }
         }
         Section(t("Clipboard"), t("What you copy shows up in History on your other devices, never on anyone else's. Images and files up to 200 MB download by themselves while FaveShare is open, and the downloaded copy is deleted after the time you pick.")) {
             ToggleRow(Icons.Outlined.Devices, t("Share with my devices"), s.clipboardSync, "settings.clipboardSync") { v -> model.updateSettings { it.copy(clipboardSync = v) } }
@@ -124,6 +127,24 @@ fun SettingsScreen(model: AppModel) {
         ConfirmDialog(t("Clear the activity log?"), t("This deletes the log files on this device. Your favorites and History stay."), t("Clear"),
             { ActivityLog.ui("Clear activity log confirmed"); ActivityLog.clear(); logBytes = ActivityLog.info()?.totalBytes ?: 0L; model.show(t("Activity log cleared")) },
             { confirmClearLog = false })
+    }
+}
+
+/**
+ * Settings › History › "Keep History for": the iPhone's choices (1 / 7 / 30 / 90 days / Forever, 0 = forever).
+ * The setting is per device: it decides how long this phone keeps its own History. Favorites never expire.
+ */
+internal object HistoryRetention {
+    val standard = listOf(1, 7, 30, 90, 0)
+
+    /** The standard choices, plus a stored value that isn't one of them (so the row never shows blank). */
+    fun choices(current: Int): List<Int> =
+        if (current in standard) standard else (standard.filter { it != 0 } + current).sorted() + 0
+
+    fun label(days: Int): String = when (days) {
+        0 -> t("Forever")
+        1 -> t("1 day")
+        else -> tf("%lld days", days)
     }
 }
 
