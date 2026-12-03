@@ -69,6 +69,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**فعّل السجل لتسجيل ما تنسخه.** قد يسألك macOS إن كان بإمكان FaveShare اللصق من تطبيقات أخرى. اختر **السماح دائمًا** ليواكب السجل ما تنسخه.</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**حدّث FaveShare على %1$s.** تتوقف المزامنة معه مؤقتًا إلى أن يعمل الاثنان بإصدار متوافق. لن يضيع شيء.</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**يحظر macOS الوصول إلى الحافظة.** اسمح لـ FaveShare باللصق من تطبيقات أخرى في إعدادات النظام › الخصوصية والأمن.</string>
+    <string name="s_1_day_2d8a6f">يوم واحد</string>
     <string name="s_1_day_left_acfdca">متبقٍ يوم واحد</string>
     <string name="s_1_item_19884f">عنصر واحد</string>
     <string name="s_1_note_8ff604">ملاحظة واحدة</string>
@@ -107,6 +108,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">موجودة في FaveShare بالفعل، لم تُحفظ مرتين: %1$d</string>
     <string name="already_in_favorites">موجود بالفعل في المفضلة</string>
     <string name="already_saved_in_x_added_here_too">محفوظ بالفعل في “%1$s”. أُضيف هنا أيضًا.</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">ينطبق أيضًا على الصور والملفات التي تنسخها على أجهزتك الأخرى. تصل الملفات الأكبر كمعاينة وتُنزَّل عند فتحها أو عند تفعيل الاحتفاظ دون اتصال. يستخدم التنزيل Wi-Fi فقط.</string>
     <string name="also_bring_in_pdfs_photos_and_scans">إحضار ملفات PDF والصور والمستندات الممسوحة أيضًا</string>
     <string name="always">دائمًا</string>
     <string name="android_phone">هاتف Android</string>
@@ -126,7 +128,6 @@
     <string name="away">بعيد</string>
     <string name="back">رجوع</string>
     <string name="back_on_wi_fi">عودة إلى Wi-Fi</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">تصل الملفات الأكبر كمعاينة وتُنزَّل عند فتحها أو عند تفعيل الاحتفاظ دون اتصال. يستخدم التنزيل Wi-Fi فقط.</string>
     <string name="blocked_in_system_settings">محظور في إعدادات النظام</string>
     <string name="both_devices_then_share_all_favorites_f333c2">سيتشارك الجهازان بعد ذلك كل المفضلة، بما فيها «أنا فقط».</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">كلتا النسختين آمنة. اختر النسخة التي تريد الاحتفاظ بها.</string>
@@ -332,6 +333,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">الوصول الكامل إلى القرص مُشغّل. يقرأ FaveShare ملفات الملاحظات فقط ولا يغيّرها أبدًا.</string>
     <string name="general">عام</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">يحصل فقط على ما يشاركه الفريق في مجموعات الفريق. تبقى مفضلتك «أنا فقط».</string>
+    <string name="getting_what_you_copied_on_x">جارٍ جلب ما نسخته على %1$s…</string>
     <string name="give_the_collection_a_name">أعطِ المجموعة اسمًا.</string>
     <string name="give_this_device_a_name">أعطِ هذا الجهاز اسمًا.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">سمِّ هذا الـ iPhone حتى تميّزه أجهزتك الأخرى.</string>
@@ -609,6 +611,7 @@
     <string name="put_all_notes_in">ضع كل الملاحظات في</string>
     <string name="put_all_reminders_in">ضع كل التذكيرات في</string>
     <string name="put_items_sent_from_your_other_devices_15de29">ضع العناصر المرسلة من أجهزتك الأخرى في الحافظة</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">ضع ما أنسخه على الكمبيوتر في حافظة هذا الهاتف</string>
     <string name="qr_code">رمز QR</string>
     <string name="quick_look">نظرة سريعة</string>
     <string name="quick_panel_306480">اللوحة السريعة</string>
@@ -908,8 +911,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">بانتظار Wi-Fi أو Ethernet</string>
     <string name="waiting_for_someone_on_x">بانتظار أحد على %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">ماذا تريد أن يحدث لمفضلتها البالغ عددها %1$d؟ تنتقل المفضلة المحذوفة إلى المحذوفة مؤخرًا على كل أجهزتك لمدة 30 يومًا.</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">ما تنسخه يظهر في السجل على أجهزتك الأخرى فقط، ولا يظهر أبدًا على أجهزة غيرك. تُنزَّل الصور والملفات فقط عند النقر عليها هناك، وتُحذف النسخة المنزّلة بعد المدة التي تختارها.</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">ما تنسخه يظهر في السجل على أجهزتك الأخرى. تُنزَّل الصور والملفات فقط عند النقر على «تنزيل» هناك.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">ما نسخته على %1$s كبير جدًا لجلبه تلقائيًا. نزّله من السجل.</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">ما تنسخه يظهر في السجل على أجهزتك الأخرى فقط، ولا يظهر أبدًا على أجهزة غيرك. تُنزَّل الصور والملفات حتى 200 ميغابايت تلقائيًا ما دام FaveShare مفتوحًا، وتُحذف النسخة المنزّلة بعد المدة التي تختارها.</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">ما تنسخه يظهر في السجل على أجهزتك الأخرى. تُنزَّل الصور والملفات حتى 200 ميغابايت تلقائيًا؛ انقر على «تنزيل» للملفات الأكبر.</string>
     <string name="where_it_lives">مكان وجوده</string>
     <string name="whose_device_is_this_mac">لمن جهاز Mac هذا؟</string>
     <string name="whose_iphone_is_this">لمن هذا الـ iPhone؟</string>
@@ -970,6 +974,7 @@
     <string name="this_person">هذا الشخص</string>
     <string name="today_2dd2be">اليوم</string>
     <string name="yesterday">أمس</string>
+    <string name="your_computer">حاسوبك</string>
     <string name="your_other_device">جهازك الآخر</string>
     <string name="x_devices_fecbf4">· %1$d أجهزة</string>
     <string name="x_arrived_from_x">وصل “%1$s” من %2$s</string>

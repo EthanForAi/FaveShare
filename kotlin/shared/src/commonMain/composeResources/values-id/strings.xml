@@ -69,6 +69,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**Aktifkan Riwayat untuk merekam yang Anda salin.** macOS mungkin menanyakan apakah FaveShare boleh menempel dari app lain. Pilih **Selalu Izinkan** agar Riwayat tetap berjalan.</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**Perbarui FaveShare di %1$s.** Sinkronisasi dengannya dijeda sampai keduanya menjalankan versi yang kompatibel. Tidak ada yang hilang.</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS memblokir akses clipboard.** Izinkan FaveShare menempel dari app lain di Pengaturan Sistem › Privasi &amp; Keamanan.</string>
+    <string name="s_1_day_2d8a6f">1 hari</string>
     <string name="s_1_day_left_acfdca">Sisa 1 hari</string>
     <string name="s_1_item_19884f">1 item</string>
     <string name="s_1_note_8ff604">1 catatan</string>
@@ -107,6 +108,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">Sudah ada di FaveShare, tidak disimpan dua kali: %1$d</string>
     <string name="already_in_favorites">Sudah di Favorit</string>
     <string name="already_saved_in_x_added_here_too">Sudah tersimpan di “%1$s”. Ditambahkan di sini juga.</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">Juga berlaku untuk gambar dan file yang Anda salin di perangkat Anda yang lain. File yang lebih besar tiba sebagai pratinjau dan diunduh saat Anda membukanya atau mengaktifkan Simpan Luring. Unduhan hanya memakai Wi-Fi.</string>
     <string name="also_bring_in_pdfs_photos_and_scans">Bawa juga PDF, foto, dan pindaian</string>
     <string name="always">Selalu</string>
     <string name="android_phone">Ponsel Android</string>
@@ -126,7 +128,6 @@
     <string name="away">Jauh</string>
     <string name="back">Kembali</string>
     <string name="back_on_wi_fi">Kembali ke Wi-Fi</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">File yang lebih besar tiba sebagai pratinjau dan diunduh saat Anda membukanya atau mengaktifkan Simpan Luring. Unduhan hanya memakai Wi-Fi.</string>
     <string name="blocked_in_system_settings">Diblokir di Pengaturan Sistem</string>
     <string name="both_devices_then_share_all_favorites_f333c2">Kedua perangkat lalu berbagi semua favorit, termasuk Hanya saya.</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">Kedua versi aman. Pilih salah satu untuk disimpan.</string>
@@ -332,6 +333,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Akses Disk Penuh sudah nyala. FaveShare hanya membaca file Catatan, tidak pernah mengubahnya.</string>
     <string name="general">Umum</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Hanya mendapat yang dibagikan rekan tim di koleksi Tim. Favorit Anda tetap Hanya saya.</string>
+    <string name="getting_what_you_copied_on_x">Mengambil yang Anda salin di %1$s…</string>
     <string name="give_the_collection_a_name">Beri nama koleksi.</string>
     <string name="give_this_device_a_name">Beri nama perangkat ini.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Beri nama iPhone ini agar perangkat Anda yang lain bisa membedakannya.</string>
@@ -609,6 +611,7 @@
     <string name="put_all_notes_in">Taruh semua catatan di</string>
     <string name="put_all_reminders_in">Taruh semua pengingat di</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Taruh item yang dikirim dari perangkat Anda yang lain di papan klip</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Taruh yang saya salin di komputer ke papan klip ponsel ini</string>
     <string name="qr_code">Kode QR</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">Panel Cepat</string>
@@ -908,8 +911,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Menunggu Wi-Fi atau Ethernet</string>
     <string name="waiting_for_someone_on_x">Menunggu seseorang di %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">Apa yang harus dilakukan pada %1$d favoritnya? Favorit yang dihapus masuk ke Baru Dihapus di semua perangkat Anda selama 30 hari.</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">Yang Anda salin muncul di Riwayat perangkat Anda yang lain, tidak pernah di perangkat orang lain. Gambar dan file hanya diunduh saat Anda mengetuknya di sana, dan salinan unduhan dihapus setelah waktu yang Anda pilih.</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">Yang Anda salin muncul di Riwayat perangkat Anda yang lain. Gambar dan file hanya diunduh saat Anda mengeklik Unduh di sana.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">Yang kamu salin di %1$s terlalu besar untuk diambil otomatis. Unduh di Riwayat.</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">Yang Anda salin muncul di Riwayat perangkat Anda yang lain, tidak pernah di perangkat orang lain. Gambar dan file hingga 200 MB diunduh otomatis selama FaveShare terbuka, dan salinan unduhan dihapus setelah waktu yang Anda pilih.</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">Yang Anda salin muncul di Riwayat perangkat Anda yang lain. Gambar dan file hingga 200 MB diunduh otomatis; untuk yang lebih besar, klik Unduh.</string>
     <string name="where_it_lives">Lokasi penyimpanan</string>
     <string name="whose_device_is_this_mac">Mac ini milik siapa?</string>
     <string name="whose_iphone_is_this">iPhone ini milik siapa?</string>
@@ -970,6 +974,7 @@
     <string name="this_person">orang ini</string>
     <string name="today_2dd2be">hari ini</string>
     <string name="yesterday">kemarin</string>
+    <string name="your_computer">komputer Anda</string>
     <string name="your_other_device">perangkat Anda yang lain</string>
     <string name="x_devices_fecbf4">· %1$d perangkat</string>
     <string name="x_arrived_from_x">“%1$s” diterima dari %2$s</string>

@@ -17,13 +17,14 @@
 
 use crate::history::HistoryClip;
 use crate::Store;
-use lp_model::{wall_ms, DeviceId, DeviceKind, MemberOp, RecordId, Result, SyncStore};
+use lp_model::{wall_ms, DeviceId, DeviceKind, RecordId, Result};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-/// Largest image, video or file put on the phone's clipboard automatically (200 MB).
-pub const DESKTOP_CLIP_AUTO_MAX_BYTES: u64 = 200 * 1024 * 1024;
+/// Largest image, video or file put on the phone's clipboard automatically (200 MB, the same
+/// cap as every automatic clip download, [`crate::CLIP_AUTO_DOWNLOAD_MAX_BYTES`]).
+pub const DESKTOP_CLIP_AUTO_MAX_BYTES: u64 = crate::clip_auto::CLIP_AUTO_DOWNLOAD_MAX_BYTES;
 /// How many applied clip ids are remembered (the newest).
 pub const DESKTOP_CLIP_APPLIED_KEEP: usize = 200;
 const APPLIED_KEY: &str = "clips.applied";
@@ -100,28 +101,7 @@ pub fn pick_desktop_clip<'c>(
 impl Store {
     /// This person's desktop devices (Mac, Windows) in My devices, other than this one.
     pub fn my_desktop_devices(&self) -> Result<HashSet<DeviceId>> {
-        let people = self.people()?;
-        let me = people.person_of(&self.device);
-        let mut out = HashSet::new();
-        for e in self.membership_log()? {
-            match e.op {
-                MemberOp::Add { device, kind, .. } => {
-                    if matches!(kind, DeviceKind::Mac | DeviceKind::Windows)
-                        && device != self.device
-                        && people.person_of(&device) == me
-                    {
-                        out.insert(device);
-                    } else {
-                        out.remove(&device);
-                    }
-                }
-                MemberOp::Remove { device } => {
-                    out.remove(&device);
-                }
-                _ => {}
-            }
-        }
-        Ok(out)
+        self.my_other_devices_where(|kind| matches!(kind, DeviceKind::Mac | DeviceKind::Windows))
     }
 
     /// Clip ids already put on this phone's clipboard (newest last).

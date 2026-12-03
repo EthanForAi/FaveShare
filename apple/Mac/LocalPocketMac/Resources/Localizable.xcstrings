@@ -3476,6 +3476,130 @@
         }
       }
     },
+    "1 day": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يوم واحد"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Tag"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 día"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 jour"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 दिन"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 hari"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 giorno"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1日"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1일"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 hari"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 dag"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 dzień"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 dia"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 день"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 วัน"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 gün"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 день"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 ngày"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 天"
+          }
+        }
+      }
+    },
     "1 day left": {
       "localizations": {
         "ar": {
@@ -59816,126 +59940,126 @@
         }
       }
     },
-    "What you copy shows up in History on your other devices. Images and files download only when you click Download there.": {
+    "What you copy shows up in History on your other devices. Images and files up to 200 MB download by themselves; click Download for bigger ones.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ما تنسخه يظهر في السجل على أجهزتك الأخرى. تُنزَّل الصور والملفات فقط عند النقر على «تنزيل» هناك."
+            "value": "ما تنسخه يظهر في السجل على أجهزتك الأخرى. تُنزَّل الصور والملفات حتى 200 ميغابايت تلقائيًا؛ انقر على «تنزيل» للملفات الأكبر."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Was du kopierst, erscheint im Verlauf deiner anderen Geräte. Bilder und Dateien werden nur geladen, wenn du dort auf „Laden“ klickst."
+            "value": "Was du kopierst, erscheint im Verlauf deiner anderen Geräte. Bilder und Dateien bis 200 MB werden automatisch geladen; für größere klickst du auf „Laden“."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lo que copias aparece en el historial de tus otros dispositivos. Las imágenes y los archivos solo se descargan cuando haces clic en Descargar allí."
+            "value": "Lo que copias aparece en el historial de tus otros dispositivos. Las imágenes y los archivos de hasta 200 MB se descargan solos; para los más grandes, haz clic en Descargar."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce que vous copiez apparaît dans l'historique de vos autres appareils. Les images et fichiers ne se téléchargent que si vous cliquez sur Télécharger là-bas."
+            "value": "Ce que vous copiez apparaît dans l'historique de vos autres appareils. Les images et fichiers jusqu'à 200 Mo se téléchargent automatiquement ; pour les plus gros, cliquez sur Télécharger."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "आप जो कॉपी करते हैं, वह आपके दूसरे डिवाइस के इतिहास में दिखता है। छवियाँ और फ़ाइलें तभी डाउनलोड होती हैं जब आप वहाँ डाउनलोड पर क्लिक करते हैं।"
+            "value": "आप जो कॉपी करते हैं, वह आपके दूसरे डिवाइस के इतिहास में दिखता है। 200 MB तक की छवियाँ और फ़ाइलें अपने-आप डाउनलोड होती हैं; बड़ी फ़ाइलों के लिए डाउनलोड पर क्लिक करें।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yang Anda salin muncul di Riwayat perangkat Anda yang lain. Gambar dan file hanya diunduh saat Anda mengeklik Unduh di sana."
+            "value": "Yang Anda salin muncul di Riwayat perangkat Anda yang lain. Gambar dan file hingga 200 MB diunduh otomatis; untuk yang lebih besar, klik Unduh."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ciò che copi compare nella cronologia degli altri tuoi dispositivi. Immagini e file si scaricano solo quando fai clic su Scarica lì."
+            "value": "Ciò che copi compare nella cronologia degli altri tuoi dispositivi. Immagini e file fino a 200 MB si scaricano da soli; per quelli più grandi fai clic su Scarica."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "コピーしたものはほかのデバイスの履歴に表示されます。画像やファイルは、そこで「ダウンロード」をクリックしたときだけダウンロードされます。"
+            "value": "コピーしたものはほかのデバイスの履歴に表示されます。200 MBまでの画像やファイルは自動でダウンロードされます。それより大きいものは「ダウンロード」をクリックしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "복사한 내용은 다른 기기의 기록에 나타납니다. 이미지와 파일은 그곳에서 다운로드를 클릭할 때만 다운로드됩니다."
+            "value": "복사한 내용은 다른 기기의 기록에 나타납니다. 200MB 이하의 이미지와 파일은 자동으로 다운로드되며, 더 큰 파일은 다운로드를 클릭하세요."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apa yang anda salin muncul dalam Sejarah peranti anda yang lain. Imej dan fail hanya dimuat turun apabila anda mengklik Muat turun di sana."
+            "value": "Apa yang anda salin muncul dalam Sejarah peranti anda yang lain. Imej dan fail sehingga 200 MB dimuat turun secara automatik; untuk yang lebih besar, klik Muat turun."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wat je kopieert, verschijnt in de geschiedenis op je andere apparaten. Afbeeldingen en bestanden worden pas gedownload als je daar op Downloaden klikt."
+            "value": "Wat je kopieert, verschijnt in de geschiedenis op je andere apparaten. Afbeeldingen en bestanden tot 200 MB worden vanzelf gedownload; klik voor grotere op Downloaden."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "To, co kopiujesz, pojawia się w historii na innych urządzeniach. Obrazy i pliki pobierają się dopiero po kliknięciu tam Pobierz."
+            "value": "To, co kopiujesz, pojawia się w historii na innych urządzeniach. Obrazy i pliki do 200 MB pobierają się same; w przypadku większych kliknij Pobierz."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O que você copia aparece no histórico dos seus outros dispositivos. Imagens e arquivos só são baixados quando você clica em Baixar lá."
+            "value": "O que você copia aparece no histórico dos seus outros dispositivos. Imagens e arquivos de até 200 MB são baixados automaticamente; para os maiores, clique em Baixar."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "То, что вы копируете, появляется в истории на других ваших устройствах. Изображения и файлы загружаются, только когда вы нажимаете там «Загрузить»."
+            "value": "То, что вы копируете, появляется в истории на других ваших устройствах. Изображения и файлы до 200 МБ загружаются сами; для более крупных нажмите «Загрузить»."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "สิ่งที่คุณคัดลอกจะแสดงในประวัติบนอุปกรณ์อื่นของคุณ รูปภาพและไฟล์จะดาวน์โหลดเมื่อคุณคลิก ดาวน์โหลด ที่นั่นเท่านั้น"
+            "value": "สิ่งที่คุณคัดลอกจะแสดงในประวัติบนอุปกรณ์อื่นของคุณ รูปภาพและไฟล์ขนาดไม่เกิน 200 MB จะดาวน์โหลดเอง สำหรับไฟล์ที่ใหญ่กว่า ให้คลิก ดาวน์โหลด"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kopyaladıklarınız diğer cihazlarınızın Geçmiş'inde görünür. Görüntüler ve dosyalar yalnızca orada İndir'e tıkladığınızda iner."
+            "value": "Kopyaladıklarınız diğer cihazlarınızın Geçmiş'inde görünür. 200 MB'a kadar görüntüler ve dosyalar kendiliğinden iner; daha büyükleri için İndir'e tıklayın."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Те, що ви копіюєте, з'являється в історії на інших ваших пристроях. Зображення й файли завантажуються, лише коли ви натискаєте там «Завантажити»."
+            "value": "Те, що ви копіюєте, з'являється в історії на інших ваших пристроях. Зображення й файли до 200 МБ завантажуються самі; для більших натисніть «Завантажити»."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Những gì bạn sao chép sẽ hiện trong Lịch sử trên thiết bị khác của bạn. Ảnh và tệp chỉ tải về khi bạn bấm Tải về ở đó."
+            "value": "Những gì bạn sao chép sẽ hiện trong Lịch sử trên thiết bị khác của bạn. Ảnh và tệp đến 200 MB tự tải về; với tệp lớn hơn, hãy bấm Tải về."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你复制的内容会出现在你其他设备的历史记录中。图片和文件只有在那边点按“下载”时才会下载。"
+            "value": "你复制的内容会出现在你其他设备的历史记录中。200 MB 以内的图片和文件会自动下载；更大的请点按“下载”。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你拷貝的內容會出現在你其他裝置的歷史記錄中。圖片和檔案只有在那邊按一下「下載」時才會下載。"
+            "value": "你拷貝的內容會出現在你其他裝置的歷史記錄中。200 MB 以內的圖片和檔案會自動下載；更大的請按一下「下載」。"
           }
         }
       }

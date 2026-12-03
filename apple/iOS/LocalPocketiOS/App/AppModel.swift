@@ -353,7 +353,9 @@ final class AppModel {
                 pausedTransfers[fid] = nil
             }
         case let .transferFinished(fid, ok):
-            var requested = true
+            // No favorite: a History clip (they download by themselves; the row shows it) or a file
+            // this iPhone sent. Quiet when it worked.
+            var requested = false
             if let fid {
                 transfers[fid] = nil
                 pausedTransfers[fid] = nil

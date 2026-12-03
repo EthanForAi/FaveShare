@@ -69,6 +69,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**Zet Geschiedenis aan om te bewaren wat je kopieert.** macOS kan vragen of FaveShare mag plakken vanuit andere apps. Kies **Sta altijd toe** zodat Geschiedenis bijblijft.</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**Werk FaveShare bij op %1$s.** Synchronisatie is gepauzeerd totdat beide een compatibele versie hebben. Er gaat niets verloren.</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS blokkeert toegang tot het klembord.** Sta in Systeminstellingen › Privacy en beveiliging toe dat FaveShare vanuit andere apps plakt.</string>
+    <string name="s_1_day_2d8a6f">1 dag</string>
     <string name="s_1_day_left_acfdca">Nog 1 dag</string>
     <string name="s_1_item_19884f">1 onderdeel</string>
     <string name="s_1_note_8ff604">1 notitie</string>
@@ -107,6 +108,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">Al in FaveShare, niet dubbel bewaard: %1$d</string>
     <string name="already_in_favorites">Al in Favorieten</string>
     <string name="already_saved_in_x_added_here_too">Staat al in “%1$s”. Ook hier toegevoegd.</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">Geldt ook voor afbeeldingen en bestanden die je op je andere apparaten kopieert. Grotere bestanden komen aan als voorvertoning en worden gedownload wanneer je ze opent of Houd offline aanzet. Downloads gebruiken alleen wifi.</string>
     <string name="also_bring_in_pdfs_photos_and_scans">Ook pdf's, foto's en scans meenemen</string>
     <string name="always">Altijd</string>
     <string name="android_phone">Android-telefoon</string>
@@ -126,7 +128,6 @@
     <string name="away">Niet in de buurt</string>
     <string name="back">Terug</string>
     <string name="back_on_wi_fi">Weer op wifi</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">Grotere bestanden komen aan als voorvertoning en worden gedownload wanneer je ze opent of Houd offline aanzet. Downloads gebruiken alleen wifi.</string>
     <string name="blocked_in_system_settings">Geblokkeerd in Systeminstellingen</string>
     <string name="both_devices_then_share_all_favorites_f333c2">Beide apparaten delen dan alle favorieten, ook Alleen ik.</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">Beide versies zijn veilig. Kies welke je wilt bewaren.</string>
@@ -332,6 +333,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Volledige schijftoegang staat aan. FaveShare leest alleen de bestanden van Notities en wijzigt ze nooit.</string>
     <string name="general">Algemeen</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Krijgt alleen wat het team deelt in teamcollecties. Je eigen favorieten blijven Alleen ik.</string>
+    <string name="getting_what_you_copied_on_x">Ophalen wat je op %1$s hebt gekopieerd…</string>
     <string name="give_the_collection_a_name">Geef de collectie een naam.</string>
     <string name="give_this_device_a_name">Geef dit apparaat een naam.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Geef deze iPhone een naam zodat je andere apparaten hem herkennen.</string>
@@ -609,6 +611,7 @@
     <string name="put_all_notes_in">Zet alle notities in</string>
     <string name="put_all_reminders_in">Zet alle herinneringen in</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Onderdelen die je vanaf je andere apparaten stuurt op het klembord zetten</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Wat ik op mijn computer kopieer op het klembord van deze telefoon zetten</string>
     <string name="qr_code">QR-code</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">Snelpaneel</string>
@@ -908,8 +911,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Wachten op wifi of ethernet</string>
     <string name="waiting_for_someone_on_x">Wachten op iemand op %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">Wat moet er gebeuren met de favorieten (%1$d)? Verwijderde favorieten staan 30 dagen in Onlangs verwijderd op al je apparaten.</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">Wat je kopieert, verschijnt in de geschiedenis op je andere apparaten, nooit bij iemand anders. Afbeeldingen en bestanden worden pas gedownload als je ze daar aantikt, en de gedownloade kopie wordt na de gekozen tijd verwijderd.</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">Wat je kopieert, verschijnt in de geschiedenis op je andere apparaten. Afbeeldingen en bestanden worden pas gedownload als je daar op Downloaden klikt.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">Wat je op %1$s hebt gekopieerd is te groot om automatisch op te halen. Download het in Geschiedenis.</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">Wat je kopieert, verschijnt in de geschiedenis op je andere apparaten, nooit bij iemand anders. Afbeeldingen en bestanden tot 200 MB worden vanzelf gedownload zolang FaveShare open is, en de gedownloade kopie wordt na de gekozen tijd verwijderd.</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">Wat je kopieert, verschijnt in de geschiedenis op je andere apparaten. Afbeeldingen en bestanden tot 200 MB worden vanzelf gedownload; klik voor grotere op Downloaden.</string>
     <string name="where_it_lives">Waar het staat</string>
     <string name="whose_device_is_this_mac">Van wie is deze Mac?</string>
     <string name="whose_iphone_is_this">Van wie is deze iPhone?</string>
@@ -970,6 +974,7 @@
     <string name="this_person">deze persoon</string>
     <string name="today_2dd2be">vandaag</string>
     <string name="yesterday">gisteren</string>
+    <string name="your_computer">je computer</string>
     <string name="your_other_device">je andere apparaat</string>
     <string name="x_devices_fecbf4">· %1$d apparaten</string>
     <string name="x_arrived_from_x">“%1$s” is aangekomen van %2$s</string>

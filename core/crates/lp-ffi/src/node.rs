@@ -1068,7 +1068,7 @@ impl LocalPocketNode {
     pub async fn remove_clips(&self, ids: Vec<String>) -> Result<u64, FfiError> {
         let op_detail = ids_list(&ids);
         let op_result: Result<_, FfiError> = async {
-            self.blocking(move |n| Ok(n.store().history().remove(&rids(&ids)?)? as u64))
+            self.blocking(move |n| Ok(n.store().remove_clips(&rids(&ids)?)? as u64))
                 .await
         }
         .await;
@@ -1079,11 +1079,8 @@ impl LocalPocketNode {
     /// Clears history except pinned clips; returns how many were removed.
     pub async fn clear_history(&self) -> Result<u64, FfiError> {
         let op_detail = String::new();
-        let op_result: Result<_, FfiError> = async {
-            self.blocking(|n| Ok(n.store().history().clear()? as u64))
-                .await
-        }
-        .await;
+        let op_result: Result<_, FfiError> =
+            async { self.blocking(|n| Ok(n.store().clear_clips()? as u64)).await }.await;
         op_log("clip.clear_history", &op_detail, &op_result);
         op_result
     }
@@ -1615,7 +1612,13 @@ impl LocalPocketNode {
                 if old.sync_paused != new.sync_paused {
                     n.set_sync_paused(new.sync_paused)?;
                 }
-                if old.phone_auto_download_mb != new.phone_auto_download_mb {
+                // What downloads by itself depends on these (favorites' files on a phone, and
+                // clipboard files from my other devices everywhere).
+                if old.phone_auto_download_mb != new.phone_auto_download_mb
+                    || old.clipboard_sync != new.clipboard_sync
+                    || old.history_enabled != new.history_enabled
+                    || old.clip_file_minutes != new.clip_file_minutes
+                {
                     n.notify_assets_changed();
                 }
                 Ok(old.sync_paused && !new.sync_paused)

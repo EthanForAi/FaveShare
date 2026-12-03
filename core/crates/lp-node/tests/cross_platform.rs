@@ -306,7 +306,8 @@ async fn nearby_invite_windows_to_android() {
 }
 
 // XP-FILE-010/011: phone-profile Android gets large files on demand; Windows gets full copies.
-// Case: Mac, Windows and Android (default 20 MiB auto-download) are one person's devices. The
+// Case: Mac, Windows and Android ("Download automatically: Up to 20 MB"; the default is Always
+// since 1.2.1) are one person's devices. The
 // Mac saves a 1 MiB file and a 21 MiB file.
 // Expected: Windows holds both Local with identical bytes; Android holds the 1 MiB file Local and
 // the 21 MiB file Remote; after ensure_local the 21 MiB file becomes Local on Android within 60 s
@@ -317,6 +318,9 @@ async fn android_on_demand_windows_full_copies() {
     let mac = start_kind("Mac", &root.path().join("m"), DeviceKind::Mac).await;
     let win = start_kind("PC", &root.path().join("w"), DeviceKind::Windows).await;
     let and = start_kind("Phone", &root.path().join("a"), DeviceKind::Android).await;
+    let mut s = and.node.store().settings().unwrap();
+    s.phone_auto_download_mb = 20;
+    and.node.store().update_settings(&s).unwrap();
     mac.node.create_group(PW).await.unwrap();
     win.join_mine(&mac, PW).await.unwrap();
     and.join_mine(&mac, PW).await.unwrap();

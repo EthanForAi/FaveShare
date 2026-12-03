@@ -25,10 +25,11 @@ async fn has_clip(n: &LocalPocketNode, id: &str) -> bool {
 
 // Case: a Mac ("Studio Mac") and an iPhone of the same person. The Mac copies a text; the
 //       phone asks; marks it applied; asks again. The Mac then copies a 50 000-byte PNG file;
-//       the phone asks (download starts), waits for History to show it downloaded, asks again.
-//       The Mac asks too.
+//       the phone downloads it by itself (automatic download, nobody asked yet); the phone
+//       asks, waits for it to be Ready, asks again. The Mac asks too.
 // Expected: 1st answer: the text clip, action Text, kind Text, from "Studio Mac", text exact.
-//           After marking: None. File: 1st answer Downloading for the file's id; later Ready
+//           After marking: None. File: wanted (or already here) before the phone asks; 1st
+//           answer for the file's id is Downloading or Ready (the same transfer); later Ready
 //           with a path ending "shot.png" holding the exact bytes; after marking: None.
 //           The Mac always gets None (not a phone). Unknown id → NotFound on marking.
 #[test]
@@ -83,9 +84,27 @@ fn a_mac_copy_reaches_the_phone_clipboard_decision() {
             has_clip(&iphone, &fid).await
         })
         .await;
+        // Wanted without a tap and without asking for the computer's clip (automatic download).
+        let row = iphone
+            .history(String::new(), 0, 100)
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|c| c.id == fid)
+            .unwrap();
+        let r = row.received_file.expect("a received file");
+        assert!(r.requested || r.downloaded, "{r:?}");
+        // One download: the pick is that same transfer (on its way, or already here).
         let d = iphone.desktop_clip_for_clipboard().await.unwrap().unwrap();
         assert_eq!(d.clip.id, fid);
-        assert_eq!(d.action, FfiDesktopClipAction::Downloading);
+        assert!(
+            matches!(
+                d.action,
+                FfiDesktopClipAction::Downloading | FfiDesktopClipAction::Ready { .. }
+            ),
+            "{:?}",
+            d.action
+        );
         wait_for("downloaded", 15, || async {
             matches!(
                 iphone.desktop_clip_for_clipboard().await,

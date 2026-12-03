@@ -408,18 +408,19 @@ class SettingsStateTest {
     @Test
     fun defaultsUpdateAndStorage() = runTest {
         // Case: load settings, change retention to 7 days and add an excluded app, load storage.
-        // Expected: the Apple defaults (30 days, 500 MB, …); then 7 and ["keepass.exe"] in both the
+        // Expected: the Apple defaults (1 day, 500 MB, phone downloads Always, …); then 7 and ["keepass.exe"] in both the
         // holder and the core; a storage report with the 500 MB cache limit in bytes.
         val core = emptyFake()
         val s = SettingsState(core, uiScope()); advanceUntilIdle()
         assertEquals(Settings(), s.settings.value)
-        assertEquals(30, s.settings.value?.historyRetentionDays)
+        assertEquals(1, s.settings.value?.historyRetentionDays)
+        assertEquals(-1, s.settings.value?.phoneAutoDownloadMB)
         s.update { it.copy(historyRetentionDays = 7, excludedApps = it.excludedApps + "keepass.exe") }; advanceUntilIdle()
         assertEquals(7, s.settings.value?.historyRetentionDays)
         assertEquals(listOf("keepass.exe"), core.settings().excludedApps)
         s.loadStorage(); advanceUntilIdle()
         assertEquals(500L * 1_048_576, s.storage.value?.historyCacheLimitBytes)
-        assertEquals(listOf(7, 30, 90, 0), SettingsState.retentionChoices)
+        assertEquals(listOf(1, 7, 30, 90, 0), SettingsState.retentionChoices)
     }
 }
 

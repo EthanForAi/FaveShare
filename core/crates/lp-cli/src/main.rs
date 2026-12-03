@@ -712,10 +712,10 @@ fn run(cli: Cli) -> lp_model::Result<()> {
                 }
                 HistoryCmd::Pin { id, off } => s.history().set_pinned(&parse_id(id)?, !off)?,
                 HistoryCmd::Remove { ids } => {
-                    s.history().remove(&parse_ids(ids)?)?;
+                    s.remove_clips(&parse_ids(ids)?)?;
                 }
                 HistoryCmd::Clear => {
-                    let n = s.history().clear()?;
+                    let n = s.clear_clips()?;
                     out(&cli, json!({ "removed": n }), || format!("removed {n}"));
                 }
             }

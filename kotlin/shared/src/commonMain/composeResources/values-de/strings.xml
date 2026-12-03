@@ -69,6 +69,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**Aktiviere den Verlauf, um deine Kopien aufzuzeichnen.** macOS fragt möglicherweise, ob FaveShare aus anderen Apps einsetzen darf. Wähle **Immer erlauben**, damit der Verlauf auf dem neuesten Stand bleibt.</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**Aktualisiere FaveShare auf %1$s.** Der Sync mit diesem Gerät ist pausiert, bis beide eine kompatible Version nutzen. Es geht nichts verloren.</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS blockiert den Zugriff auf die Zwischenablage.** Erlaube FaveShare in den Systemeinstellungen › Datenschutz &amp; Sicherheit, aus anderen Apps einzusetzen.</string>
+    <string name="s_1_day_2d8a6f">1 Tag</string>
     <string name="s_1_day_left_acfdca">Noch 1 Tag</string>
     <string name="s_1_item_19884f">1 Objekt</string>
     <string name="s_1_note_8ff604">1 Notiz</string>
@@ -107,6 +108,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">Schon in FaveShare, nicht doppelt gespeichert: %1$d</string>
     <string name="already_in_favorites">Bereits in den Favoriten</string>
     <string name="already_saved_in_x_added_here_too">Bereits in „%1$s“ gesichert. Auch hier hinzugefügt.</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">Gilt auch für Bilder und Dateien, die du auf deinen anderen Geräten kopierst. Größere Dateien kommen als Vorschau an und werden geladen, wenn du sie öffnest oder „Offline behalten“ aktivierst. Downloads nutzen nur WLAN.</string>
     <string name="also_bring_in_pdfs_photos_and_scans">Auch PDFs, Fotos und Scans übernehmen</string>
     <string name="always">Immer</string>
     <string name="android_phone">Android-Telefon</string>
@@ -126,7 +128,6 @@
     <string name="away">Nicht in der Nähe</string>
     <string name="back">Zurück</string>
     <string name="back_on_wi_fi">Wieder im WLAN</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">Größere Dateien kommen als Vorschau an und werden geladen, wenn du sie öffnest oder „Offline behalten“ aktivierst. Downloads nutzen nur WLAN.</string>
     <string name="blocked_in_system_settings">In den Systemeinstellungen blockiert</string>
     <string name="both_devices_then_share_all_favorites_f333c2">Beide Geräte teilen dann alle Favoriten, auch „Nur ich“.</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">Beide Versionen sind sicher. Wähle die, die du behalten möchtest.</string>
@@ -332,6 +333,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Festplattenvollzugriff ist aktiv. FaveShare liest die Dateien von Notizen nur und ändert sie nie.</string>
     <string name="general">Allgemein</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Bekommt nur, was das Team in Team-Sammlungen teilt. Deine eigenen Favoriten bleiben „Nur ich“.</string>
+    <string name="getting_what_you_copied_on_x">Was du auf %1$s kopiert hast, wird geholt…</string>
     <string name="give_the_collection_a_name">Gib der Sammlung einen Namen.</string>
     <string name="give_this_device_a_name">Gib diesem Gerät einen Namen.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Gib diesem iPhone einen Namen, damit deine anderen Geräte es erkennen.</string>
@@ -609,6 +611,7 @@
     <string name="put_all_notes_in">Alle Notizen in</string>
     <string name="put_all_reminders_in">Alle Erinnerungen ablegen in</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Von deinen anderen Geräten gesendete Objekte in die Zwischenablage legen</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Was ich am Computer kopiere, in die Zwischenablage dieses Telefons legen</string>
     <string name="qr_code">QR-Code</string>
     <string name="quick_look">Übersicht</string>
     <string name="quick_panel_306480">Schnellpanel</string>
@@ -908,8 +911,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Warten auf WLAN oder Ethernet</string>
     <string name="waiting_for_someone_on_x">Warten auf jemanden an %1$s …</string>
     <string name="what_should_happen_to_its_x_favorites_142011">Was soll mit den zugehörigen Favoriten geschehen (%1$d)? Gelöschte Favoriten kommen 30 Tage lang auf allen deinen Geräten nach „Zuletzt gelöscht“.</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">Was du kopierst, erscheint im Verlauf deiner anderen Geräte, nie bei anderen Personen. Bilder und Dateien werden nur geladen, wenn du sie dort antippst, und die geladene Kopie wird nach der gewählten Zeit gelöscht.</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">Was du kopierst, erscheint im Verlauf deiner anderen Geräte. Bilder und Dateien werden nur geladen, wenn du dort auf „Laden“ klickst.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">Was du auf %1$s kopiert hast, ist zu groß für den automatischen Abruf. Lade es im Verlauf herunter.</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">Was du kopierst, erscheint im Verlauf deiner anderen Geräte, nie bei anderen Personen. Bilder und Dateien bis 200 MB werden automatisch geladen, solange FaveShare geöffnet ist, und die geladene Kopie wird nach der gewählten Zeit gelöscht.</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">Was du kopierst, erscheint im Verlauf deiner anderen Geräte. Bilder und Dateien bis 200 MB werden automatisch geladen; für größere klickst du auf „Laden“.</string>
     <string name="where_it_lives">Wo es sich befindet</string>
     <string name="whose_device_is_this_mac">Wem gehört dieser Mac?</string>
     <string name="whose_iphone_is_this">Wem gehört dieses iPhone?</string>
@@ -970,6 +974,7 @@
     <string name="this_person">diese Person</string>
     <string name="today_2dd2be">heute</string>
     <string name="yesterday">gestern</string>
+    <string name="your_computer">deinem Computer</string>
     <string name="your_other_device">deinem anderen Gerät</string>
     <string name="x_devices_fecbf4">· %1$d Geräte</string>
     <string name="x_arrived_from_x">„%1$s“ von %2$s erhalten</string>

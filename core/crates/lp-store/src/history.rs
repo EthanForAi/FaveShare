@@ -116,7 +116,7 @@ pub struct HistoryClip {
 /// Cleanup limits (from settings).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HistoryPolicy {
-    /// 0 = keep forever.
+    /// 0 = keep forever; default 1 (24 hours).
     pub retention_days: u32,
     pub max_entries: usize,
     pub cache_cap_bytes: u64,
@@ -126,7 +126,7 @@ pub struct HistoryPolicy {
 impl Default for HistoryPolicy {
     fn default() -> Self {
         HistoryPolicy {
-            retention_days: 30,
+            retention_days: lp_model::HISTORY_RETENTION_DEFAULT_DAYS,
             max_entries: 10_000,
             cache_cap_bytes: 500 * 1024 * 1024,
             cache_max_age_ms: 7 * DAY_MS,
@@ -570,6 +570,24 @@ impl HistoryStore {
         drop(conn);
         self.changed();
         Ok(clip)
+    }
+
+    /// Received files to download (automatic download, `crate::clip_auto`): one change event.
+    pub(crate) fn set_want(&self, ids: &[RecordId]) -> Result<()> {
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let conn = lock(&self.conn);
+        for id in ids {
+            conn.execute(
+                "UPDATE clip SET want = 1 WHERE id = ?1 AND origin_device IS NOT NULL AND asset_hash IS NOT NULL",
+                [&id.0[..]],
+            )
+            .db()?;
+        }
+        drop(conn);
+        self.changed();
+        Ok(())
     }
 
     /// A received file arrived (verified).
@@ -1109,11 +1127,12 @@ mod tests {
     #[test]
     fn default_policy_values() {
         // Case: HistoryPolicy::default().
-        // Expected: 30 days, 10,000 entries, 500 MiB cache, cached copies kept 7 days.
+        // Expected: 1 day (24 hours, the default since 1.2.1), 10,000 entries, 500 MiB cache,
+        // cached copies kept 7 days.
         assert_eq!(
             HistoryPolicy::default(),
             HistoryPolicy {
-                retention_days: 30,
+                retention_days: 1,
                 max_entries: 10_000,
                 cache_cap_bytes: 500 * 1024 * 1024,
                 cache_max_age_ms: 7 * 24 * 60 * 60 * 1000,

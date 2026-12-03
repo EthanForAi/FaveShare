@@ -21,7 +21,7 @@ final class SettingsModel {
     var isRecordingHotKey = false
     private(set) var cleaning = false
 
-    static let retentionChoices = [7, 30, 90, 0]
+    static let retentionChoices = [1, 7, 30, 90, 0]
     static let cacheChoices = [200, 500, 1024, 2048]
 
     init(core: any LocalPocketCore, toasts: ToastCenter) {
@@ -110,7 +110,11 @@ final class SettingsModel {
     }
 
     static func retentionLabel(_ days: Int) -> String {
-        days == 0 ? String(localized: "Forever") : String(localized: "\(days) days")
+        switch days {
+        case 0: String(localized: "Forever")
+        case 1: String(localized: "1 day")
+        default: String(localized: "\(days) days")
+        }
     }
 
     static func cacheLabel(_ mb: Int) -> String {

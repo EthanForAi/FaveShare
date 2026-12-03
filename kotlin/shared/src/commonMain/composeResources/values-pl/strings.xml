@@ -69,6 +69,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**Włącz Historię, aby zapisywać skopiowane rzeczy.** macOS może zapytać, czy FaveShare może wklejać z innych aplikacji. Wybierz **Zawsze zezwalaj**, aby Historia nadążała.</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**Zaktualizuj FaveShare na urządzeniu %1$s.** Synchronizacja z nim jest wstrzymana, dopóki oba nie będą mieć zgodnej wersji. Nic nie zostanie utracone.</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS blokuje dostęp do schowka.** Zezwól FaveShare na wklejanie z innych aplikacji w Ustawieniach systemowych › Prywatność i ochrona.</string>
+    <string name="s_1_day_2d8a6f">1 dzień</string>
     <string name="s_1_day_left_acfdca">Został 1 dzień</string>
     <string name="s_1_item_19884f">1 element</string>
     <string name="s_1_note_8ff604">1 notatka</string>
@@ -107,6 +108,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">Już w FaveShare, nie zapisano drugi raz: %1$d</string>
     <string name="already_in_favorites">Już w Ulubionych</string>
     <string name="already_saved_in_x_added_here_too">Już zapisano w „%1$s”. Dodano też tutaj.</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">Dotyczy też obrazów i plików kopiowanych na innych Twoich urządzeniach. Większe pliki docierają jako podgląd i pobierają się po otwarciu lub po włączeniu opcji Zachowaj offline. Pobieranie odbywa się tylko przez Wi-Fi.</string>
     <string name="also_bring_in_pdfs_photos_and_scans">Przenieś też pliki PDF, zdjęcia i skany</string>
     <string name="always">Zawsze</string>
     <string name="android_phone">Telefon z Androidem</string>
@@ -126,7 +128,6 @@
     <string name="away">Poza zasięgiem</string>
     <string name="back">Wstecz</string>
     <string name="back_on_wi_fi">Znowu w Wi-Fi</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">Większe pliki docierają jako podgląd i pobierają się po otwarciu lub po włączeniu opcji Zachowaj offline. Pobieranie odbywa się tylko przez Wi-Fi.</string>
     <string name="blocked_in_system_settings">Zablokowane w Ustawieniach systemowych</string>
     <string name="both_devices_then_share_all_favorites_f333c2">Oba urządzenia będą wtedy dzielić wszystkie ulubione, także „Tylko ja”.</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">Obie wersje są bezpieczne. Wybierz tę, którą zachować.</string>
@@ -332,6 +333,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Pełny dostęp do dysku jest włączony. FaveShare tylko odczytuje pliki Notatek, nigdy ich nie zmienia.</string>
     <string name="general">Ogólne</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Dostaje tylko to, co zespół udostępnia w kolekcjach zespołu. Twoje ulubione zostają „Tylko ja”.</string>
+    <string name="getting_what_you_copied_on_x">Pobieranie tego, co skopiowano na: %1$s…</string>
     <string name="give_the_collection_a_name">Nadaj kolekcji nazwę.</string>
     <string name="give_this_device_a_name">Nadaj temu urządzeniu nazwę.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Nadaj temu iPhone'owi nazwę, aby inne urządzenia mogły go rozpoznać.</string>
@@ -609,6 +611,7 @@
     <string name="put_all_notes_in">Umieść wszystkie notatki w</string>
     <string name="put_all_reminders_in">Umieść wszystkie przypomnienia w</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Umieszczaj w schowku elementy wysłane z innych Twoich urządzeń</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Umieszczaj to, co kopiuję na komputerze, w schowku tego telefonu</string>
     <string name="qr_code">Kod QR</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">Szybki panel</string>
@@ -908,8 +911,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Oczekiwanie na Wi-Fi lub Ethernet</string>
     <string name="waiting_for_someone_on_x">Czekanie na kogoś na: %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">Co zrobić z jego ulubionymi (%1$d)? Usunięte ulubione trafiają do Ostatnio usuniętych na wszystkich Twoich urządzeniach na 30 dni.</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">To, co kopiujesz, pojawia się w historii na innych Twoich urządzeniach, nigdy u innych osób. Obrazy i pliki pobierają się dopiero po stuknięciu tam, a pobrana kopia jest usuwana po wybranym czasie.</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">To, co kopiujesz, pojawia się w historii na innych urządzeniach. Obrazy i pliki pobierają się dopiero po kliknięciu tam Pobierz.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">To, co skopiowano na %1$s, jest za duże, by pobrać to automatycznie. Pobierz to w Historii.</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">To, co kopiujesz, pojawia się w historii na innych Twoich urządzeniach, nigdy u innych osób. Obrazy i pliki do 200 MB pobierają się same, gdy FaveShare jest otwarty, a pobrana kopia jest usuwana po wybranym czasie.</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">To, co kopiujesz, pojawia się w historii na innych urządzeniach. Obrazy i pliki do 200 MB pobierają się same; w przypadku większych kliknij Pobierz.</string>
     <string name="where_it_lives">Gdzie się znajduje</string>
     <string name="whose_device_is_this_mac">Czyj jest ten Mac?</string>
     <string name="whose_iphone_is_this">Czyj jest ten iPhone?</string>
@@ -970,6 +974,7 @@
     <string name="this_person">tę osobę</string>
     <string name="today_2dd2be">dzisiaj</string>
     <string name="yesterday">wczoraj</string>
+    <string name="your_computer">Twój komputer</string>
     <string name="your_other_device">innym urządzeniu</string>
     <string name="x_devices_fecbf4">· urządzenia: %1$d</string>
     <string name="x_arrived_from_x">„%1$s” dotarło z urządzenia %2$s</string>

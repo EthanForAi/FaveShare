@@ -44,11 +44,15 @@ class SettingsModel(
     val languageAtLaunch = language
 
     companion object {
-        val retentionChoices = listOf(7, 30, 90, 0)
+        val retentionChoices = listOf(1, 7, 30, 90, 0)
         val cacheChoices = listOf(200, 500, 1024, 2048)
         val clipFileChoices = listOf(10, 30, 60)
 
-        fun retentionLabel(days: Int) = if (days == 0) t("Forever") else f("%lld days", days)
+        fun retentionLabel(days: Int) = when (days) {
+            0 -> t("Forever")
+            1 -> t("1 day")
+            else -> f("%lld days", days)
+        }
         fun cacheLabel(mb: Int) = Fmt.bytes(mb.toLong() * 1_048_576)
 
         /** The 21 app languages with their own names ("system" = follow Windows). */

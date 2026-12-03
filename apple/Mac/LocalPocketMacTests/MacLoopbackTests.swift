@@ -7,7 +7,7 @@ import LocalPocketUI
 
 /// The Mac's models on two or three real cores (RustCore in temp folders) talking over loopback TCP:
 /// nearby invites (my device vs new person, decline), joining with an Add my device code, the
-/// clipboard between my own devices in History (text, image download, copy) and never to a
+/// clipboard between my own devices in History (text, image downloading by itself, copy) and never to a
 /// teammate, removal and leaving. Test mode only shortens timings.
 @MainActor
 final class MacLoopbackTests: XCTestCase {
@@ -88,72 +88,50 @@ final class MacLoopbackTests: XCTestCase {
         XCTAssertNil(a.history.clips.first { $0.text == "pickup code 4471" }?.fromDevice)
     }
 
-    func test_copied_image_downloads_only_on_click_then_copies_as_file() async throws {
-        // Case: an image copied on the Studio Mac.
-        // Expected: on the MacBook Air the clip shows with a download (not here yet): Copy asks to download first,
-        // no Show in Finder; after Download it is here, Show in Finder applies and Copy puts a file URL with the same bytes.
+    func test_copied_image_downloads_by_itself_then_copies_as_file() async throws {
+        // Case: an image copied on the Studio Mac; nobody clicks Download on the MacBook Air.
+        // Expected: on the MacBook Air the clip downloads by itself (requested and downloaded); Show in Finder
+        // applies; Copy puts a file URL with the same bytes; no "Download it first" warning.
         let (a, b) = try await myTwoMacs()
         let png = pngData(40, 30)
         await a.history.record(NewClip(content: .imageData(png, mime: "image/png"), sourceApp: "Screenshot"))
         var got: HistoryClip?
-        await waitUntil("image offer on the other Mac", timeout: 10) {
+        await waitUntil("image downloaded on the other Mac by itself", timeout: 10) {
             await b.history.refresh()
             got = b.history.clips.first { $0.fromDevice == "Studio Mac" && $0.kind == .image }
-            return got != nil
+            return got?.receivedFile?.downloaded == true
         }
-        var c = try XCTUnwrap(got)
-        let r = try XCTUnwrap(c.receivedFile)
-        XCTAssertFalse(r.downloaded)
-        XCTAssertFalse(HistoryModel.canShowInFinder(c))
-        await b.history.copy(c)
-        XCTAssertEqual(b.toasts.current?.message, "Download it first: it's still on Studio Mac.")
-        await b.history.download(c)
-        await waitUntil("downloaded", timeout: 10) {
-            await b.history.refresh()
-            c = b.history.clips.first { $0.id == c.id } ?? c
-            return c.receivedFile?.downloaded == true
-        }
+        let c = try XCTUnwrap(got)
+        XCTAssertEqual(c.receivedFile?.requested, true)
         XCTAssertTrue(HistoryModel.canShowInFinder(c))
         await b.history.copy(c)
+        XCTAssertNotEqual(b.toasts.current?.message, "Download it first: it's still on Studio Mac.")
         let urls = b.history.pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL]
         let url = try XCTUnwrap(urls?.first)
         XCTAssertEqual(try Data(contentsOf: url), png)
     }
 
-    func test_copied_photo_shows_its_picture_on_my_other_mac_before_and_after_download() async throws {
-        // Case: a 1600×1200 photo copied on the Studio Mac (as from an iPhone: a large image, download on click).
-        // Expected: on the MacBook Air, before downloading, the History row and the large view show the Studio Mac's
-        // preview (longest side ≤ 240 px), not the plain picture icon; after Download the large view is drawn from the
-        // file (1200×900) and the row still has a picture.
+    func test_copied_photo_shows_its_picture_on_my_other_mac() async throws {
+        // Case: a 1600×1200 photo copied on the Studio Mac (as from an iPhone: a large image); it downloads by itself.
+        // Expected: on the MacBook Air the preview arrives and the file is here without a click; the large view is
+        // drawn from the file (1200×900) and the History row has a picture (longest side ≤ 240 px, 4:3).
         let (a, b) = try await myTwoMacs()
         await a.history.record(NewClip(content: .imageData(pngData(1600, 1200), mime: "image/png"), sourceApp: "Photos"))
         var got: HistoryClip?
-        await waitUntil("photo offer on the other Mac", timeout: 10) {
+        await waitUntil("photo downloaded on the other Mac by itself", timeout: 10) {
             await b.history.refresh()
             got = b.history.clips.first { $0.fromDevice == "Studio Mac" && $0.kind == .image }
-            return got != nil
+            return got?.receivedFile?.downloaded == true
         }
-        var c = try XCTUnwrap(got)
-        XCTAssertEqual(c.receivedFile?.downloaded, false)
+        let c = try XCTUnwrap(got)
         await waitUntil("preview arrived", timeout: 10) { await b.core.clipThumbnail(id: c.id) != nil }
         let thumbs = HistoryThumbnails()
-        let row = await thumbs.thumbnail(for: c, core: b.core, maxPixel: HistoryThumbnails.rowPixels)
-        let rowSize = try XCTUnwrap(row, "row has a picture before download").size
-        XCTAssertLessThanOrEqual(max(rowSize.width, rowSize.height), 240)
-        XCTAssertEqual(rowSize.width / rowSize.height, 4.0 / 3.0, accuracy: 0.05)
-        let early = await thumbs.thumbnail(for: c, core: b.core, maxPixel: HistoryThumbnails.previewPixels)
-        XCTAssertEqual(early?.size, rowSize, "large view shows the same preview before download")
-
-        await b.history.download(c)
-        await waitUntil("downloaded", timeout: 10) {
-            await b.history.refresh()
-            c = b.history.clips.first { $0.id == c.id } ?? c
-            return c.receivedFile?.downloaded == true
-        }
         let late = await thumbs.thumbnail(for: c, core: b.core, maxPixel: HistoryThumbnails.previewPixels)
         XCTAssertEqual(late?.size, NSSize(width: 1200, height: 900), "large view from the downloaded file")
-        let lateRow = await thumbs.thumbnail(for: c, core: b.core, maxPixel: HistoryThumbnails.rowPixels)
-        XCTAssertNotNil(lateRow)
+        let row = await thumbs.thumbnail(for: c, core: b.core, maxPixel: HistoryThumbnails.rowPixels)
+        let rowSize = try XCTUnwrap(row, "row has a picture").size
+        XCTAssertLessThanOrEqual(max(rowSize.width, rowSize.height), 240)
+        XCTAssertEqual(rowSize.width / rowSize.height, 4.0 / 3.0, accuracy: 0.05)
     }
 
     // MARK: Contract: the fake core behaves like the real one
@@ -181,11 +159,11 @@ final class MacLoopbackTests: XCTestCase {
 
     func test_contract_fake_core_matches_real_core_for_clips_from_my_other_devices() async throws {
         // Case: the same scenario on two real cores (Studio Mac → MacBook Air) and on the fake core (simulated from
-        // "Studio Mac"): a 1600×1200 PNG copied with its preview, then downloaded; and a text copied.
-        // Expected: the receiving side observes identical traces at each step: on arrival (image, "Image", size,
-        // device, mime, not requested/downloaded, deadline 30 min after the copy, content unavailable, preview present),
-        // after download (requested and downloaded, deadline 30 min from now, the same bytes in a file with no extension),
-        // and for text (no file, content is the text).
+        // "Studio Mac"): a 1600×1200 PNG copied with its preview, which downloads by itself (no click); and a text
+        // copied.
+        // Expected: the receiving side observes identical traces: once the image is here (image, "Image", size,
+        // device, mime, requested and downloaded, deadline 30 min from the download, the same bytes in a file named
+        // with its extension, preview present) and for text (no file, content is the text).
         let png = pngData(1600, 1200)
         // Real cores.
         let (a, b) = try await myTwoMacs()
@@ -198,9 +176,7 @@ final class MacLoopbackTests: XCTestCase {
             return false
         }
         var r = try XCTUnwrap(real)
-        let realArrival = await trace(r, b.core)
-        await b.history.download(r)
-        await waitUntil("downloaded", timeout: 10) {
+        await waitUntil("downloaded by itself", timeout: 10) {
             await b.history.refresh()
             r = b.history.clips.first { $0.id == r.id } ?? r
             return r.receivedFile?.downloaded == true
@@ -216,24 +192,18 @@ final class MacLoopbackTests: XCTestCase {
         let preview = await ClipThumbnails.jpeg(for: { let u = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).png"); try? png.write(to: u); return u }())
         let fid = fake.simulateReceivedClip(kind: .image, data: png, mime: "image/png", from: "Studio Mac", preview: preview)
         var fakeList = try await fake.history(search: "")
-        var f = try XCTUnwrap(fakeList.first { $0.id == fid })
-        let fakeArrival = await trace(f, fake)
-        try await fake.downloadClip(id: fid)
-        fakeList = try await fake.history(search: "")
-        f = try XCTUnwrap(fakeList.first { $0.id == fid })
+        let f = try XCTUnwrap(fakeList.first { $0.id == fid })
         let fakeDownloaded = await trace(f, fake)
         let tid = fake.simulateReceivedClip(kind: .text, data: Data("pickup code 4471".utf8), from: "Studio Mac")
         fakeList = try await fake.history(search: "")
         let fakeTextTrace = await trace(try XCTUnwrap(fakeList.first { $0.id == tid }), fake)
 
-        XCTAssertEqual(fakeArrival, realArrival, "on arrival")
-        XCTAssertEqual(fakeDownloaded, realDownloaded, "after download")
+        XCTAssertEqual(fakeDownloaded, realDownloaded, "downloaded by itself")
         XCTAssertEqual(fakeTextTrace, realTextTrace, "text")
         // The traces describe the expected behaviour, not just agreement.
-        XCTAssertEqual(realArrival.content, "unavailable")
-        XCTAssertEqual(realArrival.downloaded, false)
-        XCTAssertTrue(realArrival.hasPreview)
-        XCTAssertEqual(realArrival.deadlineMinutes, 30)
+        XCTAssertEqual(realDownloaded.requested, true)
+        XCTAssertEqual(realDownloaded.downloaded, true)
+        XCTAssertTrue(realDownloaded.hasPreview)
         XCTAssertEqual(realDownloaded.content, "file:\(png.count):png", "copies as a picture: named with its extension, like the core since fa8ae85")
         XCTAssertEqual(realDownloaded.deadlineMinutes, 30)
         XCTAssertEqual(realTextTrace.content, "text:pickup code 4471")

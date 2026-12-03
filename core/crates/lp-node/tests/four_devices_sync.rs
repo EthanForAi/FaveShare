@@ -1118,13 +1118,15 @@ async fn large_mac_file_is_full_on_mac2_and_on_demand_on_phones() {
     shutdown(&devs).await;
 }
 
-// Case: the default phone threshold (no setting change): Mac 1 imports a file of
-// PHONE_AUTO_DOWNLOAD_BYTES + 1 bytes and one of 1 MiB.
-// Expected: PHONE_AUTO_DOWNLOAD_BYTES is 20 MiB; Mac 2 gets both fully; both phones download
-// the 1 MiB file by themselves (Local) and leave the 20 MiB + 1 file Remote.
+// Case: the default phone setting (no setting change; "Always" since 1.2.1): Mac 1 imports a
+// file of PHONE_AUTO_DOWNLOAD_BYTES + 1 bytes (just over the former 20 MiB default) and one of
+// 1 MiB.
+// Expected: the default is -1 (Always) and PHONE_AUTO_DOWNLOAD_BYTES is the 20 MiB choice; Mac 2
+// gets both fully; both phones download both files by themselves (Local, exact bytes).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn default_phone_threshold_is_20_mib() {
+async fn default_phone_setting_downloads_every_file() {
     assert_eq!(PHONE_AUTO_DOWNLOAD_BYTES, 20 * 1024 * 1024);
+    assert_eq!(lp_model::PHONE_AUTO_DOWNLOAD_DEFAULT_MB, -1);
     let root = tmp();
     let devs = one_person(root.path()).await;
     let big_len = PHONE_AUTO_DOWNLOAD_BYTES as usize + 1;
@@ -1134,19 +1136,15 @@ async fn default_phone_threshold_is_20_mib() {
         local(&devs[M2], &big) == LocalState::Local && local(&devs[M2], &small) == LocalState::Local
     })
     .await;
-    wait_until(20, "phones have the small one", || {
-        [P1, P2]
-            .iter()
-            .all(|&i| devs[i].has(&small) && local(&devs[i], &small) == LocalState::Local)
+    wait_until(30, "phones have both", || {
+        [P1, P2].iter().all(|&i| {
+            local(&devs[i], &small) == LocalState::Local
+                && local(&devs[i], &big) == LocalState::Local
+        })
     })
     .await;
     for i in [P1, P2] {
-        assert_eq!(
-            local(&devs[i], &big),
-            LocalState::Remote,
-            "{}",
-            devs[i].name
-        );
+        assert_eq!(file_bytes(&devs[i], &big), Some(bytes(21, big_len)));
         assert_eq!(file_bytes(&devs[i], &small), Some(bytes(22, 1024 * 1024)));
     }
     shutdown(&devs).await;

@@ -174,13 +174,15 @@ final class HistoryThumbnailsTests: XCTestCase {
     // MARK: With the History model and the (fake) core
 
     func test_late_preview_shows_after_the_next_history_load() async throws {
-        // Case: a photo from "iPhone 17" arrives with no preview; the row loads (nothing); then the preview arrives
-        // (the core emits a History change and the model reloads).
+        // Case: a photo from "iPhone 17" over the 200 MB automatic-download cap (so it waits for a tap) arrives with
+        // no preview; the row loads (nothing); then the preview arrives (the core emits a History change and the
+        // model reloads).
         // Expected: first load nil; the model's generation went up, so the row's key changed; loading again gives the
         // 240×180 preview, before any download.
         let core = MockCore(deviceName: "Mac", kind: .mac, seed: false)
         let env = startedEnv(core)
-        let id = core.simulateReceivedClip(data: MockCore.sampleJPEG(width: 1600, height: 1200), mime: "image/jpeg")
+        let id = core.simulateReceivedClip(data: MockCore.sampleJPEG(width: 1600, height: 1200), mime: "image/jpeg",
+                                           byteSize: MockCore.clipAutoDownloadMaxBytes + 1)
         await waitUntil("clip listed") { await env.history.refresh(); return env.history.clips.contains { $0.id == id } }
         let c = try XCTUnwrap(env.history.clips.first { $0.id == id })
         let first = await thumbs.thumbnail(for: c, core: core, maxPixel: row)
@@ -197,15 +199,16 @@ final class HistoryThumbnailsTests: XCTestCase {
     }
 
     func test_received_photo_through_download_with_the_fake_core() async throws {
-        // Case: a 1600×1200 photo from "iPhone 17" with its preview: row and large view before download; download
-        // (two steps: requested, then finished); large view again.
+        // Case: a 1600×1200 photo from "iPhone 17" over the automatic-download cap, with its preview: row and large
+        // view before download; download (two steps: requested, then finished); large view again.
         // Expected: before: both the 240×180 preview. While downloading: still the preview (key unchanged, file not here).
         // After: the large view is the file at 1200×900 and the row key changed.
         let core = MockCore(deviceName: "Mac", kind: .mac, seed: false)
         core.finishClipDownloads = false
         let env = startedEnv(core)
         let id = core.simulateReceivedClip(data: MockCore.sampleJPEG(width: 1600, height: 1200), mime: "image/jpeg",
-                                           preview: MockCore.sampleJPEG(width: 240, height: 180))
+                                           preview: MockCore.sampleJPEG(width: 240, height: 180),
+                                           byteSize: MockCore.clipAutoDownloadMaxBytes + 1)
         await env.history.refresh()
         var c = try XCTUnwrap(env.history.clips.first { $0.id == id })
         let r0 = await thumbs.thumbnail(for: c, core: core, maxPixel: row)

@@ -69,6 +69,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**เปิดประวัติเพื่อบันทึกสิ่งที่คุณคัดลอก** macOS อาจถามว่า FaveShare วางจากแอปอื่นได้หรือไม่ ให้เลือก**อนุญาตเสมอ**เพื่อให้ประวัติบันทึกได้ต่อเนื่อง</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**อัปเดต FaveShare บน %1$s** การซิงค์กับอุปกรณ์นี้จะหยุดไว้จนกว่าทั้งสองเครื่องจะใช้เวอร์ชันที่เข้ากันได้ ไม่มีข้อมูลสูญหาย</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS บล็อกการเข้าถึงคลิปบอร์ด**อนุญาตให้ FaveShare วางจากแอปอื่นได้ในการตั้งค่าระบบ › ความเป็นส่วนตัวและความปลอดภัย</string>
+    <string name="s_1_day_2d8a6f">1 วัน</string>
     <string name="s_1_day_left_acfdca">เหลือ 1 วัน</string>
     <string name="s_1_item_19884f">1 รายการ</string>
     <string name="s_1_note_8ff604">1 โน้ต</string>
@@ -107,6 +108,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">มีอยู่ใน FaveShare แล้ว ไม่บันทึกซ้ำ: %1$d</string>
     <string name="already_in_favorites">อยู่ในรายการโปรดแล้ว</string>
     <string name="already_saved_in_x_added_here_too">มีอยู่ใน “%1$s” แล้ว และเพิ่มที่นี่ด้วย</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">ใช้กับรูปภาพและไฟล์ที่คุณคัดลอกบนอุปกรณ์อื่นของคุณด้วย ไฟล์ขนาดใหญ่จะมาเป็นตัวอย่างและดาวน์โหลดเมื่อคุณเปิดหรือเปิดใช้เก็บไว้ออฟไลน์ การดาวน์โหลดใช้ Wi-Fi เท่านั้น</string>
     <string name="also_bring_in_pdfs_photos_and_scans">นำ PDF รูปภาพ และงานสแกนเข้ามาด้วย</string>
     <string name="always">เสมอ</string>
     <string name="android_phone">โทรศัพท์ Android</string>
@@ -126,7 +128,6 @@
     <string name="away">ไม่อยู่ใกล้</string>
     <string name="back">ย้อนกลับ</string>
     <string name="back_on_wi_fi">กลับมาใช้ Wi-Fi แล้ว</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">ไฟล์ขนาดใหญ่จะมาเป็นตัวอย่างและดาวน์โหลดเมื่อคุณเปิดหรือเปิดใช้เก็บไว้ออฟไลน์ การดาวน์โหลดใช้ Wi-Fi เท่านั้น</string>
     <string name="blocked_in_system_settings">ถูกบล็อกในการตั้งค่าระบบ</string>
     <string name="both_devices_then_share_all_favorites_f333c2">จากนั้นอุปกรณ์ทั้งสองจะแชร์รายการโปรดทั้งหมด รวมถึงเฉพาะฉัน</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">ทั้งสองเวอร์ชันปลอดภัยดี เลือกเวอร์ชันที่ต้องการเก็บไว้</string>
@@ -332,6 +333,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">“การเข้าถึงดิสก์ทั้งหมด”เปิดอยู่ FaveShare แค่อ่านไฟล์ของโน้ต ไม่เปลี่ยนแปลงเลย</string>
     <string name="general">ทั่วไป</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">ได้รับเฉพาะสิ่งที่ทีมแชร์ในคอลเลกชันของทีม รายการโปรดของคุณยังเป็นแบบเฉพาะฉัน</string>
+    <string name="getting_what_you_copied_on_x">กำลังดึงสิ่งที่คุณคัดลอกบน %1$s…</string>
     <string name="give_the_collection_a_name">ตั้งชื่อคอลเลกชัน</string>
     <string name="give_this_device_a_name">ตั้งชื่ออุปกรณ์เครื่องนี้</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">ตั้งชื่อ iPhone เครื่องนี้ เพื่อให้อุปกรณ์อื่นแยกแยะได้</string>
@@ -609,6 +611,7 @@
     <string name="put_all_notes_in">ใส่โน้ตทั้งหมดไว้ใน</string>
     <string name="put_all_reminders_in">ใส่เตือนความจำทั้งหมดไว้ใน</string>
     <string name="put_items_sent_from_your_other_devices_15de29">นำรายการที่ส่งมาจากอุปกรณ์อื่นของคุณไปไว้ในคลิปบอร์ด</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">นำสิ่งที่ฉันคัดลอกบนคอมพิวเตอร์มาไว้ในคลิปบอร์ดของโทรศัพท์เครื่องนี้</string>
     <string name="qr_code">รหัส QR</string>
     <string name="quick_look">ดูด่วน</string>
     <string name="quick_panel_306480">แผงด่วน</string>
@@ -908,8 +911,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">รอ Wi-Fi หรืออีเทอร์เน็ต</string>
     <string name="waiting_for_someone_on_x">กำลังรอคนบน %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">จะให้ทำอย่างไรกับรายการโปรด %1$d รายการในนี้ รายการโปรดที่ลบจะอยู่ในลบล่าสุดบนทุกอุปกรณ์ของคุณเป็นเวลา 30 วัน</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">สิ่งที่คุณคัดลอกจะแสดงในประวัติบนอุปกรณ์อื่นของคุณเท่านั้น ไม่แสดงบนอุปกรณ์ของคนอื่นเลย รูปภาพและไฟล์จะดาวน์โหลดเมื่อคุณแตะที่นั่นเท่านั้น และสำเนาที่ดาวน์โหลดจะถูกลบหลังเวลาที่คุณเลือก</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">สิ่งที่คุณคัดลอกจะแสดงในประวัติบนอุปกรณ์อื่นของคุณ รูปภาพและไฟล์จะดาวน์โหลดเมื่อคุณคลิก ดาวน์โหลด ที่นั่นเท่านั้น</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">สิ่งที่คุณคัดลอกบน %1$s ใหญ่เกินกว่าจะดึงมาอัตโนมัติ ดาวน์โหลดได้ในประวัติ</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">สิ่งที่คุณคัดลอกจะแสดงในประวัติบนอุปกรณ์อื่นของคุณเท่านั้น ไม่แสดงบนอุปกรณ์ของคนอื่นเลย รูปภาพและไฟล์ขนาดไม่เกิน 200 MB จะดาวน์โหลดเองขณะที่ FaveShare เปิดอยู่ และสำเนาที่ดาวน์โหลดจะถูกลบหลังเวลาที่คุณเลือก</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">สิ่งที่คุณคัดลอกจะแสดงในประวัติบนอุปกรณ์อื่นของคุณ รูปภาพและไฟล์ขนาดไม่เกิน 200 MB จะดาวน์โหลดเอง สำหรับไฟล์ที่ใหญ่กว่า ให้คลิก ดาวน์โหลด</string>
     <string name="where_it_lives">ตำแหน่งที่เก็บ</string>
     <string name="whose_device_is_this_mac">Mac เครื่องนี้เป็นของใคร</string>
     <string name="whose_iphone_is_this">iPhone เครื่องนี้เป็นของใคร</string>
@@ -970,6 +974,7 @@
     <string name="this_person">บุคคลนี้</string>
     <string name="today_2dd2be">วันนี้</string>
     <string name="yesterday">เมื่อวาน</string>
+    <string name="your_computer">คอมพิวเตอร์ของคุณ</string>
     <string name="your_other_device">อุปกรณ์อีกเครื่องของคุณ</string>
     <string name="x_devices_fecbf4">· %1$d เครื่อง</string>
     <string name="x_arrived_from_x">“%1$s” มาจาก %2$s</string>

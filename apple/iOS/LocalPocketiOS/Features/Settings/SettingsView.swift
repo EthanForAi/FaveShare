@@ -53,7 +53,7 @@ struct SettingsView: View {
                     }
                     .disabled(!model.settings.clipboardSync)
                 } header: { Text("Clipboard") } footer: {
-                    Text("What you copy shows up in History on your other devices, never on anyone else's. Images and files download only when you tap them there, and the downloaded copy is deleted after the time you pick.")
+                    Text("What you copy shows up in History on your other devices, never on anyone else's. Images and files up to 200 MB download by themselves while FaveShare is open, and the downloaded copy is deleted after the time you pick.")
                 }
 
                 Section {
@@ -66,7 +66,7 @@ struct SettingsView: View {
                         Label("Download automatically", systemImage: "arrow.down.circle")
                     }
                 } header: { Text("Files on this iPhone") } footer: {
-                    Text("Bigger files arrive as a preview and download when you open them or turn on Keep offline. Downloads use Wi-Fi only.")
+                    Text("Also applies to images and files you copy on your other devices. Bigger files arrive as a preview and download when you open them or turn on Keep offline. Downloads use Wi-Fi only.")
                 }
 
                 Section("Storage") {

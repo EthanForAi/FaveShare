@@ -55,7 +55,7 @@ fun SettingsScreen(env: AppEnv, embedded: Boolean) {
                     Toggle(s.historyEnabled, tag = "settings.history") { v -> scope.launch { m.update { it.copy(historyEnabled = v) } } }
                 }
                 SDivider()
-                SRow(t("Share the clipboard with my devices"), t("What you copy shows up in History on your other devices. Images and files download only when you click Download there."), enabled = s.historyEnabled) {
+                SRow(t("Share the clipboard with my devices"), t("What you copy shows up in History on your other devices. Images and files up to 200 MB download by themselves; click Download for bigger ones."), enabled = s.historyEnabled) {
                     Toggle(s.clipboardSync, enabled = s.historyEnabled, tag = "settings.clipboardSync") { v -> scope.launch { m.update { it.copy(clipboardSync = v) } } }
                 }
                 SDivider()

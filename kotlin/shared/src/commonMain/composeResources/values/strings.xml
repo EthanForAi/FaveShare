@@ -72,6 +72,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**Turn on History to record what you copy.** macOS may ask whether FaveShare can paste from other apps. Choose **Always Allow** so History keeps up.</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**Update FaveShare on %1$s.** Sync with it is paused until both run a compatible version. Nothing is lost.</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS is blocking clipboard access.** Allow FaveShare to paste from other apps in System Settings › Privacy &amp; Security.</string>
+    <string name="s_1_day_2d8a6f">1 day</string>
     <string name="s_1_day_left_acfdca">1 day left</string>
     <string name="s_1_item_19884f">1 item</string>
     <string name="s_1_note_8ff604">1 note</string>
@@ -111,6 +112,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">Already in FaveShare, not saved twice: %1$d</string>
     <string name="already_in_favorites">Already in Favorites</string>
     <string name="already_saved_in_x_added_here_too">Already saved in “%1$s”. Added here too.</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">Also applies to images and files you copy on your other devices. Bigger files arrive as a preview and download when you open them or turn on Keep offline. Downloads use Wi-Fi only.</string>
     <string name="also_bring_in_pdfs_photos_and_scans">Also bring in PDFs, photos and scans</string>
     <string name="always">Always</string>
     <string name="android_phone">Android phone</string>
@@ -130,7 +132,6 @@
     <string name="away">Away</string>
     <string name="back">Back</string>
     <string name="back_on_wi_fi">Back on Wi-Fi</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">Bigger files arrive as a preview and download when you open them or turn on Keep offline. Downloads use Wi-Fi only.</string>
     <string name="blocked_in_system_settings">Blocked in System Settings</string>
     <string name="bonjour">Bonjour</string>
     <string name="both_devices_then_share_all_favorites_f333c2">Both devices then share all favorites, including Only me.</string>
@@ -338,6 +339,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Full Disk Access is on. FaveShare only reads Notes' files, never changes them.</string>
     <string name="general">General</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Gets only what teammates share in Team collections. Your own favorites stay Only me.</string>
+    <string name="getting_what_you_copied_on_x">Getting what you copied on %1$s…</string>
     <string name="give_the_collection_a_name">Give the collection a name.</string>
     <string name="give_this_device_a_name">Give this device a name.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Give this iPhone a name so your other devices can tell it apart.</string>
@@ -615,6 +617,7 @@
     <string name="put_all_notes_in">Put all notes in</string>
     <string name="put_all_reminders_in">Put all reminders in</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Put items sent from your other devices on the clipboard</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Put what I copy on my computer on this phone's clipboard</string>
     <string name="qr_code">QR code</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">Quick Panel</string>
@@ -914,8 +917,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Waiting for Wi-Fi or Ethernet</string>
     <string name="waiting_for_someone_on_x">Waiting for someone on %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">What should happen to its %1$d favorites? Deleted favorites go to Recently deleted on all your devices for 30 days.</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">What you copy shows up in History on your other devices, never on anyone else's. Images and files download only when you tap them there, and the downloaded copy is deleted after the time you pick.</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">What you copy shows up in History on your other devices. Images and files download only when you click Download there.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">What you copied on %1$s is too big to get automatically. Download it in History.</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">What you copy shows up in History on your other devices, never on anyone else's. Images and files up to 200 MB download by themselves while FaveShare is open, and the downloaded copy is deleted after the time you pick.</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">What you copy shows up in History on your other devices. Images and files up to 200 MB download by themselves; click Download for bigger ones.</string>
     <string name="where_it_lives">Where it lives</string>
     <string name="whose_device_is_this_mac">Whose device is this Mac?</string>
     <string name="whose_iphone_is_this">Whose iPhone is this?</string>
@@ -977,6 +981,7 @@
     <string name="this_person">this person</string>
     <string name="today_2dd2be">today</string>
     <string name="yesterday">yesterday</string>
+    <string name="your_computer">your computer</string>
     <string name="your_other_device">your other device</string>
     <string name="x_devices_fecbf4">· %1$d devices</string>
     <string name="x_arrived_from_x">“%1$s” arrived from %2$s</string>

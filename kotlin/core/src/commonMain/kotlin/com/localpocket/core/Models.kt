@@ -342,16 +342,16 @@ data class DuplicateGroup(val id: String, val favoriteIds: List<String>, val tit
 
 data class Settings(
     val historyEnabled: Boolean = true,
-    /** 7, 30, 90, 0 = forever. */
-    val historyRetentionDays: Int = 30,
+    /** 1 (default), 7, 30, 90, 0 = forever. */
+    val historyRetentionDays: Int = 1,
     /** 200, 500, 1024, 2048. */
     val historyCacheLimitMB: Int = 500,
     /** Skip clips password managers mark as concealed / sensitive. */
     val skipConcealed: Boolean = true,
     /** App ids (Windows process names, Android packages) whose clips are not recorded. */
     val excludedApps: List<String> = emptyList(),
-    /** 5, 20, 100, -1 = always. */
-    val phoneAutoDownloadMB: Int = 20,
+    /** 0 = never, 5, 20, 100, -1 = always (default). */
+    val phoneAutoDownloadMB: Int = -1,
     val checkClipboardOnOpen: Boolean = true,
     val syncPaused: Boolean = false,
     val clipboardSync: Boolean = true,

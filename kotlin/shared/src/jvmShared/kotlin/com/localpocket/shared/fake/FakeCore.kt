@@ -93,6 +93,8 @@ class FakeCore(
         const val DEMO_DEVICE_CODE = "K7Q2-M9XD"
         /** A declined asker hears Declined without a prompt for this long (lp-node DECLINE_MUTE). */
         const val DECLINE_MUTE_MS = 600_000L
+        /** Like lp-store `CLIP_AUTO_DOWNLOAD_MAX_BYTES`: bigger images, videos and files from my other device wait for a tap. */
+        const val CLIP_AUTO_DOWNLOAD_MAX_BYTES = 200L * 1_048_576
 
         fun newId(): String = UUID.randomUUID().toString().replace("-", "")
 
@@ -541,9 +543,10 @@ class FakeCore(
     }
 
     // Clipboard sharing with the linked peer (my own other device), like lp-store clips.rs:
-    // text arrives like a local copy; an image or file arrives as name, size and preview only
-    // (clipContent is Unavailable) until downloadClip brings the file. A preview attached after
-    // the clip follows it. Delivered at once while the peer is reachable, queued otherwise.
+    // text arrives like a local copy; an image or file arrives as name, size and preview
+    // (clipContent is Unavailable until the file is here). Like lp-store clip_auto.rs it then
+    // downloads by itself when it qualifies; otherwise downloadClip brings it. A preview attached
+    // after the clip follows it. Delivered at once while the peer is reachable, queued otherwise.
 
     private val sharesClips: Boolean get() = settings.clipboardSync && settings.historyEnabled
     private val clipTtlMs: Long get() = maxOf(1, settings.clipFileMinutes).toLong() * 60_000
@@ -582,6 +585,44 @@ class FakeCore(
             if (thumb != null && !o.kind.isTextual) clipThumbs[o.id] = thumb
         }
         emit(CoreEvent.HistoryChanged)
+        autoDownloadClips()
+    }
+
+    /** The automatic-download cap ([CLIP_AUTO_DOWNLOAD_MAX_BYTES]). Tests lower it so a small file stands in for
+     *  one over 200 MB (a computer has no setting that holds files back). */
+    var clipAutoDownloadMaxBytes: Long = CLIP_AUTO_DOWNLOAD_MAX_BYTES
+
+    /** Like lp-store `clip_auto_download_limit`: a computer takes up to the cap; a phone also follows
+     *  "Download automatically" (-1 Always = the cap, 0 = nothing by itself). */
+    private val clipAutoDownloadLimit: Long get() {
+        val phone = deviceKind == DeviceKind.IPHONE || deviceKind == DeviceKind.IPAD || deviceKind == DeviceKind.ANDROID
+        val cap = clipAutoDownloadMaxBytes
+        if (!phone) return cap
+        val mb = settings.phoneAutoDownloadMB
+        return if (mb < 0) cap else minOf(mb.toLong() * 1_048_576, cap)
+    }
+
+    /** Like lp-store `auto_download_clips`: every received image, video or file still in its window,
+     *  not requested or downloaded yet and no bigger than the limit becomes wanted and is fetched now if
+     *  the peer is reachable (else when it is back). Needs clipboard sharing and History on. Never
+     *  touches any clipboard. */
+    private fun autoDownloadClips() {
+        if (!sharesClips) return
+        val limit = clipAutoDownloadLimit
+        if (limit <= 0) return
+        val ttl = clipTtlMs
+        val t = now()
+        val ids = synchronized(lock) {
+            clips.indices.filter { i ->
+                val c = clips[i]
+                val r = c.receivedFile
+                r != null && !r.requested && !r.downloaded && !c.sent && c.copiedAtMs + ttl >= t && (c.byteSize ?: Long.MAX_VALUE) <= limit
+            }.map { i -> clips[i] = clips[i].copy(receivedFile = clips[i].receivedFile!!.copy(requested = true)); clips[i].id }
+        }
+        if (ids.isEmpty()) return
+        emit(CoreEvent.HistoryChanged)
+        val p = peer
+        if (p != null && canSend) for (id in ids) fetchClip(id, p)
     }
 
     /** The preview came later than the offer: kept only for a received clip without one. */
@@ -1253,6 +1294,8 @@ class FakeCore(
         this.settings = settings
         emit(CoreEvent.SyncStatusChanged)
         if (wasPaused && !settings.syncPaused) { flush(); peer?.flush() }
+        // Like the core: a bigger limit (or sharing turned back on) starts what now qualifies.
+        autoDownloadClips()
     }
 
     override suspend fun storageReport(): StorageReport {

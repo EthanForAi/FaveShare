@@ -383,13 +383,37 @@ class ScreensUiTest {
         waitFor { app.env.history.visibleClips.map { it.text } == listOf("https://school.example/menu") }
     }
 
+    @Test fun historyPictureFromMyIphoneDownloadsByItself() = runComposeUiTest {
+        // Case: default cap (200 MB); the PC shows History; FakeCore "iPhone 17" (linked, my device) copies a 1600×1200
+        // PNG and never attaches a preview; nobody clicks.
+        // Expected: the row has the picture drawn from the file (one image named "IMG_0003.png"), no Download button,
+        // and the clip's stored line is "Here until <time>" (the panel shows the picture instead of that line).
+        val app = TestApp(FakeCore("Ann's PC", DeviceKind.WINDOWS, seed = false))
+        val phone = FakeCore("iPhone 17", DeviceKind.IPHONE, seed = false)
+        FakeCore.link(phone, app.fake)
+        val png = File(app.dataDir, "IMG_0003.png").apply {
+            writeBytes(java.io.ByteArrayOutputStream().also { javax.imageio.ImageIO.write(java.awt.image.BufferedImage(1600, 1200, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", it) }.toByteArray())
+        }
+        show(app)
+        app.env.library.select(SidebarItem.History)
+        core { phone.recordClip(NewClip(NewClip.Content.File(png.path, false), null)) }!!
+        waitForTag("clip.IMG_0003.png")
+        waitFor { app.env.history.clips.singleOrNull()?.receivedFile?.downloaded == true }
+        val clip = core { app.core.history("") }.single()
+        assertEquals("Here until ${com.localpocket.windows.model.Fmt.time(clip.receivedFile!!.expiresAtMs)}",
+            com.localpocket.windows.model.HistoryModel.storedLine(clip))
+        waitFor { onAllNodesWithContentDescription("IMG_0003.png").fetchSemanticsNodes().size == 1 }
+        assertTrue(onAllNodesWithTag("history.download").fetchSemanticsNodes().isEmpty())
+    }
+
     @Test fun historyPictureFromMyIphoneShowsWhenItsPreviewComesAfterTheClip() = runComposeUiTest {
-        // Case: FakeCore "iPhone 17" (linked, my device) copies a 1600×1200 PNG; the PC shows History; then the iPhone
-        // attaches the 240×180 preview (after the clip, as the apps do); then the PC downloads it.
+        // Case: the PC's automatic-download cap is lowered to 1 byte (standing in for a file over 200 MB); FakeCore
+        // "iPhone 17" (linked, my device) copies a 1600×1200 PNG; the PC shows History; then the iPhone attaches the
+        // 240×180 preview (after the clip, as the apps do); then the PC downloads it.
         // Expected: first the row shows the kind tile (no image named "IMG_0001.png") and the side panel says
         // "Download until <time>" (never "Temporary copy expired"); after the preview the row has the picture (one image
         // named "IMG_0001.png") without any tap; after the download the row still has it.
-        val app = TestApp(FakeCore("Ann's PC", DeviceKind.WINDOWS, seed = false))
+        val app = TestApp(FakeCore("Ann's PC", DeviceKind.WINDOWS, seed = false).apply { clipAutoDownloadMaxBytes = 1 })
         val phone = FakeCore("iPhone 17", DeviceKind.IPHONE, seed = false)
         FakeCore.link(phone, app.fake)
         fun img(w: Int, h: Int, f: String) = java.io.ByteArrayOutputStream().also {

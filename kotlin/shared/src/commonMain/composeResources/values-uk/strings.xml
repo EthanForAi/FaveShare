@@ -69,6 +69,7 @@
     <string name="turn_on_history_to_record_what_you_copy_a7e492">**Увімкніть Історію, щоб записувати скопійоване.** macOS може запитати, чи дозволити FaveShare вставляти з інших програм. Виберіть **Дозволяти завжди**, щоб Історія працювала без пропусків.</string>
     <string name="update_faveshare_on_x_sync_with_it_is_9e4203">**Оновіть FaveShare на %1$s.** Синхронізацію призупинено, доки на обох пристроях не буде сумісної версії. Нічого не втрачено.</string>
     <string name="macos_is_blocking_clipboard_access_allow_482a29">**macOS блокує доступ до буфера обміну.** Дозвольте FaveShare вставляти з інших програм у Системних параметрах › Приватність і безпека.</string>
+    <string name="s_1_day_2d8a6f">1 день</string>
     <string name="s_1_day_left_acfdca">Залишився 1 день</string>
     <string name="s_1_item_19884f">1 елемент</string>
     <string name="s_1_note_8ff604">1 нотатка</string>
@@ -107,6 +108,7 @@
     <string name="already_in_faveshare_not_saved_twice_x">Уже у FaveShare, не збережено вдруге: %1$d</string>
     <string name="already_in_favorites">Уже у вибраному</string>
     <string name="already_saved_in_x_added_here_too">Уже збережено в «%1$s». Додано й сюди.</string>
+    <string name="also_applies_to_images_and_files_you_c1f694">Також діє для зображень і файлів, скопійованих на інших ваших пристроях. Більші файли надходять як попередній перегляд і завантажуються, коли ви їх відкриваєте або вмикаєте «Зберігати офлайн». Завантаження відбувається лише через Wi-Fi.</string>
     <string name="also_bring_in_pdfs_photos_and_scans">Також перенести PDF, фото і скани</string>
     <string name="always">Завжди</string>
     <string name="android_phone">Телефон Android</string>
@@ -126,7 +128,6 @@
     <string name="away">Поза мережею</string>
     <string name="back">Назад</string>
     <string name="back_on_wi_fi">Знову в Wi-Fi</string>
-    <string name="bigger_files_arrive_as_a_preview_and_d70023">Більші файли надходять як попередній перегляд і завантажуються, коли ви їх відкриваєте або вмикаєте «Зберігати офлайн». Завантаження відбувається лише через Wi-Fi.</string>
     <string name="blocked_in_system_settings">Заблоковано в Системних параметрах</string>
     <string name="both_devices_then_share_all_favorites_f333c2">Тоді обидва пристрої ділитимуться всім вибраним, зокрема «Лише я».</string>
     <string name="both_versions_are_safe_choose_the_one_to_7e0511">Обидві версії збережено. Виберіть, яку залишити.</string>
@@ -332,6 +333,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Повний доступ до диска ввімкнено. FaveShare лише читає файли Нотаток і ніколи їх не змінює.</string>
     <string name="general">Загальні</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Отримає лише те, чим команда ділиться в колекціях команди. Ваше обране залишиться «Лише я».</string>
+    <string name="getting_what_you_copied_on_x">Отримуємо те, що ви скопіювали на %1$s…</string>
     <string name="give_the_collection_a_name">Дайте колекції назву.</string>
     <string name="give_this_device_a_name">Дайте цьому пристрою назву.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Дайте цьому iPhone ім'я, щоб інші пристрої могли його розрізнити.</string>
@@ -609,6 +611,7 @@
     <string name="put_all_notes_in">Помістити всі нотатки в</string>
     <string name="put_all_reminders_in">Помістити всі нагадування в</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Розміщувати в буфері обміну те, що надіслано з інших ваших пристроїв</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Розміщувати скопійоване на комп’ютері в буфері обміну цього телефона</string>
     <string name="qr_code">QR-код</string>
     <string name="quick_look">Швидкий перегляд</string>
     <string name="quick_panel_306480">Швидка панель</string>
@@ -908,8 +911,9 @@
     <string name="waiting_for_wi_fi_or_ethernet">Очікування Wi-Fi або Ethernet</string>
     <string name="waiting_for_someone_on_x">Очікування відповіді на %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">Що зробити з вибраним у ній (%1$d)? Видалене вибране потрапляє до «Нещодавно видалених» на всіх ваших пристроях на 30 днів.</string>
-    <string name="what_you_copy_shows_up_in_history_on_1a1b44">Те, що ви копіюєте, з'являється в історії на інших ваших пристроях і ніколи в інших людей. Зображення й файли завантажуються, лише коли ви торкаєтеся їх там, а завантажена копія видаляється через вибраний час.</string>
-    <string name="what_you_copy_shows_up_in_history_on_7de097">Те, що ви копіюєте, з'являється в історії на інших ваших пристроях. Зображення й файли завантажуються, лише коли ви натискаєте там «Завантажити».</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">Скопійоване на %1$s завелике для автоматичного отримання. Завантажте це в Історії.</string>
+    <string name="what_you_copy_shows_up_in_history_on_791e94">Те, що ви копіюєте, з'являється в історії на інших ваших пристроях і ніколи в інших людей. Зображення й файли до 200 МБ завантажуються самі, поки FaveShare відкрито, а завантажена копія видаляється через вибраний час.</string>
+    <string name="what_you_copy_shows_up_in_history_on_47617f">Те, що ви копіюєте, з'являється в історії на інших ваших пристроях. Зображення й файли до 200 МБ завантажуються самі; для більших натисніть «Завантажити».</string>
     <string name="where_it_lives">Де зберігається</string>
     <string name="whose_device_is_this_mac">Чий це Mac?</string>
     <string name="whose_iphone_is_this">Чий це iPhone?</string>
@@ -970,6 +974,7 @@
     <string name="this_person">цю людину</string>
     <string name="today_2dd2be">сьогодні</string>
     <string name="yesterday">учора</string>
+    <string name="your_computer">комп’ютер</string>
     <string name="your_other_device">іншому пристрої</string>
     <string name="x_devices_fecbf4">· пристроїв: %1$d</string>
     <string name="x_arrived_from_x">«%1$s» надійшло від %2$s</string>

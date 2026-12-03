@@ -121,16 +121,16 @@ final class ModelsTests: XCTestCase {
 
     func testSettingsDefaults() {
         // Case: Settings() with no arguments.
-        // Expected: the documented defaults (history on, 30 days, 500 MB, skip concealed, no
-        // excluded apps, phone auto-download 20 MB, check clipboard on open, sync not paused,
+        // Expected: the documented defaults (history on, 1 day, 500 MB, skip concealed, no
+        // excluded apps, phone auto-download Always (-1), check clipboard on open, sync not paused,
         // clipboard shared with my devices, received files kept 30 minutes).
         let s = Settings()
         XCTAssertTrue(s.historyEnabled)
-        XCTAssertEqual(s.historyRetentionDays, 30)
+        XCTAssertEqual(s.historyRetentionDays, 1)
         XCTAssertEqual(s.historyCacheLimitMB, 500)
         XCTAssertTrue(s.skipConcealed)
         XCTAssertEqual(s.excludedApps, [])
-        XCTAssertEqual(s.phoneAutoDownloadMB, 20)
+        XCTAssertEqual(s.phoneAutoDownloadMB, -1)
         XCTAssertTrue(s.checkClipboardOnOpen)
         XCTAssertFalse(s.syncPaused)
         XCTAssertTrue(s.clipboardSync)
@@ -262,7 +262,7 @@ final class ModelsTests: XCTestCase {
         assertEveryFieldCounts(Settings(), [
             ("historyEnabled", { $0.historyEnabled = false }), ("historyRetentionDays", { $0.historyRetentionDays = 0 }),
             ("historyCacheLimitMB", { $0.historyCacheLimitMB = 200 }), ("skipConcealed", { $0.skipConcealed = false }),
-            ("excludedApps", { $0.excludedApps = ["com.example"] }), ("phoneAutoDownloadMB", { $0.phoneAutoDownloadMB = -1 }),
+            ("excludedApps", { $0.excludedApps = ["com.example"] }), ("phoneAutoDownloadMB", { $0.phoneAutoDownloadMB = 20 }),
             ("checkClipboardOnOpen", { $0.checkClipboardOnOpen = false }), ("syncPaused", { $0.syncPaused = true }),
             ("clipboardSync", { $0.clipboardSync = false }), ("clipFileMinutes", { $0.clipFileMinutes = 10 }),
         ])

@@ -277,7 +277,7 @@ SQLite FTS5 over title, body, file name, tags and notes.
 
 - **Mac:** the clipboard monitor records text, links, images and file references. A copied file is stored as a bookmark plus name and size (0 bytes copied, TC01). Pathless images go to `history-cache/` under the size and age caps.
 - **iPhone:** a clip is recorded only when the app opens and reads the pasteboard (system prompt) or when the user taps the Paste button (`UIPasteControl`, no prompt) (TC45).
-- Cleanup: 30 days, 10,000 entries, cache 500 MB / 7 days; pinned entries keep their metadata. Cleanup touches `history.sqlite` and `history-cache/` only (TC04).
+- Cleanup: 1 day by default (setting: 1 / 7 / 30 / 90 days / Forever), 10,000 entries, cache 500 MB / 7 days; pinned entries keep their metadata. Cleanup touches `history.sqlite` and `history-cache/` only (TC04).
 - Starring a clip runs the commit flow in §5.4. If the source file is gone, the star fails with a clear message and nothing is created (TC05).
 
 ---
@@ -379,8 +379,10 @@ The Mac keeps full copies. It downloads every missing asset automatically, small
 
 | File size | Behaviour |
 |---|---|
-| ≤ 20 MB (setting: 5 / 20 / 100 MB / Always) | Downloads automatically on Wi-Fi |
+| Up to the "Download automatically" setting (Never / 5 / 20 / 100 MB / Always; default Always) | Downloads automatically on Wi-Fi |
 | Larger | Record + thumbnail arrive; the file downloads when the user opens it or turns on **Keep offline** |
+
+Images, videos and files copied on my other devices (History clips) follow the same setting on a phone, capped at 200 MB (`lp_store::clip_auto`); a computer downloads them up to 200 MB whatever the phone setting says. Teammates never get them.
 
 `asset_local.state` drives the UI ("Not on this iPhone yet · 486 MB"). When storage is low, the core may evict files that are not marked Keep offline, are not the only copy in the group, and were not opened recently. A file created on the iPhone is never evicted until the Mac has confirmed it holds a verified copy.
 

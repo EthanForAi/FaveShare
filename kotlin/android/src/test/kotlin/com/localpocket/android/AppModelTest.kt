@@ -138,6 +138,17 @@ class AppModelTest {
         m.handle(CoreEvent.InviteClosed(7u)); assertNull(m.incomingInvite)
     }
 
+    @Test fun clipTransferWithoutFavoriteIsQuietUnlessItFailed() = runTest(UnconfinedTestDispatcher()) {
+        // Case: TransferFinished with no favorite id — a History clip from my other device that downloaded
+        // by itself (or a file this phone sent) — first ok, then failed.
+        // Expected: ok: no toast (the History row shows it); failed: "The download didn't finish. It will try again."
+        val m = model(); m.start()
+        m.handle(CoreEvent.TransferFinished(null, true))
+        assertNull(m.toast)
+        m.handle(CoreEvent.TransferFinished(null, false))
+        assertEquals("The download didn't finish. It will try again.", m.toast?.message)
+    }
+
     @Test fun deviceInAnotherGroupToastOpensAddMyDevice() = runTest(UnconfinedTestDispatcher()) {
         // Case: PeerInOtherGroup("172.168.21.41:52346") — an address entered by hand reached a device of another group;
         // the user taps the toast's action.
