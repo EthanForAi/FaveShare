@@ -62,7 +62,7 @@ class ClipboardMonitor(
     private val source: ClipboardSource,
     private val settings: () -> Settings,
     private val record: suspend (NewClip) -> Unit,
-    private val intervalMs: Long = 500,
+    private val intervalMs: Long = 250, // sequence() is cheap; sooner on my phone
     private val tempDirs: List<String> = ClipboardRules.defaultTempDirs(),
 ) {
     enum class Access { RUNNING, PAUSED, STOPPED }

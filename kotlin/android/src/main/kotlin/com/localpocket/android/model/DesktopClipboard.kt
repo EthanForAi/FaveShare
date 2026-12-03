@@ -15,8 +15,11 @@ import java.io.File
  * now (still downloading, too big, or the file is gone).
  */
 object DesktopClipboard {
-    /** How long after opening the app a clip that arrives (or finishes downloading) still goes on the clipboard. */
-    const val WINDOW_MS = 25_000L
+    /**
+     * How long after opening the app a clip that arrives (or finishes downloading) still goes on the clipboard.
+     * Null: the whole time the app is open, so a copy made on the computer while FaveShare is on screen lands too.
+     */
+    val WINDOW_MS: Long? = null
 
     suspend fun plan(core: FaveCore, d: DesktopClip): SentItems.Plan? = when (val a = d.action) {
         DesktopClipAction.Text -> {

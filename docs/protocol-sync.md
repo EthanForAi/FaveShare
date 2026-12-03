@@ -246,7 +246,7 @@ hash gets `asset_unavailable`). The downloaded copy is deleted when the window e
 source file is never touched. Turning off `clips.sync` (or History) stops offers.
 
 **Computer clipboard on the phone (no wire change).** When a phone app (iPhone, Android) comes
-to the foreground it asks the core (`desktop_clip_for_clipboard`, rule in
+to the foreground, and again on every History change while it stays open, it asks the core (`desktop_clip_for_clipboard`, rule in
 `lp-store/src/desktop_clip.rs`) for the single newest clip copied on one of this person's
 Mac/Windows devices, within the file window, not applied before (`clips.applied`, newest 200
 ids), and newer than the phone's own newest copy or a Send-to item. Text goes on the clipboard

@@ -39,6 +39,7 @@ fn a_mac_copy_reaches_the_phone_clipboard_decision() {
     block(async {
         pair(&mac, &iphone).await;
         assert_eq!(iphone.desktop_clip_for_clipboard().await, Ok(None));
+        let copied = std::time::Instant::now();
         let id = mac
             .record_clip(FfiNewClip {
                 content: FfiClipInput::Text {
@@ -54,6 +55,11 @@ fn a_mac_copy_reaches_the_phone_clipboard_decision() {
         })
         .await;
         let d = iphone.desktop_clip_for_clipboard().await.unwrap().unwrap();
+        // A copy on the Mac reaches the open phone's answer quickly (clips are offered the moment
+        // History changes; measured ~20 ms on loopback). Generous bound for slow CI machines.
+        let took = copied.elapsed();
+        eprintln!("mac copy → phone pick: {took:?}");
+        assert!(took < std::time::Duration::from_secs(2), "{took:?}");
         assert_eq!(d.action, FfiDesktopClipAction::Text);
         assert_eq!(d.clip.id, id);
         assert_eq!(d.clip.kind, FfiFavoriteKind::Text);

@@ -7,8 +7,8 @@ import LocalPocketPlatform
 @testable import LocalPocketiOS
 
 /// What I copy on my computer lands on this iPhone's clipboard when FaveShare opens. The core
-/// decides which clip (MockCore answers what each test sets); the app arms a short window on
-/// open, asks on arming and on History changes, writes the named test pasteboard, marks it applied.
+/// decides which clip (MockCore answers what each test sets); the app arms on open and stays armed
+/// while open, asks on arming and on History changes, writes the named test pasteboard, marks it applied.
 @MainActor
 final class DesktopClipAppTests: XCTestCase {
     private var mac: MockCore!
@@ -66,14 +66,14 @@ final class DesktopClipAppTests: XCTestCase {
     func testTextGoesOnTheClipboardOnOpenAndIsNotRecaptured() async throws {
         // Case: the Mac's newest copy is a text; the app opens.
         // Expected: pasteboard string "Gate code 4711"; marked applied once (["t1"]); toast
-        // "Copied from Studio Mac, ready to paste"; disarmed; the next open's clipboard check
+        // "Copied from Studio Mac, ready to paste"; still armed; the next open's clipboard check
         // records nothing (own write), and the core is not asked to write again.
         phone.desktopClipAnswer = DesktopClip(clip: clip("t1", .text, "Gate code 4711"), action: .text)
         await m.didBecomeActive()
         XCTAssertEqual(pb.string, "Gate code 4711")
         XCTAssertEqual(phone.appliedDesktopClips, ["t1"])
         XCTAssertEqual(m.toast?.message, "Copied from Studio Mac, ready to paste")
-        XCTAssertFalse(m.desktopClipArmed)
+        XCTAssertTrue(m.desktopClipArmed, "stays armed: a later copy on the Mac lands too")
         XCTAssertNil(ClipboardReader.readIfChanged(pb, defaults: defaults))
         let count = pb.changeCount
         await m.didBecomeActive()
@@ -191,7 +191,7 @@ final class DesktopClipAppTests: XCTestCase {
 
     func testTooBigShowsAHintMarksAppliedWritesNothing() async {
         // Case: a 900 MB video, too big. Expected: toast "What you copied on Studio Mac is large.
-        // Download it in History to paste it."; marked applied; pasteboard unchanged; disarmed;
+        // Download it in History to paste it."; marked applied; pasteboard unchanged; still armed;
         // the next open shows nothing again.
         pb.string = "before"
         ClipboardReader.markOwnWrite(pb, defaults: defaults)
@@ -200,7 +200,7 @@ final class DesktopClipAppTests: XCTestCase {
         XCTAssertEqual(m.toast?.message, "What you copied on Studio Mac is large. Download it in History to paste it.")
         XCTAssertEqual(phone.appliedDesktopClips, ["b1"])
         XCTAssertEqual(pb.string, "before")
-        XCTAssertFalse(m.desktopClipArmed)
+        XCTAssertTrue(m.desktopClipArmed)
         m.toast = nil
         await m.didBecomeActive()
         XCTAssertNil(m.toast)
@@ -276,6 +276,24 @@ final class DesktopClipAppTests: XCTestCase {
         await AppTest.settle()
         XCTAssertEqual(pb.string, "before")
         XCTAssertEqual(phone.appliedDesktopClips, [])
+    }
+
+    func testCopiesOnTheMacWhileTheAppStaysOpenEachLand() async {
+        // Case: the app opens with nothing waiting (default window: the whole time it is open);
+        // the Mac copies "Gate B12", it arrives by sync; then the Mac copies "Seat 14C".
+        // Expected: no window by default; each lands on the pasteboard in turn with the toast
+        // "Copied from Studio Mac, ready to paste"; applied ["live1", "live2"]; still armed.
+        XCTAssertNil(m.desktopClipWindow)
+        await m.didBecomeActive()
+        phone.desktopClipAnswer = DesktopClip(clip: clip("live1", .text, "Gate B12"), action: .text)
+        phone.simulateHistoryChanged()
+        await AppTest.eventually("first written") { self.pb.string == "Gate B12" }
+        XCTAssertEqual(m.toast?.message, "Copied from Studio Mac, ready to paste")
+        phone.desktopClipAnswer = DesktopClip(clip: clip("live2", .text, "Seat 14C"), action: .text)
+        phone.simulateHistoryChanged()
+        await AppTest.eventually("second written") { self.pb.string == "Seat 14C" }
+        XCTAssertEqual(phone.appliedDesktopClips, ["live1", "live2"])
+        XCTAssertTrue(m.desktopClipArmed)
     }
 
     func testClipArrivingWhileArmedIsWritten() async {

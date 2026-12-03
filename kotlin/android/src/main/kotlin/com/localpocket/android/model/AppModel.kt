@@ -69,7 +69,7 @@ class AppModel(
     private val writeSentToClipboard: (suspend (SentItems.Plan) -> Boolean)? = null,
     /** Clock for the desktop-clip window (tests move it). */
     private val now: () -> Long = System::currentTimeMillis,
-    private val desktopClipWindowMs: Long = DesktopClipboard.WINDOW_MS,
+    private val desktopClipWindowMs: Long? = DesktopClipboard.WINDOW_MS,
 ) {
     val states = FaveAppState(core, scope, subscription)
 
@@ -138,13 +138,15 @@ class AppModel(
     suspend fun didBecomeActive() {
         ActivityLog.info("life", "became active")
         start()
-        if (incomingInvite == null) incomingInvite = core.pendingInvite()
-        if (incomingJoin == null) incomingJoin = runCatching { core.pendingJoinRequest() }.getOrNull()
-        reloadNearby()
         if (onboarding == null) {
+            // First, before invites and nearby: what was just copied on my computer should be ready to paste as soon
+            // as possible. My own copy first: the core keeps it if it is newer than the computer's.
             checkClipboardOnOpen()
             armDesktopClip()
         }
+        if (incomingInvite == null) incomingInvite = core.pendingInvite()
+        if (incomingJoin == null) incomingJoin = runCatching { core.pendingJoinRequest() }.getOrNull()
+        reloadNearby()
     }
 
     /** The app went to the background: a clip still downloading is left for the next open. */
@@ -156,13 +158,13 @@ class AppModel(
     private val desktopLock = kotlinx.coroutines.sync.Mutex()
     private var desktopDownloadingShown: String? = null
 
-    /** True while a clip copied on my computer may still be put on the clipboard (after opening). */
+    /** True while a clip copied on my computer may still be put on the clipboard (while the app is open). */
     val desktopClipArmed: Boolean get() = now() < desktopArmedUntil
 
-    /** On open: watch for a clip just copied on my computer for a short while, and try now. */
+    /** On open: try now, then on every History change while the app is open (or for the test window). */
     suspend fun armDesktopClip() {
         if (writeSentToClipboard == null) return
-        desktopArmedUntil = now() + desktopClipWindowMs
+        desktopArmedUntil = desktopClipWindowMs?.let { now() + it } ?: Long.MAX_VALUE
         desktopDownloadingShown = null
         applyDesktopClip()
     }
@@ -195,8 +197,8 @@ class AppModel(
         }
     }
 
+    /** Stays armed: the next copy on the computer lands too (the core never repeats this one). */
     private suspend fun markDesktopApplied(id: String) {
-        desktopArmedUntil = 0
         try { core.markDesktopClipApplied(id) } catch (e: CoreError) { ActivityLog.warn("clip", "desktop clip mark applied: ${e.message}") }
     }
 

@@ -263,6 +263,13 @@ final class AppModel {
     func didBecomeActive() async {
         ActivityLog.info("life", "Foreground")
         await start()
+        if onboarding == nil {
+            // Before anything slow (StoreKit, invites, nearby, the Share inbox): what was just
+            // copied on my computer should be ready to paste as soon as possible. My own copy
+            // first: the core then keeps it if it is newer than the computer's.
+            await checkClipboardOnOpen()
+            await armDesktopClip()
+        }
         // Back from the App Store sheet, Settings or another app: read the subscription again, so
         // a purchase, renewal or cancellation shows without restarting the app.
         await subscription.refresh()
@@ -271,11 +278,6 @@ final class AppModel {
         if incomingJoin == nil { incomingJoin = await core.pendingJoinRequest() }
         await reloadNearby()
         await ingestInbox()
-        if onboarding == nil {
-            // My own copy first: the core then sees it and keeps it if it is newer than the computer's.
-            await checkClipboardOnOpen()
-            await armDesktopClip()
-        }
     }
 
     /// Scene went to the background: let the core finish its batch inside a background-task window.
@@ -450,9 +452,10 @@ final class AppModel {
 
     // MARK: Computer clip → phone clipboard
 
-    /// How long after opening a clip copied on my computer may still land on the clipboard (it
-    /// may arrive by sync or finish downloading a moment later).
-    @ObservationIgnored var desktopClipWindow: TimeInterval = 25
+    /// How long after opening a clip copied on my computer may still land on the clipboard.
+    /// `nil` (the app): the whole time the app is open, so a copy made on the computer while
+    /// FaveShare is on screen lands too. Tests set a short window.
+    @ObservationIgnored var desktopClipWindow: TimeInterval?
     @ObservationIgnored private(set) var desktopClipArmedUntil: Date?
     @ObservationIgnored private var desktopClipRunning = false
     @ObservationIgnored private var desktopClipAskAgain = false
@@ -461,9 +464,10 @@ final class AppModel {
 
     var desktopClipArmed: Bool { (desktopClipArmedUntil ?? .distantPast) > Date() }
 
-    /// On open: ask the core now and on every History change for the next `desktopClipWindow` seconds.
+    /// On open: ask the core now and on every History change while the app is open (or for
+    /// `desktopClipWindow` seconds when set).
     func armDesktopClip() async {
-        desktopClipArmedUntil = Date().addingTimeInterval(desktopClipWindow)
+        desktopClipArmedUntil = desktopClipWindow.map { Date().addingTimeInterval($0) } ?? .distantFuture
         await applyDesktopClip()
     }
 
@@ -490,8 +494,8 @@ final class AppModel {
                 ActivityLog.info("clip", "Clip \(ActivityLog.short(c.id)) from my computer could not be put on the clipboard (\(c.kind.rawValue))")
                 return
             }
+            // Stay armed: the next copy on the computer lands too (the core never repeats this one).
             await core.markDesktopClipApplied(id: c.id)
-            desktopClipArmedUntil = nil
             ActivityLog.info("clip", "Put a clip from my computer on the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
             show(String(localized: "Copied from \(name), ready to paste"), icon: "doc.on.clipboard.fill")
         case .downloading:
@@ -500,8 +504,8 @@ final class AppModel {
             ActivityLog.info("clip", "Getting a clip from my computer for the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
             show(String(localized: "Getting what you copied on \(name)…"), icon: "arrow.down.circle")
         case .tooBig:
+            // Stay armed: the next copy on the computer lands too (the core never repeats this one).
             await core.markDesktopClipApplied(id: c.id)
-            desktopClipArmedUntil = nil
             ActivityLog.info("clip", "Clip from my computer too big for the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
             show(String(localized: "What you copied on \(name) is large. Download it in History to paste it."), icon: "arrow.down.doc")
         }
