@@ -65,6 +65,19 @@ interface FaveCore {
     /** Returns the clip id, or null if it repeated the latest clip (its time is updated). */
     suspend fun recordClip(clip: NewClip): String?
     suspend fun favoriteFromHistory(clipId: String): SaveResult
+    /**
+     * "Save to collection…" from History, for one clip or a selection (`collectionId` null =
+     * Unsorted; a Team collection shares them with the team). New favorites land in the
+     * collection; clips that are already favorites move there; images or files still on another
+     * device are skipped ([SaveClipsResult.notDownloaded]). Throws only when the collection is gone.
+     */
+    suspend fun saveClips(ids: List<String>, toCollection: String?): SaveClipsResult = throw CoreError.NotFound()
+    /**
+     * The star turned off in History: the clip's favorite goes to Recently Deleted on every device
+     * that has it (a Team favorite leaves teammates' devices too), like Delete in Favorites.
+     * Returns its id for Undo ([restore]), or null when it was not a favorite.
+     */
+    suspend fun unfavoriteClip(id: String): String? = null
     suspend fun setClipPinned(id: String, pinned: Boolean)
     suspend fun removeClips(ids: List<String>)
     suspend fun clearHistory()

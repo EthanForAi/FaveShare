@@ -49,6 +49,7 @@ enum CoreProvider {
             let mock = MockCore(deviceName: "iPhone", kind: .iphone)
             if let o = launch.joinOutcome { mock.demoJoinOutcome = o }
             if launch.mockTeam { mock.demoTeammates = true }
+            if launch.mockHistory { mock.seedReceivedSamples() }
             return mock
         }
         let location = dataLocation(launch: launch)
@@ -113,6 +114,8 @@ struct LaunchOptions {
     var joinOutcome: InviteOutcome?
     /// MockCore: Anna and her two devices are in the shared group (`-LPMockTeam YES`).
     var mockTeam = false
+    /// MockCore: History also has two photos from "iPhone 17", one not downloaded (`-LPMockHistory YES`).
+    var mockHistory = false
 
     /// Launch arguments land in the UserDefaults argument domain.
     static let current = LaunchOptions(defaults: .standard)
@@ -131,5 +134,6 @@ struct LaunchOptions {
         subscription = d.string(forKey: "LPSubscription")
         joinOutcome = d.string(forKey: "LPJoinOutcome").flatMap(InviteOutcome.init(rawValue:))
         mockTeam = d.bool(forKey: "LPMockTeam")
+        mockHistory = d.bool(forKey: "LPMockHistory")
     }
 }

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import com.localpocket.core.FavoriteKind
 import com.localpocket.core.HistoryClip
 import com.localpocket.core.KindFilter
+import com.localpocket.core.SaveClipsText
 import com.localpocket.shared.state.ClipPictures
 import com.localpocket.shared.theme.Fave
 import com.localpocket.shared.theme.FaveShape
@@ -167,11 +168,29 @@ fun historyMenu(env: AppEnv, selected: List<HistoryClip>): List<MenuEntry> {
         if (one != null) {
             add(MenuEntry.Item(t("Copy"), enabled = !one.nameOnly && !one.sourceMissing) { scope.launch { h.copy(one) } })
             if (HistoryModel.canShowInFolder(one)) add(MenuEntry.Item(t("Show in File Explorer")) { scope.launch { h.showInFolder(one) } })
-            add(MenuEntry.Item(if (one.favorited) t("In Favorites") else t("Save to Favorites"), enabled = !one.favorited && !one.sourceMissing) { scope.launch { h.star(one) } })
+            add(if (one.favorited) MenuEntry.Item(SaveClipsText.removeLabel) { scope.launch { h.star(one) } }
+                else MenuEntry.Item(t("Save to Favorites"), enabled = !one.sourceMissing && HistoryModel.canSave(selected)) { scope.launch { h.star(one) } })
             add(MenuEntry.Item(if (one.pinned) t("Unpin") else t("Pin")) { scope.launch { h.togglePin(one) } })
             add(MenuEntry.Separator)
         }
+        if (HistoryModel.canSave(selected)) add(MenuEntry.Sub(SaveClipsText.saveToCollection, saveToEntries(env, selected.map { it.id })))
+        if (one == null) add(MenuEntry.Separator)
         add(MenuEntry.Item(if (selected.size > 1) f("Remove %lld Items", selected.size) else t("Remove"), destructive = true) { scope.launch { h.remove(selected.map { it.id }) } })
+    }
+}
+
+/** The "Save to collection" picker: Unsorted, then Only me collections, then Team ones (marked "Team"). */
+fun saveToEntries(env: AppEnv, ids: List<String>): List<MenuEntry> {
+    val h = env.history
+    val scope = env.scope
+    val cols = env.library.collections
+    return buildList {
+        add(MenuEntry.Item(t("Unsorted")) { scope.launch { h.saveTo(ids, null) } })
+        add(MenuEntry.Separator)
+        for (col in cols.filter { !it.team }) add(MenuEntry.Item(col.name) { scope.launch { h.saveTo(ids, col) } })
+        val team = cols.filter { it.team }
+        if (team.isNotEmpty() && cols.any { !it.team }) add(MenuEntry.Separator)
+        for (col in team) add(MenuEntry.Item(col.name + " · " + t("Team")) { scope.launch { h.saveTo(ids, col) } })
     }
 }
 
@@ -236,8 +255,9 @@ private fun HistoryInfoPanel(env: AppEnv) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Pill(t("Copy"), PillKind.PRIMARY, Icons.Outlined.ContentCopy, enabled = !clip.nameOnly && !clip.sourceMissing, tag = "history.panel.copy") { scope.launch { h.copy(clip) } }
-                Pill(if (clip.favorited) t("In Favorites") else t("Save to Favorites"), icon = if (clip.favorited) Icons.Filled.Star else Icons.Outlined.StarOutline,
-                    enabled = !clip.favorited && !clip.sourceMissing, tag = "history.panel.save") { scope.launch { h.star(clip) } }
+                Pill(if (clip.favorited) SaveClipsText.removeLabel else t("Save to Favorites"), icon = if (clip.favorited) Icons.Filled.Star else Icons.Outlined.StarOutline,
+                    enabled = clip.favorited || (!clip.sourceMissing && HistoryModel.canSave(listOf(clip))), tag = "history.panel.save") { scope.launch { h.star(clip) } }
+                if (HistoryModel.canSave(listOf(clip))) MenuButton(SaveClipsText.saveToCollection, saveToEntries(env, listOf(clip.id)), tag = "history.panel.saveTo")
                 if (HistoryModel.canShowInFolder(clip)) IconPill(Icons.Outlined.FolderOpen, t("Show in File Explorer"), tag = "history.panel.reveal") { scope.launch { h.showInFolder(clip) } }
             }
         }

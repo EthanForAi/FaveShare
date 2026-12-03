@@ -12,6 +12,8 @@ import com.localpocket.core.FavoriteKind
 import com.localpocket.core.HistoryClip
 import com.localpocket.core.KindFilter
 import com.localpocket.core.NewClip
+import com.localpocket.core.CollectionInfo
+import com.localpocket.core.SaveClipsText
 import com.localpocket.shared.state.SentItems
 import com.localpocket.windows.f
 import com.localpocket.windows.platform.ClipWrite
@@ -46,6 +48,8 @@ class HistoryModel(
     var freshIds by mutableStateOf<Set<String>>(emptySet()); private set
     var justStarred by mutableStateOf<Set<String>>(emptySet()); private set
     var confirmClear by mutableStateOf(false)
+    /** A Team favorite whose star was turned off: waits for "Remove for everyone" or Cancel. */
+    var teamConfirm by mutableStateOf<HistoryClip?>(null)
     /** How many times the list was loaded (rows without a picture look again: a preview may come after its clip). */
     var refreshes by mutableIntStateOf(0); private set
     private var knownIds: Set<String>? = null
@@ -111,10 +115,17 @@ class HistoryModel(
         return ImageScale.jpeg(ImageScale.fit(img, 160), 24 * 1024)
     }
 
+    /**
+     * The star: saves a clip that is not a favorite (paywalled); on a favorite it removes it, at
+     * once for Only me, after [teamConfirm] for a Team favorite (not paywalled).
+     */
     suspend fun star(clip: HistoryClip) {
         ActivityLog.ui("Star clip ${clip.id.take(8)}")
+        if (clip.favorited) {
+            if (clip.favoriteTeam) teamConfirm = clip else unfavorite(clip)
+            return
+        }
         if (!requirePaid()) return
-        if (clip.favorited) { toasts.show(t("Already in Favorites")); return }
         if (clip.sourceMissing) { toasts.show(CoreError.SourceMissing().message ?: "", Toasts.Style.ERROR); return }
         try {
             val r = core.favoriteFromHistory(clip.id)
@@ -123,6 +134,38 @@ class HistoryModel(
             val dup = r.alreadyIn
             if (dup != null) toasts.show(f("Saved. Already saved in “%@”.", dup), Toasts.Style.SUCCESS)
             else toasts.show(status.savedMessage, Toasts.Style.SUCCESS)
+        } catch (e: Exception) { toasts.show(e) }
+    }
+
+    /** "Remove for everyone" on the Team confirmation. */
+    suspend fun confirmUnfavorite() {
+        val c = teamConfirm ?: return
+        teamConfirm = null
+        unfavorite(c)
+    }
+
+    /** The star turned off: the favorite goes to Recently Deleted; Undo restores it. */
+    suspend fun unfavorite(clip: HistoryClip) {
+        ActivityLog.ui("Unfavorite clip ${clip.id.take(8)}")
+        try {
+            val fav = core.unfavoriteClip(clip.id) ?: return
+            refresh()
+            toasts.show(SaveClipsText.removed, undo = {
+                try { core.restore(listOf(fav)); refresh() } catch (e: Exception) { toasts.show(e) }
+            })
+        } catch (e: Exception) { toasts.show(e) }
+    }
+
+    /** "Save to collection" for clips (`collection` null = Unsorted), paywalled like the star. */
+    suspend fun saveTo(ids: List<String>, collection: CollectionInfo?) {
+        ActivityLog.ui("Save ${ids.size} clip(s) to a collection")
+        if (ids.isEmpty() || !requirePaid()) return
+        val from = ids.firstNotNullOfOrNull { id -> clips.firstOrNull { it.id == id }?.takeIf { it.receivedFile?.downloaded == false }?.fromDevice }
+        try {
+            val r = core.saveClips(ids, collection?.id)
+            val toast = SaveClipsText.toast(r, collection?.name, from)
+            toasts.show(toast.text, if (toast.allSaved) Toasts.Style.SUCCESS else Toasts.Style.WARNING)
+            refresh()
         } catch (e: Exception) { toasts.show(e) }
     }
 
@@ -240,6 +283,9 @@ class HistoryModel(
     }
 
     companion object {
+        /** "Save to collection" is offered unless every clip is still on another device. */
+        fun canSave(clips: List<HistoryClip>): Boolean = clips.any { it.receivedFile?.downloaded != false }
+
         fun canShowInFolder(c: HistoryClip): Boolean =
             !c.kind.isTextual && !c.nameOnly && !c.sourceMissing && (c.receivedFile?.downloaded ?: true)
 

@@ -528,6 +528,67 @@ class AppModel(
         } catch (e: CoreError) { showError(e) }
     }
 
+    // History → Favorites
+
+    /** History selection mode (long-press a row): the selected clip ids, or null when not selecting. */
+    var historySelection by mutableStateOf<Set<String>?>(null)
+    /** A Team favorite whose star was turned off: waits for "Remove for everyone" or Cancel. */
+    var historyTeamConfirm by mutableStateOf<HistoryClip?>(null)
+
+    fun startHistorySelection(id: String) { historySelection = setOf(id) }
+    fun toggleHistorySelected(id: String) {
+        val s = historySelection ?: emptySet()
+        historySelection = if (id in s) s - id else s + id
+    }
+    fun exitHistorySelection() { historySelection = null }
+
+    /**
+     * The star on a History clip: saves a clip that is not a favorite (paywalled); on a favorite it
+     * removes it, at once for Only me, after [historyTeamConfirm] for a Team favorite.
+     */
+    suspend fun starClip(clip: HistoryClip) {
+        if (clip.favorited) {
+            if (clip.favoriteTeam) historyTeamConfirm = clip else unfavoriteClip(clip)
+            return
+        }
+        if (clip.sourceMissing) { showError(CoreError.SourceMissing()); return }
+        if (!requirePaid()) return
+        try {
+            val r = core.favoriteFromHistory(clip.id)
+            show(r.alreadyIn?.let { tf("Saved. Also in “%@”.", it) } ?: savedMessage(), ToastTone.SUN)
+        } catch (e: CoreError) { showError(e) }
+    }
+
+    /** The star turned off (not paywalled): the favorite goes to Recently Deleted; Undo restores it. */
+    suspend fun unfavoriteClip(clip: HistoryClip) {
+        ActivityLog.ui("Unfavorite clip ${clip.id.take(8)}")
+        try {
+            val fav = core.unfavoriteClip(clip.id) ?: return
+            historyVersion++
+            show(SaveClipsText.removed, ToastTone.SUN, t("Undo")) {
+                ActivityLog.ui("Undo unfavorite")
+                scope.launch { runCatching { core.restore(listOf(fav)) } }
+            }
+        } catch (e: CoreError) { showError(e) }
+    }
+
+    /**
+     * "Save to collection" for History clips (`collection` null = Unsorted), paywalled like the
+     * star; leaves selection mode. [clips] are the rows on screen (for the device a skipped clip is on).
+     */
+    suspend fun saveClipsTo(ids: List<String>, collection: CollectionInfo?, clips: List<HistoryClip> = emptyList()) {
+        if (ids.isEmpty() || !requirePaid()) return
+        ActivityLog.ui("Save ${ids.size} clip(s) to a collection")
+        val from = ids.firstNotNullOfOrNull { id -> clips.firstOrNull { it.id == id }?.takeIf { it.receivedFile?.downloaded == false }?.fromDevice }
+        try {
+            val r = core.saveClips(ids, collection?.id)
+            val toast = SaveClipsText.toast(r, collection?.name, from)
+            historySelection = null
+            historyVersion++
+            show(toast.text, if (toast.allSaved) ToastTone.SUN else ToastTone.WARN)
+        } catch (e: CoreError) { showError(e) }
+    }
+
     suspend fun setPinned(id: String, pinned: Boolean) {
         ActivityLog.ui("${if (pinned) "Pin" else "Unpin"} ${id.take(8)}")
         try { core.setPinned(id, pinned); show(if (pinned) t("Pinned on all your devices") else t("Unpinned"), ToastTone.SUN) } catch (e: CoreError) { showError(e) }

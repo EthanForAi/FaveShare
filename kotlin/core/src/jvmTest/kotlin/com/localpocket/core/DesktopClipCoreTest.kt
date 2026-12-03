@@ -27,7 +27,7 @@ class DesktopClipCoreTest {
     private fun ffiClip(kind: FfiFavoriteKind = FfiFavoriteKind.TEXT, text: String = "Dinner at 7") = FfiHistoryClip(
         id = "0123456789abcdef", kind = kind, text = text, sourceApp = null, copiedMs = 1_000L, byteSize = 11uL,
         storedAs = FfiStoredAs.Text(11uL), pinned = false, sourceMissing = false, favoritedAs = null, mime = null,
-        fromDeviceName = "Ann's Mac", receivedFile = null, sent = false,
+        fromDeviceName = "Ann's Mac", receivedFile = null, sent = false, favoriteTeam = false,
     )
 
     @Test

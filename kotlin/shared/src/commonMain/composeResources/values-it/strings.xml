@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">Elementi salvati in qualità originale: %1$d</string>
     <string name="x_minutes">%1$d minuti</string>
     <string name="x_notes">%1$d note</string>
+    <string name="x_of_x_saved_to_x">%1$d di %2$d salvati in “%3$s”</string>
     <string name="x_percent">%1$d percento</string>
     <string name="x_reminders">%1$d promemoria</string>
+    <string name="x_saved_to_x">%1$d salvati in “%2$s”</string>
+    <string name="x_selected">Selezionati: %1$d</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · verificato prima di essere mostrato come pronto</string>
     <string name="x_x_items">Elementi: %1$d%2$s</string>
     <string name="x_version">(versione di %1$s)</string>
@@ -332,6 +335,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">L’accesso completo al disco è attivo. FaveShare legge solo i file di Note, senza mai modificarli.</string>
     <string name="general">Generali</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Riceve solo ciò che il team condivide nelle raccolte del team. I tuoi preferiti restano Solo io.</string>
+    <string name="getting_what_you_copied_on_x">Recupero di ciò che hai copiato su %1$s…</string>
     <string name="give_the_collection_a_name">Dai un nome alla raccolta.</string>
     <string name="give_this_device_a_name">Dai un nome a questo dispositivo.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Dai un nome a questo iPhone così gli altri dispositivi lo riconoscono.</string>
@@ -392,6 +396,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Viene spostato in Eliminati di recente. Puoi ripristinarlo per 30 giorni.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">All'inizio è Solo io. Tienila premuta per condividerla con il tuo team.</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">È vuota. L’operazione la rimuove su tutti i tuoi dispositivi.</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">È in una raccolta del team, quindi sparisce dai dispositivi di tutti. Puoi ripristinarlo per 30 giorni.</string>
     <string name="item">Elemento</string>
     <string name="join">Unisciti</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Collegati a una rete Wi-Fi per trovare il tuo Mac. FaveShare non si sincronizza mai con i dati cellulare.</string>
@@ -609,6 +614,7 @@
     <string name="put_all_notes_in">Metti tutte le note in</string>
     <string name="put_all_reminders_in">Metti tutti i promemoria in</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Metti negli appunti gli elementi inviati dagli altri tuoi dispositivi</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Metti ciò che copio sul computer negli appunti di questo telefono</string>
     <string name="qr_code">Codice QR</string>
     <string name="quick_look">Anteprima rapida</string>
     <string name="quick_panel_306480">Pannello rapido</string>
@@ -637,9 +643,13 @@
     <string name="remove_x_57743a">Rimuovere %1$s?</string>
     <string name="remove_x_41a43c">Rimuovi %1$s…</string>
     <string name="remove_x_items">Rimuovi elementi (%1$d)</string>
+    <string name="remove_for_everyone">Rimuovi per tutti</string>
+    <string name="remove_from_favorites">Rimuovi dai Preferiti</string>
+    <string name="remove_from_favorites_for_the_team">Rimuovere dai Preferiti per tutto il team?</string>
     <string name="remove_from_group">Rimuovi dal gruppo</string>
     <string name="remove_tag_x">Rimuovi il tag %1$s</string>
     <string name="remove_the_x">Rimuovere il %1$s?</string>
+    <string name="removed_from_favorites">Rimosso dai Preferiti</string>
     <string name="removed_from_group">Rimosso dal gruppo</string>
     <string name="rename_d3f4cb">Rinomina</string>
     <string name="rename_collection">Rinomina raccolta</string>
@@ -668,6 +678,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Salva testi, foto e file che riutilizzi. Si sincronizzano sulla tua rete Wi-Fi. Nessun account, nessun cloud.</string>
     <string name="save_to">Salva in</string>
     <string name="save_to_favorites">Salva nei Preferiti</string>
+    <string name="save_to_collection">Salva in una raccolta</string>
     <string name="saved">Salvato</string>
     <string name="saved_x_files">File salvati: %1$d</string>
     <string name="saved_x_shared_items">Elementi condivisi salvati: %1$d</string>
@@ -678,6 +689,7 @@
     <string name="saved_here">Salvato qui</string>
     <string name="saved_on_all_your_devices">Salvato su tutti i tuoi dispositivi</string>
     <string name="saved_to_favorites">Salvato nei Preferiti</string>
+    <string name="saved_to_x">Salvato in “%1$s”</string>
     <string name="saved_x_already_saved_in_x">“%1$s” salvato. Già salvato in “%2$s”.</string>
     <string name="saved_already_saved_in_x">Salvato. Già salvato in “%1$s”.</string>
     <string name="saved_also_in_x">Salvato. Anche in “%1$s”.</string>
@@ -693,6 +705,7 @@
     <string name="search_history_620fca">Cerca nella cronologia</string>
     <string name="search_titles_text_tags">Cerca titoli, testo, tag</string>
     <string name="search_your_favorites">Cerca tra i tuoi preferiti</string>
+    <string name="select">Seleziona</string>
     <string name="select_all">Seleziona tutto</string>
     <string name="select_none">Deseleziona tutto</string>
     <string name="select_a_favorite_to_see_it_here">Seleziona un preferito per vederlo qui.</string>
@@ -908,6 +921,7 @@
     <string name="waiting_for_wi_fi_or_ethernet">In attesa di Wi-Fi o Ethernet</string>
     <string name="waiting_for_someone_on_x">In attesa di qualcuno su %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">Cosa fare dei suoi preferiti (%1$d)? I preferiti eliminati vanno in Eliminati di recente su tutti i tuoi dispositivi per 30 giorni.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">Ciò che hai copiato su %1$s è troppo grande per essere recuperato automaticamente. Scaricalo in Cronologia.</string>
     <string name="what_you_copy_shows_up_in_history_on_1a1b44">Ciò che copi compare nella cronologia degli altri tuoi dispositivi, mai su quelli di altre persone. Immagini e file si scaricano solo quando li tocchi lì, e la copia scaricata viene eliminata dopo il tempo scelto.</string>
     <string name="what_you_copy_shows_up_in_history_on_7de097">Ciò che copi compare nella cronologia degli altri tuoi dispositivi. Immagini e file si scaricano solo quando fai clic su Scarica lì.</string>
     <string name="where_it_lives">Dove si trova</string>
@@ -970,6 +984,7 @@
     <string name="this_person">questa persona</string>
     <string name="today_2dd2be">oggi</string>
     <string name="yesterday">ieri</string>
+    <string name="your_computer">il tuo computer</string>
     <string name="your_other_device">l'altro tuo dispositivo</string>
     <string name="x_devices_fecbf4">· %1$d dispositivi</string>
     <string name="x_arrived_from_x">“%1$s” ricevuto da %2$s</string>

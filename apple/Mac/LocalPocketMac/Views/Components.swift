@@ -355,6 +355,8 @@ struct StarButton: View {
     let on: Bool
     let dimmed: Bool
     let burst: Bool
+    /// Tooltip and accessibility label when on (History: "Remove from Favorites"); default "In Favorites".
+    var onLabel: String? = nil
     let action: () -> Void
     @State private var hover = false
 
@@ -373,8 +375,8 @@ struct StarButton: View {
         .buttonStyle(.plain)
         .opacity(dimmed ? 0.4 : 1)
         .onHover { hover = $0 }
-        .help(on ? Text("In Favorites") : Text("Save to Favorites"))
-        .accessibilityLabel(on ? Text("In Favorites") : Text("Save to Favorites"))
+        .help(on ? (onLabel.map { Text($0) } ?? Text("In Favorites")) : Text("Save to Favorites"))
+        .accessibilityLabel(on ? (onLabel.map { Text($0) } ?? Text("In Favorites")) : Text("Save to Favorites"))
     }
 }
 

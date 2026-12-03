@@ -799,7 +799,12 @@ impl LocalPocketNode {
                             (c.downloaded_at_ms.unwrap_or(c.copied_at_ms) + ttl) as i64
                         },
                     });
+                // The star follows the favorite: off once it is deleted (here, in Favorites
+                // or on another device), on again when it is restored.
+                let live = store.clip_favorite(&c)?;
                 let mut f: FfiHistoryClip = c.into();
+                f.favorited_as = live.map(|(id, _)| id.to_hex());
+                f.favorite_team = live.is_some_and(|(_, team)| team);
                 f.from_device_name = from.map(|d| store.device_display_name(&d));
                 f.received_file = received;
                 out.push(f);
@@ -840,6 +845,64 @@ impl LocalPocketNode {
         }
         .await;
         op_log("clip.save_as_favorite", &op_detail, &op_result);
+        op_result
+    }
+
+    /// "Save to collection…" from History, for one clip or a selection (`collection_id`
+    /// `None` = Unsorted). New favorites land in the collection; clips that are already
+    /// favorites move there. Each clip gets its own outcome (see
+    /// `lp_store::Store::save_clips_to_collection`); the call fails only for a missing
+    /// collection or a malformed id. File clips carry the path the app resolved.
+    pub async fn save_clips_to_collection(
+        &self,
+        clips: Vec<FfiClipToSave>,
+        collection_id: Option<String>,
+    ) -> Result<Vec<FfiClipSave>, FfiError> {
+        let op_detail = format!(
+            "{} to={}",
+            ids_list(&clips.iter().map(|c| c.clip_id.clone()).collect::<Vec<_>>()),
+            short_opt(&collection_id)
+        );
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                let ids = clips
+                    .iter()
+                    .map(|c| rid(&c.clip_id))
+                    .collect::<Result<Vec<_>, _>>()?;
+                let resolved = clips
+                    .iter()
+                    .zip(&ids)
+                    .filter_map(|(c, id)| c.resolved_path.as_ref().map(|p| (*id, PathBuf::from(p))))
+                    .collect::<Vec<_>>();
+                let collection = opt_rid(&collection_id)?;
+                Ok(n.store()
+                    .save_clips_to_collection(&ids, &resolved, collection)?
+                    .into_iter()
+                    .map(FfiClipSave::from)
+                    .collect::<Vec<_>>())
+            })
+            .await
+        }
+        .await;
+        op_log("clip.save_to_collection", &op_detail, &op_result);
+        op_result
+    }
+
+    /// The star turned off in History: the clip's favorite goes to Recently Deleted on every
+    /// device that has it (teammates' too for a Team favorite), like Delete in Favorites.
+    /// Returns its id for Undo (`restore`), or `None` when the clip is not a live favorite.
+    pub async fn unfavorite_clip(&self, clip_id: String) -> Result<Option<String>, FfiError> {
+        let op_detail = format!("clip={}", short(&clip_id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                Ok(n.store()
+                    .unfavorite_clip(&rid(&clip_id)?)?
+                    .map(|f| f.to_hex()))
+            })
+            .await
+        }
+        .await;
+        op_log("clip.unfavorite", &op_detail, &op_result);
         op_result
     }
 

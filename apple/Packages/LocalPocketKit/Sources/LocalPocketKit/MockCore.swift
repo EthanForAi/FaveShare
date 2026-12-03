@@ -21,6 +21,9 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     private var favs: [String: Fav] = [:]
     private var colls: [String: CollectionInfo] = [:]
     private var clips: [HistoryClip] = []
+    /// History clip → the favorite it was saved as (like the core's `favorited_as`). History
+    /// shows the star while that favorite is live.
+    private var clipFavorites: [String: String] = [:]
     private var trashed: [String: Date] = [:]
     /// Purged favorites and deleted collections: the core keeps their tombstones, so calls that
     /// name them again are no-ops there, not `notFound`.
@@ -493,8 +496,22 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     public func history(search: String) async throws -> [HistoryClip] {
         let n = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         // Like the core: pinned clips first, then newest first (`clips` is kept newest first).
-        let found = lock.withLock { clips.filter { n.isEmpty || $0.text.lowercased().contains(n) } }
+        let found = lock.withLock {
+            clips.filter { n.isEmpty || $0.text.lowercased().contains(n) }.map { c -> HistoryClip in
+                var c = c
+                let fav = liveFavorite(ofClip: c.id)
+                c.favorited = fav != nil
+                c.favoriteTeam = fav.flatMap { favs[$0]?.s.collectionId }.flatMap { colls[$0]?.team } ?? false
+                return c
+            }
+        }
         return found.filter(\.pinned) + found.filter { !$0.pinned }
+    }
+
+    /// The clip's favorite while it is live (not in Recently Deleted, not purged). Call under `lock`.
+    private func liveFavorite(ofClip id: String) -> String? {
+        guard let f = clipFavorites[id], favs[f] != nil, trashed[f] == nil else { return nil }
+        return f
     }
 
     public func recordClip(_ clip: NewClip) async throws -> String? {
@@ -538,10 +555,51 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             s.localState = .local
             id = add(Fav(s: s, filename: c.text, origin: deviceName))
         }
-        lock.withLock { if let i = clips.firstIndex(where: { $0.id == clipId }) { clips[i].favorited = true } }
+        lock.withLock { clipFavorites[clipId] = id }
         emit(.historyChanged)
         let dup = lock.withLock { favs.values.first { $0.s.id != id && $0.s.title == c.text } }
         return SaveResult(favoriteId: id, alreadyIn: dup.map { d in lock.withLock { d.s.collectionId.flatMap { colls[$0]?.name } ?? CoreText.unsorted } })
+    }
+
+    public func saveClips(ids: [String], toCollection collectionId: String?) async throws -> SaveClipsResult {
+        let target = try existingCollection(collectionId)
+        var r = SaveClipsResult()
+        var seen = Set<String>()
+        for clipId in ids where seen.insert(clipId).inserted {
+            guard let c = lock.withLock({ clips.first { $0.id == clipId } }) else { r.missing += 1; continue }
+            if let fav = lock.withLock({ liveFavorite(ofClip: clipId) }) {
+                if lock.withLock({ favs[fav]?.s.collectionId }) == target {
+                    r.alreadyThere += 1
+                } else {
+                    try await move(ids: [fav], toCollection: target)
+                    emit(.historyChanged)
+                    r.moved += 1
+                }
+                r.favoriteIds.append(fav)
+                continue
+            }
+            if let f = c.receivedFile, !f.downloaded { r.notDownloaded += 1; continue }
+            if c.sourceMissing || c.nameOnly { r.missing += 1; continue }
+            do {
+                let saved = try await favoriteFromHistory(clipId: clipId)
+                if target != nil { try await move(ids: [saved.favoriteId], toCollection: target) }
+                r.saved += 1
+                r.favoriteIds.append(saved.favoriteId)
+            } catch CoreError.sourceMissing {
+                r.missing += 1
+            } catch {
+                r.failed += 1
+            }
+        }
+        return r
+    }
+
+    public func unfavoriteClip(id: String) async throws -> String? {
+        guard lock.withLock({ clips.contains { $0.id == id } }) else { throw CoreError.notFound }
+        guard let fav = lock.withLock({ liveFavorite(ofClip: id) }) else { return nil }
+        try await delete(ids: [fav])
+        emit(.historyChanged)
+        return fav
     }
 
     public func setClipPinned(id: String, pinned: Bool) async throws {

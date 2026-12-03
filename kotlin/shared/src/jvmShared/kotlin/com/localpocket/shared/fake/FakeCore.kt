@@ -32,6 +32,8 @@ class FakeCore(
     private val favs = LinkedHashMap<String, Fav>()
     private val colls = LinkedHashMap<String, CollectionInfo>()
     private val clips = ArrayList<HistoryClip>()          // newest first
+    /** History clip → the favorite it was saved as (like the core); the star shows while it is live. */
+    private val clipFavorites = HashMap<String, String>()
     private val trashed = HashMap<String, Long>()
     private val purgedIds = HashSet<String>()
     private val deletedCollections = HashSet<String>()
@@ -496,8 +498,58 @@ class FakeCore(
 
     override suspend fun history(search: String): List<HistoryClip> {
         val n = search.trim().lowercase()
-        val found = synchronized(lock) { clips.filter { n.isEmpty() || n in it.text.lowercase() } }
+        val found = synchronized(lock) {
+            clips.filter { n.isEmpty() || n in it.text.lowercase() }.map { c ->
+                val fav = liveFavorite(c.id)
+                c.copy(favorited = fav != null,
+                    favoriteTeam = fav?.let { favs[it]?.s?.collectionId }?.let { colls[it]?.team } ?: false)
+            }
+        }
         return found.filter { it.pinned } + found.filter { !it.pinned }
+    }
+
+    /** The clip's favorite while it is live (not in Recently Deleted, not purged). Call under `lock`. */
+    private fun liveFavorite(clipId: String): String? =
+        clipFavorites[clipId]?.takeIf { favs[it] != null && trashed[it] == null }
+
+    override suspend fun saveClips(ids: List<String>, toCollection: String?): SaveClipsResult {
+        val target = existingCollection(toCollection)
+        var r = SaveClipsResult()
+        for (clipId in ids.distinct()) {
+            val c = synchronized(lock) { clips.firstOrNull { it.id == clipId } }
+            if (c == null) { r = r.copy(missing = r.missing + 1); continue }
+            val fav = synchronized(lock) { liveFavorite(clipId) }
+            if (fav != null) {
+                r = if (synchronized(lock) { favs[fav]?.s?.collectionId } == target) {
+                    r.copy(alreadyThere = r.alreadyThere + 1, favoriteIds = r.favoriteIds + fav)
+                } else {
+                    move(listOf(fav), target)
+                    emit(CoreEvent.HistoryChanged)
+                    r.copy(moved = r.moved + 1, favoriteIds = r.favoriteIds + fav)
+                }
+                continue
+            }
+            if (c.receivedFile?.downloaded == false) { r = r.copy(notDownloaded = r.notDownloaded + 1); continue }
+            if (c.sourceMissing || c.nameOnly) { r = r.copy(missing = r.missing + 1); continue }
+            r = try {
+                val saved = favoriteFromHistory(clipId)
+                if (target != null) move(listOf(saved.favoriteId), target)
+                r.copy(saved = r.saved + 1, favoriteIds = r.favoriteIds + saved.favoriteId)
+            } catch (e: CoreError.SourceMissing) {
+                r.copy(missing = r.missing + 1)
+            } catch (e: CoreError) {
+                r.copy(failed = r.failed + 1)
+            }
+        }
+        return r
+    }
+
+    override suspend fun unfavoriteClip(id: String): String? {
+        if (synchronized(lock) { clips.none { it.id == id } }) throw CoreError.NotFound()
+        val fav = synchronized(lock) { liveFavorite(id) } ?: return null
+        delete(listOf(fav))
+        emit(CoreEvent.HistoryChanged)
+        return fav
     }
 
     override suspend fun recordClip(clip: NewClip): String? {
@@ -625,7 +677,7 @@ class FakeCore(
                 .copy(byteSize = c.byteSize, localState = AssetLocalState.LOCAL)
             add(Fav(s, filename = c.text, created = now(), origin = deviceName))
         }
-        synchronized(lock) { val i = clips.indexOfFirst { it.id == clipId }; if (i >= 0) clips[i] = clips[i].copy(favorited = true) }
+        synchronized(lock) { clipFavorites[clipId] = id }
         emit(CoreEvent.HistoryChanged)
         val dup = synchronized(lock) { favs.values.firstOrNull { it.s.id != id && it.s.title == c.text && trashed[it.s.id] == null } }
         return SaveResult(id, dup?.let { d -> synchronized(lock) { d.s.collectionId?.let { colls[it]?.name } } ?: CoreText.unsorted })

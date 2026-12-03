@@ -60,6 +60,15 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     /// Returns the clip id, or nil if it was a repeat of the latest clip (its time is updated).
     @discardableResult func recordClip(_ clip: NewClip) async throws -> String?
     func favoriteFromHistory(clipId: String) async throws -> SaveResult
+    /// "Save to collection…" from History, for one clip or a selection (`collectionId` nil =
+    /// Unsorted; a Team collection shares them with the team). New favorites land in the
+    /// collection; clips that are already favorites move there; images or files still on another
+    /// device are skipped (`notDownloaded`). Throws only when the collection is gone.
+    func saveClips(ids: [String], toCollection collectionId: String?) async throws -> SaveClipsResult
+    /// The star turned off in History: the clip's favorite goes to Recently Deleted on every
+    /// device that has it (a Team favorite leaves teammates' devices too), like Delete in
+    /// Favorites. Returns its id for Undo (`restore(ids:)`), or nil when it was not a favorite.
+    func unfavoriteClip(id: String) async throws -> String?
     func setClipPinned(id: String, pinned: Bool) async throws
     func removeClips(ids: [String]) async throws
     func clearHistory() async throws
@@ -173,6 +182,8 @@ public protocol LocalPocketCore: AnyObject, Sendable {
 }
 
 public extension LocalPocketCore {
+    func saveClips(ids: [String], toCollection collectionId: String?) async throws -> SaveClipsResult { throw CoreError.notFound }
+    func unfavoriteClip(id: String) async throws -> String? { nil }
     func addPeer(host: String, port: UInt16) async throws {}
     func nearbyDevices() async -> [NearbyDevice] { [] }
     func invite(nearbyId: String, mine: Bool) async throws -> OutgoingInvite { throw CoreError.notFound }

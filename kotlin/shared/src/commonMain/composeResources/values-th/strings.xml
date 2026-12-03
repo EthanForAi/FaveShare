@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">บันทึก %1$d รายการในคุณภาพเต็มแล้ว</string>
     <string name="x_minutes">%1$d นาที</string>
     <string name="x_notes">%1$d โน้ต</string>
+    <string name="x_of_x_saved_to_x">บันทึก %1$d จาก %2$d รายการลง “%3$s” แล้ว</string>
     <string name="x_percent">%1$d เปอร์เซ็นต์</string>
     <string name="x_reminders">เตือนความจำ %1$d รายการ</string>
+    <string name="x_saved_to_x">บันทึก %1$d รายการลง “%2$s” แล้ว</string>
+    <string name="x_selected">เลือกแล้ว %1$d รายการ</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · ตรวจสอบก่อนแสดงว่าพร้อมใช้งาน</string>
     <string name="x_x_items">%1$d%2$s รายการ</string>
     <string name="x_version">(เวอร์ชัน %1$s)</string>
@@ -332,6 +335,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">“การเข้าถึงดิสก์ทั้งหมด”เปิดอยู่ FaveShare แค่อ่านไฟล์ของโน้ต ไม่เปลี่ยนแปลงเลย</string>
     <string name="general">ทั่วไป</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">ได้รับเฉพาะสิ่งที่ทีมแชร์ในคอลเลกชันของทีม รายการโปรดของคุณยังเป็นแบบเฉพาะฉัน</string>
+    <string name="getting_what_you_copied_on_x">กำลังดึงสิ่งที่คุณคัดลอกบน %1$s…</string>
     <string name="give_the_collection_a_name">ตั้งชื่อคอลเลกชัน</string>
     <string name="give_this_device_a_name">ตั้งชื่ออุปกรณ์เครื่องนี้</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">ตั้งชื่อ iPhone เครื่องนี้ เพื่อให้อุปกรณ์อื่นแยกแยะได้</string>
@@ -392,6 +396,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">รายการจะย้ายไปที่ลบล่าสุด คุณกู้คืนได้ภายใน 30 วัน</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">เริ่มต้นเป็นแบบเฉพาะฉัน กดค้างเพื่อแชร์กับทีมของคุณ</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">ว่างเปล่า การดำเนินการนี้จะลบออกบนทุกอุปกรณ์ของคุณ</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">รายการนี้อยู่ในคอลเลกชันของทีม จึงจะหายไปจากอุปกรณ์ของทุกคน คุณกู้คืนได้ภายใน 30 วัน</string>
     <string name="item">รายการ</string>
     <string name="join">เข้าร่วม</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">เชื่อมต่อเครือข่าย Wi-Fi เพื่อค้นหา Mac ของคุณ FaveShare ไม่ซิงค์ผ่านข้อมูลเซลลูลาร์</string>
@@ -609,6 +614,7 @@
     <string name="put_all_notes_in">ใส่โน้ตทั้งหมดไว้ใน</string>
     <string name="put_all_reminders_in">ใส่เตือนความจำทั้งหมดไว้ใน</string>
     <string name="put_items_sent_from_your_other_devices_15de29">นำรายการที่ส่งมาจากอุปกรณ์อื่นของคุณไปไว้ในคลิปบอร์ด</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">นำสิ่งที่ฉันคัดลอกบนคอมพิวเตอร์มาไว้ในคลิปบอร์ดของโทรศัพท์เครื่องนี้</string>
     <string name="qr_code">รหัส QR</string>
     <string name="quick_look">ดูด่วน</string>
     <string name="quick_panel_306480">แผงด่วน</string>
@@ -637,9 +643,13 @@
     <string name="remove_x_57743a">นำ %1$s ออกหรือไม่</string>
     <string name="remove_x_41a43c">ลบ %1$s…</string>
     <string name="remove_x_items">นำ %1$d รายการออก</string>
+    <string name="remove_for_everyone">นำออกสำหรับทุกคน</string>
+    <string name="remove_from_favorites">นำออกจากรายการโปรด</string>
+    <string name="remove_from_favorites_for_the_team">นำออกจากรายการโปรดของทั้งทีมไหม</string>
     <string name="remove_from_group">นำออกจากกลุ่ม</string>
     <string name="remove_tag_x">นำแท็ก %1$s ออก</string>
     <string name="remove_the_x">นำ %1$s ออกหรือไม่</string>
+    <string name="removed_from_favorites">นำออกจากรายการโปรดแล้ว</string>
     <string name="removed_from_group">นำออกจากกลุ่มแล้ว</string>
     <string name="rename_d3f4cb">เปลี่ยนชื่อ</string>
     <string name="rename_collection">เปลี่ยนชื่อคอลเลกชัน</string>
@@ -668,6 +678,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">บันทึกข้อความ รูปภาพ และไฟล์ที่คุณใช้ซ้ำ รายการจะซิงค์ผ่าน Wi-Fi ของคุณเอง ไม่ต้องมีบัญชี ไม่ใช้คลาวด์</string>
     <string name="save_to">บันทึกไปที่</string>
     <string name="save_to_favorites">บันทึกลงรายการโปรด</string>
+    <string name="save_to_collection">บันทึกลงคอลเลกชัน</string>
     <string name="saved">บันทึกแล้ว</string>
     <string name="saved_x_files">บันทึก %1$d ไฟล์แล้ว</string>
     <string name="saved_x_shared_items">บันทึกรายการที่แชร์ %1$d รายการแล้ว</string>
@@ -678,6 +689,7 @@
     <string name="saved_here">บันทึกที่นี่แล้ว</string>
     <string name="saved_on_all_your_devices">บันทึกบนทุกอุปกรณ์ของคุณแล้ว</string>
     <string name="saved_to_favorites">บันทึกลงรายการโปรดแล้ว</string>
+    <string name="saved_to_x">บันทึกลง “%1$s” แล้ว</string>
     <string name="saved_x_already_saved_in_x">บันทึก “%1$s” แล้ว และมีอยู่ใน “%2$s” แล้วด้วย</string>
     <string name="saved_already_saved_in_x">บันทึกแล้ว และมีอยู่ใน “%1$s” แล้วด้วย</string>
     <string name="saved_also_in_x">บันทึกแล้ว และอยู่ใน “%1$s” ด้วย</string>
@@ -693,6 +705,7 @@
     <string name="search_history_620fca">ค้นหาประวัติ</string>
     <string name="search_titles_text_tags">ค้นหาชื่อ ข้อความ แท็ก</string>
     <string name="search_your_favorites">ค้นหารายการโปรดของคุณ</string>
+    <string name="select">เลือก</string>
     <string name="select_all">เลือกทั้งหมด</string>
     <string name="select_none">ไม่เลือกเลย</string>
     <string name="select_a_favorite_to_see_it_here">เลือกรายการโปรดเพื่อดูที่นี่</string>
@@ -908,6 +921,7 @@
     <string name="waiting_for_wi_fi_or_ethernet">รอ Wi-Fi หรืออีเทอร์เน็ต</string>
     <string name="waiting_for_someone_on_x">กำลังรอคนบน %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">จะให้ทำอย่างไรกับรายการโปรด %1$d รายการในนี้ รายการโปรดที่ลบจะอยู่ในลบล่าสุดบนทุกอุปกรณ์ของคุณเป็นเวลา 30 วัน</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">สิ่งที่คุณคัดลอกบน %1$s ใหญ่เกินกว่าจะดึงมาอัตโนมัติ ดาวน์โหลดได้ในประวัติ</string>
     <string name="what_you_copy_shows_up_in_history_on_1a1b44">สิ่งที่คุณคัดลอกจะแสดงในประวัติบนอุปกรณ์อื่นของคุณเท่านั้น ไม่แสดงบนอุปกรณ์ของคนอื่นเลย รูปภาพและไฟล์จะดาวน์โหลดเมื่อคุณแตะที่นั่นเท่านั้น และสำเนาที่ดาวน์โหลดจะถูกลบหลังเวลาที่คุณเลือก</string>
     <string name="what_you_copy_shows_up_in_history_on_7de097">สิ่งที่คุณคัดลอกจะแสดงในประวัติบนอุปกรณ์อื่นของคุณ รูปภาพและไฟล์จะดาวน์โหลดเมื่อคุณคลิก ดาวน์โหลด ที่นั่นเท่านั้น</string>
     <string name="where_it_lives">ตำแหน่งที่เก็บ</string>
@@ -970,6 +984,7 @@
     <string name="this_person">บุคคลนี้</string>
     <string name="today_2dd2be">วันนี้</string>
     <string name="yesterday">เมื่อวาน</string>
+    <string name="your_computer">คอมพิวเตอร์ของคุณ</string>
     <string name="your_other_device">อุปกรณ์อีกเครื่องของคุณ</string>
     <string name="x_devices_fecbf4">· %1$d เครื่อง</string>
     <string name="x_arrived_from_x">“%1$s” มาจาก %2$s</string>

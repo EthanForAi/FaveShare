@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">Елементів у повній якості: %1$d</string>
     <string name="x_minutes">%1$d хв</string>
     <string name="x_notes">Нотаток: %1$d</string>
+    <string name="x_of_x_saved_to_x">Збережено в «%3$s»: %1$d з %2$d</string>
     <string name="x_percent">%1$d%</string>
     <string name="x_reminders">Нагадувань: %1$d</string>
+    <string name="x_saved_to_x">Збережено в «%2$s»: %1$d</string>
+    <string name="x_selected">Вибрано: %1$d</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · перевіряється, перш ніж буде позначено як готове</string>
     <string name="x_x_items">Елементів: %1$d%2$s</string>
     <string name="x_version">(версія: %1$s)</string>
@@ -332,6 +335,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Повний доступ до диска ввімкнено. FaveShare лише читає файли Нотаток і ніколи їх не змінює.</string>
     <string name="general">Загальні</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Отримає лише те, чим команда ділиться в колекціях команди. Ваше обране залишиться «Лише я».</string>
+    <string name="getting_what_you_copied_on_x">Отримуємо те, що ви скопіювали на %1$s…</string>
     <string name="give_the_collection_a_name">Дайте колекції назву.</string>
     <string name="give_this_device_a_name">Дайте цьому пристрою назву.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Дайте цьому iPhone ім'я, щоб інші пристрої могли його розрізнити.</string>
@@ -392,6 +396,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Він переміститься до «Нещодавно видалених». Його можна відновити протягом 30 днів.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Спочатку вона «Лише я». Натисніть і утримуйте, щоб поділитися з командою.</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">Він порожній. Його буде видалено на всіх ваших пристроях.</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">Це в колекції команди, тож зникне з пристроїв усіх. Відновити можна протягом 30 днів.</string>
     <string name="item">Елемент</string>
     <string name="join">Приєднатися</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Підключіться до мережі Wi-Fi, щоб знайти Mac. FaveShare ніколи не синхронізується через мобільний інтернет.</string>
@@ -609,6 +614,7 @@
     <string name="put_all_notes_in">Помістити всі нотатки в</string>
     <string name="put_all_reminders_in">Помістити всі нагадування в</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Розміщувати в буфері обміну те, що надіслано з інших ваших пристроїв</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Розміщувати скопійоване на комп’ютері в буфері обміну цього телефона</string>
     <string name="qr_code">QR-код</string>
     <string name="quick_look">Швидкий перегляд</string>
     <string name="quick_panel_306480">Швидка панель</string>
@@ -637,9 +643,13 @@
     <string name="remove_x_57743a">Вилучити %1$s?</string>
     <string name="remove_x_41a43c">Вилучити: %1$s…</string>
     <string name="remove_x_items">Вилучити елементи: %1$d</string>
+    <string name="remove_for_everyone">Вилучити для всіх</string>
+    <string name="remove_from_favorites">Вилучити з вибраного</string>
+    <string name="remove_from_favorites_for_the_team">Вилучити з вибраного для всієї команди?</string>
     <string name="remove_from_group">Вилучити з групи</string>
     <string name="remove_tag_x">Вилучити тег %1$s</string>
     <string name="remove_the_x">Вилучити %1$s?</string>
+    <string name="removed_from_favorites">Вилучено з вибраного</string>
     <string name="removed_from_group">Вилучено з групи</string>
     <string name="rename_d3f4cb">Перейменувати</string>
     <string name="rename_collection">Перейменувати колекцію</string>
@@ -668,6 +678,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Зберігайте текст, фото та файли, які використовуєте повторно. Вони синхронізуються через вашу мережу Wi-Fi. Без облікового запису й хмари.</string>
     <string name="save_to">Зберегти в</string>
     <string name="save_to_favorites">Зберегти у вибране</string>
+    <string name="save_to_collection">Зберегти в колекцію</string>
     <string name="saved">Збережено</string>
     <string name="saved_x_files">Збережено файлів: %1$d</string>
     <string name="saved_x_shared_items">Збережено спільних елементів: %1$d</string>
@@ -678,6 +689,7 @@
     <string name="saved_here">Збережено тут</string>
     <string name="saved_on_all_your_devices">Збережено на всіх ваших пристроях</string>
     <string name="saved_to_favorites">Збережено у вибране</string>
+    <string name="saved_to_x">Збережено в «%1$s»</string>
     <string name="saved_x_already_saved_in_x">«%1$s» збережено. Уже збережено в «%2$s».</string>
     <string name="saved_already_saved_in_x">Збережено. Уже збережено в «%1$s».</string>
     <string name="saved_also_in_x">Збережено. Також у «%1$s».</string>
@@ -693,6 +705,7 @@
     <string name="search_history_620fca">Пошук в історії</string>
     <string name="search_titles_text_tags">Пошук за назвами, текстом, тегами</string>
     <string name="search_your_favorites">Пошук у вибраному</string>
+    <string name="select">Вибрати</string>
     <string name="select_all">Вибрати все</string>
     <string name="select_none">Зняти вибір</string>
     <string name="select_a_favorite_to_see_it_here">Виберіть елемент вибраного, щоб побачити його тут.</string>
@@ -908,6 +921,7 @@
     <string name="waiting_for_wi_fi_or_ethernet">Очікування Wi-Fi або Ethernet</string>
     <string name="waiting_for_someone_on_x">Очікування відповіді на %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">Що зробити з вибраним у ній (%1$d)? Видалене вибране потрапляє до «Нещодавно видалених» на всіх ваших пристроях на 30 днів.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">Скопійоване на %1$s завелике для автоматичного отримання. Завантажте це в Історії.</string>
     <string name="what_you_copy_shows_up_in_history_on_1a1b44">Те, що ви копіюєте, з'являється в історії на інших ваших пристроях і ніколи в інших людей. Зображення й файли завантажуються, лише коли ви торкаєтеся їх там, а завантажена копія видаляється через вибраний час.</string>
     <string name="what_you_copy_shows_up_in_history_on_7de097">Те, що ви копіюєте, з'являється в історії на інших ваших пристроях. Зображення й файли завантажуються, лише коли ви натискаєте там «Завантажити».</string>
     <string name="where_it_lives">Де зберігається</string>
@@ -970,6 +984,7 @@
     <string name="this_person">цю людину</string>
     <string name="today_2dd2be">сьогодні</string>
     <string name="yesterday">учора</string>
+    <string name="your_computer">комп’ютер</string>
     <string name="your_other_device">іншому пристрої</string>
     <string name="x_devices_fecbf4">· пристроїв: %1$d</string>
     <string name="x_arrived_from_x">«%1$s» надійшло від %2$s</string>

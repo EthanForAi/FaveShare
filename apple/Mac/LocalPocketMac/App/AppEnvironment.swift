@@ -219,7 +219,11 @@ final class AppEnvironment {
         switch event {
         case .libraryChanged:
             library.libraryChanged()
-            Task { await status.refresh() }
+            Task {
+                await status.refresh()
+                // A favorite deleted or restored (Favorites, another device) turns History's star off or on.
+                await history.refresh()
+            }
         case .historyChanged:
             Task {
                 await history.refresh()

@@ -428,6 +428,8 @@ enum PeerWording {
 struct StarButton: View {
     let on: Bool
     var disabled = false
+    /// Accessibility label when on (History: "Remove from Favorites"); default "In Favorites".
+    var onLabel: String? = nil
     let action: () -> Void
     @State private var burst = 0
 
@@ -446,7 +448,7 @@ struct StarButton: View {
         .buttonStyle(.plain)
         .opacity(disabled ? 0.4 : 1)
         .animation(LP.pop, value: on)
-        .accessibilityLabel(on ? Text("In Favorites") : Text("Save to Favorites"))
+        .accessibilityLabel(on ? (onLabel.map { Text($0) } ?? Text("In Favorites")) : Text("Save to Favorites"))
     }
 }
 

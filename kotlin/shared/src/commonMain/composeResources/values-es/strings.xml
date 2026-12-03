@@ -53,8 +53,11 @@
     <string name="x_items_saved_in_full_quality">Elementos guardados en calidad original: %1$d</string>
     <string name="x_minutes">%1$d minutos</string>
     <string name="x_notes">%1$d notas</string>
+    <string name="x_of_x_saved_to_x">%1$d de %2$d guardados en «%3$s»</string>
     <string name="x_percent">%1$d por ciento</string>
     <string name="x_reminders">%1$d recordatorios</string>
+    <string name="x_saved_to_x">%1$d guardados en «%2$s»</string>
+    <string name="x_selected">Seleccionados: %1$d</string>
     <string name="x_checked_before_it_s_shown_as_ready">%1$d% · se comprueba antes de mostrarlo como listo</string>
     <string name="x_x_items">Elementos: %1$d%2$s</string>
     <string name="x_version">(versión de %1$s)</string>
@@ -332,6 +335,7 @@
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">El acceso total al disco está activado. FaveShare solo lee los archivos de Notas, nunca los cambia.</string>
     <string name="general">General</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Recibe solo lo que el equipo comparte en colecciones del equipo. Tus favoritos siguen siendo Solo yo.</string>
+    <string name="getting_what_you_copied_on_x">Trayendo lo que copiaste en %1$s…</string>
     <string name="give_the_collection_a_name">Ponle un nombre a la colección.</string>
     <string name="give_this_device_a_name">Ponle un nombre a este dispositivo.</string>
     <string name="give_this_iphone_a_name_so_your_other_d0c7f4">Ponle un nombre a este iPhone para que tus otros dispositivos lo distingan.</string>
@@ -392,6 +396,7 @@
     <string name="it_moves_to_recently_deleted_you_can_ad8fea">Pasa a Eliminados recientemente. Puedes recuperarlo durante 30 días.</string>
     <string name="it_starts_as_only_me_press_and_hold_it_8797fb">Empieza como Solo yo. Mantenla pulsada para compartirla con tu equipo.</string>
     <string name="it_s_empty_this_removes_it_on_all_your_88dfc6">Está vacío. Se quitará de todos tus dispositivos.</string>
+    <string name="it_s_in_a_team_collection_so_it_leaves_032b8e">Está en una colección del equipo, así que sale de los dispositivos de todos. Puedes restaurarlo durante 30 días.</string>
     <string name="item">Elemento</string>
     <string name="join">Unirse</string>
     <string name="join_a_wi_fi_network_to_find_your_mac_e7ea38">Conéctate a una red Wi-Fi para encontrar tu Mac. FaveShare nunca sincroniza con datos móviles.</string>
@@ -609,6 +614,7 @@
     <string name="put_all_notes_in">Poner todas las notas en</string>
     <string name="put_all_reminders_in">Poner todos los recordatorios en</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Poner en el portapapeles lo que envíes desde tus otros dispositivos</string>
+    <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Poner lo que copio en mi ordenador en el portapapeles de este teléfono</string>
     <string name="qr_code">Código QR</string>
     <string name="quick_look">Vista rápida</string>
     <string name="quick_panel_306480">Panel rápido</string>
@@ -637,9 +643,13 @@
     <string name="remove_x_57743a">¿Quitar %1$s?</string>
     <string name="remove_x_41a43c">Eliminar a %1$s…</string>
     <string name="remove_x_items">Quitar elementos (%1$d)</string>
+    <string name="remove_for_everyone">Quitar para todos</string>
+    <string name="remove_from_favorites">Quitar de Favoritos</string>
+    <string name="remove_from_favorites_for_the_team">¿Quitar de Favoritos para todo el equipo?</string>
     <string name="remove_from_group">Quitar del grupo</string>
     <string name="remove_tag_x">Quitar la etiqueta %1$s</string>
     <string name="remove_the_x">¿Quitar %1$s?</string>
+    <string name="removed_from_favorites">Quitado de Favoritos</string>
     <string name="removed_from_group">Quitado del grupo</string>
     <string name="rename_d3f4cb">Renombrar</string>
     <string name="rename_collection">Renombrar colección</string>
@@ -668,6 +678,7 @@
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Guarda los textos, fotos y archivos que reutilizas. Se sincronizan por tu propia red Wi-Fi. Sin cuenta y sin nube.</string>
     <string name="save_to">Guardar en</string>
     <string name="save_to_favorites">Guardar en Favoritos</string>
+    <string name="save_to_collection">Guardar en colección</string>
     <string name="saved">Guardado</string>
     <string name="saved_x_files">Archivos guardados: %1$d</string>
     <string name="saved_x_shared_items">Elementos compartidos guardados: %1$d</string>
@@ -678,6 +689,7 @@
     <string name="saved_here">Guardado aquí</string>
     <string name="saved_on_all_your_devices">Guardado en todos tus dispositivos</string>
     <string name="saved_to_favorites">Guardado en Favoritos</string>
+    <string name="saved_to_x">Guardado en «%1$s»</string>
     <string name="saved_x_already_saved_in_x">«%1$s» guardado. Ya estaba guardado en «%2$s».</string>
     <string name="saved_already_saved_in_x">Guardado. Ya estaba guardado en «%1$s».</string>
     <string name="saved_also_in_x">Guardado. También en «%1$s».</string>
@@ -693,6 +705,7 @@
     <string name="search_history_620fca">Buscar en el historial</string>
     <string name="search_titles_text_tags">Busca títulos, texto, etiquetas</string>
     <string name="search_your_favorites">Busca en tus favoritos</string>
+    <string name="select">Seleccionar</string>
     <string name="select_all">Seleccionar todo</string>
     <string name="select_none">No seleccionar nada</string>
     <string name="select_a_favorite_to_see_it_here">Selecciona un favorito para verlo aquí.</string>
@@ -908,6 +921,7 @@
     <string name="waiting_for_wi_fi_or_ethernet">Esperando Wi-Fi o Ethernet</string>
     <string name="waiting_for_someone_on_x">Esperando a alguien en %1$s…</string>
     <string name="what_should_happen_to_its_x_favorites_142011">¿Qué quieres hacer con sus favoritos (%1$d)? Los favoritos eliminados pasan a Eliminados recientemente en todos tus dispositivos durante 30 días.</string>
+    <string name="what_you_copied_on_x_is_too_big_to_get_4b7cd6">Lo que copiaste en %1$s es demasiado grande para obtenerlo automáticamente. Descárgalo en Historial.</string>
     <string name="what_you_copy_shows_up_in_history_on_1a1b44">Lo que copias aparece en el historial de tus otros dispositivos, nunca en los de otras personas. Las imágenes y los archivos solo se descargan cuando los tocas allí, y la copia descargada se borra tras el tiempo que elijas.</string>
     <string name="what_you_copy_shows_up_in_history_on_7de097">Lo que copias aparece en el historial de tus otros dispositivos. Las imágenes y los archivos solo se descargan cuando haces clic en Descargar allí.</string>
     <string name="where_it_lives">Dónde está</string>
@@ -970,6 +984,7 @@
     <string name="this_person">esta persona</string>
     <string name="today_2dd2be">hoy</string>
     <string name="yesterday">ayer</string>
+    <string name="your_computer">tu ordenador</string>
     <string name="your_other_device">tu otro dispositivo</string>
     <string name="x_devices_fecbf4">· %1$d dispositivos</string>
     <string name="x_arrived_from_x">«%1$s» llegó desde %2$s</string>

@@ -192,6 +192,11 @@ class RustFaveCore private constructor(
     override suspend fun favoriteFromHistory(clipId: String): SaveResult =
         Map.save(ffi { node.favoriteFromHistory(clipId, null) })
 
+    override suspend fun saveClips(ids: List<String>, toCollection: String?): SaveClipsResult =
+        Map.saveClips(ffi { node.saveClipsToCollection(ids.map { FfiClipToSave(it, null) }, toCollection) })
+
+    override suspend fun unfavoriteClip(id: String): String? = ffi { node.unfavoriteClip(id) }
+
     override suspend fun setClipPinned(id: String, pinned: Boolean) = ffi { node.setClipPinned(id, pinned) }
     override suspend fun removeClips(ids: List<String>) { ffi { node.removeClips(ids) } }
     override suspend fun clearHistory() { ffi { node.clearHistory() } }
