@@ -969,6 +969,7 @@ fn settings_storage_and_maintenance() {
                 clipboard_sync: true,
                 clip_file_minutes: 30,
                 sent_to_clipboard: true,
+                desktop_clip_to_clipboard: true,
             }
         );
         let custom = FfiSettings {
@@ -983,6 +984,7 @@ fn settings_storage_and_maintenance() {
             clipboard_sync: false,
             clip_file_minutes: 1,
             sent_to_clipboard: false,
+            desktop_clip_to_clipboard: false,
         };
         n.update_settings(custom.clone()).await.unwrap();
         assert_eq!(n.settings().await.unwrap(), custom);

@@ -1013,7 +1013,8 @@ impl Store {
         let result = match clip.kind {
             _ if received_asset.is_some() => {
                 let asset = received_asset.expect("checked");
-                let filename = crate::clips::clip_file_name(&clip.text, clip.kind, clip.mime.as_deref());
+                let filename =
+                    crate::clips::clip_file_name(&clip.text, clip.kind, clip.mime.as_deref());
                 self.import_file_with(
                     &asset,
                     ImportOptions {

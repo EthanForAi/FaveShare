@@ -236,6 +236,25 @@ public struct HistoryClip: Identifiable, Hashable, Sendable {
     }
 }
 
+/// What a phone does with the clip just copied on one of my computers (`desktopClipForClipboard`).
+public enum DesktopClipAction: Hashable, Sendable {
+    /// Text, link or code: put `clip.text` on the clipboard now.
+    case text
+    /// The file is here under its real name: put it on the clipboard as its type.
+    case ready(URL)
+    /// Downloading now; ask again when History changes.
+    case downloading
+    /// Too big to fetch on its own: say so (Download in History), then mark it applied.
+    case tooBig
+}
+
+/// The clip to put on this phone's clipboard on open, and what to do with it.
+public struct DesktopClip: Hashable, Sendable {
+    public var clip: HistoryClip
+    public var action: DesktopClipAction
+    public init(clip: HistoryClip, action: DesktopClipAction) { self.clip = clip; self.action = action }
+}
+
 /// A clipboard image or file copied on another of your devices.
 public struct ReceivedFile: Hashable, Sendable {
     /// You tapped to download it.
@@ -627,10 +646,15 @@ public struct Settings: Hashable, Sendable {
     public var clipFileMinutes: Int
     /// Put items sent from your other devices ("Send to …") on the clipboard.
     public var sentToClipboard: Bool
+    /// iPhone: on opening the app, put what I just copied on one of my computers on this phone's
+    /// clipboard (the core decides which clip, `desktopClipForClipboard`).
+    public var desktopClipToClipboard: Bool
     public init(historyEnabled: Bool = true, historyRetentionDays: Int = 30, historyCacheLimitMB: Int = 500, skipConcealed: Bool = true,
                 excludedApps: [String] = [], phoneAutoDownloadMB: Int = 20, checkClipboardOnOpen: Bool = true, syncPaused: Bool = false,
-                clipboardSync: Bool = true, clipFileMinutes: Int = 30, sentToClipboard: Bool = true) {
+                clipboardSync: Bool = true, clipFileMinutes: Int = 30, sentToClipboard: Bool = true,
+                desktopClipToClipboard: Bool = true) {
         self.sentToClipboard = sentToClipboard
+        self.desktopClipToClipboard = desktopClipToClipboard
         self.historyEnabled = historyEnabled; self.historyRetentionDays = historyRetentionDays; self.historyCacheLimitMB = historyCacheLimitMB
         self.skipConcealed = skipConcealed; self.excludedApps = excludedApps; self.phoneAutoDownloadMB = phoneAutoDownloadMB
         self.checkClipboardOnOpen = checkClipboardOnOpen; self.syncPaused = syncPaused

@@ -468,12 +468,63 @@ final class MappingTests: XCTestCase {
         // Expected: identical Settings after the round trip, FFI fields exactly mirrored.
         let s = Settings(historyEnabled: false, historyRetentionDays: 90, historyCacheLimitMB: 2048, skipConcealed: false,
                          excludedApps: ["a", "b"], phoneAutoDownloadMB: -1, checkClipboardOnOpen: false, syncPaused: true,
-                         clipboardSync: false, clipFileMinutes: 60, sentToClipboard: false)
+                         clipboardSync: false, clipFileMinutes: 60, sentToClipboard: false, desktopClipToClipboard: false)
         let f = Map.ffiSettings(s)
         XCTAssertEqual(f, FfiSettings(historyEnabled: false, historyRetentionDays: 90, historyCacheLimitMb: 2048, skipConcealed: false,
                                       excludedApps: ["a", "b"], phoneAutoDownloadMb: -1, checkClipboardOnOpen: false, syncPaused: true,
-                                      clipboardSync: false, clipFileMinutes: 60, sentToClipboard: false))
+                                      clipboardSync: false, clipFileMinutes: 60, sentToClipboard: false,
+                                      desktopClipToClipboard: false))
         XCTAssertEqual(Map.settings(f), s)
+    }
+
+    func testDesktopClipToClipboardMapsEachValue() {
+        // Case: desktopClipToClipboard true and false, everything else default.
+        // Expected: the FFI field mirrors it exactly and comes back unchanged.
+        for v in [true, false] {
+            let s = Settings(desktopClipToClipboard: v)
+            XCTAssertEqual(Map.ffiSettings(s).desktopClipToClipboard, v)
+            XCTAssertEqual(Map.settings(Map.ffiSettings(s)).desktopClipToClipboard, v)
+            XCTAssertEqual(Map.settings(Map.ffiSettings(s)), s)
+        }
+        // Expected: on by default.
+        XCTAssertTrue(Settings().desktopClipToClipboard)
+    }
+
+    // MARK: Computer clip → phone clipboard
+
+    func testDesktopClipActionsMapEachCase() {
+        // Case: each FFI action. Expected: the same Kit action; Ready's path becomes a file URL.
+        XCTAssertEqual(Map.desktopClipAction(.text), .text)
+        XCTAssertEqual(Map.desktopClipAction(.downloading), .downloading)
+        XCTAssertEqual(Map.desktopClipAction(.tooBig), .tooBig)
+        XCTAssertEqual(Map.desktopClipAction(.ready(path: "/tmp/x/Photo.png")), .ready(URL(fileURLWithPath: "/tmp/x/Photo.png")))
+        if case .ready(let u) = Map.desktopClipAction(.ready(path: "/a b/Clip 1.mov")) {
+            XCTAssertTrue(u.isFileURL)
+            XCTAssertEqual(u.path, "/a b/Clip 1.mov")
+            XCTAssertEqual(u.lastPathComponent, "Clip 1.mov")
+        } else { XCTFail("not ready") }
+    }
+
+    func testDesktopClipCarriesTheClipAndItsDevice() {
+        // Case: an image clip from "Studio Mac", ready at a path.
+        // Expected: the HistoryClip maps like any clip (id, kind, name, from device, mime) and the action is ready.
+        let f = FfiDesktopClip(clip: Self.clip(kind: .image, text: "Shot.png", storedAs: .text(bytes: 9), byteSize: 12_345,
+                                               mime: "image/png", fromDeviceName: "Studio Mac"),
+                               action: .ready(path: "/p/Shot.png"))
+        let d = Map.desktopClip(f)
+        XCTAssertEqual(d.clip, Map.clip(f.clip))
+        XCTAssertEqual(d.clip.id, "c1")
+        XCTAssertEqual(d.clip.kind, .image)
+        XCTAssertEqual(d.clip.text, "Shot.png")
+        XCTAssertEqual(d.clip.fromDevice, "Studio Mac")
+        XCTAssertEqual(d.clip.byteSize, 12_345)
+        XCTAssertEqual(d.clip.mime, "image/png")
+        XCTAssertEqual(d.action, .ready(URL(fileURLWithPath: "/p/Shot.png")))
+        // Case: a text clip. Expected: action .text, the text kept.
+        let t = Map.desktopClip(FfiDesktopClip(clip: Self.clip(fromDeviceName: "PC"), action: .text))
+        XCTAssertEqual(t.action, .text)
+        XCTAssertEqual(t.clip.text, "hello")
+        XCTAssertEqual(t.clip.fromDevice, "PC")
     }
 
     func testSettingsNegativeValuesClampToZero() {

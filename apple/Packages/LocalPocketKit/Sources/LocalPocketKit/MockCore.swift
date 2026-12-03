@@ -1166,6 +1166,39 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         return ids
     }
 
+    // MARK: Computer clip → phone clipboard (test-controlled)
+
+    /// What `desktopClipForClipboard` answers (tests set it; the real rule lives in the core).
+    /// Answers nil when the settings are off or the clip was marked applied, like the core.
+    public var desktopClipAnswer: DesktopClip? {
+        get { lock.withLock { _desktopClipAnswer } }
+        set { lock.withLock { _desktopClipAnswer = newValue } }
+    }
+    private var _desktopClipAnswer: DesktopClip?
+    /// Ids passed to `markDesktopClipApplied`, in order.
+    public var appliedDesktopClips: [String] { lock.withLock { _appliedDesktopClips } }
+    private var _appliedDesktopClips: [String] = []
+    /// How many times `desktopClipForClipboard` was asked.
+    public var desktopClipAsks: Int { lock.withLock { _desktopClipAsks } }
+    private var _desktopClipAsks = 0
+
+    public func desktopClipForClipboard() async -> DesktopClip? {
+        lock.withLock {
+            _desktopClipAsks += 1
+            let s = _settings
+            guard s.clipboardSync, s.historyEnabled, s.desktopClipToClipboard,
+                  let a = _desktopClipAnswer, !_appliedDesktopClips.contains(a.clip.id) else { return nil }
+            return a
+        }
+    }
+
+    public func markDesktopClipApplied(id: String) async {
+        lock.withLock { _appliedDesktopClips.append(id) }
+    }
+
+    /// Tests: emits `.historyChanged` (a download finished, a clip arrived).
+    public func simulateHistoryChanged() { emit(.historyChanged) }
+
     public func settings() async -> Settings { _settings }
     public func updateSettings(_ s: Settings) async throws {
         var s = s

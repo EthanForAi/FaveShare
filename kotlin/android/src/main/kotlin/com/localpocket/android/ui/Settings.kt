@@ -65,6 +65,10 @@ fun SettingsScreen(model: AppModel) {
             Hairline()
             ToggleRow(Icons.Outlined.ContentPaste, t("Put items sent from your other devices on the clipboard"), s.sentToClipboard, "settings.sentToClipboard") { v -> model.updateSettings { it.copy(sentToClipboard = v) } }
             Hairline()
+            ToggleRow(Icons.Outlined.Computer, t("Put what I copy on my computer on this phone's clipboard"), s.desktopClipToClipboard, "settings.desktopClipToClipboard", enabled = s.clipboardSync) { v ->
+                model.updateSettings { it.copy(desktopClipToClipboard = v) }
+            }
+            Hairline()
             PickerRow(Icons.Outlined.Timer, t("Keep downloaded files"), listOf(10, 30, 60).map { it to tf("%lld minutes", it) }, s.clipFileMinutes, s.clipboardSync, "settings.clipMinutes") { v ->
                 model.updateSettings { it.copy(clipFileMinutes = v) }
             }
@@ -134,11 +138,11 @@ private fun Section(header: String, footer: String? = null, content: @Composable
 }
 
 @Composable
-private fun ToggleRow(icon: ImageVector, label: String, value: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+private fun ToggleRow(icon: ImageVector, label: String, value: Boolean, tag: String, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(icon, null, tint = Fave.colors.primary)
         Txt(label, Ty.body, modifier = Modifier.weight(1f))
-        Switch(value, onChange, Modifier.testTag(tag), colors = SwitchDefaults.colors(checkedTrackColor = Fave.colors.primary))
+        Switch(value, onChange, Modifier.testTag(tag), enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = Fave.colors.primary))
     }
 }
 

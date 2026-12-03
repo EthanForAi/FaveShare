@@ -872,6 +872,66 @@ impl LocalPocketNode {
         op_result
     }
 
+    /// On a phone opening: the clip just copied on one of your computers to put on this
+    /// phone's clipboard, or `None` (see `lp_store::desktop_clip` for the rule). For an image
+    /// or file that is not here yet this starts its download and answers `Downloading`; ask
+    /// again when History changes. After writing the clipboard (or showing the "too big"
+    /// hint) call [`Self::mark_desktop_clip_applied`].
+    pub async fn desktop_clip_for_clipboard(&self) -> Result<Option<FfiDesktopClip>, FfiError> {
+        let r: Result<Option<FfiDesktopClip>, FfiError> = self
+            .blocking(|n| {
+                let store = n.store();
+                let Some(p) = n.desktop_clip_for_clipboard()? else {
+                    return Ok(None);
+                };
+                let action = match p.action {
+                    lp_store::DesktopClipAction::Text => FfiDesktopClipAction::Text,
+                    lp_store::DesktopClipAction::Ready(path) => FfiDesktopClipAction::Ready {
+                        path: path_str(&path),
+                    },
+                    lp_store::DesktopClipAction::Downloading => FfiDesktopClipAction::Downloading,
+                    lp_store::DesktopClipAction::TooBig => FfiDesktopClipAction::TooBig,
+                };
+                let from = p.clip.from_device;
+                let mut clip: FfiHistoryClip = p.clip.into();
+                clip.from_device_name = from.map(|d| store.device_display_name(&d));
+                Ok(Some(FfiDesktopClip { clip, action }))
+            })
+            .await;
+        if let Ok(Some(d)) = &r {
+            // Ids, kinds, sizes and the outcome only: never the content or a file name.
+            let action = match &d.action {
+                FfiDesktopClipAction::Text => "text",
+                FfiDesktopClipAction::Ready { .. } => "ready",
+                FfiDesktopClipAction::Downloading => "downloading",
+                FfiDesktopClipAction::TooBig => "too_big",
+            };
+            op_note(
+                "clip.desktop_pick",
+                &format!(
+                    "clip={} kind={:?} bytes={} → {action}",
+                    short(&d.clip.id),
+                    d.clip.kind,
+                    d.clip.byte_size.unwrap_or(0)
+                ),
+            );
+        }
+        r
+    }
+
+    /// Remembers that this clip was put on the clipboard (or its "too big" hint shown), so it
+    /// is never applied again.
+    pub async fn mark_desktop_clip_applied(&self, id: String) -> Result<(), FfiError> {
+        let op_detail = format!("clip={}", short(&id));
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| Ok(n.store().mark_desktop_clip_applied(&rid(&id)?)?))
+                .await
+        }
+        .await;
+        op_log("clip.desktop_applied", &op_detail, &op_result);
+        op_result
+    }
+
     /// Stores a small JPEG preview (at most 24 KB) of an image, video or file clip; it goes to
     /// your other devices with the clipboard offer so they show it before downloading.
     pub async fn set_clip_thumbnail(&self, id: String, jpeg: Vec<u8>) -> Result<(), FfiError> {

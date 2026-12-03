@@ -213,6 +213,15 @@ internal object Map {
         is FfiSendOutcome.Refused -> SendOutcome.Refused(SendRefusal.valueOf(o.reason.name), o.needed.clampLong())
     }
 
+    fun desktopClip(d: FfiDesktopClip): DesktopClip = DesktopClip(clip(d.clip), desktopClipAction(d.action))
+
+    fun desktopClipAction(a: FfiDesktopClipAction): DesktopClipAction = when (a) {
+        is FfiDesktopClipAction.Text -> DesktopClipAction.Text
+        is FfiDesktopClipAction.Ready -> DesktopClipAction.Ready(a.path)
+        is FfiDesktopClipAction.Downloading -> DesktopClipAction.Downloading
+        is FfiDesktopClipAction.TooBig -> DesktopClipAction.TooBig
+    }
+
     // Settings and storage
 
     fun settings(s: FfiSettings): Settings = Settings(
@@ -221,7 +230,7 @@ internal object Map {
         excludedApps = s.excludedApps, phoneAutoDownloadMB = s.phoneAutoDownloadMb.coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong()).toInt(),
         checkClipboardOnOpen = s.checkClipboardOnOpen, syncPaused = s.syncPaused,
         clipboardSync = s.clipboardSync, clipFileMinutes = s.clipFileMinutes.toInt(),
-        sentToClipboard = s.sentToClipboard,
+        sentToClipboard = s.sentToClipboard, desktopClipToClipboard = s.desktopClipToClipboard,
     )
 
     fun ffiSettings(s: Settings): FfiSettings = FfiSettings(
@@ -230,7 +239,7 @@ internal object Map {
         excludedApps = s.excludedApps, phoneAutoDownloadMb = s.phoneAutoDownloadMB.toLong(),
         checkClipboardOnOpen = s.checkClipboardOnOpen, syncPaused = s.syncPaused,
         clipboardSync = s.clipboardSync, clipFileMinutes = maxOf(1, s.clipFileMinutes).toUInt(),
-        sentToClipboard = s.sentToClipboard,
+        sentToClipboard = s.sentToClipboard, desktopClipToClipboard = s.desktopClipToClipboard,
     )
 
     fun storage(r: FfiStorageReport): StorageReport = StorageReport(

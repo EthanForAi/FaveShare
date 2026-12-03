@@ -153,10 +153,18 @@ fn text_is_offered_for_24_hours_and_files_for_the_file_window() {
     let src = tempfile::tempdir().unwrap();
     let s = open(dir.path());
     let now = wall_ms();
-    let old_text = copy(&s, ClipContent::Text("old".into()), now - CLIP_TEXT_OFFER_MS - MIN);
+    let old_text = copy(
+        &s,
+        ClipContent::Text("old".into()),
+        now - CLIP_TEXT_OFFER_MS - MIN,
+    );
     let f31 = copy_file(&s, &write_file(src.path(), "a.pdf", b"aaa"), now - 31 * MIN);
     let f29 = copy_file(&s, &write_file(src.path(), "b.pdf", b"bbb"), now - 29 * MIN);
-    let text = copy(&s, ClipContent::Text("new".into()), now - CLIP_TEXT_OFFER_MS + MIN);
+    let text = copy(
+        &s,
+        ClipContent::Text("new".into()),
+        now - CLIP_TEXT_OFFER_MS + MIN,
+    );
     let _ = old_text;
     // `text` was recorded last but copied earliest: offers are newest-copied first.
     assert_eq!(ids(&s.clip_offers().unwrap()), vec![f29, text]);
@@ -213,7 +221,14 @@ fn a_copied_file_is_hashed_once_and_rehashed_when_its_size_changes() {
         assert_eq!(o.len(), 1);
         let o = &o[0];
         assert_eq!(
-            (o.kind, o.file_name.as_deref(), o.mime.as_deref(), o.size, o.hash, o.text.clone()),
+            (
+                o.kind,
+                o.file_name.as_deref(),
+                o.mime.as_deref(),
+                o.size,
+                o.hash,
+                o.text.clone()
+            ),
             (
                 FavoriteKind::File,
                 Some("r.pdf"),
@@ -304,7 +319,14 @@ fn an_image_is_offered_from_its_cached_copy_with_its_preview() {
     s.set_clip_thumbnail(&id, &[1, 2, 3]).unwrap();
     let o = &s.clip_offers().unwrap()[0];
     assert_eq!(
-        (o.kind, o.file_name.clone(), o.mime.as_deref(), o.size, o.hash, o.thumb.clone()),
+        (
+            o.kind,
+            o.file_name.clone(),
+            o.mime.as_deref(),
+            o.size,
+            o.hash,
+            o.thumb.clone()
+        ),
         (
             FavoriteKind::Image,
             None,
@@ -349,7 +371,11 @@ fn at_most_500_clips_are_offered() {
     let now = wall_ms();
     let mut all = Vec::new();
     for i in 0..501u64 {
-        all.push(copy(&s, ClipContent::Text(format!("clip {i}")), now - 3_600_000 + i * 1000));
+        all.push(copy(
+            &s,
+            ClipContent::Text(format!("clip {i}")),
+            now - 3_600_000 + i * 1000,
+        ));
     }
     let offered = ids(&s.clip_offers().unwrap());
     all.reverse();
@@ -371,14 +397,20 @@ fn received_text_lands_in_history_once_and_is_relayed_with_its_origin() {
     let now = wall_ms();
     let o = text_offer(1, OTHER, "from my phone", now - MIN);
     events.take();
-    assert_eq!(s.receive_clips(&OTHER, std::slice::from_ref(&o)).unwrap(), 1);
+    assert_eq!(
+        s.receive_clips(&OTHER, std::slice::from_ref(&o)).unwrap(),
+        1
+    );
     assert_eq!(events.take(), vec![CoreEvent::HistoryChanged]);
     let c = s.history().get(&rid(1)).unwrap();
     assert_eq!(
         (c.text.as_str(), c.kind, c.from_device, c.copied_at_ms),
         ("from my phone", FavoriteKind::Text, Some(OTHER), now - MIN)
     );
-    assert_eq!(s.receive_clips(&OTHER, std::slice::from_ref(&o)).unwrap(), 0);
+    assert_eq!(
+        s.receive_clips(&OTHER, std::slice::from_ref(&o)).unwrap(),
+        0
+    );
     assert_eq!(events.take(), vec![]);
     assert_eq!(s.clip_offers().unwrap(), vec![o]);
 }
@@ -408,9 +440,17 @@ fn offers_that_are_stale_own_or_incomplete_are_not_stored() {
             },
             false,
         ),
-        ("copied on this device", text_offer(5, mine, "d", now), false),
+        (
+            "copied on this device",
+            text_offer(5, mine, "d", now),
+            false,
+        ),
         ("file 29 min old", file_offer(6, b"f", now - 29 * MIN), true),
-        ("file 31 min old", file_offer(7, b"g", now - 31 * MIN), false),
+        (
+            "file 31 min old",
+            file_offer(7, b"g", now - 31 * MIN),
+            false,
+        ),
         (
             "file without hash",
             ClipOffer {
@@ -456,7 +496,10 @@ fn a_received_offer_keeps_only_the_fields_of_its_kind() {
     assert_eq!(s.receive_clips(&OTHER, &[t, f]).unwrap(), 2);
     assert_eq!(s.history().get(&rid(1)).unwrap().text, "the text");
     let c = s.history().get(&rid(2)).unwrap();
-    assert_eq!((c.text.as_str(), c.asset_hash), ("report.pdf", Some(sha(b"file"))));
+    assert_eq!(
+        (c.text.as_str(), c.asset_hash),
+        ("report.pdf", Some(sha(b"file")))
+    );
     assert_eq!(s.clip_thumbnail(&rid(1)).unwrap(), None);
     assert_eq!(s.clip_thumbnail(&rid(2)).unwrap(), None);
 }
@@ -470,7 +513,10 @@ fn a_preview_that_arrives_later_is_added_once() {
     let s = open(dir.path());
     let now = wall_ms();
     let o = file_offer(1, b"img", now);
-    assert_eq!(s.receive_clips(&OTHER, std::slice::from_ref(&o)).unwrap(), 1);
+    assert_eq!(
+        s.receive_clips(&OTHER, std::slice::from_ref(&o)).unwrap(),
+        1
+    );
     let with = ClipOffer {
         thumb: Some(vec![1, 2, 3, 4]),
         ..o.clone()
@@ -578,7 +624,10 @@ fn download_clip_refuses_what_it_cannot_download() {
         s.download_clip(&rid(3)),
         Err(CoreError::NotFound("this copy has expired".into()))
     );
-    assert!(matches!(s.download_clip(&rid(0xee)), Err(CoreError::NotFound(_))));
+    assert!(matches!(
+        s.download_clip(&rid(0xee)),
+        Err(CoreError::NotFound(_))
+    ));
     assert_eq!(s.wanted().unwrap(), vec![]);
 }
 
@@ -627,7 +676,10 @@ fn a_file_copied_here_is_served_from_its_original_location() {
     // Case: the original file is deleted. Expected: Missing, read_chunk NotFound.
     std::fs::remove_file(&p).unwrap();
     assert_eq!(s.presence(&h).unwrap(), AssetPresence::Missing);
-    assert!(matches!(s.read_chunk(&h, 0, 4), Err(CoreError::NotFound(_))));
+    assert!(matches!(
+        s.read_chunk(&h, 0, 4),
+        Err(CoreError::NotFound(_))
+    ));
 }
 
 // =====================================================================================
@@ -735,7 +787,8 @@ fn expiry_keeps_a_file_another_received_clip_still_needs() {
         .unwrap();
     s.download_clip(&rid(1)).unwrap();
     download(&s, bytes);
-    s.receive_clips(&OTHER, &[file_offer(2, bytes, now)]).unwrap();
+    s.receive_clips(&OTHER, &[file_offer(2, bytes, now)])
+        .unwrap();
     s.download_clip(&rid(2)).unwrap();
     let dl2 = s.history().get(&rid(2)).unwrap().downloaded_at_ms.unwrap();
     let dl1 = dl2 - 10 * MIN;
@@ -1167,6 +1220,9 @@ fn copying_and_drawing_a_received_picture_at_the_same_time_both_get_the_named_fi
             .unwrap()
             .map(|e| e.unwrap().file_name())
             .collect();
-        assert_eq!(names, vec![std::ffi::OsString::from("View recent photos.png")]);
+        assert_eq!(
+            names,
+            vec![std::ffi::OsString::from("View recent photos.png")]
+        );
     }
 }

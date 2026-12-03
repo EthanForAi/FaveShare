@@ -19,6 +19,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 
 enum class AppTab { FAVORITES, HISTORY, DEVICES, SETTINGS }
 
@@ -66,6 +67,9 @@ class AppModel(
      * (marked as our own write, so the next open does not record it again). True if written.
      */
     private val writeSentToClipboard: (suspend (SentItems.Plan) -> Boolean)? = null,
+    /** Clock for the desktop-clip window (tests move it). */
+    private val now: () -> Long = System::currentTimeMillis,
+    private val desktopClipWindowMs: Long = DesktopClipboard.WINDOW_MS,
 ) {
     val states = FaveAppState(core, scope, subscription)
 
@@ -137,7 +141,63 @@ class AppModel(
         if (incomingInvite == null) incomingInvite = core.pendingInvite()
         if (incomingJoin == null) incomingJoin = runCatching { core.pendingJoinRequest() }.getOrNull()
         reloadNearby()
-        if (onboarding == null) checkClipboardOnOpen()
+        if (onboarding == null) {
+            checkClipboardOnOpen()
+            armDesktopClip()
+        }
+    }
+
+    /** The app went to the background: a clip still downloading is left for the next open. */
+    fun didEnterBackground() { desktopArmedUntil = 0 }
+
+    // Desktop clip → this phone's clipboard (the core decides which clip and whether it was applied)
+
+    private var desktopArmedUntil = 0L
+    private val desktopLock = kotlinx.coroutines.sync.Mutex()
+    private var desktopDownloadingShown: String? = null
+
+    /** True while a clip copied on my computer may still be put on the clipboard (after opening). */
+    val desktopClipArmed: Boolean get() = now() < desktopArmedUntil
+
+    /** On open: watch for a clip just copied on my computer for a short while, and try now. */
+    suspend fun armDesktopClip() {
+        if (writeSentToClipboard == null) return
+        desktopArmedUntil = now() + desktopClipWindowMs
+        desktopDownloadingShown = null
+        applyDesktopClip()
+    }
+
+    /** Asks the core and writes the clipboard; again on every History change while armed. */
+    suspend fun applyDesktopClip() = desktopLock.withLock {
+        if (!desktopClipArmed || onboarding != null) return@withLock
+        val writer = writeSentToClipboard ?: return@withLock
+        val d = try { core.desktopClipForClipboard() } catch (e: CoreError) { ActivityLog.warn("clip", "desktop clip: ${e.message}"); null } ?: return@withLock
+        ActivityLog.info("clip", "desktop clip ${DesktopClipboard.logDescription(d)}")
+        val from = d.clip.fromDevice ?: t("your computer")
+        when (d.action) {
+            DesktopClipAction.Downloading -> if (desktopDownloadingShown != d.clip.id) {
+                desktopDownloadingShown = d.clip.id
+                show(tf("Getting what you copied on %@…", from), ToastTone.SUN)
+            }
+            DesktopClipAction.TooBig -> {
+                show(tf("What you copied on %@ is too big to get automatically. Download it in History.", from), ToastTone.WARN)
+                markDesktopApplied(d.clip.id)
+            }
+            else -> {
+                val plan = DesktopClipboard.plan(core, d)
+                val ok = plan != null && runCatching { writer(plan) }.getOrDefault(false)
+                ActivityLog.info("clip", "desktop clip ${d.clip.id.take(8)} → ${if (ok) "written" else "not written"}")
+                if (ok) {
+                    markDesktopApplied(d.clip.id)
+                    show(SentItems.toast(listOf(d.clip), 1, from, true, { t(it) }, { k, a -> tf(k, *a) }), ToastTone.SUN)
+                }
+            }
+        }
+    }
+
+    private suspend fun markDesktopApplied(id: String) {
+        desktopArmedUntil = 0
+        try { core.markDesktopClipApplied(id) } catch (e: CoreError) { ActivityLog.warn("clip", "desktop clip mark applied: ${e.message}") }
     }
 
     // Events
@@ -145,7 +205,7 @@ class AppModel(
     fun handle(e: CoreEvent) {
         when (e) {
             CoreEvent.LibraryChanged -> { libraryVersion++; scope.launch { reloadCollections(); reloadCounts() } }
-            CoreEvent.HistoryChanged -> historyVersion++
+            CoreEvent.HistoryChanged -> { historyVersion++; if (desktopClipArmed) scope.launch { applyDesktopClip() } }
             CoreEvent.MembersChanged -> scope.launch { reloadGroup() }
             CoreEvent.SyncStatusChanged -> scope.launch { syncStatus = core.syncStatus() }
             is CoreEvent.SentItemsArrived -> scope.launch { sentArrived(e) }

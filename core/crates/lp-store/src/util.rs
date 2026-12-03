@@ -119,7 +119,10 @@ pub(crate) fn fsync_dir(dir: &Path) -> Result<()> {
     if dir.is_dir() {
         Ok(())
     } else {
-        Err(CoreError::Io(format!("{} is not a directory", dir.display())))
+        Err(CoreError::Io(format!(
+            "{} is not a directory",
+            dir.display()
+        )))
     }
 }
 

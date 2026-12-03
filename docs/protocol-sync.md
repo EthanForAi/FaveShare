@@ -245,6 +245,15 @@ it from its original file, and only to its own person's devices (a teammate aski
 hash gets `asset_unavailable`). The downloaded copy is deleted when the window ends; the
 source file is never touched. Turning off `clips.sync` (or History) stops offers.
 
+**Computer clipboard on the phone (no wire change).** When a phone app (iPhone, Android) comes
+to the foreground it asks the core (`desktop_clip_for_clipboard`, rule in
+`lp-store/src/desktop_clip.rs`) for the single newest clip copied on one of this person's
+Mac/Windows devices, within the file window, not applied before (`clips.applied`, newest 200
+ids), and newer than the phone's own newest copy or a Send-to item. Text goes on the clipboard
+at once; an image or file up to 200 MB is downloaded through the same `asset_want` flow as a
+Download tap and then put on the clipboard with its type and name; larger files stay a manual
+Download. Setting `clips.to_phone_clipboard` (default on, phones only, needs `clips.sync`).
+
 `index_request`, `record_reply`, `asset_ack`, `asset_cancel` and `idle` are additions to the
 list in the architecture; `index` gained `more` and `record_reply` replaces "records as reply".
 

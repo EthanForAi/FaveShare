@@ -40,6 +40,12 @@ struct SettingsView: View {
                     }
                     .tint(LP.primary)
                     .accessibilityIdentifier("settings.sentToClipboard")
+                    Toggle(isOn: Binding(get: { model.settings.desktopClipToClipboard }, set: { v in model.updateSettings { $0.desktopClipToClipboard = v } })) {
+                        Label("Paste what I copy on my computer here", systemImage: "desktopcomputer.and.arrow.down")
+                    }
+                    .tint(LP.primary)
+                    .disabled(!model.settings.clipboardSync)
+                    .accessibilityIdentifier("settings.desktopClipToClipboard")
                     Picker(selection: Binding(get: { model.settings.clipFileMinutes }, set: { v in model.updateSettings { $0.clipFileMinutes = v } })) {
                         ForEach([10, 30, 60], id: \.self) { n in Text("\(n) minutes").tag(n) }
                     } label: {

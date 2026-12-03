@@ -163,6 +163,13 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     func sendItems(to targetId: String, items: [SendItem], progress: SendProgressHandler?) async throws -> SendOutcome
     /// The secret kit the iPhone Share Extension sends with; nil without a group.
     func sendKit() async throws -> Data?
+
+    // MARK: Computer clip → phone clipboard (1.3)
+    /// Phones, on open: the clip just copied on one of my computers to put on the clipboard, or
+    /// nil. A file not here yet starts downloading (`.downloading`): ask again on `.historyChanged`.
+    func desktopClipForClipboard() async -> DesktopClip?
+    /// After writing the clipboard (or showing the "too big" hint): never offer `id` again.
+    func markDesktopClipApplied(id: String) async
 }
 
 public extension LocalPocketCore {
@@ -182,6 +189,8 @@ public extension LocalPocketCore {
         .refused(.notYourDevice, neededBytes: 0)
     }
     func sendKit() async throws -> Data? { nil }
+    func desktopClipForClipboard() async -> DesktopClip? { nil }
+    func markDesktopClipApplied(id: String) async {}
 
     func createGroup(password: String) async throws {
         try await createGroup(password: password, personName: nil)

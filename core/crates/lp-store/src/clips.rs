@@ -329,7 +329,9 @@ impl ClipSource for Store {
                         _ => {
                             // Unreadable (permissions, removed meanwhile): not offered. An
                             // error here would withhold every other clip as well.
-                            let Ok((h, n)) = hash_file(&path) else { continue };
+                            let Ok((h, n)) = hash_file(&path) else {
+                                continue;
+                            };
                             self.history().set_hash(&c.id, &h, n)?;
                             (h, n)
                         }

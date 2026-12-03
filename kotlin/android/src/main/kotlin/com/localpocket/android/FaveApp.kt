@@ -56,6 +56,7 @@ class FaveApp : Application() {
             override fun onStop(owner: LifecycleOwner) {
                 ActivityLog.info("life", "background")
                 val h = holder ?: return
+                h.model.didEnterBackground()
                 scope.launch { h.coordinator.enterBackground() }
                 BackgroundSync.finishInFlight(this@FaveApp)
                 BackgroundSync.schedulePeriodic(this@FaveApp)
@@ -133,7 +134,7 @@ class FaveApp : Application() {
 }
 
 /**
- * Writes a "Send to …" arrival to the clipboard exactly like History's Copy (MainActivity's
+ * Writes a "Send to …" arrival (and a clip just copied on my computer, [com.localpocket.android.model.DesktopClipboard]) to the clipboard exactly like History's Copy (MainActivity's
  * copyText / copyFile): text as plain text, files as content URIs of a named copy.
  */
 object SentClipboard {
@@ -144,7 +145,9 @@ object SentClipboard {
             clipboard.copyUri(ShareOut.uri(context, f), f.name); true
         }
         is com.localpocket.shared.state.SentItems.Plan.Files -> {
-            clipboard.copyUris(plan.files.map { r -> ShareOut.namedCopy(context, r.path, r.name).let { f -> ShareOut.uri(context, f) to f.name } }); true
+            val uris = plan.files.map { r -> ShareOut.namedCopy(context, r.path, r.name).let { f -> ShareOut.uri(context, f) to f.name } }
+            // One file: its name is the label (what paste targets show); several: the app name.
+            clipboard.copyUris(uris, uris.singleOrNull()?.second ?: "FaveShare"); true
         }
         com.localpocket.shared.state.SentItems.Plan.Nothing -> false
     }

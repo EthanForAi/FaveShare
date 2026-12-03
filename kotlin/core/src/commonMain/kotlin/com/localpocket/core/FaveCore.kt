@@ -157,6 +157,16 @@ interface FaveCore {
      * file is gone ([CoreError.SourceMissing]); a "no" from the device is [SendOutcome.Refused].
      */
     suspend fun sendItems(targetDeviceId: String, items: List<SendItem>, progress: ((Long, Long) -> Unit)? = null): SendOutcome
+
+    // Desktop clip → phone clipboard
+    /**
+     * On a phone opening: the clip just copied on one of my computers to put on this phone's
+     * clipboard, or null. For a file not here yet this starts its download and answers
+     * [DesktopClipAction.Downloading]; ask again when History changes.
+     */
+    suspend fun desktopClipForClipboard(): DesktopClip?
+    /** After writing the clipboard (or showing the "too big" hint): never apply this clip again. */
+    suspend fun markDesktopClipApplied(id: String)
 }
 
 /**

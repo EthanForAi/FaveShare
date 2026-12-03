@@ -21,6 +21,7 @@
 
 mod assets;
 mod clips;
+mod desktop_clip;
 mod history;
 mod library;
 pub mod portable;
@@ -35,6 +36,10 @@ mod util;
 
 pub use assets::{
     DedupeHint, GcReport, ImportOptions, LocalState, RecoveryReport, SaveResult, RECENT_OPEN_MS,
+};
+pub use desktop_clip::{
+    pick_desktop_clip, DesktopClipAction, DesktopClipPick, DesktopClipRules,
+    DESKTOP_CLIP_APPLIED_KEEP, DESKTOP_CLIP_AUTO_MAX_BYTES,
 };
 pub use history::{
     CleanupReport, ClipContent, HistoryClip, HistoryPolicy, HistoryStore, NewClip, StoredAs,
@@ -151,7 +156,11 @@ pub struct Store {
 
 /// Derives the device → person view from a (verified) membership log.
 /// Cached people view: (log sizes, last ids) → view.
-type PeopleCache = (usize, Option<lp_model::RecordId>, (People, Option<lp_model::RecordId>));
+type PeopleCache = (
+    usize,
+    Option<lp_model::RecordId>,
+    (People, Option<lp_model::RecordId>),
+);
 
 /// Derives people from the My devices log and the shared group's log, as seen from a device.
 pub type PeopleFn = Arc<dyn Fn(&[MemberEntry], &[MemberEntry], DeviceId) -> People + Send + Sync>;
