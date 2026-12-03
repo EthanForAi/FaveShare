@@ -41,7 +41,7 @@ struct SettingsView: View {
                     .tint(LP.primary)
                     .accessibilityIdentifier("settings.sentToClipboard")
                     Toggle(isOn: Binding(get: { model.settings.desktopClipToClipboard }, set: { v in model.updateSettings { $0.desktopClipToClipboard = v } })) {
-                        Label("Paste what I copy on my computer here", systemImage: "desktopcomputer.and.arrow.down")
+                        Label("Put what I copy on my computer on this phone's clipboard", systemImage: "desktopcomputer.and.arrow.down")
                     }
                     .tint(LP.primary)
                     .disabled(!model.settings.clipboardSync)

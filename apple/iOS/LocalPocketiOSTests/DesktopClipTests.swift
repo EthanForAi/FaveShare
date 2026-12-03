@@ -66,13 +66,13 @@ final class DesktopClipAppTests: XCTestCase {
     func testTextGoesOnTheClipboardOnOpenAndIsNotRecaptured() async throws {
         // Case: the Mac's newest copy is a text; the app opens.
         // Expected: pasteboard string "Gate code 4711"; marked applied once (["t1"]); toast
-        // "Copied from Studio Mac, ready to paste"; disarmed; the next open's clipboard check
+        // "Text from Studio Mac · copied, ready to paste"; disarmed; the next open's clipboard check
         // records nothing (own write), and the core is not asked to write again.
         phone.desktopClipAnswer = DesktopClip(clip: clip("t1", .text, "Gate code 4711"), action: .text)
         await m.didBecomeActive()
         XCTAssertEqual(pb.string, "Gate code 4711")
         XCTAssertEqual(phone.appliedDesktopClips, ["t1"])
-        XCTAssertEqual(m.toast?.message, "Copied from Studio Mac, ready to paste")
+        XCTAssertEqual(m.toast?.message, "Text from Studio Mac · copied, ready to paste")
         XCTAssertFalse(m.desktopClipArmed)
         XCTAssertNil(ClipboardReader.readIfChanged(pb, defaults: defaults))
         let count = pb.changeCount
@@ -135,7 +135,7 @@ final class DesktopClipAppTests: XCTestCase {
         XCTAssertEqual(pb.data(forPasteboardType: UTType.quickTimeMovie.identifier), bytes)
         XCTAssertEqual(pb.data(forPasteboardType: UTType.mpeg4Movie.identifier), bytes)
         XCTAssertEqual(phone.appliedDesktopClips, ["v1"])
-        XCTAssertEqual(m.toast?.message, "Copied from Studio Mac, ready to paste")
+        XCTAssertEqual(m.toast?.message, "Video from Studio Mac · copied, ready to paste")
     }
 
     func testPdfGoesOnAsAFileWithItsName() async {
@@ -174,7 +174,7 @@ final class DesktopClipAppTests: XCTestCase {
         await m.didBecomeActive()
         XCTAssertEqual(pb.string, "before")
         XCTAssertEqual(phone.appliedDesktopClips, [])
-        XCTAssertNotEqual(m.toast?.message, "Copied from Studio Mac, ready to paste")
+        XCTAssertNotEqual(m.toast?.message, "Text from Studio Mac · copied, ready to paste")
     }
 
     func testClipboardSharingOffWritesNothing() async throws {
@@ -190,14 +190,14 @@ final class DesktopClipAppTests: XCTestCase {
     }
 
     func testTooBigShowsAHintMarksAppliedWritesNothing() async {
-        // Case: a 900 MB video, too big. Expected: toast "What you copied on Studio Mac is large.
-        // Download it in History to paste it."; marked applied; pasteboard unchanged; disarmed;
+        // Case: a 900 MB video, too big. Expected: toast "What you copied on Studio Mac is too big to get automatically.
+        // Download it in History."; marked applied; pasteboard unchanged; disarmed;
         // the next open shows nothing again.
         pb.string = "before"
         ClipboardReader.markOwnWrite(pb, defaults: defaults)
         phone.desktopClipAnswer = DesktopClip(clip: clip("b1", .video, "Big.mov", bytes: 900_000_000), action: .tooBig)
         await m.didBecomeActive()
-        XCTAssertEqual(m.toast?.message, "What you copied on Studio Mac is large. Download it in History to paste it.")
+        XCTAssertEqual(m.toast?.message, "What you copied on Studio Mac is too big to get automatically. Download it in History.")
         XCTAssertEqual(phone.appliedDesktopClips, ["b1"])
         XCTAssertEqual(pb.string, "before")
         XCTAssertFalse(m.desktopClipArmed)
@@ -232,7 +232,7 @@ final class DesktopClipAppTests: XCTestCase {
         phone.simulateHistoryChanged()
         await AppTest.eventually("written") { self.phone.appliedDesktopClips == ["d1"] }
         XCTAssertTrue(pb.contains(pasteboardTypes: [UTType.png.identifier]))
-        XCTAssertEqual(m.toast?.message, "Copied from Studio Mac, ready to paste")
+        XCTAssertEqual(m.toast?.message, "Photo from Studio Mac · copied, ready to paste")
         let count = pb.changeCount
         phone.simulateHistoryChanged()
         phone.simulateHistoryChanged()

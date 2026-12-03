@@ -71635,126 +71635,126 @@
         }
       }
     },
-    "Paste what I copy on my computer here": {
+    "Put what I copy on my computer on this phone's clipboard": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "الصق هنا ما أنسخه على حاسوبي"
+            "value": "ضع ما أنسخه على الكمبيوتر في حافظة هذا الهاتف"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Was ich am Computer kopiere, hier einfügen"
+            "value": "Was ich am Computer kopiere, in die Zwischenablage dieses Telefons legen"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pegar aquí lo que copio en mi ordenador"
+            "value": "Poner lo que copio en mi ordenador en el portapapeles de este teléfono"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coller ici ce que je copie sur mon ordinateur"
+            "value": "Mettre ce que je copie sur mon ordinateur dans le presse-papiers de ce téléphone"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "कंप्यूटर पर कॉपी की गई चीज़ यहाँ पेस्ट करें"
+            "value": "मेरे कंप्यूटर पर कॉपी की गई चीज़ इस फ़ोन के क्लिपबोर्ड पर रखें"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tempel di sini apa yang saya salin di komputer"
+            "value": "Taruh yang saya salin di komputer ke papan klip ponsel ini"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Incolla qui ciò che copio sul computer"
+            "value": "Metti ciò che copio sul computer negli appunti di questo telefono"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "パソコンでコピーしたものをここでペースト"
+            "value": "パソコンでコピーしたものをこのスマートフォンのクリップボードに入れる"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "컴퓨터에서 복사한 것을 여기에 붙여넣기"
+            "value": "컴퓨터에서 복사한 내용을 이 휴대전화의 클립보드에 넣기"
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tampal di sini apa yang saya salin pada komputer"
+            "value": "Letakkan apa yang saya salin pada komputer ke papan klip telefon ini"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wat ik op mijn computer kopieer hier plakken"
+            "value": "Wat ik op mijn computer kopieer op het klembord van deze telefoon zetten"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wklejaj tutaj to, co kopiuję na komputerze"
+            "value": "Umieszczaj to, co kopiuję na komputerze, w schowku tego telefonu"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Colar aqui o que eu copio no computador"
+            "value": "Colocar o que copio no computador na área de transferência deste celular"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вставлять здесь то, что я копирую на компьютере"
+            "value": "Помещать скопированное на компьютере в буфер обмена этого телефона"
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "วางสิ่งที่ฉันคัดลอกบนคอมพิวเตอร์ที่นี่"
+            "value": "นำสิ่งที่ฉันคัดลอกบนคอมพิวเตอร์มาไว้ในคลิปบอร์ดของโทรศัพท์เครื่องนี้"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bilgisayarımda kopyaladığımı buraya yapıştır"
+            "value": "Bilgisayarımda kopyaladığımı bu telefonun panosuna koy"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Вставляти тут те, що я копіюю на комп’ютері"
+            "value": "Розміщувати скопійоване на комп’ютері в буфері обміну цього телефона"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dán ở đây những gì tôi sao chép trên máy tính"
+            "value": "Đưa nội dung tôi sao chép trên máy tính vào bảng nhớ tạm của điện thoại này"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在这里粘贴我在电脑上复制的内容"
+            "value": "把我在电脑上复制的内容放到这部手机的剪贴板"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "在這裡貼上我在電腦上拷貝的內容"
+            "value": "把我在電腦上拷貝的內容放到這部手機的剪貼板"
           }
         }
       }
@@ -71883,130 +71883,6 @@
         }
       }
     },
-    "Copied from %@, ready to paste": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تم النسخ من %@، جاهز للصق"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Von %@ kopiert, bereit zum Einfügen"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiado de %@, listo para pegar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copié depuis %@, prêt à coller"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ से कॉपी किया गया, पेस्ट के लिए तैयार"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disalin dari %@, siap ditempel"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiato da %@, pronto da incollare"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ からコピーしました。ペーストできます"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@에서 복사됨, 바로 붙여넣을 수 있어요"
-          }
-        },
-        "ms": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Disalin daripada %@, sedia untuk ditampal"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gekopieerd van %@, klaar om te plakken"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skopiowano z: %@, gotowe do wklejenia"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiado de %@, pronto para colar"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скопировано с %@, можно вставлять"
-          }
-        },
-        "th": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "คัดลอกจาก %@ แล้ว พร้อมวาง"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ cihazından kopyalandı, yapıştırmaya hazır"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скопійовано з %@, можна вставляти"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Đã sao chép từ %@, sẵn sàng để dán"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已从 %@ 拷贝，可以直接粘贴"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已從 %@ 拷貝，可以直接貼上"
-          }
-        }
-      }
-    },
     "Getting what you copied on %@…": {
       "localizations": {
         "ar": {
@@ -72131,126 +72007,126 @@
         }
       }
     },
-    "What you copied on %@ is large. Download it in History to paste it.": {
+    "What you copied on %@ is too big to get automatically. Download it in History.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "ما نسخته على %@ كبير. نزّله من السجل للصقه."
+            "value": "ما نسخته على %@ كبير جدًا لجلبه تلقائيًا. نزّله من السجل."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Was du auf %@ kopiert hast, ist groß. Lade es im Verlauf, um es einzufügen."
+            "value": "Was du auf %@ kopiert hast, ist zu groß für den automatischen Abruf. Lade es im Verlauf herunter."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lo que copiaste en %@ es grande. Descárgalo en Historial para pegarlo."
+            "value": "Lo que copiaste en %@ es demasiado grande para obtenerlo automáticamente. Descárgalo en Historial."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce que vous avez copié sur %@ est volumineux. Téléchargez-le dans l’Historique pour le coller."
+            "value": "Ce que tu as copié sur %@ est trop volumineux pour être récupéré automatiquement. Télécharge-le dans Historique."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ पर कॉपी की गई चीज़ बड़ी है। पेस्ट करने के लिए इसे इतिहास में डाउनलोड करें।"
+            "value": "%@ पर कॉपी की गई चीज़ अपने-आप लाने के लिए बहुत बड़ी है। इसे इतिहास में डाउनलोड करें।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Yang Anda salin di %@ berukuran besar. Unduh di Riwayat untuk menempelkannya."
+            "value": "Yang kamu salin di %@ terlalu besar untuk diambil otomatis. Unduh di Riwayat."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ciò che hai copiato su %@ è grande. Scaricalo in Cronologia per incollarlo."
+            "value": "Ciò che hai copiato su %@ è troppo grande per essere recuperato automaticamente. Scaricalo in Cronologia."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ でコピーしたものはサイズが大きいため、履歴でダウンロードしてからペーストしてください。"
+            "value": "%@でコピーしたものは大きすぎて自動では取得できません。履歴からダウンロードしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@에서 복사한 것이 커요. 기록에서 다운로드한 뒤 붙여넣으세요."
+            "value": "%@에서 복사한 내용이 너무 커서 자동으로 가져올 수 없습니다. 기록에서 다운로드하세요."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apa yang anda salin pada %@ besar. Muat turun dalam Sejarah untuk menampalnya."
+            "value": "Apa yang anda salin pada %@ terlalu besar untuk didapatkan secara automatik. Muat turunnya dalam Sejarah."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wat je op %@ hebt gekopieerd is groot. Download het in Geschiedenis om het te plakken."
+            "value": "Wat je op %@ hebt gekopieerd is te groot om automatisch op te halen. Download het in Geschiedenis."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "To, co skopiowano na: %@, jest duże. Pobierz to w Historii, aby wkleić."
+            "value": "To, co skopiowano na %@, jest za duże, by pobrać to automatycznie. Pobierz to w Historii."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O que você copiou em %@ é grande. Baixe no Histórico para colar."
+            "value": "O que você copiou em %@ é grande demais para buscar automaticamente. Baixe no Histórico."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "То, что вы скопировали на %@, слишком большое. Загрузите это в Истории, чтобы вставить."
+            "value": "Скопированное на %@ слишком велико для автоматической загрузки. Скачайте это в Истории."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "สิ่งที่คุณคัดลอกบน %@ มีขนาดใหญ่ ดาวน์โหลดในประวัติเพื่อวาง"
+            "value": "สิ่งที่คุณคัดลอกบน %@ ใหญ่เกินกว่าจะดึงมาอัตโนมัติ ดาวน์โหลดได้ในประวัติ"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ cihazında kopyaladığınız büyük. Yapıştırmak için Geçmiş’te indirin."
+            "value": "%@ üzerinde kopyaladığın otomatik alınamayacak kadar büyük. Geçmiş'ten indir."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Те, що ви скопіювали на %@, завелике. Завантажте його в Історії, щоб вставити."
+            "value": "Скопійоване на %@ завелике для автоматичного отримання. Завантажте це в Історії."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nội dung bạn sao chép trên %@ khá lớn. Hãy tải về trong Lịch sử để dán."
+            "value": "Nội dung bạn sao chép trên %@ quá lớn để tự động lấy. Hãy tải xuống trong Lịch sử."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你在 %@ 上复制的内容较大。请在“历史”中下载后再粘贴。"
+            "value": "你在 %@ 上复制的内容太大，无法自动获取。请在历史记录中下载。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "你在 %@ 上拷貝的內容較大。請在「歷史」中下載後再貼上。"
+            "value": "你在 %@ 上拷貝的內容太大，無法自動取得。請在歷史記錄中下載。"
           }
         }
       }

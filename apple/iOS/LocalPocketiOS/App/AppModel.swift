@@ -493,7 +493,7 @@ final class AppModel {
             await core.markDesktopClipApplied(id: c.id)
             desktopClipArmedUntil = nil
             ActivityLog.info("clip", "Put a clip from my computer on the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
-            show(String(localized: "Copied from \(name), ready to paste"), icon: "doc.on.clipboard.fill")
+            show(SendText.arrivalToast(kinds: [c.kind], from: name, copied: true), icon: "doc.on.clipboard.fill")
         case .downloading:
             guard desktopClipAnnounced != c.id else { return }
             desktopClipAnnounced = c.id
@@ -503,7 +503,7 @@ final class AppModel {
             await core.markDesktopClipApplied(id: c.id)
             desktopClipArmedUntil = nil
             ActivityLog.info("clip", "Clip from my computer too big for the clipboard (\(c.kind.rawValue), \(size), \(ActivityLog.short(c.id)))")
-            show(String(localized: "What you copied on \(name) is large. Download it in History to paste it."), icon: "arrow.down.doc")
+            show(String(localized: "What you copied on \(name) is too big to get automatically. Download it in History."), icon: "arrow.down.doc")
         }
     }
 
