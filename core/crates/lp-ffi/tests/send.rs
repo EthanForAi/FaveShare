@@ -299,3 +299,88 @@ fn history_off_refuses_and_the_clipboard_setting_is_kept() {
         mac.shutdown().await;
     });
 }
+
+// Case: the Share Extension's kit sender sends, in one share, four text-type files picked in
+// Files ("notes.txt" text/plain, "README.md" text/markdown, "data.json" application/json,
+// "main.swift" text/x-swift; each holding UTF-8 text) and one selected text "Milk, eggs".
+// (Bug 2026-12-03: a shared .txt arrived on the Mac as its text, so the Mac's clipboard held the
+// raw text instead of the file.)
+// Expected: Sent { stored: 5 }; one arrival with 5 clip ids in order; the four files are History
+// clips of kind File titled with their names, never Text and never their contents; each one's
+// clip_content is the file itself (same name, same bytes); the text is a Text clip "Milk, eggs".
+#[test]
+fn text_type_files_from_the_share_sheet_arrive_as_files() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mac = start(&tmp.path().join("mac"), "Studio Mac");
+    let iphone = phone(&tmp.path().join("iphone"), "iPhone", FfiDeviceKind::Iphone);
+    let src = tmp.path().join("src");
+    std::fs::create_dir_all(&src).unwrap();
+    let files = [
+        ("notes.txt", "text/plain", "Buy milk\nCall Grandma\n"),
+        ("README.md", "text/markdown", "# Trip\n- tickets\n"),
+        ("data.json", "application/json", "{\"a\": 1}\n"),
+        ("main.swift", "text/x-swift", "print(\"hi\")\n"),
+    ];
+    let mut items = Vec::new();
+    for (name, mime, body) in files {
+        let p = src.join(name);
+        std::fs::write(&p, body).unwrap();
+        let mut it = file(FfiFavoriteKind::File, &p, mime);
+        it.thumb = None;
+        items.push(it);
+    }
+    items.push(text(FfiFavoriteKind::Text, "Milk, eggs"));
+    block(async {
+        let port = pair(&mac, &iphone).await;
+        let sender = FfiKitSender::new(iphone.send_kit().await.unwrap().unwrap()).unwrap();
+        let out = sender
+            .send(
+                mac.device_id(),
+                vec![format!("127.0.0.1:{port}")],
+                items,
+                None,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            out,
+            FfiSendOutcome::Sent {
+                stored: 5,
+                failed: 0
+            }
+        );
+        mac.events.wait(5, "arrival", |e| {
+            matches!(e, FfiEvent::SentItemsArrived { .. })
+        });
+        let a = arrived(&mac);
+        assert_eq!(a.len(), 1);
+        assert_eq!(a[0].2.len(), 5);
+        let h = mac.history(String::new(), 0, 50).await.unwrap();
+        let clip = |id: &String| h.iter().find(|c| &c.id == id).unwrap().clone();
+        for (i, (name, _, body)) in files.iter().enumerate() {
+            let c = clip(&a[0].2[i]);
+            assert_eq!(c.kind, FfiFavoriteKind::File, "{name}");
+            assert_eq!(c.text, *name);
+            assert!(c.sent);
+            assert!(c.received_file.as_ref().unwrap().downloaded);
+            match mac.clip_content(c.id.clone()).await.unwrap() {
+                FfiClipContent::File { path } => {
+                    assert!(path.ends_with(name), "{path}");
+                    assert_eq!(std::fs::read_to_string(path).unwrap(), *body);
+                }
+                other => panic!("{name}: {other:?}"),
+            }
+        }
+        let t = clip(&a[0].2[4]);
+        assert_eq!(t.kind, FfiFavoriteKind::Text);
+        assert_eq!(t.text, "Milk, eggs");
+        assert_eq!(
+            mac.clip_content(t.id.clone()).await.unwrap(),
+            FfiClipContent::Text {
+                text: "Milk, eggs".into()
+            }
+        );
+        iphone.shutdown().await;
+        mac.shutdown().await;
+    });
+}

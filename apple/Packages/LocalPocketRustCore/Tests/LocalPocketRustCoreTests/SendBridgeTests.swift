@@ -184,6 +184,41 @@ final class SendBridgeTests: RustCoreTestCase {
         }
     }
 
+    // Case: the Share Extension's KitSender sends "notes.txt" (text/plain) and "README.md"
+    // (text/markdown), each holding text, plus a selected text "call Mom", to the Mac.
+    // (Bug 2026-12-03: a .txt shared from Files reached the Mac's clipboard as its raw text.)
+    // Expected: .sent(3, 0); the Mac's History has, in order, two file clips titled with the names
+    // and one text clip; each file's content is a file with the same name and bytes; the Mac's
+    // clipboard rule puts the two files on the clipboard (the text is left out).
+    func testKitSenderTextFilesArriveAsFiles() async throws {
+        let (mac, phone, port) = try await pair()
+        let sender = try KitSender(kit: try unwrap(try await phone.sendKit()))
+        let notes = tempDir("send-src").appendingPathComponent("notes.txt")
+        try Data("Buy milk\nCall Grandma\n".utf8).write(to: notes)
+        let readme = tempDir("send-src").appendingPathComponent("README.md")
+        try Data("# Trip\n".utf8).write(to: readme)
+        let em = EventRecorder(mac)
+        let out = try await sender.send(to: mac.deviceId, extraEndpoints: ["127.0.0.1:\(port)"], items: [
+            SendItem(kind: .file, name: "notes.txt", mime: "text/plain", fileURL: notes),
+            SendItem(kind: .file, name: "README.md", mime: "text/markdown", fileURL: readme),
+            SendItem(kind: .text, text: "call Mom"),
+        ], progress: { _, _ in })
+        XCTAssertEqual(out, .sent(stored: 3, failed: 0))
+        let ev = try unwrap(await em.wait("arrival") { if case .sentItemsArrived = $0 { return true }; return false })
+        guard case .sentItemsArrived(_, _, let ids) = ev else { return XCTFail() }
+        let clips = SentClipboardPlan.clips(ids, in: try await mac.history(search: ""))
+        XCTAssertEqual(clips.map(\.kind), [.file, .file, .text])
+        XCTAssertEqual(clips.map(\.text), ["notes.txt", "README.md", "call Mom"])
+        for (i, src) in [notes, readme].enumerated() {
+            guard case .file(let url) = try await mac.clipContent(id: ids[i]) else { return XCTFail("\(src.lastPathComponent) is not a file") }
+            XCTAssertEqual(url.lastPathComponent, src.lastPathComponent)
+            XCTAssertEqual(try Data(contentsOf: url), try Data(contentsOf: src))
+        }
+        let textContent = try await mac.clipContent(id: ids[2])
+        XCTAssertEqual(textContent, .text("call Mom"))
+        XCTAssertEqual(SentClipboardPlan.make(clips), .files(clipIds: [ids[0], ids[1]]))
+    }
+
     // Case: the kit sender with no address that answers (a closed port, and the Mac shut down).
     // Expected: a thrown error, which reads as "Couldn't reach Studio Mac…".
     func testKitSenderUnreachableThrows() async throws {
