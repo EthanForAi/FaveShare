@@ -16,7 +16,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.2.2"
-    CURRENT_PROJECT_VERSION: "28"
+    CURRENT_PROJECT_VERSION: "29"
     TARGETED_DEVICE_FAMILY: "1"
     # Simulator builds need no team: ad-hoc "Sign to Run Locally" keeps the App Group entitlement.
     # For device builds set DEVELOPMENT_TEAM and CODE_SIGN_STYLE: Automatic (see docs/agents/ios-app.md).

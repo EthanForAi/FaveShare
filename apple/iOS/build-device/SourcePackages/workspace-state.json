@@ -1,0 +1,44 @@
+{
+  "object" : {
+    "artifacts" : [
+      {
+        "kind" : {
+          "xcframework" : {
+
+          }
+        },
+        "packageRef" : {
+          "identity" : "localpocketcoreffi",
+          "kind" : "fileSystem",
+          "location" : "/Users/wenxu/work/personal/projects/FaveShare/.claude/worktrees/across-clipboard-00adb1/apple/Packages/LocalPocketCoreFFI",
+          "name" : "LocalPocketCoreFFI"
+        },
+        "path" : "/Users/wenxu/work/personal/projects/FaveShare/.claude/worktrees/across-clipboard-00adb1/apple/Packages/LocalPocketCoreFFI/LocalPocketCoreFFI.xcframework",
+        "source" : {
+          "type" : "local"
+        },
+        "targetName" : "LocalPocketCoreRust"
+      }
+    ],
+    "dependencies" : [
+      {
+        "basedOn" : null,
+        "packageRef" : {
+          "identity" : "localpocketcoreffi",
+          "kind" : "fileSystem",
+          "location" : "/Users/wenxu/work/personal/projects/FaveShare/.claude/worktrees/across-clipboard-00adb1/apple/Packages/LocalPocketCoreFFI",
+          "name" : "LocalPocketCoreFFI"
+        },
+        "state" : {
+          "name" : "fileSystem",
+          "path" : "/Users/wenxu/work/personal/projects/FaveShare/.claude/worktrees/across-clipboard-00adb1/apple/Packages/LocalPocketCoreFFI"
+        },
+        "subpath" : "localpocketcoreffi"
+      }
+    ],
+    "prebuilts" : [
+
+    ]
+  },
+  "version" : 7
+}

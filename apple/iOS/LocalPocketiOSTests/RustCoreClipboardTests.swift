@@ -226,6 +226,10 @@ final class RustCoreClipboardTests: XCTestCase {
         // Case: the Mac saves a 2 MB and a 24 MB file (phone auto-download threshold 20 MB).
         // Expected: 2 MB becomes local with no "Downloaded" toast (automatic, quiet); 24 MB stays remote until Download.
         let (mac, phone, model, _) = try await ownPair()
+        // New installs default to "Always"; this case is about the 20 MB choice.
+        var ps = await phone.settings()
+        ps.phoneAutoDownloadMB = 20
+        try await phone.updateSettings(ps)
         func file(_ name: String, _ mb: Int) throws -> URL {
             let u = tempDir("src").appendingPathComponent(name)
             try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
