@@ -305,6 +305,19 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         }
     }
 
+    public func filesForClipboard(ids: [String]) async throws -> [ClipboardFile] {
+        try await ffi { try await node.filesForClipboard(ids: ids) }
+            .map { ClipboardFile(clipId: $0.clipId, url: URL(fileURLWithPath: $0.path), named: $0.named) }
+    }
+
+    public func clipboardWritten(change: Int) async {
+        try? await node.clipboardWritten(change: Int64(change))
+    }
+
+    public func clipboardChanged(change: Int) async {
+        try? await node.clipboardChanged(change: Int64(change))
+    }
+
     // MARK: Group and sync
 
     public func groupState() async throws -> GroupState {

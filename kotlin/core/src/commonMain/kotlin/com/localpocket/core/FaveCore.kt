@@ -122,6 +122,27 @@ interface FaveCore {
     suspend fun counts(): LibraryCounts
     /** The content of a history clip, for copying it again. */
     suspend fun clipContent(id: String): ClipContent
+
+    // Clipboard batches (docs/batch-clipboard.md)
+    /**
+     * The received files of [ids] to put on the clipboard as one batch, in that order, each under its
+     * real name (unique within the batch). Text clips, clips not from another device and files not
+     * here are left out. Write them, then call [clipboardWritten].
+     */
+    suspend fun filesForClipboard(ids: List<String>): List<ClipboardFile> {
+        val all = history("").associateBy { it.id }
+        return ids.mapNotNull { id ->
+            val c = all[id]?.takeIf { !it.kind.isTextual && it.fromDevice != null } ?: return@mapNotNull null
+            (clipContent(id) as? ClipContent.File)?.let { ClipboardFile(id, it.path, true) }
+        }
+    }
+    /** The newest batch is on the clipboard; [change] is the clipboard's sequence number right after. */
+    suspend fun clipboardWritten(change: Long) {}
+    /**
+     * The clipboard is at [change] (every change the app notices, and once at start). Another number
+     * than the batch's own write starts its 15-minute grace period.
+     */
+    suspend fun clipboardChanged(change: Long) {}
     /** Connect to a device by address (manual entry when multicast is blocked). Kept across restarts. */
     suspend fun addPeer(host: String, port: Int)
 

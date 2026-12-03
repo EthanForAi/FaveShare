@@ -83,7 +83,8 @@ class AppEnv(
     val settings = SettingsModel(core, toasts, prefs, login)
     val quick = QuickPanelModel(core, scope)
     private var cachedSettings = Settings()
-    val clipboard = ClipboardMonitor(services.clipboardSource, { cachedSettings }, { history.record(it) })
+    val clipboard = ClipboardMonitor(services.clipboardSource, { cachedSettings }, { history.record(it) },
+        onChange = { seq -> scope.launch { core.clipboardChanged(seq) } })
     var sync: SyncCoordinator? = null; private set
     val thumbnails: ThumbnailJobs? = (core as? RustFaveCore)?.let { ThumbnailJobs(it, services.thumbnails, scope) }
 

@@ -58,8 +58,12 @@ data class SharedItem(val text: String? = null, val uri: Uri? = null, val name: 
     }
 
     companion object {
-        /** ACTION_SEND / SEND_MULTIPLE → items (streams win over text, like the iOS extension's file-first order). */
-        fun from(intent: Intent, nameOf: (Uri) -> String?): List<SharedItem> {
+        /**
+         * ACTION_SEND / SEND_MULTIPLE → items (streams win over text, like the iOS extension's file-first order).
+         * Each stream's own type comes from [typeOf] (the content resolver): a mixed share of photos, videos
+         * and files has a wildcard intent type (any type), which would make every item a plain file.
+         */
+        fun from(intent: Intent, nameOf: (Uri) -> String?, typeOf: (Uri) -> String? = { null }): List<SharedItem> {
             val streams = ArrayList<Uri>()
             @Suppress("DEPRECATION")
             when (intent.action) {
@@ -67,7 +71,10 @@ data class SharedItem(val text: String? = null, val uri: Uri? = null, val name: 
                 Intent.ACTION_SEND_MULTIPLE -> (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM))?.let { streams.addAll(it) }
             }
             if (streams.isEmpty()) intent.clipData?.let { cd -> for (i in 0 until cd.itemCount) cd.getItemAt(i).uri?.let { streams.add(it) } }
-            if (streams.isNotEmpty()) return streams.map { SharedItem(uri = it, name = nameOf(it), mime = intent.type?.takeIf { t -> !t.endsWith("/*") }) }
+            if (streams.isNotEmpty()) return streams.map { u ->
+                val own = runCatching { typeOf(u) }.getOrNull()?.takeIf { t -> t.isNotBlank() && !t.endsWith("/*") }
+                SharedItem(uri = u, name = nameOf(u), mime = own ?: intent.type?.takeIf { t -> !t.endsWith("/*") })
+            }
             return fromText(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(), intent.getStringExtra(Intent.EXTRA_SUBJECT))
         }
 
@@ -168,7 +175,7 @@ class ShareActivity : ComponentActivity() {
         val app = application as FaveApp
         app.startActivityLog()
         val h = app.ensureStarted()
-        val items = SharedItem.from(intent) { com.localpocket.android.platform.InboxNames.displayName(this, it) }
+        val items = SharedItem.from(intent, { com.localpocket.android.platform.InboxNames.displayName(this, it) }, { contentResolver.getType(it) })
         com.localpocket.core.ActivityLog.info("send", "share card opened: ${items.size} item(s) ${items.groupingBy { it.kind.name.lowercase() }.eachCount()}")
         setContent {
             FaveTheme {

@@ -29,8 +29,11 @@ enum PasteboardWriter {
     }
 
     /// Replaces the pasteboard contents. Returns false if nothing could be written.
+    /// `imageData: false` writes pictures as files only (a batch of files sent here: apps that
+    /// prefer image data would take the first picture and drop the rest, and 20 photos with
+    /// their TIFF copies would sit in memory; docs/batch-clipboard.md §3).
     @discardableResult
-    static func write(_ contents: [Content], to pb: NSPasteboard = .general) -> Bool {
+    static func write(_ contents: [Content], to pb: NSPasteboard = .general, imageData: Bool = true) -> Bool {
         guard !contents.isEmpty else { return false }
         pb.clearContents()
         var items: [NSPasteboardItem] = []
@@ -45,7 +48,7 @@ enum PasteboardWriter {
             case .file(let url, let kind):
                 // File URL for Finder, Mail, Slack, WeChat… plus the picture itself for apps that only take images.
                 item.setString(url.absoluteString, forType: .fileURL)
-                if kind == .image, let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+                if kind == .image, imageData, let data = try? Data(contentsOf: url, options: .mappedIfSafe),
                    let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .image) {
                     item.setData(data, forType: NSPasteboard.PasteboardType(type.identifier))
                     if type != .png, type != .tiff, let tiff = NSImage(data: data)?.tiffRepresentation {

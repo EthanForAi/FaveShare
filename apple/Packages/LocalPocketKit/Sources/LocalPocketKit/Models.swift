@@ -325,6 +325,16 @@ public enum ClipContent: Sendable, Equatable {
     case unavailable
 }
 
+/// One file of a clipboard batch (`filesForClipboard`, docs/batch-clipboard.md).
+public struct ClipboardFile: Sendable, Equatable {
+    public var clipId: String
+    /// The file to put on the clipboard (its real name, in the batch's own folder).
+    public var url: URL
+    /// False when only the stored file (no name) could be given.
+    public var named: Bool
+    public init(clipId: String, url: URL, named: Bool) { self.clipId = clipId; self.url = url; self.named = named }
+}
+
 /// Counts for the sidebar, computed by the core without listing rows.
 public struct LibraryCounts: Hashable, Sendable {
     public var all: Int

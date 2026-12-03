@@ -668,6 +668,46 @@ class FakeCore(
         return ClipContent.Unavailable
     }
 
+    // Clipboard batches (like the real core: docs/batch-clipboard.md)
+
+    /** What the app told this fake about the clipboard, in order, for tests: "batch N", "written S", "changed S". */
+    val clipboardLog: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
+    data class ClipboardBatch(val files: List<ClipboardFile>, val change: Long?, val replaced: Boolean)
+    /** The batch on the clipboard (or replaced, waiting for its grace period). */
+    @Volatile var clipboardBatch: ClipboardBatch? = null; private set
+    private var batches = 0
+
+    override suspend fun filesForClipboard(ids: List<String>): List<ClipboardFile> {
+        val dir = File(filesDir, "batch-${synchronized(lock) { ++batches }}").apply { mkdirs() }
+        val taken = HashSet<String>()
+        val out = ids.mapNotNull { id ->
+            val c = synchronized(lock) { clips.firstOrNull { it.id == id } } ?: return@mapNotNull null
+            if (c.kind.isTextual || c.fromDevice == null) return@mapNotNull null
+            val src = (runCatching { clipContent(id) }.getOrNull() as? ClipContent.File)?.path?.let(::File) ?: return@mapNotNull null
+            // Unique within the batch ("Photo.jpg", "Photo 2.jpg"), ignoring case, like the core.
+            var name = src.name
+            var k = 2
+            while (name.lowercase() in taken) { name = if (src.extension.isEmpty()) "${src.nameWithoutExtension} $k" else "${src.nameWithoutExtension} $k.${src.extension}"; k++ }
+            taken.add(name.lowercase())
+            val dst = File(dir, name)
+            src.copyTo(dst, overwrite = true)
+            ClipboardFile(id, dst.path, true)
+        }
+        clipboardLog.add("batch ${out.size}")
+        if (out.isNotEmpty()) clipboardBatch = ClipboardBatch(out, null, false) else dir.delete()
+        return out
+    }
+
+    override suspend fun clipboardWritten(change: Long) {
+        clipboardLog.add("written $change")
+        clipboardBatch?.let { if (!it.replaced) clipboardBatch = it.copy(change = change) }
+    }
+
+    override suspend fun clipboardChanged(change: Long) {
+        clipboardLog.add("changed $change")
+        clipboardBatch?.let { if (!it.replaced && it.change != change) clipboardBatch = it.copy(replaced = true) }
+    }
+
     /** A received file: wanted, then brought from the peer at once if it is reachable (else when it is back). */
     override suspend fun downloadClip(id: String) {
         val c = synchronized(lock) { clips.firstOrNull { it.id == id } } ?: throw CoreError.NotFound()
