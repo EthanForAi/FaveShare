@@ -82,7 +82,7 @@
       <p>本政策适用于以下 FaveShare App 以及本网站：</p>
       <ul>
         <li><b>iPhone</b>（App Store），包括分享扩展；</li>
-        <li><b>Mac</b>（Mac App Store，以及本网站提供的免费直接下载版）；</li>
+        <li><b>Mac</b>（Mac App Store）；</li>
         <li><b>Android</b>（Google Play），包括“分享 → FaveShare”；</li>
         <li><b>Windows</b>（本网站提供的免费直接下载版）。</li>
       </ul>
@@ -93,8 +93,8 @@
       <p>本网站不使用 Cookie，也不做数据分析，并且不从 Google 或其他任何地方加载字体，而是使用你设备自带的系统字体。和任何网站一样，托管本网站的服务器在你访问时会收到你的 IP 地址和浏览器信息。本网站会在浏览器的本地存储中记住你选择的浅色或深色主题；这个设置从不离开你的浏览器。</p>
 
       <h2>付款</h2>
-      <p>在 App Store 下载的 iPhone 和 Mac 版 FaveShare 首月免费，之后是由 Apple 销售的订阅，一份订阅同时适用于 iPhone 和 Mac。在 Android 上，订阅由 Google Play 销售。付款由商店按照其自己的隐私政策处理，FaveShare 从来看不到你的付款信息。为了确定能否保存和同步，App 只会在你的设备上向商店查询你的订阅是否有效。购买不能在 Apple 和 Google Play 之间互通。你可以在 Apple 账户或 Google Play 设置中管理或取消订阅。</p>
-      <p>Mac 直接下载版和 Windows 版免费且始终解锁：无需购买，也不检查购买。</p>
+      <p>在 iPhone 和 Mac 上，FaveShare 首月免费，之后是由 Apple 通过 App Store 销售的订阅，一份订阅同时适用于 iPhone 和 Mac。付款由 Apple 按照其自己的隐私政策处理，FaveShare 从来看不到你的付款信息。为了确定能否保存和同步，App 只会在你的设备上向 App Store 查询你的订阅是否有效。你可以在 Apple 账户设置中管理或取消订阅。</p>
+      <p>Android 版和 Windows 版 FaveShare 免费且始终解锁：无需购买，也不检查购买。</p>
 
       <h2>你的设备上存储了什么</h2>
       <p>FaveShare 会把以下内容存放在每台设备上它自己的文件夹里，直到你删除这些内容或移除 App。</p>
@@ -138,7 +138,6 @@
             <tr><td><b>照片</b>（iPhone）</td><td>用于选择要以原始画质保存的照片和视频，以及在你要求时把图片存回“照片”。</td></tr>
             <tr><td><b>提醒事项</b>（可选）</td><td>只在你选择“从提醒事项导入”时使用，把你选中的列表复制到 FaveShare。系统会请求完全访问提醒事项；FaveShare 从不修改你的提醒事项。</td></tr>
             <tr><td><b>自动化 › 备忘录</b>（Mac，可选）</td><td>只在你选择“从备忘录导入”时使用，让 FaveShare 读取你选中的文件夹。macOS 会先询问你；你的备忘录原封不动。</td></tr>
-            <tr><td><b>完全磁盘访问权限</b>（仅 Mac 直接下载版，可选）</td><td>只在你从备忘录导入时选择打开，让备忘录里的 PDF、扫描件和绘图也能导入。FaveShare 只会在导入时询问。</td></tr>
             <tr><td><b>剪贴板</b>（Mac）</td><td>用于记录历史记录，以及在你打开相应设置后把复制的内容共享给你自己的设备。FaveShare 只在你打开历史记录后才读取剪贴板，会跳过标记为隐藏或临时的内容，并允许你排除 App 或暂停历史记录。</td></tr>
             <tr><td><b>粘贴</b>（iPhone）</td><td>用于在你打开 App 或点“粘贴”时读取一次最近复制的内容。iOS 可能会询问是否允许粘贴；你可以在设置里关闭打开时的检查。</td></tr>
             <tr><td><b>文件和文件夹</b></td><td>只用于你复制、拖入或选择的文件。在 Mac 上，在“访达”中复制的文件，历史记录里只记下文件名。</td></tr>
@@ -152,10 +151,9 @@
         <table>
           <thead><tr><th scope="col">权限</th><th scope="col">原因</th></tr></thead>
           <tbody>
-            <tr><td><b>网络访问</b>（INTERNET、ACCESS_NETWORK_STATE）</td><td>用于与本地网络上你的设备建立直接的加密连接，并只在你允许的网络上同步。FaveShare 不连接任何互联网服务器；Google Play 结算会为你的订阅与 Google 通信。</td></tr>
+            <tr><td><b>网络访问</b>（INTERNET、ACCESS_NETWORK_STATE）</td><td>用于与本地网络上你的设备建立直接的加密连接，并只在你允许的网络上同步。FaveShare 不连接任何互联网服务器。</td></tr>
             <tr><td><b>Wi-Fi 状态和多播</b>（ACCESS_WIFI_STATE、CHANGE_WIFI_MULTICAST_STATE）</td><td>用于在这个 Wi-Fi 上找到你的设备（网络服务发现）。</td></tr>
             <tr><td><b>后台任务</b>（WAKE_LOCK、RECEIVE_BOOT_COMPLETED）</td><td>由 Android 的 WorkManager 使用，让定时同步（最多每 15 分钟一次，在 Wi-Fi 上）在重启后继续工作。</td></tr>
-            <tr><td><b>Google Play 结算</b>（com.android.vending.BILLING）</td><td>用于通过 Google Play 查询和购买订阅。</td></tr>
             <tr><td><b>剪贴板</b>（无需权限）</td><td>FaveShare 只在你打开 App 或点“粘贴”时读取剪贴板；Android 可能会显示“已粘贴”提示。</td></tr>
             <tr><td><b>文件和照片</b>（无需权限）</td><td>只用于你分享到 FaveShare 或用系统选择器选中的内容。</td></tr>
           </tbody>
@@ -187,7 +185,7 @@
         <li>拒绝邀请或加入请求、离开团队、移除队友，或移除你的某台设备。</li>
         <li>只在你愿意时才从备忘录或提醒事项导入，并可在系统的隐私设置中再次关闭这项访问。</li>
         <li>只在一台设备上使用 FaveShare、不添加其他设备——所有内容都留在那台设备上。</li>
-        <li>随时在 Apple 账户或 Google Play 设置中取消订阅。</li>
+        <li>随时在 Apple 账户设置中取消 iPhone 和 Mac 的订阅。</li>
       </ul>
       <p>因为我们不持有你的任何数据，所以没有什么需要我们代你导出、更正或删除：一切都在你的设备上，由你掌控。</p>
 
@@ -221,6 +219,6 @@
     <div class="foot-base"><span>© 2026 OPENIM CORPORATION LIMITED</span><span class="foot-langs"><a href="../privacy.html" lang="en">English</a> · <a href="privacy.html" lang="zh-Hans" aria-current="true">简体中文</a> · <a href="../zh-hant/privacy.html" lang="zh-Hant">繁體中文</a></span><span>你的收藏只留在你的设备上。</span></div>
   </div>
 </footer>
-<script src="../assets/site.js?v=20261129"></script>
+<script src="../assets/site.js?v=20261201"></script>
 </body>
 </html>

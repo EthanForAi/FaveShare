@@ -82,7 +82,7 @@
       <p>This policy covers the FaveShare apps and this website:</p>
       <ul>
         <li><b>iPhone</b> (App Store), including the Share Extension;</li>
-        <li><b>Mac</b> (Mac App Store, and the free direct download from this website);</li>
+        <li><b>Mac</b> (Mac App Store);</li>
         <li><b>Android</b> (Google Play), including “Share → FaveShare”;</li>
         <li><b>Windows</b> (free direct download from this website).</li>
       </ul>
@@ -93,8 +93,8 @@
       <p>This website doesn't use cookies or analytics, and it doesn't load fonts from Google or anyone else: it uses your device's own system fonts. Like any website, the server that hosts it receives your IP address and browser details when you visit. The website remembers whether you chose the light or dark theme in your browser's local storage; that setting never leaves your browser.</p>
 
       <h2>Payments</h2>
-      <p>On iPhone and Mac from the App Store, FaveShare is free for the first month, then a subscription sold by Apple; one subscription covers both. On Android, the subscription is sold by Google Play. The store handles payment under its own privacy policy, and FaveShare never sees your payment details. To know whether to save and sync, the app only asks the store, on your device, whether your subscription is active. Purchases don't carry over between Apple and Google Play. You manage or cancel your subscription in your Apple Account or Google Play settings.</p>
-      <p>The Mac direct download and the Windows app are free and always unlocked: there is nothing to buy and no purchase check.</p>
+      <p>On iPhone and Mac, FaveShare is free for the first month, then a subscription sold by Apple through the App Store; one subscription covers both. Apple handles payment under its own privacy policy, and FaveShare never sees your payment details. To know whether to save and sync, the app only asks the App Store, on your device, whether your subscription is active. You manage or cancel your subscription in your Apple Account settings.</p>
+      <p>FaveShare for Android and Windows is free and always unlocked: there is nothing to buy and no purchase check.</p>
 
       <h2>What's stored on your devices</h2>
       <p>FaveShare stores the following in its own folder on each device. It stays there until you delete it or remove the app.</p>
@@ -138,7 +138,6 @@
             <tr><td><b>Photos</b> (iPhone)</td><td>To choose photos and videos to save in original quality, and to save an image back to Photos when you ask.</td></tr>
             <tr><td><b>Reminders</b> (optional)</td><td>Only when you choose Import from Reminders, to copy the lists you pick into FaveShare. The system asks for full access to Reminders; FaveShare never changes your reminders.</td></tr>
             <tr><td><b>Automation › Notes</b> (Mac, optional)</td><td>Only when you choose Import from Apple Notes, so FaveShare can read the folders you pick. macOS asks first; your notes stay in Notes, unchanged.</td></tr>
-            <tr><td><b>Full Disk Access</b> (Mac direct download only, optional)</td><td>Only if you turn it on during Import from Apple Notes, so PDFs, scans and drawings in your notes can come in too. FaveShare asks only inside that import.</td></tr>
             <tr><td><b>Clipboard</b> (Mac)</td><td>To record History, and to share your copies with your own devices if you turn that on. FaveShare reads the clipboard only after you turn History on, skips items marked concealed or temporary, and lets you exclude apps or pause History.</td></tr>
             <tr><td><b>Paste</b> (iPhone)</td><td>To read your latest copy once when you open the app, or when you tap Paste. iOS may ask you to allow paste; you can turn the check on open off in Settings.</td></tr>
             <tr><td><b>Files and folders</b></td><td>Only for the files you copy, drag in or pick. On the Mac, a file copied in Finder is recorded in History by name only.</td></tr>
@@ -152,10 +151,9 @@
         <table>
           <thead><tr><th scope="col">Permission</th><th scope="col">Why</th></tr></thead>
           <tbody>
-            <tr><td><b>Network access</b> (INTERNET, ACCESS_NETWORK_STATE)</td><td>To open direct, encrypted connections to your devices on the local network, and to sync only when you're on a network you allow. FaveShare connects to no internet server; Google Play Billing talks to Google for your subscription.</td></tr>
+            <tr><td><b>Network access</b> (INTERNET, ACCESS_NETWORK_STATE)</td><td>To open direct, encrypted connections to your devices on the local network, and to sync only when you're on a network you allow. FaveShare connects to no internet server.</td></tr>
             <tr><td><b>Wi-Fi state and multicast</b> (ACCESS_WIFI_STATE, CHANGE_WIFI_MULTICAST_STATE)</td><td>To find your devices on this Wi-Fi (network service discovery).</td></tr>
             <tr><td><b>Background work</b> (WAKE_LOCK, RECEIVE_BOOT_COMPLETED)</td><td>Used by Android's WorkManager so a scheduled sync (at most every 15 minutes, on Wi-Fi) keeps working after a restart.</td></tr>
-            <tr><td><b>Google Play billing</b> (com.android.vending.BILLING)</td><td>To check and buy your subscription through Google Play.</td></tr>
             <tr><td><b>Clipboard</b> (no permission)</td><td>FaveShare reads the clipboard only when you open the app or tap Paste; Android may show a “pasted” notice.</td></tr>
             <tr><td><b>Files and photos</b> (no permission)</td><td>Only for what you share to FaveShare or pick with the system picker.</td></tr>
           </tbody>
@@ -187,7 +185,7 @@
         <li>Decline an invitation or a request to join, leave the Team, remove a teammate, or remove one of your devices.</li>
         <li>Import from Apple Notes or Reminders only if you want to, and turn that access off again in your system's Privacy settings.</li>
         <li>Use FaveShare on one device without adding any others — everything then stays on that device.</li>
-        <li>Cancel your subscription any time in your Apple Account or Google Play settings.</li>
+        <li>Cancel your iPhone and Mac subscription any time in your Apple Account settings.</li>
       </ul>
       <p>Because we hold none of your data, there's nothing for us to export, correct or delete on your behalf: it's all on your devices, under your control.</p>
 
@@ -221,6 +219,6 @@
     <div class="foot-base"><span>© 2026 OPENIM CORPORATION LIMITED</span><span class="foot-langs"><a href="privacy.html" aria-current="true">English</a> · <a href="zh-hans/privacy.html" lang="zh-Hans">简体中文</a> · <a href="zh-hant/privacy.html" lang="zh-Hant">繁體中文</a></span><span>Your favorites stay on your devices.</span></div>
   </div>
 </footer>
-<script src="assets/site.js?v=20261129"></script>
+<script src="assets/site.js?v=20261201"></script>
 </body>
 </html>
