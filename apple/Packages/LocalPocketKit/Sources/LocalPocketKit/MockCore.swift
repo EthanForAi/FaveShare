@@ -1199,6 +1199,54 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         return .file(url)
     }
 
+    // MARK: Clipboard batches (like the core: docs/batch-clipboard.md)
+
+    /// What the app told this mock about the clipboard, in order, for tests:
+    /// "batch <n files>", "written <count>", "changed <count>".
+    public private(set) var clipboardLog: [String] = []
+    /// The batch on the clipboard: its files, the count of its write, and when it was replaced.
+    public private(set) var clipboardBatch: (files: [ClipboardFile], change: Int?, replaced: Bool)?
+
+    public func filesForClipboard(ids: [String]) async throws -> [ClipboardFile] {
+        var out: [ClipboardFile] = []
+        var taken = Set<String>()
+        for id in ids {
+            guard let c = lock.withLock({ clips.first { $0.id == id } }), !c.kind.isTextual, c.fromDevice != nil,
+                  case .file(let src) = try await clipContent(id: id) else { continue }
+            // Unique names within the batch ("Photo.jpg", "Photo 2.jpg"), like the core.
+            var name = src.lastPathComponent
+            let stem = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
+            var k = 2
+            while taken.contains(name.lowercased()) { name = ext.isEmpty ? "\(stem) \(k)" : "\(stem) \(k).\(ext)"; k += 1 }
+            taken.insert(name.lowercased())
+            let dir = filesDir.appendingPathComponent("batch-\(clipboardLog.count)", isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let dest = dir.appendingPathComponent(name)
+            try? FileManager.default.removeItem(at: dest)
+            if (try? FileManager.default.linkItem(at: src, to: dest)) == nil { try? FileManager.default.copyItem(at: src, to: dest) }
+            out.append(ClipboardFile(clipId: id, url: dest, named: true))
+        }
+        lock.withLock {
+            clipboardLog.append("batch \(out.count)")
+            if !out.isEmpty { clipboardBatch = (out, nil, false) }
+        }
+        return out
+    }
+
+    public func clipboardWritten(change: Int) async {
+        lock.withLock {
+            clipboardLog.append("written \(change)")
+            if var b = clipboardBatch, !b.replaced { b.change = change; clipboardBatch = b }
+        }
+    }
+
+    public func clipboardChanged(change: Int) async {
+        lock.withLock {
+            clipboardLog.append("changed \(change)")
+            if var b = clipboardBatch, !b.replaced, b.change != change { b.replaced = true; clipboardBatch = b }
+        }
+    }
+
     // MARK: Helpers
 
     static func newId() -> String { UUID().uuidString.lowercased().replacingOccurrences(of: "-", with: "") }

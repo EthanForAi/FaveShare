@@ -170,6 +170,21 @@ class HistoryModel(
             toasts.show(t("Only the file name was kept. Copy the file in Finder again."), Toasts.Style.WARNING)
             return
         }
+        if (clip.fromDevice != null) {
+            // From another device (sent here or downloaded): its own batch under its real name, kept
+            // while it is on the clipboard (docs/batch-clipboard.md).
+            try {
+                val f = core.filesForClipboard(listOf(clip.id)).firstOrNull()
+                if (f == null) {
+                    toasts.show(t("The original is gone, so it can't be copied again."), Toasts.Style.WARNING)
+                    refresh()
+                    return
+                }
+                if (clipboard.write(fileWrites(listOf(f.path), picture = clip.kind == FavoriteKind.IMAGE))) core.clipboardWritten(clipboard.sequence())
+                toasts.show(f("Copied “%@”. Paste it anywhere.", Fmt.short(File(f.path).name, 26)), Toasts.Style.SUCCESS)
+            } catch (e: Exception) { toasts.show(e) }
+            return
+        }
         try {
             when (val c = core.clipContent(clip.id)) {
                 is ClipContent.Text -> { writeText(clip.kind, c.text); toasts.show(t("Copied. Paste it anywhere."), Toasts.Style.SUCCESS) }
@@ -198,14 +213,26 @@ class HistoryModel(
      * the same writer as Copy (marked as our own write, so the watcher does not record it again).
      * Returns true when something was written.
      */
-    suspend fun copySent(clips: List<HistoryClip>): Boolean {
-        val writes: List<ClipWrite> = when (val p = SentItems.plan(core, clips)) {
-            is SentItems.Plan.Text -> listOf(ClipWrite.Text(p.text))
-            is SentItems.Plan.Picture -> fileWrites(listOf(p.path), picture = true)
-            is SentItems.Plan.Files -> fileWrites(p.files.map { it.path }, picture = false)
-            SentItems.Plan.Nothing -> emptyList()
-        }
-        return writes.isNotEmpty() && clipboard.write(writes)
+    suspend fun copySent(clips: List<HistoryClip>): Boolean = when (val p = SentItems.plan(core, clips)) {
+        is SentItems.Plan.Text -> clipboard.write(listOf(ClipWrite.Text(p.text)))
+        // One picture: its image data and its file.
+        is SentItems.Plan.Picture -> writeBatch(listOf(p.clipId), picture = true)
+        // Several items: all the files in one CF_HDROP, files only (docs/batch-clipboard.md).
+        is SentItems.Plan.Files -> writeBatch(p.files.map { it.clipId }, picture = false)
+        SentItems.Plan.Nothing -> false
+    }
+
+    /**
+     * Puts the files of [ids] on the clipboard as one batch (the core names them and keeps them while
+     * they are there), then tells the core which clipboard change is ours.
+     */
+    private suspend fun writeBatch(ids: List<String>, picture: Boolean): Boolean {
+        val files = runCatching { core.filesForClipboard(ids) }.getOrDefault(emptyList())
+        if (files.isEmpty()) return false
+        if (!clipboard.write(fileWrites(files.map { it.path }, picture = picture && files.size == 1))) return false
+        core.clipboardWritten(clipboard.sequence())
+        ActivityLog.info("send", "clipboard batch: ${files.size} of ${ids.size} file(s)")
+        return true
     }
 
     /** SentItemsArrived: refresh History, copy when the setting is on, then the §8 toast. */

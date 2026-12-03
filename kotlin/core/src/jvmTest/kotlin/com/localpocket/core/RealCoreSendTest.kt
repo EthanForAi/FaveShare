@@ -168,6 +168,35 @@ class RealCoreSendTest {
     }
 
     @Test
+    fun aMixedBatchGoesOnTheClipboardUnderItsRealNames() = runBlocking {
+        // Case: the phone sends 2 photos + 3 documents + 1 video + a note to the PC (docs/batch-clipboard.md);
+        // the PC asks for the files to put on its clipboard, reports its write (7), its own change (7), then
+        // the user's next copy (8).
+        // Expected: 6 files (the note left out) in the order sent, real names (two "IMG_0001.JPG" become
+        // "IMG_0001.JPG" and "IMG_0001 2.JPG"), the sent bytes, all in one "batch-" folder; they stay after
+        // both changes (deleted only 15 min after the next copy); the History rows are still downloaded.
+        val (pc, phone) = pair()
+        val names = listOf("IMG_0001.JPG", "IMG_0001.JPG", "Lease.pdf", "预算 表.xlsx", "Notes.txt", "Party.mp4")
+        val kinds = listOf(FavoriteKind.IMAGE, FavoriteKind.IMAGE, FavoriteKind.FILE, FavoriteKind.FILE, FavoriteKind.FILE, FavoriteKind.VIDEO)
+        val srcs = names.mapIndexed { i, n -> File(tempDir("b$i"), n).apply { writeBytes(ByteArray(1000 + i) { (it + i).toByte() }) } }
+        val items = srcs.mapIndexed { i, f -> SendItem(kinds[i], name = f.name, path = f.path) } + SendItem(FavoriteKind.TEXT, text = "Dinner at 7")
+        val arrival = pc.next(start = { assertEquals(SendOutcome.Sent(7, 0), phone.sendItems(pc.deviceId, items)) }) { it as? CoreEvent.SentItemsArrived }
+        val files = pc.filesForClipboard(arrival.clipIds)
+        assertEquals(listOf("IMG_0001.JPG", "IMG_0001 2.JPG", "Lease.pdf", "预算 表.xlsx", "Notes.txt", "Party.mp4"), files.map { File(it.path).name })
+        assertEquals(arrival.clipIds.take(6), files.map { it.clipId })
+        assertTrue(files.all { it.named })
+        assertEquals(1, files.map { File(it.path).parentFile }.toSet().size)
+        assertTrue(File(files[0].path).parentFile.name.startsWith("batch-"))
+        files.forEachIndexed { i, f -> assertTrue(srcs[i].readBytes().contentEquals(File(f.path).readBytes()), f.path) }
+        pc.clipboardWritten(7)
+        pc.clipboardChanged(7)
+        pc.clipboardChanged(8)
+        assertTrue(files.all { File(it.path).isFile })
+        val h = pc.history("").associateBy { it.id }
+        assertTrue(arrival.clipIds.take(6).all { h.getValue(it).sent && h.getValue(it).receivedFile?.downloaded == true })
+    }
+
+    @Test
     fun historyOffOnTheReceiverRefusesAndNothingArrives() = runBlocking {
         // Case: the PC turns History off; the phone sends a note.
         // Expected: Refused(HISTORY_OFF, 0); the PC's History stays empty.

@@ -138,10 +138,12 @@ targets:
             NSExtensionActivationRule:
               NSExtensionActivationSupportsText: true
               NSExtensionActivationSupportsWebURLWithMaxCount: 1
-              NSExtensionActivationSupportsImageWithMaxCount: 20
-              NSExtensionActivationSupportsMovieWithMaxCount: 10
-              NSExtensionActivationSupportsFileWithMaxCount: 20
-              NSExtensionActivationSupportsAttachmentsWithMaxCount: 20
+              # Up to 50 items (20 videos) in one share: sent as one batch (docs/batch-clipboard.md);
+              # files are streamed, so memory stays flat. The protocol allows 100.
+              NSExtensionActivationSupportsImageWithMaxCount: 50
+              NSExtensionActivationSupportsMovieWithMaxCount: 20
+              NSExtensionActivationSupportsFileWithMaxCount: 50
+              NSExtensionActivationSupportsAttachmentsWithMaxCount: 50
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.localpocket.ios.share

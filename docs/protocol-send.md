@@ -153,6 +153,14 @@ One card, two ways out:
     (a single link stays a link); exactly one picture and nothing else → the picture (image
     data and its file, so it pastes into chats, documents and AI coding tools); otherwise →
     all the files (text items are left out; they are in History).
+  - Computers put files on the clipboard as **one batch** (`docs/batch-clipboard.md`): the
+    core's `files_for_clipboard(ids)` gives each file under its real name in a folder of its
+    own (names unique within the batch, hard links), all of them in one paste (Mac: one
+    `NSPasteboardItem` per file URL; Windows: one `CF_HDROP` + `Preferred DropEffect` copy).
+    Several files carry no image data. The app then calls `clipboard_written(change)`, and
+    reports every clipboard change it sees with `clipboard_changed(change)`; a batch is deleted
+    15 minutes after the clipboard changed (History keeps the files). History's Copy of a
+    received file uses a batch too.
   - Writing the clipboard must not be captured again as a new History clip (use the same
     path History's "Copy" uses).
   - Toast: one item: "%1$@ from %2$@ · copied, ready to paste" where %1$@ is "Photo",

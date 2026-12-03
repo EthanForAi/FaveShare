@@ -745,6 +745,16 @@ impl From<FfiNewClip> for store::NewClip {
     }
 }
 
+/// One file of a clipboard batch (`files_for_clipboard`).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FfiClipboardFile {
+    pub clip_id: String,
+    /// Absolute path to put on the clipboard.
+    pub path: String,
+    /// False when only the stored file (no name, no extension) could be given.
+    pub named: bool,
+}
+
 /// A clip's content, for copying it again.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum FfiClipContent {

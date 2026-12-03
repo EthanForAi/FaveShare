@@ -18,14 +18,14 @@ object SentItems {
         /** Only text items: their texts joined with a newline (a single link stays a link). */
         data class Text(val text: String, val isLink: Boolean) : Plan
         /** Exactly one picture and nothing else: its image data and its file. */
-        data class Picture(val path: String, val name: String, val mime: String?) : Plan
+        data class Picture(val path: String, val name: String, val mime: String?, val clipId: String) : Plan
         /** Everything else: all the files (text items are left out; they are in History). */
         data class Files(val files: List<FileRef>) : Plan
         /** Nothing could be put there (the files are gone). */
         data object Nothing : Plan
     }
 
-    data class FileRef(val path: String, val name: String, val mime: String?)
+    data class FileRef(val path: String, val name: String, val mime: String?, val clipId: String)
 
     /** The arrived clips in the event's order (oldest first); ids no longer in History are skipped. */
     suspend fun load(core: FaveCore, clipIds: List<String>): List<HistoryClip> {
@@ -42,9 +42,9 @@ object SentItems {
         }
         val files = clips.filter { !it.kind.isTextual }.mapNotNull { c ->
             val p = (runCatching { core.clipContent(c.id) }.getOrNull() as? ClipContent.File)?.path ?: return@mapNotNull null
-            if (!File(p).isFile) null else FileRef(p, c.text, c.mime)
+            if (!File(p).isFile) null else FileRef(p, c.text, c.mime, c.id)
         }
-        if (clips.size == 1 && clips[0].kind == FavoriteKind.IMAGE && files.size == 1) return Plan.Picture(files[0].path, files[0].name, files[0].mime)
+        if (clips.size == 1 && clips[0].kind == FavoriteKind.IMAGE && files.size == 1) return Plan.Picture(files[0].path, files[0].name, files[0].mime, files[0].clipId)
         return if (files.isEmpty()) Plan.Nothing else Plan.Files(files)
     }
 

@@ -196,6 +196,13 @@ class RustFaveCore private constructor(
     override suspend fun removeClips(ids: List<String>) { ffi { node.removeClips(ids) } }
     override suspend fun clearHistory() { ffi { node.clearHistory() } }
 
+    override suspend fun filesForClipboard(ids: List<String>): List<ClipboardFile> =
+        ffi { node.filesForClipboard(ids) }.map { ClipboardFile(it.clipId, it.path, it.named) }
+
+    override suspend fun clipboardWritten(change: Long) { runCatching { ffi { node.clipboardWritten(change) } } }
+
+    override suspend fun clipboardChanged(change: Long) { runCatching { ffi { node.clipboardChanged(change) } } }
+
     override suspend fun clipContent(id: String): ClipContent = when (val c = ffi { node.clipContent(id) }) {
         is FfiClipContent.Text -> ClipContent.Text(c.text)
         is FfiClipContent.File -> ClipContent.File(c.path)

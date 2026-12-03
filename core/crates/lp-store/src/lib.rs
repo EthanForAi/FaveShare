@@ -20,6 +20,7 @@
 //! [`Store`] implements [`lp_model::SyncStore`] and [`lp_model::AssetStore`].
 
 mod assets;
+mod clipboard_batch;
 mod clips;
 mod history;
 mod library;
@@ -36,6 +37,7 @@ mod util;
 pub use assets::{
     DedupeHint, GcReport, ImportOptions, LocalState, RecoveryReport, SaveResult, RECENT_OPEN_MS,
 };
+pub use clipboard_batch::{BatchSweep, ClipboardBatchInfo, ClipboardFile, CLIPBOARD_GRACE_MS};
 pub use history::{
     CleanupReport, ClipContent, HistoryClip, HistoryPolicy, HistoryStore, NewClip, StoredAs,
 };

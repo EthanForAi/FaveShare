@@ -859,6 +859,94 @@ impl LocalPocketNode {
         .await
     }
 
+    /// The received files of `ids` for the clipboard, in that order, each under its real name
+    /// in a folder of their own ("batch", docs/batch-clipboard.md): names unique within the
+    /// batch, hard links (no extra space) or copies. Write the paths to the clipboard, then call
+    /// `clipboard_written` with the clipboard's change count. Text clips, clips not received
+    /// from another device and files not here are skipped. The batch stays while it is on the
+    /// clipboard and is deleted 15 minutes after the clipboard changed; the files' History rows
+    /// keep their own copy.
+    pub async fn files_for_clipboard(
+        &self,
+        ids: Vec<String>,
+    ) -> Result<Vec<FfiClipboardFile>, FfiError> {
+        let asked = ids.len();
+        let op_result: Result<_, FfiError> = self
+            .blocking(move |n| {
+                let ids = ids.iter().map(|i| rid(i)).collect::<Result<Vec<_>, _>>()?;
+                let files = n.store().files_for_clipboard(&ids, wall_ms())?;
+                let mut kinds: std::collections::BTreeMap<&'static str, usize> = Default::default();
+                let mut bytes = 0u64;
+                for f in &files {
+                    if let Ok(c) = n.store().history().get(&f.clip_id) {
+                        *kinds.entry(c.kind.as_str()).or_default() += 1;
+                        bytes += c.byte_size.unwrap_or(0);
+                    }
+                }
+                let kinds = kinds
+                    .iter()
+                    .map(|(k, v)| format!("{k}:{v}"))
+                    .collect::<Vec<_>>()
+                    .join(",");
+                let unnamed = files.iter().filter(|f| !f.named).count();
+                Ok((files, kinds, bytes, unnamed))
+            })
+            .await;
+        let detail = match &op_result {
+            Ok((files, kinds, bytes, unnamed)) => format!(
+                "asked={asked} files={} kinds={kinds} bytes={bytes} unnamed={unnamed}",
+                files.len()
+            ),
+            Err(_) => format!("asked={asked}"),
+        };
+        op_log("clip.batch", &detail, &op_result);
+        op_result.map(|(files, ..)| {
+            files
+                .into_iter()
+                .map(|f| FfiClipboardFile {
+                    clip_id: f.clip_id.to_hex(),
+                    path: path_str(&f.path),
+                    named: f.named,
+                })
+                .collect()
+        })
+    }
+
+    /// The app wrote the newest `files_for_clipboard` batch to the clipboard; `change` is the
+    /// clipboard's change count right after (Mac `changeCount`, Windows
+    /// `GetClipboardSequenceNumber`).
+    pub async fn clipboard_written(&self, change: i64) -> Result<(), FfiError> {
+        self.blocking(move |n| Ok(n.store().clipboard_written(change)?))
+            .await
+    }
+
+    /// The app saw the clipboard at `change`: on every change it notices (its own writes
+    /// included) and once when it starts. Any count other than the batch's own write means the
+    /// batch left the clipboard; its files are deleted 15 minutes later. Cheap when nothing is
+    /// on the clipboard from FaveShare.
+    pub async fn clipboard_changed(&self, change: i64) -> Result<(), FfiError> {
+        let r: Result<bool, FfiError> = self
+            .blocking(move |n| Ok(n.store().clipboard_changed(change, wall_ms())?))
+            .await;
+        match &r {
+            Ok(true) => op_note("clip.batch_replaced", ""),
+            Ok(false) => {}
+            Err(_) => op_log("clip.batch_replaced", "", &r),
+        }
+        r.map(|_| ())
+    }
+
+    /// Deletes clipboard batches whose 15 minutes are over (the core also does this every
+    /// minute). `now_ms` stands in for the clock (tests); `None` = now. Returns how many batch
+    /// folders were deleted.
+    pub async fn sweep_clipboard_batches(&self, now_ms: Option<i64>) -> Result<u32, FfiError> {
+        self.blocking(move |n| {
+            let now = now_ms.map(|t| t.max(0) as u64).unwrap_or_else(wall_ms);
+            Ok(n.store().sweep_clipboard_batches(now)?.removed as u32)
+        })
+        .await
+    }
+
     /// Downloads an image or file copied on another of your devices (a tap in History).
     /// Progress arrives as transfer events; the copy is deleted after the clip setting.
     pub async fn download_clip(&self, id: String) -> Result<(), FfiError> {

@@ -195,6 +195,9 @@ sealed interface ClipContent {
     data object Unavailable : ClipContent
 }
 
+/** One file of a clipboard batch ([FaveCore.filesForClipboard]); [named] is false when only the stored file (no name) could be given. */
+data class ClipboardFile(val clipId: String, val path: String, val named: Boolean)
+
 data class LibraryCounts(val all: Int, val unsorted: Int, val byCollection: Map<String, Int>, val history: Int, val trash: Int)
 
 data class NewClip(val content: Content, val sourceApp: String?) {
