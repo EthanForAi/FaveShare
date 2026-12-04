@@ -30,6 +30,17 @@ interface Platform {
     fun copyFile(path: String, filename: String?, mime: String?)
     fun shareText(text: String)
     fun shareFile(path: String, filename: String?, mime: String?)
+    /**
+     * One share sheet for several History clips ([com.localpocket.core.ClipSharePlan]): the text
+     * (null = none) and the files, each under its name. One text alone or one file alone go
+     * through [shareText] / [shareFile].
+     */
+    fun shareMany(text: String?, files: List<SharedFile>) {
+        when {
+            files.isEmpty() -> text?.let(::shareText)
+            files.size == 1 && text == null -> files[0].let { shareFile(it.path, it.filename, it.mime) }
+        }
+    }
     /** Opens a file in another app (PDF, documents); false when no app can. */
     fun viewFile(path: String, filename: String?, mime: String?): Boolean
     fun openUrl(url: String)
@@ -41,6 +52,9 @@ interface Platform {
     val languageTag: String
     val versionName: String
 }
+
+/** A file to share: where it is here, the name the other app sees, its type. */
+data class SharedFile(val path: String, val filename: String?, val mime: String?)
 
 val LocalPlatform = staticCompositionLocalOf<Platform> { error("no platform") }
 

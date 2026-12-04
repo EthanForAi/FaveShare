@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">सभी रिमाइंडर यहाँ रखें</string>
     <string name="put_items_sent_from_your_other_devices_15de29">अपने दूसरे डिवाइस से भेजे गए आइटम क्लिपबोर्ड पर रखें</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">मेरे कंप्यूटर पर कॉपी की गई चीज़ इस फ़ोन के क्लिपबोर्ड पर रखें</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">मेरे फ़ोन पर कॉपी की गई चीज़ इस Mac के क्लिपबोर्ड पर रखें</string>
     <string name="qr_code">QR कोड</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">क्विक पैनल</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">अस्थायी कॉपी · %1$s · 7 दिन बाद साफ़ हो जाएगी</string>
     <string name="temporary_image_cache">अस्थायी छवि कैश</string>
     <string name="text">टेक्स्ट</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">फ़ोन पर FaveShare खोलने पर टेक्स्ट और लिंक आ जाते हैं।</string>
     <string name="text_and_previews_first_big_files_f24ef2">पहले टेक्स्ट और पूर्वावलोकन। बड़ी फ़ाइलें खोलने पर डाउनलोड होती हैं।</string>
     <string name="text_or_link">टेक्स्ट या लिंक</string>
     <string name="text_x_bytes">टेक्स्ट · बाइट: %1$d</string>

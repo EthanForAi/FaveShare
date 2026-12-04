@@ -84,6 +84,13 @@ struct SettingsView: View {
             .disabled(!m.settings.historyEnabled)
             .accessibilityIdentifier("settings.sentToClipboard")
             SettingsDivider()
+            SettingsRow(title: Text("Put what I copy on my phone on this Mac's clipboard"),
+                        detail: Text("Text and links arrive when you open FaveShare on the phone.")) {
+                SettingsToggle(Text("Put what I copy on my phone on this Mac's clipboard"), isOn: Binding(get: { m.settings.desktopClipToClipboard }, set: { v in Task { await m.update { $0.desktopClipToClipboard = v } } }))
+            }
+            .disabled(!m.settings.clipboardSync || !m.settings.historyEnabled)
+            .accessibilityIdentifier("settings.phoneClipToClipboard")
+            SettingsDivider()
             SettingsRow(title: Text("Keep downloaded clipboard files for")) {
                 SettingsPicker(Text("Keep downloaded clipboard files for"), selection: Binding(get: { m.settings.clipFileMinutes }, set: { v in Task { await m.update { $0.clipFileMinutes = v } } })) {
                     ForEach([10, 30, 60], id: \.self) { n in Text("\(n) minutes").tag(n) }

@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">Colocar todos os lembretes em</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Colocar na área de transferência o que for enviado dos seus outros dispositivos</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Colocar o que copio no computador na área de transferência deste celular</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">Colocar o que copio no celular na área de transferência deste Mac</string>
     <string name="qr_code">Código QR</string>
     <string name="quick_look">Visualização Rápida</string>
     <string name="quick_panel_306480">Painel Rápido</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">Cópia temporária · %1$s · apagada após 7 dias</string>
     <string name="temporary_image_cache">Cache temporário de imagens</string>
     <string name="text">Texto</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">Textos e links chegam quando você abre o FaveShare no celular.</string>
     <string name="text_and_previews_first_big_files_f24ef2">Textos e pré-visualizações primeiro. Arquivos grandes são baixados quando você os abre.</string>
     <string name="text_or_link">Texto ou link</string>
     <string name="text_x_bytes">Texto · Bytes: %1$d</string>

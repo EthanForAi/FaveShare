@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">모든 미리 알림 넣을 곳</string>
     <string name="put_items_sent_from_your_other_devices_15de29">내 다른 기기에서 보낸 항목을 클립보드에 넣기</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">컴퓨터에서 복사한 내용을 이 휴대전화의 클립보드에 넣기</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">휴대전화에서 복사한 내용을 이 Mac의 클립보드에 넣기</string>
     <string name="qr_code">QR 코드</string>
     <string name="quick_look">빠른 미리보기</string>
     <string name="quick_panel_306480">빠른 패널</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">임시 사본 · %1$s · 7일 후 삭제됨</string>
     <string name="temporary_image_cache">임시 이미지 캐시</string>
     <string name="text">텍스트</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">휴대전화에서 FaveShare를 열면 텍스트와 링크가 도착합니다.</string>
     <string name="text_and_previews_first_big_files_f24ef2">텍스트와 미리보기가 먼저 옵니다. 큰 파일은 열 때 다운로드됩니다.</string>
     <string name="text_or_link">텍스트 또는 링크</string>
     <string name="text_x_bytes">텍스트 · %1$d바이트</string>

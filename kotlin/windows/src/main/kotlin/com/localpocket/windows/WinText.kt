@@ -58,6 +58,7 @@ object WinText {
 
         "This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, accept an invitation or ask to join.",
         "This Mac's address: %@",
+        "Put what I copy on my phone on this Mac's clipboard",
     )
 
     /** "Mac" → this language's PC word; inflected forms first. */

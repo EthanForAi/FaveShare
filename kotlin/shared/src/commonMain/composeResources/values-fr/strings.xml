@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">Placer tous les rappels dans</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Mettre dans le presse-papiers ce qui est envoyé depuis vos autres appareils</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Mettre ce que je copie sur mon ordinateur dans le presse-papiers de ce téléphone</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">Mettre ce que je copie sur mon téléphone dans le presse-papiers de ce Mac</string>
     <string name="qr_code">Code QR</string>
     <string name="quick_look">Coup d’œil</string>
     <string name="quick_panel_306480">Panneau rapide</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">Copie temporaire · %1$s · effacée après 7 jours</string>
     <string name="temporary_image_cache">Cache d’images temporaires</string>
     <string name="text">Texte</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">Les textes et les liens arrivent quand vous ouvrez FaveShare sur le téléphone.</string>
     <string name="text_and_previews_first_big_files_f24ef2">D’abord le texte et les aperçus. Les gros fichiers se téléchargent à l’ouverture.</string>
     <string name="text_or_link">Texte ou lien</string>
     <string name="text_x_bytes">Texte · octets : %1$d</string>

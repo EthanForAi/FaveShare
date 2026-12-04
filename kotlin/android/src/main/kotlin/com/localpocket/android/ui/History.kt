@@ -160,10 +160,11 @@ fun HistoryScreen(model: AppModel) {
         { scope.launch { runCatching { model.core.clearHistory() } } }, { confirmClear = false })
 }
 
-/** The top bar in selection mode: close, "%lld selected", "Save to collection" (picker). */
+/** The top bar in selection mode: close, "%lld selected", Share, "Save to collection" (picker). */
 @Composable
 fun HistorySelectionBar(model: AppModel, selection: Set<String>, clips: List<HistoryClip>) {
     val c = Fave.colors
+    val platform = LocalPlatform.current
     val scope = rememberCoroutineScope()
     var picking by remember { mutableStateOf(false) }
     // Nothing to save when every selected clip is still on another device.
@@ -171,6 +172,11 @@ fun HistorySelectionBar(model: AppModel, selection: Set<String>, clips: List<His
     Row(Modifier.fillMaxWidth().padding(top = 6.dp).testTag("history.selectionBar"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         IconButton({ model.exitHistorySelection() }, Modifier.testTag("history.selection.close")) { Icon(Icons.Filled.Close, t("Close"), tint = c.primary) }
         Txt(SaveClipsText.selected(selection.size), Ty.headline, modifier = Modifier.weight(1f).testTag("history.selection.title"))
+        // Long-press one row, then Share: the single-clip share too (Android has no row menu here).
+        IconButton({ scope.launch { if (shareClips(model, platform, clips.filter { it.id in selection })) model.exitHistorySelection() } },
+            Modifier.testTag("history.share"), enabled = clips.any { it.id in selection && ClipSharePlan.canShare(it) }) {
+            Icon(Icons.Outlined.Share, t("Share"), tint = if (clips.any { it.id in selection && ClipSharePlan.canShare(it) }) c.primary else c.muted)
+        }
         Box {
             PillButton(SaveClipsText.saveToCollection, { picking = true }, prominent = true, icon = Icons.Filled.Star,
                 enabled = canSave && selection.isNotEmpty(), tag = "history.saveToCollection")
@@ -179,6 +185,28 @@ fun HistorySelectionBar(model: AppModel, selection: Set<String>, clips: List<His
             }
         }
     }
+}
+
+/**
+ * The system share sheet (WeChat, WhatsApp, Gmail…) for History clips in list order
+ * ([ClipSharePlan]): texts as one text, files that are on this phone under their names. The
+ * user picks the app and sends there. False (with a toast) when nothing could be shared.
+ */
+suspend fun shareClips(model: AppModel, platform: Platform, list: List<HistoryClip>): Boolean {
+    val plan = ClipSharePlan.make(list)
+    ActivityLog.ui("Tapped Share (${list.size} item(s), ${plan.fileClipIds.size} file(s), ${plan.skipped.size} left out)")
+    val files = plan.fileClipIds.mapNotNull { id ->
+        val c = list.first { it.id == id }
+        (runCatching { model.core.clipContent(id) }.getOrNull() as? ClipContent.File)?.let { SharedFile(it.path, c.text, c.mime) }
+    }
+    if (plan.text == null && files.isEmpty()) {
+        val away = list.firstOrNull { it.receivedFile?.downloaded == false }
+        if (away != null) model.show(tf("Download it first: it's still on %@.", away.fromDevice ?: t("your other device")), ToastTone.WARN)
+        else model.show(t("This copy is no longer available. Star clips you want to keep."), ToastTone.SUN)
+        return false
+    }
+    platform.shareMany(plan.text, files)
+    return true
 }
 
 /** "Unsorted" first, then the collections (Only me, then Team, marked with the team icon like the chips). */

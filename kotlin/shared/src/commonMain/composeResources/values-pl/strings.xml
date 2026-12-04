@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">Umieść wszystkie przypomnienia w</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Umieszczaj w schowku elementy wysłane z innych Twoich urządzeń</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Umieszczaj to, co kopiuję na komputerze, w schowku tego telefonu</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">Umieszczaj to, co kopiuję na telefonie, w schowku tego Maca</string>
     <string name="qr_code">Kod QR</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">Szybki panel</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">Tymczasowa kopia · %1$s · czyszczona po 7 dniach</string>
     <string name="temporary_image_cache">Pamięć podręczna obrazów tymczasowych</string>
     <string name="text">Tekst</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">Teksty i linki docierają, gdy otworzysz FaveShare na telefonie.</string>
     <string name="text_and_previews_first_big_files_f24ef2">Najpierw tekst i podglądy. Duże pliki pobierają się po otwarciu.</string>
     <string name="text_or_link">Tekst lub link</string>
     <string name="text_x_bytes">Tekst · bajty: %1$d</string>

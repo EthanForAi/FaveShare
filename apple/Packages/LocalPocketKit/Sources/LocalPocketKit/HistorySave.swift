@@ -53,3 +53,51 @@ public enum SaveClipsText {
     public static var select: String { CoreText.l("Select") }
     public static func selected(_ n: Int) -> String { CoreText.f("%lld selected", Int64(n)) }
 }
+
+/// What the system share sheet gets for History clips (one, or several picked in Select mode),
+/// shared by the iPhone app and its tests. Text, links and code go as one text, their texts in
+/// list order with a blank line between; a single link alone goes as a URL (apps show a
+/// preview). Pictures, videos and files go as files when they are on this device; ones still on
+/// another device (not downloaded yet) or whose original is gone are left out (`skipped`).
+public struct ClipSharePlan: Equatable, Sendable {
+    /// The text to share (several clips joined), nil when no clip is text.
+    public var text: String?
+    /// A single link shared alone, as a URL.
+    public var link: URL?
+    /// Clips whose file is shared, in list order.
+    public var fileClipIds: [String]
+    /// Clips left out: still on another device, or the original is gone.
+    public var skipped: [String]
+
+    public init(text: String? = nil, link: URL? = nil, fileClipIds: [String] = [], skipped: [String] = []) {
+        self.text = text; self.link = link; self.fileClipIds = fileClipIds; self.skipped = skipped
+    }
+
+    /// Nothing can be shared.
+    public var isEmpty: Bool { text == nil && link == nil && fileClipIds.isEmpty }
+
+    /// `clips` in the order shown (newest first in History).
+    public static func make(_ clips: [HistoryClip]) -> ClipSharePlan {
+        var plan = ClipSharePlan()
+        let texts = clips.filter(\.kind.isTextual)
+        if clips.count == 1, let c = texts.first, c.kind == .link,
+           let url = URL(string: c.text.trimmingCharacters(in: .whitespacesAndNewlines)), url.scheme != nil {
+            plan.link = url
+        } else if !texts.isEmpty {
+            plan.text = texts.map(\.text).joined(separator: "\n\n")
+        }
+        for c in clips where !c.kind.isTextual {
+            if Self.canShare(c) { plan.fileClipIds.append(c.id) } else { plan.skipped.append(c.id) }
+        }
+        return plan
+    }
+
+    /// Whether this clip can be shared from here now: text always; a file once it is on this
+    /// device (downloaded) and its original is not gone.
+    public static func canShare(_ c: HistoryClip) -> Bool {
+        if c.kind.isTextual { return true }
+        if c.sourceMissing || c.nameOnly { return false }
+        if let r = c.receivedFile, !r.downloaded { return false }
+        return true
+    }
+}

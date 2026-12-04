@@ -47,6 +47,11 @@ final class ClipboardMonitor {
     /// paused or waiting for consent.
     @ObservationIgnored var onChange: ((Int) -> Void)?
     @ObservationIgnored var fullFileAccess = BuildFlavor.fullFileAccess
+    /// When the monitor last noticed the clipboard change to something FaveShare did not write
+    /// (Unix ms), whether or not History recorded it (a password manager, an excluded app). The
+    /// start counts as such a change: what is there was copied before. 0 before `start()`. A
+    /// phone's copy never replaces a change made here after it (`lp_store::phone_clip`).
+    @ObservationIgnored private(set) var lastForeignChangeMs: Int64 = 0
 
     static let consentKey = "LPClipboardConsent"
 
@@ -96,6 +101,7 @@ final class ClipboardMonitor {
     func start() {
         guard timer == nil else { return }
         lastChangeCount = pasteboard.changeCount
+        lastForeignChangeMs = Self.nowMs()
         onChange?(lastChangeCount)
         updateAccess()
         let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
@@ -129,11 +135,21 @@ final class ClipboardMonitor {
         access = .running
     }
 
+    /// Checks the pasteboard now instead of waiting for the timer (before a phone's copy is put
+    /// on the clipboard, so a copy made here a moment ago counts). Does nothing before `start()`.
+    func checkNow() {
+        guard timer != nil else { return }
+        poll()
+    }
+
+    static func nowMs() -> Int64 { Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
+
     private func poll() {
         if Date().timeIntervalSince(lastAccessCheck) > 5 { updateAccess() }
         let count = pasteboard.changeCount
         guard count != lastChangeCount else { return }
         lastChangeCount = count
+        if !PasteboardWriter.holdsOwnWrite(pasteboard) { lastForeignChangeMs = Self.nowMs() }
         if !PasteboardWriter.holdsOwnBatchWrite(pasteboard) { onChange?(count) }
         guard access == .running else { return }
         capture(force: false)

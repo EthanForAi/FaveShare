@@ -78,6 +78,41 @@ object ShareOut {
         context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
     }
 
+    /**
+     * The ACTION_SEND / ACTION_SEND_MULTIPLE intent for [text] (null = none) and file [uris]
+     * with their [mimes] (same order), before the chooser: no files → text/plain; one file →
+     * ACTION_SEND with the stream (and the text); several → ACTION_SEND_MULTIPLE with every
+     * stream, typed by what they share (the same type, else its family, else any). Streams also
+     * go in clipData so the read grant reaches the chosen app.
+     */
+    fun sendIntent(text: String?, uris: List<Uri>, mimes: List<String?>): Intent {
+        if (uris.isEmpty()) return Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text.orEmpty())
+        val i = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+            else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
+        i.type = commonMime(mimes)
+        if (text != null) i.putExtra(Intent.EXTRA_TEXT, text)
+        val clip = ClipData.newRawUri(null, uris[0])
+        for (u in uris.drop(1)) clip.addItem(ClipData.Item(u))
+        i.clipData = clip
+        return i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+
+    /** One type for several files: the same type, else the same family (image/ any), else any type. */
+    fun commonMime(mimes: List<String?>): String {
+        val m = mimes.map { it?.lowercase()?.takeIf { s -> '/' in s } ?: "application/octet-stream" }
+        if (m.isEmpty()) return "*/*"
+        if (m.all { it == m[0] }) return m[0]
+        val family = m[0].substringBefore('/')
+        return if (m.all { it.substringBefore('/') == family }) "$family/*" else "*/*"
+    }
+
+    /** Shares [text] and [files] (named copies are made here) in one chooser. */
+    fun shareMany(context: Context, text: String?, files: List<com.localpocket.android.ui.SharedFile>) {
+        val named = files.map { namedCopy(context, it.path, it.filename) }
+        val send = sendIntent(text, named.map { uri(context, it) }, files.map { it.mime })
+        context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+    }
+
     /** View a file in another app (PDF, documents, video). */
     fun view(context: Context, file: File, mime: String?): Boolean = runCatching {
         val u = uri(context, file)

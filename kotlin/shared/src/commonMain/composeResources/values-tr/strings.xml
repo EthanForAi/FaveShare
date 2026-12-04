@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">Tüm anımsatıcıları şuraya koy</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Diğer cihazlarınızdan gönderilen öğeleri panoya koy</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Bilgisayarımda kopyaladığımı bu telefonun panosuna koy</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">Telefonumda kopyaladığımı bu Mac'in panosuna koy</string>
     <string name="qr_code">QR kodu</string>
     <string name="quick_look">Hızlı Bakış</string>
     <string name="quick_panel_306480">Hızlı Panel</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">Geçici kopya · %1$s · 7 gün sonra temizlenir</string>
     <string name="temporary_image_cache">Geçici görsel önbelleği</string>
     <string name="text">Metin</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">Metinler ve bağlantılar, telefonda FaveShare'i açtığınızda gelir.</string>
     <string name="text_and_previews_first_big_files_f24ef2">Önce metinler ve önizlemeler. Büyük dosyalar açtığınızda indirilir.</string>
     <string name="text_or_link">Metin veya bağlantı</string>
     <string name="text_x_bytes">Metin · %1$d bayt</string>

@@ -89102,6 +89102,254 @@
           }
         }
       }
+    },
+    "Put what I copy on my phone on this Mac's clipboard": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ضع ما أنسخه على الهاتف في حافظة هذا الـ Mac"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was ich am Telefon kopiere, auf diesem Mac in die Zwischenablage legen"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poner lo que copio en mi teléfono en el portapapeles de este Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettre ce que je copie sur mon téléphone dans le presse-papiers de ce Mac"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "मेरे फ़ोन पर कॉपी की गई चीज़ इस Mac के क्लिपबोर्ड पर रखें"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taruh yang saya salin di ponsel ke papan klip Mac ini"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metti ciò che copio sul telefono negli appunti di questo Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンでコピーしたものをこの Mac のクリップボードに入れる"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대전화에서 복사한 내용을 이 Mac의 클립보드에 넣기"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letakkan apa yang saya salin pada telefon ke papan klip Mac ini"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat ik op mijn telefoon kopieer op het klembord van deze Mac zetten"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umieszczaj to, co kopiuję na telefonie, w schowku tego Maca"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colocar o que copio no celular na área de transferência deste Mac"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помещать скопированное на телефоне в буфер обмена этого Mac"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "นำสิ่งที่ฉันคัดลอกบนโทรศัพท์มาไว้ในคลิปบอร์ดของ Mac เครื่องนี้"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefonumda kopyaladığımı bu Mac'in panosuna koy"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Розміщувати скопійоване на телефоні в буфері обміну цього Mac"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đưa nội dung tôi sao chép trên điện thoại vào bảng nhớ tạm của Mac này"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把我在手机上复制的内容放到这台 Mac 的剪贴板"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把我在手機上拷貝的內容放到這台 Mac 的剪貼板"
+          }
+        }
+      }
+    },
+    "Text and links arrive when you open FaveShare on the phone.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تصل النصوص والروابط عند فتح FaveShare على الهاتف."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texte und Links kommen an, wenn du FaveShare auf dem Telefon öffnest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los textos y enlaces llegan cuando abres FaveShare en el teléfono."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les textes et les liens arrivent quand vous ouvrez FaveShare sur le téléphone."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "फ़ोन पर FaveShare खोलने पर टेक्स्ट और लिंक आ जाते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teks dan link tiba saat Anda membuka FaveShare di ponsel."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testi e link arrivano quando apri FaveShare sul telefono."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンで FaveShare を開くと、テキストとリンクが届きます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대전화에서 FaveShare를 열면 텍스트와 링크가 도착합니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teks dan pautan tiba apabila anda membuka FaveShare pada telefon."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tekst en links komen binnen als je FaveShare op de telefoon opent."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teksty i linki docierają, gdy otworzysz FaveShare na telefonie."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Textos e links chegam quando você abre o FaveShare no celular."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тексты и ссылки приходят, когда вы открываете FaveShare на телефоне."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ข้อความและลิงก์จะมาถึงเมื่อคุณเปิด FaveShare บนโทรศัพท์"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metinler ve bağlantılar, telefonda FaveShare'i açtığınızda gelir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тексти й посилання надходять, коли ви відкриваєте FaveShare на телефоні."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Văn bản và liên kết sẽ đến khi bạn mở FaveShare trên điện thoại."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在手机上打开 FaveShare 时，文字和链接就会传过来。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在手機上打開 FaveShare 時，文字和連結就會傳過來。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

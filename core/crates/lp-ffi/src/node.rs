@@ -1107,6 +1107,43 @@ impl LocalPocketNode {
         op_result
     }
 
+    /// On a computer, whenever History changes: the text, link or code just copied on one of
+    /// your phones to put on this computer's clipboard, or `None` (see `lp_store::phone_clip`
+    /// for the rule). It is remembered as applied before it is returned, so write it once,
+    /// marked as FaveShare's own write. `local_change_ms`: when the app last noticed a
+    /// clipboard change here that was not its own write (Unix ms), 0 when none since start.
+    pub async fn take_phone_clip_for_clipboard(
+        &self,
+        local_change_ms: u64,
+    ) -> Result<Option<FfiHistoryClip>, FfiError> {
+        let local = (local_change_ms > 0).then_some(local_change_ms);
+        let r: Result<Option<FfiHistoryClip>, FfiError> = self
+            .blocking(move |n| {
+                let store = n.store();
+                let Some(c) = n.take_phone_clip_for_clipboard(local)? else {
+                    return Ok(None);
+                };
+                let from = c.from_device;
+                let mut clip: FfiHistoryClip = c.into();
+                clip.from_device_name = from.map(|d| store.device_display_name(&d));
+                Ok(Some(clip))
+            })
+            .await;
+        if let Ok(Some(c)) = &r {
+            // Ids, kinds and sizes only: never the content.
+            op_note(
+                "clip.phone_pick",
+                &format!(
+                    "clip={} kind={:?} bytes={} → applied",
+                    short(&c.id),
+                    c.kind,
+                    c.byte_size.unwrap_or(0)
+                ),
+            );
+        }
+        r
+    }
+
     /// Stores a small JPEG preview (at most 24 KB) of an image, video or file clip; it goes to
     /// your other devices with the clipboard offer so they show it before downloading.
     pub async fn set_clip_thumbnail(&self, id: String, jpeg: Vec<u8>) -> Result<(), FfiError> {

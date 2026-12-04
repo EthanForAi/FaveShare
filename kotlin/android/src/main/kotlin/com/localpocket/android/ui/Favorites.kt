@@ -70,6 +70,11 @@ fun FavoritesScreen(model: AppModel) {
     var items by remember { mutableStateOf<List<FavoriteSummary>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<FavoriteSummary?>(null) }
+    val platform = LocalPlatform.current
+    /** The row whose long-press menu (Share) is open. */
+    var rowMenu by remember { mutableStateOf<String?>(null) }
+    /** A favorite whose file is not here yet, shared from its row: explain and offer Download. */
+    var blockedShare by remember { mutableStateOf<FavoriteDetail?>(null) }
     var unsharing by remember { mutableStateOf<CollectionInfo?>(null) }
     var naming by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<CollectionInfo?>(null) }
@@ -132,7 +137,16 @@ fun FavoritesScreen(model: AppModel) {
                         onLeading = { scope.launch { model.setPinned(f.id, !f.pinned) } },
                         trailing = t("Delete"), trailingIcon = Icons.Filled.Delete, trailingColor = c.danger, onTrailing = { pendingDelete = f },
                     ) {
-                        FavoriteRow(f, model.transfers[f.id], f.id in model.arrived, Modifier.combinedClickable { model.favoritesPath.add(f.id) }.testTag("favorite.row.${f.title}"))
+                        Box {
+                            FavoriteRow(f, model.transfers[f.id], f.id in model.arrived,
+                                Modifier.combinedClickable(onLongClick = { rowMenu = f.id }) { model.favoritesPath.add(f.id) }.testTag("favorite.row.${f.title}"))
+                            DropdownMenu(rowMenu == f.id, { rowMenu = null }, containerColor = c.surface) {
+                                DropdownMenuItem({ Text(t("Share")) }, {
+                                    rowMenu = null
+                                    scope.launch { shareFavorite(model, platform, f.id)?.let { blockedShare = it } }
+                                }, Modifier.testTag("favorite.share"), leadingIcon = { Icon(Icons.Outlined.Share, null) })
+                            }
+                        }
                     }
                 }
             }
@@ -141,6 +155,7 @@ fun FavoritesScreen(model: AppModel) {
     }
 
     if (model.showAddSheet) AddSheet(model, sel.collectionId) { model.showAddSheet = false }
+    blockedShare?.let { d -> BlockedShareSheet(model, d) { blockedShare = null } }
     pendingDelete?.let { LogScreen("Delete confirm sheet") }
     pendingDelete?.let { f -> DeleteConfirmSheet(f.title, model.groupState?.members.orEmpty(), { scope.launch { model.delete(f.id) } }) { pendingDelete = null } }
     if (naming) PromptDialog(t("New collection"), t("It starts as Only me. Press and hold it to share it with your team."), "", t("Create"),
@@ -258,4 +273,20 @@ fun SwipeRow(
             }
         }
     }, enableDismissFromStartToEnd = leading != null) { content() }
+}
+
+/**
+ * Row menu › Share: the same share sheet as the favorite's screen (text as text, the file under
+ * its name). Returns the favorite when its file is not on this phone yet (the caller explains
+ * with [BlockedShareSheet]), else null.
+ */
+suspend fun shareFavorite(model: AppModel, platform: Platform, id: String): FavoriteDetail? {
+    ActivityLog.ui("Tapped Share (row)")
+    val d = runCatching { model.core.favorite(id) }.getOrElse { model.showError(it); return null }
+    val s = d.summary
+    if (s.kind.isTextual) { platform.shareText(d.body ?: s.title); return null }
+    val p = runCatching { model.core.filePath(s.id) }.getOrNull()
+    if (p == null || !java.io.File(p).isFile) return d
+    platform.shareFile(p, d.filename, d.mime)
+    return null
 }

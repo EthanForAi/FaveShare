@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
         }
         override fun shareText(text: String) = ShareOut.shareText(ctx, text)
         override fun shareFile(path: String, filename: String?, mime: String?) = ShareOut.shareFile(ctx, ShareOut.namedCopy(ctx, path, filename), mime)
+        override fun shareMany(text: String?, files: List<com.localpocket.android.ui.SharedFile>) = ShareOut.shareMany(ctx, text, files)
         override fun viewFile(path: String, filename: String?, mime: String?): Boolean = ShareOut.view(ctx, ShareOut.namedCopy(ctx, path, filename), mime)
         override fun openUrl(url: String) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
         override fun pickPhotos(onPicked: (List<String>) -> Unit) {

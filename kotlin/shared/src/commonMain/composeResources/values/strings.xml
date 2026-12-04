@@ -624,6 +624,7 @@
     <string name="put_all_reminders_in">Put all reminders in</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Put items sent from your other devices on the clipboard</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Put what I copy on my computer on this phone's clipboard</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">Put what I copy on my phone on this Mac's clipboard</string>
     <string name="qr_code">QR code</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">Quick Panel</string>
@@ -819,6 +820,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">Temporary copy · %1$s · cleared after 7 days</string>
     <string name="temporary_image_cache">Temporary image cache</string>
     <string name="text">Text</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">Text and links arrive when you open FaveShare on the phone.</string>
     <string name="text_and_previews_first_big_files_f24ef2">Text and previews first. Big files download when you open them.</string>
     <string name="text_or_link">Text or link</string>
     <string name="text_x_bytes">Text · %1$d bytes</string>

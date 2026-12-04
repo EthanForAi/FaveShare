@@ -320,6 +320,52 @@ final class SendBridgeTests: RustCoreTestCase {
         guard case .ready(let url) = try unwrap(await phone.desktopClipForClipboard()).action else { return XCTFail("not ready") }
         XCTAssertEqual(try Data(contentsOf: url), bytes)
     }
+
+    // MARK: Phone copy → computer clipboard
+
+    // Case: the iPhone copies a text and a link; each reaches the Mac's History, the Mac takes.
+    // Expected: the phone itself always gets nil (phones never); the Mac gets each exactly
+    // once with the exact text, kind and from "iPhone 17"; the second take is nil.
+    func testPhoneTextAndLinkReachTheMacClipboardOnce() async throws {
+        let (mac, phone, _) = try await pair()
+        let id = UUID().uuidString
+        for (content, kind, expected) in [(NewClip.Content.text("milk and eggs \(id)"), FavoriteKind.text, "milk and eggs \(id)"),
+                                          (.link("https://example.com/\(id)"), .link, "https://example.com/\(id)")] {
+            _ = try await phone.recordClip(NewClip(content: content, sourceApp: nil))
+            await eventually("in the Mac's History") { try await mac.history(search: "").contains { $0.text == expected } }
+            let onPhone = await phone.takePhoneClipForClipboard(localChangeMs: 0)
+            XCTAssertNil(onPhone)
+            let c = try unwrap(await mac.takePhoneClipForClipboard(localChangeMs: 0))
+            XCTAssertEqual(c.text, expected)
+            XCTAssertEqual(c.kind, kind)
+            XCTAssertEqual(c.fromDevice, "iPhone 17")
+            let again = await mac.takePhoneClipForClipboard(localChangeMs: 0)
+            XCTAssertNil(again)
+        }
+    }
+
+    // Case: the Mac turns the setting off; the phone copies a text; then a clipboard change the
+    // Mac noticed a minute after the copy; then the setting back on with no change.
+    // Expected: off → nil; change after → nil; on → the text.
+    func testPhoneClipSettingAndLocalChange() async throws {
+        let (mac, phone, _) = try await pair()
+        var s = await mac.settings()
+        XCTAssertTrue(s.desktopClipToClipboard)
+        s.desktopClipToClipboard = false
+        try await mac.updateSettings(s)
+        let text = "for the mac later \(UUID().uuidString)"
+        _ = try await phone.recordClip(NewClip(content: .text(text), sourceApp: nil))
+        await eventually("in the Mac's History") { try await mac.history(search: "").contains { $0.text == text } }
+        let off = await mac.takePhoneClipForClipboard(localChangeMs: 0)
+        XCTAssertNil(off)
+        s.desktopClipToClipboard = true
+        try await mac.updateSettings(s)
+        let later = Int64(Date().timeIntervalSince1970 * 1000) + 60_000
+        let afterLocal = await mac.takePhoneClipForClipboard(localChangeMs: later)
+        XCTAssertNil(afterLocal)
+        let c = await mac.takePhoneClipForClipboard(localChangeMs: 0)
+        XCTAssertEqual(c?.text, text)
+    }
 }
 
 final class Calls: @unchecked Sendable {

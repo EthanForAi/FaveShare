@@ -66,6 +66,10 @@ struct HistoryView: View {
                                onDownload: { download(c) }, onOpen: c.kind.isTextual ? nil : { open(c) },
                                selection: selecting ? selected.contains(c.id) : nil, onToggle: { toggle(c.id) })
                         .contextMenu {
+                            if !selecting, ClipSharePlan.canShare(c) {
+                                Button { share([c]) } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                                    .accessibilityIdentifier("history.share")
+                            }
                             if !selecting, HistorySave.canSaveToCollection(c) {
                                 SaveToCollectionMenu(pick: { d in Task { await model.saveClips([c.id], to: d, clips: clips) } }) {
                                     Label(SaveClipsText.saveToCollection, systemImage: "folder.badge.plus")
@@ -133,12 +137,17 @@ struct HistoryView: View {
         .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line))
     }
 
-    /// Select mode's bar: Cancel, and "Save to collection" for the selected clips.
+    /// Select mode's bar: Cancel, Share and "Save to collection" for the selected clips.
     private var selectionBar: some View {
         HStack(spacing: 12) {
             Button("Cancel") { endSelecting() }
                 .accessibilityIdentifier("history.selectCancel")
             Spacer()
+            Button { share(clips.filter { selected.contains($0.id) }) } label: {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+            .disabled(!clips.contains { selected.contains($0.id) && ClipSharePlan.canShare($0) })
+            .accessibilityIdentifier("history.shareSelected")
             SaveToCollectionMenu(pick: { d in
                 let ids = HistorySave.ordered(selected, in: clips)
                 Task { if await model.saveClips(ids, to: d, clips: clips) { endSelecting() } }
@@ -221,6 +230,34 @@ struct HistoryView: View {
                 model.show(String(localized: "Downloading from \(c.fromDevice ?? String(localized: "your other device"))…"), icon: "arrow.down.circle", tint: LP.sky)
                 await load()
             } catch { model.showError(error) }
+        }
+    }
+
+    /// The system share sheet (WeChat, WhatsApp, Mail…) for one clip or the selected ones, in
+    /// list order (`ClipSharePlan`): texts as one text, a single link as a URL, files that are
+    /// on this iPhone under their names. The user picks the app and sends there.
+    private func share(_ list: [HistoryClip]) {
+        let plan = ClipSharePlan.make(list)
+        ActivityLog.ui("Tapped Share (\(list.count) item(s), \(plan.fileClipIds.count) file(s), \(plan.skipped.count) left out)")
+        Task {
+            var items: [Any] = []
+            if let u = plan.link { items.append(u) }
+            if let t = plan.text { items.append(t) }
+            for id in plan.fileClipIds {
+                guard let c = list.first(where: { $0.id == id }),
+                      case .file(let url) = (try? await model.core.clipContent(id: id)) ?? .unavailable else { continue }
+                items.append(ClipFiles.named(url, clip: c))
+            }
+            guard !items.isEmpty else {
+                if let away = list.first(where: { $0.receivedFile?.downloaded == false }) {
+                    model.show(String(localized: "Download it first: it's still on \(away.fromDevice ?? String(localized: "your other device"))."), icon: "arrow.down.circle", tint: LP.tang)
+                } else {
+                    model.show(String(localized: "This copy is no longer available. Star clips you want to keep."), icon: "star", tint: LP.sun)
+                }
+                return
+            }
+            ShareService.present(items)
+            if selecting { endSelecting() }
         }
     }
 

@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">ضع كل التذكيرات في</string>
     <string name="put_items_sent_from_your_other_devices_15de29">ضع العناصر المرسلة من أجهزتك الأخرى في الحافظة</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">ضع ما أنسخه على الكمبيوتر في حافظة هذا الهاتف</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">ضع ما أنسخه على الهاتف في حافظة هذا الـ Mac</string>
     <string name="qr_code">رمز QR</string>
     <string name="quick_look">نظرة سريعة</string>
     <string name="quick_panel_306480">اللوحة السريعة</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">نسخة مؤقتة · %1$s · تُمسح بعد 7 أيام</string>
     <string name="temporary_image_cache">ذاكرة الصور المؤقتة</string>
     <string name="text">نص</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">تصل النصوص والروابط عند فتح FaveShare على الهاتف.</string>
     <string name="text_and_previews_first_big_files_f24ef2">النصوص والمعاينات أولًا. تُنزَّل الملفات الكبيرة عند فتحها.</string>
     <string name="text_or_link">نص أو رابط</string>
     <string name="text_x_bytes">نص · %1$d بايت</string>

@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">Taruh semua pengingat di</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Taruh item yang dikirim dari perangkat Anda yang lain di papan klip</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Taruh yang saya salin di komputer ke papan klip ponsel ini</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">Taruh yang saya salin di ponsel ke papan klip Mac ini</string>
     <string name="qr_code">Kode QR</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">Panel Cepat</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">Salinan sementara · %1$s · dihapus setelah 7 hari</string>
     <string name="temporary_image_cache">Cache gambar sementara</string>
     <string name="text">Teks</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">Teks dan link tiba saat Anda membuka FaveShare di ponsel.</string>
     <string name="text_and_previews_first_big_files_f24ef2">Teks dan pratinjau lebih dulu. File besar diunduh saat Anda membukanya.</string>
     <string name="text_or_link">Teks atau tautan</string>
     <string name="text_x_bytes">Teks · %1$d byte</string>

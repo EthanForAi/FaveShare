@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">Zet alle herinneringen in</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Onderdelen die je vanaf je andere apparaten stuurt op het klembord zetten</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Wat ik op mijn computer kopieer op het klembord van deze telefoon zetten</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">Wat ik op mijn telefoon kopieer op het klembord van deze Mac zetten</string>
     <string name="qr_code">QR-code</string>
     <string name="quick_look">Quick Look</string>
     <string name="quick_panel_306480">Snelpaneel</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">Tijdelijke kopie · %1$s · gewist na 7 dagen</string>
     <string name="temporary_image_cache">Tijdelijke afbeeldingscache</string>
     <string name="text">Tekst</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">Tekst en links komen binnen als je FaveShare op de telefoon opent.</string>
     <string name="text_and_previews_first_big_files_f24ef2">Eerst tekst en voorvertoningen. Grote bestanden worden gedownload wanneer je ze opent.</string>
     <string name="text_or_link">Tekst of link</string>
     <string name="text_x_bytes">Tekst · bytes: %1$d</string>

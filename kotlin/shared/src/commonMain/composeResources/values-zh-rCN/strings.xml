@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">将所有提醒事项放入</string>
     <string name="put_items_sent_from_your_other_devices_15de29">把从你其他设备发来的内容放到剪贴板</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">把我在电脑上复制的内容放到这部手机的剪贴板</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">把我在手机上复制的内容放到这台 Mac 的剪贴板</string>
     <string name="qr_code">二维码</string>
     <string name="quick_look">快速查看</string>
     <string name="quick_panel_306480">快速面板</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">临时副本 · %1$s · 7 天后清除</string>
     <string name="temporary_image_cache">临时图片缓存</string>
     <string name="text">文字</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">在手机上打开 FaveShare 时，文字和链接就会传过来。</string>
     <string name="text_and_previews_first_big_files_f24ef2">先同步文字和预览，大文件在打开时下载。</string>
     <string name="text_or_link">文字或链接</string>
     <string name="text_x_bytes">文字 · %1$d 字节</string>

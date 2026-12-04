@@ -291,6 +291,26 @@ class HistoryModel(
         toasts.show(SentItems.toast(clips, maxOf(clipIds.size, onClipboard), fromName, onClipboard > 0, { t(it) }, { k, a -> f(k, *a) }), Toasts.Style.SUCCESS)
     }
 
+    /**
+     * Text, a link or code just copied on one of my phones (the core decides: the newest copy,
+     * recent, never over a copy made here after it, `lp_store::phone_clip`): put it on the
+     * clipboard as FaveShare's own write, so History doesn't record it again and it never goes
+     * back to the phone, and say so. [localChangeMs]: the watcher's last clipboard change here
+     * that FaveShare did not write. Returns whether it wrote.
+     */
+    suspend fun applyPhoneClip(localChangeMs: Long): Boolean {
+        val c = runCatching { core.takePhoneClipForClipboard(localChangeMs) }.getOrNull() ?: return false
+        if (!c.kind.isTextual) return false
+        if (!clipboard.write(listOf(ClipWrite.Text(c.text)))) {
+            ActivityLog.info("clip", "Clip from my phone could not be put on the clipboard (${c.kind.name.lowercase()}, ${c.id.take(8)})")
+            return false
+        }
+        ActivityLog.info("clip", "Put a clip from my phone on the clipboard (${c.kind.name.lowercase()}, ${c.id.take(8)})")
+        val name = c.fromDevice ?: t("your other device")
+        toasts.show(SentItems.toast(listOf(c), 1, name, true, { t(it) }, { k, a -> f(k, *a) }), Toasts.Style.SUCCESS)
+        return true
+    }
+
     suspend fun showInFolder(clip: HistoryClip) {
         ActivityLog.ui("Show clip in folder ${clip.id.take(8)}")
         try {

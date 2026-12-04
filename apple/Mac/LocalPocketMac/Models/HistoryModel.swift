@@ -277,6 +277,29 @@ final class HistoryModel {
         return copied
     }
 
+    /// Text, a link or code just copied on one of my phones (the core decides: the newest copy,
+    /// recent, never over a copy made here after it, `lp_store::phone_clip`): put it on the
+    /// clipboard as FaveShare's own write, so History doesn't record it again and it never goes
+    /// back to the phone, and say so. `localChangeMs`: the monitor's last clipboard change here
+    /// that FaveShare did not write. Returns whether it wrote.
+    @discardableResult
+    func applyPhoneClip(localChangeMs: Int64) async -> Bool {
+        guard let c = await core.takePhoneClipForClipboard(localChangeMs: localChangeMs), c.kind.isTextual else { return false }
+        // Already there (the same text pasted over by another route): leave it as it is.
+        if pasteboard.string(forType: .string) == c.text {
+            ActivityLog.info("clip", "Clip from my phone already on the clipboard (\(c.kind.rawValue), \(ActivityLog.short(c.id)))")
+            return false
+        }
+        guard PasteboardWriter.write([c.kind == .link ? .link(c.text) : .text(c.text)], to: pasteboard) else {
+            ActivityLog.info("clip", "Clip from my phone could not be put on the clipboard (\(c.kind.rawValue), \(ActivityLog.short(c.id)))")
+            return false
+        }
+        ActivityLog.info("clip", "Put a clip from my phone on the clipboard (\(c.kind.rawValue), \(ActivityLog.short(c.id)))")
+        let name = c.fromDevice ?? String(localized: "your other device")
+        toasts.show(SendText.arrivalToast(kinds: [c.kind], from: name, copied: true), style: .success)
+        return true
+    }
+
     /// Puts the files of `ids` on the clipboard as one batch (the core names them and keeps them
     /// while they are there), then tells the core which clipboard change is ours. `sent`: items
     /// that were just sent here, which join the batch of a send a moment ago (the result is then

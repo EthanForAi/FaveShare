@@ -207,6 +207,16 @@ interface FaveCore {
     suspend fun desktopClipForClipboard(): DesktopClip?
     /** After writing the clipboard (or showing the "too big" hint): never apply this clip again. */
     suspend fun markDesktopClipApplied(id: String)
+
+    // Phone copy → computer clipboard
+    /**
+     * On a computer, on every History change: the text, link or code just copied on one of my
+     * phones to put on the clipboard, or null (rule in the core, `lp_store::phone_clip`). It is
+     * remembered as applied before it is returned: write it once, marked as FaveShare's own
+     * write. [localChangeMs]: when the app last noticed a clipboard change here that was not its
+     * own write (Unix ms), 0 when none since it started.
+     */
+    suspend fun takePhoneClipForClipboard(localChangeMs: Long): HistoryClip? = null
 }
 
 /**

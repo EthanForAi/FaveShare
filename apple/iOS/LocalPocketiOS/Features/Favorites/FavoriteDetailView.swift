@@ -326,18 +326,23 @@ struct FavoriteDetailView: View {
 
     /// TC21/TC29/TC30: the system share sheet; the user picks the chat and sends in that app.
     private func share(_ d: FavoriteDetail) async {
+        if !(await Self.share(d, model: model)) { showBlockedShare = true }
+    }
+
+    /// The share sheet for a favorite (this screen and the Favorites list's row menu). Returns
+    /// false when its file is not on this iPhone yet (the caller explains with
+    /// `BlockedShareSheet`).
+    static func share(_ d: FavoriteDetail, model: AppModel) async -> Bool {
         let s = d.summary
         if s.kind.isTextual {
             if s.kind == .link, let u = URL(string: d.body ?? "") { ShareService.present([u]) } else { ShareService.present([d.body ?? s.title]) }
-            return
+            return true
         }
-        guard let url = try? await model.core.fileURL(favoriteId: s.id) else {
-            showBlockedShare = true
-            return
-        }
+        guard let url = try? await model.core.fileURL(favoriteId: s.id) else { return false }
         do {
             ShareService.present([try ShareService.namedCopy(of: url, filename: d.filename)])
         } catch { model.showError(error) }
+        return true
     }
 }
 

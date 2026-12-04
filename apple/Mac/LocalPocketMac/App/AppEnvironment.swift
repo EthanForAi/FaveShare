@@ -231,6 +231,7 @@ final class AppEnvironment {
             }
         case .historyChanged:
             Task {
+                await applyPhoneClip()
                 await history.refresh()
                 await library.refreshCounts()
             }
@@ -297,6 +298,24 @@ final class AppEnvironment {
             toasts.show(String(localized: "The device at \(CoreEvent.host(ofAddress: address)) is in another group. Add it with Add my device."),
                         style: .warning)
         }
+    }
+
+    @ObservationIgnored private var phoneClipRunning = false
+    @ObservationIgnored private var phoneClipAskAgain = false
+
+    /// On every History change: text just copied on one of my phones goes on this Mac's
+    /// clipboard (the core decides which, and only once). One at a time; a change during a
+    /// run asks again after it.
+    func applyPhoneClip() async {
+        if phoneClipRunning { phoneClipAskAgain = true; return }
+        phoneClipRunning = true
+        defer { phoneClipRunning = false }
+        repeat {
+            phoneClipAskAgain = false
+            // A copy made here a moment ago (not polled yet) counts as newer.
+            clipboard.checkNow()
+            await history.applyPhoneClip(localChangeMs: clipboard.lastForeignChangeMs)
+        } while phoneClipAskAgain
     }
 
     /// Items another of my devices sent here: activity logs go to `received-logs` (not History

@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.awt.Image
 import java.awt.Toolkit
@@ -41,6 +42,8 @@ interface ClipboardSource {
     fun snapshot(): ClipboardSnapshot?
     /** True when the clipboard holds FaveShare's own write of a batch (checked without reading the content). */
     fun holdsOwnBatch(): Boolean
+    /** True when the clipboard holds any of FaveShare's own writes (checked without reading the content). */
+    fun holdsOwnWrite(): Boolean
 }
 
 /** What FaveShare puts on the clipboard (copy from Favorites, History, the quick panel). */
@@ -89,9 +92,22 @@ class ClipboardMonitor(
     private var job: Job? = null
     private var last: Long = -1
 
+    /**
+     * When the watcher last noticed the clipboard change to something FaveShare did not write
+     * (Unix ms), whether or not History recorded it (a password manager, an excluded app). The
+     * start counts as such a change: what is there was copied before. 0 before [start]. A
+     * phone's copy never replaces a change made here after it (`lp_store::phone_clip`).
+     */
+    @Volatile var lastForeignChangeMs: Long = 0
+        private set
+
+    /** Tests: the clock for [lastForeignChangeMs]. */
+    var now: () -> Long = { System.currentTimeMillis() }
+
     fun start(scope: CoroutineScope) {
         if (job != null) return
         last = runCatching { source.sequence() }.getOrDefault(-1)
+        lastForeignChangeMs = now()
         if (last >= 0) onChange?.invoke(last)
         ActivityLog.info("clip", "clipboard watching started")
         updateAccess()
@@ -111,11 +127,22 @@ class ClipboardMonitor(
         _access.value = a
     }
 
-    /** One poll (public for tests): returns the clips recorded. */
-    suspend fun poll(): List<NewClip> {
+    private val pollLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * Checks the clipboard now instead of waiting for the timer (before a phone's copy is put on
+     * the clipboard, so a copy made here a moment ago counts). Does nothing before [start].
+     */
+    suspend fun checkNow() { if (job != null) runCatching { poll() } }
+
+    /** One poll (public for tests): returns the clips recorded. One at a time (the timer and [checkNow]). */
+    suspend fun poll(): List<NewClip> = pollLock.withLock { pollOnce() }
+
+    private suspend fun pollOnce(): List<NewClip> {
         val seq = source.sequence()
         if (seq == last) return emptyList()
         last = seq
+        if (!runCatching { source.holdsOwnWrite() }.getOrDefault(false)) lastForeignChangeMs = now()
         if (onChange != null && !runCatching { source.holdsOwnBatch() }.getOrDefault(false)) onChange.invoke(seq)
         updateAccess()
         if (_access.value != Access.RUNNING) return emptyList()
@@ -177,6 +204,7 @@ class WindowsClipboard : ClipboardSource, ClipboardWriter {
     override fun sequence(): Long = u.GetClipboardSequenceNumber().toLong() and 0xffffffffL
 
     override fun holdsOwnBatch(): Boolean = u.IsClipboardFormatAvailable(ownBatch)
+    override fun holdsOwnWrite(): Boolean = u.IsClipboardFormatAvailable(own)
 
     private fun <T> open(block: () -> T): T? {
         // Another app may hold the clipboard for a moment: retry briefly.
@@ -299,6 +327,7 @@ class AwtClipboard(private val clipboard: Clipboard = Toolkit.getDefaultToolkit(
     }.getOrDefault(0)
 
     override fun holdsOwnBatch(): Boolean = runCatching { clipboard.getContents(null)?.isDataFlavorSupported(batchFlavor) == true }.getOrDefault(false)
+    override fun holdsOwnWrite(): Boolean = runCatching { clipboard.getContents(null)?.isDataFlavorSupported(ownFlavor) == true }.getOrDefault(false)
 
     override fun snapshot(): ClipboardSnapshot? = runCatching {
         val t = clipboard.getContents(null) ?: return null
@@ -365,6 +394,7 @@ class MemoryClipboard : ClipboardSource, ClipboardWriter {
     override fun sequence() = seq
     override fun snapshot() = current
     override fun holdsOwnBatch() = current?.formats?.contains(ClipFormats.OWN_BATCH) == true
+    override fun holdsOwnWrite() = current?.formats?.contains(ClipFormats.OWN_WRITE) == true
     override fun write(items: List<ClipWrite>): Boolean {
         if (items.isEmpty()) return false
         written.add(items)

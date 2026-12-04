@@ -442,6 +442,9 @@ class RustFaveCore private constructor(
 
     override suspend fun markDesktopClipApplied(id: String) = ffi { node.markDesktopClipApplied(id) }
 
+    override suspend fun takePhoneClipForClipboard(localChangeMs: Long): HistoryClip? =
+        runCatching { ffi { node.takePhoneClipForClipboard(localChangeMs.coerceAtLeast(0).toULong()) } }.getOrNull()?.let(Map::clip)
+
     // Settings and storage
 
     override suspend fun settings(): Settings = io { runCatching { io { node.settings() } }.getOrNull()?.let(Map::settings) ?: Settings() }

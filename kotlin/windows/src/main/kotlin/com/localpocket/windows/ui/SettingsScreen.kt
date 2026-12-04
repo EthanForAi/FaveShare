@@ -63,6 +63,10 @@ fun SettingsScreen(env: AppEnv, embedded: Boolean) {
                     Toggle(s.sentToClipboard, enabled = s.historyEnabled, tag = "settings.sentToClipboard") { v -> scope.launch { m.update { it.copy(sentToClipboard = v) } } }
                 }
                 SDivider()
+                SRow(t("Put what I copy on my phone on this Mac's clipboard"), t("Text and links arrive when you open FaveShare on the phone."), enabled = s.clipboardSync && s.historyEnabled) {
+                    Toggle(s.desktopClipToClipboard, enabled = s.clipboardSync && s.historyEnabled, tag = "settings.phoneClipToClipboard") { v -> scope.launch { m.update { it.copy(desktopClipToClipboard = v) } } }
+                }
+                SDivider()
                 SRow(t("Keep downloaded clipboard files for"), enabled = s.clipboardSync && s.historyEnabled) {
                     MenuButton(f("%lld minutes", s.clipFileMinutes), SettingsModel.clipFileChoices.map { n -> MenuEntry.Item(f("%lld minutes", n)) { scope.launch { m.update { it.copy(clipFileMinutes = n) } } } }, tag = "settings.clipFiles")
                 }

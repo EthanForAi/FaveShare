@@ -22,6 +22,7 @@ import com.localpocket.windows.platform.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /** The platform services the app uses; Windows implementations on Windows, dev/fake ones elsewhere. */
@@ -171,7 +172,7 @@ class AppEnv(
         when (e) {
             // A favorite deleted or restored changes History's star too.
             CoreEvent.LibraryChanged -> { library.libraryChanged(); scope.launch { status.refresh(); history.refresh() }; thumbnails?.kick() }
-            CoreEvent.HistoryChanged -> scope.launch { history.refresh(); library.refreshCounts() }
+            CoreEvent.HistoryChanged -> scope.launch { applyPhoneClip(); history.refresh(); library.refreshCounts() }
             CoreEvent.MembersChanged -> scope.launch { status.refresh(); devices.refresh(); library.libraryChanged() }
             CoreEvent.SyncStatusChanged -> scope.launch { status.refresh(); devices.refresh() }
             is CoreEvent.ItemArrived -> {
@@ -218,6 +219,18 @@ class AppEnv(
                 library.refreshCounts()
             }
         }
+    }
+
+    private val phoneClipLock = kotlinx.coroutines.sync.Mutex()
+
+    /**
+     * On every History change: text just copied on one of my phones goes on this PC's clipboard
+     * (the core decides which, and only once). One at a time.
+     */
+    suspend fun applyPhoneClip(): Boolean = phoneClipLock.withLock {
+        // A copy made here a moment ago (not polled yet) counts as newer.
+        clipboard.checkNow()
+        history.applyPhoneClip(clipboard.lastForeignChangeMs)
     }
 
     // Windows and panel

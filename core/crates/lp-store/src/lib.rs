@@ -26,6 +26,7 @@ mod clips;
 mod desktop_clip;
 mod history;
 mod library;
+mod phone_clip;
 pub mod portable;
 mod rows;
 mod schema;
@@ -49,6 +50,7 @@ pub use desktop_clip::{
     pick_desktop_clip, DesktopClipAction, DesktopClipPick, DesktopClipRules,
     DESKTOP_CLIP_APPLIED_KEEP, DESKTOP_CLIP_AUTO_MAX_BYTES,
 };
+pub use phone_clip::{pick_phone_clip, PhoneClipRules};
 pub use history::{
     CleanupReport, ClipContent, ClipSaveOutcome, HistoryClip, HistoryPolicy, HistoryStore, NewClip,
     StoredAs,

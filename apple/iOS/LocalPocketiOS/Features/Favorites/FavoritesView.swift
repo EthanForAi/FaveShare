@@ -11,6 +11,8 @@ struct FavoritesView: View {
     @State private var items: [FavoriteSummary] = []
     @State private var loaded = false
     @State private var pendingDelete: FavoriteSummary?
+    /// A favorite whose file is not here yet, shared from its row menu: explain and offer Download.
+    @State private var blockedShare: FavoriteDetail?
 
     /// Team collection waiting for "Make Only me" confirmation.
     @State private var unsharing: CollectionInfo?
@@ -51,6 +53,10 @@ struct FavoritesView: View {
                         FavoriteRow(item: f, progress: model.transfers[f.id], fresh: model.arrived.contains(f.id))
                     }
                     .buttonStyle(PressScaleStyle(scale: 0.98))
+                    .contextMenu {
+                        Button { share(f) } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                            .accessibilityIdentifier("favorite.share")
+                    }
                     .listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16))
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
@@ -82,6 +88,7 @@ struct FavoritesView: View {
                 if let id = scope.collectionId, !cs.contains(where: { $0.id == id }) { scope = .all }
             }
             .sheet(isPresented: $model.showAddSheet) { AddSheet(defaultCollection: scope.collectionId) }
+            .sheet(item: $blockedShare) { BlockedShareSheet(detail: $0).logScreen("Share blocked sheet") }
             .sheet(item: $pendingDelete) { f in
                 DeleteConfirmSheet(title: f.title, members: model.myOtherDevices) { Task { await model.delete(id: f.id, title: f.title) } }
                     .logScreen("Delete confirm sheet")
@@ -107,6 +114,17 @@ struct FavoritesView: View {
             } message: { _ in
                 Text("Teammates' devices remove it and its favorites, including ones they added. Copies they already saved elsewhere can't be taken back.")
             }
+        }
+    }
+
+    /// Row menu › Share: the same share sheet as the favorite's screen.
+    private func share(_ f: FavoriteSummary) {
+        ActivityLog.ui("Tapped Share (row)")
+        Task {
+            do {
+                let d = try await model.core.favorite(id: f.id)
+                if !(await FavoriteDetailView.share(d, model: model)) { blockedShare = d }
+            } catch { model.showError(error) }
         }
     }
 

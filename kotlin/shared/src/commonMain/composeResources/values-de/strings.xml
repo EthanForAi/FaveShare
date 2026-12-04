@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">Alle Erinnerungen ablegen in</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Von deinen anderen Geräten gesendete Objekte in die Zwischenablage legen</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Was ich am Computer kopiere, in die Zwischenablage dieses Telefons legen</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">Was ich am Telefon kopiere, auf diesem Mac in die Zwischenablage legen</string>
     <string name="qr_code">QR-Code</string>
     <string name="quick_look">Übersicht</string>
     <string name="quick_panel_306480">Schnellpanel</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">Temporäre Kopie · %1$s · wird nach 7 Tagen gelöscht</string>
     <string name="temporary_image_cache">Temporärer Bild-Cache</string>
     <string name="text">Text</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">Texte und Links kommen an, wenn du FaveShare auf dem Telefon öffnest.</string>
     <string name="text_and_previews_first_big_files_f24ef2">Zuerst Text und Vorschauen. Große Dateien werden geladen, wenn du sie öffnest.</string>
     <string name="text_or_link">Text oder Link</string>
     <string name="text_x_bytes">Text · %1$d Byte</string>

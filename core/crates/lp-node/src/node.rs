@@ -1224,6 +1224,18 @@ impl Node {
         Ok(p)
     }
 
+    /// On a computer, when History changes: the text just copied on one of this person's
+    /// phones to put on the clipboard (`lp_store::phone_clip`), already remembered as applied.
+    pub fn take_phone_clip_for_clipboard(
+        &self,
+        local_change_ms: Option<u64>,
+    ) -> Result<Option<lp_store::HistoryClip>> {
+        Ok(self
+            .inner
+            .store
+            .take_phone_clip_for_clipboard(local_change_ms)?)
+    }
+
     /// Leave the group on this device only: a signed self-removal (pushed to connected
     /// members, so teammates see this device removed), then the group is forgotten and the
     /// library kept. This device can then create or join a group again. Members that were not

@@ -194,6 +194,14 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     func desktopClipForClipboard() async -> DesktopClip?
     /// After writing the clipboard (or showing the "too big" hint): never offer `id` again.
     func markDesktopClipApplied(id: String) async
+
+    // MARK: Phone copy → computer clipboard (1.3)
+    /// Computers, on every `.historyChanged`: the text, link or code just copied on one of my
+    /// phones to put on the clipboard, or nil (rule in the core, `lp_store::phone_clip`). It is
+    /// remembered as applied before it is returned: write it once, as FaveShare's own write.
+    /// `localChangeMs`: when the app last noticed a clipboard change here that was not its own
+    /// write (Unix ms), 0 when none since it started.
+    func takePhoneClipForClipboard(localChangeMs: Int64) async -> HistoryClip?
 }
 
 public extension LocalPocketCore {
@@ -217,6 +225,7 @@ public extension LocalPocketCore {
     func sendKit() async throws -> Data? { nil }
     func desktopClipForClipboard() async -> DesktopClip? { nil }
     func markDesktopClipApplied(id: String) async {}
+    func takePhoneClipForClipboard(localChangeMs: Int64) async -> HistoryClip? { nil }
 
     func createGroup(password: String) async throws {
         try await createGroup(password: password, personName: nil)

@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">Помістити всі нагадування в</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Розміщувати в буфері обміну те, що надіслано з інших ваших пристроїв</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Розміщувати скопійоване на комп’ютері в буфері обміну цього телефона</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">Розміщувати скопійоване на телефоні в буфері обміну цього Mac</string>
     <string name="qr_code">QR-код</string>
     <string name="quick_look">Швидкий перегляд</string>
     <string name="quick_panel_306480">Швидка панель</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">Тимчасова копія · %1$s · очищується через 7 днів</string>
     <string name="temporary_image_cache">Тимчасовий кеш зображень</string>
     <string name="text">Текст</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">Тексти й посилання надходять, коли ви відкриваєте FaveShare на телефоні.</string>
     <string name="text_and_previews_first_big_files_f24ef2">Спершу текст і попередній перегляд. Великі файли завантажуються, коли ви їх відкриваєте.</string>
     <string name="text_or_link">Текст або посилання</string>
     <string name="text_x_bytes">Текст · байтів: %1$d</string>

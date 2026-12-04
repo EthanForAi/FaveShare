@@ -203,6 +203,9 @@ class FakePlatform : Platform {
     override fun copyFile(path: String, filename: String?, mime: String?) { copied.add("file:$filename") }
     override fun shareText(text: String) { shared.add(text) }
     override fun shareFile(path: String, filename: String?, mime: String?) { shared.add("file:$filename") }
+    /** Each [shareMany] call: the text and the files' names, in order. */
+    val sharedMany = ArrayList<Pair<String?, List<String?>>>()
+    override fun shareMany(text: String?, files: List<com.localpocket.android.ui.SharedFile>) { sharedMany.add(text to files.map { it.filename }) }
     override fun viewFile(path: String, filename: String?, mime: String?): Boolean { opened.add(path); return true }
     override fun openUrl(url: String) { opened.add(url) }
     override fun pickPhotos(onPicked: (List<String>) -> Unit) = onPicked(pickedPhotos)

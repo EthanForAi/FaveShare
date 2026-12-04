@@ -31,8 +31,10 @@ pub struct Settings {
     /// Put what another of this person's devices sends here ("Send to …") on the clipboard,
     /// ready to paste. The apps read it; the core only stores it.
     pub sent_to_clipboard: bool,
-    /// On a phone: put what was just copied on one of this person's computers on the phone's
-    /// clipboard when the app opens (see `desktop_clip`). Default on.
+    /// Put what this person just copied on their other devices on this device's clipboard.
+    /// On a phone: a computer's copy, when the app opens (see `desktop_clip`). On a computer:
+    /// text copied on a phone, when it arrives (see `phone_clip`). Default on. Stored under
+    /// its first key, `clips.to_phone_clipboard`.
     pub desktop_clip_to_clipboard: bool,
 }
 

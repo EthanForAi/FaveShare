@@ -878,6 +878,30 @@ class FakeCore(
         if (id !in desktopClipsApplied) desktopClipsApplied.add(id)
     }
 
+    // Phone copy → computer clipboard. The rule lives in the Rust core (lp-store phone_clip.rs);
+    // the fake answers what a test sets in [phoneClipAnswer] once, applying the same gates: the
+    // setting, clipboard sharing and History on, not taken yet, no local change at or after it.
+
+    /** Tests: what [takePhoneClipForClipboard] answers once (null = nothing to apply). */
+    @Volatile var phoneClipAnswer: HistoryClip? = null
+    /** Ids [takePhoneClipForClipboard] returned, in order. */
+    val phoneClipsTaken: MutableList<String> = java.util.Collections.synchronizedList(ArrayList())
+    /** The localChangeMs of each ask, in order. */
+    val phoneClipAsks: MutableList<Long> = java.util.Collections.synchronizedList(ArrayList())
+
+    override suspend fun takePhoneClipForClipboard(localChangeMs: Long): HistoryClip? {
+        phoneClipAsks.add(localChangeMs)
+        if (!settings.desktopClipToClipboard || !sharesClips) return null
+        val c = phoneClipAnswer ?: return null
+        if (c.id in phoneClipsTaken) return null
+        if (localChangeMs > 0 && localChangeMs >= c.copiedAtMs) return null
+        phoneClipsTaken.add(c.id)
+        return c
+    }
+
+    /** Tests: emits HistoryChanged (a clip arrived). */
+    fun simulateHistoryChanged() = emit(CoreEvent.HistoryChanged)
+
     /** Extra targets for previews and UI tests (not backed by a fake: sends to them use [sendHook] or succeed). */
     var demoSendTargets: List<SendTarget> = emptyList()
     /** Tests: decide a send's result (return an outcome or throw); null = the normal fake behaviour. */

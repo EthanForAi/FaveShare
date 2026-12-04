@@ -1297,6 +1297,36 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         lock.withLock { _appliedDesktopClips.append(id) }
     }
 
+    // MARK: Phone copy → computer clipboard (test-controlled)
+
+    /// What `takePhoneClipForClipboard` answers once (tests set it; the real rule lives in the
+    /// core). Nil when the settings are off, the clip was taken already, or `localChangeMs` is
+    /// at or after its copy time, like the core.
+    public var phoneClipAnswer: HistoryClip? {
+        get { lock.withLock { _phoneClipAnswer } }
+        set { lock.withLock { _phoneClipAnswer = newValue } }
+    }
+    private var _phoneClipAnswer: HistoryClip?
+    /// Ids `takePhoneClipForClipboard` returned, in order.
+    public var takenPhoneClips: [String] { lock.withLock { _takenPhoneClips } }
+    private var _takenPhoneClips: [String] = []
+    /// The `localChangeMs` of each ask, in order.
+    public var phoneClipAsks: [Int64] { lock.withLock { _phoneClipAsks } }
+    private var _phoneClipAsks: [Int64] = []
+
+    public func takePhoneClipForClipboard(localChangeMs: Int64) async -> HistoryClip? {
+        lock.withLock {
+            _phoneClipAsks.append(localChangeMs)
+            let s = _settings
+            guard s.clipboardSync, s.historyEnabled, s.desktopClipToClipboard,
+                  let c = _phoneClipAnswer, !_takenPhoneClips.contains(c.id) else { return nil }
+            let copiedMs = Int64(c.copiedAt.timeIntervalSince1970 * 1000)
+            if localChangeMs > 0, localChangeMs >= copiedMs { return nil }
+            _takenPhoneClips.append(c.id)
+            return c
+        }
+    }
+
     /// Tests: emits `.historyChanged` (a download finished, a clip arrived).
     public func simulateHistoryChanged() { emit(.historyChanged) }
 

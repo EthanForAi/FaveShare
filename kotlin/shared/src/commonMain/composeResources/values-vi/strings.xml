@@ -618,6 +618,7 @@
     <string name="put_all_reminders_in">Đặt tất cả lời nhắc vào</string>
     <string name="put_items_sent_from_your_other_devices_15de29">Đưa các mục gửi từ thiết bị khác của bạn vào bảng nhớ tạm</string>
     <string name="put_what_i_copy_on_my_computer_on_this_76b2e9">Đưa nội dung tôi sao chép trên máy tính vào bảng nhớ tạm của điện thoại này</string>
+    <string name="put_what_i_copy_on_my_phone_on_this_mac_ea715e">Đưa nội dung tôi sao chép trên điện thoại vào bảng nhớ tạm của Mac này</string>
     <string name="qr_code">Mã QR</string>
     <string name="quick_look">Xem nhanh</string>
     <string name="quick_panel_306480">Bảng nhanh</string>
@@ -813,6 +814,7 @@
     <string name="temporary_copy_x_cleared_after_7_days">Bản sao tạm thời · %1$s · xóa sau 7 ngày</string>
     <string name="temporary_image_cache">Bộ nhớ đệm ảnh tạm thời</string>
     <string name="text">Văn bản</string>
+    <string name="text_and_links_arrive_when_you_open_dbd4e7">Văn bản và liên kết sẽ đến khi bạn mở FaveShare trên điện thoại.</string>
     <string name="text_and_previews_first_big_files_f24ef2">Văn bản và bản xem trước trước. Tệp lớn được tải xuống khi bạn mở.</string>
     <string name="text_or_link">Văn bản hoặc liên kết</string>
     <string name="text_x_bytes">Văn bản · %1$d byte</string>

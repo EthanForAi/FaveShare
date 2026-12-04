@@ -175,4 +175,49 @@ class DesktopClipCoreTest {
         waitUntil("note offered") { phone.history("").any { it.text == "Gate code 4521" } }
         assertNull(phone.desktopClipForClipboard())
     }
+
+    // Phone copy → computer clipboard (the reverse direction, same cores)
+
+    @Test
+    fun phoneTextReachesTheMacClipboardOnceAndNeverThePhone() = runBlocking {
+        // Case: Ann copies a note and then a link on her Pixel (Windows uses the same call); the
+        // Mac takes after each arrives; the phone takes too; then a local change on the Mac
+        // noticed after a third phone copy.
+        // Expected: the Mac gets "Pick up milk" (TEXT, from "Ann's Pixel"), then null; the link
+        // (LINK), then null; the phone always null; the third copy null when the local change is
+        // later, and nothing after that either (never applied, but no longer newest-and-unblocked).
+        val (mac, phone) = pair()
+        assertNotNull(phone.recordClip(NewClip(NewClip.Content.Text("Pick up milk"), null)))
+        waitUntil("note on the Mac") { mac.history("").any { it.text == "Pick up milk" } }
+        assertNull(phone.takePhoneClipForClipboard(0))
+        val c = assertNotNull(mac.takePhoneClipForClipboard(0))
+        assertEquals("Pick up milk", c.text)
+        assertEquals(FavoriteKind.TEXT, c.kind)
+        assertEquals("Ann's Pixel", c.fromDevice)
+        assertNull(mac.takePhoneClipForClipboard(0))
+
+        assertNotNull(phone.recordClip(NewClip(NewClip.Content.Link("https://example.com/menu"), null)))
+        waitUntil("link on the Mac") { mac.history("").any { it.text == "https://example.com/menu" } }
+        val l = assertNotNull(mac.takePhoneClipForClipboard(0))
+        assertEquals(FavoriteKind.LINK, l.kind)
+        assertEquals("https://example.com/menu", l.text)
+        assertNull(mac.takePhoneClipForClipboard(0))
+
+        assertNotNull(phone.recordClip(NewClip(NewClip.Content.Text("Gate code 4521"), null)))
+        waitUntil("third on the Mac") { mac.history("").any { it.text == "Gate code 4521" } }
+        assertNull(mac.takePhoneClipForClipboard(System.currentTimeMillis() + 60_000))
+    }
+
+    @Test
+    fun macSettingOffMeansNothingForPhoneCopies() = runBlocking {
+        // Case: the Mac turns desktopClipToClipboard off; the phone copies a note; then on again.
+        // Expected: off → null (the note is in the Mac's History); on → the note.
+        val (mac, phone) = pair()
+        mac.updateSettings(mac.settings().copy(desktopClipToClipboard = false))
+        assertNotNull(phone.recordClip(NewClip(NewClip.Content.Text("Swim bag"), null)))
+        waitUntil("note on the Mac") { mac.history("").any { it.text == "Swim bag" } }
+        assertNull(mac.takePhoneClipForClipboard(0))
+        mac.updateSettings(mac.settings().copy(desktopClipToClipboard = true))
+        assertEquals("Swim bag", mac.takePhoneClipForClipboard(0)?.text)
+    }
 }

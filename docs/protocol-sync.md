@@ -260,7 +260,24 @@ ids), and newer than the phone's own newest copy or a Send-to item. Text goes on
 at once; an image or file up to 200 MB is downloaded through the same `asset_want` flow as a
 Download tap (usually already started by the automatic download: one transfer, never two) and
 then put on the clipboard with its type and name; larger files stay a manual Download. The
-automatic download itself never touches any clipboard. Setting `clips.to_phone_clipboard` (default on, phones only, needs `clips.sync`).
+automatic download itself never touches any clipboard. Setting `clips.to_phone_clipboard` (default on, per device, needs `clips.sync`).
+
+**Phone copies on the computer clipboard (no wire change).** The other direction, Mac/Windows
+only. On every History change (and so whenever a phone's copy syncs in) the computer app asks the
+core (`take_phone_clip_for_clipboard`, rule in `lp-store/src/phone_clip.rs`) for the single
+newest clip copied on one of this person's phones (never a teammate's, an unknown device's or
+another computer's). The newest clip from another device decides: if it is not from my phone, or
+it is an image/file, nothing is applied (an older phone text never jumps in). Only text, links
+and code; copied within `clips.file_minutes` (the asleep/offline rule: older copies that arrive
+late are left in History); not applied before (the same `clips.applied` list, marked as it is
+taken); strictly newer than this computer's own newest copy or Send-to item, and than the last
+clipboard change the app noticed but History did not record (`local_change_ms`: app start,
+password managers, excluded apps, a copy not polled yet; the app polls the clipboard first).
+The app writes it as its own write (Mac `ownWriteType`, Windows `FaveShare.OwnWrite`), so the
+watcher never records it and it never goes back to the phone. Phones capture their clipboard
+only when FaveShare opens or comes to the foreground (or Paste); the Share Extension "Send to…"
+is the immediate route. Same setting, `clips.to_phone_clipboard`, now read as "my other devices'
+copies on this clipboard".
 
 `index_request`, `record_reply`, `asset_ack`, `asset_cancel` and `idle` are additions to the
 list in the architecture; `index` gained `more` and `record_reply` replaces "records as reply".
