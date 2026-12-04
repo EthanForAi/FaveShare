@@ -776,6 +776,17 @@ async fn a_route_survives_a_restart() {
     let (mac, mut devs) = my_devices(d.path(), &[("iPhone", DeviceKind::Iphone)]).await;
     let phone = &mut devs[0];
     let mac_id = mac.node.device_id();
+    // The phone records the route once its own dial to the Mac has succeeded, which can be a
+    // moment after the Mac counts the connection (what my_devices waits for; slow on Windows CI).
+    wait_until(10, "the phone kept the route to the Mac", || {
+        phone
+            .node
+            .store()
+            .sent_routes()
+            .unwrap()
+            .contains_key(&mac_id)
+    })
+    .await;
     let routes = phone.node.store().sent_routes().unwrap();
     assert_eq!(routes[&mac_id].endpoints, vec![mac.addr().await]);
     phone.restart(tuning()).await;
