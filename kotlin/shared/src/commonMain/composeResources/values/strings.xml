@@ -202,7 +202,9 @@
     <string name="continue">Continue</string>
     <string name="continue_mac">Continue</string>
     <string name="copied_x_items">Copied %1$d items.</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">Copied %1$d of %2$d. The others aren't on this Mac.</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">Copied on %1$s. Downloads to this Mac and is deleted later.</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">Copied the files. Text isn't copied with them: copy it on its own.</string>
     <string name="copied_x_paste_it_anywhere">Copied “%1$s”. Paste it anywhere.</string>
     <string name="copied_paste_it_anywhere">Copied. Paste it anywhere.</string>
     <string name="copied_paste_it_in_any_app">Copied. Paste it in any app.</string>
@@ -507,6 +509,7 @@
     <string name="no_other_devices_yet">No other devices yet</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">No shared group nearby. Open FaveShare on a device in it, on the same Wi-Fi.</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">No shared group nearby. Open FaveShare on a device in it, on the same network.</string>
+    <string name="none_of_these_are_on_this_mac">None of these are on this Mac.</string>
     <string name="not_asked_yet">Not asked yet</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Not connecting? Enter the device's address</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Not enough free space. Free up %1$s and try again.</string>

@@ -197,7 +197,9 @@
     <string name="continue">Продолжить</string>
     <string name="continue_mac">Продолжить</string>
     <string name="copied_x_items">Скопировано элементов: %1$d.</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">Скопировано %1$d из %2$d. Остальных нет на этом Mac.</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">Скопировано на %1$s. Загрузится на этот Mac и позже удалится.</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">Файлы скопированы. Текст не копируется вместе с ними: скопируйте его отдельно.</string>
     <string name="copied_x_paste_it_anywhere">«%1$s» скопировано. Вставьте куда угодно.</string>
     <string name="copied_paste_it_anywhere">Скопировано. Вставьте куда угодно.</string>
     <string name="copied_paste_it_in_any_app">Скопировано. Вставьте в любом приложении.</string>
@@ -501,6 +503,7 @@
     <string name="no_other_devices_yet">Других устройств пока нет</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">Общих групп поблизости нет. Откройте FaveShare на устройстве из неё в той же сети Wi-Fi.</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">Общих групп поблизости нет. Откройте FaveShare на устройстве из неё в той же сети.</string>
+    <string name="none_of_these_are_on_this_mac">Ни одного из них нет на этом Mac.</string>
     <string name="not_asked_yet">Ещё не запрашивалось</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Не подключается? Введите адрес устройства</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Недостаточно свободного места. Освободите %1$s и повторите попытку.</string>

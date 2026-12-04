@@ -197,7 +197,9 @@
     <string name="continue">متابعة</string>
     <string name="continue_mac">متابعة</string>
     <string name="copied_x_items">تم نسخ %1$d عناصر.</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">تم نسخ %1$d من %2$d. العناصر الأخرى ليست على هذا الـ Mac.</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">نُسخ على %1$s. يُنزَّل إلى جهاز Mac هذا ويُحذف لاحقًا.</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">تم نسخ الملفات. لا يُنسخ النص معها: انسخه وحده.</string>
     <string name="copied_x_paste_it_anywhere">تم نسخ “%1$s”. الصقه في أي مكان.</string>
     <string name="copied_paste_it_anywhere">تم النسخ. الصقه في أي مكان.</string>
     <string name="copied_paste_it_in_any_app">تم النسخ. الصقه في أي تطبيق.</string>
@@ -501,6 +503,7 @@
     <string name="no_other_devices_yet">لا توجد أجهزة أخرى بعد</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">لا توجد مجموعة مشتركة قريبة. افتح FaveShare على جهاز فيها، على شبكة Wi-Fi نفسها.</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">لا توجد مجموعة مشتركة قريبة. افتح FaveShare على جهاز فيها، على الشبكة نفسها.</string>
+    <string name="none_of_these_are_on_this_mac">لا يوجد أي منها على هذا الـ Mac.</string>
     <string name="not_asked_yet">لم يُطلب بعد</string>
     <string name="not_connecting_enter_the_device_s_ca6262">لا يتم الاتصال؟ أدخل عنوان الجهاز</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">لا توجد مساحة خالية كافية. حرّر %1$s وحاول مرة أخرى.</string>

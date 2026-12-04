@@ -314,7 +314,7 @@ final class AppEnvironment {
             phoneClipAskAgain = false
             // A copy made here a moment ago (not polled yet) counts as newer.
             clipboard.checkNow()
-            await history.applyPhoneClip(localChangeMs: clipboard.lastForeignChangeMs)
+            await history.applyPhoneClip(localChangeMs: clipboard.localChangeMs)
         } while phoneClipAskAgain
     }
 

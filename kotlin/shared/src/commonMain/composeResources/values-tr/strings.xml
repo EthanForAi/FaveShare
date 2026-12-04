@@ -197,7 +197,9 @@
     <string name="continue">Devam</string>
     <string name="continue_mac">Devam</string>
     <string name="copied_x_items">%1$d öğe kopyalandı.</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">%2$d öğeden %1$d tanesi kopyalandı. Diğerleri bu Mac'te değil.</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">%1$s üzerinde kopyalandı. Bu Mac'e indirilir ve sonra silinir.</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">Dosyalar kopyalandı. Metin dosyalarla birlikte kopyalanmaz: onu ayrıca kopyalayın.</string>
     <string name="copied_x_paste_it_anywhere">“%1$s” kopyalandı. Her yere yapıştırabilirsiniz.</string>
     <string name="copied_paste_it_anywhere">Kopyalandı. Her yere yapıştırabilirsiniz.</string>
     <string name="copied_paste_it_in_any_app">Kopyalandı. Herhangi bir uygulamaya yapıştırabilirsiniz.</string>
@@ -501,6 +503,7 @@
     <string name="no_other_devices_yet">Henüz başka aygıt yok</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">Yakında paylaşılan grup yok. Aynı Wi-Fi ağında, gruptaki bir aygıtta FaveShare'i açın.</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">Yakında paylaşılan grup yok. Aynı ağda, gruptaki bir aygıtta FaveShare'i açın.</string>
+    <string name="none_of_these_are_on_this_mac">Bunların hiçbiri bu Mac'te değil.</string>
     <string name="not_asked_yet">Henüz sorulmadı</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Bağlanmıyor mu? Aygıtın adresini girin</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Yeterli boş alan yok. %1$s yer açıp tekrar deneyin.</string>

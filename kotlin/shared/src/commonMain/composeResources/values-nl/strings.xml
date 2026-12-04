@@ -197,7 +197,9 @@
     <string name="continue">Ga door</string>
     <string name="continue_mac">Ga door</string>
     <string name="copied_x_items">Gekopieerde onderdelen: %1$d.</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">%1$d van %2$d gekopieerd. De rest staat niet op deze Mac.</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">Gekopieerd op %1$s. Wordt naar deze Mac gedownload en later verwijderd.</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">Bestanden gekopieerd. Tekst wordt niet met bestanden meegekopieerd: kopieer die apart.</string>
     <string name="copied_x_paste_it_anywhere">“%1$s” is gekopieerd. Plak het waar je maar wilt.</string>
     <string name="copied_paste_it_anywhere">Gekopieerd. Plak het waar je maar wilt.</string>
     <string name="copied_paste_it_in_any_app">Gekopieerd. Plak het in een willekeurige app.</string>
@@ -501,6 +503,7 @@
     <string name="no_other_devices_yet">Nog geen andere apparaten</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">Geen gedeelde groep in de buurt. Open FaveShare op een apparaat in die groep, op hetzelfde wifi-netwerk.</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">Geen gedeelde groep in de buurt. Open FaveShare op een apparaat in die groep, op hetzelfde netwerk.</string>
+    <string name="none_of_these_are_on_this_mac">Geen van deze staat op deze Mac.</string>
     <string name="not_asked_yet">Nog niet gevraagd</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Lukt het niet? Voer het adres van het apparaat in</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Onvoldoende vrije ruimte. Maak %1$s vrij en probeer het opnieuw.</string>

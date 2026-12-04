@@ -124,7 +124,11 @@ private fun HistoryList(env: AppEnv) {
         val sel = clips.filter { it.id in h.selection }
         when {
             e.key == Key.Delete -> { scope.launch { h.remove(sel.map { it.id }) }; true }
-            e.key == Key.Enter || (e.isCtrlPressed && e.key == Key.C) -> { sel.firstOrNull()?.let { scope.launch { h.copy(it) } }; true }
+            e.key == Key.Enter -> { sel.firstOrNull()?.let { scope.launch { h.copy(it) } }; true }
+            // Ctrl+C copies the whole selection (in the search field or the side panel's text the
+            // key copies the selected text: this list doesn't have the focus then).
+            e.isCtrlPressed && e.key == Key.C -> { scope.launch { h.copy(sel.map { it.id }) }; true }
+            e.isCtrlPressed && e.key == Key.A -> { h.selectAll(); true }
             e.key == Key.DirectionDown || e.key == Key.DirectionUp -> {
                 val cur = ids.indexOf(sel.lastOrNull()?.id ?: anchor)
                 val next = (if (e.key == Key.DirectionDown) cur + 1 else cur - 1).coerceIn(0, ids.size - 1)
@@ -172,7 +176,7 @@ fun historyMenu(env: AppEnv, selected: List<HistoryClip>): List<MenuEntry> {
                 else MenuEntry.Item(t("Save to Favorites"), enabled = !one.sourceMissing && HistoryModel.canSave(selected)) { scope.launch { h.star(one) } })
             add(MenuEntry.Item(if (one.pinned) t("Unpin") else t("Pin")) { scope.launch { h.togglePin(one) } })
             add(MenuEntry.Separator)
-        }
+        } else add(MenuEntry.Item(f("Copy %lld Items", selected.size)) { scope.launch { h.copy(selected.map { it.id }) } })
         if (HistoryModel.canSave(selected)) add(MenuEntry.Sub(SaveClipsText.saveToCollection, saveToEntries(env, selected.map { it.id })))
         if (one == null) add(MenuEntry.Separator)
         add(MenuEntry.Item(if (selected.size > 1) f("Remove %lld Items", selected.size) else t("Remove"), destructive = true) { scope.launch { h.remove(selected.map { it.id }) } })
@@ -190,7 +194,7 @@ fun saveToEntries(env: AppEnv, ids: List<String>): List<MenuEntry> {
         for (col in cols.filter { !it.team }) add(MenuEntry.Item(col.name) { scope.launch { h.saveTo(ids, col) } })
         val team = cols.filter { it.team }
         if (team.isNotEmpty() && cols.any { !it.team }) add(MenuEntry.Separator)
-        for (col in team) add(MenuEntry.Item(col.name + " · " + t("Team")) { scope.launch { h.saveTo(ids, col) } })
+        for (col in team) add(MenuEntry.Item(collectionPickName(col)) { scope.launch { h.saveTo(ids, col) } })
     }
 }
 
@@ -239,6 +243,7 @@ private fun HistoryInfoPanel(env: AppEnv) {
     val c = Fave.colors
     val scope = rememberCoroutineScope()
     val clip = h.selection.singleOrNull()?.let { id -> h.clips.firstOrNull { it.id == id } }
+    if (h.selection.size > 1) { HistoryBulkPanel(env, h.visibleClips.filter { it.id in h.selection }); return }
     if (clip == null) {
         if (h.visibleClips.isNotEmpty()) Column(Modifier.fillMaxSize().padding(top = 96.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Ic(Icons.Outlined.TouchApp, c.muted, 20.dp); Txt(t("Select an item to see it here."), 13f, color = c.muted)
@@ -280,6 +285,31 @@ private fun HistoryInfoPanel(env: AppEnv) {
                     Txt(HistoryModel.storedLine(clip), 12f, color = c.muted)
                 }
             }
+        }
+    }
+}
+
+/** Several History items selected: copy, save to a collection, remove (the Mac's bulk panel). */
+@Composable
+private fun HistoryBulkPanel(env: AppEnv, selected: List<HistoryClip>) {
+    val h = env.history
+    val c = Fave.colors
+    val scope = rememberCoroutineScope()
+    val ids = selected.map { it.id }
+    Column(Modifier.fillMaxSize().padding(16.dp).testTag("history.bulkPanel"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 70.dp), contentAlignment = Alignment.Center) {
+            selected.take(3).forEachIndexed { i, clip ->
+                Box(Modifier.offset(x = ((i - 1) * 18).dp, y = ((i - 1) * -4).dp)) { HistoryThumb(env, clip, 52.dp) }
+            }
+        }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Txt(SaveClipsText.selected(selected.size), 15f, FontWeight.SemiBold) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) {
+            Pill(t("Copy"), PillKind.PRIMARY, Icons.Outlined.ContentCopy, tag = "history.bulk.copy") { scope.launch { h.copy(ids) } }
+            Pill(t("Remove"), icon = Icons.Outlined.Delete, tint = c.danger, tag = "history.bulk.remove") { scope.launch { h.remove(ids) } }
+        }
+        Card(SaveClipsText.saveToCollection) {
+            if (HistoryModel.canSave(selected)) MenuButton(SaveClipsText.saveToCollection, saveToEntries(env, ids), tag = "history.bulk.saveTo", plain = true)
+            else Txt(SaveClipsText.saveToCollection, 13f, color = c.muted)
         }
     }
 }

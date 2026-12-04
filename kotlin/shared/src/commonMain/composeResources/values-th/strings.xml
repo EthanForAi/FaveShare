@@ -197,7 +197,9 @@
     <string name="continue">ดำเนินการต่อ</string>
     <string name="continue_mac">ดำเนินการต่อ</string>
     <string name="copied_x_items">คัดลอก %1$d รายการแล้ว</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">คัดลอก %1$d จาก %2$d รายการแล้ว รายการอื่นไม่อยู่ใน Mac เครื่องนี้</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">คัดลอกบน %1$s ดาวน์โหลดมาที่ Mac นี้และจะถูกลบภายหลัง</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">คัดลอกไฟล์แล้ว ข้อความจะไม่ถูกคัดลอกไปพร้อมไฟล์ ให้คัดลอกข้อความแยกต่างหาก</string>
     <string name="copied_x_paste_it_anywhere">คัดลอก “%1$s” แล้ว วางได้ทุกที่</string>
     <string name="copied_paste_it_anywhere">คัดลอกแล้ว วางได้ทุกที่</string>
     <string name="copied_paste_it_in_any_app">คัดลอกแล้ว วางในแอปใดก็ได้</string>
@@ -501,6 +503,7 @@
     <string name="no_other_devices_yet">ยังไม่มีอุปกรณ์อื่น</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">ไม่มีกลุ่มที่แชร์อยู่ใกล้ๆ เปิด FaveShare บนอุปกรณ์ในกลุ่มนั้นใน Wi-Fi เดียวกัน</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">ไม่มีกลุ่มที่แชร์อยู่ใกล้ๆ เปิด FaveShare บนอุปกรณ์ในกลุ่มนั้นบนเครือข่ายเดียวกัน</string>
+    <string name="none_of_these_are_on_this_mac">ไม่มีรายการใดอยู่ใน Mac เครื่องนี้</string>
     <string name="not_asked_yet">ยังไม่ได้ถาม</string>
     <string name="not_connecting_enter_the_device_s_ca6262">เชื่อมต่อไม่ได้ใช่ไหม ป้อนที่อยู่ของอุปกรณ์</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">พื้นที่ว่างไม่พอ เพิ่มพื้นที่ว่าง %1$s แล้วลองอีกครั้ง</string>

@@ -197,7 +197,9 @@
     <string name="continue">Continuar</string>
     <string name="continue_mac">Continuar</string>
     <string name="copied_x_items">Elementos copiados: %1$d.</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">Copiados %1$d de %2$d. Los demás no están en este Mac.</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">Copiado en %1$s. Se descarga en este Mac y se borra después.</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">Archivos copiados. El texto no se copia con ellos: cópialo por separado.</string>
     <string name="copied_x_paste_it_anywhere">«%1$s» copiado. Pégalo donde quieras.</string>
     <string name="copied_paste_it_anywhere">Copiado. Pégalo donde quieras.</string>
     <string name="copied_paste_it_in_any_app">Copiado. Pégalo en cualquier app.</string>
@@ -501,6 +503,7 @@
     <string name="no_other_devices_yet">Aún no hay otros dispositivos</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">No hay ningún grupo compartido cerca. Abre FaveShare en un dispositivo del grupo, en la misma red Wi-Fi.</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">No hay ningún grupo compartido cerca. Abre FaveShare en un dispositivo del grupo, en la misma red.</string>
+    <string name="none_of_these_are_on_this_mac">Ninguno de estos está en este Mac.</string>
     <string name="not_asked_yet">Aún no se ha preguntado</string>
     <string name="not_connecting_enter_the_device_s_ca6262">¿No conecta? Introduce la dirección del dispositivo</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">No hay espacio libre suficiente. Libera %1$s e inténtalo de nuevo.</string>

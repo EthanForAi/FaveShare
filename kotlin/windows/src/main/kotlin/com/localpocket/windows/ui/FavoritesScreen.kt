@@ -341,7 +341,7 @@ fun FavoriteMenu(env: AppEnv, ids: List<String>): List<MenuEntry> {
         add(MenuEntry.Sub(t("Move to"), buildList {
             add(MenuEntry.Item(t("Unsorted")) { scope.launch { lib.move(ids, null) } })
             add(MenuEntry.Separator)
-            for (col in lib.collections) add(MenuEntry.Item(col.name) { scope.launch { lib.move(ids, col.id) } })
+            for (col in lib.collections) add(MenuEntry.Item(collectionPickName(col)) { scope.launch { lib.move(ids, col.id) } })
         }))
         add(MenuEntry.Separator)
         add(MenuEntry.Item(t("Delete…"), destructive = true) { lib.requestDelete(ids) })
@@ -382,11 +382,14 @@ private fun BulkPanel(env: AppEnv, ids: List<String>) {
             MenuButton(t("Choose a collection"), buildList {
                 add(MenuEntry.Item(t("Unsorted")) { scope.launch { lib.move(ids, null) } })
                 add(MenuEntry.Separator)
-                for (col in lib.collections) add(MenuEntry.Item(col.name) { scope.launch { lib.move(ids, col.id) } })
+                for (col in lib.collections) add(MenuEntry.Item(collectionPickName(col)) { scope.launch { lib.move(ids, col.id) } })
             }, tag = "bulk.move", plain = true)
         }
     }
 }
+
+/** A collection in a "Move to" or "Save to collection" picker: Team ones marked "Name · Team". */
+fun collectionPickName(col: com.localpocket.core.CollectionInfo): String = if (col.team) col.name + " · " + t("Team") else col.name
 
 /** New text or link (Ctrl+Enter saves). */
 @Composable

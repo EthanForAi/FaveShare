@@ -80,3 +80,78 @@ data class ClipSharePlan(
         }
     }
 }
+
+/**
+ * What Copy (Ctrl+C, the Copy button) puts on the clipboard for **several** selected items, in
+ * History and in Favorites; the same rule as the Mac's `ClipCopyPlan`. One item keeps the app's
+ * single-item Copy.
+ *
+ * - Only text, links and code: their texts in list order, one per line ("\n" between); a single
+ *   link (the only item that can be copied) is flagged [link].
+ * - Any picture, video or file that is here: those files in list order, as one file list
+ *   (CF_HDROP). Text items are left out ([textLeftOut]): a clipboard holding both text and files is
+ *   pasted differently by every app, so files only, and the toast says the text was left out.
+ * - One picture alone: its image data too ([imageData]).
+ * - Files that aren't here (still on another device, original gone, only the name kept) are
+ *   skipped ([skipped]), like the single Copy refuses them.
+ */
+data class ClipCopyPlan(
+    /** The texts joined, when no file is copied (null otherwise or when there is no text). */
+    val text: String? = null,
+    /** [text] is a single link. */
+    val link: Boolean = false,
+    /** Text items in [text], in list order. */
+    val textIds: List<String> = emptyList(),
+    /** Files to copy, in list order. */
+    val fileIds: List<String> = emptyList(),
+    /** Put the picture's image data on the clipboard too: exactly one file, and it is a picture. */
+    val imageData: Boolean = false,
+    /** Text items not copied because files are. */
+    val textLeftOut: Int = 0,
+    /** Files left out: not on this device. */
+    val skipped: List<String> = emptyList(),
+    /** How many items were selected. */
+    val total: Int = 0,
+) {
+    /** One selected item, as the plan needs it. [here]: a file that is on this device now (always true for text). */
+    data class Item(val id: String, val kind: FavoriteKind, val text: String, val here: Boolean)
+
+    companion object {
+        /** [items] in list order. */
+        fun make(items: List<Item>): ClipCopyPlan {
+            val texts = items.filter { it.kind.isTextual }
+            val files = items.filter { !it.kind.isTextual }
+            val skipped = files.filter { !it.here }.map { it.id }
+            val hereFiles = files.filter { it.here }
+            return if (hereFiles.isNotEmpty()) ClipCopyPlan(
+                fileIds = hereFiles.map { it.id },
+                imageData = hereFiles.size == 1 && hereFiles[0].kind == FavoriteKind.IMAGE,
+                textLeftOut = texts.size, skipped = skipped, total = items.size,
+            ) else if (texts.isNotEmpty()) ClipCopyPlan(
+                text = texts.joinToString("\n") { it.text }, link = texts.size == 1 && texts[0].kind == FavoriteKind.LINK,
+                textIds = texts.map { it.id }, skipped = skipped, total = items.size,
+            ) else ClipCopyPlan(skipped = skipped, total = items.size)
+        }
+
+        /** A History clip as a plan item: a file is here once it is on this device and its original is not gone. */
+        fun item(c: HistoryClip): Item = Item(c.id, c.kind, c.text, ClipSharePlan.canShare(c))
+    }
+}
+
+/** The toast after copying several items ([ClipCopyPlan]); Windows says "PC" where the Mac says "Mac". */
+object ClipCopyText {
+    data class Toast(val text: String, val success: Boolean)
+
+    /**
+     * [copied]: items actually put on the clipboard (a file can vanish between plan and write).
+     * Nothing copied: "None of these are on this Mac."; text left out for files: "Copied the files.
+     * Text isn't copied with them: copy it on its own."; some skipped: "Copied 2 of 3. The others
+     * aren't on this Mac."; all: "Copied 3 items." (the only success).
+     */
+    fun toast(plan: ClipCopyPlan, copied: Int): Toast = when {
+        copied == 0 -> Toast(CoreText.l("None of these are on this Mac."), false)
+        plan.textLeftOut > 0 -> Toast(CoreText.l("Copied the files. Text isn't copied with them: copy it on its own."), false)
+        copied < plan.total -> Toast(CoreText.f("Copied %lld of %lld. The others aren't on this Mac.", copied.toLong(), plan.total.toLong()), false)
+        else -> Toast(CoreText.f("Copied %lld items.", copied.toLong()), true)
+    }
+}

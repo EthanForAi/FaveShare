@@ -11,6 +11,15 @@ enum PasteboardWriter {
     /// `changeCount` right after our last write of a batch of received files, per pasteboard name.
     private static var lastOwnBatchChange: [NSPasteboard.Name: Int] = [:]
 
+    /// When the user last copied something through FaveShare (Copy, ⌘C), per pasteboard name
+    /// (Unix ms). Writes FaveShare makes by itself (items sent here, a copy from my phone) don't
+    /// count. Such a copy is a change made here, like one in another app: an older copy from my
+    /// phone must not replace it (`ClipboardMonitor.localChangeMs`).
+    private static var lastUserWrite: [NSPasteboard.Name: Int64] = [:]
+
+    /// Unix ms of the user's last copy through FaveShare on `pb`, 0 if none.
+    static func lastUserWriteMs(_ pb: NSPasteboard) -> Int64 { lastUserWrite[pb.name] ?? 0 }
+
     /// True when the pasteboard still holds what FaveShare wrote last.
     static func holdsOwnWrite(_ pb: NSPasteboard) -> Bool { lastOwnChange[pb.name] == pb.changeCount }
     /// True when the pasteboard still holds a batch FaveShare wrote last (`write(…, batch: true)`):
@@ -40,9 +49,10 @@ enum PasteboardWriter {
     /// their TIFF copies would sit in memory; docs/batch-clipboard.md §3).
     /// `batch: true` for a batch of received files from the core (`filesForClipboard`), whose
     /// change count the caller reports with `clipboardWritten`; every other write is a change
-    /// that ends the batch.
+    /// that ends the batch. `user: false` for writes FaveShare makes by itself (items sent here,
+    /// a copy from my phone); every other write is the user's copy (`lastUserWriteMs`).
     @discardableResult
-    static func write(_ contents: [Content], to pb: NSPasteboard = .general, imageData: Bool = true, batch: Bool = false) -> Bool {
+    static func write(_ contents: [Content], to pb: NSPasteboard = .general, imageData: Bool = true, batch: Bool = false, user: Bool = true) -> Bool {
         guard !contents.isEmpty else { return false }
         pb.clearContents()
         var items: [NSPasteboardItem] = []
@@ -70,6 +80,7 @@ enum PasteboardWriter {
         }
         let ok = pb.writeObjects(items)
         lastOwnChange[pb.name] = pb.changeCount
+        if user, ok { lastUserWrite[pb.name] = Int64((Date().timeIntervalSince1970 * 1000).rounded()) }
         lastOwnBatchChange[pb.name] = batch ? pb.changeCount : nil
         return ok
     }

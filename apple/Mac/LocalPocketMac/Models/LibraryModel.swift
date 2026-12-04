@@ -274,12 +274,19 @@ final class LibraryModel {
     // MARK: Actions on favorites
 
     /// Copies favorites to the pasteboard (text, link or file). Returns false if nothing was copied.
+    /// Several favorites go by `ClipCopyPlan` in list order (texts one per line, or the files
+    /// that are here as one file list; ⌘C and Edit › Copy come here too).
     @discardableResult
     func copy(ids: [String]) async -> Bool {
+        // List order (the selection is a set); ids not in the list (the detail) keep theirs.
+        let listed = items.map(\.id).filter { ids.contains($0) }
+        let ordered = listed + ids.filter { !listed.contains($0) }
+        var details: [FavoriteDetail] = []
+        for id in ordered { if let d = try? await core.favorite(id: id) { details.append(d) } }
+        if details.count > 1 { return copySeveral(details) }
         var contents: [PasteboardWriter.Content] = []
         var title = ""
-        for id in ids {
-            guard let d = try? await core.favorite(id: id) else { continue }
+        for d in details {
             if let c = PasteboardWriter.content(for: d) { contents.append(c); title = d.summary.title }
         }
         guard PasteboardWriter.write(contents, to: pasteboard) else {
@@ -292,6 +299,31 @@ final class LibraryModel {
             toasts.show(String(localized: "Copied \(contents.count) items."), style: .success)
         }
         return true
+    }
+
+    /// Several favorites (`ClipCopyPlan`); the toast is `ClipCopyText`'s.
+    private func copySeveral(_ details: [FavoriteDetail]) -> Bool {
+        func fileHere(_ d: FavoriteDetail) -> URL? {
+            guard let url = d.fileURL, FileManager.default.fileExists(atPath: url.path) else { return nil }
+            return url
+        }
+        let plan = ClipCopyPlan.make(details.map { d in
+            ClipCopyPlan.Item(id: d.id, kind: d.summary.kind, text: d.body ?? d.summary.title,
+                              here: d.summary.kind.isTextual || fileHere(d) != nil)
+        })
+        var copied = 0
+        if let text = plan.text {
+            if PasteboardWriter.write([plan.link ? .link(text) : .text(text)], to: pasteboard) { copied = plan.textIds.count }
+        } else {
+            let contents: [PasteboardWriter.Content] = plan.fileIds.compactMap { id in
+                guard let d = details.first(where: { $0.id == id }), let url = fileHere(d) else { return nil }
+                return .file(url, kind: d.summary.kind)
+            }
+            if PasteboardWriter.write(contents, to: pasteboard, imageData: plan.imageData) { copied = contents.count }
+        }
+        let t = ClipCopyText.toast(plan, copied: copied)
+        toasts.show(t.text, style: t.success ? .success : .warning)
+        return copied > 0
     }
 
     /// Opens a favorite's file in its app (Preview, QuickTime Player…).

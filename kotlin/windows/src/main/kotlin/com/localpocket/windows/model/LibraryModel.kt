@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.localpocket.core.ClipCopyPlan
+import com.localpocket.core.ClipCopyText
 import com.localpocket.core.CollectionInfo
 import com.localpocket.core.ConflictChoice
 import com.localpocket.core.FaveCore
@@ -58,6 +60,8 @@ class LibraryModel(
     companion object { const val PAGE_SIZE = 200 }
 
     var requirePaid: () -> Boolean = { true }
+    /** Called after the user's copy reached the clipboard (see HistoryModel.onUserCopy). */
+    var onUserCopy: () -> Unit = {}
     /** Called after an import (the thumbnail jobs run). */
     var onImported: () -> Unit = {}
 
@@ -248,32 +252,51 @@ class LibraryModel(
         return out
     }
 
+    /**
+     * Copies favorites (Copy, Ctrl+C, Enter). One: its text, link or file. Several, in list order,
+     * by [ClipCopyPlan]: texts one per line, or the files that are here as one CF_HDROP list.
+     */
     suspend fun copy(ids: List<String>): Boolean {
         ActivityLog.ui("Copy ${ids.size} favorite(s)")
-        val contents = ArrayList<ClipWrite>()
-        var n = 0
-        var title = ""
-        for (id in ids) {
-            val d = runCatching { core.favorite(id) }.getOrNull() ?: continue
-            val c = clipContent(d) ?: continue
-            contents.addAll(c); n++; title = d.summary.title
-        }
-        // Several files go together in one CF_HDROP list.
-        val merged = mergeFiles(contents)
-        if (n == 0 || !clipboard.write(merged)) {
+        // List order (the selection is a set); ids not in the list (the detail) keep theirs.
+        val listed = items.map { it.id }.filter { it in ids }
+        val ordered = listed + ids.filter { it !in listed }
+        val details = ordered.mapNotNull { id -> runCatching { core.favorite(id) }.getOrNull() }
+        if (details.size > 1) return copySeveral(details)
+        val d = details.firstOrNull()
+        val c = d?.let(::clipContent)
+        if (d == null || c == null || !clipboard.write(c)) {
             toasts.show(t("This file isn't on this Mac yet."), Toasts.Style.WARNING)
             return false
         }
-        if (n == 1) toasts.show(f("Copied “%@”. Paste it anywhere.", Fmt.short(title, 26)), Toasts.Style.SUCCESS)
-        else toasts.show(f("Copied %lld items.", n), Toasts.Style.SUCCESS)
+        onUserCopy()
+        toasts.show(f("Copied “%@”. Paste it anywhere.", Fmt.short(d.summary.title, 26)), Toasts.Style.SUCCESS)
         return true
     }
 
-    private fun mergeFiles(items: List<ClipWrite>): List<ClipWrite> {
-        val files = items.filterIsInstance<ClipWrite.Files>().flatMap { it.paths }
-        val texts = items.filterIsInstance<ClipWrite.Text>()
-        val images = if (files.size <= 1) items.filterIsInstance<ClipWrite.Image>().take(1) else emptyList()
-        return texts + images + (if (files.isNotEmpty()) listOf(ClipWrite.Files(files)) else emptyList())
+    /** Several favorites ([ClipCopyPlan]); the toast is [ClipCopyText]'s. */
+    private fun copySeveral(details: List<FavoriteDetail>): Boolean {
+        fun fileHere(d: FavoriteDetail): String? = d.filePath?.takeIf { File(it).exists() }
+        val plan = ClipCopyPlan.make(details.map { d ->
+            ClipCopyPlan.Item(d.summary.id, d.summary.kind, d.body ?: d.summary.title, d.summary.kind.isTextual || fileHere(d) != null)
+        })
+        var copied = 0
+        val text = plan.text
+        if (text != null) {
+            if (clipboard.write(listOf(ClipWrite.Text(text)))) copied = plan.textIds.size
+        } else {
+            val paths = plan.fileIds.mapNotNull { id -> details.firstOrNull { it.summary.id == id }?.let(::fileHere) }
+            val items = ArrayList<ClipWrite>()
+            if (paths.isNotEmpty()) items.add(ClipWrite.Files(paths))
+            if (plan.imageData && paths.size == 1) runCatching {
+                javax.imageio.ImageIO.read(File(paths[0]))?.let { items.add(ClipWrite.Image(com.localpocket.windows.platform.Dib.png(it))) }
+            }
+            if (items.isNotEmpty() && clipboard.write(items)) copied = paths.size
+        }
+        if (copied > 0) onUserCopy()
+        val toast = ClipCopyText.toast(plan, copied)
+        toasts.show(toast.text, if (toast.success) Toasts.Style.SUCCESS else Toasts.Style.WARNING)
+        return copied > 0
     }
 
     /** "Save as…": the file under its original (Windows-safe) name, or a text favorite as .txt / .url. */

@@ -244,6 +244,49 @@ final class HistoryModel {
         }
     }
 
+    /// ⌘C, Edit › Copy and Copy on the selection. One clip: `copy(_:)`. Several, in list order,
+    /// by `ClipCopyPlan`: texts joined one per line, or the files that are here as one file list
+    /// (files from my other devices through the core's clipboard batch, under their real names);
+    /// the toast is `ClipCopyText`'s. Marked as FaveShare's own write, so History doesn't record it.
+    func copy(ids: Set<String>) async {
+        let selected = visibleClips.filter { ids.contains($0.id) }
+        guard selected.count > 1 else {
+            if let c = selected.first { await copy(c) }
+            return
+        }
+        let plan = ClipCopyPlan.make(selected.map(ClipCopyPlan.item))
+        var copied = 0
+        if let text = plan.text {
+            if PasteboardWriter.write([plan.link ? .link(text) : .text(text)], to: pasteboard) { copied = plan.textIds.count }
+        } else if !plan.fileIds.isEmpty {
+            let byId = Dictionary(selected.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+            let received = plan.fileIds.filter { byId[$0]?.fromDevice != nil }
+            var batch: [String: URL] = [:]
+            if !received.isEmpty {
+                do {
+                    for f in try await core.filesForClipboard(ids: received) { batch[f.clipId] = f.url }
+                } catch { toasts.show(error: error); return }
+            }
+            var contents: [PasteboardWriter.Content] = []
+            for id in plan.fileIds {
+                guard let c = byId[id] else { continue }
+                if c.fromDevice != nil {
+                    if let url = batch[id] { contents.append(.file(url, kind: c.kind)) }
+                } else if case .file(let url)? = try? await core.clipContent(id: id), FileManager.default.fileExists(atPath: url.path) {
+                    contents.append(.file(url, kind: c.kind))
+                }
+            }
+            if PasteboardWriter.write(contents, to: pasteboard, imageData: plan.imageData, batch: !batch.isEmpty) {
+                if !batch.isEmpty { await core.clipboardWritten(change: pasteboard.changeCount) }
+                copied = contents.count
+            }
+        }
+        ActivityLog.info("clip", "Copied \(copied) of \(plan.total) History items (\(plan.fileIds.isEmpty ? "text" : "files"))")
+        let t = ClipCopyText.toast(plan, copied: copied)
+        toasts.show(t.text, style: t.success ? .success : .warning)
+        if copied < plan.textIds.count + plan.fileIds.count { await refresh() }
+    }
+
     /// Items another of my devices sent here ("Send to …", docs/protocol-send.md §8): refresh,
     /// put them on the clipboard when `toClipboard` (the same marked write as Copy, so the
     /// clipboard monitor doesn't record them again), and say so. Returns whether it copied.
@@ -258,7 +301,7 @@ final class HistoryModel {
             var batch: [HistoryClip]?
             switch SentClipboardPlan.make(arrived) {
             case .text(let t, let link):
-                copied = PasteboardWriter.write([link ? .link(t) : .text(t)], to: pasteboard)
+                copied = PasteboardWriter.write([link ? .link(t) : .text(t)], to: pasteboard, user: false)
             case .picture(let id):
                 // One picture: its image data and its file (files only when it joined earlier ones).
                 batch = await writeBatch([id], in: all, imageData: true, sent: true)
@@ -290,7 +333,7 @@ final class HistoryModel {
             ActivityLog.info("clip", "Clip from my phone already on the clipboard (\(c.kind.rawValue), \(ActivityLog.short(c.id)))")
             return false
         }
-        guard PasteboardWriter.write([c.kind == .link ? .link(c.text) : .text(c.text)], to: pasteboard) else {
+        guard PasteboardWriter.write([c.kind == .link ? .link(c.text) : .text(c.text)], to: pasteboard, user: false) else {
             ActivityLog.info("clip", "Clip from my phone could not be put on the clipboard (\(c.kind.rawValue), \(ActivityLog.short(c.id)))")
             return false
         }
@@ -314,7 +357,7 @@ final class HistoryModel {
             if let clip { written.append(clip) }
         }
         // Image data only for a single picture: with several files, apps would take one picture.
-        guard PasteboardWriter.write(contents, to: pasteboard, imageData: imageData && contents.count == 1, batch: true) else { return nil }
+        guard PasteboardWriter.write(contents, to: pasteboard, imageData: imageData && contents.count == 1, batch: true, user: !sent) else { return nil }
         await core.clipboardWritten(change: pasteboard.changeCount)
         ActivityLog.info("send", "Clipboard batch: \(contents.count) file(s) for \(ids.count) sent")
         return written
