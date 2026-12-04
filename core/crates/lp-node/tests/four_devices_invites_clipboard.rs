@@ -962,15 +962,17 @@ async fn text_copied_on_mac1_reaches_the_three_others_once() {
     down(&all).await;
 }
 
-// Case: one person; Mac1 copies a 40 000-byte file; Phone1 taps it and gets it; Mac1 shuts down for
-// good; Phone2 taps it.
-// Expected: everyone lists the file entry (name, size 40 000) without bytes; Phone1 gets the exact
-// bytes from Mac1; with Mac1 gone, Phone2 still gets the exact bytes (relayed by Phone1, which holds
-// the file).
+// Case: one person; both phones' "Download automatically" at 0 (Never); Mac1 copies a 40 000-byte
+// file; Phone1 taps it and gets it; both Macs shut down for good; Phone2 taps it.
+// Expected: everyone lists the file entry (name, size 40 000); the phones hold no bytes until a tap;
+// Mac2 downloads it by itself (own device, under 200 MB); Phone1 gets the exact bytes from Mac1;
+// with both Macs gone, Phone2 still gets the exact bytes (relayed by Phone1, which holds the file).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn file_clip_downloaded_by_a_phone_after_the_mac_is_gone() {
     let root = tmp();
     let (m1, p1, m2, p2) = one_person(root.path()).await;
+    set_auto_mb(&p1, 0);
+    set_auto_mb(&p2, 0);
     let f = root.path().join("Plan.pdf");
     let data = bytes(7, 40_000);
     std::fs::write(&f, &data).unwrap();
@@ -983,8 +985,14 @@ async fn file_clip_downloaded_by_a_phone_after_the_mac_is_gone() {
     for d in [&p1, &m2, &p2] {
         let c = d.node.store().history().get(&id).unwrap();
         assert_eq!(c.byte_size, Some(40_000));
-        assert!(d.node.store().clip_file(&id).unwrap().is_none());
     }
+    for d in [&p1, &p2] {
+        assert!(d.node.store().clip_file(&id).unwrap().is_none(), "{}", d.name);
+    }
+    wait_until(15, "Mac2 downloads it by itself", || {
+        m2.node.store().clip_file(&id).unwrap().is_some()
+    })
+    .await;
     p1.node.download_clip(&id).unwrap();
     let mut path = None;
     wait_until(15, "Phone1 has it", || {
@@ -994,9 +1002,10 @@ async fn file_clip_downloaded_by_a_phone_after_the_mac_is_gone() {
     .await;
     assert_eq!(std::fs::read(path.unwrap()).unwrap(), data);
     m1.node.shutdown().await;
-    let rest = [&p1, &m2, &p2];
-    settle(10, "Mac1 gone", &rest, || {
-        rest.iter().all(|d| d.online() == 2)
+    m2.node.shutdown().await;
+    let rest = [&p1, &p2];
+    settle(10, "both Macs gone", &rest, || {
+        rest.iter().all(|d| d.online() == 1)
     })
     .await;
     p2.node.download_clip(&id).unwrap();
