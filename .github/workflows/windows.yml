@@ -159,6 +159,7 @@ jobs:
           name: windows-installed-smoke
           path: smoke
           if-no-files-found: warn
+          retention-days: 14
 
       - name: Upload test reports
         if: always()
@@ -172,6 +173,7 @@ jobs:
             kotlin/core/build/test-results
             kotlin/shared/build/reports/tests
             kotlin/shared/build/test-results
+          retention-days: 14
 
       - name: Upload the installer
         if: ${{ !cancelled() }}
@@ -180,6 +182,7 @@ jobs:
           name: FaveShare-msi
           path: kotlin/windows/build/compose/binaries/main/msi/*.msi
           if-no-files-found: error
+          retention-days: 7
 
       - name: Upload the Store MSIX (unsigned, for Partner Center)
         if: ${{ !cancelled() }}
@@ -190,6 +193,7 @@ jobs:
             msix/FaveShare-*.msix
             !msix/*-test.msix
           if-no-files-found: error
+          retention-days: 7
 
       - name: Upload the setup EXE
         if: ${{ !cancelled() }}
@@ -198,3 +202,4 @@ jobs:
           name: FaveShare-exe
           path: kotlin/windows/build/compose/binaries/main/exe/*.exe
           if-no-files-found: error
+          retention-days: 7
