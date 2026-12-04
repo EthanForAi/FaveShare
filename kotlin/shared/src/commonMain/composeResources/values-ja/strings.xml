@@ -197,7 +197,9 @@
     <string name="continue">続ける</string>
     <string name="continue_mac">続ける</string>
     <string name="copied_x_items">%1$d項目をコピーしました。</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">%2$d件中%1$d件をコピーしました。ほかの項目はこのMacにありません。</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">%1$sでコピーされました。このMacにダウンロードされ、あとで削除されます。</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">ファイルをコピーしました。テキストは一緒にコピーされないので、別にコピーしてください。</string>
     <string name="copied_x_paste_it_anywhere">「%1$s」をコピーしました。どこにでもペーストできます。</string>
     <string name="copied_paste_it_anywhere">コピーしました。どこにでもペーストできます。</string>
     <string name="copied_paste_it_in_any_app">コピーしました。どのAppにもペーストできます。</string>
@@ -501,6 +503,7 @@
     <string name="no_other_devices_yet">ほかのデバイスはまだありません</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">近くに共有グループはありません。同じWi-Fiで、グループ内のデバイスでFaveShareを開いてください。</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">近くに共有グループはありません。同じネットワークで、グループ内のデバイスでFaveShareを開いてください。</string>
+    <string name="none_of_these_are_on_this_mac">どれもこのMacにありません。</string>
     <string name="not_asked_yet">未確認</string>
     <string name="not_connecting_enter_the_device_s_ca6262">接続できませんか?デバイスのアドレスを入力</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">空き容量が不足しています。%1$s空けて、もう一度お試しください。</string>

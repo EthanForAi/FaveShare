@@ -197,7 +197,9 @@
     <string name="continue">Tiếp tục</string>
     <string name="continue_mac">Tiếp tục</string>
     <string name="copied_x_items">Đã sao chép %1$d mục.</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">Đã sao chép %1$d/%2$d mục. Các mục còn lại không có trên Mac này.</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">Đã sao chép trên %1$s. Tải về máy Mac này và sẽ bị xóa sau.</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">Đã sao chép các tệp. Văn bản không được sao chép cùng tệp: hãy sao chép riêng.</string>
     <string name="copied_x_paste_it_anywhere">Đã sao chép “%1$s”. Hãy dán vào bất cứ đâu.</string>
     <string name="copied_paste_it_anywhere">Đã sao chép. Hãy dán vào bất cứ đâu.</string>
     <string name="copied_paste_it_in_any_app">Đã sao chép. Hãy dán vào bất kỳ app nào.</string>
@@ -501,6 +503,7 @@
     <string name="no_other_devices_yet">Chưa có thiết bị khác</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">Không có nhóm chia sẻ nào ở gần. Hãy mở FaveShare trên một thiết bị trong nhóm, trên cùng Wi-Fi.</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">Không có nhóm chia sẻ nào ở gần. Hãy mở FaveShare trên một thiết bị trong nhóm, trên cùng mạng.</string>
+    <string name="none_of_these_are_on_this_mac">Không mục nào có trên Mac này.</string>
     <string name="not_asked_yet">Chưa được hỏi</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Không kết nối được? Hãy nhập địa chỉ của thiết bị</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Không đủ dung lượng trống. Hãy giải phóng %1$s rồi thử lại.</string>

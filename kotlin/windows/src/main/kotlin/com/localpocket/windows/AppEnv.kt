@@ -87,6 +87,23 @@ class AppEnv(
     val clipboard = ClipboardMonitor(services.clipboardSource, { cachedSettings }, { history.record(it) },
         onChange = { seq -> scope.launch { core.clipboardChanged(seq) } })
     var sync: SyncCoordinator? = null; private set
+
+    /** When the user last copied through FaveShare (Copy, Ctrl+C; Unix ms, 0 = never). */
+    @Volatile var lastUserCopyMs: Long = 0; private set
+    /** Tests: the clock for [lastUserCopyMs]. */
+    var now: () -> Long = { System.currentTimeMillis() }
+
+    /**
+     * The last change made here: another app's copy (the watcher) or the user's copy through
+     * FaveShare, whichever is later. What the phone → clipboard step passes to the core, so an
+     * older copy from my phone never replaces either (`lp_store::phone_clip`).
+     */
+    val localChangeMs: Long get() = maxOf(clipboard.lastForeignChangeMs, lastUserCopyMs)
+
+    init {
+        history.onUserCopy = { lastUserCopyMs = now() }
+        library.onUserCopy = { lastUserCopyMs = now() }
+    }
     val thumbnails: ThumbnailJobs? = (core as? RustFaveCore)?.let { ThumbnailJobs(it, services.thumbnails, scope) }
 
     // Window state
@@ -230,7 +247,7 @@ class AppEnv(
     suspend fun applyPhoneClip(): Boolean = phoneClipLock.withLock {
         // A copy made here a moment ago (not polled yet) counts as newer.
         clipboard.checkNow()
-        history.applyPhoneClip(clipboard.lastForeignChangeMs)
+        history.applyPhoneClip(localChangeMs)
     }
 
     // Windows and panel

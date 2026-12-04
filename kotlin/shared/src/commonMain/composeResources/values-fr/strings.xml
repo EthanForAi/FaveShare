@@ -197,7 +197,9 @@
     <string name="continue">Continuer</string>
     <string name="continue_mac">Continuer</string>
     <string name="copied_x_items">Éléments copiés : %1$d.</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">%1$d sur %2$d copiés. Les autres ne sont pas sur ce Mac.</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">Copié sur %1$s. Se télécharge sur ce Mac et sera supprimé plus tard.</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">Fichiers copiés. Le texte n’est pas copié avec eux : copiez-le séparément.</string>
     <string name="copied_x_paste_it_anywhere">« %1$s » copié. Collez-le où vous voulez.</string>
     <string name="copied_paste_it_anywhere">Copié. Collez-le où vous voulez.</string>
     <string name="copied_paste_it_in_any_app">Copié. Collez-le dans n’importe quelle app.</string>
@@ -501,6 +503,7 @@
     <string name="no_other_devices_yet">Aucun autre appareil pour l’instant</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">Aucun groupe partagé à proximité. Ouvrez FaveShare sur un appareil du groupe, sur le même Wi-Fi.</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">Aucun groupe partagé à proximité. Ouvrez FaveShare sur un appareil du groupe, sur le même réseau.</string>
+    <string name="none_of_these_are_on_this_mac">Aucun de ces éléments n’est sur ce Mac.</string>
     <string name="not_asked_yet">Pas encore demandé</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Ça ne se connecte pas ? Saisissez l’adresse de l’appareil</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Espace libre insuffisant. Libérez %1$s et réessayez.</string>

@@ -197,7 +197,9 @@
     <string name="continue">Lanjutkan</string>
     <string name="continue_mac">Lanjutkan</string>
     <string name="copied_x_items">%1$d item disalin.</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">%1$d dari %2$d disalin. Sisanya tidak ada di Mac ini.</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">Disalin di %1$s. Diunduh ke Mac ini dan dihapus nanti.</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">File disalin. Teks tidak disalin bersama file: salin teks secara terpisah.</string>
     <string name="copied_x_paste_it_anywhere">“%1$s” disalin. Tempel di mana saja.</string>
     <string name="copied_paste_it_anywhere">Disalin. Tempel di mana saja.</string>
     <string name="copied_paste_it_in_any_app">Disalin. Tempel di app mana pun.</string>
@@ -501,6 +503,7 @@
     <string name="no_other_devices_yet">Belum ada perangkat lain</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">Tidak ada grup bersama di sekitar. Buka FaveShare di perangkat dalam grup itu, di Wi-Fi yang sama.</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">Tidak ada grup bersama di sekitar. Buka FaveShare di perangkat dalam grup itu, di jaringan yang sama.</string>
+    <string name="none_of_these_are_on_this_mac">Tidak satu pun ada di Mac ini.</string>
     <string name="not_asked_yet">Belum ditanyakan</string>
     <string name="not_connecting_enter_the_device_s_ca6262">Tidak tersambung? Masukkan alamat perangkat</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">Ruang kosong tidak cukup. Kosongkan %1$s lalu coba lagi.</string>

@@ -248,11 +248,19 @@ struct FavoriteMenu: View {
             Button("Unsorted") { ActivityLog.ui("Tapped Unsorted"); Task { await lib.move(ids: ids, to: nil) } }
             Divider()
             ForEach(lib.collections) { c in
-                Button(c.name) { Task { await lib.move(ids: ids, to: c.id) } }
+                Button { Task { await lib.move(ids: ids, to: c.id) } } label: { CollectionPickLabel(collection: c) }
             }
         }
         Divider()
         Button("Delete…", role: .destructive) { ActivityLog.ui("Tapped Delete…"); lib.requestDelete(ids: ids) }
+    }
+}
+
+/// A collection in a "Move to" or "Save to collection" picker: Team ones with the team symbol.
+struct CollectionPickLabel: View {
+    let collection: CollectionInfo
+    var body: some View {
+        if collection.team { Label(collection.name, systemImage: "person.2.fill") } else { Text(collection.name) }
     }
 }
 
@@ -289,7 +297,7 @@ struct BulkPanel: View {
                 Menu {
                     Button("Unsorted") { ActivityLog.ui("Tapped Unsorted"); Task { await lib.move(ids: ids, to: nil) } }
                     Divider()
-                    ForEach(lib.collections) { c in Button(c.name) { Task { await lib.move(ids: ids, to: c.id) } } }
+                    ForEach(lib.collections) { c in Button { Task { await lib.move(ids: ids, to: c.id) } } label: { CollectionPickLabel(collection: c) } }
                 } label: {
                     Text("Choose a collection")
                 }

@@ -154,7 +154,8 @@ final class LibraryTeamTests: XCTestCase {
 
     func test_copy_favorites_to_the_pasteboard() async throws {
         // Case: copy one text favorite; copy it with a link; copy a file whose bytes are not on this Mac (unknown id only).
-        // Expected: "Copied “…”. Paste it anywhere." with the text; "Copied 2 items." with two pasteboard items;
+        // Expected: "Copied “…”. Paste it anywhere." with the text; "Copied 2 items." with one pasteboard item holding
+        // both texts one per line in list order (the pinned "School pickup" first, then the link; ClipCopyPlan);
         // nothing copyable → "This file isn't on this Mac yet." and false.
         let (_, toasts, lib, pb) = make()
         await lib.reload()
@@ -167,7 +168,9 @@ final class LibraryTeamTests: XCTestCase {
         let two = await lib.copy(ids: [text.id, link.id])
         XCTAssertTrue(two)
         XCTAssertEqual(toasts.current?.message, "Copied 2 items.")
-        XCTAssertEqual(pb.pasteboardItems?.count, 2)
+        XCTAssertEqual(pb.pasteboardItems?.count, 1)
+        XCTAssertEqual(pb.string(forType: .string),
+                       "Pickup is at 3:15 at the north gate. Grandma has the pickup card on Tuesdays and Thursdays, and Leo has swimming on Fridays.\nhttps://uniforms.example/pricing")
         let none = await lib.copy(ids: ["missing"])
         XCTAssertFalse(none)
         XCTAssertEqual(toasts.current?.message, "This file isn't on this Mac yet.")

@@ -197,7 +197,9 @@
     <string name="continue">繼續</string>
     <string name="continue_mac">繼續</string>
     <string name="copied_x_items">已複製 %1$d 項。</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">已複製 %2$d 項中的 %1$d 項。其餘的不在這台 Mac 上。</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">在 %1$s 上拷貝。下載到這部 Mac，稍後會刪除。</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">已複製檔案。文字不會和檔案一起複製，請單獨複製。</string>
     <string name="copied_x_paste_it_anywhere">已複製「%1$s」，可在任意位置貼上。</string>
     <string name="copied_paste_it_anywhere">已複製，可在任意位置貼上。</string>
     <string name="copied_paste_it_in_any_app">已複製，可在任意 App 中貼上。</string>
@@ -501,6 +503,7 @@
     <string name="no_other_devices_yet">還沒有其他裝置</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">附近沒有共享群組。請在同一 Wi-Fi 下、群組內的裝置上開啟 FaveShare。</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">附近沒有共享群組。請在同一網路下、群組內的裝置上開啟 FaveShare。</string>
+    <string name="none_of_these_are_on_this_mac">這些都不在這台 Mac 上。</string>
     <string name="not_asked_yet">尚未詢問</string>
     <string name="not_connecting_enter_the_device_s_ca6262">連不上？輸入裝置的位址</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">可用空間不足。請騰出 %1$s 後再試一次。</string>

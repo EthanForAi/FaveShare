@@ -96,7 +96,7 @@ class HistoryFavoritesUiTest {
         // Case: menus for a plain clip, a favorited clip, a picture still on the Mac (over the auto-download limit), and a selection of 2; the
         // "Save to collection" picker.
         // Expected: plain: Copy, Save to Favorites, Pin, Save to collection, Remove; favorited: "Remove from Favorites";
-        // the not-downloaded picture: no "Save to collection"; a selection: "Save to collection" then "Remove 2 Items";
+        // the not-downloaded picture: no "Save to collection"; a selection: "Copy 2 Items", "Save to collection", then "Remove 2 Items";
         // picker: Unsorted, —, Trip to Lisbon, —, Recipes · Team (Only me before Team).
         val app = TestApp()
         val mac = FakeCore("MacBook Air", DeviceKind.MAC, seed = false)
@@ -112,7 +112,7 @@ class HistoryFavoritesUiTest {
         val pic = app.env.history.clips.first { it.receivedFile?.downloaded == false }
         assertFalse(labels(historyMenu(app.env, listOf(pic))).contains("Save to collection"))
         val two = app.env.history.clips.filter { it.receivedFile == null }.take(2)
-        assertEquals(listOf("Save to collection", "—", "Remove 2 Items"), labels(historyMenu(app.env, two)))
+        assertEquals(listOf("Copy 2 Items", "Save to collection", "—", "Remove 2 Items"), labels(historyMenu(app.env, two)))
         assertEquals(listOf("Unsorted", "—", "Trip to Lisbon", "—", "Recipes · Team"), labels(saveToEntries(app.env, two.map { it.id })))
     }
 

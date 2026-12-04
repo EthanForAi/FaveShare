@@ -137,6 +137,9 @@ struct HistoryScreen: View {
                         .disabled(!c.favorited && c.sourceMissing)
                     Button(c.pinned ? "Unpin" : "Pin") { Task { await h.togglePin(c) } }
                 }
+                if selected.count > 1 {
+                    Button("Copy \(selected.count) Items") { ActivityLog.ui("Tapped Copy \(selected.count) Items"); Task { await h.copy(ids: Set(selected.map(\.id))) } }
+                }
                 if selected.contains(where: HistoryModel.canSaveToCollection) {
                     SaveToCollectionMenu(ids: Set(selected.map(\.id)))
                 }
@@ -148,6 +151,13 @@ struct HistoryScreen: View {
                 if let c = clips.first(where: { ids.contains($0.id) }) { Task { await h.primaryAction(c) } }
             }
             .onDeleteCommand { Task { await h.remove(ids: Array(h.selection)) } }
+            // ⌘C and Edit › Copy while the list has focus (in the search field or the side
+            // panel's text they copy the selected text as usual).
+            .onCopyCommand {
+                ActivityLog.ui("Copy command on \(h.selection.count) History item(s)")
+                Task { await h.copy(ids: h.selection) }
+                return []
+            }
             .accessibilityLabel(Text("History"))
         }
     }
@@ -302,9 +312,7 @@ struct SaveToCollectionMenu: View {
             Button(CoreText.unsorted) { ActivityLog.ui("Tapped Unsorted"); Task { await env.history.saveClips(ids: ids, to: nil) } }
             Divider()
             ForEach(env.library.collections) { c in
-                Button { Task { await env.history.saveClips(ids: ids, to: c) } } label: {
-                    if c.team { Label(c.name, systemImage: "person.2.fill") } else { Text(c.name) }
-                }
+                Button { Task { await env.history.saveClips(ids: ids, to: c) } } label: { CollectionPickLabel(collection: c) }
             }
         } label: {
             if iconOnly { Image(systemName: "folder.badge.plus") } else { Text(SaveClipsText.saveToCollection) }
@@ -331,6 +339,16 @@ private struct HistoryBulkPanel: View {
             .frame(maxWidth: .infinity, minHeight: 70)
             Text(SaveClipsText.selected(ids.count)).font(LP.display(15, .semibold)).foregroundStyle(LP.ink)
                 .frame(maxWidth: .infinity, alignment: .center)
+            HStack(spacing: 6) {
+                Button { ActivityLog.ui("Tapped Copy"); Task { await env.history.copy(ids: ids) } } label: { Label("Copy", systemImage: "doc.on.doc") }
+                    .buttonStyle(.primaryPill)
+                    .accessibilityIdentifier("history.bulk.copy")
+                Button { ActivityLog.ui("Tapped Remove"); Task { await env.history.remove(ids: Array(ids)) } } label: { Label("Remove", systemImage: "trash") }
+                    .buttonStyle(.ghostPill)
+                    .foregroundStyle(LP.danger)
+                    .accessibilityIdentifier("history.bulk.remove")
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
             Card(title: LocalizedStringKey(SaveClipsText.saveToCollection)) {
                 SaveToCollectionMenu(ids: ids)
                     .menuStyle(.borderlessButton)

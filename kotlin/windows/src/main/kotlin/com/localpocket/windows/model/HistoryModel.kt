@@ -13,6 +13,8 @@ import com.localpocket.core.HistoryClip
 import com.localpocket.core.KindFilter
 import com.localpocket.core.NewClip
 import com.localpocket.core.CollectionInfo
+import com.localpocket.core.ClipCopyPlan
+import com.localpocket.core.ClipCopyText
 import com.localpocket.core.SaveClipsText
 import com.localpocket.shared.state.SentItems
 import com.localpocket.windows.f
@@ -40,6 +42,12 @@ class HistoryModel(
     private val scope: CoroutineScope,
 ) {
     var requirePaid: () -> Boolean = { true }
+    /**
+     * Called after the user's own copy through FaveShare (Copy, Ctrl+C) reached the clipboard: a
+     * change made here, which an older copy from my phone must not replace (AppEnv). Not called
+     * for writes FaveShare makes by itself (items sent here, a copy from my phone).
+     */
+    var onUserCopy: () -> Unit = {}
 
     var clips by mutableStateOf<List<HistoryClip>>(emptyList()); private set
     var search by mutableStateOf(""); private set
@@ -195,7 +203,10 @@ class HistoryModel(
         } catch (e: Exception) { toasts.show(e) }
     }
 
-    private fun writeText(kind: FavoriteKind, text: String) = clipboard.write(listOf(ClipWrite.Text(text)))
+    private fun writeText(kind: FavoriteKind, text: String) = userWrite(listOf(ClipWrite.Text(text)))
+
+    /** The user's copy: written, then [onUserCopy]. */
+    private fun userWrite(items: List<ClipWrite>): Boolean = clipboard.write(items).also { if (it) onUserCopy() }
 
     suspend fun copy(clip: HistoryClip) {
         ActivityLog.ui("Copy clip ${clip.id.take(8)}")
@@ -223,7 +234,7 @@ class HistoryModel(
                     refresh()
                     return
                 }
-                if (clipboard.write(fileWrites(listOf(f.path), picture = clip.kind == FavoriteKind.IMAGE) + ClipWrite.BatchMark)) core.clipboardWritten(clipboard.sequence())
+                if (userWrite(fileWrites(listOf(f.path), picture = clip.kind == FavoriteKind.IMAGE) + ClipWrite.BatchMark)) core.clipboardWritten(clipboard.sequence())
                 toasts.show(f("Copied “%@”. Paste it anywhere.", Fmt.short(File(f.path).name, 26)), Toasts.Style.SUCCESS)
             } catch (e: Exception) { toasts.show(e) }
             return
@@ -232,7 +243,7 @@ class HistoryModel(
             when (val c = core.clipContent(clip.id)) {
                 is ClipContent.Text -> { writeText(clip.kind, c.text); toasts.show(t("Copied. Paste it anywhere."), Toasts.Style.SUCCESS) }
                 is ClipContent.File -> {
-                    clipboard.write(fileWrites(listOf(c.path), picture = clip.kind == FavoriteKind.IMAGE))
+                    userWrite(fileWrites(listOf(c.path), picture = clip.kind == FavoriteKind.IMAGE))
                     toasts.show(f("Copied “%@”. Paste it anywhere.", Fmt.short(File(c.path).name, 26)), Toasts.Style.SUCCESS)
                 }
                 ClipContent.Unavailable -> {
@@ -242,6 +253,50 @@ class HistoryModel(
             }
         } catch (e: Exception) { toasts.show(e) }
     }
+
+    /**
+     * Ctrl+C and Copy on the selection. One clip: [copy]. Several, in list order, by [ClipCopyPlan]:
+     * texts joined one per line, or the files that are here as one CF_HDROP (files from my other
+     * devices through the core's clipboard batch, under their real names); the toast is
+     * [ClipCopyText]'s. Marked as FaveShare's own write, so History doesn't record it.
+     */
+    suspend fun copy(ids: Collection<String>) {
+        val selected = visibleClips.filter { it.id in ids }
+        if (selected.size <= 1) { selected.firstOrNull()?.let { copy(it) }; return }
+        ActivityLog.ui("Copy ${selected.size} clips")
+        val plan = ClipCopyPlan.make(selected.map(ClipCopyPlan::item))
+        var copied = 0
+        val text = plan.text
+        if (text != null) {
+            if (userWrite(listOf(ClipWrite.Text(text)))) copied = plan.textIds.size
+        } else if (plan.fileIds.isNotEmpty()) {
+            val byId = selected.associateBy { it.id }
+            val received = plan.fileIds.filter { byId[it]?.fromDevice != null }
+            val batch = try {
+                if (received.isEmpty()) emptyMap() else core.filesForClipboard(received).associate { it.clipId to it.path }
+            } catch (e: Exception) { toasts.show(e); return }
+            val paths = ArrayList<String>()
+            for (id in plan.fileIds) {
+                val c = byId[id] ?: continue
+                if (c.fromDevice != null) batch[id]?.let { paths.add(it) }
+                else (runCatching { core.clipContent(id) }.getOrNull() as? ClipContent.File)?.path?.takeIf { File(it).exists() }?.let { paths.add(it) }
+            }
+            if (paths.isNotEmpty()) {
+                val items = fileWrites(paths, picture = plan.imageData && paths.size == 1) + (if (batch.isNotEmpty()) listOf(ClipWrite.BatchMark) else emptyList())
+                if (userWrite(items)) {
+                    if (batch.isNotEmpty()) core.clipboardWritten(clipboard.sequence())
+                    copied = paths.size
+                }
+            }
+        }
+        ActivityLog.info("clip", "copied $copied of ${plan.total} History items (${if (plan.fileIds.isEmpty()) "text" else "files"})")
+        val t = ClipCopyText.toast(plan, copied)
+        toasts.show(t.text, if (t.success) Toasts.Style.SUCCESS else Toasts.Style.WARNING)
+        if (copied < plan.textIds.size + plan.fileIds.size) refresh()
+    }
+
+    /** Selects every clip shown (Ctrl+A in the list). */
+    fun selectAll() { selection = visibleClips.map { it.id }.toSet() }
 
     /** The files, plus the picture's image data for one picture (pastes into chats and documents). */
     private fun fileWrites(paths: List<String>, picture: Boolean): List<ClipWrite> {

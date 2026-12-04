@@ -197,7 +197,9 @@
     <string name="continue">जारी रखें</string>
     <string name="continue_mac">जारी रखें</string>
     <string name="copied_x_items">कॉपी किए गए आइटम: %1$d।</string>
+    <string name="copied_x_of_x_the_others_aren_t_on_this_73480f">%2$d में से %1$d कॉपी किए गए। बाकी इस Mac पर नहीं हैं।</string>
     <string name="copied_on_x_downloads_to_this_mac_and_is_336e52">%1$s पर कॉपी किया गया। इस Mac पर डाउनलोड होता है और बाद में हटा दिया जाता है।</string>
+    <string name="copied_the_files_text_isn_t_copied_with_9ea2e4">फ़ाइलें कॉपी की गईं। टेक्स्ट उनके साथ कॉपी नहीं होता: उसे अलग से कॉपी करें।</string>
     <string name="copied_x_paste_it_anywhere">“%1$s” कॉपी किया गया। इसे कहीं भी पेस्ट करें।</string>
     <string name="copied_paste_it_anywhere">कॉपी किया गया। इसे कहीं भी पेस्ट करें।</string>
     <string name="copied_paste_it_in_any_app">कॉपी किया गया। इसे किसी भी ऐप में पेस्ट करें।</string>
@@ -501,6 +503,7 @@
     <string name="no_other_devices_yet">अभी कोई अन्य डिवाइस नहीं</string>
     <string name="no_shared_group_nearby_open_faveshare_on_0c1b22">आस-पास कोई साझा समूह नहीं है। उसी Wi-Fi पर, उस समूह के किसी डिवाइस पर FaveShare खोलें।</string>
     <string name="no_shared_group_nearby_open_faveshare_on_26d9ea">आस-पास कोई साझा समूह नहीं है। उसी नेटवर्क पर, उस समूह के किसी डिवाइस पर FaveShare खोलें।</string>
+    <string name="none_of_these_are_on_this_mac">इनमें से कोई भी इस Mac पर नहीं है।</string>
     <string name="not_asked_yet">अभी पूछा नहीं गया</string>
     <string name="not_connecting_enter_the_device_s_ca6262">कनेक्ट नहीं हो रहा? डिवाइस का पता दर्ज करें</string>
     <string name="not_enough_free_space_free_up_x_and_try_a6b06a">पर्याप्त खाली जगह नहीं है। %1$s खाली करें और फिर कोशिश करें।</string>

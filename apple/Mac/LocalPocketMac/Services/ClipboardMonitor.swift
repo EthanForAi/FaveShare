@@ -53,6 +53,11 @@ final class ClipboardMonitor {
     /// phone's copy never replaces a change made here after it (`lp_store::phone_clip`).
     @ObservationIgnored private(set) var lastForeignChangeMs: Int64 = 0
 
+    /// The last change made here: another app's copy (`lastForeignChangeMs`) or the user's copy
+    /// through FaveShare (Copy, ⌘C; `PasteboardWriter.lastUserWriteMs`), whichever is later.
+    /// What the phone → clipboard step passes to the core.
+    var localChangeMs: Int64 { max(lastForeignChangeMs, PasteboardWriter.lastUserWriteMs(pasteboard)) }
+
     static let consentKey = "LPClipboardConsent"
 
     init(pasteboard: NSPasteboard = .general, settings: @escaping () -> Settings, record: @escaping @MainActor (NewClip) async -> Void) {

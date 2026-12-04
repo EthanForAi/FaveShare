@@ -101,3 +101,99 @@ public struct ClipSharePlan: Equatable, Sendable {
         return true
     }
 }
+
+/// What Copy (⌘C / Ctrl+C, Edit › Copy, the Copy button) puts on the clipboard for **several**
+/// selected items, in History and in Favorites, on the Mac and on Windows. One item keeps each
+/// app's own single-item Copy. The rule:
+///
+/// - Only text, links and code: their texts in list order, one per line ("\n" between). A single
+///   link (the only item that can be copied) also goes as a URL.
+/// - Any picture, video or file that is here: those files in list order, as one file list (Mac:
+///   one pasteboard item per file; Windows: one CF_HDROP). Text items are left out
+///   (`textLeftOut`): a clipboard holding both text and files is pasted differently by every app,
+///   so files only, and the toast says the text was left out.
+/// - One picture alone: its image data too (pastes into chats and documents).
+/// - Files that aren't here (still on another device, original gone, only the name kept) are
+///   skipped (`skipped`), like the single Copy refuses them.
+public struct ClipCopyPlan: Equatable, Sendable {
+    /// One selected item, as the plan needs it.
+    public struct Item: Equatable, Sendable {
+        public var id: String
+        public var kind: FavoriteKind
+        /// The text (text, link, code); ignored for files.
+        public var text: String
+        /// A file that is on this device now (always true for text).
+        public var here: Bool
+
+        public init(id: String, kind: FavoriteKind, text: String, here: Bool) {
+            self.id = id; self.kind = kind; self.text = text; self.here = here
+        }
+    }
+
+    /// The texts joined, when no file is copied (nil otherwise or when there is no text).
+    public var text: String?
+    /// `text` is a single link: also write it as a URL.
+    public var link: Bool
+    /// Text items in `text`, in list order.
+    public var textIds: [String]
+    /// Files to copy, in list order.
+    public var fileIds: [String]
+    /// Write the picture's image data too: exactly one file, and it is a picture.
+    public var imageData: Bool
+    /// Text items not copied because files are.
+    public var textLeftOut: Int
+    /// Files left out: not on this device.
+    public var skipped: [String]
+    /// How many items were selected.
+    public var total: Int
+
+    public init(text: String? = nil, link: Bool = false, textIds: [String] = [], fileIds: [String] = [], imageData: Bool = false,
+                textLeftOut: Int = 0, skipped: [String] = [], total: Int = 0) {
+        self.text = text; self.link = link; self.textIds = textIds; self.fileIds = fileIds; self.imageData = imageData
+        self.textLeftOut = textLeftOut; self.skipped = skipped; self.total = total
+    }
+
+    /// `items` in list order.
+    public static func make(_ items: [Item]) -> ClipCopyPlan {
+        var plan = ClipCopyPlan(total: items.count)
+        let texts = items.filter(\.kind.isTextual)
+        let files = items.filter { !$0.kind.isTextual }
+        plan.skipped = files.filter { !$0.here }.map(\.id)
+        let hereFiles = files.filter(\.here)
+        if !hereFiles.isEmpty {
+            plan.fileIds = hereFiles.map(\.id)
+            plan.imageData = hereFiles.count == 1 && hereFiles[0].kind == .image
+            plan.textLeftOut = texts.count
+        } else if !texts.isEmpty {
+            plan.text = texts.map(\.text).joined(separator: "\n")
+            plan.textIds = texts.map(\.id)
+            plan.link = texts.count == 1 && texts[0].kind == .link
+        }
+        return plan
+    }
+
+    /// A History clip as a plan item: a file is here once it is on this device (downloaded) and
+    /// its original is not gone (`ClipSharePlan.canShare`).
+    public static func item(_ c: HistoryClip) -> Item {
+        Item(id: c.id, kind: c.kind, text: c.text, here: ClipSharePlan.canShare(c))
+    }
+}
+
+/// The toast after copying several items (`ClipCopyPlan`). Strings live in the apps' catalogs;
+/// Windows says "PC" where the Mac says "Mac".
+public enum ClipCopyText {
+    /// `copied`: items actually put on the clipboard (a file can vanish between plan and write).
+    ///
+    /// - nothing copied: "None of these are on this Mac." (warning);
+    /// - text left out for files: "Copied the files. Text isn't copied with them: copy it on its own." (warning);
+    /// - some skipped: "Copied 2 of 3. The others aren't on this Mac." (warning);
+    /// - all: "Copied 3 items." (success).
+    public static func toast(_ plan: ClipCopyPlan, copied: Int) -> (text: String, success: Bool) {
+        if copied == 0 { return (CoreText.l("None of these are on this Mac."), false) }
+        if plan.textLeftOut > 0 { return (CoreText.l("Copied the files. Text isn't copied with them: copy it on its own."), false) }
+        if copied < plan.total {
+            return (CoreText.f("Copied %lld of %lld. The others aren't on this Mac.", Int64(copied), Int64(plan.total)), false)
+        }
+        return (CoreText.f("Copied %lld items.", Int64(copied)), true)
+    }
+}
