@@ -22,8 +22,9 @@ on:
       - '.github/workflows/windows.yml'
   workflow_dispatch:
 
+# contents: write only so a passing push can attach its installers to a pre-release (below).
 permissions:
-  contents: read
+  contents: write
 
 # A newer push to the same branch or PR replaces the run in progress.
 concurrency:
@@ -153,6 +154,8 @@ jobs:
           ./scripts/ci/windows-installed-smoke.ps1 -Installer $exe.FullName -Lp core/target/debug/lp.exe -Out smoke/exe
 
       - name: Upload the smoke-test logs
+        # The artifact storage quota can run out for the month; that must not fail the build.
+        continue-on-error: true
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -162,6 +165,7 @@ jobs:
           retention-days: 14
 
       - name: Upload test reports
+        continue-on-error: true
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -176,6 +180,7 @@ jobs:
           retention-days: 14
 
       - name: Upload the installer
+        continue-on-error: true
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
@@ -185,6 +190,7 @@ jobs:
           retention-days: 7
 
       - name: Upload the Store MSIX (unsigned, for Partner Center)
+        continue-on-error: true
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
@@ -196,6 +202,7 @@ jobs:
           retention-days: 7
 
       - name: Upload the setup EXE
+        continue-on-error: true
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
@@ -203,3 +210,24 @@ jobs:
           path: kotlin/windows/build/compose/binaries/main/exe/*.exe
           if-no-files-found: error
           retention-days: 7
+
+      # Release files don't count against the Actions artifact storage quota, so every passing push
+      # also attaches its installers to a pre-release `windows-ci-<run id>` (the newest 3 are kept).
+      - name: Attach the installers to a pre-release
+        if: ${{ success() && github.event_name == 'push' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="windows-ci-${{ github.run_id }}"
+          files=(kotlin/windows/build/compose/binaries/main/msi/*.msi kotlin/windows/build/compose/binaries/main/exe/*.exe)
+          for f in msix/FaveShare-*.msix; do [[ $f == *-test.msix ]] || files+=("$f"); done
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --prerelease --target "${{ github.sha }}" \
+              --title "Windows CI ${GITHUB_SHA::7} (${{ github.ref_name }})" \
+              --notes "Installers from run ${{ github.run_id }}: tests and installed-app smoke tests passed."
+          fi
+          gh release upload "$tag" "${files[@]}" --clobber
+          gh release list --limit 100 --json tagName,createdAt -q '[.[] | select(.tagName | startswith("windows-ci-"))] | sort_by(.createdAt) | reverse | .[3:] | .[].tagName' |
+            while read -r old; do gh release delete "$old" --yes --cleanup-tag; done
