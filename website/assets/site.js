@@ -112,7 +112,7 @@
      Markup: <a data-store="play|windows" aria-disabled="true">…<span data-soon> · Coming soon</span></a> */
   var STORES = {
     play: { live: false, url: 'https://play.google.com/store/apps/details?id=com.localpocket.android' },
-    windows: { live: true, url: '/downloads/FaveShare-1.2.2.msi?v=123', download: true }
+    windows: { live: true, url: '/downloads/FaveShare-1.2.3.msi?v=124', download: true }
   };
   document.querySelectorAll('[data-store]').forEach(function (a) {
     var st = STORES[a.getAttribute('data-store')];
