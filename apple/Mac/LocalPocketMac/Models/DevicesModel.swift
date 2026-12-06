@@ -66,25 +66,22 @@ final class DevicesModel {
     /// no group yet, this Mac was removed, or the user chose to start a new group.
     var showsStartScreen: Bool { !group.hasGroup || group.removedFromGroup || startingNewGroup }
 
-    /// What accepting an invitation leaves behind, or nil when it leaves nothing. "Add my device"
-    /// (`mine`): this Mac becomes the inviter's device and leaves My devices and the shared group,
-    /// so it stops syncing with every other device. A shared-group invitation: My devices stay
-    /// linked (and join too); only a shared group my person is already in is left, so the warning
-    /// names the other people's devices there.
+    /// What accepting an invitation means for my other devices, or nil when there is nothing to
+    /// say. "Add my device" (`mine`): this Mac becomes the inviter's device and my other devices
+    /// come along (any number of devices can be linked); a shared group my person is in is left.
+    /// A shared-group invitation: My devices stay linked (and join too); only a shared group my
+    /// person is already in is left, so the warning names the other people's devices there.
     static func leaveWarning(_ g: GroupState, mine: Bool) -> String? {
         guard g.hasGroup, !g.removedFromGroup else { return nil }
-        if mine {
-            let others = g.members.filter { !$0.isThisDevice }
-            guard !others.isEmpty else { return nil }
-            let names = ListFormatter.localizedString(byJoining: others.prefix(3).map(\.name))
-            return String(localized: "This Mac leaves its current group first and stops syncing with \(names). To link your own devices again, use Add my device.")
-        }
-        guard g.inShared else { return nil }
         let me = g.myPersonId ?? ""
-        let teammates = g.members.filter { !$0.isThisDevice && ($0.personId ?? me) != me }
-        guard !teammates.isEmpty else { return nil }
-        let names = ListFormatter.localizedString(byJoining: teammates.prefix(3).map(\.name))
-        return String(localized: "You leave your current shared group and stop syncing with \(names). Your own devices stay linked.")
+        let teammates = g.inShared ? g.members.filter { !$0.isThisDevice && ($0.personId ?? me) != me } : []
+        let leaving = teammates.isEmpty ? nil : String(localized: "You leave your current shared group and stop syncing with \(ListFormatter.localizedString(byJoining: teammates.prefix(3).map(\.name))). Your own devices stay linked.")
+        guard mine else { return leaving }
+        // "Add my device": my other devices come along (any number of devices can be linked).
+        let own = g.members.filter { !$0.isThisDevice && ($0.personId ?? me) == me }
+        let along = own.isEmpty ? nil : String(localized: "Your other devices come along: \(ListFormatter.localizedString(byJoining: own.prefix(3).map(\.name))). All your devices stay linked.")
+        let parts = [along, leaving].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
     var others: [DeviceInfo] { group.members.filter { !$0.isThisDevice } }

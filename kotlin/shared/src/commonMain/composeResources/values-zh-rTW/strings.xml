@@ -849,7 +849,6 @@
     <string name="this_mac">這台 Mac</string>
     <string name="this_mac_is_now_linked_with_x">這部 Mac 已與 %1$s 連結</string>
     <string name="this_mac_is_now_x">這部 Mac 現在叫「%1$s」</string>
-    <string name="this_mac_leaves_its_current_group_first_90418b">這台 Mac 會先退出目前的同步群組，並停止與 %1$s 同步。若要重新連結你自己的裝置，請使用「加入我的裝置」。</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">這部 Mac 已退出群組。其收藏仍保留在這裡。</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">此 Mac 已停止同步。其收藏仍保留在這裡。</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">這部 Mac 會停止同步並保留其收藏。你的其他裝置仍留在群組中。</string>
@@ -871,7 +870,6 @@
     <string name="this_iphone">這台 iPhone</string>
     <string name="this_iphone_is_now_linked_with_x">這部 iPhone 已與 %1$s 連結</string>
     <string name="this_iphone_is_now_x">這部 iPhone 現在叫「%1$s」</string>
-    <string name="this_iphone_leaves_its_current_group_d81a28">這部 iPhone 會先退出目前的同步群組，並停止與 %1$s 同步。若要重新連結你自己的裝置，請使用「加入我的裝置」。</string>
     <string name="this_iphone_left_the_group_its_favorites_ca0555">這部 iPhone 已退出群組。其收藏仍保留在這裡。</string>
     <string name="this_iphone_on_wi_fi">這台 iPhone 已連上 Wi-Fi</string>
     <string name="this_iphone_stopped_syncing_its_1e11db">此 iPhone 已停止同步。其收藏仍保留在這裡。</string>
@@ -971,6 +969,7 @@
     <string name="your_name_in_the_team">你在團隊中的名稱</string>
     <string name="your_name_as_teammates_will_see_it">團隊成員會看到的你的名稱</string>
     <string name="your_other_devices_and_your_team_see_81520f">你的其他裝置和團隊會看到這個名稱。</string>
+    <string name="your_other_devices_come_along_x_all_your_a0f755">你的其他裝置也會一起加入：%1$s。你的所有裝置都會保持連結。</string>
     <string name="your_other_devices_stopped_syncing_with_8ce91e">你的其他裝置已停止與它同步。已儲存在這裡的收藏會繼續保留。</string>
     <string name="your_own_device_choose_another_of_my_d716d7">你自己的裝置：選擇**我的另一部裝置**，然後輸入下方**加入我的裝置**中的代碼。團隊成員則選擇**我是新加入的成員**。</string>
     <string name="your_own_device_choose_another_of_my_ba1b07">你自己的裝置：選擇**我的另一部裝置**，然後輸入這個代碼。團隊成員則選擇**我是新加入的成員**。</string>

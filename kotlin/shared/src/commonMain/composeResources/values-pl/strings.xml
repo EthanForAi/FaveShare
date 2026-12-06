@@ -849,7 +849,6 @@
     <string name="this_mac">Ten Mac</string>
     <string name="this_mac_is_now_linked_with_x">Ten Mac jest teraz połączony z: %1$s</string>
     <string name="this_mac_is_now_x">Ten Mac nazywa się teraz „%1$s”</string>
-    <string name="this_mac_leaves_its_current_group_first_90418b">Ten Mac najpierw opuści obecną grupę i przestanie synchronizować się z: %1$s. Aby ponownie połączyć swoje urządzenia, użyj opcji Dodaj moje urządzenie.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Ten Mac opuścił grupę. Jego ulubione zostają tutaj.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Ten Mac przestał się synchronizować. Ulubione zostają tutaj.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Ten Mac przestaje się synchronizować i zachowuje ulubione. Twoje inne urządzenia zostają w grupie.</string>
@@ -871,7 +870,6 @@
     <string name="this_iphone">Ten iPhone</string>
     <string name="this_iphone_is_now_linked_with_x">Ten iPhone jest teraz połączony z: %1$s</string>
     <string name="this_iphone_is_now_x">Ten iPhone nazywa się teraz „%1$s”</string>
-    <string name="this_iphone_leaves_its_current_group_d81a28">Ten iPhone najpierw opuści obecną grupę i przestanie synchronizować się z: %1$s. Aby ponownie połączyć swoje urządzenia, użyj opcji Dodaj moje urządzenie.</string>
     <string name="this_iphone_left_the_group_its_favorites_ca0555">Ten iPhone opuścił grupę. Jego ulubione zostają tutaj.</string>
     <string name="this_iphone_on_wi_fi">Ten iPhone w Wi-Fi</string>
     <string name="this_iphone_stopped_syncing_its_1e11db">Ten iPhone przestał się synchronizować. Ulubione zostają tutaj.</string>
@@ -971,6 +969,7 @@
     <string name="your_name_in_the_team">Twoje imię w zespole</string>
     <string name="your_name_as_teammates_will_see_it">Twoje imię widoczne dla zespołu</string>
     <string name="your_other_devices_and_your_team_see_81520f">Twoje inne urządzenia i zespół widzą tę nazwę.</string>
+    <string name="your_other_devices_come_along_x_all_your_a0f755">Twoje pozostałe urządzenia też dołączą: %1$s. Wszystkie Twoje urządzenia pozostaną połączone.</string>
     <string name="your_other_devices_stopped_syncing_with_8ce91e">Inne urządzenia przestały się z nim synchronizować. Zapisane ulubione zostają na tym telefonie.</string>
     <string name="your_own_device_choose_another_of_my_d716d7">Twoje własne urządzenie: wybierz **Kolejne moje urządzenie** i wpisz kod z **Dodaj moje urządzenie** poniżej. Członek zespołu wybiera **Jestem nowy w zespole**.</string>
     <string name="your_own_device_choose_another_of_my_ba1b07">Twoje własne urządzenie: wybierz **Kolejne moje urządzenie** i wpisz ten kod. Członek zespołu wybiera **Jestem nowy w zespole**.</string>

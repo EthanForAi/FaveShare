@@ -49,7 +49,6 @@ object WinText {
         "This Mac stopped syncing. Its favorites stay here.",
         "This Mac stops syncing with your other devices and your team, and keeps its favorites. Your other devices keep syncing with each other.",
         "This Mac stops syncing with your iPhones and with your team. Favorites already on it stay. To sync again, join with a code from one of your devices.",
-        "This Mac leaves its current group first and stops syncing with %@. To link your own devices again, use Add my device.",
         "%@ wants to add this Mac as one of its own devices",
         "**This Mac was removed from its group.** Favorites saved here stay on this Mac.",
         "This Mac is now linked with %@",

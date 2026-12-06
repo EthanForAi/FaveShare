@@ -849,7 +849,6 @@
     <string name="this_mac">यह Mac</string>
     <string name="this_mac_is_now_linked_with_x">यह Mac अब %1$s से लिंक है</string>
     <string name="this_mac_is_now_x">इस Mac का नाम अब “%1$s” है</string>
-    <string name="this_mac_leaves_its_current_group_first_90418b">यह Mac पहले अपना मौजूदा समूह छोड़ता है और %1$s के साथ सिंक करना बंद कर देता है। अपने डिवाइस फिर से जोड़ने के लिए मेरा डिवाइस जोड़ें इस्तेमाल करें।</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">इस Mac ने समूह छोड़ दिया। इसके पसंदीदा यहीं रहते हैं।</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">इस Mac ने सिंक करना बंद कर दिया। इसके पसंदीदा यहीं रहते हैं।</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">यह Mac सिंक करना बंद कर देता है और अपने पसंदीदा रखता है। आपके दूसरे डिवाइस समूह में रहते हैं।</string>
@@ -871,7 +870,6 @@
     <string name="this_iphone">यह iPhone</string>
     <string name="this_iphone_is_now_linked_with_x">यह iPhone अब %1$s से लिंक है</string>
     <string name="this_iphone_is_now_x">इस iPhone का नाम अब “%1$s” है</string>
-    <string name="this_iphone_leaves_its_current_group_d81a28">यह iPhone पहले अपना मौजूदा समूह छोड़ता है और %1$s के साथ सिंक करना बंद कर देता है। अपने डिवाइस फिर से जोड़ने के लिए मेरा डिवाइस जोड़ें इस्तेमाल करें।</string>
     <string name="this_iphone_left_the_group_its_favorites_ca0555">इस iPhone ने समूह छोड़ दिया। इसके पसंदीदा यहीं रहते हैं।</string>
     <string name="this_iphone_on_wi_fi">Wi-Fi पर यह iPhone</string>
     <string name="this_iphone_stopped_syncing_its_1e11db">इस iPhone ने सिंक करना बंद कर दिया। इसके पसंदीदा यहीं रहते हैं।</string>
@@ -971,6 +969,7 @@
     <string name="your_name_in_the_team">टीम में आपका नाम</string>
     <string name="your_name_as_teammates_will_see_it">आपका नाम, जैसा टीम देखेगी</string>
     <string name="your_other_devices_and_your_team_see_81520f">आपके दूसरे डिवाइस और आपकी टीम यह नाम देखते हैं।</string>
+    <string name="your_other_devices_come_along_x_all_your_a0f755">आपके दूसरे डिवाइस भी साथ आते हैं: %1$s। आपके सभी डिवाइस जुड़े रहते हैं।</string>
     <string name="your_other_devices_stopped_syncing_with_8ce91e">आपके दूसरे डिवाइस ने इसके साथ सिंक करना बंद कर दिया। यहाँ सहेजे गए पसंदीदा इसी फ़ोन पर रहते हैं।</string>
     <string name="your_own_device_choose_another_of_my_d716d7">आपका अपना डिवाइस: **मेरा एक और डिवाइस** चुनें और नीचे **मेरा डिवाइस जोड़ें** का कोड लिखें। टीम सदस्य **मैं इस टीम में नया हूँ** चुनें।</string>
     <string name="your_own_device_choose_another_of_my_ba1b07">आपका अपना डिवाइस: **मेरा एक और डिवाइस** चुनें और यह कोड लिखें। टीम सदस्य **मैं इस टीम में नया हूँ** चुनें।</string>

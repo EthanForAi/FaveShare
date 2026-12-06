@@ -21,6 +21,9 @@
 //! * **Send** (`D`, nonce 0): one of my devices sends items here on purpose ("Send to …",
 //!   `send.rs`, `docs/protocol-send.md`). An older build closes the connection at once
 //!   (unknown kind); the sender reports that the receiver needs an update.
+//! * **Moved** (`M`, nonce 0): one of my devices joined another group as someone's own device
+//!   and tells this device to follow (`lp_crypto::moved`, see `merge.rs`). An older build
+//!   closes the connection at once (unknown kind) and stays where it is.
 //!
 //! Anything else is closed without an answer.
 
@@ -46,6 +49,8 @@ pub(crate) enum Preamble {
     AskJoin,
     /// "Send to …" (`D`).
     Send,
+    /// "My devices moved" (`M`).
+    Moved,
 }
 
 impl Preamble {
@@ -57,6 +62,7 @@ impl Preamble {
             Preamble::Invite => (b'I', 0),
             Preamble::AskJoin => (b'A', 0),
             Preamble::Send => (b'D', 0),
+            Preamble::Moved => (b'M', 0),
         };
         let mut v = Vec::with_capacity(PREAMBLE_LEN);
         v.extend_from_slice(MAGIC);
@@ -82,6 +88,7 @@ impl Preamble {
             b'I' => Ok(Preamble::Invite),
             b'A' => Ok(Preamble::AskJoin),
             b'D' => Ok(Preamble::Send),
+            b'M' => Ok(Preamble::Moved),
             _ => Err(CoreError::Protocol("unknown connection kind".into())),
         }
     }
@@ -124,7 +131,7 @@ impl<R: FrameReceiver> FrameReceiver for TapRx<R> {
 mod tests {
     use super::*;
 
-    // Case: encode/decode Join, Sync{nonce 0} and Sync{nonce u64::MAX - 7}; decode a preamble with
+    // Case: encode/decode Join, Sync{nonce 0}, Sync{nonce u64::MAX - 7} and Moved; decode a preamble with
     // byte 4 changed to 'X', the 5 bytes "LPv1S", and an HTTP request line.
     // Expected: each encoding is PREAMBLE_LEN bytes and decodes to the same value; the three bad
     // inputs return errors.
@@ -136,6 +143,7 @@ mod tests {
             Preamble::Sync {
                 nonce: u64::MAX - 7,
             },
+            Preamble::Moved,
         ] {
             let b = p.encode();
             assert_eq!(b.len(), PREAMBLE_LEN);

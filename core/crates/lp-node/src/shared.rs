@@ -44,7 +44,7 @@ impl Inner {
             .unwrap_or(0)
     }
 
-    fn set_shared_hlc(&self, h: u64) -> Result<()> {
+    pub(crate) fn set_shared_hlc(&self, h: u64) -> Result<()> {
         self.store
             .set_setting(SETTING_SHARED_HLC, &serde_json::Value::from(h))
     }
@@ -521,7 +521,7 @@ impl Inner {
 
     /// Sign my whole person's removal in the shared group, let sessions push it, forget the
     /// group (the register is not touched).
-    async fn depart_shared(self: &Arc<Self>) -> Result<()> {
+    pub(crate) async fn depart_shared(self: &Arc<Self>) -> Result<()> {
         if self.in_shared() {
             self.sign_shared_removals(true).await?;
         }

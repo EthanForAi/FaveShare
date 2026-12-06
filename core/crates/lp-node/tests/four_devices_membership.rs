@@ -1454,13 +1454,12 @@ async fn a_phone_leaves_a_two_person_team() {
 }
 
 // Case: two people; Alice's Mac1 sends Bob's Phone2 an "Add my device" nearby invitation and
-// Phone2 accepts: it becomes Alice's device, so it alone leaves Bob's My devices and the shared
-// group (and comes back into it as Alice's). Bob's Mac2 sees Phone2 leave his My devices and may
-// sign its removal from the shared group before it sees Phone2 there as Alice's.
-// Expected: Mac1 sees Joined; Phone2's person becomes Alice's; in every device's shared-group
-// log Phone2 is a current member with person Alice and all four are current members; all four
-// are in the team; Mac2 lists Phone2 as Alice's. That stays so for 2 s (checked every 250 ms):
-// Mac1, Phone1, Mac2 and Phone2 in the team, Phone2 Alice's in every log; Mac2 lists 2 persons.
+// Phone2 accepts: it becomes Alice's device, and since 1.3 Bob's other device (Mac2, linked
+// with Phone2) comes along ("Add my device" links any number of devices). Bob's old person
+// leaves the shared group; both devices come back into it as Alice's.
+// Expected: Mac1 sees Joined; Phone2's and Mac2's person become Alice's; every device lists
+// all four as current My devices of one person (Alice); in every device's shared-group log
+// Phone2 and Mac2 are current members of Alice. That stays so for 2 s (checked every 250 ms).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn a_teammates_phone_becomes_my_device_by_invitation() {
     let root = tmp();
@@ -1483,34 +1482,26 @@ async fn a_teammates_phone_becomes_my_device_by_invitation() {
     let want = ids(&all);
     let moved = || {
         person(&p2) == alice
+            && person(&m2) == alice
             && all.iter().all(|d| {
-                d.node.group_state().unwrap().in_shared
-                    && shared_current(d) == want
+                current(d) == want
+                    && persons(d) == BTreeSet::from([alice])
                     && shared_person(d, &p2) == Some(alice)
+                    && shared_person(d, &m2) == Some(alice)
             })
-            && member(&m2, &p2).is_some_and(|m| !m.removed && m.person == alice)
     };
-    settle(20, "Phone2 is Alice's in the team on all four", &all, moved).await;
+    let start = Instant::now();
+    while !moved() {
+        assert!(start.elapsed() < Duration::from_secs(30), "Phone2 and Mac2 are Alice's on all four");
+        browse_all(&all);
+        tokio::time::sleep(Duration::from_millis(250)).await;
+    }
     let start = Instant::now();
     while start.elapsed() < Duration::from_millis(2000) {
         browse_all(&all);
-        for d in all {
-            assert!(
-                d.node.group_state().unwrap().in_shared,
-                "{} stays in the team",
-                d.name
-            );
-            assert_eq!(
-                shared_person(d, &p2),
-                Some(alice),
-                "Phone2 stays Alice's on {}",
-                d.name
-            );
-        }
+        assert!(moved(), "stays so");
         tokio::time::sleep(Duration::from_millis(250)).await;
     }
-    assert!(moved());
-    assert_eq!(persons(&m2).len(), 2);
     shut(&all).await;
 }
 

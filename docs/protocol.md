@@ -202,7 +202,8 @@ A -> B  Welcome { config, log } | Refused
   device at the other end of the channel as current members.
 - **One group at a time.** Before storing the new group B signs its own `Remove` in its current
   group (pushed to connected members, as "leave") and forgets it; its Team collections become
-  Only me (`reset_sharing`).
+  Only me (`reset_sharing`). Exception, "Add my device" (`mine`) when B has other devices of its
+  own: they come along instead of being left (§3.7), so B does not sign its `Remove`.
 - **Limits on the invited device.** One invitation on screen at a time (others: `Busy`); at most
   10 accepted connections per 10 minutes (more are closed before the handshake); a device whose
   invitation was declined (by static key) gets `Declined` without a prompt for 10 minutes. The
@@ -262,6 +263,45 @@ removal. Two changes of the same epoch converge: `apply_group_config` also accep
 configuration of the **same** epoch whose `SHA-256(group_secret)` is larger. `GroupConfig.auto`
 is omitted from the CBOR when false, so configurations written before 1.1 are unchanged; 1.0
 devices ignore the field and never change the password by themselves.
+
+### 3.7 My devices move together (1.3)
+
+"Add my device" links any number of devices. When a device B that has other devices of its own
+in its My devices (group `old`) joins another group `new` as one of the inviter's devices (a §3.5
+invitation with `mine`, or a "my device" code join), its other devices come along. Implemented in
+`lp-crypto::moved` and `lp-node::merge`.
+
+1. B does not sign its own `Remove` in `old`. Its whole old person leaves `old`'s shared group,
+   if any (signed `Remove` of each of that person's devices there; one group at a time).
+2. After storing `new`, B signs, for each current device E of its person in `old`, the entries
+   an "Add my device" invitation would (`invite_entries_in`, `mine`): `Add{E's id, name, kind,
+   keys}` as B's person (with a `Remove` first if `new` lists E with other keys). B stores
+   `old`'s configuration and log and the devices still to tell (secret `lp.group.moved`).
+3. B dials each of them it sees in Bonjour (TXT `g` matching `old`'s tag, or TXT `c` one of
+   their device codes), at most every 20 s each:
+
+```
+B -> E  preamble 'M'
+B <-> E Noise_XX_25519_ChaChaPoly_BLAKE2s, prologue "faveshare-moved-v1" ‖ old.group_id
+B -> E  Moved { v: 1, config, log }        (new's configuration and its valid log)
+E -> B  Done | Refused
+```
+
+- **E accepts** only when the device at the other end is a current device of E's own person in
+  E's `old` log (by static key), and the log verifies (§5) for `config.group_id ≠ old.group_id`,
+  lists E with E's keys and the sender as current members, both of the same person. E then
+  moves as in step 1 (no own `Remove` in `old`, whole old person out of the shared group), stores
+  `new`, adds any devices of its own from `old` that `new` does not list yet, keeps `old` to tell
+  the rest, and answers `Done`.
+- **Done.** A device counts as told when it answers `Done` or a My devices session with it starts
+  in `new`; one removed from `new` meanwhile is dropped. When nobody is left, `old` is forgotten;
+  leaving `new` or being removed from it forgets it too.
+- **Security.** Only a device that E itself lists as its own current device can move E, and only
+  into a group whose log already lists E under that device's person — the same trust an "Add my
+  device" invitation accepted on E's own device gives. A removed or foreign device fails the
+  key check (or the handshake, without `old.group_id`).
+- **Older builds** close an `M` connection without an answer (unknown kind) and stay in `old`
+  until updated; their device keeps being dialed when seen.
 
 ### 3.4 Attempt limits
 

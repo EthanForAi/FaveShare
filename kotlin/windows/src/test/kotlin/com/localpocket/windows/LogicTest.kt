@@ -213,11 +213,16 @@ class LogicTest {
 
     @Test fun inviteCountdownAndWarnings() {
         // Case: leaving warnings for "mine" and shared invitations.
-        // Expected: mine warns with the other devices' names; not-in-shared gives no shared warning.
+        // Expected: mine names my other devices, which come along; not-in-shared gives no shared warning; mine in a
+        // shared group also names the other people's devices there (that group is left).
         val me = DeviceInfo("1", "PC", DeviceKind.WINDOWS, true, true, "", null, personId = "p1")
         val phone = DeviceInfo("2", "Ann's iPhone", DeviceKind.IPHONE, false, true, "", null, personId = "p1")
         val g = GroupState(true, listOf(me, phone), false, false, myPersonId = "p1")
-        assertEquals("This PC leaves its current group first and stops syncing with Ann's iPhone. To link your own devices again, use Add my device.", DevicesModel.leaveWarning(g, mine = true))
+        assertEquals("Your other devices come along: Ann's iPhone. All your devices stay linked.", DevicesModel.leaveWarning(g, mine = true))
+        val bo = DeviceInfo("3", "Bo's Mac", DeviceKind.MAC, false, true, "", null, personId = "p2")
+        val gs = GroupState(true, listOf(me, phone, bo), false, false, myPersonId = "p1", inShared = true)
+        assertEquals("Your other devices come along: Ann's iPhone. All your devices stay linked. You leave your current shared group and stop syncing with Bo's Mac. Your own devices stay linked.", DevicesModel.leaveWarning(gs, mine = true))
+        assertEquals("You leave your current shared group and stop syncing with Bo's Mac. Your own devices stay linked.", DevicesModel.leaveWarning(gs, mine = false))
         assertNull(DevicesModel.leaveWarning(g, mine = false))
         assertEquals("a, b & c", DevicesModel.joinNames(listOf("a", "b", "c")))
     }

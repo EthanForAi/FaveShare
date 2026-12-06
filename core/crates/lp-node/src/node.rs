@@ -132,6 +132,8 @@ pub(crate) struct Inner {
     pub next_invite: AtomicU64,
     /// The last network and group summary written to the activity log (`diag.rs`).
     pub last_net_summary: Mutex<String>,
+    /// My devices following one of them to another group (`merge.rs`).
+    pub merge: Mutex<crate::merge::MergeState>,
 }
 
 /// A one-time code this device shows to let another device join: as one of this person's
@@ -199,7 +201,12 @@ pub struct Node {
 }
 
 fn short_code_for(identity: &DeviceIdentity) -> String {
-    let d = Sha256::digest(identity.dh_pub().0);
+    short_code_of(&identity.dh_pub())
+}
+
+/// The four-digit device code (TXT `c`) of a device's Noise key.
+pub(crate) fn short_code_of(dh_pub: &lp_model::ids::Key32) -> String {
+    let d = Sha256::digest(dh_pub.0);
     let n = u32::from_be_bytes([d[0], d[1], d[2], d[3]]) % 10_000;
     format!("{n:04}")
 }
@@ -409,6 +416,7 @@ impl Node {
             invites: Mutex::new(Default::default()),
             next_invite: AtomicU64::new(1),
             last_net_summary: Mutex::new(String::new()),
+            merge: Mutex::new(Default::default()),
         });
         inner.log_net_summary();
         // Remember which group we are in (devices from before group switches were tracked).
@@ -765,6 +773,7 @@ impl Inner {
     }
 
     pub(crate) fn dial_peers(self: &Arc<Self>, peers: Vec<DiscoveredPeer>) {
+        let all = peers.clone();
         use crate::layer::Layer;
         let i = self;
         let removed = lock(&i.state).removed;
@@ -818,6 +827,7 @@ impl Inner {
         for (k, (eps, layer)) in wanted {
             i.set_dialer(k, eps, layer);
         }
+        i.move_peers(&all, today);
     }
 }
 
@@ -1011,19 +1021,9 @@ impl Node {
     ) -> Result<JoinResult> {
         let i = self.inner.clone();
         let removed = lock(&i.state).removed;
-        // Becoming another person's device needs this one out of its own My devices first;
-        // joining a shared group as a new person keeps them (1.1).
-        let linked = !removed
-            && i.group.config()?.is_some()
-            && membership::derive(&i.store.membership_log()?)
-                .members
-                .iter()
-                .any(|m| !m.removed && m.device != i.device);
-        if linked && matches!(choice, JoinChoice::MyDevice { .. }) {
-            return Err(CoreError::Invalid(
-                "this device is already in a group".into(),
-            ));
-        }
+        // Becoming another person's device takes this one out of its own My devices; as one of
+        // that person's devices, my other devices come along (`merge.rs`). Joining a shared
+        // group as a new person keeps them (1.1).
         if !lock(&i.state).network_allowed {
             return Err(CoreError::NetworkNotAllowed);
         }
@@ -1083,16 +1083,36 @@ impl Node {
                 members: self.group_state()?.members,
             });
         }
-        // Someone's device now (or 1.0 admitter): leave my own groups first.
+        // Joined the group this device is already in (an admitter hands a current member its
+        // existing entry back, whatever code it gave): nothing to do, as before 1.3.
+        if !removed
+            && i
+                .group
+                .config()?
+                .is_some_and(|c| c.group_id == out.config.group_id)
+        {
+            return Err(CoreError::Invalid(
+                "this device is already in a group".into(),
+            ));
+        }
+        // Someone's device now (or 1.0 admitter): leave my own groups first. As that person's
+        // own device, my other devices come along (`merge.rs`) instead of being left: no sign
+        // out then. As a new person (a 1.0 family join) they stay behind.
+        let as_my_device = membership::derive(&out.log)
+            .person_of(&i.device)
+            .is_some_and(|p| p != i.device);
+        let carry = if as_my_device { i.merge_source()? } else { None };
         if i.group.config()?.is_some() && !removed {
             // From here on this device is leaving (as in `leave_group`): my person's shared
             // group must not come back from my other devices, nor be told "my person left".
             lock(&i.state).leaving = true;
-            if let Err(e) = i.leave_shared_device().await {
+            if let Err(e) = i.leave_shared_moving(carry.is_some()).await {
                 lock(&i.state).leaving = false;
                 return Err(e);
             }
-            i.sign_out().await?;
+            if carry.is_none() {
+                i.sign_out().await?;
+            }
             i.forget_group()?;
         }
         let (store, group, pw) = (
@@ -1128,6 +1148,9 @@ impl Node {
         }
         // Remembered, so the device reconnects after a restart even without Bonjour.
         i.add_static(ep)?;
+        if let Some(carry) = carry {
+            i.finish_merge(carry, None);
+        }
         let members = self.group_state()?.members;
         Ok(JoinResult {
             admitter_name,
@@ -1548,6 +1571,8 @@ impl Inner {
         drop(dialers);
         self.group.clear_group()?;
         self.store.clear_membership_log()?;
+        // Whom to tell where my devices went no longer matters: this device left that group.
+        self.clear_moved();
         self.store.set_setting(
             SETTING_STATIC_PEERS,
             &serde_json::Value::from(Vec::<String>::new()),
@@ -1768,6 +1793,8 @@ impl Inner {
             }
             return;
         }
+        // Removed from the group my devices were told to follow: stop telling them.
+        self.clear_moved();
         // Nothing to dial any more (the device stays reachable for invites).
         let dialers = std::mem::take(&mut lock(&self.state).dialers);
         drop(dialers);

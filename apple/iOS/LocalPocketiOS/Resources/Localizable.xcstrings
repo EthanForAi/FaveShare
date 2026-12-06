@@ -56383,126 +56383,126 @@
         }
       }
     },
-    "This iPhone leaves its current group first and stops syncing with %@. To link your own devices again, use Add my device.": {
+    "Your other devices come along: %@. All your devices stay linked.": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "يغادر هذا الـ iPhone مجموعته الحالية أولًا ويتوقف عن المزامنة مع %@. لربط أجهزتك مرة أخرى، استخدم «إضافة جهازي»."
+            "value": "تنضم أجهزتك الأخرى أيضًا: %@. تبقى كل أجهزتك مرتبطة."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieses iPhone verlässt zuerst seine aktuelle Gruppe und synchronisiert nicht mehr mit %@. Um deine eigenen Geräte wieder zu verbinden, nutze „Mein Gerät hinzufügen“."
+            "value": "Deine anderen Geräte kommen mit: %@. Alle deine Geräte bleiben verbunden."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este iPhone sale primero de su grupo actual y deja de sincronizarse con %@. Para volver a vincular tus propios dispositivos, usa Añadir mi dispositivo."
+            "value": "Tus otros dispositivos vienen también: %@. Todos tus dispositivos siguen vinculados."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cet iPhone quitte d’abord son groupe actuel et arrête de se synchroniser avec %@. Pour relier à nouveau vos propres appareils, utilisez Ajouter mon appareil."
+            "value": "Vos autres appareils suivent : %@. Tous vos appareils restent reliés."
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "यह iPhone पहले अपना मौजूदा समूह छोड़ता है और %@ के साथ सिंक करना बंद कर देता है। अपने डिवाइस फिर से जोड़ने के लिए मेरा डिवाइस जोड़ें इस्तेमाल करें।"
+            "value": "आपके दूसरे डिवाइस भी साथ आते हैं: %@। आपके सभी डिवाइस जुड़े रहते हैं।"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone ini keluar dulu dari grupnya saat ini dan berhenti sinkron dengan %@. Untuk menautkan perangkat Anda sendiri lagi, gunakan Tambahkan perangkat saya."
+            "value": "Perangkat Anda yang lain ikut bergabung: %@. Semua perangkat Anda tetap tertaut."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questo iPhone esce prima dal gruppo attuale e smette di sincronizzarsi con %@. Per collegare di nuovo i tuoi dispositivi, usa Aggiungi il mio dispositivo."
+            "value": "Anche gli altri tuoi dispositivi si uniscono: %@. Tutti i tuoi dispositivi restano collegati."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このiPhoneはまず現在のグループを退出し、%@との同期を停止します。自分のデバイスをもう一度リンクするには、「自分のデバイスを追加」を使います。"
+            "value": "ほかのデバイスも一緒に移ります：%@。すべてのデバイスはリンクされたままです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 iPhone은 먼저 현재 그룹에서 나가고 %@과(와)의 동기화를 중단합니다. 내 기기를 다시 연결하려면 내 기기 추가를 사용하세요."
+            "value": "다른 기기도 함께 옵니다: %@. 모든 기기가 계속 연결됩니다."
           }
         },
         "ms": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone ini keluar dari kumpulan semasanya dahulu dan berhenti menyegerak dengan %@. Untuk memautkan peranti anda sendiri semula, gunakan Tambah peranti saya."
+            "value": "Peranti anda yang lain turut ikut: %@. Semua peranti anda kekal terpaut."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deze iPhone verlaat eerst zijn huidige groep en stopt met synchroniseren met %@. Gebruik Mijn apparaat toevoegen om je eigen apparaten weer te koppelen."
+            "value": "Je andere apparaten gaan mee: %@. Al je apparaten blijven gekoppeld."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ten iPhone najpierw opuści obecną grupę i przestanie synchronizować się z: %@. Aby ponownie połączyć swoje urządzenia, użyj opcji Dodaj moje urządzenie."
+            "value": "Twoje pozostałe urządzenia też dołączą: %@. Wszystkie Twoje urządzenia pozostaną połączone."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este iPhone sai primeiro do grupo atual e para de sincronizar com %@. Para vincular seus dispositivos de novo, use Adicionar meu dispositivo."
+            "value": "Seus outros dispositivos vêm junto: %@. Todos os seus dispositivos continuam vinculados."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Этот iPhone сначала покинет текущую группу и перестанет синхронизироваться с %@. Чтобы снова связать свои устройства, используйте «Добавить моё устройство»."
+            "value": "Ваши другие устройства тоже перейдут: %@. Все ваши устройства останутся связанными."
           }
         },
         "th": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone เครื่องนี้จะออกจากกลุ่มปัจจุบันก่อนและหยุดซิงค์กับ %@ หากต้องการเชื่อมอุปกรณ์ของคุณอีกครั้ง ให้ใช้ เพิ่มอุปกรณ์ของฉัน"
+            "value": "อุปกรณ์อื่นของคุณจะมาด้วย: %@ อุปกรณ์ทั้งหมดของคุณยังคงเชื่อมกันอยู่"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bu iPhone önce mevcut grubundan ayrılır ve %@ ile eşitlemeyi durdurur. Kendi aygıtlarınızı yeniden bağlamak için Cihazımı ekle'yi kullanın."
+            "value": "Diğer cihazlarınız da gelir: %@. Tüm cihazlarınız bağlı kalır."
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Цей iPhone спершу вийде з поточної групи й припинить синхронізацію з %@. Щоб знову зв’язати свої пристрої, скористайтеся «Додати мій пристрій»."
+            "value": "Ваші інші пристрої теж перейдуть: %@. Усі ваші пристрої залишаться зв’язаними."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "iPhone này sẽ rời nhóm đồng bộ hiện tại trước và ngừng đồng bộ với %@. Để liên kết lại các thiết bị của bạn, hãy dùng Thêm thiết bị của tôi."
+            "value": "Các thiết bị khác của bạn cũng đi cùng: %@. Mọi thiết bị của bạn vẫn được liên kết."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这台 iPhone 会先退出当前同步组，并停止与 %@ 同步。如需重新连接你自己的设备，请使用“添加我的设备”。"
+            "value": "你的其他设备也会一起加入：%@。你的所有设备都会保持连接。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "這部 iPhone 會先退出目前的同步群組，並停止與 %@ 同步。若要重新連結你自己的裝置，請使用「加入我的裝置」。"
+            "value": "你的其他裝置也會一起加入：%@。你的所有裝置都會保持連結。"
           }
         }
       }
