@@ -477,8 +477,13 @@ fn ask_to_join_and_its_events_through_the_ffi() {
             Err(not_found("join request"))
         );
         let second = c.ask_to_join(inst.clone(), None).await.unwrap();
+        // The withdrawn request had the same number and its event is still recorded: wait for
+        // the new request itself (another id), not just a matching event.
+        let withdrawn = p.id;
         a.events.wait(10, "C asks again", |e| {
-            matches!(e, FfiEvent::JoinRequestReceived { request } if request.number == second.number)
+            matches!(e, FfiEvent::JoinRequestReceived { request }
+                if request.number == second.number && request.id != withdrawn)
+                && a.pending_join_request().is_some_and(|q| q.id != withdrawn)
         });
         let p = a.pending_join_request().unwrap();
         a.answer_join_request(p.id, true).await.unwrap();

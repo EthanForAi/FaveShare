@@ -279,7 +279,8 @@ async fn one_person_joins_through_three_different_admitters() {
             );
         }
         assert_eq!(persons(d).len(), 1);
-        assert_eq!(d.online(), 3);
+        // A session can be reconnecting at any one instant on a slow machine: 3 online again.
+        settle(10, "3 online", &all, || d.online() == 3).await;
     }
     shut(&all).await;
 }
