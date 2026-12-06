@@ -24,8 +24,8 @@ android {
         applicationId = "com.localpocket.android"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.compileSdk.get().toInt()
-        versionCode = 25   // 1.2.3 (25): Google Play build of main (desktop multi-select lives in shared code; no Android change); 24: phone copies land on the computer clipboard; Share out of History/Favorites; 23 = all of clipboard-all (batch clipboard, auto-download, 1-day History + "Keep History for", History → Favorites collections, device logs); 22 = a copy on my computer lands on this phone's clipboard while FaveShare is open (test APK); 21 = activity log (Settings › Activity log, share), keys stored per device; 20 = pasted pictures stay pictures, first Send to tap goes through; 19 = nearby lists without the endless spinner; 18 = "Send to …"; 17 = free 1.1.0; 16 was a sideload APK
-        versionName = "1.2.3"
+        versionCode = 26   // 1.2.4 (26): each device names itself; Add my device links any number of devices. 1.2.3 (25): Google Play build of main (desktop multi-select lives in shared code; no Android change); 24: phone copies land on the computer clipboard; Share out of History/Favorites; 23 = all of clipboard-all (batch clipboard, auto-download, 1-day History + "Keep History for", History → Favorites collections, device logs); 22 = a copy on my computer lands on this phone's clipboard while FaveShare is open (test APK); 21 = activity log (Settings › Activity log, share), keys stored per device; 20 = pasted pictures stay pictures, first Send to tap goes through; 19 = nearby lists without the endless spinner; 18 = "Send to …"; 17 = free 1.1.0; 16 was a sideload APK
+        versionName = "1.2.4"
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Mac-side peer for the cross-device instrumentation test (adb reverse), passed by the runner script.
