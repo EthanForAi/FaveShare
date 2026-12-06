@@ -845,7 +845,6 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">Cette version App Store ne conserve que les noms des fichiers que vous copiez dans le Finder. Pour en enregistrer un, faites-le glisser dans FaveShare ou ajoutez-lui une étoile et choisissez le fichier.</string>
     <string name="this_mac">Ce Mac</string>
     <string name="this_mac_is_now_linked_with_x">Ce Mac est désormais lié à %1$s</string>
-    <string name="this_mac_leaves_its_current_group_first_90418b">Ce Mac quitte d’abord son groupe actuel et arrête de se synchroniser avec %1$s. Pour relier à nouveau vos propres appareils, utilisez Ajouter mon appareil.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Ce Mac a quitté le groupe. Ses favoris restent ici.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Ce Mac ne se synchronise plus. Ses favoris restent ici.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Ce Mac arrête la synchronisation et garde ses favoris. Vos autres appareils restent dans le groupe.</string>
@@ -867,7 +866,6 @@
     <string name="this_iphone">Cet iPhone</string>
     <string name="this_iphone_is_now_linked_with_x">Cet iPhone est désormais lié à %1$s</string>
     <string name="this_iphone_is_now_x">Cet iPhone s'appelle maintenant « %1$s »</string>
-    <string name="this_iphone_leaves_its_current_group_d81a28">Cet iPhone quitte d’abord son groupe actuel et arrête de se synchroniser avec %1$s. Pour relier à nouveau vos propres appareils, utilisez Ajouter mon appareil.</string>
     <string name="this_iphone_left_the_group_its_favorites_ca0555">Cet iPhone a quitté le groupe. Ses favoris restent ici.</string>
     <string name="this_iphone_on_wi_fi">Cet iPhone sur le Wi-Fi</string>
     <string name="this_iphone_stopped_syncing_its_1e11db">Cet iPhone ne se synchronise plus. Ses favoris restent ici.</string>
@@ -967,6 +965,7 @@
     <string name="your_name_in_the_team">Votre nom dans l'équipe</string>
     <string name="your_name_as_teammates_will_see_it">Votre nom, tel que l'équipe le verra</string>
     <string name="your_other_devices_and_your_team_see_81520f">Vos autres appareils et votre équipe voient ce nom.</string>
+    <string name="your_other_devices_come_along_x_all_your_a0f755">Vos autres appareils suivent : %1$s. Tous vos appareils restent reliés.</string>
     <string name="your_other_devices_stopped_syncing_with_8ce91e">Vos autres appareils ne se synchronisent plus avec lui. Les favoris déjà enregistrés restent sur ce téléphone.</string>
     <string name="your_own_device_choose_another_of_my_d716d7">Votre propre appareil : choisissez **Un autre de mes appareils** et saisissez le code de **Ajouter mon appareil** ci-dessous. Un coéquipier choisit **Je suis nouveau dans l'équipe**.</string>
     <string name="your_own_device_choose_another_of_my_ba1b07">Votre propre appareil : choisissez **Un autre de mes appareils** et saisissez ce code. Un coéquipier choisit **Je suis nouveau dans l'équipe**.</string>

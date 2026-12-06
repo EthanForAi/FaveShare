@@ -70,16 +70,16 @@ final class Build5UITests: XCTestCase {
         // Case: linked with the simulated MacBook (My devices): an invitation to a shared group arrives; then, in a
         // new launch, an "Add my device" invitation from Wen's Mac.
         // Expected (1.1: My devices stay linked when joining a shared group): no leave warning for the shared-group
-        // invitation; for "Add my device" the warning "This iPhone leaves its current group first and stops syncing
-        // with MacBook. …" (it becomes Wen's Mac's device and leaves its own).
+        // invitation; for "Add my device" the note "Your other devices come along: MacBook. …" (it becomes Wen's
+        // Mac's device and its own devices come along).
         let shared = launch(["-LPScreen", "invite"], simulateMac: true)
         XCTAssertTrue(shared.staticTexts["invite.title"].waitForExistence(timeout: 10))
-        XCTAssertFalse(text(shared, containing: "leaves its current group").waitForExistence(timeout: 3))
+        XCTAssertFalse(text(shared, containing: "come along").waitForExistence(timeout: 3))
         XCTAssertFalse(shared.staticTexts["invite.leaveWarning"].exists)
         shared.terminate()
         let mine = launch(["-LPScreen", "invite-mine"], simulateMac: true)
         XCTAssertTrue(mine.staticTexts["invite.title"].waitForExistence(timeout: 10))
-        XCTAssertTrue(text(mine, containing: "leaves its current group first and stops syncing with MacBook").waitForExistence(timeout: 3))
+        XCTAssertTrue(text(mine, containing: "Your other devices come along: MacBook").waitForExistence(timeout: 3))
     }
 
     func testDeclineClosesThePrompt() {

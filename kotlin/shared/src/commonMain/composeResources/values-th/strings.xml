@@ -845,7 +845,6 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">FaveShare เวอร์ชัน App Store นี้เก็บเฉพาะชื่อไฟล์ที่คุณคัดลอกใน Finder หากต้องการบันทึกไฟล์ ให้ลากเข้า FaveShare หรือติดดาวแล้วเลือกไฟล์</string>
     <string name="this_mac">Mac เครื่องนี้</string>
     <string name="this_mac_is_now_linked_with_x">Mac เครื่องนี้เชื่อมโยงกับ %1$s แล้ว</string>
-    <string name="this_mac_leaves_its_current_group_first_90418b">Mac เครื่องนี้จะออกจากกลุ่มปัจจุบันก่อนและหยุดซิงค์กับ %1$s หากต้องการเชื่อมอุปกรณ์ของคุณอีกครั้ง ให้ใช้ เพิ่มอุปกรณ์ของฉัน</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Mac นี้ออกจากกลุ่มแล้ว รายการโปรดยังอยู่ที่นี่</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Mac นี้หยุดซิงค์แล้ว รายการโปรดยังอยู่ที่นี่</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Mac นี้จะหยุดซิงค์และเก็บรายการโปรดไว้ อุปกรณ์อื่นของคุณยังอยู่ในกลุ่ม</string>
@@ -867,7 +866,6 @@
     <string name="this_iphone">iPhone เครื่องนี้</string>
     <string name="this_iphone_is_now_linked_with_x">iPhone เครื่องนี้เชื่อมโยงกับ %1$s แล้ว</string>
     <string name="this_iphone_is_now_x">iPhone นี้ชื่อ “%1$s” แล้ว</string>
-    <string name="this_iphone_leaves_its_current_group_d81a28">iPhone เครื่องนี้จะออกจากกลุ่มปัจจุบันก่อนและหยุดซิงค์กับ %1$s หากต้องการเชื่อมอุปกรณ์ของคุณอีกครั้ง ให้ใช้ เพิ่มอุปกรณ์ของฉัน</string>
     <string name="this_iphone_left_the_group_its_favorites_ca0555">iPhone นี้ออกจากกลุ่มแล้ว รายการโปรดยังอยู่ที่นี่</string>
     <string name="this_iphone_on_wi_fi">iPhone เครื่องนี้บน Wi-Fi</string>
     <string name="this_iphone_stopped_syncing_its_1e11db">iPhone นี้หยุดซิงค์แล้ว รายการโปรดยังอยู่ที่นี่</string>
@@ -967,6 +965,7 @@
     <string name="your_name_in_the_team">ชื่อของคุณในทีม</string>
     <string name="your_name_as_teammates_will_see_it">ชื่อของคุณที่เพื่อนร่วมทีมจะเห็น</string>
     <string name="your_other_devices_and_your_team_see_81520f">อุปกรณ์อื่นของคุณและทีมจะเห็นชื่อนี้</string>
+    <string name="your_other_devices_come_along_x_all_your_a0f755">อุปกรณ์อื่นของคุณจะมาด้วย: %1$s อุปกรณ์ทั้งหมดของคุณยังคงเชื่อมกันอยู่</string>
     <string name="your_other_devices_stopped_syncing_with_8ce91e">อุปกรณ์อื่นของคุณหยุดซิงค์กับเครื่องนี้แล้ว รายการโปรดที่บันทึกไว้ยังอยู่บนโทรศัพท์นี้</string>
     <string name="your_own_device_choose_another_of_my_d716d7">อุปกรณ์ของคุณเอง: เลือก **อุปกรณ์อีกเครื่องของฉัน** แล้วพิมพ์รหัสจาก **เพิ่มอุปกรณ์ของฉัน** ด้านล่าง เพื่อนร่วมทีมเลือก **ฉันเป็นสมาชิกใหม่ของทีม**</string>
     <string name="your_own_device_choose_another_of_my_ba1b07">อุปกรณ์ของคุณเอง: เลือก **อุปกรณ์อีกเครื่องของฉัน** แล้วพิมพ์รหัสนี้ เพื่อนร่วมทีมเลือก **ฉันเป็นสมาชิกใหม่ของทีม**</string>

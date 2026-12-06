@@ -94,19 +94,19 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
             else -> names.dropLast(1).joinToString(", ") + " & " + names.last()
         }
 
-        /** The warning before accepting an invitation that moves this PC to another group. */
+        /** What accepting an invitation means for my other devices (port of the Mac's leaveWarning). */
         fun leaveWarning(g: GroupState, mine: Boolean): String? {
             if (!g.hasGroup || g.removedFromGroup) return null
-            if (mine) {
-                val others = g.members.filter { !it.isThisDevice }
-                if (others.isEmpty()) return null
-                return f("This Mac leaves its current group first and stops syncing with %@. To link your own devices again, use Add my device.", joinNames(others.take(3).map { it.name }))
-            }
-            if (!g.inShared) return null
             val me = g.myPersonId ?: ""
-            val mates = g.members.filter { !it.isThisDevice && (it.personId ?: me) != me }
-            if (mates.isEmpty()) return null
-            return f("You leave your current shared group and stop syncing with %@. Your own devices stay linked.", joinNames(mates.take(3).map { it.name }))
+            val mates = if (g.inShared) g.members.filter { !it.isThisDevice && (it.personId ?: me) != me } else emptyList()
+            val leaving = if (mates.isEmpty()) null
+                else f("You leave your current shared group and stop syncing with %@. Your own devices stay linked.", joinNames(mates.take(3).map { it.name }))
+            if (!mine) return leaving
+            // "Add my device": my other devices come along (any number of devices can be linked).
+            val own = g.members.filter { !it.isThisDevice && (it.personId ?: me) == me }
+            val along = if (own.isEmpty()) null
+                else f("Your other devices come along: %@. All your devices stay linked.", joinNames(own.take(3).map { it.name }))
+            return listOfNotNull(along, leaving).joinToString(" ").ifEmpty { null }
         }
 
         /** One of my own devices (no person id counts as mine). */

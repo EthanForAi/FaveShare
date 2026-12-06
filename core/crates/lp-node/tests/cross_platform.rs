@@ -866,13 +866,15 @@ async fn reinstall_with_leftover_secrets_android_and_windows() {
     win.node.shutdown().await;
 }
 
-// XP-PAIR-060: already in a group — an Android phone already linked to a Mac tries to join a
-// Windows PC's separate group.
-// Case: Mac+Android are one group; a Windows PC founds another; Android joins Windows by password.
-// Expected: the join is refused with an error (not Ok) and Android stays in the Mac's group with
-// the Mac as a member.
+// XP-PAIR-060: already in a group — an Android phone already linked to a Mac joins a Windows
+// PC's separate group as one of the PC's devices (code).
+// Case: Mac+Android are one group; a Windows PC founds another; Android joins Windows by
+// password with the PC's "Add my device" code; then all three see each other.
+// Expected (1.3, "Add my device" links any number of devices): the join succeeds and lists
+// the Mac too (it comes along); after Bonjour the Mac follows: all three share one group of 3
+// (same fingerprint) and a note from the Mac reaches the PC. Before 1.3 the join was refused.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn already_in_group_android_cannot_join_another() {
+async fn already_in_group_android_joins_another_with_its_mac() {
     let root = tmp();
     let mac = start_kind("Mac", &root.path().join("m"), DeviceKind::Mac).await;
     let and = start_kind("Phone", &root.path().join("a"), DeviceKind::Android).await;
@@ -880,10 +882,20 @@ async fn already_in_group_android_cannot_join_another() {
     mac.node.create_group(PW).await.unwrap();
     and.join_mine(&mac, PW).await.unwrap();
     win.node.create_group("another password").await.unwrap();
-    let r = and.join_mine(&win, "another password").await;
-    assert!(r.is_err(), "joined a second group: {r:?}");
-    assert!(kind_seen(&and, &mac).is_some());
-    assert!(and.in_group());
+    let r = and.join_mine(&win, "another password").await.expect("joins");
+    assert!(r.members.iter().any(|m| m.device == mac.node.device_id() && !m.removed));
+    browse_all(&[&mac, &and, &win]);
+    let fp = |d: &Dev| {
+        let s = d.node.net_summary();
+        let start = s.find("my_devices=").unwrap();
+        let end = s[start..].find(')').map_or(s.len(), |i| start + i + 1);
+        s[start..end].to_string()
+    };
+    wait_until(20, "the Mac follows", || fp(&mac) == fp(&win)).await;
+    assert!(fp(&mac).contains("(3 devices)"), "{}", fp(&mac));
+    browse_all(&[&mac, &and, &win]);
+    let id = mac.note("from the Mac");
+    wait_until(20, "note reaches the PC", || win.has(&id)).await;
     for d in [&mac, &and, &win] {
         d.node.shutdown().await;
     }

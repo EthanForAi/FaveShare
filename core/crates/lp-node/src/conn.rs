@@ -85,6 +85,7 @@ impl Inner {
             Preamble::Invite => self.inbound_invite(tx, rx, ip).await,
             Preamble::AskJoin => self.inbound_join_request(tx, rx).await,
             Preamble::Send => self.inbound_send(tx, rx).await,
+            Preamble::Moved => self.inbound_moved(tx, rx, ip).await,
             Preamble::Sync { nonce } | Preamble::SyncShared { nonce } => {
                 let layer = if matches!(pre, Preamble::SyncShared { .. }) {
                     Layer::Shared
@@ -567,6 +568,10 @@ impl Inner {
             self.sessions_gen.send_modify(|g| *g += 1);
             self.hub.emit(CoreEvent::PeerStatus { peer, online: true });
         }
+        if layer == Layer::Personal {
+            // One of my devices from a group I moved away from is here now: it followed.
+            self.moved_device_arrived(&peer);
+        }
         drop(wakers);
 
         let started = Instant::now();
@@ -801,6 +806,6 @@ impl EventSink for RemovalEvents {
 }
 
 /// The first 8 characters of a hex id (activity log).
-fn short_hex(h: &str) -> &str {
+pub(crate) fn short_hex(h: &str) -> &str {
     h.get(..8).unwrap_or(h)
 }

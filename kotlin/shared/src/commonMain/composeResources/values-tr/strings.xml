@@ -845,7 +845,6 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">Bu App Store sürümü, Finder'da kopyaladığınız dosyaların yalnızca adlarını saklar. Birini kaydetmek için FaveShare'e sürükleyin veya yıldızlayıp dosyayı seçin.</string>
     <string name="this_mac">Bu Mac</string>
     <string name="this_mac_is_now_linked_with_x">Bu Mac artık %1$s ile bağlı</string>
-    <string name="this_mac_leaves_its_current_group_first_90418b">Bu Mac önce mevcut grubundan ayrılır ve %1$s ile eşitlemeyi durdurur. Kendi aygıtlarınızı yeniden bağlamak için Cihazımı ekle'yi kullanın.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Bu Mac gruptan ayrıldı. Favorileri burada kalır.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Bu Mac eşzamanlamayı durdurdu. Favorileri burada kalır.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Bu Mac eşzamanlamayı durdurur ve favorilerini saklar. Diğer cihazlarınız grupta kalır.</string>
@@ -867,7 +866,6 @@
     <string name="this_iphone">Bu iPhone</string>
     <string name="this_iphone_is_now_linked_with_x">Bu iPhone artık %1$s ile bağlı</string>
     <string name="this_iphone_is_now_x">Bu iPhone'un adı artık “%1$s”</string>
-    <string name="this_iphone_leaves_its_current_group_d81a28">Bu iPhone önce mevcut grubundan ayrılır ve %1$s ile eşitlemeyi durdurur. Kendi aygıtlarınızı yeniden bağlamak için Cihazımı ekle'yi kullanın.</string>
     <string name="this_iphone_left_the_group_its_favorites_ca0555">Bu iPhone gruptan ayrıldı. Favorileri burada kalır.</string>
     <string name="this_iphone_on_wi_fi">Bu iPhone Wi-Fi'de</string>
     <string name="this_iphone_stopped_syncing_its_1e11db">Bu iPhone eşzamanlamayı durdurdu. Favorileri burada kalır.</string>
@@ -967,6 +965,7 @@
     <string name="your_name_in_the_team">Ekipteki adınız</string>
     <string name="your_name_as_teammates_will_see_it">Ekibin göreceği adınız</string>
     <string name="your_other_devices_and_your_team_see_81520f">Diğer cihazlarınız ve ekibiniz bu adı görür.</string>
+    <string name="your_other_devices_come_along_x_all_your_a0f755">Diğer cihazlarınız da gelir: %1$s. Tüm cihazlarınız bağlı kalır.</string>
     <string name="your_other_devices_stopped_syncing_with_8ce91e">Diğer cihazlarınız bununla eşzamanlamayı durdurdu. Kaydedilmiş favoriler bu telefonda kalır.</string>
     <string name="your_own_device_choose_another_of_my_d716d7">Kendi cihazınız: **Cihazlarımdan biri**'ni seçin ve aşağıdaki **Cihazımı ekle** kodunu yazın. Ekip arkadaşı **Bu ekipte yeniyim**'i seçer.</string>
     <string name="your_own_device_choose_another_of_my_ba1b07">Kendi cihazınız: **Cihazlarımdan biri**'ni seçin ve bu kodu yazın. Ekip arkadaşı **Bu ekipte yeniyim**'i seçer.</string>

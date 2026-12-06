@@ -537,9 +537,9 @@ final class AppModelInviteCancelTests: XCTestCase {
             XCTAssertNil(InvitePromptSheet.leaveWarning(g([], shared: true), mine: mine))
         }
         XCTAssertEqual(InvitePromptSheet.leaveWarning(g([mac]), mine: true),
-                       "This iPhone leaves its current group first and stops syncing with My Mac. To link your own devices again, use Add my device.")
+                       "Your other devices come along: My Mac. All your devices stay linked.")
         XCTAssertEqual(InvitePromptSheet.leaveWarning(g([mac, anna, annaPhone, bo], shared: true), mine: true),
-                       "This iPhone leaves its current group first and stops syncing with My Mac, Anna's Mac, and Anna's iPhone. To link your own devices again, use Add my device.")
+                       "Your other devices come along: My Mac. All your devices stay linked. You leave your current shared group and stop syncing with Anna's Mac, Anna's iPhone, and Bo's Mac. Your own devices stay linked.")
         XCTAssertNil(InvitePromptSheet.leaveWarning(g([mac]), mine: false))
         XCTAssertNil(InvitePromptSheet.leaveWarning(g([mac, anna]), mine: false), "not in a shared group")
         XCTAssertNil(InvitePromptSheet.leaveWarning(g([mac, old], shared: true), mine: false), "only my devices")

@@ -464,16 +464,16 @@ fun JoinRequestPromptSheet(model: AppModel, request: IncomingJoinRequest) {
 /** What accepting leaves behind, or null (port of InvitePromptSheet.leaveWarning). */
 fun leaveWarning(g: GroupState?, mine: Boolean): String? {
     if (g == null || !g.hasGroup || g.removedFromGroup) return null
-    if (mine) {
-        val others = g.members.filter { !it.isThisDevice }
-        if (others.isEmpty()) return null
-        return tf("This iPhone leaves its current group first and stops syncing with %@. To link your own devices again, use Add my device.", Fmt.list(others.take(3).map { it.name }))
-    }
-    if (!g.inShared) return null
     val me = g.myPersonId ?: ""
-    val mates = g.members.filter { !it.isThisDevice && (it.personId ?: me) != me }
-    if (mates.isEmpty()) return null
-    return tf("You leave your current shared group and stop syncing with %@. Your own devices stay linked.", Fmt.list(mates.take(3).map { it.name }))
+    val mates = if (g.inShared) g.members.filter { !it.isThisDevice && (it.personId ?: me) != me } else emptyList()
+    val leaving = if (mates.isEmpty()) null
+        else tf("You leave your current shared group and stop syncing with %@. Your own devices stay linked.", Fmt.list(mates.take(3).map { it.name }))
+    if (!mine) return leaving
+    // "Add my device": my other devices come along (any number of devices can be linked).
+    val own = g.members.filter { !it.isThisDevice && (it.personId ?: me) == me }
+    val along = if (own.isEmpty()) null
+        else tf("Your other devices come along: %@. All your devices stay linked.", Fmt.list(own.take(3).map { it.name }))
+    return listOfNotNull(along, leaving).joinToString(" ").ifEmpty { null }
 }
 
 @Suppress("unused") private val keep = ToastTone.OK

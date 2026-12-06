@@ -845,7 +845,6 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">이 App Store 버전은 Finder에서 복사한 파일의 이름만 보관합니다. 파일을 저장하려면 FaveShare로 끌어다 놓거나 별표를 표시한 후 파일을 선택하세요.</string>
     <string name="this_mac">이 Mac</string>
     <string name="this_mac_is_now_linked_with_x">이 Mac이 %1$s와(과) 연결되었습니다</string>
-    <string name="this_mac_leaves_its_current_group_first_90418b">이 Mac은 먼저 현재 그룹에서 나가고 %1$s과(와)의 동기화를 중단합니다. 내 기기를 다시 연결하려면 내 기기 추가를 사용하세요.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">이 Mac이 그룹을 나갔습니다. 즐겨찾기는 여기에 남습니다.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">이 Mac의 동기화를 중지했습니다. 즐겨찾기는 여기에 남습니다.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">이 Mac은 동기화를 멈추고 즐겨찾기를 유지합니다. 다른 기기는 그룹에 남습니다.</string>
@@ -867,7 +866,6 @@
     <string name="this_iphone">이 iPhone</string>
     <string name="this_iphone_is_now_linked_with_x">이 iPhone이 %1$s와(과) 연결되었습니다</string>
     <string name="this_iphone_is_now_x">이 iPhone의 이름이 ‘%1$s’(으)로 바뀜</string>
-    <string name="this_iphone_leaves_its_current_group_d81a28">이 iPhone은 먼저 현재 그룹에서 나가고 %1$s과(와)의 동기화를 중단합니다. 내 기기를 다시 연결하려면 내 기기 추가를 사용하세요.</string>
     <string name="this_iphone_left_the_group_its_favorites_ca0555">이 iPhone이 그룹을 나갔습니다. 즐겨찾기는 여기에 남습니다.</string>
     <string name="this_iphone_on_wi_fi">Wi-Fi의 이 iPhone</string>
     <string name="this_iphone_stopped_syncing_its_1e11db">이 iPhone의 동기화를 중지했습니다. 즐겨찾기는 여기에 남습니다.</string>
@@ -967,6 +965,7 @@
     <string name="your_name_in_the_team">팀에서 쓸 이름</string>
     <string name="your_name_as_teammates_will_see_it">팀원에게 표시될 이름</string>
     <string name="your_other_devices_and_your_team_see_81520f">다른 기기와 팀에 이 이름이 표시됩니다.</string>
+    <string name="your_other_devices_come_along_x_all_your_a0f755">다른 기기도 함께 옵니다: %1$s. 모든 기기가 계속 연결됩니다.</string>
     <string name="your_other_devices_stopped_syncing_with_8ce91e">다른 기기가 이 기기와 동기화를 멈췄습니다. 이미 저장된 즐겨찾기는 이 휴대폰에 남습니다.</string>
     <string name="your_own_device_choose_another_of_my_d716d7">내 기기: **내 다른 기기**를 선택하고 아래 **내 기기 추가**의 코드를 입력하세요. 팀원은 **이 팀에 새로 참여**를 선택합니다.</string>
     <string name="your_own_device_choose_another_of_my_ba1b07">내 기기: **내 다른 기기**를 선택하고 이 코드를 입력하세요. 팀원은 **이 팀에 새로 참여**를 선택합니다.</string>

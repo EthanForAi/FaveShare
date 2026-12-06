@@ -188,44 +188,49 @@ async fn create_team_person_name_table() {
 // ------------------------------------------------------------------ join: wrong states
 
 // Case: a device that is already linked to another of my devices (the founder, and the
-// device that joined it) tries to join another group as someone's device ("Add my device"
-// code), at a running member and at a port where nothing listens; and as a new person at the
-// closed port.
-// Expected: as someone's device → Invalid("this device is already in a group") without
-// contacting anyone (the target port is not even open), its group unchanged. As a new person
-// it is not refused up front since 1.1 (joining a shared group as a new person keeps My
-// devices; 1.0 refused every join): it dials and fails with an i/o error, group unchanged.
+// device that joined it) tries to join as someone's device ("Add my device" code): the group
+// it is already in (through the other device, with a fresh code and with a wrong one), and a
+// port where nothing listens; and as a new person at the closed port.
+// Expected: the group it is already in → Invalid("this device is already in a group"), its
+// group unchanged (the admitter hands a member its existing entry back whatever the code). At
+// the closed port it is no longer refused up front since 1.3 (my other devices come along when
+// joining another group as someone's device, see merge_my_devices.rs): it dials and fails with
+// an i/o error, group unchanged; as a new person likewise (1.1).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn join_when_already_in_a_group_is_refused() {
     let root = tmp();
     let devs = group(&["Mac", "Mac 2"], root.path()).await;
-    let other = Dev::start("Other", &root.path().join("o")).await;
-    other.node.create_group("another password").await.unwrap();
-    let other_addr = other.addr().await;
-    let as_device = || JoinChoice::MyDevice {
-        code: "ABCD-2345".into(),
-    };
-    for d in &devs {
+    for (d, admitter) in [(&devs[0], &devs[1]), (&devs[1], &devs[0])] {
         let before = d.node.group_state().unwrap().members.len();
-        assert_eq!(
-            d.node
-                .join_as(&other_addr, "another password", as_device())
-                .await,
-            Err(CoreError::Invalid(ALREADY.into())),
-            "{}",
-            d.name
-        );
-        assert_eq!(
-            d.node.join_as("127.0.0.1:1", PW, as_device()).await,
-            Err(CoreError::Invalid(ALREADY.into()))
-        );
+        let fresh = admitter.node.new_device_code().unwrap();
+        for code in [fresh, "ABCD-2345".to_string()] {
+            assert_eq!(
+                d.node
+                    .join_as(&admitter.addr().await, PW, JoinChoice::MyDevice { code })
+                    .await,
+                Err(CoreError::Invalid(ALREADY.into())),
+                "{}",
+                d.name
+            );
+        }
+        let r = d
+            .node
+            .join_as(
+                "127.0.0.1:1",
+                PW,
+                JoinChoice::MyDevice {
+                    code: "ABCD-2345".into(),
+                },
+            )
+            .await;
+        assert!(matches!(&r, Err(CoreError::Io(_))), "{}: {r:?}", d.name);
         let r = d.node.join("127.0.0.1:1", PW).await;
         assert!(matches!(&r, Err(CoreError::Io(_))), "{}: {r:?}", d.name);
         assert_eq!(d.node.group_state().unwrap().members.len(), before);
         assert!(!d.node.group_state().unwrap().in_shared);
     }
-    assert_eq!(other.node.group_state().unwrap().members.len(), 1);
-    for d in devs.iter().chain([&other]) {
+    wait_until(10, "still connected", || devs[0].online() == 1).await;
+    for d in &devs {
         d.node.shutdown().await;
     }
 }

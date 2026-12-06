@@ -22,6 +22,7 @@ mod diag;
 mod hub;
 mod invite;
 mod layer;
+mod merge;
 mod node;
 mod send;
 mod shared;

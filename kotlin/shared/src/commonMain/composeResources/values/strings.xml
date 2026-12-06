@@ -851,7 +851,6 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">This App Store version keeps only the names of files you copy in Finder. To save one, drag it into FaveShare or star it and pick the file.</string>
     <string name="this_mac">This Mac</string>
     <string name="this_mac_is_now_linked_with_x">This Mac is now linked with %1$s</string>
-    <string name="this_mac_leaves_its_current_group_first_90418b">This Mac leaves its current group first and stops syncing with %1$s. To link your own devices again, use Add my device.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">This Mac left the group. Its favorites stay here.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">This Mac stopped syncing. Its favorites stay here.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">This Mac stops syncing and keeps its favorites. Your other devices stay in the group.</string>
@@ -873,7 +872,6 @@
     <string name="this_iphone">This iPhone</string>
     <string name="this_iphone_is_now_linked_with_x">This iPhone is now linked with %1$s</string>
     <string name="this_iphone_is_now_x">This iPhone is now “%1$s”</string>
-    <string name="this_iphone_leaves_its_current_group_d81a28">This iPhone leaves its current group first and stops syncing with %1$s. To link your own devices again, use Add my device.</string>
     <string name="this_iphone_left_the_group_its_favorites_ca0555">This iPhone left the group. Its favorites stay here.</string>
     <string name="this_iphone_on_wi_fi">This iPhone on Wi-Fi</string>
     <string name="this_iphone_stopped_syncing_its_1e11db">This iPhone stopped syncing. Its favorites stay here.</string>
@@ -973,6 +971,7 @@
     <string name="your_name_in_the_team">Your name in the team</string>
     <string name="your_name_as_teammates_will_see_it">Your name, as teammates will see it</string>
     <string name="your_other_devices_and_your_team_see_81520f">Your other devices and your team see this name.</string>
+    <string name="your_other_devices_come_along_x_all_your_a0f755">Your other devices come along: %1$s. All your devices stay linked.</string>
     <string name="your_other_devices_stopped_syncing_with_8ce91e">Your other devices stopped syncing with it. Favorites already saved here stay on this phone.</string>
     <string name="your_own_device_choose_another_of_my_d716d7">Your own device: choose **Another of my devices** and type the code from **Add my device** below. A teammate: they choose **I'm new to this team**.</string>
     <string name="your_own_device_choose_another_of_my_ba1b07">Your own device: choose **Another of my devices** and type this code. A teammate: they choose **I'm new to this team**.</string>

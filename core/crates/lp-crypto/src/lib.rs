@@ -8,6 +8,7 @@
 //! - [`join`]: SPAKE2-based join protocol ([`join()`](join::join) / [`admit`]) with attempt limits ([`ratelimit`]).
 //! - [`invite`]: nearby invites (a device invites another on the same network; its user accepts).
 //! - [`ask`]: "Ask to join" (a device asks a nearby member to admit its person; the member's user accepts).
+//! - [`moved`]: my devices following one of them that joined another group as someone's own device.
 //! - [`channel`]: Noise XX sessions between members ([`secure_initiate`] / [`secure_respond`]).
 //!
 //! The wire formats are specified in `docs/protocol.md`.
@@ -20,6 +21,7 @@ pub mod invite;
 pub mod join;
 pub mod kdf;
 pub mod membership;
+pub mod moved;
 pub mod ratelimit;
 pub mod secret_store;
 
@@ -45,6 +47,10 @@ pub use kdf::{check_password_rules, KdfParams};
 pub use membership::{
     accept_members, authenticate_member, is_member, member_by_dh_key, members, people, people_both,
     sign_entry, verify_log,
+};
+pub use moved::{
+    check_moved, moved_prologue, own_device_by_key, own_devices, valid_entries, MovedMsg, MovedReply,
+    MOVED_VERSION,
 };
 pub use ratelimit::{Clock, ManualClock, RateLimitConfig, RateLimiter, SystemClock};
 pub use secret_store::{

@@ -10,7 +10,7 @@
 //! - an invited device shows one invitation at a time, at most [`MAX_INVITES_PER_WINDOW`]
 //!   per [`INVITE_WINDOW`], and ignores a device it declined for [`DECLINE_MUTE`].
 
-use crate::node::{blocking_on, lock, Inner, Node, LEAVE_PUSH_GRACE, SETTING_PW_RECOMMENDED};
+use crate::node::{blocking_on, lock, Inner, Node, LEAVE_PUSH_GRACE};
 use crate::types::*;
 use crate::wire::Preamble;
 use lp_crypto::membership;
@@ -685,36 +685,31 @@ impl Inner {
         // Another person's device now: this device alone leaves its shared group and My devices.
         // From here on it is leaving (as in `leave_group`): my person's shared group must not
         // come back from my other devices, nor be told "my person left" (`forget_group` ends it).
+        // My other devices are not left behind: they come along (`merge.rs`), so this device
+        // does not sign itself out of their group.
+        let carry = self.merge_source()?;
         let leaving = self.group.config()?.is_some();
         if leaving {
             lock(&self.state).leaving = true;
         }
-        if let Err(e) = self.leave_shared_device().await {
+        if let Err(e) = self.leave_shared_moving(carry.is_some()).await {
             lock(&self.state).leaving = false;
             return Err(e);
         }
         if self.group.config()?.is_some() {
-            self.sign_out().await?;
+            if carry.is_none() {
+                self.sign_out().await?;
+            }
             self.forget_group()?;
         }
-        let (store, group) = (self.store.clone(), self.group.clone());
-        let joined = blocking_on(move || {
-            if group.config()?.is_some() {
-                group.clear_group()?;
-            }
-            if !store.membership_log()?.is_empty() {
-                store.clear_membership_log()?;
-            }
-            group.store_config_only(&cfg)?;
-            store.append_members(&log)?;
-            store.set_setting(SETTING_PW_RECOMMENDED, &serde_json::Value::from(false))?;
-            Ok(cfg.group_id)
-        })
-        .await?;
+        let joined = self.store_personal_group(&cfg, &log).await?;
         self.set_removed(false)?;
         self.entered_group(joined)?;
         if let Ok(ep) = Endpoint::new(&host, offer.port) {
             self.add_static(ep)?;
+        }
+        if let Some(carry) = carry {
+            self.finish_merge(carry, None);
         }
         Ok(JoinResult {
             admitter_name: offer.name.clone(),

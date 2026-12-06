@@ -443,7 +443,7 @@ final class MacLoopbackTests: XCTestCase {
         // to a shared group.
         // Expected (1.1: My devices and the shared group are two memberships): the nearby row says it is in another
         // group; the prompt has no leave warning (My devices stay linked); the same group with an "Add my device"
-        // invitation would warn it leaves and stops syncing with that Mac; after accepting, Studio Mac and its
+        // invitation would say that Mac comes along; after accepting, Studio Mac and its
         // MacBook Air stay linked and both are in Wen's shared group with Wen's Mac.
         let (b, other) = try await myTwoMacs()   // "Studio Mac" + "MacBook Air"
         let a = env(try core("Wen's Mac"))
@@ -457,7 +457,7 @@ final class MacLoopbackTests: XCTestCase {
         XCTAssertEqual(b.devices.incomingInvite?.mine, false)
         XCTAssertNil(DevicesModel.leaveWarning(b.devices.group, mine: false))
         XCTAssertEqual(DevicesModel.leaveWarning(b.devices.group, mine: true),
-                       "This Mac leaves its current group first and stops syncing with MacBook Air. To link your own devices again, use Add my device.")
+                       "Your other devices come along: MacBook Air. All your devices stay linked.")
         _ = await b.devices.answerInvite(b.devices.incomingInvite!, accept: true, name: "Bo")
         await waitUntil("answer on A", timeout: 10) { a.devices.outgoing?.outcome == .joined }
         await b.devices.refresh()

@@ -845,7 +845,6 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">Versi App Store ini hanya menyimpan nama file yang Anda salin di Finder. Untuk menyimpannya, seret file ke FaveShare atau beri bintang lalu pilih file.</string>
     <string name="this_mac">Mac ini</string>
     <string name="this_mac_is_now_linked_with_x">Mac ini kini terhubung dengan %1$s</string>
-    <string name="this_mac_leaves_its_current_group_first_90418b">Mac ini keluar dulu dari grupnya saat ini dan berhenti sinkron dengan %1$s. Untuk menautkan perangkat Anda sendiri lagi, gunakan Tambahkan perangkat saya.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Mac ini keluar dari grup. Favoritnya tetap di sini.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Mac ini berhenti sinkron. Favoritnya tetap di sini.</string>
     <string name="this_mac_stops_syncing_and_keeps_its_a070ba">Mac ini berhenti sinkron dan menyimpan favoritnya. Perangkat Anda yang lain tetap di grup.</string>
@@ -867,7 +866,6 @@
     <string name="this_iphone">iPhone ini</string>
     <string name="this_iphone_is_now_linked_with_x">iPhone ini kini terhubung dengan %1$s</string>
     <string name="this_iphone_is_now_x">iPhone ini sekarang bernama “%1$s”</string>
-    <string name="this_iphone_leaves_its_current_group_d81a28">iPhone ini keluar dulu dari grupnya saat ini dan berhenti sinkron dengan %1$s. Untuk menautkan perangkat Anda sendiri lagi, gunakan Tambahkan perangkat saya.</string>
     <string name="this_iphone_left_the_group_its_favorites_ca0555">iPhone ini keluar dari grup. Favoritnya tetap di sini.</string>
     <string name="this_iphone_on_wi_fi">iPhone ini di Wi-Fi</string>
     <string name="this_iphone_stopped_syncing_its_1e11db">iPhone ini berhenti sinkron. Favoritnya tetap di sini.</string>
@@ -967,6 +965,7 @@
     <string name="your_name_in_the_team">Nama Anda di tim</string>
     <string name="your_name_as_teammates_will_see_it">Nama Anda, seperti yang dilihat rekan tim</string>
     <string name="your_other_devices_and_your_team_see_81520f">Perangkat Anda yang lain dan tim Anda melihat nama ini.</string>
+    <string name="your_other_devices_come_along_x_all_your_a0f755">Perangkat Anda yang lain ikut bergabung: %1$s. Semua perangkat Anda tetap tertaut.</string>
     <string name="your_other_devices_stopped_syncing_with_8ce91e">Perangkat Anda yang lain berhenti sinkron dengannya. Favorit yang sudah disimpan tetap di ponsel ini.</string>
     <string name="your_own_device_choose_another_of_my_d716d7">Perangkat Anda sendiri: pilih **Perangkat saya yang lain** dan ketik kode dari **Tambahkan perangkat saya** di bawah. Rekan tim memilih **Saya baru di tim ini**.</string>
     <string name="your_own_device_choose_another_of_my_ba1b07">Perangkat Anda sendiri: pilih **Perangkat saya yang lain** dan ketik kode ini. Rekan tim memilih **Saya baru di tim ini**.</string>

@@ -350,8 +350,9 @@ final class DevicesInviteTests: XCTestCase {
     func test_leave_warning_names_up_to_three_other_devices() {
         // Case: the group this Mac is in when an invitation arrives, for an "Add my device" invitation (mine) and for
         // a shared-group invitation.
-        // Expected: no group / removed / alone → nil for both. Add my device (this Mac leaves My devices and the
-        // shared group): the other devices' names (first three). Shared-group invitation (1.1: My devices stay
+        // Expected: no group / removed / alone → nil for both. Add my device (my other devices come along; a shared
+        // group my person is in is left): "Your other devices come along: …" with my own devices (first three), plus
+        // the shared-group sentence naming other people's devices when in one. Shared-group invitation (1.1: My devices stay
         // linked and join too): nil when not in a shared group or when it has only my own devices; in a shared group
         // the other people's devices (first three, mine left out): "You leave your current shared group …".
         let me = member("Studio Mac", .mac, this: true, person: "p-me")
@@ -365,9 +366,9 @@ final class DevicesInviteTests: XCTestCase {
             XCTAssertNil(DevicesModel.leaveWarning(g([], shared: true), mine: mine), "\(mine)")
         }
         XCTAssertEqual(DevicesModel.leaveWarning(g([member("iPhone")]), mine: true),
-                       "This Mac leaves its current group first and stops syncing with iPhone. To link your own devices again, use Add my device.")
+                       "Your other devices come along: iPhone. All your devices stay linked.")
         XCTAssertEqual(DevicesModel.leaveWarning(g([member("A"), member("B"), member("C"), member("D")]), mine: true),
-                       "This Mac leaves its current group first and stops syncing with A, B, and C. To link your own devices again, use Add my device.")
+                       "Your other devices come along: A, B, and C. All your devices stay linked.")
         let myPhone = member("My iPhone", person: "p-me"), unknownPerson = member("Old iPhone")
         let anna = member("Anna's Mac", .mac, person: "p-anna"), annaPhone = member("Anna's iPhone", person: "p-anna")
         let bo = member("Bo's Mac", .mac, person: "p-bo"), cy = member("Cy's iPad", .ipad, person: "p-cy")
@@ -378,7 +379,10 @@ final class DevicesInviteTests: XCTestCase {
         XCTAssertEqual(DevicesModel.leaveWarning(g([myPhone, anna, annaPhone, bo, cy], shared: true), mine: false),
                        "You leave your current shared group and stop syncing with Anna's Mac, Anna's iPhone, and Bo's Mac. Your own devices stay linked.")
         XCTAssertEqual(DevicesModel.leaveWarning(g([myPhone, anna], shared: true), mine: true),
-                       "This Mac leaves its current group first and stops syncing with My iPhone and Anna's Mac. To link your own devices again, use Add my device.")
+                       "Your other devices come along: My iPhone. All your devices stay linked. You leave your current shared group and stop syncing with Anna's Mac. Your own devices stay linked.")
+        XCTAssertEqual(DevicesModel.leaveWarning(g([myPhone, anna]), mine: true), "Your other devices come along: My iPhone. All your devices stay linked.", "another person outside a shared group is not named")
+        XCTAssertEqual(DevicesModel.leaveWarning(g([anna], shared: true), mine: true),
+                       "You leave your current shared group and stop syncing with Anna's Mac. Your own devices stay linked.", "no other device of mine")
     }
 
     // MARK: Leaving and removing
