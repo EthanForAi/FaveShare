@@ -580,6 +580,38 @@ class ScreensUiTest {
         waitToast(app, "This PC stopped syncing. Its favorites stay here.")
     }
 
+    @Test fun deviceNameCardShowsAndRenames() = runComposeUiTest {
+        // Case: Devices screen with the team name "WenXu Mac": read the Device name card, then Change… → "Study PC" → Save.
+        // Expected: card shows "Ann's PC" with "Just this device…"; team card has "One name for all your devices…"; after Save the card shows "Study PC",
+        // toast "This PC is now “Study PC”", the core's device name is "Study PC" and the team name stays "WenXu Mac".
+        val app = TestApp(); core { app.core.setPersonName("WenXu Mac") }; show(app)
+        app.env.library.select(SidebarItem.Devices)
+        waitForTag("devices.deviceNameValue")
+        onNodeWithTag("devices.deviceNameValue").performScrollTo().assertTextEquals("Ann's PC")
+        onNodeWithText("Just this device. Your other devices keep their own names.").assertExists()
+        onNodeWithText("One name for all your devices. Teammates see it next to your devices and on favorites you add to Team collections.").assertExists()
+        onNodeWithTag("devices.changeDeviceName").performClick()
+        onNodeWithTag("devices.deviceName").performTextReplacement("Study PC")
+        onNodeWithTag("devices.deviceName.save").performClick()
+        waitToast(app, "This PC is now “Study PC”")
+        waitForTag("devices.deviceNameValue")
+        onNodeWithTag("devices.deviceNameValue").assertTextEquals("Study PC")
+        assertEquals("Study PC", app.core.deviceName)
+        assertEquals("WenXu Mac", core { app.core.groupState() }.myPersonName)
+    }
+
+    @Test fun deviceNameBlankShowsError() = runComposeUiTest {
+        // Case: Change… on the Device name card, clear the field.
+        // Expected: Save is disabled; the name stays "Ann's PC".
+        val app = TestApp(); show(app)
+        app.env.library.select(SidebarItem.Devices)
+        waitForTag("devices.changeDeviceName")
+        onNodeWithTag("devices.changeDeviceName").performScrollTo().performClick()
+        onNodeWithTag("devices.deviceName").performTextReplacement("   ")
+        onNodeWithTag("devices.deviceName.save").assertIsNotEnabled()
+        assertEquals("Ann's PC", app.core.deviceName)
+    }
+
     @Test fun onboardingCreateGroup() = runComposeUiTest {
         // Case: a new PC (no group) → "This is my first device" → name → Create group (no password to pick).
         // Expected: the welcome page has Ask to join and no "Type a code"; the create card has no password field; after creating,

@@ -42,6 +42,7 @@ struct DevicesScreen: View {
                         }
                         if dev.group.inShared { LeaveSharedRow() }
                         NearbyCard(intro: false)
+                        DeviceNameCard()
                         YourNameCard()
                         ConnectByAddressCard()
                         LeaveGroupCard()
@@ -182,7 +183,55 @@ struct PersonHeader: View {
     }
 }
 
-/// The name teammates see for this person.
+/// This Mac's own name. Each device names itself; the team name is the shared one below.
+private struct DeviceNameCard: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var name = ""
+    @State private var error: String?
+    @State private var editing = false
+
+    var body: some View {
+        let current = env.devices.thisDeviceName
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Device name").font(.system(size: 15, weight: .semibold))
+                Text("Just this device. Your other devices keep their own names.")
+                    .font(.system(size: 13)).foregroundStyle(LP.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let error { Text(error).font(.system(size: 12, weight: .semibold)).foregroundStyle(LP.danger) }
+            }
+            Spacer(minLength: 8)
+            if editing {
+                TextField("Name", text: $name)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 160)
+                    .onSubmit(save)
+                    .accessibilityIdentifier("devices.deviceName")
+                Button("Save", action: save).buttonStyle(.ghostPill)
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+            } else {
+                Text(current).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    .accessibilityIdentifier("devices.deviceNameValue")
+                Button("Change…") { ActivityLog.ui("Tapped Change… device name"); name = current; error = nil; editing = true }
+                    .buttonStyle(.ghostPill)
+                    .accessibilityIdentifier("devices.changeDeviceName")
+            }
+        }
+        .padding(14)
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+    }
+
+    private func save() {
+        let n = name
+        Task {
+            error = await env.devices.renameThisDevice(n)
+            if error == nil { editing = false; name = "" }
+        }
+    }
+}
+
+/// The name teammates see for this person, shared by all of their devices.
 private struct YourNameCard: View {
     @Environment(AppEnvironment.self) private var env
     @State private var name = ""
@@ -194,7 +243,7 @@ private struct YourNameCard: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Your name in the team").font(.system(size: 15, weight: .semibold))
-                Text("Teammates see it next to your devices and on favorites you add to Team collections.")
+                Text("One name for all your devices. Teammates see it next to your devices and on favorites you add to Team collections.")
                     .font(.system(size: 13)).foregroundStyle(LP.muted)
                     .fixedSize(horizontal: false, vertical: true)
                 if let error { Text(error).font(.system(size: 12, weight: .semibold)).foregroundStyle(LP.danger) }

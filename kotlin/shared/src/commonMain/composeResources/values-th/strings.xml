@@ -253,6 +253,7 @@
     <string name="delete_269573">ลบ…</string>
     <string name="demo_mode">โหมดสาธิต</string>
     <string name="developer">ผู้พัฒนา</string>
+    <string name="device_name">ชื่ออุปกรณ์</string>
     <string name="devices">อุปกรณ์</string>
     <string name="devices_away">อุปกรณ์ไม่อยู่ใกล้</string>
     <string name="direct_download">ดาวน์โหลดโดยตรง</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">เข้าร่วมกลุ่มที่แชร์ของใครสักคนใน Wi-Fi นี้ แตะ ขอเข้าร่วม ตรวจสอบว่าทั้งสองหน้าจอแสดงหมายเลขเดียวกัน แล้วให้เขาแตะ ยอมรับ</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">เข้าร่วมกลุ่มที่แชร์ของใครสักคนบนเครือข่ายนี้ คลิก ขอเข้าร่วม แล้วเขาแตะ ยอมรับ บนอุปกรณ์ของเขา</string>
     <string name="just_now">เมื่อสักครู่</string>
+    <string name="just_this_device_your_other_devices_keep_275173">เฉพาะอุปกรณ์นี้ อุปกรณ์อื่นของคุณยังใช้ชื่อของตัวเอง</string>
     <string name="keep_history_for">เก็บประวัติไว้</string>
     <string name="keep_notes_folders_as_collections">เก็บโฟลเดอร์โน้ตเป็นคอลเลกชัน</string>
     <string name="keep_both">เก็บทั้งสอง</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">ใช้ข้อมูลเซลลูลาร์อยู่ การซิงค์กำลังรอ</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">บน Mac เปิด อุปกรณ์ แล้วคลิก แสดงรหัส ใต้ เพิ่มอุปกรณ์ของฉัน iPhone เครื่องนี้จะได้รับรายการโปรดทั้งหมด</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">บน Mac ของคุณ เปิด FaveShare &gt; อุปกรณ์ ที่อยู่จะมีลักษณะเช่น 192.168.1.20:47600</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">ชื่อเดียวสำหรับอุปกรณ์ทั้งหมดของคุณ เพื่อนร่วมทีมจะเห็นชื่อนี้ข้างอุปกรณ์ของคุณและในรายการโปรดที่คุณเพิ่มลงในคอลเลกชันของทีม</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">การสมัครสมาชิกครั้งเดียวใช้ได้ทั้ง iPhone และ Mac โดยเดือนแรกฟรี หากไม่สมัคร รายการโปรดของคุณยังดูและแชร์ได้ แต่การบันทึกรายการใหม่และการซิงค์จะหยุดชั่วคราว</string>
     <string name="online">ออนไลน์</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">สำหรับอุปกรณ์ของคุณเท่านั้น: อุปกรณ์ที่เข้าร่วมด้วยรหัสนี้จะได้รับรายการโปรดแบบเฉพาะฉันด้วย</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">FaveShare เวอร์ชัน App Store นี้เก็บเฉพาะชื่อไฟล์ที่คุณคัดลอกใน Finder หากต้องการบันทึกไฟล์ ให้ลากเข้า FaveShare หรือติดดาวแล้วเลือกไฟล์</string>
     <string name="this_mac">Mac เครื่องนี้</string>
     <string name="this_mac_is_now_linked_with_x">Mac เครื่องนี้เชื่อมโยงกับ %1$s แล้ว</string>
+    <string name="this_mac_is_now_x">Mac นี้ชื่อ “%1$s” แล้ว</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">Mac เครื่องนี้จะออกจากกลุ่มปัจจุบันก่อนและหยุดซิงค์กับ %1$s หากต้องการเชื่อมอุปกรณ์ของคุณอีกครั้ง ให้ใช้ เพิ่มอุปกรณ์ของฉัน</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Mac นี้ออกจากกลุ่มแล้ว รายการโปรดยังอยู่ที่นี่</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Mac นี้หยุดซิงค์แล้ว รายการโปรดยังอยู่ที่นี่</string>

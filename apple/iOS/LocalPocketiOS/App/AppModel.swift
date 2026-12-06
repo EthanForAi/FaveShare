@@ -721,14 +721,12 @@ final class AppModel {
     }
 
     /// iOS gives apps only "iPhone" as the device name, so every iPhone looked the same to the
-    /// others. Name it after its model and owner ("Wen's iPhone 15") unless the user named it.
+    /// others. Name it after its model ("iPhone 15") unless the user named it. The team name is
+    /// never part of it: each device's name is its own, and changing the team name on another
+    /// device must not rename this iPhone.
     private func nameThisDeviceIfGeneric() async {
         guard let g = groupState, g.hasGroup, let me = g.members.first(where: \.isThisDevice) else { return }
-        let person = g.myPersonName
-        let bareModel = DeviceModel.marketingName
-        let replaceable = DeviceModel.isGeneric(me.name)
-            || (me.name == bareModel && !(person?.trimmingCharacters(in: .whitespaces).isEmpty ?? true))
-        guard replaceable, let name = DeviceModel.defaultName(person: person), name != me.name else { return }
+        guard DeviceModel.isGeneric(me.name), let name = DeviceModel.defaultName, name != me.name else { return }
         try? await core.renameThisDevice(name)
     }
 
@@ -753,7 +751,8 @@ final class AppModel {
         } catch { showError(error) }
     }
 
-    /// Renames this iPhone everywhere in the group.
+    /// Renames this iPhone (only this one: every device has its own name). The group shows the
+    /// new name; no other device can change it.
     func renameThisDevice(_ raw: String) async {
         ActivityLog.ui("Renamed this device")
         let name = raw.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -258,6 +258,7 @@
     <string name="delete_269573">Delete…</string>
     <string name="demo_mode">Demo mode</string>
     <string name="developer">Developer</string>
+    <string name="device_name">Device name</string>
     <string name="devices">Devices</string>
     <string name="devices_away">Devices away</string>
     <string name="direct_download">Direct download</string>
@@ -415,6 +416,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">Join someone's shared group on this Wi-Fi. Tap Ask to join, check that both screens show the same number, and they tap Accept.</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">Join someone's shared group on this network. Click Ask to join; they tap Accept on their device.</string>
     <string name="just_now">Just now</string>
+    <string name="just_this_device_your_other_devices_keep_275173">Just this device. Your other devices keep their own names.</string>
     <string name="keep_history_for">Keep History for</string>
     <string name="keep_notes_folders_as_collections">Keep Notes folders as collections</string>
     <string name="keep_both">Keep both</string>
@@ -545,6 +547,7 @@
     <string name="on_mobile_data_sync_is_waiting">On mobile data. Sync is waiting.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">On your Mac, open Devices and click Show code under Add my device. This iPhone gets all your favorites.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">On your Mac, open FaveShare &gt; Devices. The address looks like 192.168.1.20:47600.</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">One name for all your devices. Teammates see it next to your devices and on favorites you add to Team collections.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">One subscription covers your iPhone and Mac, after a free first month. Without it your favorites stay viewable and shareable; saving new ones and syncing are paused.</string>
     <string name="online">Online</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">Only for your own devices: a device that joins with this code gets your Only me favorites too.</string>
@@ -851,6 +854,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">This App Store version keeps only the names of files you copy in Finder. To save one, drag it into FaveShare or star it and pick the file.</string>
     <string name="this_mac">This Mac</string>
     <string name="this_mac_is_now_linked_with_x">This Mac is now linked with %1$s</string>
+    <string name="this_mac_is_now_x">This Mac is now “%1$s”</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">This Mac leaves its current group first and stops syncing with %1$s. To link your own devices again, use Add my device.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">This Mac left the group. Its favorites stay here.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">This Mac stopped syncing. Its favorites stay here.</string>

@@ -476,6 +476,47 @@ final class DevicesInviteTests: XCTestCase {
         XCTAssertEqual(dev.toasts.current?.message, "Teammates now see you as \(String(repeating: "é", count: 64))")
     }
 
+    // MARK: Device names (each device its own)
+
+    func test_device_name_rules_and_independence_from_the_team_name() async {
+        // Case: Device name on this Mac: blank, control characters only, without a group, in a group,
+        // a 200-character name; then the team name is set to a device-like "WenXu Mac".
+        // Expected: blank → "Give this device a name." (core untouched); control-only → the core's refusal;
+        // without a group "Desk Mac" (was "Studio Mac") is saved and toasted "This Mac is now “Desk Mac”"; in a group
+        // "  Kitchen Mac  " is trimmed, shown on this Mac's member row and as thisDeviceName, and the team
+        // name stays nil; the long name is cut to 64 characters and the toast shows the kept name; setting
+        // the team name changes myPersonName only: the device name stays the 64-character name.
+        let none = DevicesModel(core: mac(), toasts: ToastCenter())
+        let blank = await none.renameThisDevice("   \n")
+        XCTAssertEqual(blank, "Give this device a name.")
+        XCTAssertEqual(none.thisDeviceName, "Studio Mac")
+        let control = await none.renameThisDevice("\u{7}")
+        XCTAssertEqual(control, "Give this device a name.")
+        let r1 = await none.renameThisDevice("Desk Mac")
+        XCTAssertNil(r1)
+        XCTAssertEqual(none.thisDeviceName, "Desk Mac")
+        XCTAssertEqual(none.toasts.current?.message, "This Mac is now “Desk Mac”")
+
+        let dev = DevicesModel(core: mac(group: true), toasts: ToastCenter())
+        await dev.refresh()
+        let before = dev.group.myPersonName
+        let r2 = await dev.renameThisDevice("  Kitchen Mac  ")
+        XCTAssertNil(r2)
+        XCTAssertEqual(dev.thisDeviceName, "Kitchen Mac")
+        XCTAssertEqual(dev.group.members.first(where: \.isThisDevice)?.name, "Kitchen Mac")
+        XCTAssertEqual(dev.group.myPersonName, before)
+        XCTAssertEqual(dev.toasts.current?.message, "This Mac is now “Kitchen Mac”")
+        let long = String(repeating: "é", count: 200)
+        let r3 = await dev.renameThisDevice(long)
+        XCTAssertNil(r3)
+        XCTAssertEqual(dev.thisDeviceName, String(repeating: "é", count: 64))
+        XCTAssertEqual(dev.toasts.current?.message, "This Mac is now “\(String(repeating: "é", count: 64))”")
+        let r4 = await dev.setPersonName("WenXu Mac")
+        XCTAssertNil(r4)
+        XCTAssertEqual(dev.group.myPersonName, "WenXu Mac")
+        XCTAssertEqual(dev.thisDeviceName, String(repeating: "é", count: 64))
+    }
+
     func test_person_header_titles_and_remove_button() {
         // Case: person groups: me with and without a name, a named teammate, an unnamed teammate, a teammate
         // whose only device is this Mac.

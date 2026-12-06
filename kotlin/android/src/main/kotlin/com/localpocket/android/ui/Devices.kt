@@ -90,7 +90,10 @@ fun DevicesScreen(model: AppModel) {
             }
             if (g?.hasGroup != true) NearbySection(model, mine = true)
             NearbySection(model)
-            if (g?.hasGroup == true) YourNameRow(model)
+            if (g?.hasGroup == true) {
+                me?.let { m -> DeviceNameRow(m) { naming = if (DeviceNames.isGeneric(m.name, android.os.Build.MODEL ?: "")) "" else m.name } }
+                YourNameRow(model)
+            }
             // Not in a group: ask to join one or create one (the welcome screen).
             if (g?.hasGroup == false) BigButton(t("Join or create a group"), { if (model.requirePaid()) model.onboarding = com.localpocket.android.model.OnboardingEntry.WELCOME },
                 icon = Icons.Outlined.GroupAdd, tag = "devices.joinOrCreate")
@@ -219,7 +222,20 @@ private fun MemberCard(m: DeviceInfo, shared: Boolean, onRename: () -> Unit, onR
     }
 }
 
-/** The name teammates see for this person. */
+/** This phone's own name. Each device names itself; the team name is the shared one. */
+@Composable
+fun DeviceNameRow(me: DeviceInfo, onChange: () -> Unit) {
+    Card(padding = 14.dp) {
+        Txt(t("Device name"), Ty.headline)
+        Txt(t("Just this device. Your other devices keep their own names."), Ty.foot, Fave.colors.muted)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Txt(me.name, Ty.body.copy(fontWeight = FontWeight.SemiBold), modifier = Modifier.weight(1f).testTag("devices.deviceNameValue"))
+            PillButton(t("Change"), onChange, tag = "devices.changeDeviceName")
+        }
+    }
+}
+
+/** The name teammates see for this person, shared by all of their devices. */
 @Composable
 fun YourNameRow(model: AppModel) {
     val scope = rememberCoroutineScope()
@@ -234,7 +250,7 @@ fun YourNameRow(model: AppModel) {
     }
     Card(padding = 14.dp) {
         Txt(t("Your name in the team"), Ty.headline)
-        Txt(t("Teammates see it next to your devices and on favorites you add to Team collections."), Ty.foot, Fave.colors.muted)
+        Txt(t("One name for all your devices. Teammates see it next to your devices and on favorites you add to Team collections."), Ty.foot, Fave.colors.muted)
         if (editing || current == null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Field(name, { name = it }, t("Your name"), Modifier.weight(1f), tag = "devices.personName", onDone = ::save)
             PillButton(t("Save"), ::save, prominent = true, enabled = name.isNotBlank())

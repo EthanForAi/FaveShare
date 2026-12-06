@@ -92,6 +92,25 @@ class JoinScreensTest {
         assertEquals("Kitchen phone", h.core.deviceName)
     }
 
+    @Test fun deviceNameRowShowsAndRenames() {
+        // Case: Devices tab with the team name "WenXu Mac": read the Device name row, then Change → "Kitchen phone" → Save.
+        // Expected: row shows "Pixel 9" and the new description; team card has the "One name for all your devices…" text; after Save the row shows "Kitchen phone", toast "This phone is now “Kitchen phone”", team name still "WenXu Mac".
+        val core = FakeCore("Pixel 9", DeviceKind.ANDROID)
+        runBlocking { core.setPersonName("WenXu Mac") }
+        val h = rule.launch(core)
+        rule.onNodeWithTag("tab.devices").tap()
+        rule.onNodeWithTag("devices.deviceNameValue").performScrollTo().assertTextEquals("Pixel 9")
+        rule.onNodeWithText("Just this device. Your other devices keep their own names.").assertExists()
+        rule.onNodeWithText("One name for all your devices. Teammates see it next to your devices and on favorites you add to Team collections.").assertExists()
+        rule.onNodeWithTag("devices.changeDeviceName").tap()
+        rule.onNodeWithTag("devices.deviceName").performTextReplacement("Kitchen phone")
+        rule.onNodeWithTag("devices.deviceName.ok").tap()
+        rule.waitToast("This phone is now “Kitchen phone”")
+        rule.waitUntil(5000) { runCatching { rule.onNodeWithTag("devices.deviceNameValue").assertTextEquals("Kitchen phone") }.isSuccess }
+        assertEquals("Kitchen phone", h.core.deviceName)
+        assertEquals("WenXu Mac", runBlocking { h.core.groupState() }.myPersonName)
+    }
+
     @Test fun nearbyEmptyHasNoSpinnerAndDevicesStillAppear() {
         // Case: Devices tab → Add my device with nobody new on the Wi-Fi; then the iPhone 17 comes online.
         // Expected: the static line "No new devices nearby. Open FaveShare on the other device, on the same Wi-Fi."

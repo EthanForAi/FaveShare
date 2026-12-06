@@ -46,6 +46,12 @@ enum SnapshotRunner {
                     }
                     try? await Task.sleep(for: .seconds(1.2))
                     await capture(window, env: env, to: out.appendingPathComponent("\(name)-\(suffix).png"))
+                    if name == "devices" {
+                        // The end of Devices (Device name, Your name in the team, Stop syncing).
+                        Self.scrollToEnd(window.contentView)
+                        try? await Task.sleep(for: .milliseconds(500))
+                        await capture(window, env: env, to: out.appendingPathComponent("devices-end-\(suffix).png"))
+                    }
                     if name == "settings" {
                         // The end of Settings (Storage, Activity log).
                         Self.scrollToEnd(window.contentView)

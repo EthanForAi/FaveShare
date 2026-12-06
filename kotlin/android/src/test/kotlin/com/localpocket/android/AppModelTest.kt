@@ -294,4 +294,41 @@ class AppModelTest {
         m.setKeepOffline(img.id, true, isRemote = true)
         assertEquals("Kept offline. It downloads on Wi-Fi.", m.toast?.message)
     }
+
+    private fun TestScope.named(core: FaveCore, model: String) =
+        AppModel(core, backgroundScope, FakeSync(), SubscriptionState(true), modelName = model)
+
+    @Test fun autoNameNeverUsesTheTeamName() = runTest(UnconfinedTestDispatcher()) {
+        // Case: phone named after its model ("Pixel 9"); the team name "WenXu Mac" is set (as if typed on the Mac), then the group reloads.
+        // Expected: the device name stays "Pixel 9" (not "WenXu Mac's Pixel 9"); the team name is "WenXu Mac".
+        val core = FakeCore("Pixel 9", DeviceKind.ANDROID)
+        val m = named(core, "Pixel 9"); m.start()
+        core.setPersonName("WenXu Mac"); m.reloadGroup()
+        assertEquals("Pixel 9", core.deviceName)
+        assertEquals("Pixel 9", m.groupState!!.members.first { it.isThisDevice }.name)
+        assertEquals("WenXu Mac", m.groupState!!.myPersonName)
+    }
+
+    @Test fun autoNameReplacesOnlyAGenericName() = runTest(UnconfinedTestDispatcher()) {
+        // Case: phone named "Android" (generic) with the team name "WenXu Mac" set; model "Pixel 9".
+        // Expected: renamed to the bare model "Pixel 9", never "WenXu Mac's Pixel 9".
+        val core = FakeCore("Android", DeviceKind.ANDROID)
+        core.setPersonName("WenXu Mac")
+        val m = named(core, "Pixel 9"); m.start(); m.reloadGroup()
+        assertEquals("Pixel 9", core.deviceName)
+    }
+
+    @Test fun teamNameChangeLeavesDeviceNameAlone() = runTest(UnconfinedTestDispatcher()) {
+        // Case: user renamed the phone "Kitchen phone"; later the team name changes to "Wen", then "WenXu Mac".
+        // Expected: the device name stays "Kitchen phone" after each change; the team name follows ("WenXu Mac").
+        val core = FakeCore("Pixel 9", DeviceKind.ANDROID)
+        val m = named(core, "Pixel 9"); m.start()
+        m.renameThisDevice("Kitchen phone")
+        assertEquals("Kitchen phone", core.deviceName)
+        for (team in listOf("Wen", "WenXu Mac")) {
+            core.setPersonName(team); m.reloadGroup()
+            assertEquals("Kitchen phone", core.deviceName)
+        }
+        assertEquals("WenXu Mac", m.groupState!!.myPersonName)
+    }
 }

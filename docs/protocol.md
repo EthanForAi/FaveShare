@@ -315,7 +315,17 @@ Deriving membership (`membership::derive`): de-duplicate by id, sort by `(hlc, i
    keys. `Add` whose `dh_pub` belongs to another current member: invalid. Names > 128 bytes:
    invalid.
 4. `Remove` of a removed or unknown device: no-op (still valid). `Rename` of a removed device:
-   no-op. `PasswordChanged{epoch}`: the log's epoch is the maximum seen.
+   no-op. `Rename{device}` signed by any author other than `device` itself: valid (kept and
+   forwarded, so logs converge with older builds) but a no-op: a device name belongs to
+   that device alone, and not even another device of the same person can change it.
+   `PasswordChanged{epoch}`: the log's epoch is the maximum seen.
+
+   Device names: a device signs `Rename` only for itself
+   (`Node::rename_this_device`). A device that finds itself listed under another name than
+   its own (another of its person's devices added it to a group with the name it knew, or an
+   older build applied someone else's `Rename`) signs its current name again, at start and
+   every `rotation_check_interval` (`Inner::keep_own_name`). The person's name
+   (`PersonName`, rule 6) is the one name shared by all of a person's devices.
 
 ### 5.1 People (teams)
 

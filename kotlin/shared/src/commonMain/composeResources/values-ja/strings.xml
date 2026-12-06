@@ -253,6 +253,7 @@
     <string name="delete_269573">削除…</string>
     <string name="demo_mode">デモモード</string>
     <string name="developer">デベロッパ</string>
+    <string name="device_name">デバイス名</string>
     <string name="devices">デバイス</string>
     <string name="devices_away">デバイスが離れています</string>
     <string name="direct_download">直接ダウンロード</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">このWi-Fi上の誰かの共有グループに参加します。「参加をリクエスト」をタップし、両方の画面に同じ番号が表示されていることを確認したら、相手が「承諾」をタップします。</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">このネットワーク上の誰かの共有グループに参加します。「参加をリクエスト」をクリックすると、相手のデバイスで「承諾」がタップされます。</string>
     <string name="just_now">たった今</string>
+    <string name="just_this_device_your_other_devices_keep_275173">このデバイスだけの名前です。ほかのデバイスはそれぞれの名前のままです。</string>
     <string name="keep_history_for">履歴の保持期間</string>
     <string name="keep_notes_folders_as_collections">メモのフォルダをコレクションにする</string>
     <string name="keep_both">両方を残す</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">モバイルデータ通信中。同期は待機しています。</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Macで「デバイス」を開き、「自分のデバイスを追加」の「コードを表示」をクリックします。このiPhoneにすべてのお気に入りが届きます。</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Macで、FaveShare &gt; デバイスを開きます。アドレスは192.168.1.20:47600のような形式です。</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">すべてのデバイスで共通の名前です。チームメンバーには、あなたのデバイスの横と、チームのコレクションに追加したお気に入りに表示されます。</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">1つのサブスクリプションで iPhone と Mac の両方をご利用いただけます（最初の1か月は無料）。未登録の場合も、お気に入りの表示と共有はできますが、新規保存と同期は一時停止されます。</string>
     <string name="online">オンライン</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">自分のデバイス専用：このコードで参加したデバイスには「自分のみ」のお気に入りも届きます。</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">このApp Store版では、Finderでコピーしたファイルの名前のみが保持されます。保存するには、FaveShareにドラッグするか、スターを付けてファイルを選択してください。</string>
     <string name="this_mac">このMac</string>
     <string name="this_mac_is_now_linked_with_x">このMacは%1$sとリンクされました</string>
+    <string name="this_mac_is_now_x">このMacの名前は「%1$s」になりました</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">このMacはまず現在のグループを退出し、%1$sとの同期を停止します。自分のデバイスをもう一度リンクするには、「自分のデバイスを追加」を使います。</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">このMacはグループを退出しました。お気に入りはここに残ります。</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">このMacの同期を停止しました。お気に入りはここに残ります。</string>

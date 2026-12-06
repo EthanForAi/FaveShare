@@ -253,6 +253,7 @@
     <string name="delete_269573">Xóa…</string>
     <string name="demo_mode">Chế độ demo</string>
     <string name="developer">Nhà phát triển</string>
+    <string name="device_name">Tên thiết bị</string>
     <string name="devices">Thiết bị</string>
     <string name="devices_away">Thiết bị ở xa</string>
     <string name="direct_download">Tải xuống trực tiếp</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">Tham gia nhóm chia sẻ của ai đó trên Wi-Fi này. Chạm Xin tham gia, kiểm tra hai màn hình hiển thị cùng một số, rồi họ chạm Chấp nhận.</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">Tham gia nhóm chia sẻ của ai đó trên mạng này. Bấm Xin tham gia; họ chạm Chấp nhận trên thiết bị của họ.</string>
     <string name="just_now">Vừa xong</string>
+    <string name="just_this_device_your_other_devices_keep_275173">Chỉ thiết bị này. Các thiết bị khác của bạn giữ tên riêng.</string>
     <string name="keep_history_for">Giữ Lịch sử trong</string>
     <string name="keep_notes_folders_as_collections">Giữ thư mục Ghi chú thành bộ sưu tập</string>
     <string name="keep_both">Giữ cả hai</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">Đang dùng dữ liệu di động. Đồng bộ đang chờ.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Trên máy Mac, mở Thiết bị rồi bấm Hiện mã trong Thêm thiết bị của tôi. iPhone này sẽ nhận mọi mục yêu thích.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Trên Mac của bạn, hãy mở FaveShare &gt; Thiết bị. Địa chỉ có dạng 192.168.1.20:47600.</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">Một tên cho mọi thiết bị của bạn. Thành viên nhóm thấy tên này cạnh thiết bị của bạn và trên mục yêu thích bạn thêm vào bộ sưu tập Nhóm.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Một gói đăng ký dùng cho cả iPhone và Mac, với tháng đầu miễn phí. Nếu không đăng ký, mục yêu thích của bạn vẫn xem và chia sẻ được; việc lưu mục mới và đồng bộ sẽ tạm dừng.</string>
     <string name="online">Trực tuyến</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">Chỉ dành cho thiết bị của bạn: thiết bị tham gia bằng mã này cũng nhận mục yêu thích Chỉ mình tôi.</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">Phiên bản App Store này chỉ giữ tên của các tệp bạn sao chép trong Finder. Để lưu một tệp, hãy kéo tệp vào FaveShare hoặc gắn dấu sao rồi chọn tệp.</string>
     <string name="this_mac">Mac này</string>
     <string name="this_mac_is_now_linked_with_x">Mac này giờ đã liên kết với %1$s</string>
+    <string name="this_mac_is_now_x">Mac này giờ tên là “%1$s”</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">Mac này sẽ rời nhóm đồng bộ hiện tại trước và ngừng đồng bộ với %1$s. Để liên kết lại các thiết bị của bạn, hãy dùng Thêm thiết bị của tôi.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Máy Mac này đã rời nhóm. Mục yêu thích vẫn ở đây.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Máy Mac này đã ngừng đồng bộ. Mục yêu thích vẫn ở đây.</string>

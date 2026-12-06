@@ -156,7 +156,7 @@ final class AppModelBehaviourTests: XCTestCase {
 
     func testGenericIPhoneIsNamedAfterItsModel() async throws {
         // Case: this device's name is "iPhone" (what iOS gives apps), no person name; simulator model known.
-        // Expected: renamed to DeviceModel.defaultName(person: nil) (the model, e.g. "iPhone 17 Pro").
+        // Expected: renamed to DeviceModel.defaultName (the model, e.g. "iPhone 17 Pro").
         let model = try XCTUnwrap(DeviceModel.marketingName, "simulator model not in the table")
         let core = mock()
         let m = AppTest.model(core)
@@ -164,15 +164,35 @@ final class AppModelBehaviourTests: XCTestCase {
         await AppTest.eventually("renamed") { core.deviceName == model }
     }
 
-    func testBareModelNameGetsThePersonName() async throws {
-        // Case: the device is named exactly the bare model and the person is "Wen".
-        // Expected: renamed to "Wen's <model>".
+    func testBareModelNameIsKeptWhenTheTeamNameIsSet() async throws {
+        // Case: the device is named exactly the bare model and the team name (set on another device) is "Wen".
+        // Expected: unchanged: the team name never becomes part of a device name.
         let model = try XCTUnwrap(DeviceModel.marketingName)
         let core = mock(name: model)
         try await core.setPersonName("Wen")
         let m = AppTest.model(core)
         await m.start()
-        await AppTest.eventually("renamed") { core.deviceName == "Wen's \(model)" }
+        await AppTest.settle()
+        XCTAssertEqual(core.deviceName, model)
+    }
+
+    func testGenericIPhoneGetsOnlyTheModelEvenWithADeviceLikeTeamName() async throws {
+        // Case: generic name "iPhone"; the team name is the device-like "WenXu Mac" (typed on the Mac); then
+        // the team name changes to "Wen" while the app runs.
+        // Expected: renamed to the bare model only (not "WenXu Mac's <model>"), and it stays the bare model
+        // after the team name changes; myPersonName follows the team name.
+        let model = try XCTUnwrap(DeviceModel.marketingName)
+        let core = mock()
+        try await core.setPersonName("WenXu Mac")
+        let m = AppTest.model(core)
+        await m.start()
+        await AppTest.eventually("renamed") { core.deviceName == model }
+        try await core.setPersonName("Wen")
+        await m.reloadGroup()
+        await AppTest.settle()
+        XCTAssertEqual(core.deviceName, model)
+        XCTAssertEqual(m.groupState?.myPersonName, "Wen")
+        XCTAssertEqual(m.groupState?.members.first(where: \.isThisDevice)?.name, model)
     }
 
     func testUserChosenNameIsKept() async throws {
@@ -199,14 +219,11 @@ final class AppModelBehaviourTests: XCTestCase {
     func testDefaultNameAndGenericNames() {
         // Case: DeviceModel helpers.
         // Expected: generic: "iPhone", " IPHONE ", "iPad", "iPod touch", "" ; not: "iPhone 17", "Wen's iPhone".
-        // defaultName: blank person → bare model; "Wen" → "Wen's <model>".
+        // defaultName: the bare model.
         for n in ["iPhone", " IPHONE ", "iPad", "ipod touch", "", "  "] { XCTAssertTrue(DeviceModel.isGeneric(n), n) }
         for n in ["iPhone 17", "Wen's iPhone", "iPhone\u{1F4F1}"] { XCTAssertFalse(DeviceModel.isGeneric(n), n) }
         if let model = DeviceModel.marketingName {
-            XCTAssertEqual(DeviceModel.defaultName(person: nil), model)
-            XCTAssertEqual(DeviceModel.defaultName(person: "   "), model)
-            XCTAssertEqual(DeviceModel.defaultName(person: " Wen "), "Wen's \(model)")
-            XCTAssertEqual(DeviceModel.defaultName(person: "小明"), "小明's \(model)")
+            XCTAssertEqual(DeviceModel.defaultName, model)
         }
         XCTAssertEqual(DeviceModel.identifier, ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"])
     }

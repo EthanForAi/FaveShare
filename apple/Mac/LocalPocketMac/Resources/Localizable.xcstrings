@@ -89722,6 +89722,502 @@
           }
         }
       }
+    },
+    "One name for all your devices. Teammates see it next to your devices and on favorites you add to Team collections.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسم واحد لكل أجهزتك. يراه أعضاء الفريق بجانب أجهزتك وعلى المفضلة التي تضيفها إلى مجموعات الفريق."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Name für alle deine Geräte. Dein Team sieht ihn neben deinen Geräten und bei Favoriten, die du zu Team-Sammlungen hinzufügst."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un solo nombre para todos tus dispositivos. Tu equipo lo ve junto a tus dispositivos y en los favoritos que añades a colecciones del equipo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un seul nom pour tous vos appareils. Votre équipe le voit à côté de vos appareils et sur les favoris que vous ajoutez aux collections d'équipe."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपके सभी डिवाइस के लिए एक ही नाम। टीम के सदस्य इसे आपके डिवाइस के पास और टीम संग्रहों में आपके जोड़े पसंदीदा पर देखते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Satu nama untuk semua perangkat Anda. Rekan tim melihatnya di samping perangkat Anda dan pada favorit yang Anda tambahkan ke koleksi Tim."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un solo nome per tutti i tuoi dispositivi. Il team lo vede accanto ai tuoi dispositivi e sui preferiti che aggiungi alle raccolte del team."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのデバイスで共通の名前です。チームメンバーには、あなたのデバイスの横と、チームのコレクションに追加したお気に入りに表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 모든 기기에서 쓰는 하나의 이름입니다. 팀원에게 내 기기 옆과 팀 컬렉션에 추가한 즐겨찾기에 표시됩니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Satu nama untuk semua peranti anda. Rakan pasukan melihatnya di sebelah peranti anda dan pada kegemaran yang anda tambah ke koleksi Pasukan."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eén naam voor al je apparaten. Je team ziet hem naast je apparaten en bij favorieten die je aan teamcollecties toevoegt."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedno imię dla wszystkich Twoich urządzeń. Zespół widzi je obok Twoich urządzeń i przy ulubionych dodanych przez Ciebie do kolekcji zespołu."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Um só nome para todos os seus dispositivos. Sua equipe o vê ao lado dos seus dispositivos e nos favoritos que você adiciona às coleções da equipe."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одно имя для всех ваших устройств. Команда видит его рядом с вашими устройствами и у избранного, которое вы добавляете в коллекции команды."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ชื่อเดียวสำหรับอุปกรณ์ทั้งหมดของคุณ เพื่อนร่วมทีมจะเห็นชื่อนี้ข้างอุปกรณ์ของคุณและในรายการโปรดที่คุณเพิ่มลงในคอลเลกชันของทีม"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tüm cihazlarınız için tek bir ad. Ekibiniz bunu cihazlarınızın yanında ve Ekip koleksiyonlarına eklediğiniz favorilerde görür."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одне ім'я для всіх ваших пристроїв. Команда бачить його поруч із вашими пристроями та біля обраного, яке ви додаєте до колекцій команди."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Một tên cho mọi thiết bị của bạn. Thành viên nhóm thấy tên này cạnh thiết bị của bạn và trên mục yêu thích bạn thêm vào bộ sưu tập Nhóm."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你所有设备共用这一个名字。团队成员会在你的设备旁，以及你添加到团队收藏夹的收藏上看到它。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你所有裝置共用這一個名稱。團隊成員會在你的裝置旁，以及你加入團隊收藏夾的收藏上看到它。"
+          }
+        }
+      }
+    },
+    "Device name": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسم الجهاز"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerätename"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nombre del dispositivo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nom de l'appareil"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "डिवाइस का नाम"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nama perangkat"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome del dispositivo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイス名"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기 이름"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nama peranti"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apparaatnaam"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nazwa urządzenia"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nome do dispositivo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Имя устройства"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ชื่ออุปกรณ์"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cihaz adı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Назва пристрою"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tên thiết bị"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备名称"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裝置名稱"
+          }
+        }
+      }
+    },
+    "Just this device. Your other devices keep their own names.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لهذا الجهاز فقط. تحتفظ أجهزتك الأخرى بأسمائها."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur für dieses Gerät. Deine anderen Geräte behalten ihre eigenen Namen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo este dispositivo. Tus otros dispositivos conservan sus propios nombres."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uniquement cet appareil. Vos autres appareils gardent leur propre nom."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सिर्फ़ इस डिवाइस के लिए। आपके दूसरे डिवाइस अपने नाम रखते हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hanya perangkat ini. Perangkat Anda yang lain tetap memakai namanya sendiri."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo questo dispositivo. Gli altri tuoi dispositivi mantengono il proprio nome."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このデバイスだけの名前です。ほかのデバイスはそれぞれの名前のままです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기기에만 적용됩니다. 다른 기기는 각자의 이름을 유지합니다."
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untuk peranti ini sahaja. Peranti anda yang lain kekal dengan nama masing-masing."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alleen dit apparaat. Je andere apparaten houden hun eigen naam."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko to urządzenie. Pozostałe urządzenia zachowują swoje nazwy."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só este dispositivo. Seus outros dispositivos mantêm os próprios nomes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только для этого устройства. Остальные ваши устройства сохраняют свои имена."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "เฉพาะอุปกรณ์นี้ อุปกรณ์อื่นของคุณยังใช้ชื่อของตัวเอง"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca bu cihaz. Diğer cihazlarınız kendi adlarını korur."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лише для цього пристрою. Інші ваші пристрої зберігають власні назви."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉ thiết bị này. Các thiết bị khác của bạn giữ tên riêng."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只用于这台设备。你的其他设备保留各自的名字。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只用於這部裝置。你的其他裝置保留各自的名稱。"
+          }
+        }
+      }
+    },
+    "This Mac is now “%@”": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أصبح اسم هذا الـ Mac «%@»"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Mac heißt jetzt „%@“"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Mac ahora se llama «%@»"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce Mac s'appelle maintenant « %@ »"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस Mac का नाम अब “%@” है"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini sekarang bernama “%@”"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo Mac ora si chiama “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このMacの名前は「%@」になりました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac의 이름이 ‘%@’(으)로 바뀜"
+          }
+        },
+        "ms": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac ini kini dinamakan “%@”"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze Mac heet nu ‘%@’"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten Mac nazywa się teraz „%@”"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este Mac agora se chama “%@”"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Теперь этот Mac называется «%@»"
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac นี้ชื่อ “%@” แล้ว"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu Mac'in adı artık “%@”"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Тепер цей Mac називається «%@»"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac này giờ tên là “%@”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 Mac 现在叫“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "這部 Mac 現在叫「%@」"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

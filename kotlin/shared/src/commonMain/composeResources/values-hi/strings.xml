@@ -253,6 +253,7 @@
     <string name="delete_269573">हटाएँ…</string>
     <string name="demo_mode">डेमो मोड</string>
     <string name="developer">डेवलपर</string>
+    <string name="device_name">डिवाइस का नाम</string>
     <string name="devices">डिवाइस</string>
     <string name="devices_away">डिवाइस दूर हैं</string>
     <string name="direct_download">सीधा डाउनलोड</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">इस Wi-Fi पर किसी के साझा समूह में शामिल हों। शामिल होने का अनुरोध पर टैप करें, जाँचें कि दोनों स्क्रीन पर वही नंबर है, फिर वे स्वीकार करें पर टैप करते हैं।</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">इस नेटवर्क पर किसी के साझा समूह में शामिल हों। शामिल होने का अनुरोध पर क्लिक करें; वे अपने डिवाइस पर स्वीकार करें पर टैप करते हैं।</string>
     <string name="just_now">अभी-अभी</string>
+    <string name="just_this_device_your_other_devices_keep_275173">सिर्फ़ इस डिवाइस के लिए। आपके दूसरे डिवाइस अपने नाम रखते हैं।</string>
     <string name="keep_history_for">इतिहास रखें</string>
     <string name="keep_notes_folders_as_collections">नोट्स के फ़ोल्डर संग्रह के रूप में रखें</string>
     <string name="keep_both">दोनों रखें</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">मोबाइल डेटा पर है। सिंक प्रतीक्षा में है।</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">अपने Mac पर डिवाइस खोलें और मेरा डिवाइस जोड़ें के नीचे कोड दिखाएँ पर क्लिक करें। इस iPhone को आपके सभी पसंदीदा मिलते हैं।</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">अपने Mac पर FaveShare &gt; डिवाइस खोलें। पता 192.168.1.20:47600 जैसा दिखता है।</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">आपके सभी डिवाइस के लिए एक ही नाम। टीम के सदस्य इसे आपके डिवाइस के पास और टीम संग्रहों में आपके जोड़े पसंदीदा पर देखते हैं।</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">एक सदस्यता आपके iPhone और Mac दोनों के लिए है, पहला महीना मुफ़्त। इसके बिना आपके पसंदीदा देखे और साझा किए जा सकते हैं; नए सहेजना और सिंक करना रुका रहेगा।</string>
     <string name="online">ऑनलाइन</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">सिर्फ़ आपके अपने डिवाइस के लिए: इस कोड से जुड़ने वाले डिवाइस को आपके सिर्फ़ मैं वाले पसंदीदा भी मिलते हैं।</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">यह App Store वर्शन Finder में कॉपी की गई फ़ाइलों के केवल नाम रखता है। किसी फ़ाइल को सहेजने के लिए उसे FaveShare में खींचें या स्टार करके फ़ाइल चुनें।</string>
     <string name="this_mac">यह Mac</string>
     <string name="this_mac_is_now_linked_with_x">यह Mac अब %1$s से लिंक है</string>
+    <string name="this_mac_is_now_x">इस Mac का नाम अब “%1$s” है</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">यह Mac पहले अपना मौजूदा समूह छोड़ता है और %1$s के साथ सिंक करना बंद कर देता है। अपने डिवाइस फिर से जोड़ने के लिए मेरा डिवाइस जोड़ें इस्तेमाल करें।</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">इस Mac ने समूह छोड़ दिया। इसके पसंदीदा यहीं रहते हैं।</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">इस Mac ने सिंक करना बंद कर दिया। इसके पसंदीदा यहीं रहते हैं।</string>

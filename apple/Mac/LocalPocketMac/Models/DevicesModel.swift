@@ -411,6 +411,27 @@ final class DevicesModel {
         }
     }
 
+    /// This Mac's own name (each device has its own; another device never changes it).
+    var thisDeviceName: String {
+        group.members.first(where: \.isThisDevice)?.name ?? core.deviceName
+    }
+
+    /// Renames this Mac only. Returns an error message, or nil on success.
+    func renameThisDevice(_ name: String) async -> String? {
+        ActivityLog.ui("Renamed this device")
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty else { return String(localized: "Give this device a name.") }
+        do {
+            try await core.renameThisDevice(n)
+            // The core cleans the name (64 characters, 128 bytes): say the name it kept.
+            await refresh()
+            toasts.show(String(localized: "This Mac is now “\(thisDeviceName)”"), style: .success)
+            return nil
+        } catch {
+            return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
+        }
+    }
+
     /// Remembers a member's address when Bonjour can't find it (kept across restarts).
     func connect(address: String) async -> String? {
         ActivityLog.ui("Connect by address")

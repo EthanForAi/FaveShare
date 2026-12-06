@@ -116,18 +116,23 @@ object Fmt {
     }
 }
 
-/** This phone's name (design §4): the user's device name, else "<person>'s <model>", else the model. */
+/** This phone's name (design §4): the user's device name, else the model. Never the team name. */
 object DeviceNames {
     /** [settingsName]: Settings.Global.DEVICE_NAME; [model]: Build.MODEL. */
     fun initial(settingsName: String?, model: String): String =
         settingsName?.trim()?.takeIf { it.isNotEmpty() } ?: model.trim().ifEmpty { "Android" }
 
-    /** Name after the person is known, when the current one is only the model (as the iPhone does). */
-    fun withPerson(current: String, model: String, person: String?): String? {
-        val p = person?.trim().orEmpty()
-        if (p.isEmpty() || !isGeneric(current, model)) return null
-        val n = tf("%@'s %@", p, model)
-        return n.takeIf { it != current }
+    /**
+     * The name to give this phone when its current one is truly generic (blank or "Android"):
+     * the model. Null when the name is already the model or one the user chose. The team name is
+     * never part of it: each device's name is its own, and a team name typed on another device
+     * must not rename this phone.
+     */
+    fun replacementForGeneric(current: String, model: String): String? {
+        val m = model.trim()
+        val n = current.trim().lowercase()
+        if (m.isEmpty() || !(n.isEmpty() || n == "android")) return null
+        return m.takeIf { it != current }
     }
 
     fun isGeneric(name: String, model: String): Boolean {

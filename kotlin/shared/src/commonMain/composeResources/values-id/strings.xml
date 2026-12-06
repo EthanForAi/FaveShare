@@ -253,6 +253,7 @@
     <string name="delete_269573">Hapus…</string>
     <string name="demo_mode">Mode demo</string>
     <string name="developer">Pengembang</string>
+    <string name="device_name">Nama perangkat</string>
     <string name="devices">Perangkat</string>
     <string name="devices_away">Perangkat jauh</string>
     <string name="direct_download">Unduhan langsung</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">Bergabunglah ke grup bersama seseorang di Wi-Fi ini. Ketuk Minta bergabung, pastikan kedua layar menampilkan angka yang sama, lalu mereka mengetuk Terima.</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">Bergabunglah ke grup bersama seseorang di jaringan ini. Klik Minta bergabung; mereka mengetuk Terima di perangkatnya.</string>
     <string name="just_now">Baru saja</string>
+    <string name="just_this_device_your_other_devices_keep_275173">Hanya perangkat ini. Perangkat Anda yang lain tetap memakai namanya sendiri.</string>
     <string name="keep_history_for">Simpan Riwayat selama</string>
     <string name="keep_notes_folders_as_collections">Pertahankan folder Catatan sebagai koleksi</string>
     <string name="keep_both">Simpan Keduanya</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">Memakai data seluler. Sinkronisasi menunggu.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Di Mac, buka Perangkat lalu klik Tampilkan kode di bawah Tambahkan perangkat saya. iPhone ini mendapat semua favorit Anda.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Di Mac Anda, buka FaveShare &gt; Perangkat. Alamatnya seperti 192.168.1.20:47600.</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">Satu nama untuk semua perangkat Anda. Rekan tim melihatnya di samping perangkat Anda dan pada favorit yang Anda tambahkan ke koleksi Tim.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Satu langganan mencakup iPhone dan Mac Anda, setelah bulan pertama gratis. Tanpa langganan, favorit Anda tetap bisa dilihat dan dibagikan; menyimpan yang baru dan sinkronisasi dijeda.</string>
     <string name="online">Daring</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">Hanya untuk perangkat Anda sendiri: perangkat yang bergabung dengan kode ini juga mendapat favorit Hanya saya.</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">Versi App Store ini hanya menyimpan nama file yang Anda salin di Finder. Untuk menyimpannya, seret file ke FaveShare atau beri bintang lalu pilih file.</string>
     <string name="this_mac">Mac ini</string>
     <string name="this_mac_is_now_linked_with_x">Mac ini kini terhubung dengan %1$s</string>
+    <string name="this_mac_is_now_x">Mac ini sekarang bernama “%1$s”</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">Mac ini keluar dulu dari grupnya saat ini dan berhenti sinkron dengan %1$s. Untuk menautkan perangkat Anda sendiri lagi, gunakan Tambahkan perangkat saya.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Mac ini keluar dari grup. Favoritnya tetap di sini.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Mac ini berhenti sinkron. Favoritnya tetap di sini.</string>

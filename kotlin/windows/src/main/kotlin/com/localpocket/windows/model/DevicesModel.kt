@@ -334,6 +334,23 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
         } catch (e: Exception) { toasts.show(e) }
     }
 
+    /** This PC's own name (each device names itself): its member name, else the name the core started with. */
+    val thisDeviceName: String get() = group.members.firstOrNull { it.isThisDevice }?.name ?: core.deviceName
+
+    /** Renames this PC only (never the team name). Returns an error message, or null on success. */
+    suspend fun renameThisDevice(name: String): String? {
+        ActivityLog.ui("Rename this device")
+        val n = name.trim()
+        if (n.isEmpty()) return t("Give this device a name.")
+        return try {
+            core.renameThisDevice(n)
+            // The core cleans the name (64 characters, 128 bytes): say the name it kept.
+            refresh()
+            toasts.show(f("This PC is now “%@”", thisDeviceName), Toasts.Style.SUCCESS)
+            null
+        } catch (e: Exception) { message(e) }
+    }
+
     suspend fun setPersonName(name: String): String? {
         ActivityLog.ui("Set your name")
         val n = name.trim()

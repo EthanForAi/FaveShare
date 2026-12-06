@@ -95,14 +95,16 @@ class PlatformLogicTest {
     }
 
     @Test fun deviceNames() {
-        // Case: device name from Settings, model fallback, renaming after the person is known.
-        // Expected: Settings name wins; model when blank; "<person>'s <model>" only when the name is generic.
+        // Case: device name from Settings, model fallback, replacing a generic name.
+        // Expected: Settings name wins; model when blank; a blank or "Android" name becomes the bare model; the model or a chosen name is kept (null); no model → null.
         assertEquals("Wen's Pixel", DeviceNames.initial(" Wen's Pixel ", "Pixel 9"))
         assertEquals("Pixel 9", DeviceNames.initial(null, "Pixel 9"))
         assertEquals("Android", DeviceNames.initial("", ""))
-        assertEquals("Wen's Pixel 9", DeviceNames.withPerson("Pixel 9", "Pixel 9", "Wen"))
-        assertNull(DeviceNames.withPerson("Kitchen phone", "Pixel 9", "Wen"))
-        assertNull(DeviceNames.withPerson("Pixel 9", "Pixel 9", " "))
+        assertEquals("Pixel 9", DeviceNames.replacementForGeneric("Android", "Pixel 9"))
+        assertEquals("Pixel 9", DeviceNames.replacementForGeneric(" ", " Pixel 9 "))
+        assertNull(DeviceNames.replacementForGeneric("Pixel 9", "Pixel 9"))
+        assertNull(DeviceNames.replacementForGeneric("Kitchen phone", "Pixel 9"))
+        assertNull(DeviceNames.replacementForGeneric("Android", " "))
     }
 
     @Test fun manualAddress() {

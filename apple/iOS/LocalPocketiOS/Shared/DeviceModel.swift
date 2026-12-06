@@ -22,12 +22,9 @@ enum DeviceModel {
         return id.isEmpty ? nil : id
     }
 
-    /// A default name for this iPhone: "Wen's iPhone 15", or "iPhone 15" without a person name.
-    static func defaultName(person: String?) -> String? {
-        guard let model = marketingName else { return nil }
-        guard let p = person?.trimmingCharacters(in: .whitespacesAndNewlines), !p.isEmpty else { return model }
-        return String(localized: "\(p)'s \(model)", comment: "Default device name: person's name, then the iPhone model")
-    }
+    /// A default name for this iPhone: its model ("iPhone 15"). It never includes the team name:
+    /// the device name is this iPhone's own, and teammates see the team name next to it anyway.
+    static var defaultName: String? { marketingName }
 
     /// The name iOS gives apps without the user-assigned-device-name entitlement.
     static func isGeneric(_ name: String) -> Bool {

@@ -253,6 +253,7 @@
     <string name="delete_269573">刪除…</string>
     <string name="demo_mode">演示模式</string>
     <string name="developer">開發者</string>
+    <string name="device_name">裝置名稱</string>
     <string name="devices">裝置</string>
     <string name="devices_away">裝置不在附近</string>
     <string name="direct_download">官網下載版</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">加入此 Wi-Fi 下某人的共享群組。點一下「申請加入」，確認兩個螢幕顯示同一個數字，再由對方點一下「接受」。</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">加入此網路上某人的共享群組。按一下「申請加入」，對方在自己的裝置上點一下「接受」。</string>
     <string name="just_now">剛剛</string>
+    <string name="just_this_device_your_other_devices_keep_275173">只用於這部裝置。你的其他裝置保留各自的名稱。</string>
     <string name="keep_history_for">歷史記錄保留</string>
     <string name="keep_notes_folders_as_collections">將備忘錄資料夾保留為收藏夾</string>
     <string name="keep_both">兩個都保留</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">正在使用行動數據，同步已暫停等待。</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">在 Mac 上打開「裝置」，在「加入我的裝置」下按一下「顯示代碼」。這部 iPhone 會收到你的全部收藏。</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">在 Mac 上開啟 FaveShare &gt;「裝置」。位址類似 192.168.1.20:47600。</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">你所有裝置共用這一個名稱。團隊成員會在你的裝置旁，以及你加入團隊收藏夾的收藏上看到它。</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">一份訂閱即可涵蓋你的 iPhone 和 Mac，首月免費。未訂閱時，你的收藏仍可檢視和分享，但無法儲存新內容，同步也會暫停。</string>
     <string name="online">在線</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">僅限你自己的裝置：用此代碼加入的裝置也會收到你「僅自己」的收藏。</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">App Store 版只記錄在 Finder 中複製的檔案名稱。要儲存檔案，請把它拖入 FaveShare，或點星標後選擇該檔案。</string>
     <string name="this_mac">這台 Mac</string>
     <string name="this_mac_is_now_linked_with_x">這部 Mac 已與 %1$s 連結</string>
+    <string name="this_mac_is_now_x">這部 Mac 現在叫「%1$s」</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">這台 Mac 會先退出目前的同步群組，並停止與 %1$s 同步。若要重新連結你自己的裝置，請使用「加入我的裝置」。</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">這部 Mac 已退出群組。其收藏仍保留在這裡。</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">此 Mac 已停止同步。其收藏仍保留在這裡。</string>

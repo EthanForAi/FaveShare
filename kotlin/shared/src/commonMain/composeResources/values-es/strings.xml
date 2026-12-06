@@ -253,6 +253,7 @@
     <string name="delete_269573">Eliminar…</string>
     <string name="demo_mode">Modo de demostración</string>
     <string name="developer">Desarrollador</string>
+    <string name="device_name">Nombre del dispositivo</string>
     <string name="devices">Dispositivos</string>
     <string name="devices_away">Dispositivos lejos</string>
     <string name="direct_download">Descarga directa</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">Únete al grupo compartido de alguien en esta red Wi-Fi. Toca Pedir unirse, comprueba que ambas pantallas muestran el mismo número y esa persona toca Aceptar.</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">Únete al grupo compartido de alguien en esta red. Haz clic en Pedir unirse; esa persona toca Aceptar en su dispositivo.</string>
     <string name="just_now">Ahora mismo</string>
+    <string name="just_this_device_your_other_devices_keep_275173">Solo este dispositivo. Tus otros dispositivos conservan sus propios nombres.</string>
     <string name="keep_history_for">Conservar el historial durante</string>
     <string name="keep_notes_folders_as_collections">Mantener las carpetas de Notas como colecciones</string>
     <string name="keep_both">Conservar ambos</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">Con datos móviles. La sincronización está en espera.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">En tu Mac, abre Dispositivos y haz clic en Mostrar código en Añadir mi dispositivo. Este iPhone recibe todos tus favoritos.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">En tu Mac, abre FaveShare &gt; Dispositivos. La dirección es parecida a 192.168.1.20:47600.</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">Un solo nombre para todos tus dispositivos. Tu equipo lo ve junto a tus dispositivos y en los favoritos que añades a colecciones del equipo.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Una suscripción cubre tu iPhone y tu Mac, tras un primer mes gratis. Sin ella, tus favoritos siguen visibles y se pueden compartir; guardar nuevos y sincronizar queda en pausa.</string>
     <string name="online">En línea</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">Solo para tus propios dispositivos: un dispositivo que se une con este código también recibe tus favoritos de Solo yo.</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">Esta versión del App Store solo conserva los nombres de los archivos que copias en el Finder. Para guardar uno, arrástralo a FaveShare o márcalo con la estrella y elige el archivo.</string>
     <string name="this_mac">Este Mac</string>
     <string name="this_mac_is_now_linked_with_x">Este Mac ya está vinculado con %1$s</string>
+    <string name="this_mac_is_now_x">Este Mac ahora se llama «%1$s»</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">Este Mac sale primero de su grupo actual y deja de sincronizarse con %1$s. Para volver a vincular tus propios dispositivos, usa Añadir mi dispositivo.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Este Mac salió del grupo. Sus favoritos se quedan aquí.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Este Mac dejó de sincronizar. Sus favoritos se quedan aquí.</string>

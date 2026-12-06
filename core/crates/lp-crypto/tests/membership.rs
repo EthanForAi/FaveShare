@@ -421,19 +421,19 @@ fn re_adding_a_removed_device_admits_it_again_with_the_new_keys() {
 
 #[test]
 fn a_re_admitted_device_signs_with_its_new_key_only() {
-    // Case: B is removed and re-added with new keys; then an entry signed with B's old key and
-    // one signed with the new key arrive.
-    // Expected: only the entry signed with the new key is valid.
+    // Case: B is removed and re-added with new keys; then a self-rename signed with B's old
+    // key and one signed with the new key arrive.
+    // Expected: only the entry signed with the new key is valid; B is named "new key".
     let (a, b_old, mut log) = two_members();
     log.push(sign_entry(&a, remove_op(&b_old), h(3)));
     let b_new = dev(2);
     log.push(sign_entry(&a, add_op(&b_new, "B", None), h(4)));
-    let with_old = sign_entry(&b_old, rename_op(&a, "old key"), h(5));
-    let with_new = sign_entry(&b_new, rename_op(&a, "new key"), h(6));
+    let with_old = sign_entry(&b_old, rename_op(&b_old, "old key"), h(5));
+    let with_new = sign_entry(&b_new, rename_op(&b_new, "new key"), h(6));
     assert!(accept_members(&log, one(&with_old)).is_empty());
     assert_eq!(accept_members(&log, one(&with_new)), vec![with_new.clone()]);
     log.extend([with_old, with_new]);
-    assert_eq!(derive(&log).member(&a.device()).unwrap().name, "new key");
+    assert_eq!(derive(&log).member(&b_new.device()).unwrap().name, "new key");
 }
 
 #[test]
@@ -458,34 +458,36 @@ fn adding_a_current_member_again_changes_nothing() {
 
 #[test]
 fn rename_changes_the_name_of_a_current_member_only() {
-    // Case: B renames A (any member may rename any member); A renames a removed device and an
-    // unknown device.
-    // Expected: A's name changes; the removed device keeps its name; all three entries are valid.
+    // Case: A renames itself (t = 5); B, another current member, renames A later (t = 8);
+    // A renames a removed device and an unknown device.
+    // Expected: A's name is its own rename ("Studio Mac"): a device name changes only by the
+    // device itself; the removed device keeps its name; all four entries are valid.
     let (a, b, mut log) = two_members();
     let c = dev(3);
     let stranger = dev(9);
     log.push(sign_entry(&a, add_op(&c, "C", None), h(3)));
     log.push(sign_entry(&a, remove_op(&c), h(4)));
-    let r1 = sign_entry(&b, rename_op(&a, "Studio Mac"), h(5));
+    let r1 = sign_entry(&a, rename_op(&a, "Studio Mac"), h(5));
     let r2 = sign_entry(&a, rename_op(&c, "Ghost"), h(6));
     let r3 = sign_entry(&a, rename_op(&stranger, "Nobody"), h(7));
-    log.extend([r1.clone(), r2.clone(), r3.clone()]);
+    let r4 = sign_entry(&b, rename_op(&a, "Renamed by B"), h(8));
+    log.extend([r1.clone(), r2.clone(), r3.clone(), r4.clone()]);
     let st = derive(&log);
     assert_eq!(st.member(&a.device()).unwrap().name, "Studio Mac");
     assert_eq!(st.member(&c.device()).unwrap().name, "C");
     assert_eq!(st.member(&stranger.device()), None);
-    for e in [&r1, &r2, &r3] {
+    for e in [&r1, &r2, &r3, &r4] {
         assert!(st.valid.contains(&e.id));
     }
 }
 
 #[test]
 fn the_latest_rename_wins_by_timestamp_not_by_arrival() {
-    // Case: two renames of B at t = 5 and t = 6, stored in the log in the opposite order.
+    // Case: two self-renames of B at t = 5 and t = 6, stored in the log in the opposite order.
     // Expected: the name of the t = 6 rename.
-    let (a, b, mut log) = two_members();
-    log.push(sign_entry(&a, rename_op(&b, "later"), h(6)));
-    log.push(sign_entry(&a, rename_op(&b, "earlier"), h(5)));
+    let (_a, b, mut log) = two_members();
+    log.push(sign_entry(&b, rename_op(&b, "later"), h(6)));
+    log.push(sign_entry(&b, rename_op(&b, "earlier"), h(5)));
     assert_eq!(derive(&log).member(&b.device()).unwrap().name, "later");
 }
 
@@ -535,11 +537,11 @@ fn name_length_boundary_is_128_bytes() {
 
 #[test]
 fn empty_and_unicode_names_are_kept_as_written() {
-    // Case: B is renamed to an emoji / RTL name and C is added with an empty name.
+    // Case: B renames itself to an emoji / RTL name and C is added with an empty name.
     // Expected: both names are stored exactly.
     let (a, b, mut log) = two_members();
     let c = dev(3);
-    log.push(sign_entry(&a, rename_op(&b, "📱 هاتف"), h(3)));
+    log.push(sign_entry(&b, rename_op(&b, "📱 هاتف"), h(3)));
     log.push(sign_entry(&a, add_op(&c, "", None), h(4)));
     let st = derive(&log);
     assert_eq!(st.member(&b.device()).unwrap().name, "📱 هاتف");
@@ -688,22 +690,22 @@ fn removal_and_a_later_entry_of_the_removed_member_in_one_batch() {
 
 #[test]
 fn an_entry_that_was_valid_can_become_invalid_when_an_earlier_removal_arrives() {
-    // Case: a device accepts B's rename (t = 11) while B is still a member there; afterwards
-    // it learns that B was removed at t = 10.
+    // Case: a device accepts B's self-rename (t = 11) while B is still a member there;
+    // afterwards it learns that B was removed at t = 10.
     // Expected: both are accepted in turn; in the resulting log the rename no longer counts
     // (the name falls back) and verify_log reports invalid entries for that log.
     let (a, b, log) = two_members();
-    let rename = sign_entry(&b, rename_op(&a, "by B"), h(11));
+    let rename = sign_entry(&b, rename_op(&b, "by B"), h(11));
     let acc1 = accept_members(&log, one(&rename));
     assert_eq!(acc1, vec![rename.clone()]);
     let log = [log, acc1].concat();
-    assert_eq!(derive(&log).member(&a.device()).unwrap().name, "by B");
+    assert_eq!(derive(&log).member(&b.device()).unwrap().name, "by B");
     let rm = sign_entry(&a, remove_op(&b), h(10));
     let acc2 = accept_members(&log, one(&rm));
     assert_eq!(acc2, vec![rm]);
     let log = [log, acc2].concat();
     let st = derive(&log);
-    assert_eq!(st.member(&a.device()).unwrap().name, "Founder");
+    assert_eq!(st.member(&b.device()).unwrap().name, "B");
     assert!(!st.valid.contains(&rename.id));
     assert_eq!(
         verify_log(&log[0].id.0, &log).unwrap_err(),
@@ -761,13 +763,13 @@ fn a_device_with_an_unusable_local_log_accepts_nothing() {
 
 #[test]
 fn incoming_entries_are_returned_in_timestamp_order_ties_broken_by_id() {
-    // Case: three renames arrive in reverse order: t = 7, and two at t = 5 with ids 0x02… and
-    // 0x01….
+    // Case: three self-renames of B arrive in reverse order: t = 7, and two at t = 5 with ids
+    // 0x02… and 0x01….
     // Expected: [t=5 id 01, t=5 id 02, t=7].
-    let (a, b, log) = two_members();
-    let low = sign_entry_with_id(&a, RecordId([0x01; 16]), rename_op(&b, "low"), h(5));
-    let high = sign_entry_with_id(&a, RecordId([0x02; 16]), rename_op(&b, "high"), h(5));
-    let last = sign_entry(&a, rename_op(&b, "last"), h(7));
+    let (_a, b, log) = two_members();
+    let low = sign_entry_with_id(&b, RecordId([0x01; 16]), rename_op(&b, "low"), h(5));
+    let high = sign_entry_with_id(&b, RecordId([0x02; 16]), rename_op(&b, "high"), h(5));
+    let last = sign_entry(&b, rename_op(&b, "last"), h(7));
     assert_eq!(
         accept_members(&log, &[last.clone(), high.clone(), low.clone()]),
         vec![low.clone(), high.clone(), last]
@@ -941,7 +943,7 @@ fn concurrent_removal_of_each_other_keeps_only_the_earlier_one() {
 
 #[test]
 fn two_branches_of_the_log_merge_to_the_same_state_on_both_sides() {
-    // Case: after [A, B] the log forks: A's side adds C and renames B; B's side adds D and
+    // Case: after [A, B] the log forks: A's side adds C and renames A; B's side adds D and
     // changes the password. Each side then accepts the other's entries.
     // Expected: both sides accept everything and derive identical members and epoch 2.
     let (a, b, base) = two_members();
@@ -949,7 +951,7 @@ fn two_branches_of_the_log_merge_to_the_same_state_on_both_sides() {
     let d = dev(4);
     let side_a = vec![
         sign_entry(&a, add_op(&c, "C", None), h(5)),
-        sign_entry(&a, rename_op(&b, "Bee"), h(7)),
+        sign_entry(&a, rename_op(&a, "Ay"), h(7)),
     ];
     let side_b = vec![
         sign_entry(&b, add_op(&d, "D", None), h(6)),
@@ -967,7 +969,7 @@ fn two_branches_of_the_log_merge_to_the_same_state_on_both_sides() {
     assert_eq!(st_a.members.len(), 4);
     assert_eq!(st_a.epoch, 2);
     assert_eq!(st_b.epoch, 2);
-    assert_eq!(st_a.member(&b.device()).unwrap().name, "Bee");
+    assert_eq!(st_a.member(&a.device()).unwrap().name, "Ay");
 }
 
 // ================================================================== Noise keys

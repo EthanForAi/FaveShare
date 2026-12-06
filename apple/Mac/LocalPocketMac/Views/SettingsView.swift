@@ -415,7 +415,7 @@ private struct ActivityLogSection: View {
     private func export() {
         ActivityLog.ui("Tapped Export activity log")
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = ActivityLog.exportFileName(deviceName: LaunchOptions.deviceName)
+        panel.nameFieldStringValue = ActivityLog.exportFileName(deviceName: env.devices.thisDeviceName)
         panel.allowedContentTypes = [.plainText]
         panel.canCreateDirectories = true
         guard panel.runModal() == .OK, let dest = panel.url else {
@@ -423,7 +423,7 @@ private struct ActivityLogSection: View {
             return
         }
         do {
-            let tmp = try ActivityLog.exportToTemporaryFile(deviceName: LaunchOptions.deviceName)
+            let tmp = try ActivityLog.exportToTemporaryFile(deviceName: env.devices.thisDeviceName)
             if FileManager.default.fileExists(atPath: dest.path) { try FileManager.default.removeItem(at: dest) }
             try FileManager.default.moveItem(at: tmp, to: dest)
             ActivityLog.info("ui", "Exported activity log (\(Fmt.bytes(Int64((try? dest.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0))))")

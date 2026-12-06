@@ -253,6 +253,7 @@
     <string name="delete_269573">Padam…</string>
     <string name="demo_mode">Mod demo</string>
     <string name="developer">Pembangun</string>
+    <string name="device_name">Nama peranti</string>
     <string name="devices">Peranti</string>
     <string name="devices_away">Peranti tiada berdekatan</string>
     <string name="direct_download">Muat turun terus</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">Sertai kumpulan dikongsi seseorang pada Wi-Fi ini. Ketik Minta untuk sertai, pastikan kedua-dua skrin memaparkan nombor yang sama, dan mereka ketik Terima.</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">Sertai kumpulan dikongsi seseorang pada rangkaian ini. Klik Minta untuk sertai; mereka ketik Terima pada peranti mereka.</string>
     <string name="just_now">Sebentar tadi</string>
+    <string name="just_this_device_your_other_devices_keep_275173">Untuk peranti ini sahaja. Peranti anda yang lain kekal dengan nama masing-masing.</string>
     <string name="keep_history_for">Simpan Sejarah selama</string>
     <string name="keep_notes_folders_as_collections">Kekalkan folder Nota sebagai koleksi</string>
     <string name="keep_both">Simpan kedua-duanya</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">Menggunakan data mudah alih. Penyegerakan sedang menunggu.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Pada Mac, buka Peranti dan klik Papar kod di bawah Tambah peranti saya. iPhone ini mendapat semua kegemaran anda.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Pada Mac anda, buka FaveShare &gt; Peranti. Alamat kelihatan seperti 192.168.1.20:47600.</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">Satu nama untuk semua peranti anda. Rakan pasukan melihatnya di sebelah peranti anda dan pada kegemaran yang anda tambah ke koleksi Pasukan.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Satu langganan meliputi iPhone dan Mac anda, selepas bulan pertama percuma. Tanpanya, kegemaran anda masih boleh dilihat dan dikongsi; penyimpanan baharu dan penyegerakan dijeda.</string>
     <string name="online">Dalam talian</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">Hanya untuk peranti anda sendiri: peranti yang menyertai dengan kod ini turut mendapat kegemaran Saya sahaja.</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">Versi App Store ini hanya menyimpan nama fail yang anda salin dalam Finder. Untuk menyimpannya, seret ke dalam FaveShare atau bintangkannya dan pilih fail.</string>
     <string name="this_mac">Mac ini</string>
     <string name="this_mac_is_now_linked_with_x">Mac ini kini dipautkan dengan %1$s</string>
+    <string name="this_mac_is_now_x">Mac ini kini dinamakan “%1$s”</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">Mac ini keluar dari kumpulan semasanya dahulu dan berhenti menyegerak dengan %1$s. Untuk memautkan peranti anda sendiri semula, gunakan Tambah peranti saya.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Mac ini telah keluar kumpulan. Kegemarannya kekal di sini.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Mac ini berhenti menyegerak. Kegemarannya kekal di sini.</string>

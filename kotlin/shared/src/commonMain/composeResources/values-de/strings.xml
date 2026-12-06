@@ -253,6 +253,7 @@
     <string name="delete_269573">Löschen …</string>
     <string name="demo_mode">Demomodus</string>
     <string name="developer">Entwickler</string>
+    <string name="device_name">Gerätename</string>
     <string name="devices">Geräte</string>
     <string name="devices_away">Geräte nicht in der Nähe</string>
     <string name="direct_download">Direkter Download</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">Tritt der gemeinsamen Gruppe einer Person in diesem WLAN bei. Tippe auf „Beitritt anfragen“, prüfe, ob beide Bildschirme dieselbe Zahl zeigen, und die Person tippt auf „Annehmen“.</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">Tritt der gemeinsamen Gruppe einer Person in diesem Netzwerk bei. Klicke auf „Beitritt anfragen“; sie tippt auf ihrem Gerät auf „Annehmen“.</string>
     <string name="just_now">Gerade eben</string>
+    <string name="just_this_device_your_other_devices_keep_275173">Nur für dieses Gerät. Deine anderen Geräte behalten ihre eigenen Namen.</string>
     <string name="keep_history_for">Verlauf behalten für</string>
     <string name="keep_notes_folders_as_collections">Notizen-Ordner als Sammlungen behalten</string>
     <string name="keep_both">Beide behalten</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">Mobilfunk aktiv. Der Sync wartet.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Öffne auf deinem Mac „Geräte“ und klicke unter „Mein Gerät hinzufügen“ auf „Code zeigen“. Dieses iPhone bekommt alle deine Favoriten.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Öffne auf deinem Mac FaveShare &gt; Geräte. Die Adresse sieht so aus: 192.168.1.20:47600.</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">Ein Name für alle deine Geräte. Dein Team sieht ihn neben deinen Geräten und bei Favoriten, die du zu Team-Sammlungen hinzufügst.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Ein Abo gilt für iPhone und Mac, nach einem kostenlosen ersten Monat. Ohne Abo bleiben deine Favoriten sicht- und teilbar; neue Favoriten sichern und synchronisieren ist pausiert.</string>
     <string name="online">Online</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">Nur für deine eigenen Geräte: Ein Gerät, das mit diesem Code beitritt, bekommt auch deine „Nur ich“-Favoriten.</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">Diese App-Store-Version behält nur die Namen von Dateien, die du im Finder kopierst. Um eine zu sichern, ziehe sie in FaveShare oder markiere sie mit einem Stern und wähle die Datei aus.</string>
     <string name="this_mac">Dieser Mac</string>
     <string name="this_mac_is_now_linked_with_x">Dieser Mac ist jetzt mit %1$s verknüpft</string>
+    <string name="this_mac_is_now_x">Dieser Mac heißt jetzt „%1$s“</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">Dieser Mac verlässt zuerst seine aktuelle Gruppe und synchronisiert nicht mehr mit %1$s. Um deine eigenen Geräte wieder zu verbinden, nutze „Mein Gerät hinzufügen“.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Dieser Mac hat die Gruppe verlassen. Seine Favoriten bleiben hier.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Dieser Mac synchronisiert nicht mehr. Seine Favoriten bleiben hier.</string>

@@ -253,6 +253,7 @@
     <string name="delete_269573">Sil…</string>
     <string name="demo_mode">Demo modu</string>
     <string name="developer">Geliştirici</string>
+    <string name="device_name">Cihaz adı</string>
     <string name="devices">Aygıtlar</string>
     <string name="devices_away">Aygıtlar uzakta</string>
     <string name="direct_download">Doğrudan indirme</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">Bu Wi-Fi ağındaki birinin paylaşılan grubuna katılın. Katılmak için iste'ye dokunun, iki ekranda da aynı numaranın göründüğünü kontrol edin; o da Kabul Et'e dokunsun.</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">Bu ağdaki birinin paylaşılan grubuna katılın. Katılmak için iste'ye tıklayın; o da kendi aygıtında Kabul Et'e dokunsun.</string>
     <string name="just_now">Az önce</string>
+    <string name="just_this_device_your_other_devices_keep_275173">Yalnızca bu cihaz. Diğer cihazlarınız kendi adlarını korur.</string>
     <string name="keep_history_for">Geçmiş'i şu süre sakla</string>
     <string name="keep_notes_folders_as_collections">Notlar klasörlerini koleksiyon olarak koru</string>
     <string name="keep_both">İkisini de sakla</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">Mobil veri kullanılıyor. Eşitleme bekliyor.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Mac'inizde Cihazlar'ı açın ve Cihazımı ekle altında Kodu göster'e tıklayın. Bu iPhone tüm favorilerinizi alır.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Mac'inizde FaveShare &gt; Aygıtlar'ı açın. Adres 192.168.1.20:47600 gibi görünür.</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">Tüm cihazlarınız için tek bir ad. Ekibiniz bunu cihazlarınızın yanında ve Ekip koleksiyonlarına eklediğiniz favorilerde görür.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Tek abonelik, ücretsiz ilk ayın ardından iPhone'unu ve Mac'ini kapsar. Abonelik olmadan favorilerin görüntülenebilir ve paylaşılabilir kalır; yeni kaydetme ve eşitleme duraklatılır.</string>
     <string name="online">Çevrimiçi</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">Yalnızca kendi cihazlarınız için: bu kodla katılan cihaz Yalnızca ben favorilerinizi de alır.</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">Bu App Store sürümü, Finder'da kopyaladığınız dosyaların yalnızca adlarını saklar. Birini kaydetmek için FaveShare'e sürükleyin veya yıldızlayıp dosyayı seçin.</string>
     <string name="this_mac">Bu Mac</string>
     <string name="this_mac_is_now_linked_with_x">Bu Mac artık %1$s ile bağlı</string>
+    <string name="this_mac_is_now_x">Bu Mac'in adı artık “%1$s”</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">Bu Mac önce mevcut grubundan ayrılır ve %1$s ile eşitlemeyi durdurur. Kendi aygıtlarınızı yeniden bağlamak için Cihazımı ekle'yi kullanın.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Bu Mac gruptan ayrıldı. Favorileri burada kalır.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Bu Mac eşzamanlamayı durdurdu. Favorileri burada kalır.</string>

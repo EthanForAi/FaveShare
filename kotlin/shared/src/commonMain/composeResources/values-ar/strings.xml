@@ -253,6 +253,7 @@
     <string name="delete_269573">حذف…</string>
     <string name="demo_mode">وضع العرض التجريبي</string>
     <string name="developer">المطوّر</string>
+    <string name="device_name">اسم الجهاز</string>
     <string name="devices">الأجهزة</string>
     <string name="devices_away">الأجهزة بعيدة</string>
     <string name="direct_download">تنزيل مباشر</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">انضم إلى مجموعة مشتركة لشخص ما على شبكة Wi-Fi هذه. اضغط «طلب الانضمام»، وتحقق من أن الشاشتين تعرضان الرقم نفسه، ثم يضغط هو «قبول».</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">انضم إلى مجموعة مشتركة لشخص ما على هذه الشبكة. انقر على «طلب الانضمام»؛ ويضغط هو «قبول» على جهازه.</string>
     <string name="just_now">الآن</string>
+    <string name="just_this_device_your_other_devices_keep_275173">لهذا الجهاز فقط. تحتفظ أجهزتك الأخرى بأسمائها.</string>
     <string name="keep_history_for">الاحتفاظ بالسجل لمدة</string>
     <string name="keep_notes_folders_as_collections">الاحتفاظ بمجلدات الملاحظات كمجموعات</string>
     <string name="keep_both">الاحتفاظ بكليهما</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">على بيانات الجوال. المزامنة بالانتظار.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">على جهاز Mac، افتح الأجهزة وانقر «عرض الرمز» تحت «إضافة جهازي». يحصل هذا الـ iPhone على كل مفضلتك.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">على الـ Mac، افتح FaveShare &gt; الأجهزة. يبدو العنوان هكذا: 192.168.1.20:47600.</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">اسم واحد لكل أجهزتك. يراه أعضاء الفريق بجانب أجهزتك وعلى المفضلة التي تضيفها إلى مجموعات الفريق.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">اشتراك واحد يغطي iPhone وMac بعد شهر أول مجاني. بدونه تبقى مفضلتك متاحة للعرض والمشاركة، بينما يتوقف حفظ العناصر الجديدة والمزامنة مؤقتًا.</string>
     <string name="online">متصل</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">لأجهزتك فقط: الجهاز الذي ينضم بهذا الرمز يحصل أيضًا على مفضلتك «أنا فقط».</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">يحتفظ إصدار App Store هذا بأسماء الملفات التي تنسخها في Finder فقط. لحفظ ملف، اسحبه إلى FaveShare أو ضع عليه نجمة واختر الملف.</string>
     <string name="this_mac">هذا الـ Mac</string>
     <string name="this_mac_is_now_linked_with_x">هذا الـ Mac مرتبط الآن بـ %1$s</string>
+    <string name="this_mac_is_now_x">أصبح اسم هذا الـ Mac «%1$s»</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">يغادر هذا الـ Mac مجموعته الحالية أولًا ويتوقف عن المزامنة مع %1$s. لربط أجهزتك مرة أخرى، استخدم «إضافة جهازي».</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">غادر جهاز Mac هذا المجموعة. تبقى مفضلته هنا.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">توقف جهاز Mac هذا عن المزامنة. تبقى مفضلته هنا.</string>

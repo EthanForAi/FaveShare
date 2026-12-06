@@ -253,6 +253,7 @@
     <string name="delete_269573">Verwijder…</string>
     <string name="demo_mode">Demomodus</string>
     <string name="developer">Ontwikkelaar</string>
+    <string name="device_name">Apparaatnaam</string>
     <string name="devices">Apparaten</string>
     <string name="devices_away">Apparaten niet in de buurt</string>
     <string name="direct_download">Directe download</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">Doe mee met de gedeelde groep van iemand op dit wifi-netwerk. Tik op Vraag om deel te nemen, controleer of beide schermen hetzelfde nummer tonen, en zij tikken op Accepteer.</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">Doe mee met de gedeelde groep van iemand op dit netwerk. Klik op Vraag om deel te nemen; zij tikken op hun apparaat op Accepteer.</string>
     <string name="just_now">Zojuist</string>
+    <string name="just_this_device_your_other_devices_keep_275173">Alleen dit apparaat. Je andere apparaten houden hun eigen naam.</string>
     <string name="keep_history_for">Bewaar geschiedenis voor</string>
     <string name="keep_notes_folders_as_collections">Mappen van Notities als collecties houden</string>
     <string name="keep_both">Bewaar beide</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">Op mobiele data. Synchronisatie wacht.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Open op je Mac Apparaten en klik op Code tonen onder Mijn apparaat toevoegen. Deze iPhone krijgt al je favorieten.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Open op je Mac FaveShare &gt; Apparaten. Het adres ziet eruit als 192.168.1.20:47600.</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">Eén naam voor al je apparaten. Je team ziet hem naast je apparaten en bij favorieten die je aan teamcollecties toevoegt.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Eén abonnement dekt je iPhone en Mac, na een gratis eerste maand. Zonder abonnement blijven je favorieten zichtbaar en deelbaar; nieuwe bewaren en synchroniseren staat op pauze.</string>
     <string name="online">Online</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">Alleen voor je eigen apparaten: een apparaat dat met deze code meedoet, krijgt ook je Alleen ik-favorieten.</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">Deze App Store-versie bewaart alleen de namen van bestanden die je in Finder kopieert. Om er een te bewaren, sleep je het naar FaveShare of geef je het een ster en kies je het bestand.</string>
     <string name="this_mac">Deze Mac</string>
     <string name="this_mac_is_now_linked_with_x">Deze Mac is nu gekoppeld aan %1$s</string>
+    <string name="this_mac_is_now_x">Deze Mac heet nu ‘%1$s’</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">Deze Mac verlaat eerst zijn huidige groep en stopt met synchroniseren met %1$s. Gebruik Mijn apparaat toevoegen om je eigen apparaten weer te koppelen.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Deze Mac heeft de groep verlaten. De favorieten blijven hier.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Deze Mac synchroniseert niet meer. De favorieten blijven hier.</string>

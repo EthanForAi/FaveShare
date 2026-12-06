@@ -59,7 +59,7 @@ class AppModel(
     private val attachClipThumbnail: (suspend (String) -> Unit)? = null,
     /** After an import: make thumbnails for new files. */
     val afterImport: () -> Unit = {},
-    /** This phone's model ("Pixel 9"), to name the device after the person. */
+    /** This phone's model ("Pixel 9"): the name it gets when its own name is blank or "Android". */
     private val modelName: String = "Android",
     private val toastMs: Long = 2600,
     /**
@@ -425,12 +425,12 @@ class AppModel(
         nameThisDeviceIfGeneric()
     }
 
-    /** Name the phone "<person>'s <model>" once the person is known, unless the user named it. */
+    /** Gives the phone its model as name when the name is blank or "Android". Never uses the team name. */
     private suspend fun nameThisDeviceIfGeneric() {
         val g = groupState ?: return
         if (!g.hasGroup) return
         val me = g.members.firstOrNull { it.isThisDevice } ?: return
-        val name = DeviceNames.withPerson(me.name, modelName, g.myPersonName) ?: return
+        val name = DeviceNames.replacementForGeneric(me.name, modelName) ?: return
         runCatching { core.renameThisDevice(name) }
     }
 

@@ -502,6 +502,9 @@ impl Node {
                     if let Err(e) = inner.keep_person_in_shared() {
                         tracing::warn!(error = %e, "keeping my devices in the shared group failed");
                     }
+                    if let Err(e) = inner.keep_own_name() {
+                        tracing::warn!(error = %e, "cannot sign this device's name");
+                    }
                     for layer in [crate::layer::Layer::Personal, crate::layer::Layer::Shared] {
                         if let Err(e) = inner.maybe_rotate(layer).await {
                             tracing::warn!(error = %e, "automatic password change failed");
@@ -533,6 +536,12 @@ impl Node {
                     );
                 }
             }
+        }
+        // A log that lists this device under an older name (another of my devices added it to a
+        // group, or a build before per-device names applied someone else's rename) gets this
+        // device's own name again.
+        if let Err(e) = inner.keep_own_name() {
+            tracing::warn!(error = %e, "cannot sign this device's name");
         }
         Ok(Node { inner })
     }
@@ -1393,9 +1402,10 @@ impl Node {
         *lock(&self.inner.device_code) = None;
     }
 
-    /// Rename this device here and, in a group, for every member (signed `Rename`).
+    /// Rename this device. The name is this device's alone: it is stored here and signed
+    /// (`Rename`) in each group this device is a member of, so every other device shows it.
+    /// No other device can change it (`docs/protocol.md` §5, rule 4).
     pub fn rename_this_device(&self, name: &str) -> Result<()> {
-        use crate::layer::Layer;
         // Checked before `sanitize_name`, which turns an empty name into "Device".
         let visible: String = name
             .chars()
@@ -1408,26 +1418,7 @@ impl Node {
         let name = lp_crypto::join::sanitize_name(name);
         let i = &self.inner;
         i.store.set_device_name(&name)?;
-        for layer in [Layer::Personal, Layer::Shared] {
-            if i.mgr(layer).config()?.is_none()
-                || (layer == Layer::Personal && lock(&i.state).removed)
-            {
-                continue;
-            }
-            let log = i.log_of(layer)?;
-            if membership::is_member(&log, &i.device) {
-                let e = sign_entry(
-                    &i.identity,
-                    MemberOp::Rename {
-                        device: i.device,
-                        name: name.clone(),
-                    },
-                    i.store.now_hlc(),
-                );
-                let ok = membership::accept_members(&log, std::slice::from_ref(&e));
-                i.append_to(layer, &ok)?;
-            }
-        }
+        i.keep_own_name()?;
         Ok(())
     }
 }
@@ -1487,6 +1478,41 @@ impl Inner {
             }
         }
         Ok(())
+    }
+
+    /// Sign this device's own name (`Rename`, from the store) in every group whose log lists
+    /// it as a current member under another name. Returns whether anything was signed.
+    /// Idempotent: nothing is written while the logs already show the name.
+    pub(crate) fn keep_own_name(&self) -> Result<bool> {
+        use crate::layer::Layer;
+        let name = self.store.device_name();
+        let mut any = false;
+        for layer in [Layer::Personal, Layer::Shared] {
+            if self.mgr(layer).config()?.is_none()
+                || (layer == Layer::Personal && lock(&self.state).removed)
+            {
+                continue;
+            }
+            let log = self.log_of(layer)?;
+            match membership::derive(&log).member(&self.device) {
+                Some(m) if !m.removed && m.name != name => {}
+                _ => continue,
+            }
+            let e = sign_entry(
+                &self.identity,
+                MemberOp::Rename {
+                    device: self.device,
+                    name: name.clone(),
+                },
+                self.store.now_hlc(),
+            );
+            let ok = membership::accept_members(&log, std::slice::from_ref(&e));
+            if !ok.is_empty() {
+                self.append_to(layer, &ok)?;
+                any = true;
+            }
+        }
+        Ok(any)
     }
 
     /// This device is now in group `group_id` (created or joined here). If it was in a

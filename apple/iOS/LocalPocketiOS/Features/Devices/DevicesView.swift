@@ -72,6 +72,7 @@ struct DevicesView: View {
                         if model.groupState?.hasGroup != true { NearbySection(mine: true) }
                         NearbySection()
                     }
+                    if let me = model.groupState?.members.first(where: \.isThisDevice) { deviceNameRow(me) }
                     if model.groupState?.hasGroup == true { YourNameRow() }
 
                     #if LP_DEMO
@@ -333,6 +334,23 @@ struct DevicesView: View {
         .accessibilityElement(children: .combine)
     }
 
+    /// This iPhone's own name. Each device names itself; the team name is the shared one.
+    private func deviceNameRow(_ me: DeviceInfo) -> some View {
+        Card(padding: 14) {
+            Text("Device name").font(.headline)
+            Text("Just this device. Your other devices keep their own names.")
+                .font(.footnote).foregroundStyle(LP.muted)
+            HStack {
+                Text(me.name).font(.body.weight(.semibold)).lineLimit(1)
+                    .accessibilityIdentifier("devices.deviceNameValue")
+                Spacer()
+                Button("Change") { ActivityLog.ui("Tapped Change device name"); startNaming(me.name) }
+                    .buttonStyle(PillButtonStyle())
+                    .accessibilityIdentifier("devices.changeDeviceName")
+            }
+        }
+    }
+
     private func startNaming(_ current: String) {
         deviceName = Self.isGenericName(current) ? "" : current
         naming = true
@@ -358,7 +376,7 @@ struct DevicesView: View {
     #endif
 }
 
-/// The name teammates see for this person.
+/// The name teammates see for this person, shared by all of their devices.
 struct YourNameRow: View {
     @Environment(AppModel.self) private var model
     @State private var editing = false
@@ -368,7 +386,7 @@ struct YourNameRow: View {
         let current = model.groupState?.myPersonName
         Card(padding: 14) {
             Text("Your name in the team").font(.headline)
-            Text("Teammates see it next to your devices and on favorites you add to Team collections.")
+            Text("One name for all your devices. Teammates see it next to your devices and on favorites you add to Team collections.")
                 .font(.footnote).foregroundStyle(LP.muted)
             if editing || current == nil {
                 HStack {

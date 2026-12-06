@@ -493,6 +493,257 @@ async fn rename_reaches_all_four_two_people() {
     shut(&all).await;
 }
 
+// ================================================================== per-device names
+
+/// `of`'s keys, read from its keychain (to sign entries as it, as an older build would).
+fn identity_of(of: &Dev) -> lp_crypto::DeviceIdentity {
+    let device = of.node.device_id();
+    let (secrets, _) = lp_crypto::DeviceSecrets::open(of.secrets.clone(), device).unwrap();
+    lp_crypto::DeviceIdentity::load_or_create(&secrets, device).unwrap()
+}
+
+fn names_on(d: &Dev) -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = members(d)
+        .into_iter()
+        .filter(|m| !m.removed)
+        .map(|m| (m.device.to_hex(), m.name))
+        .collect();
+    v.sort();
+    v
+}
+
+// Case: one person, four devices; Mac1 and Phone1 rename themselves at the same moment ("Desk
+// Mac", "Wen's phone"), each twice in a row (the second name wins on each).
+// Expected: every device lists Mac1 "Desk Mac 2", Phone1 "Wen's phone 2", Mac2 "Mac2", Phone2
+// "Phone2"; this_name on each device is its own name only (Mac2 still "Mac2", Phone2 still
+// "Phone2"); the person name "Alice" is unchanged everywhere.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn simultaneous_renames_on_two_of_my_devices_stay_per_device() {
+    let root = tmp();
+    let [m1, m2, p1, p2] = one_person(root.path()).await;
+    let all = [&m1, &m2, &p1, &p2];
+    let (a, b) = (m1.node.clone(), p1.node.clone());
+    let ta = tokio::task::spawn_blocking(move || {
+        a.rename_this_device("Desk Mac").unwrap();
+        a.rename_this_device("Desk Mac 2").unwrap();
+    });
+    let tb = tokio::task::spawn_blocking(move || {
+        b.rename_this_device("Wen's phone").unwrap();
+        b.rename_this_device("Wen's phone 2").unwrap();
+    });
+    ta.await.unwrap();
+    tb.await.unwrap();
+    settle(20, "both renames everywhere", &all, || {
+        all.iter().all(|d| {
+            member(d, &m1).unwrap().name == "Desk Mac 2"
+                && member(d, &p1).unwrap().name == "Wen's phone 2"
+        })
+    })
+    .await;
+    hold(1_000, &all).await;
+    for d in all {
+        assert_eq!(member(d, &m1).unwrap().name, "Desk Mac 2", "{}", d.name);
+        assert_eq!(member(d, &p1).unwrap().name, "Wen's phone 2", "{}", d.name);
+        assert_eq!(member(d, &m2).unwrap().name, "Mac2", "{}", d.name);
+        assert_eq!(member(d, &p2).unwrap().name, "Phone2", "{}", d.name);
+        let g = d.node.group_state().unwrap();
+        assert_eq!(g.my_person_name.as_deref(), Some("Alice"), "{}", d.name);
+    }
+    for (d, n) in [
+        (&m1, "Desk Mac 2"),
+        (&m2, "Mac2"),
+        (&p1, "Wen's phone 2"),
+        (&p2, "Phone2"),
+    ] {
+        assert_eq!(d.node.group_state().unwrap().this_name, n);
+        assert_eq!(d.node.store().device_name(), n);
+    }
+    shut(&all).await;
+}
+
+// Case: two people (Alice = Mac1 + Phone1, Bob = Mac2 + Phone2); Mac1 sets Alice's team name to
+// a device-like "WenXu Mac", then to "Wen".
+// Expected: the team name is per person: every device shows "Wen" for Mac1 and Phone1 and "Bob"
+// for Mac2 and Phone2; my_person_name is "Wen" on Phone1. No device name changes anywhere: the
+// four lists are exactly Mac1, Mac2, Phone1, Phone2 before and after, and this_name on Phone1 is
+// still "Phone1".
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn team_name_changes_leave_every_device_name_alone() {
+    let root = tmp();
+    let [m1, m2, p1, p2] = two_people(root.path()).await;
+    let all = [&m1, &m2, &p1, &p2];
+    let before: Vec<_> = all.iter().map(|d| names_on(d)).collect();
+    for d in all {
+        assert_eq!(names_on(d), before[0], "{}", d.name);
+    }
+    m1.node.set_person_name("WenXu Mac").unwrap();
+    m1.node.set_person_name("Wen").unwrap();
+    let pname = |d: &Dev, o: &Dev| member(d, o).and_then(|m| m.person_name);
+    settle(20, "team name everywhere", &all, || {
+        all.iter().all(|d| {
+            pname(d, &m1).as_deref() == Some("Wen") && pname(d, &p1).as_deref() == Some("Wen")
+        })
+    })
+    .await;
+    hold(1_000, &all).await;
+    for d in all {
+        assert_eq!(names_on(d), before[0], "{}", d.name);
+        assert_eq!(pname(d, &m2).as_deref(), Some("Bob"), "{}", d.name);
+        assert_eq!(pname(d, &p2).as_deref(), Some("Bob"), "{}", d.name);
+    }
+    let g = p1.node.group_state().unwrap();
+    assert_eq!(g.my_person_name.as_deref(), Some("Wen"));
+    assert_eq!(g.this_name, "Phone1");
+    shut(&all).await;
+}
+
+// Case (old/new mix): two people; acting as an older build would, Mac1 signs a Rename of its own
+// Phone1 ("Renamed by Mac1") into both logs, and Bob's Mac2 signs a Rename of Mac1 ("Renamed by
+// Bob") into the shared log.
+// Expected: the entries reach every device (each log holds them), but no name changes: every
+// device still lists Phone1 "Phone1" and Mac1 "Mac1"; Phone1's this_name is "Phone1".
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_rename_signed_by_another_device_changes_nothing() {
+    let root = tmp();
+    let [m1, m2, p1, p2] = two_people(root.path()).await;
+    let all = [&m1, &m2, &p1, &p2];
+    let id_m1 = identity_of(&m1);
+    let id_m2 = identity_of(&m2);
+    let now = m1.node.store().now_hlc();
+    let of_phone = lp_crypto::membership::sign_entry(
+        &id_m1,
+        lp_model::MemberOp::Rename {
+            device: p1.node.device_id(),
+            name: "Renamed by Mac1".into(),
+        },
+        now,
+    );
+    let of_mac = lp_crypto::membership::sign_entry(
+        &id_m2,
+        lp_model::MemberOp::Rename {
+            device: m1.node.device_id(),
+            name: "Renamed by Bob".into(),
+        },
+        now,
+    );
+    m1.node
+        .store()
+        .append_members(std::slice::from_ref(&of_phone))
+        .unwrap();
+    m1.node
+        .store()
+        .append_shared(std::slice::from_ref(&of_phone))
+        .unwrap();
+    m2.node
+        .store()
+        .append_shared(std::slice::from_ref(&of_mac))
+        .unwrap();
+    let has = |d: &Dev, id| d.node.store().shared_log().unwrap().iter().any(|e| e.id == id);
+    settle(20, "the foreign renames reach every log", &all, || {
+        all.iter()
+            .all(|d| has(d, of_phone.id) && has(d, of_mac.id))
+            && [&m1, &p1].iter().all(|d| {
+                d.node
+                    .store()
+                    .membership_log()
+                    .unwrap()
+                    .iter()
+                    .any(|e| e.id == of_phone.id)
+            })
+    })
+    .await;
+    hold(1_000, &all).await;
+    for d in all {
+        assert_eq!(member(d, &p1).unwrap().name, "Phone1", "{}", d.name);
+        assert_eq!(member(d, &m1).unwrap().name, "Mac1", "{}", d.name);
+    }
+    assert_eq!(p1.node.group_state().unwrap().this_name, "Phone1");
+    assert_eq!(m1.node.group_state().unwrap().this_name, "Mac1");
+    shut(&all).await;
+}
+
+// Case: Mac1 + Phone1 are one person (no shared group). Mac1 is shut down; Phone1 renames itself
+// "Phone One" (only My devices hear of it) and shuts down. Mac1 starts again and admits Bob's
+// Mac2 as a new person: Mac1 adds Phone1 to the new shared group under the name it knows
+// ("Phone1"). Then Phone1 starts again.
+// Expected: Phone1 corrects its own entry in the shared group: Mac2 lists Phone1 as "Phone One"
+// (as do Mac1 and Phone1), and every device's shared log derives "Phone One".
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_stale_name_in_a_log_is_corrected_by_the_device_itself() {
+    let root = tmp();
+    let mut m1 = mac("Mac1", root.path()).await;
+    let m2 = mac("Mac2", root.path()).await;
+    let mut p1 = phone("Phone1", root.path()).await;
+    m1.node.create_team(PW, Some("Alice")).await.unwrap();
+    p1.join_mine(&m1, PW).await.unwrap();
+    settle(20, "Mac1 and Phone1 connected", &[&m1, &p1], || {
+        m1.online() == 1 && p1.online() == 1
+    })
+    .await;
+    m1.node.shutdown().await;
+    p1.node.rename_this_device("Phone One").unwrap();
+    p1.node.shutdown().await;
+    m1.restart(fast()).await;
+    new_person(&m1, &m2, "Bob").await.unwrap();
+    let p1_id = p1.node.device_id();
+    let shared_name = move |d: &Dev| {
+        lp_crypto::membership::derive(&d.node.store().shared_log().unwrap())
+            .member(&p1_id)
+            .map(|m| m.name.clone())
+    };
+    settle(20, "Mac2 knows Phone1", &[&m1, &m2], || shared_name(&m2).is_some()).await;
+    assert_eq!(shared_name(&m2).as_deref(), Some("Phone1"));
+    p1.restart(fast()).await;
+    let all = [&m1, &m2, &p1];
+    settle(30, "Phone One everywhere", &all, || {
+        all.iter().all(|d| {
+            member(d, &p1).is_some_and(|m| m.name == "Phone One")
+                && shared_name(d).as_deref() == Some("Phone One")
+        })
+    })
+    .await;
+    shut(&all).await;
+}
+
+// Case: a new device renamed to "Kitchen iPad" before it joins Mac1's My devices with "Add my
+// device" (invite); later it leaves and joins again with the password and Mac1's code; Mac1 has
+// the team name "Alice" and renamed itself "Studio Mac" before.
+// Expected: after each join every device lists "Kitchen iPad" and "Studio Mac"; the joiner's
+// this_name stays "Kitchen iPad"; it shares the person name "Alice" (my_person_name "Alice").
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn add_my_device_leave_and_rejoin_keep_each_device_name() {
+    let root = tmp();
+    let m1 = mac("Mac1", root.path()).await;
+    let ipad = phone("iPad", root.path()).await;
+    m1.node.create_team(PW, Some("Alice")).await.unwrap();
+    m1.node.rename_this_device("Studio Mac").unwrap();
+    ipad.node.rename_this_device("Kitchen iPad").unwrap();
+    link(&m1, &ipad).await;
+    let all = [&m1, &ipad];
+    let ok = || {
+        all.iter().all(|d| {
+            member(d, &ipad).is_some_and(|m| !m.removed && m.name == "Kitchen iPad")
+                && member(d, &m1).is_some_and(|m| m.name == "Studio Mac")
+        })
+    };
+    settle(20, "names after Add my device", &all, ok).await;
+    let g = ipad.node.group_state().unwrap();
+    assert_eq!(g.this_name, "Kitchen iPad");
+    assert_eq!(g.my_person_name.as_deref(), Some("Alice"));
+    ipad.node.leave_group().await.unwrap();
+    settle(20, "iPad left", &all, || {
+        !ipad.in_group() && member(&m1, &ipad).is_some_and(|m| m.removed)
+    })
+    .await;
+    assert_eq!(ipad.node.store().device_name(), "Kitchen iPad");
+    ipad.join_mine(&m1, PW).await.unwrap();
+    settle(20, "names after joining again", &all, ok).await;
+    let g = ipad.node.group_state().unwrap();
+    assert_eq!(g.this_name, "Kitchen iPad");
+    assert_eq!(g.my_person_name.as_deref(), Some("Alice"));
+    shut(&all).await;
+}
+
 // ================================================================== device codes
 
 // Case: Mac1, Mac2 and Phone1 are one person; Phone2 tries to join through Phone1 with a code

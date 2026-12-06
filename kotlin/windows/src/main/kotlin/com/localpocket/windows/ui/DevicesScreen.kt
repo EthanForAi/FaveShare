@@ -77,6 +77,7 @@ fun DevicesScreen(env: AppEnv) {
                     Pill(t("Leave shared group…"), tint = c.danger, tag = "devices.leaveShared") { dev.confirmLeaveShared = true }
                 }
                 NearbyCard(env, intro = false)
+                DeviceNameCard(env)
                 YourNameCard(env)
                 ConnectByAddressCard(env)
                 LeaveGroupCard(env)
@@ -159,6 +160,33 @@ private fun RowCard(content: @Composable RowScope.() -> Unit) {
     Row(Modifier.fillMaxWidth().background(c.surface, shape).border(1.dp, c.line, shape).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), content = content)
 }
 
+/** This PC's own name. Each device names itself; the team name below is the shared one. */
+@Composable
+private fun DeviceNameCard(env: AppEnv) {
+    val dev = env.devices
+    val c = Fave.colors
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var editing by remember { mutableStateOf(false) }
+    val current = dev.thisDeviceName
+    fun save() { val n = name; scope.launch { error = dev.renameThisDevice(n); if (error == null) { editing = false; name = "" } } }
+    RowCard {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Txt(t("Device name"), 15f, FontWeight.SemiBold)
+            Txt(t("Just this device. Your other devices keep their own names."), 13f, color = c.muted)
+            error?.let { Txt(it, 12f, FontWeight.SemiBold, c.danger) }
+        }
+        if (editing) {
+            Field(name, { name = it }, t("Name"), Modifier.width(160.dp), tag = "devices.deviceName", onSubmit = ::save)
+            Pill(t("Save"), enabled = name.isNotBlank(), tag = "devices.deviceName.save") { save() }
+        } else {
+            Txt(current, 14f, FontWeight.SemiBold, modifier = Modifier.testTag("devices.deviceNameValue"))
+            Pill(t("Change…"), tag = "devices.changeDeviceName") { name = current; error = null; editing = true }
+        }
+    }
+}
+
 @Composable
 private fun YourNameCard(env: AppEnv) {
     val dev = env.devices
@@ -172,7 +200,7 @@ private fun YourNameCard(env: AppEnv) {
     RowCard {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Txt(t("Your name in the team"), 15f, FontWeight.SemiBold)
-            Txt(t("Teammates see it next to your devices and on favorites you add to Team collections."), 13f, color = c.muted)
+            Txt(t("One name for all your devices. Teammates see it next to your devices and on favorites you add to Team collections."), 13f, color = c.muted)
             error?.let { Txt(it, 12f, FontWeight.SemiBold, c.danger) }
         }
         if (editing || current == null) {

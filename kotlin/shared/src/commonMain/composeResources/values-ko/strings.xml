@@ -253,6 +253,7 @@
     <string name="delete_269573">삭제…</string>
     <string name="demo_mode">데모 모드</string>
     <string name="developer">개발자</string>
+    <string name="device_name">기기 이름</string>
     <string name="devices">기기</string>
     <string name="devices_away">기기 멀리 있음</string>
     <string name="direct_download">직접 다운로드</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">이 Wi-Fi에 있는 다른 사람의 공유 그룹에 참여하세요. 참여 요청을 탭하고 두 화면에 같은 번호가 표시되는지 확인하면 상대방이 수락을 탭합니다.</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">이 네트워크에 있는 다른 사람의 공유 그룹에 참여하세요. 참여 요청을 클릭하면 상대방이 자기 기기에서 수락을 탭합니다.</string>
     <string name="just_now">방금</string>
+    <string name="just_this_device_your_other_devices_keep_275173">이 기기에만 적용됩니다. 다른 기기는 각자의 이름을 유지합니다.</string>
     <string name="keep_history_for">기록 보관 기간</string>
     <string name="keep_notes_folders_as_collections">메모 폴더를 컬렉션으로 유지</string>
     <string name="keep_both">둘 다 보관</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">모바일 데이터 사용 중. 동기화가 대기하고 있습니다.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Mac에서 기기를 열고 내 기기 추가 아래의 코드 표시를 클릭하세요. 이 iPhone이 모든 즐겨찾기를 받습니다.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Mac에서 FaveShare &gt; 기기를 여세요. 주소는 192.168.1.20:47600과 같은 형태입니다.</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">내 모든 기기에서 쓰는 하나의 이름입니다. 팀원에게 내 기기 옆과 팀 컬렉션에 추가한 즐겨찾기에 표시됩니다.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">구독 하나로 iPhone과 Mac 모두 사용할 수 있으며, 첫 한 달은 무료입니다. 구독하지 않아도 즐겨찾기는 계속 보고 공유할 수 있지만, 새로 저장하거나 동기화하는 기능은 일시 중단됩니다.</string>
     <string name="online">온라인</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">내 기기 전용: 이 코드로 참여한 기기는 나만 보기 즐겨찾기도 받습니다.</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">이 App Store 버전은 Finder에서 복사한 파일의 이름만 보관합니다. 파일을 저장하려면 FaveShare로 끌어다 놓거나 별표를 표시한 후 파일을 선택하세요.</string>
     <string name="this_mac">이 Mac</string>
     <string name="this_mac_is_now_linked_with_x">이 Mac이 %1$s와(과) 연결되었습니다</string>
+    <string name="this_mac_is_now_x">이 Mac의 이름이 ‘%1$s’(으)로 바뀜</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">이 Mac은 먼저 현재 그룹에서 나가고 %1$s과(와)의 동기화를 중단합니다. 내 기기를 다시 연결하려면 내 기기 추가를 사용하세요.</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">이 Mac이 그룹을 나갔습니다. 즐겨찾기는 여기에 남습니다.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">이 Mac의 동기화를 중지했습니다. 즐겨찾기는 여기에 남습니다.</string>

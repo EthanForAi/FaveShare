@@ -10,6 +10,8 @@
 //! - People (see `lp_model::people`): an `Add` with `person: None` belongs to the author's
 //!   person; `Some(p)` is valid only if `p` is the new device itself (a new person) or the
 //!   author's person. `PersonName` is valid only from one of that person's devices.
+//! - `Rename` changes a device's name only when the device signed it itself; one signed by
+//!   another member is valid (kept and forwarded) but a no-op.
 //! - When entries arrive from a peer ([`accept_members`]) two extra checks apply: nothing
 //!   may sort before the local founder entry, and nothing new is accepted from a device that
 //!   is already removed locally (a removed device could otherwise back-date entries).
@@ -175,6 +177,12 @@ impl MembershipState {
             MemberOp::Rename { device, name } => {
                 if name.len() > MAX_NAME_BYTES {
                     return false;
+                }
+                // A device name belongs to that device alone: a `Rename` signed by any other
+                // member (another of the same person's devices included) stays valid, so logs
+                // keep converging with older builds, but changes nothing.
+                if e.author != *device {
+                    return true;
                 }
                 if let Some(&i) = self.index.get(device) {
                     if !self.members[i].removed {
@@ -717,5 +725,105 @@ mod tests {
         let p2 = sign_entry(&a, MemberOp::PasswordChanged { epoch: 2 }, h(2));
         assert_eq!(derive(std::slice::from_ref(&g)).epoch, 1);
         assert_eq!(derive(&[g, p3, p2]).epoch, 3);
+    }
+
+    fn rename(by: &DeviceIdentity, device: &DeviceIdentity, name: &str, ms: u64) -> MemberEntry {
+        sign_entry(
+            by,
+            MemberOp::Rename {
+                device: device.device(),
+                name: name.into(),
+            },
+            h(ms),
+        )
+    }
+
+    // Case: founder Mac A adds iPhone B as the same person (Add person None), and teammate C
+    // (a new person). Then B renames A, C renames A and A renames B: each entry is signed by a
+    // current member about another device.
+    // Expected: accept_members accepts all three (valid: the logs keep converging with older
+    // builds), but no name changes: A stays "Mac", B stays "iPhone".
+    #[test]
+    fn rename_of_another_device_is_valid_but_changes_nothing() {
+        let a = dev(1);
+        let b = dev(2);
+        let c = dev(3);
+        let g = sign_entry(&a, add_op(&a, "Mac"), h(1));
+        let add_b = sign_entry(&a, add_op(&b, "iPhone"), h(2));
+        let add_c = sign_entry(&a, add_as(&c, "Anna's Pixel", c.device()), h(3));
+        let local = vec![g, add_b, add_c];
+        let foreign = vec![
+            rename(&b, &a, "WenXu Mac", 4),
+            rename(&c, &a, "Not yours", 5),
+            rename(&a, &b, "Mac's iPhone", 6),
+        ];
+        let acc = accept_members(&local, &foreign);
+        assert_eq!(acc, foreign);
+        let st = derive(&[local, acc].concat());
+        assert_eq!(st.member(&a.device()).unwrap().name, "Mac");
+        assert_eq!(st.member(&b.device()).unwrap().name, "iPhone");
+        assert_eq!(st.member(&c.device()).unwrap().name, "Anna's Pixel");
+        assert_eq!(st.valid.len(), 6);
+    }
+
+    // Case: A and B (same person) rename themselves at the same time (same HLC ms), each twice,
+    // and the entries arrive in every order (forward, reversed, interleaved with a foreign
+    // rename of each by the other in between).
+    // Expected: A is "Studio Mac", B is "Pocket" in every order: the last own rename wins per
+    // device and the other device's renames never apply.
+    #[test]
+    fn simultaneous_own_renames_stay_per_device() {
+        let a = dev(1);
+        let b = dev(2);
+        let g = sign_entry(&a, add_op(&a, "Mac"), h(1));
+        let add_b = sign_entry(&a, add_op(&b, "iPhone"), h(2));
+        let entries = vec![
+            rename(&a, &a, "Desk Mac", 10),
+            rename(&b, &b, "My phone", 10),
+            rename(&b, &a, "Hijack", 11),
+            rename(&a, &b, "Hijack", 11),
+            rename(&a, &a, "Studio Mac", 12),
+            rename(&b, &b, "Pocket", 12),
+        ];
+        let orders = [
+            entries.clone(),
+            entries.iter().rev().cloned().collect::<Vec<_>>(),
+            vec![
+                entries[5].clone(),
+                entries[2].clone(),
+                entries[0].clone(),
+                entries[3].clone(),
+                entries[4].clone(),
+                entries[1].clone(),
+            ],
+        ];
+        for log in orders {
+            let full = [vec![g.clone(), add_b.clone()], log].concat();
+            let st = derive(&full);
+            assert_eq!(st.member(&a.device()).unwrap().name, "Studio Mac");
+            assert_eq!(st.member(&b.device()).unwrap().name, "Pocket");
+        }
+    }
+
+    // Case: B renames itself, then A removes B, then B's later self-rename (back-dated after
+    // the removal is impossible: B is removed) and A's re-admission of B with name "iPhone 2".
+    // Expected: the rename before removal applies ("Old phone"); after removal B's entry is
+    // invalid; re-admission sets the name from the Add ("iPhone 2").
+    #[test]
+    fn own_rename_around_removal_and_readmission() {
+        let a = dev(1);
+        let b = dev(2);
+        let g = sign_entry(&a, add_op(&a, "Mac"), h(1));
+        let add_b = sign_entry(&a, add_op(&b, "iPhone"), h(2));
+        let r1 = rename(&b, &b, "Old phone", 3);
+        let rm = sign_entry(&a, MemberOp::Remove { device: b.device() }, h(4));
+        let st = derive(&[g.clone(), add_b.clone(), r1.clone(), rm.clone()]);
+        assert_eq!(st.member(&b.device()).unwrap().name, "Old phone");
+        let r2 = rename(&b, &b, "After removal", 5);
+        assert!(accept_members(&[g.clone(), add_b.clone(), r1.clone(), rm.clone()], &[r2]).is_empty());
+        let readd = sign_entry(&a, add_op(&b, "iPhone 2"), h(6));
+        let st = derive(&[g, add_b, r1, rm, readd]);
+        assert!(st.is_member(&b.device()));
+        assert_eq!(st.member(&b.device()).unwrap().name, "iPhone 2");
     }
 }

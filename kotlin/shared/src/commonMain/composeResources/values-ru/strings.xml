@@ -253,6 +253,7 @@
     <string name="delete_269573">Удалить…</string>
     <string name="demo_mode">Демо-режим</string>
     <string name="developer">Разработчик</string>
+    <string name="device_name">Имя устройства</string>
     <string name="devices">Устройства</string>
     <string name="devices_away">Устройства не рядом</string>
     <string name="direct_download">Прямая загрузка</string>
@@ -409,6 +410,7 @@
     <string name="join_someone_s_shared_group_on_this_wi_25a42e">Присоединитесь к общей группе другого человека в этой сети Wi-Fi. Нажмите «Попросить присоединиться», убедитесь, что на обоих экранах одно и то же число, и пусть он нажмёт «Принять».</string>
     <string name="join_someone_s_shared_group_on_this_60abb0">Присоединитесь к общей группе другого человека в этой сети. Нажмите «Попросить присоединиться», а он нажмёт «Принять» на своём устройстве.</string>
     <string name="just_now">Только что</string>
+    <string name="just_this_device_your_other_devices_keep_275173">Только для этого устройства. Остальные ваши устройства сохраняют свои имена.</string>
     <string name="keep_history_for">Хранить историю</string>
     <string name="keep_notes_folders_as_collections">Сохранить папки Заметок как коллекции</string>
     <string name="keep_both">Оставить обе</string>
@@ -539,6 +541,7 @@
     <string name="on_mobile_data_sync_is_waiting">Используется мобильная сеть. Синхронизация ждёт.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">На Mac откройте «Устройства» и нажмите «Показать код» в разделе «Добавить моё устройство». Этот iPhone получит всё ваше избранное.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">На Mac откройте FaveShare &gt; «Устройства». Адрес выглядит так: 192.168.1.20:47600.</string>
+    <string name="one_name_for_all_your_devices_teammates_f6e089">Одно имя для всех ваших устройств. Команда видит его рядом с вашими устройствами и у избранного, которое вы добавляете в коллекции команды.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Одна подписка действует на iPhone и Mac, первый месяц бесплатно. Без неё избранное остаётся доступным для просмотра и отправки; сохранение нового и синхронизация приостановлены.</string>
     <string name="online">В сети</string>
     <string name="only_for_your_own_devices_a_device_that_4a5316">Только для ваших устройств: устройство, подключённое с этим кодом, получит и избранное «Только я».</string>
@@ -845,6 +848,7 @@
     <string name="this_app_store_version_keeps_only_the_fb5af8">Эта версия из App Store сохраняет только имена файлов, скопированных в Finder. Чтобы сохранить файл, перетащите его в FaveShare или отметьте звёздочкой и выберите файл.</string>
     <string name="this_mac">Этот Mac</string>
     <string name="this_mac_is_now_linked_with_x">Этот Mac теперь связан с устройством %1$s</string>
+    <string name="this_mac_is_now_x">Теперь этот Mac называется «%1$s»</string>
     <string name="this_mac_leaves_its_current_group_first_90418b">Этот Mac сначала покинет текущую группу и перестанет синхронизироваться с %1$s. Чтобы снова связать свои устройства, используйте «Добавить моё устройство».</string>
     <string name="this_mac_left_the_group_its_favorites_c7fa55">Этот Mac покинул группу. Его избранное осталось здесь.</string>
     <string name="this_mac_stopped_syncing_its_favorites_c00642">Этот Mac больше не синхронизируется. Избранное осталось здесь.</string>
