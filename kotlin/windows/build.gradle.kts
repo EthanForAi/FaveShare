@@ -50,7 +50,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "FaveShare"
-            packageVersion = "1.2.4"
+            packageVersion = "1.2.5"
             description = "Save and share favorites across your family's devices"
             vendor = "WiseEngage"
             copyright = "© 2026 WiseEngage"
