@@ -208,6 +208,11 @@ class HistoryModel(
     /** The user's copy: written, then [onUserCopy]. */
     private fun userWrite(items: List<ClipWrite>): Boolean = clipboard.write(items).also { if (it) onUserCopy() }
 
+    /** "Copy link" on the Get FaveShare step. */
+    fun copyAppLink() {
+        if (userWrite(listOf(ClipWrite.Text(com.localpocket.shared.GetApp.URL)))) toasts.show(t("Copied. Paste it anywhere."), Toasts.Style.SUCCESS)
+    }
+
     suspend fun copy(clip: HistoryClip) {
         ActivityLog.ui("Copy clip ${clip.id.take(8)}")
         val r = clip.receivedFile

@@ -1,0 +1,154 @@
+<!doctype html>
+<!-- faveshare.wiseengage.ai/get: the short address the apps show (QR code, "Send link") so people can
+     put FaveShare on their other device. It shows the download for the device it is opened on, and the
+     other three below. Self-contained on purpose: no site.js, no styles.css. English, 简体中文, 繁體中文
+     by the browser's language. When a new version is released, update the two /downloads/ links here too. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Get FaveShare</title>
+<meta name="description" content="Get FaveShare on your phone and your computer: iPhone, Mac, Android and Windows.">
+<meta property="og:title" content="Get FaveShare">
+<meta property="og:description" content="Save it on one device, find it on the other. iPhone, Mac, Android and Windows.">
+<meta property="og:image" content="https://faveshare.wiseengage.ai/assets/img/app-icon.png">
+<link rel="icon" type="image/png" href="/assets/img/favicon.png">
+<link rel="apple-touch-icon" href="/assets/img/app-icon.png">
+<style>
+  :root { --bg: #F4F5F7; --surface: #FFF; --line: #E1E4EA; --ink: #0E1525; --muted: #5A6475; --primary: #3347D1; --on-primary: #FFF; --note: #FFF6E3; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0C0E13; --surface: #161A22; --line: #2A303C; --ink: #ECEFF4; --muted: #9AA3B2; --primary: #8C9BFF; --on-primary: #0C0E13; --note: #2A2413; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 28px max(20px, env(safe-area-inset-left)); background: var(--bg); color: var(--ink);
+         font: 17px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+  main { width: 100%; max-width: 440px; text-align: center; }
+  .icon { width: 84px; height: 84px; border-radius: 19px; display: block; margin: 0 auto 18px; }
+  h1 { font-size: 32px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 8px; text-wrap: balance; }
+  p { margin: 0; }
+  .lead { color: var(--muted); }
+  a { color: var(--primary); }
+  .apps { display: grid; gap: 10px; margin: 26px 0 0; padding: 0; list-style: none; }
+  .apps a { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); font-weight: 600; text-decoration: none; }
+  .apps a.main { min-height: 56px; border-color: transparent; background: var(--primary); color: var(--on-primary); font-size: 18px; }
+  a:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+  .hint { margin-top: 12px; color: var(--muted); font-size: 14px; }
+  .wechat { margin-top: 22px; padding: 12px 14px; border-radius: 12px; background: var(--note); font-weight: 600; }
+  .next { margin: 26px 0 0; padding: 16px 18px 16px 38px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); text-align: left; }
+  .next li + li { margin-top: 6px; }
+  .others { margin: 28px 0 0; color: var(--muted); font-size: 14px; }
+  .others + .apps { margin-top: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .apps.four { margin-top: 26px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .others + .apps a { font-size: 15px; }
+  .more { margin-top: 24px; font-size: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <img class="icon" src="/assets/img/app-icon.png" alt="" width="84" height="84">
+  <h1 data-t="title">Get FaveShare</h1>
+  <p class="lead" data-t="lead">Save it on one device, find it on the other.</p>
+
+  <p class="wechat" id="wechat" data-t="wechat" hidden>In WeChat: tap ··· at the top right, then open this page in your browser.</p>
+
+  <ul class="apps" id="mine" hidden></ul>
+  <p class="hint" id="hint" hidden></p>
+
+  <ol class="next" id="next">
+    <li data-t="step1">Install FaveShare and open it.</li>
+    <li data-t="step2">Keep both devices on the same Wi-Fi.</li>
+    <li data-t="step3">On either one, choose Add my device.</li>
+  </ol>
+
+  <p class="others" id="others" data-t="others" hidden>On another device?</p>
+  <ul class="apps" id="all">
+    <li><a data-app="iphone" href="https://apps.apple.com/app/id6839469756">iPhone</a></li>
+    <li><a data-app="mac" href="https://apps.apple.com/app/id6839469756?platform=mac">Mac</a></li>
+    <li><a data-app="android" href="/downloads/FaveShare-1.2.4.apk?v=26" download>Android</a></li>
+    <li><a data-app="windows" href="/downloads/FaveShare-1.2.4.msi?v=125" download>Windows</a></li>
+  </ul>
+  <p class="more"><a id="more" href="/download.html" data-t="more">Requirements and install help</a></p>
+</main>
+<script>
+(function () {
+  'use strict';
+  var TEXT = {
+    en: {
+      title: 'Get FaveShare', lead: 'Save it on one device, find it on the other.',
+      wechat: 'In WeChat: tap ··· at the top right, then open this page in your browser.',
+      step1: 'Install FaveShare and open it.', step2: 'Keep both devices on the same Wi-Fi.', step3: 'On either one, choose Add my device.',
+      others: 'On another device?', more: 'Requirements and install help',
+      iphone: 'Get it for iPhone', mac: 'Get it for Mac', android: 'Download for Android', windows: 'Download for Windows',
+      hint_iphone: 'On the App Store. First month free, then a small monthly price. One subscription covers your iPhone and Mac.',
+      hint_mac: 'On the Mac App Store. First month free, then a small monthly price. One subscription covers your iPhone and Mac.',
+      hint_android: 'Free. Open the downloaded file; if Android asks, allow your browser to install unknown apps.',
+      hint_windows: 'Free. If Windows says it protected your PC, choose More info › Run anyway.'
+    },
+    'zh-Hans': {
+      title: '下载 FaveShare', lead: '在一台设备上保存，在另一台上就能找到。',
+      wechat: '在微信中：点右上角的 ···，然后用浏览器打开此页面。',
+      step1: '安装 FaveShare 并打开。', step2: '让两台设备连接同一个 Wi-Fi。', step3: '在任意一台上选择“添加我的设备”。',
+      others: '在用其他设备？', more: '系统要求和安装帮助',
+      iphone: '下载 iPhone 版', mac: '下载 Mac 版', android: '下载 Android 版', windows: '下载 Windows 版',
+      hint_iphone: '在 App Store 下载。首月免费，之后每月少量费用。一份订阅同时覆盖你的 iPhone 和 Mac。',
+      hint_mac: '在 Mac App Store 下载。首月免费，之后每月少量费用。一份订阅同时覆盖你的 iPhone 和 Mac。',
+      hint_android: '免费。打开下载的文件；如果 Android 询问，请允许浏览器安装未知应用。',
+      hint_windows: '免费。如果显示“Windows 已保护你的电脑”，请点“更多信息”›“仍要运行”。'
+    },
+    'zh-Hant': {
+      title: '下載 FaveShare', lead: '在一部裝置上儲存，在另一部上就能找到。',
+      wechat: '在微信中：點一下右上角的 ···，然後用瀏覽器打開此頁面。',
+      step1: '安裝 FaveShare 並打開。', step2: '讓兩部裝置連接同一個 Wi-Fi。', step3: '在任一部上選擇「加入我的裝置」。',
+      others: '在用其他裝置？', more: '系統需求和安裝說明',
+      iphone: '下載 iPhone 版', mac: '下載 Mac 版', android: '下載 Android 版', windows: '下載 Windows 版',
+      hint_iphone: '在 App Store 下載。首月免費，之後每月少量費用。一份訂閱同時涵蓋你的 iPhone 和 Mac。',
+      hint_mac: '在 Mac App Store 下載。首月免費，之後每月少量費用。一份訂閱同時涵蓋你的 iPhone 和 Mac。',
+      hint_android: '免費。打開下載的檔案；如果 Android 詢問，請允許瀏覽器安裝未知的應用程式。',
+      hint_windows: '免費。如果顯示「Windows 已保護您的電腦」，請點「其他資訊」›「仍要執行」。'
+    }
+  };
+
+  /* The device this page is open on, or null (iPad, Linux, ChromeOS…: show all four alike). */
+  function device(ua, touchPoints) {
+    if (/iPhone|iPod/.test(ua)) return 'iphone';
+    if (/Android/.test(ua)) return 'android';
+    if (/iPad/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) return null; /* iPadOS says Macintosh */
+    if (/Macintosh/.test(ua)) return 'mac';
+    if (/Windows NT/.test(ua)) return 'windows';
+    return null;
+  }
+  function language(list) {
+    for (var i = 0; i < list.length; i++) {
+      var l = String(list[i]).toLowerCase();
+      if (/^zh/.test(l)) return /hant|-tw|-hk|-mo/.test(l) ? 'zh-Hant' : 'zh-Hans';
+      if (/^en/.test(l)) return 'en';
+    }
+    return 'en';
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var lang = language(navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || 'en']);
+  var t = TEXT[lang];
+  document.documentElement.lang = lang;
+  document.title = t.title;
+  document.querySelectorAll('[data-t]').forEach(function (el) { el.textContent = t[el.getAttribute('data-t')]; });
+  if (lang !== 'en') $('more').href = '/' + lang.toLowerCase() + '/download.html';
+
+  var ua = navigator.userAgent, mine = device(ua, navigator.maxTouchPoints || 0);
+  if (/MicroMessenger/i.test(ua)) $('wechat').hidden = false; /* WeChat's own browser blocks downloads */
+  if (mine) {
+    var a = document.querySelector('[data-app="' + mine + '"]');
+    a.className = 'main';
+    a.textContent = t[mine];
+    $('mine').appendChild(a.parentNode);
+    $('mine').hidden = false;
+    $('hint').textContent = t['hint_' + mine];
+    $('hint').hidden = false;
+    $('others').hidden = false;
+  } else {
+    $('all').className = 'apps four';
+    $('next').parentNode.insertBefore($('all'), $('next'));
+  }
+})();
+</script>
+</body>
+</html>

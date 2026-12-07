@@ -40,8 +40,8 @@ class JoinScreensTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun onboardingCreateGroup() {
-        // Case: fresh phone: This is my first device → name (no password) → Create group → Open FaveShare.
-        // Expected: welcome shows the Android headline and no Scan button; no password field; "Your group is ready" with the Add my device hint; tabs after Open; the core has a group with that person name.
+        // Case: fresh phone: This is my first device → name (no password) → Create group → Send link → Done.
+        // Expected: welcome shows the Android headline and no Scan button; no password field; "Your group is ready" and the Get FaveShare step with the address; Send link shares the link and turns Skip into Done; tabs after Done; the core has a group with that person name.
         val h = rule.launch(FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false, hasGroup = false))
         rule.onNodeWithText("Your favorites on all your devices").assertIsDisplayed()
         assertTrue(rule.onAllNodesWithTag("onboarding.scan").fetchSemanticsNodes().isEmpty())
@@ -50,12 +50,67 @@ class JoinScreensTest {
         assertTrue(rule.onAllNodesWithTag("password.field").fetchSemanticsNodes().isEmpty())
         rule.onNodeWithTag("onboarding.create").tap()
         rule.waitText("Your group is ready")
-        rule.onNodeWithText("Now open FaveShare on your other devices, on the same Wi-Fi, and add them from Devices › Add my device.").assertExists()
+        rule.onNodeWithText("Get FaveShare on your other device").assertExists()
+        rule.onNodeWithTag("getApp.address").assertTextEquals("faveshare.wiseengage.ai/get")
+        rule.onNodeWithText("Skip").assertExists()
+        assertTrue(rule.onAllNodesWithTag("onboarding.back").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("getApp.send").tap()
+        assertEquals(listOf("https://faveshare.wiseengage.ai/get"), h.platform.shared)
+        rule.waitText("Done")
         rule.onNodeWithTag("onboarding.open").tap()
         rule.waitUntil(5000) { h.model.onboarding == null }
         rule.onNodeWithTag("tab.favorites").assertIsDisplayed()
         val g = runBlocking { h.core.groupState() }
         assertTrue(g.hasGroup); assertEquals("Wen", g.myPersonName)
+    }
+
+    @Test fun skipTheGetFaveShareStep() {
+        // Case: fresh phone creates its group and taps Skip.
+        // Expected: onboarding closes, nothing was shared.
+        val h = rule.launch(FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false, hasGroup = false))
+        rule.onNodeWithTag("onboarding.firstDevice").tap()
+        rule.onNodeWithTag("onboarding.create").tap()
+        rule.waitText("Skip")
+        rule.onNodeWithTag("onboarding.open").tap()
+        rule.waitUntil(5000) { h.model.onboarding == null }
+        assertTrue(h.platform.shared.isEmpty())
+    }
+
+    @Test fun addMyDeviceHelpsWhenNothingIsNearby() {
+        // Case: welcome → Add my device with nothing nearby → "Don't have FaveShare there yet? Get it" → Send link; then the iPhone appears.
+        // Expected: the help opens in place with the address, Send link shares the link; when the iPhone appears its Add button replaces the help.
+        val core = FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false, hasGroup = false)
+        val all = core.demoNearby
+        core.demoNearby = emptyList()
+        val h = rule.launch(core)
+        rule.onNodeWithTag("onboarding.addMine").tap()
+        rule.onNodeWithTag("nearby.empty").assertExists()
+        assertTrue(rule.onAllNodesWithTag("getApp.address").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("getApp.help").tap()
+        rule.onNodeWithTag("getApp.address").assertTextEquals("faveshare.wiseengage.ai/get")
+        rule.onNodeWithTag("getApp.send").tap()
+        assertEquals(listOf("https://faveshare.wiseengage.ai/get"), h.platform.shared)
+        core.demoNearby = all
+        runBlocking { h.model.reloadNearby() }
+        rule.waitUntil(5000) { rule.onAllNodesWithTag("nearby.add.demo-iphone").fetchSemanticsNodes().isNotEmpty() }
+        assertTrue(rule.onAllNodesWithTag("getApp.address").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test fun inviteAndNoWifiShowNoGetFaveShareHelp() {
+        // Case: nothing nearby: Invite to shared group; and Add my device without Wi-Fi.
+        // Expected: the help is only under Add my device, and not when the phone itself is off Wi-Fi.
+        val core = FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false, hasGroup = false)
+        core.demoNearby = emptyList()
+        val h = rule.launch(core)
+        rule.onNodeWithTag("onboarding.nearby").tap()
+        rule.onNodeWithTag("nearby.empty").assertExists()
+        assertTrue(rule.onAllNodesWithTag("getApp.help").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("onboarding.back").tap()
+        rule.onNodeWithTag("onboarding.addMine").tap()
+        rule.onNodeWithTag("getApp.help").assertExists()
+        h.sync.networkAllowed.value = false
+        rule.waitText("Connect to Wi-Fi to see devices nearby.")
+        assertTrue(rule.onAllNodesWithTag("getApp.help").fetchSemanticsNodes().isEmpty())
     }
 
     @Test fun onboardingAskToJoin() {

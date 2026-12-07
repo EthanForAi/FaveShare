@@ -61,6 +61,7 @@ fun DevicesScreen(env: AppEnv) {
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Banners(env)
             if (dev.showsStartScreen) Welcome(env)
+            else if (dev.showsGetOther) GetOtherDeviceCard(env)
             else {
                 val people = dev.group.people
                 val others = people.filter { !it.isMe }
@@ -241,7 +242,10 @@ fun NearbyCard(env: AppEnv, intro: Boolean, mine: Boolean = false) {
         when {
             dev.networkUnavailable -> Txt(t("Connect to Wi-Fi or Ethernet to see devices nearby."), 12f, color = c.muted)
             // No spinner: discovery keeps running and devices appear here when they come online.
-            dev.invitable.isEmpty() -> Txt(t("No new devices nearby. Open FaveShare on the other device, on the same network."), 12f, color = c.muted, modifier = Modifier.testTag("nearby.empty"))
+            dev.invitable.isEmpty() -> {
+                Txt(t("No new devices nearby. Open FaveShare on the other device, on the same network."), 12f, color = c.muted, modifier = Modifier.testTag("nearby.empty"))
+                if (mine) GetAppHelp(env)
+            }
             else -> for (d in dev.invitable) NearbyRow(env, d, mine)
         }
     }

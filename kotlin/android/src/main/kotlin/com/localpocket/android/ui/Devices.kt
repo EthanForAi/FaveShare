@@ -325,7 +325,10 @@ fun NearbySection(model: AppModel, mine: Boolean = false, showsHeader: Boolean =
         when {
             !allowed -> Txt(t("Connect to Wi-Fi to see devices nearby."), Ty.sub, c.muted)
             // No spinner: discovery keeps running and devices appear here when they come online.
-            model.nearby.isEmpty() -> Txt(t("No new devices nearby. Open FaveShare on the other device, on the same Wi-Fi."), Ty.sub, c.muted, Modifier.testTag("nearby.empty"))
+            model.nearby.isEmpty() -> {
+                Txt(t("No new devices nearby. Open FaveShare on the other device, on the same Wi-Fi."), Ty.sub, c.muted, Modifier.testTag("nearby.empty"))
+                if (mine) GetAppHelp()
+            }
             else -> model.nearby.forEach { d ->
                 Row(Modifier.fillMaxWidth().background(c.surface, RadiusL).border(1.dp, c.line, RadiusL).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

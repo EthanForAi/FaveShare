@@ -628,6 +628,8 @@ class ScreensUiTest {
         onNodeWithText("Then add your other devices and invite family from Devices.").assertExists()
         onNodeWithTag("create.personName").performTextInput("Ann")
         onNodeWithTag("create.submit").performClick()
+        waitForTag("getOther")
+        onNodeWithTag("getApp.close").performClick()
         waitForText("My devices")
         assertTrue(core { app.core.groupState() }.hasGroup)
         assertEquals("Ann", core { app.core.groupState() }.myPersonName)

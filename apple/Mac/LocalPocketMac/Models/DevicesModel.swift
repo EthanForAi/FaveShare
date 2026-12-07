@@ -29,6 +29,9 @@ final class DevicesModel {
     var versionMismatchDevice: String?
     var memberToRemove: DeviceInfo?
     var startingNewGroup = false
+    /// The step after "Create group" (get FaveShare on the other device), until it is closed
+    /// or another device is linked.
+    private(set) var showsGetOther = false
     /// Bonjour discovery (real core). nil with MockCore.
     var sync: SyncCoordinator?
 
@@ -98,6 +101,7 @@ final class DevicesModel {
             // one that actually changes it may see "was in a group".
             let before = group
             group = g
+            if !others.isEmpty { showsGetOther = false }
             noteRemovalFromShared(before: before)
         }
         discovery = await core.discoveryInfo()
@@ -137,12 +141,18 @@ final class DevicesModel {
         do {
             try await core.createGroup(password: GroupSecret.random(), personName: (name?.isEmpty ?? true) ? nil : name)
             startingNewGroup = false
+            showsGetOther = true
             toasts.show(String(localized: "Sync group created. Add your iPhone next."), style: .success)
             await refresh()
             return nil
         } catch {
             return (error as? LocalizedError)?.errorDescription ?? String(localized: "Something went wrong. Try again.")
         }
+    }
+
+    func closeGetOther() {
+        ActivityLog.ui("Closed Get FaveShare on your other device")
+        showsGetOther = false
     }
 
     /// Removes one of my own devices (a teammate's devices go only with "Remove <person>").

@@ -116,6 +116,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">Importer aussi les PDF, photos et scans</string>
     <string name="always">Toujours</string>
     <string name="android_phone">Téléphone Android</string>
+    <string name="another_computer_open">Un autre ordinateur ? Ouvrez :</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">Un autre appareil a cessé de se synchroniser avec ce Mac. Les favoris déjà enregistrés ici restent sur ce Mac.</string>
     <string name="another_of_my_devices">Un autre de mes appareils</string>
     <string name="app_group">App Group</string>
@@ -210,6 +211,7 @@
     <string name="copy_a_test_file_as_in_finder">Copier un fichier de test (comme dans le Finder)</string>
     <string name="copy_a_test_text">Copier un texte de test</string>
     <string name="copy_file">Copier le fichier</string>
+    <string name="copy_link">Copier le lien</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">Copiez quelque chose dans une autre app, puis revenez ou touchez Coller.</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">Copiez quelque chose dans n’importe quelle app et cela apparaît ici.</string>
     <string name="core">Cœur</string>
@@ -257,6 +259,7 @@
     <string name="devices">Appareils</string>
     <string name="devices_away">Appareils hors de portée</string>
     <string name="direct_download">Téléchargement direct</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">Pas encore FaveShare sur cet appareil ? Obtenez-le</string>
     <string name="don_t_record_copies_from">Ne pas enregistrer les copies de</string>
     <string name="done">OK</string>
     <string name="download">Télécharger</string>
@@ -339,6 +342,7 @@
     <string name="from_x">Depuis %1$s</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">L’accès complet au disque est activé. FaveShare lit seulement les fichiers de Notes, sans jamais les modifier.</string>
     <string name="general">Général</string>
+    <string name="get_faveshare_on_your_other_device">Obtenez FaveShare sur votre autre appareil</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Reçoit seulement ce que l'équipe partage dans les collections d'équipe. Vos favoris restent « Moi uniquement ».</string>
     <string name="getting_what_you_copied_on_x">Récupération de ce que vous avez copié sur %1$s…</string>
     <string name="give_the_collection_a_name">Donnez un nom à la collection.</string>
@@ -386,6 +390,7 @@
     <string name="in_your_sync_group">Dans votre groupe de synchronisation</string>
     <string name="include_completed_reminders">Inclure les rappels terminés</string>
     <string name="ingest_share_inbox_now">Traiter maintenant la boîte de réception de partage</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">Installez FaveShare et ouvrez-le sur le même réseau Wi-Fi.</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">Installez FaveShare sur votre iPhone et connectez-le à ce Wi-Fi.</string>
     <string name="invite">Inviter</string>
     <string name="invite_family">Inviter la famille</string>
@@ -541,6 +546,7 @@
     <string name="on_mobile_data_sync_is_waiting">En données cellulaires. La synchronisation attend.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Sur votre Mac, ouvrez Appareils et cliquez sur Afficher le code sous Ajouter mon appareil. Cet iPhone reçoit tous vos favoris.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Sur votre Mac, ouvrez FaveShare &gt; Appareils. L’adresse ressemble à 192.168.1.20:47600.</string>
+    <string name="on_your_computer_open">Sur votre ordinateur, ouvrez :</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">Un seul nom pour tous vos appareils. Votre équipe le voit à côté de vos appareils et sur les favoris que vous ajoutez aux collections d'équipe.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Un seul abonnement couvre votre iPhone et votre Mac, après un premier mois gratuit. Sans lui, vos favoris restent consultables et partageables ; l’enregistrement de nouveaux favoris et la synchronisation sont suspendus.</string>
     <string name="online">En ligne</string>
@@ -683,6 +689,7 @@
     <string name="save">Enregistrer</string>
     <string name="save_clipboard_to_favorites">Enregistrer le presse-papiers dans Favoris</string>
     <string name="save_files_to_favorites">Enregistrer des fichiers dans Favoris…</string>
+    <string name="save_it_on_one_find_it_on_the_other">Enregistrez sur l’un, retrouvez sur l’autre.</string>
     <string name="save_once_share_anywhere">Enregistrez une fois. Partagez partout.</string>
     <string name="save_photos_videos_files_and_replies">Enregistrez photos, vidéos, fichiers et réponses</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Enregistrez le texte, les photos et les fichiers que vous réutilisez. Ils se synchronisent sur votre propre Wi-Fi. Pas de compte, pas de cloud.</string>
@@ -709,6 +716,7 @@
     <string name="saving_x_items_in_full_quality">Enregistrement en pleine qualité… (%1$d)</string>
     <string name="saving_in_full_quality">Enregistrement en pleine qualité…</string>
     <string name="scan">Scan</string>
+    <string name="scan_with_your_phone_s_camera">Scannez avec l’appareil photo de votre téléphone.</string>
     <string name="search">Rechercher</string>
     <string name="search_history_5836f2">Rechercher dans l’historique</string>
     <string name="search_favorites_from_any_app">Recherchez vos favoris depuis n’importe quelle app</string>
@@ -722,6 +730,7 @@
     <string name="select_an_item_to_see_it_here">Sélectionnez un élément pour l’afficher ici.</string>
     <string name="send_activity_log_to_x">Envoyer le journal d’activité à %1$s</string>
     <string name="send_activity_log_to">Envoyer le journal d’activité à…</string>
+    <string name="send_link">Envoyer le lien</string>
     <string name="send_to">Envoyer à</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">L'envoi nécessite un abonnement FaveShare. Ouvrez FaveShare pour commencer votre mois gratuit.</string>
     <string name="sending_to_x">Envoi à %1$s…</string>
@@ -757,6 +766,7 @@
     <string name="simulated_mac_unlinked">Mac simulé dissocié</string>
     <string name="simulated_macbook_linked">MacBook simulé lié</string>
     <string name="size">Taille</string>
+    <string name="skip">Ignorer</string>
     <string name="skip_passwords_and_private_copies">Ignorer les mots de passe et les copies privées</string>
     <string name="something_went_wrong_try_again">Une erreur s’est produite. Réessayez.</string>
     <string name="star_something_in_history_drop_a_file_673645">Ajoutez une étoile à un élément de l’historique, déposez un fichier ici ou créez un favori.</string>
@@ -843,6 +853,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">L’original n’existe plus, il ne peut donc pas être affiché.</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">L’autre appareil n’a pas répondu à temps. Réessayez.</string>
     <string name="the_other_device_went_away_it_continues_083754">L’autre appareil s’est éloigné. La synchronisation reprend à son retour.</string>
+    <string name="then_add_it_here_devices_add_my_device">Puis ajoutez-le ici : Appareils › Ajouter mon appareil.</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">Ajoutez ensuite vos autres appareils et invitez votre famille depuis Appareils.</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">Ils ne verront que les collections d’équipe, jamais vos favoris « Moi uniquement ».</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">Cette version App Store ne conserve que les noms des fichiers que vous copiez dans le Finder. Pour en enregistrer un, faites-le glisser dans FaveShare ou ajoutez-lui une étoile et choisissez le fichier.</string>

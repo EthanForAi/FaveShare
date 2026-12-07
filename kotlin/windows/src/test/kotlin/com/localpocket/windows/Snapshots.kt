@@ -77,6 +77,10 @@ fun main(args: Array<String>) {
     })
     shoot("devices-light", false, appFactory = { app(linked()) }, setup = { it.env.library.select(SidebarItem.Devices) })
     shoot("welcome-light", false, appFactory = { app(FakeCore("Ann's PC", DeviceKind.WINDOWS, hasGroup = false)) })
+    for (dark in listOf(false, true)) shoot("get-other-${if (dark) "dark" else "light"}", dark, appFactory = { app(FakeCore("Ann's PC", DeviceKind.WINDOWS, hasGroup = false)) }, setup = { a ->
+        runBlocking { a.env.devices.createGroup() }
+        a.env.library.select(SidebarItem.Devices)
+    })
     shoot("trash-light", false, setup = { a ->
         runBlocking {
             val ids = a.core.favorites(FavoriteQuery()).take(2).map { it.id }

@@ -116,6 +116,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">Bawa masuk juga PDF, foto dan imbasan</string>
     <string name="always">Sentiasa</string>
     <string name="android_phone">Telefon Android</string>
+    <string name="another_computer_open">Komputer lain? Buka:</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">Peranti lain berhenti menyegerak dengan Mac ini. Kegemaran yang sudah disimpan di sini kekal pada Mac ini.</string>
     <string name="another_of_my_devices">Peranti saya yang lain</string>
     <string name="app_group">Kumpulan App</string>
@@ -210,6 +211,7 @@
     <string name="copy_a_test_file_as_in_finder">Salin Fail Ujian (seperti dalam Finder)</string>
     <string name="copy_a_test_text">Salin Teks Ujian</string>
     <string name="copy_file">Salin fail</string>
+    <string name="copy_link">Salin pautan</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">Salin sesuatu dalam app lain, kemudian kembali atau ketik Tampal.</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">Salin sesuatu dalam mana-mana app dan ia muncul di sini.</string>
     <string name="core">Teras</string>
@@ -257,6 +259,7 @@
     <string name="devices">Peranti</string>
     <string name="devices_away">Peranti tiada berdekatan</string>
     <string name="direct_download">Muat turun terus</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">Belum ada FaveShare di sana? Dapatkannya</string>
     <string name="don_t_record_copies_from">Jangan rekod salinan daripada</string>
     <string name="done">Selesai</string>
     <string name="download">Muat turun</string>
@@ -339,6 +342,7 @@
     <string name="from_x">Daripada %1$s</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Akses Cakera Penuh dihidupkan. FaveShare hanya membaca fail Nota, tidak pernah mengubahnya.</string>
     <string name="general">Umum</string>
+    <string name="get_faveshare_on_your_other_device">Dapatkan FaveShare pada peranti anda yang lain</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Hanya mendapat apa yang dikongsi dalam koleksi Pasukan. Kegemaran anda kekal Saya sahaja.</string>
     <string name="getting_what_you_copied_on_x">Mengambil apa yang anda salin pada %1$s…</string>
     <string name="give_the_collection_a_name">Berikan nama kepada koleksi.</string>
@@ -386,6 +390,7 @@
     <string name="in_your_sync_group">Dalam kumpulan segerak anda</string>
     <string name="include_completed_reminders">Sertakan peringatan yang selesai</string>
     <string name="ingest_share_inbox_now">Ambil masuk peti Kongsi sekarang</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">Pasang FaveShare dan buka pada Wi-Fi yang sama.</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">Pasang FaveShare pada iPhone anda dan sambungkannya ke Wi-Fi ini.</string>
     <string name="invite">Jemput</string>
     <string name="invite_family">Jemput keluarga</string>
@@ -541,6 +546,7 @@
     <string name="on_mobile_data_sync_is_waiting">Menggunakan data mudah alih. Penyegerakan sedang menunggu.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Pada Mac, buka Peranti dan klik Papar kod di bawah Tambah peranti saya. iPhone ini mendapat semua kegemaran anda.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Pada Mac anda, buka FaveShare &gt; Peranti. Alamat kelihatan seperti 192.168.1.20:47600.</string>
+    <string name="on_your_computer_open">Pada komputer anda, buka:</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">Satu nama untuk semua peranti anda. Rakan pasukan melihatnya di sebelah peranti anda dan pada kegemaran yang anda tambah ke koleksi Pasukan.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Satu langganan meliputi iPhone dan Mac anda, selepas bulan pertama percuma. Tanpanya, kegemaran anda masih boleh dilihat dan dikongsi; penyimpanan baharu dan penyegerakan dijeda.</string>
     <string name="online">Dalam talian</string>
@@ -683,6 +689,7 @@
     <string name="save">Simpan</string>
     <string name="save_clipboard_to_favorites">Simpan Papan Klip ke Kegemaran</string>
     <string name="save_files_to_favorites">Simpan Fail ke Kegemaran…</string>
+    <string name="save_it_on_one_find_it_on_the_other">Simpan pada satu, temui pada yang satu lagi.</string>
     <string name="save_once_share_anywhere">Simpan sekali. Kongsi di mana-mana.</string>
     <string name="save_photos_videos_files_and_replies">Simpan foto, video, fail dan balasan</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Simpan teks, foto dan fail yang anda guna semula. Ia disegerak melalui Wi-Fi anda sendiri. Tiada akaun, tiada awan.</string>
@@ -709,6 +716,7 @@
     <string name="saving_x_items_in_full_quality">Menyimpan %1$d item dalam kualiti penuh…</string>
     <string name="saving_in_full_quality">Menyimpan dalam kualiti penuh…</string>
     <string name="scan">Imbasan</string>
+    <string name="scan_with_your_phone_s_camera">Imbas dengan kamera telefon anda.</string>
     <string name="search">Cari</string>
     <string name="search_history_5836f2">Cari Sejarah</string>
     <string name="search_favorites_from_any_app">Cari kegemaran daripada mana-mana app</string>
@@ -722,6 +730,7 @@
     <string name="select_an_item_to_see_it_here">Pilih item untuk melihatnya di sini.</string>
     <string name="send_activity_log_to_x">Hantar log aktiviti ke %1$s</string>
     <string name="send_activity_log_to">Hantar log aktiviti ke…</string>
+    <string name="send_link">Hantar pautan</string>
     <string name="send_to">Hantar ke</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Penghantaran memerlukan langganan FaveShare. Buka FaveShare untuk memulakan bulan percuma anda.</string>
     <string name="sending_to_x">Menghantar ke %1$s…</string>
@@ -757,6 +766,7 @@
     <string name="simulated_mac_unlinked">Mac simulasi dinyahpautkan</string>
     <string name="simulated_macbook_linked">MacBook simulasi dipautkan</string>
     <string name="size">Saiz</string>
+    <string name="skip">Langkau</string>
     <string name="skip_passwords_and_private_copies">Langkau kata laluan dan salinan peribadi</string>
     <string name="something_went_wrong_try_again">Sesuatu telah berlaku. Cuba lagi.</string>
     <string name="star_something_in_history_drop_a_file_673645">Bintangkan sesuatu dalam Sejarah, lepaskan fail di sini atau buat kegemaran baharu.</string>
@@ -843,6 +853,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">Fail asal sudah tiada, jadi ia tidak boleh ditunjukkan.</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">Peranti lain tidak menjawab tepat pada masanya. Cuba lagi.</string>
     <string name="the_other_device_went_away_it_continues_083754">Peranti lain tiada berdekatan. Ia diteruskan apabila kembali.</string>
+    <string name="then_add_it_here_devices_add_my_device">Kemudian tambahkannya di sini: Peranti › Tambah peranti saya.</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">Kemudian tambah peranti anda yang lain dan jemput keluarga dari Peranti.</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">Mereka hanya melihat koleksi Pasukan, tidak sekali-kali kegemaran Saya sahaja anda.</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">Versi App Store ini hanya menyimpan nama fail yang anda salin dalam Finder. Untuk menyimpannya, seret ke dalam FaveShare atau bintangkannya dan pilih fail.</string>

@@ -40,6 +40,7 @@ struct NearbySection: View {
                     .font(.subheadline).foregroundStyle(LP.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("nearby.empty")
+                if mine { GetAppHelp() }
             } else {
                 ForEach(model.nearby) { d in row(d) }
             }

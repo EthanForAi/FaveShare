@@ -116,6 +116,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">PDF, फ़ोटो और स्कैन भी लाएँ</string>
     <string name="always">हमेशा</string>
     <string name="android_phone">Android फ़ोन</string>
+    <string name="another_computer_open">कोई और कंप्यूटर? खोलें:</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">एक अन्य डिवाइस ने इस Mac के साथ सिंक करना बंद कर दिया। यहाँ पहले से सहेजे गए पसंदीदा इसी Mac पर रहेंगे।</string>
     <string name="another_of_my_devices">मेरा एक और डिवाइस</string>
     <string name="app_group">ऐप ग्रुप</string>
@@ -210,6 +211,7 @@
     <string name="copy_a_test_file_as_in_finder">टेस्ट फ़ाइल कॉपी करें (Finder की तरह)</string>
     <string name="copy_a_test_text">टेस्ट टेक्स्ट कॉपी करें</string>
     <string name="copy_file">फ़ाइल कॉपी करें</string>
+    <string name="copy_link">लिंक कॉपी करें</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">किसी दूसरे ऐप में कुछ कॉपी करें, फिर वापस आएँ या “पेस्ट करें” पर टैप करें।</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">किसी भी ऐप में कुछ कॉपी करें और वह यहाँ दिखाई देगा।</string>
     <string name="core">कोर</string>
@@ -257,6 +259,7 @@
     <string name="devices">डिवाइस</string>
     <string name="devices_away">डिवाइस दूर हैं</string>
     <string name="direct_download">सीधा डाउनलोड</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">वहाँ अभी FaveShare नहीं है? पाएँ</string>
     <string name="don_t_record_copies_from">इनसे की गई कॉपी रिकॉर्ड न करें</string>
     <string name="done">पूर्ण</string>
     <string name="download">डाउनलोड करें</string>
@@ -339,6 +342,7 @@
     <string name="from_x">%1$s से</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">पूर्ण डिस्क ऐक्सेस चालू है। FaveShare नोट्स की फ़ाइलें सिर्फ़ पढ़ता है, कभी बदलता नहीं।</string>
     <string name="general">सामान्य</string>
+    <string name="get_faveshare_on_your_other_device">अपने दूसरे डिवाइस पर FaveShare पाएँ</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">सिर्फ़ वही मिलता है जो टीम, टीम संग्रहों में साझा करती है। आपके पसंदीदा सिर्फ़ मैं रहते हैं।</string>
     <string name="getting_what_you_copied_on_x">%1$s पर कॉपी की गई चीज़ लाई जा रही है…</string>
     <string name="give_the_collection_a_name">संग्रह को कोई नाम दें।</string>
@@ -386,6 +390,7 @@
     <string name="in_your_sync_group">आपके सिंक समूह में</string>
     <string name="include_completed_reminders">पूरे हुए रिमाइंडर भी शामिल करें</string>
     <string name="ingest_share_inbox_now">शेयर इनबॉक्स अभी इंजेस्ट करें</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">FaveShare इंस्टॉल करें और उसे उसी Wi-Fi पर खोलें।</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">अपने iPhone पर FaveShare इंस्टॉल करें और उसे इसी Wi-Fi से कनेक्ट करें।</string>
     <string name="invite">आमंत्रित करें</string>
     <string name="invite_family">परिवार को आमंत्रित करें</string>
@@ -541,6 +546,7 @@
     <string name="on_mobile_data_sync_is_waiting">मोबाइल डेटा पर है। सिंक प्रतीक्षा में है।</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">अपने Mac पर डिवाइस खोलें और मेरा डिवाइस जोड़ें के नीचे कोड दिखाएँ पर क्लिक करें। इस iPhone को आपके सभी पसंदीदा मिलते हैं।</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">अपने Mac पर FaveShare &gt; डिवाइस खोलें। पता 192.168.1.20:47600 जैसा दिखता है।</string>
+    <string name="on_your_computer_open">अपने कंप्यूटर पर खोलें:</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">आपके सभी डिवाइस के लिए एक ही नाम। टीम के सदस्य इसे आपके डिवाइस के पास और टीम संग्रहों में आपके जोड़े पसंदीदा पर देखते हैं।</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">एक सदस्यता आपके iPhone और Mac दोनों के लिए है, पहला महीना मुफ़्त। इसके बिना आपके पसंदीदा देखे और साझा किए जा सकते हैं; नए सहेजना और सिंक करना रुका रहेगा।</string>
     <string name="online">ऑनलाइन</string>
@@ -683,6 +689,7 @@
     <string name="save">सहेजें</string>
     <string name="save_clipboard_to_favorites">क्लिपबोर्ड को पसंदीदा में सहेजें</string>
     <string name="save_files_to_favorites">फ़ाइलें पसंदीदा में सहेजें…</string>
+    <string name="save_it_on_one_find_it_on_the_other">एक पर सहेजें, दूसरे पर पाएँ।</string>
     <string name="save_once_share_anywhere">एक बार सहेजें। कहीं भी साझा करें।</string>
     <string name="save_photos_videos_files_and_replies">फ़ोटो, वीडियो, फ़ाइलें और जवाब सहेजें</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">जो टेक्स्ट, फ़ोटो और फ़ाइलें आप बार-बार इस्तेमाल करते हैं उन्हें सहेजें। वे आपके अपने Wi-Fi पर सिंक होती हैं। कोई अकाउंट नहीं, कोई क्लाउड नहीं।</string>
@@ -709,6 +716,7 @@
     <string name="saving_x_items_in_full_quality">पूरी क्वालिटी में आइटम सहेजे जा रहे हैं: %1$d…</string>
     <string name="saving_in_full_quality">पूरी क्वालिटी में सहेजा जा रहा है…</string>
     <string name="scan">स्कैन</string>
+    <string name="scan_with_your_phone_s_camera">अपने फ़ोन के कैमरे से स्कैन करें।</string>
     <string name="search">खोजें</string>
     <string name="search_history_5836f2">इतिहास खोजें</string>
     <string name="search_favorites_from_any_app">किसी भी ऐप से पसंदीदा खोजें</string>
@@ -722,6 +730,7 @@
     <string name="select_an_item_to_see_it_here">यहाँ देखने के लिए कोई आइटम चुनें।</string>
     <string name="send_activity_log_to_x">गतिविधि लॉग %1$s को भेजें</string>
     <string name="send_activity_log_to">गतिविधि लॉग भेजें…</string>
+    <string name="send_link">लिंक भेजें</string>
     <string name="send_to">इसे भेजें</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">भेजने के लिए FaveShare सदस्यता चाहिए। अपना मुफ़्त महीना शुरू करने के लिए FaveShare खोलें।</string>
     <string name="sending_to_x">%1$s को भेजा जा रहा है…</string>
@@ -757,6 +766,7 @@
     <string name="simulated_mac_unlinked">सिमुलेट किया गया Mac अनलिंक हुआ</string>
     <string name="simulated_macbook_linked">सिमुलेट किया गया MacBook लिंक हुआ</string>
     <string name="size">आकार</string>
+    <string name="skip">छोड़ें</string>
     <string name="skip_passwords_and_private_copies">पासवर्ड और निजी कॉपी छोड़ें</string>
     <string name="something_went_wrong_try_again">कुछ गड़बड़ हो गई। फिर कोशिश करें।</string>
     <string name="star_something_in_history_drop_a_file_673645">इतिहास में कुछ स्टार करें, यहाँ कोई फ़ाइल ड्रॉप करें, या नया पसंदीदा बनाएँ।</string>
@@ -843,6 +853,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">मूल नहीं रहा, इसलिए इसे दिखाया नहीं जा सकता।</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">दूसरे डिवाइस ने समय पर जवाब नहीं दिया। फिर कोशिश करें।</string>
     <string name="the_other_device_went_away_it_continues_083754">दूसरा डिवाइस दूर चला गया। उसके लौटने पर यह जारी रहेगा।</string>
+    <string name="then_add_it_here_devices_add_my_device">फिर उसे यहाँ जोड़ें: डिवाइस › मेरा डिवाइस जोड़ें।</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">फिर डिवाइस से अपने दूसरे डिवाइस जोड़ें और परिवार को आमंत्रित करें।</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">वे सिर्फ़ टीम संग्रह देखेंगे, आपके सिर्फ़ मैं वाले पसंदीदा कभी नहीं।</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">यह App Store वर्शन Finder में कॉपी की गई फ़ाइलों के केवल नाम रखता है। किसी फ़ाइल को सहेजने के लिए उसे FaveShare में खींचें या स्टार करके फ़ाइल चुनें।</string>

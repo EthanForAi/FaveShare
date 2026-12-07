@@ -209,7 +209,8 @@ final class Build5UITests: XCTestCase {
 
     func testCreateGroupAsksNoPassword() {
         // Case: welcome → This is my first device → Create group (name left empty).
-        // Expected: no password field and no strength meter; "Your group is ready", then the app.
+        // Expected: no password field and no strength meter; "Your group is ready" and the Get FaveShare step with the
+        // address faveshare.wiseengage.ai/get, no way back; Send link opens the share sheet and turns Skip into Done; Done → the app.
         let app = launch(["-LPOnboarding", "YES"])
         XCTAssertTrue(app.buttons["onboarding.firstDevice"].waitForExistence(timeout: 10))
         app.buttons["onboarding.firstDevice"].tap()
@@ -218,8 +219,48 @@ final class Build5UITests: XCTestCase {
         XCTAssertFalse(app.secureTextFields.firstMatch.exists)
         app.buttons["onboarding.create"].tap()
         XCTAssertTrue(app.staticTexts["Your group is ready"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Get FaveShare on your other device"].exists)
+        XCTAssertEqual(app.staticTexts["getApp.address"].label, "faveshare.wiseengage.ai/get")
+        XCTAssertFalse(app.navigationBars.buttons.element(boundBy: 0).exists)
+        XCTAssertEqual(app.buttons["onboarding.open"].label, "Skip")
+        app.buttons["getApp.send"].tap()
+        let sheet = app.otherElements["ActivityListView"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 10))
+        let close = app.buttons["header.closeButton"]
+        if close.waitForExistence(timeout: 3) { close.tap() } else { app.swipeDown(velocity: .fast) }
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["onboarding.open"].label, "Done")
         app.buttons["onboarding.open"].tap()
         XCTAssertTrue(app.buttons["fab.add"].waitForExistence(timeout: 5))
+    }
+
+    func testAddMyDeviceHelpsWhenNothingIsNearby() {
+        // Case: welcome → Add my device with no device nearby; tap "Don't have FaveShare there yet? Get it". Then the
+        // same with devices nearby, and Invite to shared group with none.
+        // Expected: the help opens in place with the address and Send link; with devices nearby there is no help, only
+        // their Add buttons; the shared-group list has no help.
+        let app = launch(["-LPOnboarding", "YES", "-LPMockNoNearby", "YES"])
+        XCTAssertTrue(app.buttons["onboarding.addMine"].waitForExistence(timeout: 10))
+        app.buttons["onboarding.addMine"].tap()
+        let help = app.buttons["getApp.help"]
+        XCTAssertTrue(help.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["getApp.address"].exists)
+        help.tap()
+        XCTAssertTrue(app.staticTexts["getApp.address"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["getApp.address"].label, "faveshare.wiseengage.ai/get")
+        XCTAssertTrue(app.buttons["getApp.send"].isHittable)
+        XCTAssertFalse(help.exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["onboarding.nearby"].waitForExistence(timeout: 5))
+        app.buttons["onboarding.nearby"].tap()
+        XCTAssertTrue(app.staticTexts["nearby.empty"].waitForExistence(timeout: 5))
+        XCTAssertFalse(help.exists)
+
+        let busy = launch(["-LPOnboarding", "YES"])
+        XCTAssertTrue(busy.buttons["onboarding.addMine"].waitForExistence(timeout: 10))
+        busy.buttons["onboarding.addMine"].tap()
+        XCTAssertTrue(nearbyButton(busy, "nearby.add.demo-iphone").waitForExistence(timeout: 5))
+        XCTAssertFalse(busy.buttons["getApp.help"].exists)
     }
 
     func testManualAddressValidation() {

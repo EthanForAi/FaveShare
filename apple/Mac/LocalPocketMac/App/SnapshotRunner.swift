@@ -2,6 +2,7 @@
 import AppKit
 import SwiftUI
 import LocalPocketKit
+import LocalPocketUI
 
 /// Debug-only visual check without Screen Recording permission: renders the app's own windows to PNGs.
 ///
@@ -58,6 +59,14 @@ enum SnapshotRunner {
                         try? await Task.sleep(for: .milliseconds(500))
                         await capture(window, env: env, to: out.appendingPathComponent("settings-end-\(suffix).png"))
                     }
+                }
+                // The step after Create group, and the help under "Add my device" (drawn on their own: the demo has a phone linked).
+                for (name, view) in [("get-other", AnyView(GetOtherDeviceCard())), ("get-app-link", AnyView(Card(padding: 14) { GetAppLink() }))] {
+                    let host = NSHostingView(rootView: view.environment(env).padding(20).frame(width: 600).background(LP.bg))
+                    host.appearance = NSAppearance(named: appearance)
+                    host.frame = NSRect(origin: .zero, size: host.fittingSize)
+                    host.layoutSubtreeIfNeeded()
+                    captureSheet(host, to: out.appendingPathComponent("\(name)-\(suffix).png"))
                 }
                 if mock {
                     // Nearby invites: the number while waiting, the answer, and an invitation here.

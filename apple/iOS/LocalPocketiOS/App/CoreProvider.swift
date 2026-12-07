@@ -51,6 +51,7 @@ enum CoreProvider {
             let mock = MockCore(deviceName: "iPhone", kind: .iphone)
             if let o = launch.joinOutcome { mock.demoJoinOutcome = o }
             if launch.mockTeam { mock.demoTeammates = true }
+            if launch.mockNoNearby { mock.demoNearby = [] }
             if launch.mockHistory { mock.seedReceivedSamples() }
             return mock
         }
@@ -116,6 +117,8 @@ struct LaunchOptions {
     var joinOutcome: InviteOutcome?
     /// MockCore: Anna and her two devices are in the shared group (`-LPMockTeam YES`).
     var mockTeam = false
+    /// MockCore: no device nearby (`-LPMockNoNearby YES`).
+    var mockNoNearby = false
     /// MockCore: History also has two photos from "iPhone 17", one not downloaded (`-LPMockHistory YES`).
     var mockHistory = false
 
@@ -136,6 +139,7 @@ struct LaunchOptions {
         subscription = d.string(forKey: "LPSubscription")
         joinOutcome = d.string(forKey: "LPJoinOutcome").flatMap(InviteOutcome.init(rawValue:))
         mockTeam = d.bool(forKey: "LPMockTeam")
+        mockNoNearby = d.bool(forKey: "LPMockNoNearby")
         mockHistory = d.bool(forKey: "LPMockHistory")
     }
 }

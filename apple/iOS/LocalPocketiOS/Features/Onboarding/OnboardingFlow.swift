@@ -12,12 +12,12 @@ struct OnboardingFlow: View {
     @State private var path: [Step] = []
 
     enum Step: Hashable {
-        case create, joined(created: Bool), nearby(mine: Bool), askToJoin
+        case create, getOther, nearby(mine: Bool), askToJoin
 
         var logName: String {
             switch self {
             case .create: return "create group"
-            case .joined(let created): return created ? "group created" : "joined"
+            case .getOther: return "group created (get it on the other device)"
             case .nearby(let mine): return mine ? "nearby (my device)" : "nearby (shared group)"
             case .askToJoin: return "ask to join"
             }
@@ -37,21 +37,17 @@ struct OnboardingFlow: View {
                 Group {
                     switch step {
                     case .create: CreateGroupStep(path: $path)
-                    case .joined(let created): JoinedStep(created: created)
+                    case .getOther: GetOtherDeviceStep()
                     case .nearby(let mine): NearbyStep(mine: mine)
                     case .askToJoin: AskToJoinStep()
                     }
                 }
-                .navigationBarBackButtonHidden(step.isJoined)
+                .navigationBarBackButtonHidden(step == .getOther)
                 .logScreen("onboarding step \(step.logName)")
             }
         }
         .tint(LP.primary)
     }
-}
-
-private extension OnboardingFlow.Step {
-    var isJoined: Bool { if case .joined = self { return true } else { return false } }
 }
 
 /// Shared page frame: content top, actions bottom.
@@ -279,7 +275,7 @@ struct CreateGroupStep: View {
                 busy = true
                 Task {
                     defer { busy = false }
-                    if let e = await model.createGroup(personName: name) { error = e } else { path.append(.joined(created: true)) }
+                    if let e = await model.createGroup(personName: name) { error = e } else { path.append(.getOther) }
                 }
             }
             .buttonStyle(BigButtonStyle())
@@ -289,46 +285,44 @@ struct CreateGroupStep: View {
     }
 }
 
-struct JoinedStep: View {
-    let created: Bool
+/// The group exists: now FaveShare on the other device. An address to type there, or send the link.
+struct GetOtherDeviceStep: View {
     @Environment(AppModel.self) private var model
-    @State private var progress = 0.0
-    @State private var count = 0
-    @State private var pop = false
-    @State private var shownAt = Date()
+    /// The link was sent, so leaving is "Done", not "Skip".
+    @State private var sent = false
 
     var body: some View {
         StepPage {
-            Radar(icon: "checkmark", tint: LP.mint, animating: false)
-                .scaleEffect(pop ? 1 : 0.4)
+            Label("Your group is ready", systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(LP.mint)
                 .padding(.top, 20)
-            Headline(text: created ? "Your group is ready" : "You are in")
-            Lead(text: created ? "Now open FaveShare on your other devices, on the same Wi-Fi, and add them from Devices › Add my device." :
-                    "Your \(model.otherDeviceName()) and this iPhone now trust each other.")
-            if !created {
-                Card {
-                    Text("\(count) favorites on this iPhone").font(.headline)
-                        .contentTransition(.numericText())
-                        .accessibilityIdentifier("onboarding.count")
-                    ProgressBar(value: progress, tint: LP.mint)
-                    Text("Text and previews first. Big files download when you open them.").font(.footnote).foregroundStyle(LP.muted)
-                }
+                .accessibilityIdentifier("onboarding.ready")
+            Headline(text: "Get FaveShare on your other device")
+            Lead(text: "Save it on one, find it on the other.")
+            HStack(spacing: 14) {
+                Image(systemName: "iphone")
+                Image(systemName: "arrow.left.arrow.right").font(.title3.weight(.semibold)).foregroundStyle(LP.muted)
+                Image(systemName: "laptopcomputer")
             }
+            .font(.system(size: 52, weight: .light)).foregroundStyle(LP.primary)
+            .frame(maxWidth: .infinity).padding(.vertical, 8)
+            .accessibilityHidden(true)
+            Card {
+                GetAppAddress()
+                Divider()
+                Text("Install FaveShare and open it on the same Wi-Fi.")
+                Text("Then add it here: Devices › Add my device.")
+            }
+            .font(.subheadline)
         } actions: {
-            Button("Open FaveShare") { ActivityLog.ui("Onboarding: tapped Open FaveShare"); Task { await model.finishOnboarding() } }
+            Button { SendAppLink.present(); sent = true } label: { Label("Send link", systemImage: "square.and.arrow.up") }
                 .buttonStyle(BigButtonStyle())
+                .accessibilityIdentifier("getApp.send")
+            Button(sent ? "Done" : "Skip") { ActivityLog.ui("Onboarding: tapped \(sent ? "Done" : "Skip")"); Task { await model.finishOnboarding() } }
+                .buttonStyle(BigButtonStyle(kind: .ghost))
                 .accessibilityIdentifier("onboarding.open")
         }
-        .task {
-            withAnimation(LP.pop) { pop = true }
-            await model.reloadGroup()
-            withAnimation(.easeInOut(duration: 1.6)) { progress = 1 }
-        }
-        // The first sync is running now: the count follows the library as favorites arrive.
-        .task(id: model.libraryVersion) {
-            let n = (try? await model.core.counts().all) ?? 0
-            withAnimation(LP.spring) { count = n }
-        }
+        .task { await model.reloadGroup() }
     }
 }
 

@@ -116,6 +116,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">Bawa juga PDF, foto, dan pindaian</string>
     <string name="always">Selalu</string>
     <string name="android_phone">Ponsel Android</string>
+    <string name="another_computer_open">Komputer lain? Buka:</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">Perangkat lain berhenti menyinkronkan dengan Mac ini. Favorit yang sudah tersimpan di sini tetap ada di Mac ini.</string>
     <string name="another_of_my_devices">Perangkat saya yang lain</string>
     <string name="app_group">Grup App</string>
@@ -210,6 +211,7 @@
     <string name="copy_a_test_file_as_in_finder">Salin File Uji (seperti di Finder)</string>
     <string name="copy_a_test_text">Salin Teks Uji</string>
     <string name="copy_file">Salin File</string>
+    <string name="copy_link">Salin tautan</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">Salin sesuatu di app lain, lalu kembali atau ketuk Tempel.</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">Salin sesuatu di app mana pun dan akan muncul di sini.</string>
     <string name="core">Core</string>
@@ -257,6 +259,7 @@
     <string name="devices">Perangkat</string>
     <string name="devices_away">Perangkat jauh</string>
     <string name="direct_download">Unduhan langsung</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">Belum ada FaveShare di sana? Dapatkan</string>
     <string name="don_t_record_copies_from">Jangan rekam salinan dari</string>
     <string name="done">Selesai</string>
     <string name="download">Unduh</string>
@@ -339,6 +342,7 @@
     <string name="from_x">Dari %1$s</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Akses Disk Penuh sudah nyala. FaveShare hanya membaca file Catatan, tidak pernah mengubahnya.</string>
     <string name="general">Umum</string>
+    <string name="get_faveshare_on_your_other_device">Dapatkan FaveShare di perangkat Anda yang lain</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Hanya mendapat yang dibagikan rekan tim di koleksi Tim. Favorit Anda tetap Hanya saya.</string>
     <string name="getting_what_you_copied_on_x">Mengambil yang Anda salin di %1$s…</string>
     <string name="give_the_collection_a_name">Beri nama koleksi.</string>
@@ -386,6 +390,7 @@
     <string name="in_your_sync_group">Di grup sinkronisasi Anda</string>
     <string name="include_completed_reminders">Sertakan pengingat yang selesai</string>
     <string name="ingest_share_inbox_now">Proses Kotak Masuk Bagikan Sekarang</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">Instal FaveShare dan buka di Wi-Fi yang sama.</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">Pasang FaveShare di iPhone Anda dan hubungkan ke Wi-Fi ini.</string>
     <string name="invite">Undang</string>
     <string name="invite_family">Undang keluarga</string>
@@ -541,6 +546,7 @@
     <string name="on_mobile_data_sync_is_waiting">Memakai data seluler. Sinkronisasi menunggu.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Di Mac, buka Perangkat lalu klik Tampilkan kode di bawah Tambahkan perangkat saya. iPhone ini mendapat semua favorit Anda.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Di Mac Anda, buka FaveShare &gt; Perangkat. Alamatnya seperti 192.168.1.20:47600.</string>
+    <string name="on_your_computer_open">Di komputer Anda, buka:</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">Satu nama untuk semua perangkat Anda. Rekan tim melihatnya di samping perangkat Anda dan pada favorit yang Anda tambahkan ke koleksi Tim.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Satu langganan mencakup iPhone dan Mac Anda, setelah bulan pertama gratis. Tanpa langganan, favorit Anda tetap bisa dilihat dan dibagikan; menyimpan yang baru dan sinkronisasi dijeda.</string>
     <string name="online">Daring</string>
@@ -683,6 +689,7 @@
     <string name="save">Simpan</string>
     <string name="save_clipboard_to_favorites">Simpan Clipboard ke Favorit</string>
     <string name="save_files_to_favorites">Simpan File ke Favorit…</string>
+    <string name="save_it_on_one_find_it_on_the_other">Simpan di satu perangkat, temukan di perangkat lainnya.</string>
     <string name="save_once_share_anywhere">Simpan sekali. Bagikan di mana saja.</string>
     <string name="save_photos_videos_files_and_replies">Simpan foto, video, file, dan balasan</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Simpan teks, foto, dan file yang sering Anda pakai. Semuanya disinkronkan lewat Wi-Fi Anda sendiri. Tanpa akun, tanpa cloud.</string>
@@ -709,6 +716,7 @@
     <string name="saving_x_items_in_full_quality">Menyimpan %1$d item dalam kualitas penuh…</string>
     <string name="saving_in_full_quality">Menyimpan dalam kualitas penuh…</string>
     <string name="scan">Pindaian</string>
+    <string name="scan_with_your_phone_s_camera">Pindai dengan kamera ponsel Anda.</string>
     <string name="search">Cari</string>
     <string name="search_history_5836f2">Cari Riwayat</string>
     <string name="search_favorites_from_any_app">Cari favorit dari app mana pun</string>
@@ -722,6 +730,7 @@
     <string name="select_an_item_to_see_it_here">Pilih item untuk melihatnya di sini.</string>
     <string name="send_activity_log_to_x">Kirim log aktivitas ke %1$s</string>
     <string name="send_activity_log_to">Kirim log aktivitas ke…</string>
+    <string name="send_link">Kirim tautan</string>
     <string name="send_to">Kirim ke</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Mengirim memerlukan langganan FaveShare. Buka FaveShare untuk memulai bulan gratis Anda.</string>
     <string name="sending_to_x">Mengirim ke %1$s…</string>
@@ -757,6 +766,7 @@
     <string name="simulated_mac_unlinked">Mac simulasi diputuskan</string>
     <string name="simulated_macbook_linked">MacBook simulasi dihubungkan</string>
     <string name="size">Ukuran</string>
+    <string name="skip">Lewati</string>
     <string name="skip_passwords_and_private_copies">Lewati kata sandi dan salinan privat</string>
     <string name="something_went_wrong_try_again">Terjadi kesalahan. Coba lagi.</string>
     <string name="star_something_in_history_drop_a_file_673645">Beri bintang pada sesuatu di Riwayat, jatuhkan file di sini, atau buat favorit baru.</string>
@@ -843,6 +853,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">File asli sudah tidak ada, sehingga tidak dapat ditampilkan.</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">Perangkat lain tidak merespons tepat waktu. Coba lagi.</string>
     <string name="the_other_device_went_away_it_continues_083754">Perangkat lain menjauh. Akan berlanjut saat kembali.</string>
+    <string name="then_add_it_here_devices_add_my_device">Lalu tambahkan di sini: Perangkat › Tambahkan perangkat saya.</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">Lalu tambahkan perangkat Anda yang lain dan undang keluarga dari Perangkat.</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">Mereka hanya melihat koleksi Tim, tidak pernah favorit Hanya saya Anda.</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">Versi App Store ini hanya menyimpan nama file yang Anda salin di Finder. Untuk menyimpannya, seret file ke FaveShare atau beri bintang lalu pilih file.</string>

@@ -194,6 +194,13 @@ final class HistoryModel {
         } catch { toasts.show(error: error) }
     }
 
+    /// "Copy link" on the Get FaveShare step.
+    func copyAppLink() {
+        ActivityLog.ui("Tapped Copy link")
+        PasteboardWriter.write([.link(GetApp.url.absoluteString)], to: pasteboard)
+        toasts.show(String(localized: "Copied. Paste it anywhere."), style: .success)
+    }
+
     /// Copies a clip again: text and links directly, files and images through the core's
     /// `clipContent` (original via its bookmark, or the cached copy).
     func copy(_ clip: HistoryClip) async {
