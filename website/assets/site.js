@@ -3,6 +3,24 @@
   'use strict';
   document.documentElement.classList.remove('no-js');
 
+  /* ---------- scenario videos: play while on screen, unless Reduce Motion is on ---------- */
+  var vids = document.querySelectorAll('video[data-autoplay]');
+  if (vids.length && 'IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    var play = function (v) { if (v.onScreen && !v.stopped && !document.hidden) { var p = v.play(); if (p) p.catch(function () {}); } };
+    var vio = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { e.target.onScreen = e.isIntersecting; if (e.isIntersecting) play(e.target); else e.target.pause(); });
+    }, { threshold: .5 });
+    vids.forEach(function (v) {
+      /* a visitor who pauses a video doesn't want it to start again by itself */
+      var used = -1e4, mark = function () { used = performance.now(); };
+      v.addEventListener('pointerdown', mark); v.addEventListener('click', mark); v.addEventListener('keydown', mark);
+      v.addEventListener('pause', function () { if (performance.now() - used < 800) v.stopped = true; });
+      v.addEventListener('play', function () { v.stopped = false; });
+      vio.observe(v);
+    });
+    document.addEventListener('visibilitychange', function () { vids.forEach(play); });
+  }
+
   /* ---------- icon sprite ---------- */
   var P = {
     star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
@@ -66,7 +84,9 @@
   /* ---------- illustrations: honour Reduce Motion (drop the travelling SMIL parts, keep the scene) ---------- */
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
     document.querySelectorAll('.ill animate, .ill animateMotion').forEach(function (a) {
-      var g = a.parentNode; if (g && g.parentNode) g.parentNode.removeChild(g);
+      var g = a.parentNode; if (!g) return;
+      if (g.hasAttribute('data-keep')) { g.removeChild(a); g.setAttribute('opacity', '1'); return; }
+      if (g.parentNode) g.parentNode.removeChild(g);
     });
   }
 
@@ -248,7 +268,8 @@
       leave: 'iPhone leaves Wi-Fi', back: 'iPhone back on Wi-Fi', same: 'Same Wi-Fi', away: 'Waiting for Wi-Fi',
       noteOn: 'Encrypted, device to device', noteOff: 'The iPhone never syncs on mobile data',
       phOn: 'Synced', phOff: 'Off Wi-Fi', macOn: 'iPhone nearby', macOff: 'iPhone away',
-      mCopy: 'Copied on the Mac. It is in History, only on this Mac. Nothing was sent.',
+      mCopy: 'Copied on the Mac. Open FaveShare on the iPhone and it’s on the clipboard there, ready to paste.', mCopyOff: 'Copied on the Mac. The iPhone gets it when it’s back on Wi-Fi.',
+      tMac: 'Photo from iPhone · copied, ready to paste', tPhone: 'Copied on your Mac · ready to paste', mSend: 'Shared on the iPhone, already on the Mac’s clipboard. Press ⌘V anywhere.', mSendOff: 'Sending needs both on the same Wi-Fi. Bring the iPhone back, then send again.', photo: ['First day at school.jpg', 'From iPhone · 2.4 MB'],
       mStar: 'Starred → a Favorite. Encrypted over your Wi-Fi, it is on the iPhone now.',
       mNote: 'Saved on the iPhone, arrived on the Mac. No account, no cloud.',
       mVideo: 'Big files show up on the iPhone right away, with a thumbnail. The 486 MB download happens only when you open it.',
@@ -280,7 +301,8 @@
       leave: 'iPhone 离开 Wi-Fi', back: 'iPhone 回到 Wi-Fi', same: '同一 Wi-Fi', away: '等待 Wi-Fi',
       noteOn: '设备之间直连，端到端加密', noteOff: 'iPhone 从不使用移动数据同步',
       phOn: '已同步', phOff: '未连 Wi-Fi', macOn: 'iPhone 在附近', macOff: 'iPhone 不在附近',
-      mCopy: '在 Mac 上复制了。它进了历史记录，只在这台 Mac 上，什么都没有发送。',
+      mCopy: '在 Mac 上复制了。在 iPhone 上打开 FaveShare，它就在剪贴板上，可以直接粘贴。', mCopyOff: '在 Mac 上复制了。iPhone 回到 Wi-Fi 后就能收到。',
+      tMac: '来自 iPhone 的照片 · 已复制，可以粘贴', tPhone: '已在 Mac 上复制 · 可以粘贴', mSend: '在 iPhone 上分享，已经在 Mac 的剪贴板上了。在哪儿都可以按 ⌘V。', mSendOff: '发送需要两台设备在同一个 Wi-Fi。让 iPhone 回到 Wi-Fi 再发一次。', photo: ['开学第一天.jpg', '来自 iPhone · 2.4 MB'],
       mStar: '点了星标，就成了收藏。经由你的 Wi-Fi 加密传送，现在 iPhone 上也有了。',
       mNote: '在 iPhone 上保存，Mac 上就收到了。不用账号，不经云端。',
       mVideo: '大文件会立刻出现在 iPhone 上，带缩略图。486 MB 的内容只在你打开时才下载。',
@@ -312,7 +334,8 @@
       leave: 'iPhone 離開 Wi-Fi', back: 'iPhone 回到 Wi-Fi', same: '同一 Wi-Fi', away: '等待 Wi-Fi',
       noteOn: '裝置之間直連，端對端加密', noteOff: 'iPhone 絕不使用行動數據同步',
       phOn: '已同步', phOff: '未連 Wi-Fi', macOn: 'iPhone 在附近', macOff: 'iPhone 不在附近',
-      mCopy: '在 Mac 上拷貝了。它進了歷史記錄，只在這台 Mac 上，什麼都沒有傳送。',
+      mCopy: '在 Mac 上複製了。在 iPhone 上打開 FaveShare，它就在剪貼簿上，可以直接貼上。', mCopyOff: '在 Mac 上複製了。iPhone 回到 Wi-Fi 後就能收到。',
+      tMac: '來自 iPhone 的照片 · 已拷貝，可以貼上', tPhone: '已在 Mac 上複製 · 可以貼上', mSend: '在 iPhone 上分享，已經在 Mac 的剪貼簿上了。在哪兒都可以按 ⌘V。', mSendOff: '傳送需要兩台裝置在同一個 Wi-Fi。讓 iPhone 回到 Wi-Fi 再傳一次。', photo: ['開學第一天.jpg', '來自 iPhone · 2.4 MB'],
       mStar: '點了星號，就成了收藏。透過你的 Wi-Fi 加密傳送，現在 iPhone 上也有了。',
       mNote: '在 iPhone 上儲存，Mac 上就收到了。不用帳號，不經雲端。',
       mVideo: '大型檔案會立刻出現在 iPhone 上，附縮圖。486 MB 的內容只在你打開時才下載。',
@@ -386,17 +409,36 @@
     fly(item.to === 'phone' ? 'r' : 'l', function () { deliver(item); });
   }
 
+  function toast(where, text) {
+    var box = demo.querySelector(where), o = box.querySelector('.d-toast');
+    if (o) o.remove();
+    o = document.createElement('div'); o.className = 'd-toast'; o.innerHTML = ic('check', 'sm') + '<span></span>';
+    o.querySelector('span').textContent = text;
+    box.appendChild(o);
+    setTimeout(function () { o.remove(); }, 3200);
+  }
   var acts = {
-    copy: function () {
+    send: function () {
+      if (!online) { say(T.mSendOff); return; }
+      fly('l', function () {
+        var r = makeRow({ kind: 'image', c: tint.image, t: T.photo[0], s: T.photo[1] }, ic('clock', 'sm') + T.history, '', 'history');
+        r.querySelector('.st').style.color = 'var(--muted)';
+        macList.insertBefore(r, macList.firstElementChild); trim(macList, 6); flash(r);
+        lastClip = { row: r, it: { kind: 'image', c: tint.image, t: T.photo[0], s: T.photo[1] } };
+        toast('.d-mac', T.tMac); say(T.mSend);
+      });
+    },
+    copy: function (quiet) {
       var it = copies[ci++ % copies.length];
       var r = makeRow(it, ic('clock', 'sm') + T.history, '', 'history');
       r.querySelector('.st').style.color = 'var(--muted)';
       macList.insertBefore(r, macList.firstElementChild); trim(macList, 6); flash(r);
       lastClip = { row: r, it: it };
-      say(T.mCopy);
+      if (!online) { say(T.mCopyOff); return; }
+      if (quiet !== true) fly('r', function () { toast('.d-screen', T.tPhone); say(T.mCopy); });
     },
     star: function () {
-      if (!lastClip || !lastClip.row.isConnected) acts.copy();
+      if (!lastClip || !lastClip.row.isConnected) acts.copy(true);
       var c = lastClip; lastClip = null;
       c.row.classList.remove('history');
       setStatus(c.row, ic('star', 'sm') + T.saved);
