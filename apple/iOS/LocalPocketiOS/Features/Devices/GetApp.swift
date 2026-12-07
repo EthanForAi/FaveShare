@@ -9,7 +9,8 @@ struct GetAppAddress: View {
             Text("On your computer, open:").font(.subheadline).foregroundStyle(LP.muted)
             Text(verbatim: GetApp.address)
                 .font(.headline.monospaced()).foregroundStyle(LP.ink)
-                .lineLimit(1).minimumScaleFactor(0.6)
+                // Always whole, on one line: a cut-off address is useless, so the largest text sizes stop growing here.
+                .lineLimit(1).minimumScaleFactor(0.5).dynamicTypeSize(...DynamicTypeSize.accessibility1)
                 .environment(\.layoutDirection, .leftToRight)
                 .textSelection(.enabled)
                 .accessibilityIdentifier("getApp.address")

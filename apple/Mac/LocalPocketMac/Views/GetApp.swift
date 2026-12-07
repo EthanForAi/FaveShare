@@ -27,7 +27,8 @@ struct GetAppLink: View {
         HStack(alignment: .center, spacing: 18) {
             if let qr {
                 Image(decorative: qr, scale: 1).interpolation(.none).resizable()
-                    .frame(width: 148, height: 148)
+                    // 4 points per module: edges fall on whole pixels, so the code stays sharp.
+                    .frame(width: CGFloat(qr.width * 4), height: CGFloat(qr.height * 4))
                     .clipShape(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: LP.radiusM, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
                     .accessibilityElement()
@@ -93,6 +94,7 @@ struct GetAppHelp: View {
                 open = true
             }
             .buttonStyle(.textPill)
+            .padding(.leading, -6)   // the button's own inset, so the link lines up with the text above
             .accessibilityIdentifier("getApp.help")
         }
     }

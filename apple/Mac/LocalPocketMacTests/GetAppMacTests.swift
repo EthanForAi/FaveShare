@@ -37,7 +37,7 @@ final class GetAppMacTests: XCTestCase {
         let dev = startedEnv(core).devices
         _ = await dev.createGroup()
         XCTAssertTrue(dev.showsGetOther)
-        let phone = MockCore(deviceName: "Wen's iPhone", kind: .iphone, hasGroup: false)
+        let phone = MockCore(deviceName: "Wen's iPhone", kind: .iphone)   // in the group, as after accepting (the mock lists only such a peer)
         MockCore.link(core, phone)
         await dev.refresh()
         XCTAssertFalse(dev.others.isEmpty)

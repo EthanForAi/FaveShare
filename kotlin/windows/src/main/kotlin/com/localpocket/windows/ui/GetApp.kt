@@ -124,5 +124,5 @@ fun GetOtherDeviceCard(env: AppEnv) {
 fun GetAppHelp(env: AppEnv) {
     var open by remember { mutableStateOf(false) }
     if (open) GetAppLink(env)
-    else Pill(t("Don't have FaveShare there yet? Get it"), PillKind.TEXT, tag = "getApp.help") { open = true }
+    else Pill(t("Don't have FaveShare there yet? Get it"), PillKind.TEXT, tag = "getApp.help", modifier = Modifier.offset(x = (-6).dp)) { open = true }   // less the button's own inset: in line with the text above
 }

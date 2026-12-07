@@ -60,13 +60,17 @@ enum SnapshotRunner {
                         await capture(window, env: env, to: out.appendingPathComponent("settings-end-\(suffix).png"))
                     }
                 }
-                // The step after Create group, and the help under "Add my device" (drawn on their own: the demo has a phone linked).
-                for (name, view) in [("get-other", AnyView(GetOtherDeviceCard())), ("get-app-link", AnyView(Card(padding: 14) { GetAppLink() }))] {
-                    let host = NSHostingView(rootView: view.environment(env).padding(20).frame(width: 600).background(LP.bg))
-                    host.appearance = NSAppearance(named: appearance)
-                    host.frame = NSRect(origin: .zero, size: host.fittingSize)
-                    host.layoutSubtreeIfNeeded()
-                    captureSheet(host, to: out.appendingPathComponent("\(name)-\(suffix).png"))
+                // The step after Create group and the help under "Add my device": a new Mac with nothing nearby (the demo has a phone linked).
+                let newMac = MockCore(deviceName: "Mac", kind: .mac, seed: false, hasGroup: false)
+                newMac.demoNearby = []
+                let fresh = AppEnvironment(core: newMac)
+                _ = await fresh.devices.createGroup()
+                for (name, view) in [("get-other", AnyView(DevicesScreen().frame(width: 760, height: 520))),
+                                     ("get-help", AnyView(NearbyCard(intro: true, mine: true).padding(20).frame(width: 600))),
+                                     ("get-app-link", AnyView(Card(padding: 14) { GetAppLink() }.padding(20).frame(width: 600)))] {
+                    if let look = NSAppearance(named: appearance) {
+                        await capture(view.environment(fresh).background(LP.bg), appearance: look, to: out.appendingPathComponent("\(name)-\(suffix).png"))
+                    }
                 }
                 if mock {
                     // Nearby invites: the number while waiting, the answer, and an invitation here.

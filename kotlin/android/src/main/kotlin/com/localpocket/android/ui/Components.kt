@@ -215,9 +215,9 @@ fun PillButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 
 /** A plain text button (links such as "This is my first device"). */
 @Composable
-fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Fave.colors.primary, tag: String? = null, enabled: Boolean = true) {
+fun LinkButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Fave.colors.primary, tag: String? = null, enabled: Boolean = true, align: Alignment = Alignment.Center) {
     Box(modifier.fillMaxWidth().heightIn(min = 44.dp).clip(Radius).clickable(enabled = enabled, role = Role.Button, onClick = logged(text, tag, onClick))
-        .then(if (tag != null) Modifier.testTag(tag) else Modifier), Alignment.Center) {
+        .then(if (tag != null) Modifier.testTag(tag) else Modifier), align) {
         Text(text, style = Ty.subSemi, color = color)
     }
 }

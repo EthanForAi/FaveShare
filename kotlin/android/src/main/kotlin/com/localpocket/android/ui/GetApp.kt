@@ -6,6 +6,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -34,5 +35,5 @@ fun GetAppHelp() {
         GetAppAddress()
         Txt(t("Install FaveShare and open it on the same Wi-Fi."), Ty.sub, Fave.colors.muted)
         PillButton(t("Send link"), { platform.shareText(GetApp.URL) }, prominent = true, icon = Icons.Filled.Share, tag = "getApp.send")
-    } else LinkButton(t("Don't have FaveShare there yet? Get it"), { open = true }, tag = "getApp.help")
+    } else LinkButton(t("Don't have FaveShare there yet? Get it"), { open = true }, tag = "getApp.help", align = Alignment.CenterStart)
 }

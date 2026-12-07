@@ -85,9 +85,14 @@ struct Headline: View {
 }
 
 struct Lead: View {
-    let text: LocalizedStringKey
+    let text: LocalizedStringResource
     var body: some View {
-        Text(text).font(.body).foregroundStyle(LP.muted).fixedSize(horizontal: false, vertical: true)
+        // A plain string: a localized Text brings its own language, which wins over typesettingLanguage.
+        Text(verbatim: String(localized: text)).font(.body).foregroundStyle(LP.muted)
+            // German: SwiftUI measures the height with hyphenation but may draw without it, which cut off
+            // the last words ("… auch „Nur ich“" on Add my device). Without hyphenation both agree.
+            .typesettingLanguage(Locale.Language(identifier: "en"), isEnabled: Bundle.main.preferredLocalizations.first == "de")
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -295,7 +300,6 @@ struct GetOtherDeviceStep: View {
         StepPage {
             Label("Your group is ready", systemImage: "checkmark.circle.fill")
                 .font(.subheadline.weight(.semibold)).foregroundStyle(LP.mint)
-                .padding(.top, 20)
                 .accessibilityIdentifier("onboarding.ready")
             Headline(text: "Get FaveShare on your other device")
             Lead(text: "Save it on one, find it on the other.")
@@ -305,7 +309,7 @@ struct GetOtherDeviceStep: View {
                 Image(systemName: "laptopcomputer")
             }
             .font(.system(size: 52, weight: .light)).foregroundStyle(LP.primary)
-            .frame(maxWidth: .infinity).padding(.vertical, 8)
+            .frame(maxWidth: .infinity).padding(.vertical, 4)
             .accessibilityHidden(true)
             Card {
                 GetAppAddress()
