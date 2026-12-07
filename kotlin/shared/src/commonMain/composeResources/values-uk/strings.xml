@@ -116,6 +116,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">Також перенести PDF, фото і скани</string>
     <string name="always">Завжди</string>
     <string name="android_phone">Телефон Android</string>
+    <string name="another_computer_open">Інший комп’ютер? Відкрийте:</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">Інший пристрій припинив синхронізацію з цим Mac. Вибране, уже збережене тут, залишається на цьому Mac.</string>
     <string name="another_of_my_devices">Ще один мій пристрій</string>
     <string name="app_group">Група програм</string>
@@ -210,6 +211,7 @@
     <string name="copy_a_test_file_as_in_finder">Скопіювати тестовий файл (як у Finder)</string>
     <string name="copy_a_test_text">Скопіювати тестовий текст</string>
     <string name="copy_file">Скопіювати файл</string>
+    <string name="copy_link">Скопіювати посилання</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">Скопіюйте щось в іншій програмі, потім поверніться або торкніться «Вставити».</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">Скопіюйте щось у будь-якій програмі — воно з’явиться тут.</string>
     <string name="core">Ядро</string>
@@ -257,6 +259,7 @@
     <string name="devices">Пристрої</string>
     <string name="devices_away">Пристрої поза мережею</string>
     <string name="direct_download">Пряме завантаження</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">Там ще немає FaveShare? Завантажити</string>
     <string name="don_t_record_copies_from">Не записувати копії з</string>
     <string name="done">Готово</string>
     <string name="download">Завантажити</string>
@@ -339,6 +342,7 @@
     <string name="from_x">З %1$s</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Повний доступ до диска ввімкнено. FaveShare лише читає файли Нотаток і ніколи їх не змінює.</string>
     <string name="general">Загальні</string>
+    <string name="get_faveshare_on_your_other_device">Установіть FaveShare на інший пристрій</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Отримає лише те, чим команда ділиться в колекціях команди. Ваше обране залишиться «Лише я».</string>
     <string name="getting_what_you_copied_on_x">Отримуємо те, що ви скопіювали на %1$s…</string>
     <string name="give_the_collection_a_name">Дайте колекції назву.</string>
@@ -386,6 +390,7 @@
     <string name="in_your_sync_group">У вашій групі синхронізації</string>
     <string name="include_completed_reminders">Включити виконані нагадування</string>
     <string name="ingest_share_inbox_now">Обробити вхідні Share зараз</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">Установіть FaveShare і відкрийте його в тій самій мережі Wi-Fi.</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">Установіть FaveShare на iPhone і підключіть його до цієї мережі Wi-Fi.</string>
     <string name="invite">Запросити</string>
     <string name="invite_family">Запросити родину</string>
@@ -541,6 +546,7 @@
     <string name="on_mobile_data_sync_is_waiting">Використовується мобільний інтернет. Синхронізація очікує.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">На Mac відкрийте «Пристрої» й натисніть «Показати код» у розділі «Додати мій пристрій». Цей iPhone отримає все ваше обране.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">На Mac відкрийте FaveShare &gt; «Пристрої». Адреса виглядає так: 192.168.1.20:47600.</string>
+    <string name="on_your_computer_open">На комп’ютері відкрийте:</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">Одне ім'я для всіх ваших пристроїв. Команда бачить його поруч із вашими пристроями та біля обраного, яке ви додаєте до колекцій команди.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Одна підписка діє на iPhone і Mac, перший місяць безкоштовно. Без неї вибране залишається доступним для перегляду й надсилання; збереження нового та синхронізацію призупинено.</string>
     <string name="online">У мережі</string>
@@ -683,6 +689,7 @@
     <string name="save">Зберегти</string>
     <string name="save_clipboard_to_favorites">Зберегти буфер обміну у вибране</string>
     <string name="save_files_to_favorites">Зберегти файли у вибране…</string>
+    <string name="save_it_on_one_find_it_on_the_other">Збережіть на одному — знайдете на іншому.</string>
     <string name="save_once_share_anywhere">Збережіть раз. Діліться де завгодно.</string>
     <string name="save_photos_videos_files_and_replies">Зберігайте фото, відео, файли та відповіді</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Зберігайте текст, фото та файли, які використовуєте повторно. Вони синхронізуються через вашу мережу Wi-Fi. Без облікового запису й хмари.</string>
@@ -709,6 +716,7 @@
     <string name="saving_x_items_in_full_quality">Збереження елементів у повній якості: %1$d…</string>
     <string name="saving_in_full_quality">Збереження в повній якості…</string>
     <string name="scan">Скан</string>
+    <string name="scan_with_your_phone_s_camera">Відскануйте камерою телефона.</string>
     <string name="search">Пошук</string>
     <string name="search_history_5836f2">Пошук в історії</string>
     <string name="search_favorites_from_any_app">Шукайте у вибраному з будь-якої програми</string>
@@ -722,6 +730,7 @@
     <string name="select_an_item_to_see_it_here">Виберіть елемент, щоб побачити його тут.</string>
     <string name="send_activity_log_to_x">Надіслати журнал активності на %1$s</string>
     <string name="send_activity_log_to">Надіслати журнал активності на…</string>
+    <string name="send_link">Надіслати посилання</string>
     <string name="send_to">Надіслати на</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Для надсилання потрібна підписка FaveShare. Відкрийте FaveShare, щоб почати безплатний місяць.</string>
     <string name="sending_to_x">Надсилання на %1$s…</string>
@@ -757,6 +766,7 @@
     <string name="simulated_mac_unlinked">Симульований Mac від’єднано</string>
     <string name="simulated_macbook_linked">Симульований MacBook під’єднано</string>
     <string name="size">Розмір</string>
+    <string name="skip">Пропустити</string>
     <string name="skip_passwords_and_private_copies">Пропускати паролі та приватні копії</string>
     <string name="something_went_wrong_try_again">Щось пішло не так. Спробуйте ще раз.</string>
     <string name="star_something_in_history_drop_a_file_673645">Позначте щось зірочкою в Історії, перетягніть сюди файл або створіть новий елемент.</string>
@@ -843,6 +853,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">Оригіналу більше немає, тому його не можна показати.</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">Інший пристрій не відповів вчасно. Спробуйте ще раз.</string>
     <string name="the_other_device_went_away_it_continues_083754">Інший пристрій вийшов із мережі. Процес продовжиться, коли він повернеться.</string>
+    <string name="then_add_it_here_devices_add_my_device">Потім додайте його тут: Пристрої › Додати мій пристрій.</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">Потім додайте інші свої пристрої та запросіть родину в розділі «Пристрої».</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">Вони бачитимуть лише колекції команди, а не ваше обране «Лише я».</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">Ця версія з App Store зберігає лише назви файлів, скопійованих у Finder. Щоб зберегти файл, перетягніть його у FaveShare або позначте зірочкою й виберіть файл.</string>

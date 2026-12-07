@@ -116,6 +116,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">Ook pdf's, foto's en scans meenemen</string>
     <string name="always">Altijd</string>
     <string name="android_phone">Android-telefoon</string>
+    <string name="another_computer_open">Andere computer? Open:</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">Een ander apparaat synchroniseert niet meer met deze Mac. Favorieten die hier al zijn bewaard, blijven op deze Mac staan.</string>
     <string name="another_of_my_devices">Nog een apparaat van mij</string>
     <string name="app_group">App-groep</string>
@@ -210,6 +211,7 @@
     <string name="copy_a_test_file_as_in_finder">Kopieer een testbestand (zoals in Finder)</string>
     <string name="copy_a_test_text">Kopieer een testtekst</string>
     <string name="copy_file">Kopieer bestand</string>
+    <string name="copy_link">Kopieer link</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">Kopieer iets in een andere app en kom dan terug of tik op Plak.</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">Kopieer iets in een willekeurige app en het verschijnt hier.</string>
     <string name="core">Core</string>
@@ -257,6 +259,7 @@
     <string name="devices">Apparaten</string>
     <string name="devices_away">Apparaten niet in de buurt</string>
     <string name="direct_download">Directe download</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">Daar nog geen FaveShare? Download het</string>
     <string name="don_t_record_copies_from">Bewaar geen kopieën van</string>
     <string name="done">Gereed</string>
     <string name="download">Downloaden</string>
@@ -339,6 +342,7 @@
     <string name="from_x">Van %1$s</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Volledige schijftoegang staat aan. FaveShare leest alleen de bestanden van Notities en wijzigt ze nooit.</string>
     <string name="general">Algemeen</string>
+    <string name="get_faveshare_on_your_other_device">Zet FaveShare op je andere apparaat</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Krijgt alleen wat het team deelt in teamcollecties. Je eigen favorieten blijven Alleen ik.</string>
     <string name="getting_what_you_copied_on_x">Ophalen wat je op %1$s hebt gekopieerd…</string>
     <string name="give_the_collection_a_name">Geef de collectie een naam.</string>
@@ -386,6 +390,7 @@
     <string name="in_your_sync_group">In je synchronisatiegroep</string>
     <string name="include_completed_reminders">Voltooide herinneringen meenemen</string>
     <string name="ingest_share_inbox_now">Verwerk deelinbox nu</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">Installeer FaveShare en open het op hetzelfde wifi-netwerk.</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">Installeer FaveShare op je iPhone en verbind deze met dit wifi-netwerk.</string>
     <string name="invite">Nodig uit</string>
     <string name="invite_family">Familie uitnodigen</string>
@@ -541,6 +546,7 @@
     <string name="on_mobile_data_sync_is_waiting">Op mobiele data. Synchronisatie wacht.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Open op je Mac Apparaten en klik op Code tonen onder Mijn apparaat toevoegen. Deze iPhone krijgt al je favorieten.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Open op je Mac FaveShare &gt; Apparaten. Het adres ziet eruit als 192.168.1.20:47600.</string>
+    <string name="on_your_computer_open">Open op je computer:</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">Eén naam voor al je apparaten. Je team ziet hem naast je apparaten en bij favorieten die je aan teamcollecties toevoegt.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Eén abonnement dekt je iPhone en Mac, na een gratis eerste maand. Zonder abonnement blijven je favorieten zichtbaar en deelbaar; nieuwe bewaren en synchroniseren staat op pauze.</string>
     <string name="online">Online</string>
@@ -683,6 +689,7 @@
     <string name="save">Bewaar</string>
     <string name="save_clipboard_to_favorites">Bewaar klembord in Favorieten</string>
     <string name="save_files_to_favorites">Bewaar bestanden in Favorieten…</string>
+    <string name="save_it_on_one_find_it_on_the_other">Bewaar het op het ene, vind het op het andere.</string>
     <string name="save_once_share_anywhere">Eén keer bewaren. Overal delen.</string>
     <string name="save_photos_videos_files_and_replies">Bewaar foto's, video's, bestanden en antwoorden</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Bewaar de tekst, foto's en bestanden die je hergebruikt. Ze synchroniseren via je eigen wifi. Geen account, geen cloud.</string>
@@ -709,6 +716,7 @@
     <string name="saving_x_items_in_full_quality">Onderdelen bewaren in volledige kwaliteit: %1$d…</string>
     <string name="saving_in_full_quality">Bewaren in volledige kwaliteit…</string>
     <string name="scan">Scan</string>
+    <string name="scan_with_your_phone_s_camera">Scan met de camera van je telefoon.</string>
     <string name="search">Zoek</string>
     <string name="search_history_5836f2">Zoek in geschiedenis</string>
     <string name="search_favorites_from_any_app">Zoek favorieten vanuit elke app</string>
@@ -722,6 +730,7 @@
     <string name="select_an_item_to_see_it_here">Selecteer een onderdeel om dat hier te zien.</string>
     <string name="send_activity_log_to_x">Activiteitenlog naar %1$s sturen</string>
     <string name="send_activity_log_to">Activiteitenlog sturen naar…</string>
+    <string name="send_link">Stuur link</string>
     <string name="send_to">Versturen naar</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Voor versturen heb je een FaveShare-abonnement nodig. Open FaveShare om je gratis maand te starten.</string>
     <string name="sending_to_x">Versturen naar %1$s…</string>
@@ -757,6 +766,7 @@
     <string name="simulated_mac_unlinked">Gesimuleerde Mac ontkoppeld</string>
     <string name="simulated_macbook_linked">Gesimuleerde MacBook gekoppeld</string>
     <string name="size">Grootte</string>
+    <string name="skip">Sla over</string>
     <string name="skip_passwords_and_private_copies">Sla wachtwoorden en privékopieën over</string>
     <string name="something_went_wrong_try_again">Er is iets misgegaan. Probeer het opnieuw.</string>
     <string name="star_something_in_history_drop_a_file_673645">Geef iets in Geschiedenis een ster, sleep een bestand hierheen of maak een nieuwe favoriet.</string>
@@ -843,6 +853,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">Het origineel is weg en kan dus niet worden getoond.</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">Het andere apparaat reageerde niet op tijd. Probeer het opnieuw.</string>
     <string name="the_other_device_went_away_it_continues_083754">Het andere apparaat is niet meer in de buurt. Het gaat verder zodra het terug is.</string>
+    <string name="then_add_it_here_devices_add_my_device">Voeg het daarna hier toe: Apparaten › Mijn apparaat toevoegen.</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">Voeg daarna je andere apparaten toe en nodig familie uit via Apparaten.</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">Ze zien alleen teamcollecties, nooit je Alleen ik-favorieten.</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">Deze App Store-versie bewaart alleen de namen van bestanden die je in Finder kopieert. Om er een te bewaren, sleep je het naar FaveShare of geef je het een ster en kies je het bestand.</string>

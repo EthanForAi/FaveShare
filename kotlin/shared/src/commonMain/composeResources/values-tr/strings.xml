@@ -116,6 +116,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">PDF'leri, fotoğrafları ve taramaları da getir</string>
     <string name="always">Her zaman</string>
     <string name="android_phone">Android telefon</string>
+    <string name="another_computer_open">Başka bir bilgisayar mı? Şunu açın:</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">Başka bir aygıt bu Mac ile eşitlemeyi durdurdu. Burada kayıtlı favoriler bu Mac'te kalır.</string>
     <string name="another_of_my_devices">Cihazlarımdan biri</string>
     <string name="app_group">Uygulama Grubu</string>
@@ -210,6 +211,7 @@
     <string name="copy_a_test_file_as_in_finder">Test Dosyası Kopyala (Finder'daki gibi)</string>
     <string name="copy_a_test_text">Test Metni Kopyala</string>
     <string name="copy_file">Dosyayı kopyala</string>
+    <string name="copy_link">Bağlantıyı kopyala</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">Başka bir uygulamada bir şey kopyalayın, sonra geri dönün veya Yapıştır'a dokunun.</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">Herhangi bir uygulamada bir şey kopyalayın, burada görünsün.</string>
     <string name="core">Çekirdek</string>
@@ -257,6 +259,7 @@
     <string name="devices">Aygıtlar</string>
     <string name="devices_away">Aygıtlar uzakta</string>
     <string name="direct_download">Doğrudan indirme</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">Orada henüz FaveShare yok mu? Edinin</string>
     <string name="don_t_record_copies_from">Şu uygulamalardaki kopyaları kaydetme</string>
     <string name="done">Bitti</string>
     <string name="download">İndir</string>
@@ -339,6 +342,7 @@
     <string name="from_x">%1$s cihazından</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Tam Disk Erişimi açık. FaveShare, Notlar'ın dosyalarını yalnızca okur, asla değiştirmez.</string>
     <string name="general">Genel</string>
+    <string name="get_faveshare_on_your_other_device">FaveShare'i diğer aygıtınıza da yükleyin</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Yalnızca ekibin Ekip koleksiyonlarında paylaştıklarını alır. Kendi favorileriniz Yalnızca ben olarak kalır.</string>
     <string name="getting_what_you_copied_on_x">%1$s cihazında kopyaladığınız alınıyor…</string>
     <string name="give_the_collection_a_name">Koleksiyona bir ad verin.</string>
@@ -386,6 +390,7 @@
     <string name="in_your_sync_group">Eşitleme grubunuzda</string>
     <string name="include_completed_reminders">Tamamlanan anımsatıcıları dahil et</string>
     <string name="ingest_share_inbox_now">Paylaşım gelen kutusunu şimdi işle</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">FaveShare'i yükleyin ve aynı Wi-Fi ağında açın.</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">FaveShare'i iPhone'unuza yükleyin ve bu Wi-Fi ağına bağlayın.</string>
     <string name="invite">Davet et</string>
     <string name="invite_family">Aileyi davet et</string>
@@ -541,6 +546,7 @@
     <string name="on_mobile_data_sync_is_waiting">Mobil veri kullanılıyor. Eşitleme bekliyor.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Mac'inizde Cihazlar'ı açın ve Cihazımı ekle altında Kodu göster'e tıklayın. Bu iPhone tüm favorilerinizi alır.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Mac'inizde FaveShare &gt; Aygıtlar'ı açın. Adres 192.168.1.20:47600 gibi görünür.</string>
+    <string name="on_your_computer_open">Bilgisayarınızda şunu açın:</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">Tüm cihazlarınız için tek bir ad. Ekibiniz bunu cihazlarınızın yanında ve Ekip koleksiyonlarına eklediğiniz favorilerde görür.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Tek abonelik, ücretsiz ilk ayın ardından iPhone'unu ve Mac'ini kapsar. Abonelik olmadan favorilerin görüntülenebilir ve paylaşılabilir kalır; yeni kaydetme ve eşitleme duraklatılır.</string>
     <string name="online">Çevrimiçi</string>
@@ -683,6 +689,7 @@
     <string name="save">Kaydet</string>
     <string name="save_clipboard_to_favorites">Panoyu Favoriler'e Kaydet</string>
     <string name="save_files_to_favorites">Dosyaları Favoriler'e Kaydet…</string>
+    <string name="save_it_on_one_find_it_on_the_other">Birine kaydedin, diğerinde bulun.</string>
     <string name="save_once_share_anywhere">Bir kez kaydet. Her yerde paylaş.</string>
     <string name="save_photos_videos_files_and_replies">Fotoğrafları, videoları, dosyaları ve yanıtları kaydet</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Yeniden kullandığınız metinleri, fotoğrafları ve dosyaları kaydedin. Kendi Wi-Fi ağınız üzerinden eşitlenir. Hesap yok, bulut yok.</string>
@@ -709,6 +716,7 @@
     <string name="saving_x_items_in_full_quality">%1$d öğe tam kalitede kaydediliyor…</string>
     <string name="saving_in_full_quality">Tam kalitede kaydediliyor…</string>
     <string name="scan">Tarama</string>
+    <string name="scan_with_your_phone_s_camera">Telefonunuzun kamerasıyla tarayın.</string>
     <string name="search">Ara</string>
     <string name="search_history_5836f2">Geçmiş'te Ara</string>
     <string name="search_favorites_from_any_app">Favorilerde herhangi bir uygulamadan arayın</string>
@@ -722,6 +730,7 @@
     <string name="select_an_item_to_see_it_here">Burada görmek için bir öğe seçin.</string>
     <string name="send_activity_log_to_x">Etkinlik kaydını %1$s cihazına gönder</string>
     <string name="send_activity_log_to">Etkinlik kaydını gönder…</string>
+    <string name="send_link">Bağlantıyı gönder</string>
     <string name="send_to">Gönder</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Göndermek için FaveShare aboneliği gerekir. Ücretsiz ayını başlatmak için FaveShare'i aç.</string>
     <string name="sending_to_x">%1$s cihazına gönderiliyor…</string>
@@ -757,6 +766,7 @@
     <string name="simulated_mac_unlinked">Simüle edilen Mac bağlantısı kesildi</string>
     <string name="simulated_macbook_linked">Simüle edilen MacBook bağlandı</string>
     <string name="size">Boyut</string>
+    <string name="skip">Atla</string>
     <string name="skip_passwords_and_private_copies">Parolaları ve gizli kopyaları atla</string>
     <string name="something_went_wrong_try_again">Bir şeyler ters gitti. Tekrar deneyin.</string>
     <string name="star_something_in_history_drop_a_file_673645">Geçmiş'te bir öğeyi yıldızlayın, buraya bir dosya bırakın veya yeni bir favori oluşturun.</string>
@@ -843,6 +853,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">Orijinal yok, bu yüzden gösterilemiyor.</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">Diğer aygıt zamanında yanıt vermedi. Tekrar deneyin.</string>
     <string name="the_other_device_went_away_it_continues_083754">Diğer aygıt uzaklaştı. Geri döndüğünde devam eder.</string>
+    <string name="then_add_it_here_devices_add_my_device">Sonra buradan ekleyin: Aygıtlar › Cihazımı ekle.</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">Ardından Aygıtlar'dan diğer aygıtlarınızı ekleyin ve ailenizi davet edin.</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">Yalnızca Ekip koleksiyonlarını görürler, Yalnızca ben favorilerinizi asla görmezler.</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">Bu App Store sürümü, Finder'da kopyaladığınız dosyaların yalnızca adlarını saklar. Birini kaydetmek için FaveShare'e sürükleyin veya yıldızlayıp dosyayı seçin.</string>

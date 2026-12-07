@@ -19,8 +19,8 @@ class ScreensUiTest {
     @get:Rule val rule = createComposeRule()
 
     @Test fun onboardingCreateGroup() {
-        // Case: fresh phone: This is my first device → name (no password) → Create group → Open FaveShare.
-        // Expected: welcome shows the Android headline and no Scan button; no password field; "Your group is ready" with the Add my device hint; tabs after Open; the core has a group with that person name.
+        // Case: fresh phone: This is my first device → name (no password) → Create group → Send link → Done.
+        // Expected: welcome shows the Android headline and no Scan button; no password field; "Your group is ready" and the Get FaveShare step with the address; Send link shares the link and turns Skip into Done; tabs after Done; the core has a group with that person name.
         val h = rule.launch(FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false, hasGroup = false))
         rule.onNodeWithText("Your favorites on all your devices").assertIsDisplayed()
         assertTrue(rule.onAllNodesWithTag("onboarding.scan").fetchSemanticsNodes().isEmpty())
@@ -29,7 +29,13 @@ class ScreensUiTest {
         assertTrue(rule.onAllNodesWithTag("password.field").fetchSemanticsNodes().isEmpty())
         rule.onNodeWithTag("onboarding.create").tap()
         rule.waitText("Your group is ready")
-        rule.onNodeWithText("Now open FaveShare on your other devices, on the same Wi-Fi, and add them from Devices › Add my device.").assertExists()
+        rule.onNodeWithText("Get FaveShare on your other device").assertExists()
+        rule.onNodeWithTag("getApp.address").assertTextEquals("faveshare.wiseengage.ai/get")
+        rule.onNodeWithText("Skip").assertExists()
+        assertTrue(rule.onAllNodesWithTag("onboarding.back").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("getApp.send").tap()
+        assertEquals(listOf("https://faveshare.wiseengage.ai/get"), h.platform.shared)
+        rule.waitText("Done")
         rule.onNodeWithTag("onboarding.open").tap()
         rule.waitUntil(5000) { h.model.onboarding == null }
         rule.onNodeWithTag("tab.favorites").assertIsDisplayed()

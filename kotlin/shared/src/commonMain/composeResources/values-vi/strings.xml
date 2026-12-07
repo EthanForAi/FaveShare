@@ -116,6 +116,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">Đưa cả PDF, ảnh và bản quét vào</string>
     <string name="always">Luôn luôn</string>
     <string name="android_phone">Điện thoại Android</string>
+    <string name="another_computer_open">Máy tính khác? Hãy mở:</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">Một thiết bị khác đã ngừng đồng bộ với Mac này. Các mục yêu thích đã lưu ở đây vẫn ở lại trên Mac này.</string>
     <string name="another_of_my_devices">Một thiết bị khác của tôi</string>
     <string name="app_group">Nhóm app</string>
@@ -210,6 +211,7 @@
     <string name="copy_a_test_file_as_in_finder">Sao chép tệp thử (như trong Finder)</string>
     <string name="copy_a_test_text">Sao chép văn bản thử</string>
     <string name="copy_file">Sao chép tệp</string>
+    <string name="copy_link">Sao chép liên kết</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">Sao chép nội dung trong app khác, rồi quay lại hoặc chạm Dán.</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">Sao chép nội dung bất kỳ trong app nào và nội dung đó sẽ xuất hiện ở đây.</string>
     <string name="core">Lõi</string>
@@ -257,6 +259,7 @@
     <string name="devices">Thiết bị</string>
     <string name="devices_away">Thiết bị ở xa</string>
     <string name="direct_download">Tải xuống trực tiếp</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">Máy đó chưa có FaveShare? Tải về</string>
     <string name="don_t_record_copies_from">Không ghi lại nội dung sao chép từ</string>
     <string name="done">Xong</string>
     <string name="download">Tải về</string>
@@ -339,6 +342,7 @@
     <string name="from_x">Từ %1$s</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">“Quyền truy cập đầy đủ vào ổ đĩa” đã bật. FaveShare chỉ đọc tệp của Ghi chú, không bao giờ thay đổi chúng.</string>
     <string name="general">Chung</string>
+    <string name="get_faveshare_on_your_other_device">Cài FaveShare trên thiết bị khác của bạn</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Chỉ nhận nội dung nhóm chia sẻ trong bộ sưu tập Nhóm. Mục yêu thích của bạn vẫn là Chỉ mình tôi.</string>
     <string name="getting_what_you_copied_on_x">Đang lấy nội dung bạn đã sao chép trên %1$s…</string>
     <string name="give_the_collection_a_name">Hãy đặt tên cho bộ sưu tập.</string>
@@ -386,6 +390,7 @@
     <string name="in_your_sync_group">Trong nhóm đồng bộ của bạn</string>
     <string name="include_completed_reminders">Bao gồm lời nhắc đã xong</string>
     <string name="ingest_share_inbox_now">Nhập ngay hộp thư Chia sẻ</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">Cài đặt FaveShare và mở trên cùng mạng Wi-Fi.</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">Cài đặt FaveShare trên iPhone của bạn và kết nối với Wi-Fi này.</string>
     <string name="invite">Mời</string>
     <string name="invite_family">Mời gia đình</string>
@@ -541,6 +546,7 @@
     <string name="on_mobile_data_sync_is_waiting">Đang dùng dữ liệu di động. Đồng bộ đang chờ.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Trên máy Mac, mở Thiết bị rồi bấm Hiện mã trong Thêm thiết bị của tôi. iPhone này sẽ nhận mọi mục yêu thích.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Trên Mac của bạn, hãy mở FaveShare &gt; Thiết bị. Địa chỉ có dạng 192.168.1.20:47600.</string>
+    <string name="on_your_computer_open">Trên máy tính của bạn, hãy mở:</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">Một tên cho mọi thiết bị của bạn. Thành viên nhóm thấy tên này cạnh thiết bị của bạn và trên mục yêu thích bạn thêm vào bộ sưu tập Nhóm.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">Một gói đăng ký dùng cho cả iPhone và Mac, với tháng đầu miễn phí. Nếu không đăng ký, mục yêu thích của bạn vẫn xem và chia sẻ được; việc lưu mục mới và đồng bộ sẽ tạm dừng.</string>
     <string name="online">Trực tuyến</string>
@@ -683,6 +689,7 @@
     <string name="save">Lưu</string>
     <string name="save_clipboard_to_favorites">Lưu bảng nhớ tạm vào Yêu thích</string>
     <string name="save_files_to_favorites">Lưu tệp vào Yêu thích…</string>
+    <string name="save_it_on_one_find_it_on_the_other">Lưu trên máy này, tìm thấy trên máy kia.</string>
     <string name="save_once_share_anywhere">Lưu một lần. Chia sẻ mọi nơi.</string>
     <string name="save_photos_videos_files_and_replies">Lưu ảnh, video, tệp và câu trả lời</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Lưu văn bản, ảnh và tệp bạn dùng lại. Chúng được đồng bộ qua Wi-Fi của riêng bạn. Không tài khoản, không đám mây.</string>
@@ -709,6 +716,7 @@
     <string name="saving_x_items_in_full_quality">Đang lưu %1$d mục ở chất lượng đầy đủ…</string>
     <string name="saving_in_full_quality">Đang lưu ở chất lượng đầy đủ…</string>
     <string name="scan">Bản quét</string>
+    <string name="scan_with_your_phone_s_camera">Quét bằng camera điện thoại của bạn.</string>
     <string name="search">Tìm kiếm</string>
     <string name="search_history_5836f2">Tìm trong Lịch sử</string>
     <string name="search_favorites_from_any_app">Tìm kiếm mục yêu thích từ bất kỳ app nào</string>
@@ -722,6 +730,7 @@
     <string name="select_an_item_to_see_it_here">Chọn một mục để xem tại đây.</string>
     <string name="send_activity_log_to_x">Gửi nhật ký hoạt động đến %1$s</string>
     <string name="send_activity_log_to">Gửi nhật ký hoạt động đến…</string>
+    <string name="send_link">Gửi liên kết</string>
     <string name="send_to">Gửi tới</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Cần gói đăng ký FaveShare để gửi. Mở FaveShare để bắt đầu tháng miễn phí.</string>
     <string name="sending_to_x">Đang gửi tới %1$s…</string>
@@ -757,6 +766,7 @@
     <string name="simulated_mac_unlinked">Đã hủy liên kết Mac mô phỏng</string>
     <string name="simulated_macbook_linked">Đã liên kết MacBook mô phỏng</string>
     <string name="size">Kích thước</string>
+    <string name="skip">Bỏ qua</string>
     <string name="skip_passwords_and_private_copies">Bỏ qua mật khẩu và nội dung sao chép riêng tư</string>
     <string name="something_went_wrong_try_again">Đã xảy ra lỗi. Hãy thử lại.</string>
     <string name="star_something_in_history_drop_a_file_673645">Gắn dấu sao cho một mục trong Lịch sử, thả tệp vào đây hoặc tạo mục yêu thích mới.</string>
@@ -843,6 +853,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">Bản gốc không còn nữa, nên không thể hiển thị.</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">Thiết bị kia không trả lời kịp. Hãy thử lại.</string>
     <string name="the_other_device_went_away_it_continues_083754">Thiết bị kia đã đi xa. Đồng bộ sẽ tiếp tục khi thiết bị trở lại.</string>
+    <string name="then_add_it_here_devices_add_my_device">Sau đó thêm thiết bị tại đây: Thiết bị › Thêm thiết bị của tôi.</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">Sau đó thêm các thiết bị khác và mời gia đình từ Thiết bị.</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">Họ chỉ thấy bộ sưu tập Nhóm, không bao giờ thấy mục Chỉ mình tôi của bạn.</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">Phiên bản App Store này chỉ giữ tên của các tệp bạn sao chép trong Finder. Để lưu một tệp, hãy kéo tệp vào FaveShare hoặc gắn dấu sao rồi chọn tệp.</string>

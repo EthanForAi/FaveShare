@@ -63,6 +63,8 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
     var versionMismatchDevice by mutableStateOf<String?>(null)
     var memberToRemove by mutableStateOf<DeviceInfo?>(null)
     var startingNewGroup by mutableStateOf(false)
+    /** The step after "Create group" (get FaveShare on the other device), until it is closed or another device is linked. */
+    var showsGetOther by mutableStateOf(false); private set
     var invitable by mutableStateOf<List<NearbyDevice>>(emptyList()); private set
     var incomingInvite by mutableStateOf<IncomingInvite?>(null)
     var outgoing by mutableStateOf<Outgoing?>(null)
@@ -126,7 +128,7 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
     }
 
     suspend fun refresh() {
-        runCatching { core.groupState() }.getOrNull()?.let { group = it }
+        runCatching { core.groupState() }.getOrNull()?.let { group = it; if (others.isNotEmpty()) showsGetOther = false }
         discovery = runCatching { core.discoveryInfo() }.getOrNull()
     }
 
@@ -137,10 +139,16 @@ class DevicesModel(private val core: FaveCore, private val toasts: Toasts) {
         return try {
             core.createGroup(GroupSecret.random(), n?.ifEmpty { null })
             startingNewGroup = false
+            showsGetOther = true
             toasts.show(t("Sync group created. Add your iPhone next."), Toasts.Style.SUCCESS)
             refresh()
             null
         } catch (e: Exception) { message(e) }
+    }
+
+    fun closeGetOther() {
+        ActivityLog.ui("Closed Get FaveShare on your other device")
+        showsGetOther = false
     }
 
     /** Removes one of my own devices (a teammate's devices go only with "Remove <person>"). */

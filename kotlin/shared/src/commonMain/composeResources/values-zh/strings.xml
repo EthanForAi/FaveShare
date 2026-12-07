@@ -116,6 +116,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">同时导入 PDF、照片和扫描件</string>
     <string name="always">总是</string>
     <string name="android_phone">Android 手机</string>
+    <string name="another_computer_open">另一台电脑？请打开：</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">另一台设备已停止与这台 Mac 同步。已保存在这里的收藏会继续保留。</string>
     <string name="another_of_my_devices">我的另一台设备</string>
     <string name="app_group">App 群组</string>
@@ -210,6 +211,7 @@
     <string name="copy_a_test_file_as_in_finder">复制测试文件（如同在访达中）</string>
     <string name="copy_a_test_text">复制测试文字</string>
     <string name="copy_file">复制文件</string>
+    <string name="copy_link">复制链接</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">在其他 App 中复制内容，然后回来或点“粘贴”。</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">在任意应用中复制内容，就会显示在这里。</string>
     <string name="core">核心</string>
@@ -257,6 +259,7 @@
     <string name="devices">设备</string>
     <string name="devices_away">设备不在附近</string>
     <string name="direct_download">官网下载版</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">那台设备上还没有 FaveShare？去下载</string>
     <string name="don_t_record_copies_from">不记录以下应用的复制</string>
     <string name="done">完成</string>
     <string name="download">下载</string>
@@ -339,6 +342,7 @@
     <string name="from_x">来自 %1$s</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">完全磁盘访问权限已开启。FaveShare 只读取备忘录的文件，绝不更改。</string>
     <string name="general">通用</string>
+    <string name="get_faveshare_on_your_other_device">在你的另一台设备上也装上 FaveShare</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">只获得团队在团队收藏夹中共享的内容。你自己的收藏仍为“仅自己”。</string>
     <string name="getting_what_you_copied_on_x">正在获取你在 %1$s 上复制的内容…</string>
     <string name="give_the_collection_a_name">请为收藏夹命名。</string>
@@ -386,6 +390,7 @@
     <string name="in_your_sync_group">你的同步组</string>
     <string name="include_completed_reminders">包括已完成的提醒事项</string>
     <string name="ingest_share_inbox_now">立即导入分享收件箱</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">安装 FaveShare，并在同一 Wi-Fi 下打开。</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">在 iPhone 上安装 FaveShare，并连接到这个 Wi-Fi。</string>
     <string name="invite">邀请</string>
     <string name="invite_family">邀请家人</string>
@@ -541,6 +546,7 @@
     <string name="on_mobile_data_sync_is_waiting">正在使用蜂窝数据，同步已暂停等待。</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">在 Mac 上打开“设备”，在“添加我的设备”下点按“显示代码”。这台 iPhone 会收到你的全部收藏。</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">在 Mac 上打开 FaveShare &gt;“设备”。地址类似 192.168.1.20:47600。</string>
+    <string name="on_your_computer_open">在电脑上打开：</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">你所有设备共用这一个名字。团队成员会在你的设备旁，以及你添加到团队收藏夹的收藏上看到它。</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">一份订阅即可覆盖你的 iPhone 和 Mac，首月免费。未订阅时，你的收藏仍可查看和分享，但无法保存新内容，同步也会暂停。</string>
     <string name="online">在线</string>
@@ -683,6 +689,7 @@
     <string name="save">保存</string>
     <string name="save_clipboard_to_favorites">将剪贴板保存到收藏</string>
     <string name="save_files_to_favorites">将文件保存到收藏…</string>
+    <string name="save_it_on_one_find_it_on_the_other">在一台上保存，在另一台上就能找到。</string>
     <string name="save_once_share_anywhere">保存一次，随处分享。</string>
     <string name="save_photos_videos_files_and_replies">保存照片、视频、文件和回复</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">保存常用的文字、照片和文件，通过你自己的 Wi-Fi 同步。无需账号，不上云。</string>
@@ -709,6 +716,7 @@
     <string name="saving_x_items_in_full_quality">正在以原画质保存 %1$d 项…</string>
     <string name="saving_in_full_quality">正在以原画质保存…</string>
     <string name="scan">扫描件</string>
+    <string name="scan_with_your_phone_s_camera">用手机相机扫描。</string>
     <string name="search">搜索</string>
     <string name="search_history_5836f2">搜索历史记录</string>
     <string name="search_favorites_from_any_app">在任意应用中搜索收藏</string>
@@ -722,6 +730,7 @@
     <string name="select_an_item_to_see_it_here">选择一条记录，在这里查看内容。</string>
     <string name="send_activity_log_to_x">将活动日志发送到 %1$s</string>
     <string name="send_activity_log_to">将活动日志发送到…</string>
+    <string name="send_link">发送链接</string>
     <string name="send_to">发送到</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">发送需要订阅 FaveShare。打开 FaveShare，开始你的免费月。</string>
     <string name="sending_to_x">正在发送到 %1$s…</string>
@@ -757,6 +766,7 @@
     <string name="simulated_mac_unlinked">已取消关联模拟的 Mac</string>
     <string name="simulated_macbook_linked">已关联模拟的 MacBook</string>
     <string name="size">大小</string>
+    <string name="skip">跳过</string>
     <string name="skip_passwords_and_private_copies">跳过密码和私密内容</string>
     <string name="something_went_wrong_try_again">出了点问题，请重试。</string>
     <string name="star_something_in_history_drop_a_file_673645">在历史记录中点星标、把文件拖到这里，或新建一个收藏。</string>
@@ -843,6 +853,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">原文件已不存在，无法显示。</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">对方设备没有及时响应，请重试。</string>
     <string name="the_other_device_went_away_it_continues_083754">另一台设备已离开。它回来后会继续。</string>
+    <string name="then_add_it_here_devices_add_my_device">然后在这里添加：设备 › 添加我的设备。</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">之后可在“设备”中添加你的其他设备并邀请家人。</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">对方只会看到团队收藏夹，看不到你“仅自己”的收藏。</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">App Store 版只记录在访达中复制的文件名称。要保存文件，请把它拖入 FaveShare，或点星标后选择该文件。</string>

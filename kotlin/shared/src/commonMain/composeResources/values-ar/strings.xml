@@ -116,6 +116,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">إحضار ملفات PDF والصور والمستندات الممسوحة أيضًا</string>
     <string name="always">دائمًا</string>
     <string name="android_phone">هاتف Android</string>
+    <string name="another_computer_open">كمبيوتر آخر؟ افتح:</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">توقف جهاز آخر عن المزامنة مع هذا الـ Mac. تبقى المفضلة المحفوظة هنا على هذا الـ Mac.</string>
     <string name="another_of_my_devices">جهاز آخر من أجهزتي</string>
     <string name="app_group">App Group</string>
@@ -210,6 +211,7 @@
     <string name="copy_a_test_file_as_in_finder">نسخ ملف تجريبي (كما في Finder)</string>
     <string name="copy_a_test_text">نسخ نص تجريبي</string>
     <string name="copy_file">نسخ الملف</string>
+    <string name="copy_link">نسخ الرابط</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">انسخ شيئًا في تطبيق آخر، ثم عد أو انقر على لصق.</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">انسخ شيئًا في أي تطبيق وسيظهر هنا.</string>
     <string name="core">النواة</string>
@@ -257,6 +259,7 @@
     <string name="devices">الأجهزة</string>
     <string name="devices_away">الأجهزة بعيدة</string>
     <string name="direct_download">تنزيل مباشر</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">ليس لديك FaveShare على ذلك الجهاز بعد؟ احصل عليه</string>
     <string name="don_t_record_copies_from">عدم تسجيل النسخ من</string>
     <string name="done">تم</string>
     <string name="download">تنزيل</string>
@@ -339,6 +342,7 @@
     <string name="from_x">من %1$s</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">الوصول الكامل إلى القرص مُشغّل. يقرأ FaveShare ملفات الملاحظات فقط ولا يغيّرها أبدًا.</string>
     <string name="general">عام</string>
+    <string name="get_faveshare_on_your_other_device">احصل على FaveShare على جهازك الآخر</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">يحصل فقط على ما يشاركه الفريق في مجموعات الفريق. تبقى مفضلتك «أنا فقط».</string>
     <string name="getting_what_you_copied_on_x">جارٍ جلب ما نسخته على %1$s…</string>
     <string name="give_the_collection_a_name">أعطِ المجموعة اسمًا.</string>
@@ -386,6 +390,7 @@
     <string name="in_your_sync_group">في مجموعة المزامنة</string>
     <string name="include_completed_reminders">تضمين التذكيرات المكتملة</string>
     <string name="ingest_share_inbox_now">استيعاب صندوق المشاركة الآن</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">ثبّت FaveShare وافتحه على شبكة Wi-Fi نفسها.</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">ثبّت FaveShare على iPhone واتصل بشبكة Wi-Fi هذه.</string>
     <string name="invite">دعوة</string>
     <string name="invite_family">دعوة العائلة</string>
@@ -541,6 +546,7 @@
     <string name="on_mobile_data_sync_is_waiting">على بيانات الجوال. المزامنة بالانتظار.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">على جهاز Mac، افتح الأجهزة وانقر «عرض الرمز» تحت «إضافة جهازي». يحصل هذا الـ iPhone على كل مفضلتك.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">على الـ Mac، افتح FaveShare &gt; الأجهزة. يبدو العنوان هكذا: 192.168.1.20:47600.</string>
+    <string name="on_your_computer_open">على الكمبيوتر، افتح:</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">اسم واحد لكل أجهزتك. يراه أعضاء الفريق بجانب أجهزتك وعلى المفضلة التي تضيفها إلى مجموعات الفريق.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">اشتراك واحد يغطي iPhone وMac بعد شهر أول مجاني. بدونه تبقى مفضلتك متاحة للعرض والمشاركة، بينما يتوقف حفظ العناصر الجديدة والمزامنة مؤقتًا.</string>
     <string name="online">متصل</string>
@@ -683,6 +689,7 @@
     <string name="save">حفظ</string>
     <string name="save_clipboard_to_favorites">حفظ الحافظة في المفضلة</string>
     <string name="save_files_to_favorites">حفظ الملفات في المفضلة…</string>
+    <string name="save_it_on_one_find_it_on_the_other">احفظه على جهاز، وتجده على الآخر.</string>
     <string name="save_once_share_anywhere">احفظ مرة واحدة. شارك في أي مكان.</string>
     <string name="save_photos_videos_files_and_replies">احفظ الصور ومقاطع الفيديو والملفات والردود</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">احفظ النصوص والصور والملفات التي تعيد استخدامها. تتم مزامنتها عبر شبكة Wi-Fi الخاصة بك. لا حساب ولا سحابة.</string>
@@ -709,6 +716,7 @@
     <string name="saving_x_items_in_full_quality">جارٍ حفظ %1$d عناصر بجودة كاملة…</string>
     <string name="saving_in_full_quality">جارٍ الحفظ بجودة كاملة…</string>
     <string name="scan">مستند ممسوح</string>
+    <string name="scan_with_your_phone_s_camera">امسح الرمز بكاميرا هاتفك.</string>
     <string name="search">بحث</string>
     <string name="search_history_5836f2">بحث في السجل</string>
     <string name="search_favorites_from_any_app">ابحث في المفضلة من أي تطبيق</string>
@@ -722,6 +730,7 @@
     <string name="select_an_item_to_see_it_here">حدد عنصرًا لعرضه هنا.</string>
     <string name="send_activity_log_to_x">إرسال سجل النشاط إلى %1$s</string>
     <string name="send_activity_log_to">إرسال سجل النشاط إلى…</string>
+    <string name="send_link">إرسال الرابط</string>
     <string name="send_to">إرسال إلى</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">يتطلب الإرسال اشتراكًا في FaveShare. افتح FaveShare لبدء شهرك المجاني.</string>
     <string name="sending_to_x">جارٍ الإرسال إلى %1$s…</string>
@@ -757,6 +766,7 @@
     <string name="simulated_mac_unlinked">تم فصل الـ Mac المحاكى</string>
     <string name="simulated_macbook_linked">تم ربط MacBook محاكى</string>
     <string name="size">الحجم</string>
+    <string name="skip">تخطٍ</string>
     <string name="skip_passwords_and_private_copies">تجاوز كلمات السر والنسخ الخاص</string>
     <string name="something_went_wrong_try_again">حدث خطأ ما. حاول مرة أخرى.</string>
     <string name="star_something_in_history_drop_a_file_673645">ضع نجمة على شيء في السجل، أو أفلت ملفًا هنا، أو أنشئ مفضلة جديدة.</string>
@@ -843,6 +853,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">الأصل لم يعد موجودًا، لذا لا يمكن إظهاره.</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">لم يرد الجهاز الآخر في الوقت المناسب. حاول مرة أخرى.</string>
     <string name="the_other_device_went_away_it_continues_083754">ابتعد الجهاز الآخر. سيتابع عند عودته.</string>
+    <string name="then_add_it_here_devices_add_my_device">ثم أضفه من هنا: الأجهزة › إضافة جهازي.</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">ثم أضف أجهزتك الأخرى وادعُ العائلة من «الأجهزة».</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">سيرون مجموعات الفريق فقط، ولن يروا أبدًا مفضلة «أنا فقط».</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">يحتفظ إصدار App Store هذا بأسماء الملفات التي تنسخها في Finder فقط. لحفظ ملف، اسحبه إلى FaveShare أو ضع عليه نجمة واختر الملف.</string>

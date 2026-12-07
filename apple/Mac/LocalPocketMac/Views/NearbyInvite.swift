@@ -29,6 +29,7 @@ struct NearbyCard: View {
                     .font(.system(size: 12)).foregroundStyle(LP.muted)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("nearby.empty")
+                if mine { GetAppHelp() }
             } else {
                 ForEach(dev.invitable) { d in row(d) }
             }

@@ -120,6 +120,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">Also bring in PDFs, photos and scans</string>
     <string name="always">Always</string>
     <string name="android_phone">Android phone</string>
+    <string name="another_computer_open">Another computer? Open:</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">Another device stopped syncing with this Mac. Favorites already saved here stay on this Mac.</string>
     <string name="another_of_my_devices">Another of my devices</string>
     <string name="app_group">App Group</string>
@@ -215,6 +216,7 @@
     <string name="copy_a_test_file_as_in_finder">Copy a Test File (as in Finder)</string>
     <string name="copy_a_test_text">Copy a Test Text</string>
     <string name="copy_file">Copy file</string>
+    <string name="copy_link">Copy link</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">Copy something in another app, then come back or tap Paste.</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">Copy something in any app and it shows up here.</string>
     <string name="core">Core</string>
@@ -262,6 +264,7 @@
     <string name="devices">Devices</string>
     <string name="devices_away">Devices away</string>
     <string name="direct_download">Direct download</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">Don't have FaveShare there yet? Get it</string>
     <string name="don_t_record_copies_from">Don't record copies from</string>
     <string name="done">Done</string>
     <string name="download">Download</string>
@@ -345,6 +348,7 @@
     <string name="from_x">From %1$s</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">Full Disk Access is on. FaveShare only reads Notes' files, never changes them.</string>
     <string name="general">General</string>
+    <string name="get_faveshare_on_your_other_device">Get FaveShare on your other device</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">Gets only what teammates share in Team collections. Your own favorites stay Only me.</string>
     <string name="getting_what_you_copied_on_x">Getting what you copied on %1$s…</string>
     <string name="give_the_collection_a_name">Give the collection a name.</string>
@@ -392,6 +396,7 @@
     <string name="in_your_sync_group">In your sync group</string>
     <string name="include_completed_reminders">Include completed reminders</string>
     <string name="ingest_share_inbox_now">Ingest Share inbox now</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">Install FaveShare and open it on the same Wi-Fi.</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">Install FaveShare on your iPhone and connect it to this Wi-Fi.</string>
     <string name="invite">Invite</string>
     <string name="invite_family">Invite family</string>
@@ -547,6 +552,7 @@
     <string name="on_mobile_data_sync_is_waiting">On mobile data. Sync is waiting.</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">On your Mac, open Devices and click Show code under Add my device. This iPhone gets all your favorites.</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">On your Mac, open FaveShare &gt; Devices. The address looks like 192.168.1.20:47600.</string>
+    <string name="on_your_computer_open">On your computer, open:</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">One name for all your devices. Teammates see it next to your devices and on favorites you add to Team collections.</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">One subscription covers your iPhone and Mac, after a free first month. Without it your favorites stay viewable and shareable; saving new ones and syncing are paused.</string>
     <string name="online">Online</string>
@@ -689,6 +695,7 @@
     <string name="save">Save</string>
     <string name="save_clipboard_to_favorites">Save Clipboard to Favorites</string>
     <string name="save_files_to_favorites">Save Files to Favorites…</string>
+    <string name="save_it_on_one_find_it_on_the_other">Save it on one, find it on the other.</string>
     <string name="save_once_share_anywhere">Save once. Share anywhere.</string>
     <string name="save_photos_videos_files_and_replies">Save photos, videos, files and replies</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">Save the text, photos and files you reuse. They sync over your own Wi-Fi. No account, no cloud.</string>
@@ -715,6 +722,7 @@
     <string name="saving_x_items_in_full_quality">Saving %1$d items in full quality…</string>
     <string name="saving_in_full_quality">Saving in full quality…</string>
     <string name="scan">Scan</string>
+    <string name="scan_with_your_phone_s_camera">Scan with your phone's camera.</string>
     <string name="search">Search</string>
     <string name="search_history_5836f2">Search History</string>
     <string name="search_favorites_from_any_app">Search favorites from any app</string>
@@ -728,6 +736,7 @@
     <string name="select_an_item_to_see_it_here">Select an item to see it here.</string>
     <string name="send_activity_log_to_x">Send activity log to %1$s</string>
     <string name="send_activity_log_to">Send activity log to…</string>
+    <string name="send_link">Send link</string>
     <string name="send_to">Send to</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">Sending needs a FaveShare subscription. Open FaveShare to start your free month.</string>
     <string name="sending_to_x">Sending to %1$s…</string>
@@ -763,6 +772,7 @@
     <string name="simulated_mac_unlinked">Simulated Mac unlinked</string>
     <string name="simulated_macbook_linked">Simulated MacBook linked</string>
     <string name="size">Size</string>
+    <string name="skip">Skip</string>
     <string name="skip_passwords_and_private_copies">Skip passwords and private copies</string>
     <string name="something_went_wrong_try_again">Something went wrong. Try again.</string>
     <string name="star_something_in_history_drop_a_file_673645">Star something in History, drop a file here, or make a new favorite.</string>
@@ -849,6 +859,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">The original is gone, so it can't be shown.</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">The other device didn't answer in time. Try again.</string>
     <string name="the_other_device_went_away_it_continues_083754">The other device went away. It continues when it is back.</string>
+    <string name="then_add_it_here_devices_add_my_device">Then add it here: Devices › Add my device.</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">Then add your other devices and invite family from Devices.</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">They'll see only Team collections, never your Only me favorites.</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">This App Store version keeps only the names of files you copy in Finder. To save one, drag it into FaveShare or star it and pick the file.</string>

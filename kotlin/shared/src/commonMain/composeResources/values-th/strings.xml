@@ -116,6 +116,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">นำ PDF รูปภาพ และงานสแกนเข้ามาด้วย</string>
     <string name="always">เสมอ</string>
     <string name="android_phone">โทรศัพท์ Android</string>
+    <string name="another_computer_open">คอมพิวเตอร์อีกเครื่อง? ให้เปิด:</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">อุปกรณ์อื่นหยุดซิงค์กับ Mac เครื่องนี้แล้ว รายการโปรดที่บันทึกไว้ที่นี่จะยังอยู่ใน Mac เครื่องนี้</string>
     <string name="another_of_my_devices">อุปกรณ์อีกเครื่องของฉัน</string>
     <string name="app_group">App Group</string>
@@ -210,6 +211,7 @@
     <string name="copy_a_test_file_as_in_finder">คัดลอกไฟล์ทดสอบ (เหมือนใน Finder)</string>
     <string name="copy_a_test_text">คัดลอกข้อความทดสอบ</string>
     <string name="copy_file">คัดลอกไฟล์</string>
+    <string name="copy_link">คัดลอกลิงก์</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">คัดลอกบางสิ่งในแอปอื่น แล้วกลับมาหรือแตะวาง</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">คัดลอกสิ่งใดก็ได้ในแอปใดก็ได้ แล้วจะแสดงที่นี่</string>
     <string name="core">คอร์</string>
@@ -257,6 +259,7 @@
     <string name="devices">อุปกรณ์</string>
     <string name="devices_away">อุปกรณ์ไม่อยู่ใกล้</string>
     <string name="direct_download">ดาวน์โหลดโดยตรง</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">ยังไม่มี FaveShare ในเครื่องนั้น? ดาวน์โหลด</string>
     <string name="don_t_record_copies_from">ไม่บันทึกสิ่งที่คัดลอกจาก</string>
     <string name="done">เสร็จสิ้น</string>
     <string name="download">ดาวน์โหลด</string>
@@ -339,6 +342,7 @@
     <string name="from_x">จาก %1$s</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">“การเข้าถึงดิสก์ทั้งหมด”เปิดอยู่ FaveShare แค่อ่านไฟล์ของโน้ต ไม่เปลี่ยนแปลงเลย</string>
     <string name="general">ทั่วไป</string>
+    <string name="get_faveshare_on_your_other_device">ติดตั้ง FaveShare บนอุปกรณ์อีกเครื่องของคุณ</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">ได้รับเฉพาะสิ่งที่ทีมแชร์ในคอลเลกชันของทีม รายการโปรดของคุณยังเป็นแบบเฉพาะฉัน</string>
     <string name="getting_what_you_copied_on_x">กำลังดึงสิ่งที่คุณคัดลอกบน %1$s…</string>
     <string name="give_the_collection_a_name">ตั้งชื่อคอลเลกชัน</string>
@@ -386,6 +390,7 @@
     <string name="in_your_sync_group">อยู่ในกลุ่มซิงค์ของคุณ</string>
     <string name="include_completed_reminders">รวมเตือนความจำที่เสร็จแล้ว</string>
     <string name="ingest_share_inbox_now">นำเข้ากล่องข้อความแชร์ทันที</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">ติดตั้ง FaveShare แล้วเปิดบน Wi-Fi เดียวกัน</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">ติดตั้ง FaveShare บน iPhone ของคุณและเชื่อมต่อกับ Wi-Fi นี้</string>
     <string name="invite">เชิญ</string>
     <string name="invite_family">เชิญครอบครัว</string>
@@ -541,6 +546,7 @@
     <string name="on_mobile_data_sync_is_waiting">ใช้ข้อมูลเซลลูลาร์อยู่ การซิงค์กำลังรอ</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">บน Mac เปิด อุปกรณ์ แล้วคลิก แสดงรหัส ใต้ เพิ่มอุปกรณ์ของฉัน iPhone เครื่องนี้จะได้รับรายการโปรดทั้งหมด</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">บน Mac ของคุณ เปิด FaveShare &gt; อุปกรณ์ ที่อยู่จะมีลักษณะเช่น 192.168.1.20:47600</string>
+    <string name="on_your_computer_open">บนคอมพิวเตอร์ของคุณ ให้เปิด:</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">ชื่อเดียวสำหรับอุปกรณ์ทั้งหมดของคุณ เพื่อนร่วมทีมจะเห็นชื่อนี้ข้างอุปกรณ์ของคุณและในรายการโปรดที่คุณเพิ่มลงในคอลเลกชันของทีม</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">การสมัครสมาชิกครั้งเดียวใช้ได้ทั้ง iPhone และ Mac โดยเดือนแรกฟรี หากไม่สมัคร รายการโปรดของคุณยังดูและแชร์ได้ แต่การบันทึกรายการใหม่และการซิงค์จะหยุดชั่วคราว</string>
     <string name="online">ออนไลน์</string>
@@ -683,6 +689,7 @@
     <string name="save">บันทึก</string>
     <string name="save_clipboard_to_favorites">บันทึกคลิปบอร์ดลงรายการโปรด</string>
     <string name="save_files_to_favorites">บันทึกไฟล์ลงรายการโปรด…</string>
+    <string name="save_it_on_one_find_it_on_the_other">บันทึกไว้ในเครื่องหนึ่ง เปิดหาได้ในอีกเครื่อง</string>
     <string name="save_once_share_anywhere">บันทึกครั้งเดียว แชร์ได้ทุกที่</string>
     <string name="save_photos_videos_files_and_replies">บันทึกรูปภาพ วิดีโอ ไฟล์ และข้อความตอบกลับ</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">บันทึกข้อความ รูปภาพ และไฟล์ที่คุณใช้ซ้ำ รายการจะซิงค์ผ่าน Wi-Fi ของคุณเอง ไม่ต้องมีบัญชี ไม่ใช้คลาวด์</string>
@@ -709,6 +716,7 @@
     <string name="saving_x_items_in_full_quality">กำลังบันทึก %1$d รายการในคุณภาพเต็ม…</string>
     <string name="saving_in_full_quality">กำลังบันทึกในคุณภาพเต็ม…</string>
     <string name="scan">งานสแกน</string>
+    <string name="scan_with_your_phone_s_camera">สแกนด้วยกล้องโทรศัพท์ของคุณ</string>
     <string name="search">ค้นหา</string>
     <string name="search_history_5836f2">ค้นหาประวัติ</string>
     <string name="search_favorites_from_any_app">ค้นหารายการโปรดจากแอปใดก็ได้</string>
@@ -722,6 +730,7 @@
     <string name="select_an_item_to_see_it_here">เลือกรายการเพื่อดูที่นี่</string>
     <string name="send_activity_log_to_x">ส่งบันทึกกิจกรรมไปที่ %1$s</string>
     <string name="send_activity_log_to">ส่งบันทึกกิจกรรมไปที่…</string>
+    <string name="send_link">ส่งลิงก์</string>
     <string name="send_to">ส่งไปที่</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">การส่งต้องใช้การสมัครสมาชิก FaveShare เปิด FaveShare เพื่อเริ่มเดือนฟรีของคุณ</string>
     <string name="sending_to_x">กำลังส่งไปที่ %1$s…</string>
@@ -757,6 +766,7 @@
     <string name="simulated_mac_unlinked">ยกเลิกการเชื่อมโยง Mac จำลองแล้ว</string>
     <string name="simulated_macbook_linked">เชื่อมโยง MacBook จำลองแล้ว</string>
     <string name="size">ขนาด</string>
+    <string name="skip">ข้าม</string>
     <string name="skip_passwords_and_private_copies">ข้ามรหัสผ่านและสิ่งที่คัดลอกที่เป็นส่วนตัว</string>
     <string name="something_went_wrong_try_again">เกิดข้อผิดพลาด ลองอีกครั้ง</string>
     <string name="star_something_in_history_drop_a_file_673645">ติดดาวรายการในประวัติ วางไฟล์ที่นี่ หรือสร้างรายการโปรดใหม่</string>
@@ -843,6 +853,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">ไม่มีต้นฉบับแล้ว จึงแสดงไม่ได้</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">อุปกรณ์อีกเครื่องไม่ตอบสนองทันเวลา ลองอีกครั้ง</string>
     <string name="the_other_device_went_away_it_continues_083754">อุปกรณ์อีกเครื่องไม่อยู่ใกล้แล้ว จะดำเนินการต่อเมื่อกลับมา</string>
+    <string name="then_add_it_here_devices_add_my_device">จากนั้นเพิ่มที่นี่: อุปกรณ์ › เพิ่มอุปกรณ์ของฉัน</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">จากนั้นเพิ่มอุปกรณ์อื่นของคุณและเชิญครอบครัวได้จาก อุปกรณ์</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">เขาจะเห็นเฉพาะคอลเลกชันของทีม ไม่เห็นรายการโปรดแบบเฉพาะฉันของคุณ</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">FaveShare เวอร์ชัน App Store นี้เก็บเฉพาะชื่อไฟล์ที่คุณคัดลอกใน Finder หากต้องการบันทึกไฟล์ ให้ลากเข้า FaveShare หรือติดดาวแล้วเลือกไฟล์</string>

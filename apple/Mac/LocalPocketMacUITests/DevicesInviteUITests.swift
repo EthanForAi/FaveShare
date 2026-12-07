@@ -231,15 +231,23 @@ final class DevicesInviteUITests: XCTestCase {
     }
 
     func testCreateGroupAsksNoPassword() {
-        // Case: a Mac without a group: This is my first device › Create group.
-        // Expected: no password field; Create group works right away and the group screen shows.
+        // Case: a Mac without a group: This is my first device › Create group › Skip.
+        // Expected: no password field; Create group works right away and shows the Get FaveShare step (QR code and
+        // address); Skip → the group screen.
         launch(["-LPMockNoGroup", "YES"])
         XCTAssertTrue(app.buttons["welcome.firstDevice"].waitForExistence(timeout: 10))
         app.buttons["welcome.firstDevice"].click()
         XCTAssertTrue(app.buttons["create.submit"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.secureTextFields.count, 0)
         app.buttons["create.submit"].click()
+        let close = app.buttons["getApp.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["getApp.qr"].exists)
+        XCTAssertTrue(app.staticTexts["getApp.address"].exists)
+        XCTAssertFalse(app.buttons["devices.leave"].exists)
+        reveal(close).click()
         XCTAssertTrue(app.buttons["devices.leave"].waitForExistence(timeout: 10))
+        XCTAssertFalse(close.exists)
     }
 
     // MARK: Subscription gate

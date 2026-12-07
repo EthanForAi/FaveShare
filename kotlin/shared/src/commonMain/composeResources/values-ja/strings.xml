@@ -116,6 +116,7 @@
     <string name="also_bring_in_pdfs_photos_and_scans">PDF、写真、スキャンも読み込む</string>
     <string name="always">常に</string>
     <string name="android_phone">Androidスマートフォン</string>
+    <string name="another_computer_open">別のコンピュータでは次を開いてください：</string>
     <string name="another_device_stopped_syncing_with_this_b7ce09">別のデバイスがこのMacとの同期を停止しました。ここにすでに保存されているお気に入りは、このMacに残ります。</string>
     <string name="another_of_my_devices">自分の別のデバイス</string>
     <string name="app_group">App Group</string>
@@ -210,6 +211,7 @@
     <string name="copy_a_test_file_as_in_finder">テストファイルをコピー(Finderと同様)</string>
     <string name="copy_a_test_text">テストテキストをコピー</string>
     <string name="copy_file">ファイルをコピー</string>
+    <string name="copy_link">リンクをコピー</string>
     <string name="copy_something_in_another_app_then_come_3dbf1c">ほかのAppで何かをコピーしてから戻るか、「ペースト」をタップしてください。</string>
     <string name="copy_something_in_any_app_and_it_shows_a9cbee">どのAppでも何かをコピーすると、ここに表示されます。</string>
     <string name="core">コア</string>
@@ -257,6 +259,7 @@
     <string name="devices">デバイス</string>
     <string name="devices_away">デバイスが離れています</string>
     <string name="direct_download">直接ダウンロード</string>
+    <string name="don_t_have_faveshare_there_yet_get_it">まだFaveShareが入っていませんか？入手する</string>
     <string name="don_t_record_copies_from">次のAppのコピーを記録しない</string>
     <string name="done">完了</string>
     <string name="download">ダウンロード</string>
@@ -339,6 +342,7 @@
     <string name="from_x">%1$sから</string>
     <string name="full_disk_access_is_on_faveshare_only_b0a09e">フルディスクアクセスはオンです。FaveShareはメモのファイルを読むだけで、変更することはありません。</string>
     <string name="general">一般</string>
+    <string name="get_faveshare_on_your_other_device">もう1台のデバイスにもFaveShareを</string>
     <string name="gets_only_what_teammates_share_in_team_c4780c">チームのコレクションで共有されたものだけが届きます。自分のお気に入りは「自分のみ」のままです。</string>
     <string name="getting_what_you_copied_on_x">%1$s でコピーしたものを取得中…</string>
     <string name="give_the_collection_a_name">コレクションに名前を付けてください。</string>
@@ -386,6 +390,7 @@
     <string name="in_your_sync_group">同期グループ内</string>
     <string name="include_completed_reminders">完了したリマインダーも含める</string>
     <string name="ingest_share_inbox_now">Share受信ボックスを今すぐ取り込む</string>
+    <string name="install_faveshare_and_open_it_on_the_1cfa71">FaveShareをインストールして、同じWi-Fiで開いてください。</string>
     <string name="install_faveshare_on_your_iphone_and_4b04ae">お使いのiPhoneにFaveShareをインストールし、このWi-Fiに接続してください。</string>
     <string name="invite">招待</string>
     <string name="invite_family">家族を招待</string>
@@ -541,6 +546,7 @@
     <string name="on_mobile_data_sync_is_waiting">モバイルデータ通信中。同期は待機しています。</string>
     <string name="on_your_mac_open_devices_and_click_show_2563ed">Macで「デバイス」を開き、「自分のデバイスを追加」の「コードを表示」をクリックします。このiPhoneにすべてのお気に入りが届きます。</string>
     <string name="on_your_mac_open_faveshare_devices_the_186540">Macで、FaveShare &gt; デバイスを開きます。アドレスは192.168.1.20:47600のような形式です。</string>
+    <string name="on_your_computer_open">コンピュータで次を開いてください：</string>
     <string name="one_name_for_all_your_devices_teammates_f6e089">すべてのデバイスで共通の名前です。チームメンバーには、あなたのデバイスの横と、チームのコレクションに追加したお気に入りに表示されます。</string>
     <string name="one_subscription_covers_your_iphone_and_789f93">1つのサブスクリプションで iPhone と Mac の両方をご利用いただけます（最初の1か月は無料）。未登録の場合も、お気に入りの表示と共有はできますが、新規保存と同期は一時停止されます。</string>
     <string name="online">オンライン</string>
@@ -683,6 +689,7 @@
     <string name="save">保存</string>
     <string name="save_clipboard_to_favorites">クリップボードをお気に入りに保存</string>
     <string name="save_files_to_favorites">ファイルをお気に入りに保存…</string>
+    <string name="save_it_on_one_find_it_on_the_other">1台で保存すれば、もう1台でも見つかります。</string>
     <string name="save_once_share_anywhere">一度保存して、どこでも共有。</string>
     <string name="save_photos_videos_files_and_replies">写真、ビデオ、ファイル、返信を保存</string>
     <string name="save_the_text_photos_and_files_you_reuse_37a9e5">使い回すテキスト、写真、ファイルを保存します。自分のWi-Fiで同期されます。アカウントもクラウドも不要です。</string>
@@ -709,6 +716,7 @@
     <string name="saving_x_items_in_full_quality">%1$d項目をフル品質で保存中…</string>
     <string name="saving_in_full_quality">フル品質で保存中…</string>
     <string name="scan">スキャン</string>
+    <string name="scan_with_your_phone_s_camera">電話のカメラでスキャンしてください。</string>
     <string name="search">検索</string>
     <string name="search_history_5836f2">履歴を検索</string>
     <string name="search_favorites_from_any_app">どのAppからでもお気に入りを検索</string>
@@ -722,6 +730,7 @@
     <string name="select_an_item_to_see_it_here">項目を選択すると、ここに表示されます。</string>
     <string name="send_activity_log_to_x">アクティビティログを%1$sに送信</string>
     <string name="send_activity_log_to">アクティビティログを送信…</string>
+    <string name="send_link">リンクを送信</string>
     <string name="send_to">送信先</string>
     <string name="sending_needs_a_faveshare_subscription_bf5860">送信には FaveShare のサブスクリプションが必要です。FaveShare を開いて無料の1か月を始めましょう。</string>
     <string name="sending_to_x">%1$sに送信中…</string>
@@ -757,6 +766,7 @@
     <string name="simulated_mac_unlinked">シミュレートしたMacのリンクを解除しました</string>
     <string name="simulated_macbook_linked">シミュレートしたMacBookをリンクしました</string>
     <string name="size">サイズ</string>
+    <string name="skip">スキップ</string>
     <string name="skip_passwords_and_private_copies">パスワードとプライベートなコピーをスキップ</string>
     <string name="something_went_wrong_try_again">問題が発生しました。もう一度お試しください。</string>
     <string name="star_something_in_history_drop_a_file_673645">履歴の項目にスターを付けるか、ここにファイルをドロップするか、新規お気に入りを作成してください。</string>
@@ -843,6 +853,7 @@
     <string name="the_original_is_gone_so_it_can_t_be_c5054e">元のファイルがないため、表示できません。</string>
     <string name="the_other_device_didn_t_answer_in_time_7d53ee">もう一方のデバイスが時間内に応答しませんでした。もう一度お試しください。</string>
     <string name="the_other_device_went_away_it_continues_083754">もう一方のデバイスが離れました。戻ると再開します。</string>
+    <string name="then_add_it_here_devices_add_my_device">次に、ここで追加します：デバイス › 自分のデバイスを追加</string>
     <string name="then_add_your_other_devices_and_invite_c1c1d5">そのあと「デバイス」でほかのデバイスを追加したり、家族を招待したりできます。</string>
     <string name="they_ll_see_only_team_collections_never_9e71c9">表示されるのはチームのコレクションだけで、「自分のみ」のお気に入りは見えません。</string>
     <string name="this_app_store_version_keeps_only_the_fb5af8">このApp Store版では、Finderでコピーしたファイルの名前のみが保持されます。保存するには、FaveShareにドラッグするか、スターを付けてファイルを選択してください。</string>

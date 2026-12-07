@@ -22,6 +22,8 @@ struct DevicesScreen: View {
                     if dev.showsStartScreen {
                         // New, left or removed: the same start page and choices as the iPhone.
                         MacWelcome()
+                    } else if dev.showsGetOther {
+                        GetOtherDeviceCard()
                     } else {
                         let people = dev.group.people
                         let others = people.filter { !$0.isMe }

@@ -32,6 +32,7 @@ import com.localpocket.android.l10n.tf
 import com.localpocket.android.model.AppModel
 import com.localpocket.android.model.OnboardingEntry
 import com.localpocket.core.*
+import com.localpocket.shared.GetApp
 import com.localpocket.shared.theme.Fave
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -39,7 +40,8 @@ import kotlinx.coroutines.launch
 /** Onboarding steps (same as the iPhone). */
 sealed interface Step {
     data object Create : Step
-    data class Joined(val created: Boolean) : Step
+    /** The group exists: now FaveShare on the other device. */
+    data object GetOther : Step
     data class Nearby(val mine: Boolean) : Step
     data object AskToJoin : Step
 }
@@ -52,18 +54,18 @@ sealed interface Step {
 fun OnboardingFlow(model: AppModel, entry: OnboardingEntry) {
     val path = remember { mutableStateListOf<Step>() }
     val top = path.lastOrNull()
-    BackHandler(top != null && top !is Step.Joined) { path.removeAt(path.lastIndex) }
+    BackHandler(top != null && top != Step.GetOther) { path.removeAt(path.lastIndex) }
     val push: (Step) -> Unit = { path.add(it) }
-    LaunchedEffect(top) { com.localpocket.core.ActivityLog.screen("Onboarding step ${when (top) { null -> if (entry == OnboardingEntry.REMOVED) "removed" else "welcome"; Step.Create -> "create"; is Step.Joined -> "joined"; is Step.Nearby -> if (top.mine) "add my device" else "invite nearby"; Step.AskToJoin -> "ask to join"; else -> top.toString() }}") }
+    LaunchedEffect(top) { com.localpocket.core.ActivityLog.screen("Onboarding step ${when (top) { null -> if (entry == OnboardingEntry.REMOVED) "removed" else "welcome"; Step.Create -> "create"; Step.GetOther -> "group created (get it on the other device)"; is Step.Nearby -> if (top.mine) "add my device" else "invite nearby"; Step.AskToJoin -> "ask to join"; else -> top.toString() }}") }
     Box(Modifier.fillMaxSize().background(Fave.colors.bg)) {
         when (top) {
             null -> WelcomeStep(model, entry == OnboardingEntry.REMOVED, push)
             Step.Create -> CreateGroupStep(model, push)
-            is Step.Joined -> JoinedStep(model, top.created)
+            Step.GetOther -> GetOtherDeviceStep(model)
             is Step.Nearby -> NearbyStep(model, top.mine)
             Step.AskToJoin -> AskToJoinStep(model)
         }
-        if (top != null && top !is Step.Joined) IconButton({ path.removeAt(path.lastIndex) }, Modifier.statusBarsPadding().padding(4.dp).testTag("onboarding.back")) {
+        if (top != null && top != Step.GetOther) IconButton({ path.removeAt(path.lastIndex) }, Modifier.statusBarsPadding().padding(4.dp).testTag("onboarding.back")) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Back"), tint = Fave.colors.ink)
         }
     }
@@ -163,29 +165,41 @@ private fun CreateGroupStep(model: AppModel, push: (Step) -> Unit) {
             scope.launch {
                 val e = model.createGroup(name)
                 busy = false
-                if (e != null) error = e else push(Step.Joined(true))
+                if (e != null) error = e else push(Step.GetOther)
             }
         }, enabled = !busy, tag = "onboarding.create")
     }
 }
 
+/** The group exists: now FaveShare on the other device. An address to type there, or send the link. */
 @Composable
-private fun JoinedStep(model: AppModel, created: Boolean) {
+private fun GetOtherDeviceStep(model: AppModel) {
     val c = Fave.colors
     val scope = rememberCoroutineScope()
-    var count by remember { mutableIntStateOf(0) }
-    var progress by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) { model.reloadGroup(); progress = 1f }
-    LaunchedEffect(model.libraryVersion) { count = runCatching { model.core.counts().all }.getOrDefault(0) }
+    val platform = LocalPlatform.current
+    // The link was sent, so leaving is "Done", not "Skip".
+    var sent by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { model.reloadGroup() }
     StepPage({
-        Radar(Icons.Filled.Check, c.mint, false)
-        Headline(if (created) t("Your group is ready") else t("You are in"))
-        Lead(if (created) t("Now open FaveShare on your other devices, on the same Wi-Fi, and add them from Devices › Add my device.")
-            else tf("Your %@ and this iPhone now trust each other.", model.otherDeviceName()))
-        if (!created) Card {
-            Txt(tf("%lld favorites on this iPhone", count), Ty.headline, modifier = Modifier.testTag("onboarding.count"))
-            ProgressBar(progress, c.mint)
-            Txt(t("Text and previews first. Big files download when you open them."), Ty.foot, c.muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.CheckCircle, null, Modifier.size(18.dp), tint = c.mint)
+            Txt(t("Your group is ready"), Ty.subSemi, c.mint)
         }
-    }) { BigButton(t("Open FaveShare"), { scope.launch { model.finishOnboarding() } }, tag = "onboarding.open") }
+        Headline(t("Get FaveShare on your other device"))
+        Lead(t("Save it on one, find it on the other."))
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
+            Icon(Icons.Outlined.Smartphone, null, Modifier.size(56.dp), tint = c.primary)
+            Icon(Icons.Outlined.SyncAlt, null, Modifier.size(24.dp), tint = c.muted)
+            Icon(Icons.Outlined.Computer, null, Modifier.size(64.dp), tint = c.primary)
+        }
+        Card {
+            GetAppAddress()
+            HorizontalDivider(color = c.line)
+            Txt(t("Install FaveShare and open it on the same Wi-Fi."), Ty.sub)
+            Txt(t("Then add it here: Devices › Add my device."), Ty.sub)
+        }
+    }) {
+        BigButton(t("Send link"), { platform.shareText(GetApp.URL); sent = true }, icon = Icons.Filled.Share, tag = "getApp.send")
+        BigButton(if (sent) t("Done") else t("Skip"), { scope.launch { model.finishOnboarding() } }, kind = BigKind.GHOST, tag = "onboarding.open")
+    }
 }

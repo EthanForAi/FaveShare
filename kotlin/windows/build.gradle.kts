@@ -27,6 +27,8 @@ dependencies {
     implementation("org.jmdns:jmdns:3.6.1")
     testImplementation(kotlin("test-junit5"))
     testImplementation(libs.kotlinx.coroutines.test)
+    // Reads the Get FaveShare QR code back (tests only).
+    testImplementation("com.google.zxing:core:3.5.3")
     @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
     testImplementation(compose.uiTest)
 }
