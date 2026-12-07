@@ -1,6 +1,7 @@
 .DS_Store
 core/target/
 apple/**/build/
+apple/**/build-*/
 apple/**/DerivedData/
 apple/**/*.xcodeproj/xcuserdata/
 apple/**/*.xcworkspace/xcuserdata/
