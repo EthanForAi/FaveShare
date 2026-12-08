@@ -262,6 +262,7 @@ final class AppModel {
     /// Scene became active (also right after launch).
     func didBecomeActive() async {
         ActivityLog.info("life", "Foreground")
+        ShareService.removeOldOutgoing()
         await start()
         if onboarding == nil {
             // Before anything slow (StoreKit, invites, nearby, the Share inbox): what was just
