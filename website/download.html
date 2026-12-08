@@ -4,36 +4,70 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Download FaveShare for iPhone, Mac, Android and Windows</title>
-<meta name="description" content="FaveShare for iPhone and Mac (App Store), Android (Google Play) and Windows. iPhone and Mac: free for the first month, then $0.99 a month. Android and Windows are free. System requirements, and how to set up your devices in a minute.">
+<meta name="description" content="Download FaveShare. iPhone and Mac on the App Store: first month free, then $0.99 a month. Android on Google Play and Windows: free, everything included.">
+<link rel="canonical" href="https://faveshare.wiseengage.ai/download.html">
+<link rel="alternate" hreflang="en" href="https://faveshare.wiseengage.ai/download.html">
+<link rel="alternate" hreflang="zh-Hans" href="https://faveshare.wiseengage.ai/zh-hans/download.html">
+<link rel="alternate" hreflang="zh-Hant" href="https://faveshare.wiseengage.ai/zh-hant/download.html">
+<link rel="alternate" hreflang="x-default" href="https://faveshare.wiseengage.ai/download.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="FaveShare">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://faveshare.wiseengage.ai/download.html">
 <meta property="og:title" content="Download FaveShare for iPhone, Mac, Android and Windows">
-<meta property="og:description" content="Save it once, share it with family — FaveShare for iPhone, Mac, Android and Windows, synced over your own Wi-Fi.">
-<meta property="og:image" content="assets/img/app-icon.png">
+<meta property="og:description" content="Download FaveShare. iPhone and Mac on the App Store: first month free, then $0.99 a month. Android on Google Play and Windows: free, everything included.">
+<meta property="og:image" content="https://faveshare.wiseengage.ai/assets/img/share-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#5B43E8">
 <link rel="icon" type="image/png" href="assets/img/favicon.png">
 <link rel="apple-touch-icon" href="assets/img/app-icon.png">
-<link rel="alternate" hreflang="en" href="download.html">
-<link rel="alternate" hreflang="zh-Hans" href="zh-hans/download.html">
-<link rel="alternate" hreflang="zh-Hant" href="zh-hant/download.html">
 <link rel="stylesheet" href="assets/styles.css?v=20261207b">
 <style>
   .page-hero { overflow-x: clip; }
+  .dl-hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+  .dl-hero h1 { font-size: clamp(36px, 4.6vw, 56px); }
+  .dl-photo { margin: 0; }
+  .dl-photo img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; border-radius: var(--r-xl); }
+  .qr { display: flex; gap: 18px; align-items: center; margin-top: 30px; }
+  .qr svg { width: 116px; height: 116px; flex: none; border-radius: var(--r-m); border: 1px solid var(--line); background: #fff; }
+  .qr b { display: block; font-size: 17px; }
+  .qr p { color: var(--muted); font-size: 15px; margin: 4px 0 0; max-width: 30ch; }
   .dl-card .head h3 { font-size: 24px; }
   .dl-card .head p { color: var(--muted); font-size: 15px; margin-top: 2px; }
-  .dl-card .plat { width: 64px; height: 64px; border-radius: 18px; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--c, var(--primary)) 14%, var(--surface)); color: var(--c, var(--primary)); }
-  .dl-card .plat .ic { width: 30px; height: 30px; }
-  .dl-card .rec { align-self: flex-start; }
-  .dl-card .btn { align-self: flex-start; margin-top: auto; }
-  .dl-card .foot { display: grid; gap: 10px; margin-top: auto; padding-top: 6px; }
-  .req { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .dl-card .plat { width: 56px; height: 56px; border-radius: var(--r-l); display: grid; place-items: center; flex: none; background: var(--surface-2); color: var(--primary); }
+  .dl-card .plat .ic { width: 28px; height: 28px; }
+  .dl-card .price { margin: 0; font-weight: 700; font-size: 15.5px; }
+  .dl-card .foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 8px; }
+  .dl-card { scroll-margin-top: 90px; }
+  .nb { white-space: nowrap; }
+  #mine[hidden] { display: none; }
+  @media (max-width: 420px) { .dl-card { padding: 24px 20px; } .dl-card .btn { padding: 8px 12px; white-space: normal; text-align: center; } }
+  .dl-card .btn-row .btn { flex: 1 1 auto; }
+  .dl-card .note { margin: 0; font-size: 14.5px; color: var(--muted); }
+  .dl-card details { font-size: 14.5px; color: var(--muted); }
+  .dl-card summary { cursor: pointer; font-weight: 700; color: var(--primary); padding: 6px 0; }
+  .dl-card details > p { margin: 8px 0 0; }
+  .dl-card details code { overflow-wrap: anywhere; font-size: 12px; }
+  .setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 64px); align-items: center; }
+  .setup ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 26px; counter-reset: st; }
+  .setup li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 4px 16px; }
+  .setup li::before { counter-increment: st; content: counter(st); grid-row: span 2; font-weight: 800; font-size: 16px; width: 34px; height: 34px; border-radius: var(--r-m); display: grid; place-items: center; background: var(--primary); color: var(--on-primary); }
+  .setup li h3 { font-size: 20px; line-height: 34px; }
+  .setup li p { color: var(--muted); margin: 0; }
+  .setup .uc-art { margin: 0; }
+  .first { max-width: 960px; margin: 0 auto; }
+  .prices, .req { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .prices .card { padding: 30px; }
+  .prices .card .big { color: var(--ink); font-size: clamp(34px, 4vw, 46px); font-weight: 800; letter-spacing: -.02em; line-height: 1.1; margin: 0; }
+  .prices .card .big small { font-size: 17px; font-weight: 700; letter-spacing: 0; color: var(--muted); }
+  .prices p { margin: 0; }
   .req .card ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
   .req .card li { display: flex; gap: 12px; align-items: flex-start; font-size: 16px; }
-  .req .card li .ic { color: var(--primary); margin-top: 2px; }
-  .setup { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; counter-reset: st; }
-  .setup .card { position: relative; }
-  .setup .card::before { counter-increment: st; content: counter(st); font-family: var(--display); font-weight: 800; font-size: 15px; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--sun); color: var(--on-sun); }
-  .setup figure { margin-top: 8px; display: flex; justify-content: center; }
-  .setup .phone-frame.sm { max-width: 200px; }
-  @media (max-width: 860px) { .req, .setup { grid-template-columns: minmax(0, 1fr); } }
+  .req .card li .ic { color: var(--primary); margin-top: 2px; flex: none; }
+  @media (max-width: 860px) { .dl-hero, .setup, .prices, .req { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 640px), (hover: none) and (pointer: coarse) { .qr { display: none; } }
 </style>
 </head>
 <body>
@@ -69,201 +103,108 @@
 
 <section class="page-hero">
   <div class="blob a"></div>
-  <div class="wrap">
-    <span class="eyebrow">Download</span>
-    <h1>Get FaveShare for every device at home.</h1>
-    <p class="lede">iPhone, Mac, Android and Windows — all syncing with each other. No account to create.</p>
-    <p class="status-note sp-top-s"><svg class="ic sm" aria-hidden="true"><use href="#i-clock"/></svg>FaveShare for iPhone and Mac is on the App Store now. Android and Windows are free downloads, and Android is coming to Google Play too.</p>
+  <div class="wrap dl-hero">
+    <div>
+      <span class="eyebrow">Download</span>
+      <h1>Get it on your phone and your computer.</h1>
+      <p class="lede">iPhone, Android, Mac and Windows, in any mix. Same <span class="nb">Wi-Fi</span>, no account.</p>
+      <div class="btn-row" id="mine" hidden></div>
+      <div class="qr"><svg viewBox="-1 -1 33 33" role="img" aria-label="QR code: faveshare.wiseengage.ai/get" shape-rendering="crispEdges"><rect x="-1" y="-1" width="33" height="33" fill="#fff"/><path fill="#0E1525" d="M1 1h7v1h-7zM11 1h1v1h-1zM16 1h2v1h-2zM19 1h3v1h-3zM23 1h7v1h-7zM1 2h1v1h-1zM7 2h1v1h-1zM11 2h2v1h-2zM21 2h1v1h-1zM23 2h1v1h-1zM29 2h1v1h-1zM1 3h1v1h-1zM3 3h3v1h-3zM7 3h1v1h-1zM9 3h1v1h-1zM13 3h1v1h-1zM15 3h1v1h-1zM17 3h1v1h-1zM21 3h1v1h-1zM23 3h1v1h-1zM25 3h3v1h-3zM29 3h1v1h-1zM1 4h1v1h-1zM3 4h3v1h-3zM7 4h1v1h-1zM9 4h1v1h-1zM11 4h1v1h-1zM18 4h1v1h-1zM23 4h1v1h-1zM25 4h3v1h-3zM29 4h1v1h-1zM1 5h1v1h-1zM3 5h3v1h-3zM7 5h1v1h-1zM9 5h1v1h-1zM11 5h6v1h-6zM18 5h4v1h-4zM23 5h1v1h-1zM25 5h3v1h-3zM29 5h1v1h-1zM1 6h1v1h-1zM7 6h1v1h-1zM9 6h1v1h-1zM14 6h3v1h-3zM18 6h1v1h-1zM21 6h1v1h-1zM23 6h1v1h-1zM29 6h1v1h-1zM1 7h7v1h-7zM9 7h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM17 7h1v1h-1zM19 7h1v1h-1zM21 7h1v1h-1zM23 7h7v1h-7zM9 8h1v1h-1zM11 8h1v1h-1zM13 8h2v1h-2zM16 8h2v1h-2zM19 8h2v1h-2zM1 9h1v1h-1zM3 9h5v1h-5zM10 9h3v1h-3zM15 9h4v1h-4zM21 9h1v1h-1zM23 9h5v1h-5zM2 10h3v1h-3zM6 10h1v1h-1zM8 10h2v1h-2zM13 10h1v1h-1zM17 10h1v1h-1zM19 10h3v1h-3zM23 10h3v1h-3zM29 10h1v1h-1zM3 11h1v1h-1zM6 11h3v1h-3zM16 11h3v1h-3zM21 11h2v1h-2zM24 11h2v1h-2zM1 12h1v1h-1zM3 12h1v1h-1zM5 12h1v1h-1zM10 12h2v1h-2zM15 12h3v1h-3zM23 12h4v1h-4zM28 12h1v1h-1zM1 13h1v1h-1zM4 13h2v1h-2zM7 13h2v1h-2zM11 13h1v1h-1zM16 13h1v1h-1zM18 13h1v1h-1zM20 13h1v1h-1zM26 13h2v1h-2zM2 14h1v1h-1zM5 14h2v1h-2zM8 14h1v1h-1zM14 14h2v1h-2zM17 14h1v1h-1zM19 14h7v1h-7zM29 14h1v1h-1zM1 15h5v1h-5zM7 15h1v1h-1zM11 15h2v1h-2zM14 15h4v1h-4zM19 15h1v1h-1zM21 15h3v1h-3zM26 15h2v1h-2zM3 16h1v1h-1zM8 16h1v1h-1zM10 16h1v1h-1zM13 16h2v1h-2zM17 16h1v1h-1zM20 16h3v1h-3zM24 16h2v1h-2zM28 16h1v1h-1zM2 17h1v1h-1zM4 17h8v1h-8zM15 17h2v1h-2zM18 17h1v1h-1zM21 17h1v1h-1zM24 17h1v1h-1zM26 17h2v1h-2zM1 18h4v1h-4zM6 18h1v1h-1zM9 18h1v1h-1zM11 18h3v1h-3zM17 18h1v1h-1zM19 18h7v1h-7zM27 18h1v1h-1zM29 18h1v1h-1zM1 19h1v1h-1zM5 19h7v1h-7zM16 19h3v1h-3zM22 19h1v1h-1zM24 19h2v1h-2zM27 19h1v1h-1zM1 20h1v1h-1zM3 20h2v1h-2zM6 20h1v1h-1zM10 20h1v1h-1zM15 20h1v1h-1zM17 20h1v1h-1zM20 20h2v1h-2zM25 20h1v1h-1zM28 20h1v1h-1zM1 21h1v1h-1zM6 21h8v1h-8zM18 21h1v1h-1zM20 21h6v1h-6zM27 21h3v1h-3zM9 22h7v1h-7zM19 22h1v1h-1zM21 22h1v1h-1zM25 22h5v1h-5zM1 23h7v1h-7zM10 23h2v1h-2zM13 23h5v1h-5zM20 23h2v1h-2zM23 23h1v1h-1zM25 23h3v1h-3zM1 24h1v1h-1zM7 24h1v1h-1zM9 24h2v1h-2zM12 24h3v1h-3zM16 24h1v1h-1zM21 24h1v1h-1zM25 24h1v1h-1zM29 24h1v1h-1zM1 25h1v1h-1zM3 25h3v1h-3zM7 25h1v1h-1zM9 25h3v1h-3zM15 25h1v1h-1zM18 25h2v1h-2zM21 25h5v1h-5zM27 25h2v1h-2zM1 26h1v1h-1zM3 26h3v1h-3zM7 26h1v1h-1zM9 26h1v1h-1zM12 26h2v1h-2zM17 26h4v1h-4zM26 26h4v1h-4zM1 27h1v1h-1zM3 27h3v1h-3zM7 27h1v1h-1zM9 27h1v1h-1zM11 27h1v1h-1zM14 27h1v1h-1zM16 27h3v1h-3zM20 27h1v1h-1zM23 27h6v1h-6zM1 28h1v1h-1zM7 28h1v1h-1zM11 28h1v1h-1zM13 28h4v1h-4zM19 28h1v1h-1zM21 28h2v1h-2zM26 28h1v1h-1zM28 28h1v1h-1zM1 29h7v1h-7zM9 29h2v1h-2zM12 29h5v1h-5zM18 29h1v1h-1zM20 29h1v1h-1zM22 29h4v1h-4zM27 29h1v1h-1z"/></svg><div><b>On a computer? Scan with your phone.</b><p>It opens the right download for your iPhone or Android phone.</p></div></div>
+    </div>
+    <figure class="dl-photo"><img src="assets/img/ph/home.jpg" width="1120" height="840" alt="Two people on a sofa at home, one with a phone and the other with a laptop." fetchpriority="high"></figure>
   </div>
 </section>
 
-<section class="section tight" style="padding-top:0">
+<section class="section tight" style="padding-top:0" id="apps">
   <div class="wrap">
     <div class="grid c2">
-      <article class="card dl-card featured reveal" style="--c:var(--mint)">
-        <span class="pill rec" style="--c:var(--sun)">App Store</span>
+      <article class="card dl-card reveal" data-os="iphone">
         <div class="head">
           <div class="plat"><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg></div>
-          <div><h3>iPhone</h3><p>iOS 17 or later · app plus Share Extension</p></div>
+          <div><h3>iPhone</h3><p>iOS 17 or later</p></div>
         </div>
         <ul>
-          <li>Favorites, search and sharing, offline too</li>
-          <li>Save from any app through the share sheet</li>
-          <li>Files over 20 MB download when you open them</li>
+          <li>Send photos, videos and files to your computer in original quality</li>
+          <li>Save from any app with Share</li>
           <li>Bring in your lists from Reminders</li>
         </ul>
+        <p class="price">First month free, then $0.99 a month. One subscription covers iPhone and Mac.</p>
         <div class="foot">
           <a class="btn pri" href="https://apps.apple.com/app/id6839469756" target="_blank" rel="noopener"><svg class="ic sm" aria-hidden="true"><use href="#i-apple"/></svg>Download on the App Store</a>
         </div>
       </article>
-
-      <article class="card dl-card reveal" style="--c:var(--sky)">
-        <span class="pill rec plain" style="--c:var(--sky)">Mac App Store</span>
+      <article class="card dl-card reveal" data-os="mac" id="which-mac">
         <div class="head">
           <div class="plat"><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg></div>
           <div><h3>Mac</h3><p>macOS 14 or later · Apple silicon or Intel</p></div>
         </div>
         <ul>
-          <li>Menu bar, quick panel <kbd>⌘⇧V</kbd>, start at login</li>
-          <li>Clipboard History, with copies from your other devices</li>
-          <li>Drag in, drag out, share menu</li>
+          <li>Paste what your phone just sent</li>
+          <li>Clipboard history, one shortcut away: <kbd>⌘⇧V</kbd></li>
           <li>Bring in your Apple Notes and Reminders</li>
         </ul>
+        <p class="price">First month free, then $0.99 a month. One subscription covers iPhone and Mac.</p>
         <div class="foot">
           <a class="btn pri" href="https://apps.apple.com/app/id6839469756?platform=mac" target="_blank" rel="noopener"><svg class="ic sm" aria-hidden="true"><use href="#i-apple"/></svg>Download on the Mac App Store</a>
         </div>
       </article>
-
-      <article class="card dl-card reveal" style="--c:var(--mint)">
-        <span class="pill rec plain" style="--c:var(--mint)">Free download</span>
+      <article class="card dl-card reveal" data-os="android">
         <div class="head">
           <div class="plat"><svg class="ic" aria-hidden="true"><use href="#i-android"/></svg></div>
-          <div><h3>Android</h3><p>Android 8.0 or later · phones, tablets work too</p></div>
+          <div><h3>Android</h3><p>Android 8.0 or later</p></div>
         </div>
         <ul>
-          <li>Favorites, search and sharing, offline too</li>
+          <li>Send photos, videos and files to your computer in original quality</li>
           <li>Save from any app: <b>Share › FaveShare</b></li>
-          <li>Files over 20 MB download when you open them</li>
-          <li>Your clipboard in History when you open the app or tap Paste</li>
-          <li>Free, everything unlocked</li>
+          <li>Share collections with your family or team</li>
         </ul>
+        <p class="price">Free, everything included.</p>
         <div class="foot">
-          <a class="btn pri" href="/downloads/FaveShare-1.2.4.apk?v=26" download><svg class="ic sm" aria-hidden="true"><use href="#i-download"/></svg>Download for Android</a>
-          <a class="btn ghost" data-store="play" aria-disabled="true" tabindex="-1"><svg class="ic sm" aria-hidden="true"><use href="#i-android"/></svg>Google Play<span class="soon" data-soon> · Coming soon</span></a>
-          <p class="muted sp-top-s" style="font-size:14px">Free · version 1.2.4 · Android 8.0 or later, 64-bit</p>
-          <p class="muted sp-top-s" style="font-size:14px"><b>Installing from your browser:</b> open the downloaded file and, when Android asks, allow your browser to <b>install unknown apps</b>, then tap <b>Install</b>. Updates come the same way until FaveShare is on Google Play.</p>
-          <p class="muted sp-top-s" style="font-size:12px;overflow-wrap:anywhere">SHA-256: FaveShare-1.2.4.apk <code>b9ae56826e2a79b641cf84845bf1464b9968f6c20354d2dfd72d6c691b7885bb</code></p>
+          <div class="btn-row"><a class="btn pri" href="https://play.google.com/store/apps/details?id=com.localpocket.android" target="_blank" rel="noopener"><svg class="ic sm" aria-hidden="true"><use href="#i-android"/></svg>Get it on Google Play</a><a class="btn ghost" href="/downloads/FaveShare-1.2.4.apk?v=26" download><svg class="ic sm" aria-hidden="true"><use href="#i-download"/></svg>Download APK</a></div>
+          <details><summary>Installing the APK</summary>
+            <p>Open the downloaded file. If Android asks, allow your browser to <b>install unknown apps</b>, then tap <b>Install</b>.</p><p>Already installed the APK? Keep getting updates here.</p><p>Version 1.2.4 · 64-bit</p>
+            <p>SHA-256 <code>b9ae56826e2a79b641cf84845bf1464b9968f6c20354d2dfd72d6c691b7885bb</code></p>
+          </details>
         </div>
       </article>
-
-      <article class="card dl-card reveal" style="--c:var(--grape)">
-        <span class="pill rec plain" style="--c:var(--grape)">Free download</span>
+      <article class="card dl-card reveal" data-os="windows">
         <div class="head">
           <div class="plat"><svg class="ic" aria-hidden="true"><use href="#i-windows"/></svg></div>
           <div><h3>Windows</h3><p>Windows 10 or 11 · 64-bit</p></div>
         </div>
         <ul>
-          <li>Tray menu, quick panel <kbd>Ctrl+Alt+V</kbd>, start at login</li>
-          <li>Clipboard History, with copies from your other devices</li>
-          <li>Drag in, drag out, Save as</li>
-          <li>Free, always unlocked</li>
+          <li>Paste what your phone just sent</li>
+          <li>Clipboard history, one shortcut away: <kbd>Ctrl+Alt+V</kbd></li>
+          <li>Drag files in, drag them out</li>
         </ul>
+        <p class="price">Free, everything included.</p>
         <div class="foot">
-          <a class="btn pri" data-store="windows" href="/downloads/FaveShare-1.2.4.msi?v=125" download><svg class="ic sm" aria-hidden="true"><use href="#i-download"/></svg>Download for Windows</a>
-          <p class="muted sp-top-s" style="font-size:14px">Free · version 1.2.4 · Windows 10 (1809+) or 11, 64-bit · <a href="/downloads/FaveShare-1.2.4.exe?v=125" download>or the setup .exe</a></p>
-          <p class="muted sp-top-s" style="font-size:14px"><b>The installer isn’t signed yet,</b> so Windows may show “Windows protected your PC”. Choose <b>More info</b> › <b>Run anyway</b>. When Windows Firewall asks, allow FaveShare on <b>private networks</b> so it can find your other devices.</p>
-          <p class="muted sp-top-s" style="font-size:12px;overflow-wrap:anywhere">SHA-256: FaveShare-1.2.4.msi <code>7abdf059f9a11387151c8dc11231189d139d116c2f8b8d6f1676b96c0e3f0239</code><br>FaveShare-1.2.4.exe <code>dfad64adff32544d49a32a73b6f42c25e09c310a1e0cabf66fde1b1d6565208d</code></p>
+          <a class="btn pri" href="/downloads/FaveShare-1.2.4.msi?v=125" data-store="windows" download><svg class="ic sm" aria-hidden="true"><use href="#i-download"/></svg>Download for Windows</a>
+          <p class="note">Windows says “Windows protected your PC”? Choose <b>More info › Run anyway</b>. The installer isn’t signed yet.</p>
+          <details><summary>More about installing</summary>
+            <p>When Windows Firewall asks, allow FaveShare on <b>private networks</b> so it can find your other devices.</p><p>Version 1.2.4 · Windows 10 (1809 or later) or 11 · <a href="/downloads/FaveShare-1.2.4.exe?v=125" download>setup .exe instead</a></p>
+            <p>SHA-256 .msi <code>7abdf059f9a11387151c8dc11231189d139d116c2f8b8d6f1676b96c0e3f0239</code><br>.exe <code>dfad64adff32544d49a32a73b6f42c25e09c310a1e0cabf66fde1b1d6565208d</code></p>
+          </details>
         </div>
       </article>
-    </div>
-    <p class="muted sp-top-s" style="font-size:14px">All four sync with each other over your Wi-Fi. One subscription covers your iPhone and your Mac. Android and Windows are free.</p>
-  </div>
-</section>
-
-<!-- Pricing -->
-<section class="section" id="pricing">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="eyebrow">Pricing</span>
-      <h2>iPhone and Mac: a free month, then $0.99 a month.</h2>
-      <p class="lede">On the App Store, in most countries and regions. Android and Windows are free.</p>
-    </div>
-    <div class="req">
-      <div class="card reveal">
-        <h3>What you get</h3>
-        <ul>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span><b>Your first month is free.</b> Tap <b>Start Free Month</b> in the app.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Then <b>$0.99 per month</b>. That's the US price; elsewhere you see your local store price.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg><span>Android and Windows are free, with everything unlocked: no subscription, no trial, nothing to buy.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-devices"/></svg><span>One subscription covers your iPhone and your Mac, on the same Apple Account; tap <b>Restore Purchases</b> on the other.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Family on Android or Windows? They join free.</span></li>
-        </ul>
-      </div>
-      <div class="card reveal">
-        <h3>Good to know</h3>
-        <ul>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg><span>Without a subscription, your iPhone and Mac still show and share everything. Saving new favorites, imports, syncing and adding devices or people pause.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Paid through your Apple Account. It renews automatically unless you cancel before the period ends. <a href="terms.html">Terms of use</a>.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg><span>Cancel anytime with <b>Manage Subscription</b> in the app, or on iPhone in Settings › your name › Subscriptions.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-lock"/></svg><span>Still no account and no server: your iPhone or Mac checks the subscription with the App Store.</span></li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- About the Mac version -->
-<section class="section alt" id="which-mac">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="eyebrow">Mac</span>
-      <h2>FaveShare for Mac, from the Mac App Store.</h2>
-      <p class="lede">The menu bar, the quick panel, Favorites and Notes and Reminders import, synced with your other devices over Wi-Fi.</p>
-    </div>
-    <div class="req">
-      <div class="card reveal">
-        <h3>Mac App Store</h3>
-        <ul>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>On the Mac App Store now: <a href="https://apps.apple.com/app/id6839469756?platform=mac" target="_blank" rel="noopener">download FaveShare for Mac</a>.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Free for the first month, then $0.99 a month, shared with your iPhone.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Runs in Apple's App Sandbox, so a file you copy in Finder shows in History by name only. Drag it onto the window or use <b>Add files</b> to save it in full.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg><span>Updates through the App Store, like your other apps.</span></li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- Requirements -->
-<section class="section" id="requirements">
-  <div class="wrap">
-    <div class="section-head">
-      <span class="eyebrow">System requirements</span>
-      <h2>What you need.</h2>
-    </div>
-    <div class="req">
-      <div class="card reveal">
-        <h3>Devices</h3>
-        <ul>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg><span><b>Mac</b> with Apple silicon or Intel, macOS 14 Sonoma or later</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><span><b>iPhone</b> with iOS 17 or later. There's no iPad version yet.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-android"/></svg><span><b>Android</b> 8.0 or later, 64-bit. Made for phones; tablets work too, with the phone layout.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-windows"/></svg><span><b>Windows</b> 10 (version 1809 or later) or 11, 64-bit. If SmartScreen says “Windows protected your PC”, choose <b>More info › Run anyway</b>.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span>21 languages, from English and Chinese to Arabic and Hindi. FaveShare follows your device's language; change it in <b>Settings › Language</b>. <a href="support.html#languages">See them all</a>.</span></li>
-        </ul>
-      </div>
-      <div class="card reveal">
-        <h3>For sync</h3>
-        <ul>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span>Devices on the same Wi-Fi or Ethernet network (phones on Wi-Fi, including a hotspot). No internet connection needed.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-devices"/></svg><span>Allow <b>Local Network</b> access on iPhone and Mac when asked, and on Windows allow FaveShare through the firewall on private networks, so devices can find each other.</span></li>
-          <li><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span>Guest networks that keep devices apart may block sync. <a href="support.html#cant-see">See troubleshooting</a>.</span></li>
-        </ul>
-      </div>
     </div>
   </div>
 </section>
 
 <!-- Setup -->
-<section class="section alt">
+<section class="section alt" id="setup">
   <div class="wrap">
     <div class="section-head">
       <span class="eyebrow">Set up in a minute</span>
       <h2>Three steps. Nothing to type.</h2>
     </div>
     <div class="setup">
-      <div class="card reveal">
-        <h3>Install on your devices</h3>
-        <p>Get FaveShare for each device from this page. Keep them on the same Wi-Fi, and open FaveShare on each. Here, a Mac and an iPhone; it works the same on Android and Windows.</p>
-      </div>
-      <div class="card reveal">
-        <h3>Start on the Mac</h3>
-        <p>On the Mac, choose <b>This is my first device</b>. That's it, your Mac is ready.</p>
-      </div>
-      <div class="card reveal">
-        <h3>Add your iPhone</h3>
-        <p>On the Mac, open <b>Devices</b> and click <b>Add</b> next to your iPhone under <b>Nearby</b>. Both screens show the same number. If it matches, tap <b>Accept</b> on the iPhone. Done! Your favorites start syncing straight away.</p>
-        <figure><div class="uc-art" style="max-width:420px;margin:0 auto"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="The Mac taps Add next to the iPhone on the same Wi-Fi; both show 83; the iPhone taps Accept and becomes one of my devices."><defs><marker id="ah-dljoin" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="6" y="14" width="164" height="164" rx="12" class="sf ln"/>
+      <ol>
+        <li><h3>Install it on both</h3><p>Keep them on the same Wi-Fi and open FaveShare on each.</p></li>
+        <li><h3>Start on one</h3><p>Choose <b>This is my first device</b>.</p></li>
+        <li><h3>Add the other</h3><p>Open <b>Devices</b> and choose <b>Add</b> next to it. Both show the same number? Tap <b>Accept</b>.</p></li>
+      </ol>
+      <div class="uc-art"><svg class="ill" viewBox="0 0 320 190" role="img" aria-label="The Mac taps Add next to the iPhone on the same Wi-Fi; both show 83; the iPhone taps Accept and becomes one of my devices."><defs><marker id="ah-dljoin" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M1 1L8 5L1 9" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></marker></defs><rect x="6" y="14" width="164" height="164" rx="12" class="sf ln"/>
 <path d="M6 26 a12 12 0 0 1 12 -12 h140 a12 12 0 0 1 12 12 v8 h-164 z" class="s2"/>
 <line x1="6" y1="34" x2="170" y2="34" class="ln"/>
 <circle cx="18" cy="24.0" r="3.6" fill="#FF5F57"/>
@@ -282,11 +223,74 @@
 <rect x="198" y="6" width="116" height="178" rx="23" class="bz"/><rect x="203.8" y="11.8" width="104.4" height="166.4" rx="19" class="bgf"/><rect x="239.8" y="17.6" width="32.5" height="8.7" rx="4.3" class="bz"/>
 <g opacity="0"><rect x="206" y="40" width="100" height="134" rx="12" class="sf ln"/><text x="256.0" y="56.0" font-size="8.5" class="t ink" font-weight="700" text-anchor="middle">Add this iPhone?</text><text x="256.0" y="71.0" font-size="7" class="t ink" text-anchor="middle">Mei’s MacBook Air wants…</text><text x="256.0" y="81.0" font-size="7" class="t ink" text-anchor="middle">add this iPhone as yours</text><rect x="230" y="88" width="52" height="30" rx="8" class="s2"/><text x="256.0" y="110.0" font-size="18" class="t ink" font-weight="700" text-anchor="middle">83</text><text x="256.0" y="131.0" font-size="6.5" class="t mu" text-anchor="middle">Everything syncs</text><rect x="212" y="142" width="42" height="18" rx="6" class="s2 ln"/><text x="233.0" y="154.0" font-size="7" class="t ink" font-weight="700" text-anchor="middle">Decline</text><rect x="258" y="142" width="42" height="18" rx="6" class="pr"/><text x="279.0" y="154.0" font-size="7" class="t on-pr-t" font-weight="700" text-anchor="middle">Accept</text><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.16;0.19;0.66;0.68;1" dur="6s" repeatCount="indefinite"/></g>
 <g opacity="0"><rect x="255" y="139" width="48" height="24" rx="8" fill="none" style="stroke:var(--primary);stroke-width:2.2"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.50;0.53;0.64;0.66;1" dur="6s" repeatCount="indefinite"/></g>
-<g opacity="0"><circle cx="256" cy="96" r="22" class="mt"/><path d="M245 96 l7 7 l14 -15" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.66;0.69;0.97;0.99;1" dur="6s" repeatCount="indefinite"/></g></svg></div></figure>
+<g opacity="0"><circle cx="256" cy="96" r="22" class="mt"/><path d="M245 96 l7 7 l14 -15" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/><animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.66;0.69;0.97;0.99;1" dur="6s" repeatCount="indefinite"/></g></svg></div>
+    </div>
+    <p class="muted sp-top" style="font-size:15.5px">Adding family or a teammate? Choose <b>Invite</b> instead. They see only your Team collections. <a href="support.html#invite-family">How sharing works</a></p>
+    <p class="muted" style="font-size:15.5px">Can’t see the other device? <a href="support.html#cant-see">Here’s what to check</a></p>
+  </div>
+</section>
+
+<!-- First thing to try -->
+<section class="section">
+  <div class="wrap">
+    <div class="first">
+      <div class="section-head">
+        <span class="eyebrow">Try this first</span>
+        <h2>Send a photo to your computer.</h2>
+        <p class="lede">Original quality, straight over your Wi-Fi.</p>
+      </div>
+      <video class="uc-video" data-autoplay muted loop playsinline controls preload="none" width="1920" height="1080" poster="assets/video/en/original.jpg?v=20261207d" src="assets/video/en/original.mp4?v=20261207d" aria-label="A 12.4 MB photo goes from an iPhone to a Windows PC and is still 12.4 MB."></video>
+      <p class="sp-top"><a href="moments.html" style="font-weight:700">See all eight solutions</a></p>
+    </div>
+  </div>
+</section>
+
+<!-- Pricing -->
+<section class="section alt" id="pricing">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">Pricing</span>
+      <h2>Simple pricing.</h2>
+    </div>
+    <div class="prices">
+      <div class="card"><h3>iPhone and Mac</h3><p class="big">$0.99 <small>a month</small></p><p><b>Your first month is free.</b> One subscription covers both, on the same Apple Account.</p><p class="muted" style="font-size:15px">Renews automatically until you cancel, anytime. US price; your App Store shows your local price. <a href="terms.html">Terms of use</a></p></div>
+      <div class="card"><h3>Android and Windows</h3><p class="big">Free</p><p><b>Everything included.</b> No subscription, no trial, nothing to buy.</p><p class="muted" style="font-size:15px">Family on Android or Windows? They join free.</p></div>
+    </div>
+    <div class="faq sp-top">
+      <details><summary>How do I use my subscription on my other Apple device?</summary><div class="ans"><p>Sign in with the same Apple Account and tap <b>Restore Purchases</b> in FaveShare.</p></div></details>
+      <details><summary>How do I cancel?</summary><div class="ans"><p>Tap <b>Manage Subscription</b> in the app, or on iPhone go to Settings › your name › Subscriptions.</p></div></details>
+      <details><summary>What happens without a subscription?</summary><div class="ans"><p>Your iPhone and Mac still show and share everything you saved. Saving new favorites, imports, syncing and adding devices or people pause.</p></div></details>
+    </div>
+  </div>
+</section>
+
+<!-- Requirements -->
+<section class="section" id="requirements">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">System requirements</span>
+      <h2>What you need.</h2>
+    </div>
+    <div class="req">
+      <div class="card">
+        <h3>Devices</h3>
+        <ul>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-phone"/></svg><span><b>iPhone</b> with iOS 17 or later. There’s no iPad version yet.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-laptop"/></svg><span><b>Mac</b> with Apple silicon or Intel, macOS 14 Sonoma or later.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-android"/></svg><span><b>Android</b> 8.0 or later, 64-bit. Tablets work too, with the phone layout.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-windows"/></svg><span><b>Windows</b> 10 (version 1809 or later) or 11, 64-bit.</span></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>To connect them</h3>
+        <ul>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span>The same Wi-Fi or Ethernet network. A phone hotspot works too. No internet needed.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-devices"/></svg><span>Allow <b>Local Network</b> on iPhone and Mac, and private networks in Windows Firewall.</span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-help"/></svg><span>Guest Wi-Fi may keep devices apart. <a href="support.html#cant-see">What to check</a></span></li>
+          <li><svg class="ic" aria-hidden="true"><use href="#i-globe"/></svg><span>21 languages. <a href="support.html#languages">See them all</a></span></li>
+        </ul>
       </div>
     </div>
-    <p class="muted sp-top" style="font-size:15px">Someone else in your family? Tap <b>Invite</b> next to their device under Nearby instead (that's <b>Invite to shared group</b>). They tap <b>Accept</b> and see only your Team collections. <a href="support.html#invite-family">How sharing works</a>.</p>
-    <p class="muted" style="font-size:15px">Want to join someone else's Team? Tap <b>Ask to join</b> next to their device; they check the number and tap <b>Accept</b>. Device not showing under Nearby? <a href="support.html#cant-see">Here's what to check</a>.</p>
   </div>
 </section>
 
@@ -294,7 +298,7 @@
   <div class="cta reveal">
     <div>
       <h2>Questions before you install?</h2>
-      <p>Pricing, how sync works, what stays private and what to do when devices can't see each other. It's all in Support.</p>
+      <p>Pricing, privacy and connecting your devices: it’s all in Support.</p>
       <div class="btn-row sp-top">
         <a class="btn sun" href="support.html">Support &amp; FAQ</a>
         <a class="btn ghost" href="how-it-works.html">See every feature</a>
@@ -321,5 +325,19 @@
   </div>
 </footer>
 <script src="assets/site.js?v=20261207b"></script>
+<script>
+/* The download for the device this page is open on: its card first, and its button at the top. */
+(function () {
+  var ua = navigator.userAgent, pad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var os = /iPhone|iPod/.test(ua) ? 'iphone' : /Android/.test(ua) ? 'android' : pad ? '' : /Macintosh/.test(ua) ? 'mac' : /Windows NT/.test(ua) ? 'windows' : '';
+  var card = os && document.querySelector('[data-os="' + os + '"]');
+  if (!card) return;
+  card.classList.add('featured');
+  card.parentNode.insertBefore(card, card.parentNode.firstChild);
+  var row = document.getElementById('mine');
+  row.appendChild(card.querySelector('.btn.pri').cloneNode(true));
+  row.hidden = false;
+})();
+</script>
 </body>
 </html>
