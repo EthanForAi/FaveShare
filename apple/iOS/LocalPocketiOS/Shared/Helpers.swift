@@ -114,8 +114,7 @@ enum GroupSecret {
 enum ShareService {
     static func present(_ items: [Any]) {
         guard let top = topViewController() else { return }
-        removeOldOutgoing()
-        let vc = UIActivityViewController(activityItems: items.map { outgoing($0) }, applicationActivities: nil)
+        let vc = UIActivityViewController(activityItems: items, applicationActivities: nil)
         vc.popoverPresentationController?.sourceView = top.view
         vc.popoverPresentationController?.sourceRect = CGRect(x: top.view.bounds.midX, y: top.view.bounds.maxY - 80, width: 1, height: 1)
         top.present(vc, animated: true)
@@ -127,45 +126,6 @@ enum ShareService {
         var top = scene?.windows.first { $0.isKeyWindow }?.rootViewController ?? scene?.windows.first?.rootViewController
         while let next = top?.presentedViewController { top = next }
         return top
-    }
-
-    /// Files handed to the share sheet, one folder each. Not the folder `namedCopy` uses: those
-    /// can still be on the clipboard.
-    nonisolated static var outgoingRoot: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("share-out", isDirectory: true)
-    }
-
-    /// What the share sheet gets for `item`: a file becomes a file of its own in this app's
-    /// temporary folder, under the same name; anything else (text, web links) is unchanged.
-    ///
-    /// The receiving app's extension is handed this very path, not a copy. FaveShare's named files
-    /// are hard links to assets in the App Group, and the system can resolve a file with two names
-    /// to the other one (the asset: a hash, no extension), which the extension may not read.
-    /// `copyItem` clones on APFS, so a large video takes no time or extra space.
-    nonisolated static func outgoing(_ item: Any, root: URL = outgoingRoot) -> Any {
-        guard let url = item as? URL, url.isFileURL else { return item }
-        let fm = FileManager.default
-        let dir = root.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        let dest = dir.appendingPathComponent(url.lastPathComponent)
-        do {
-            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
-            try fm.copyItem(at: url, to: dest)
-            return dest
-        } catch {
-            try? fm.removeItem(at: dir)
-            ActivityLog.info("share", "Couldn't copy a file for the share sheet; sharing the original")
-            return url
-        }
-    }
-
-    /// Removes shared files older than `age`, so they don't outlive an expired clip for long. An
-    /// hour leaves the receiving app time to finish reading.
-    nonisolated static func removeOldOutgoing(olderThan age: TimeInterval = 3600, root: URL = outgoingRoot, now: Date = Date()) {
-        let fm = FileManager.default
-        for dir in (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.creationDateKey])) ?? [] {
-            let made = (try? dir.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast
-            if now.timeIntervalSince(made) > age { try? fm.removeItem(at: dir) }
-        }
     }
 
     /// A copy of the asset named with its original file name, so the receiving app shows the right
