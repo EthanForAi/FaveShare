@@ -261,6 +261,10 @@ at once; an image or file up to 200 MB is downloaded through the same `asset_wan
 Download tap (usually already started by the automatic download: one transfer, never two) and
 then put on the clipboard with its type and name; larger files stay a manual Download. The
 automatic download itself never touches any clipboard. Setting `clips.to_phone_clipboard` (default on, per device, needs `clips.sync`).
+On iPhone this write, like a Send-to item's, is local to the phone (`localOnly`): Universal
+Clipboard would otherwise hand it back to the Mac it came from, replace the original copy there and
+add a second, nameless entry. A computer also takes image data with exactly the bytes of the file
+it recorded last for a repeat of that file (`HistoryStore::record`), for phones without this.
 
 **Phone copies on the computer clipboard (no wire change).** The other direction, Mac/Windows
 only. On every History change (and so whenever a phone's copy syncs in) the computer app asks the

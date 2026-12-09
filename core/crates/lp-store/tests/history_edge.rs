@@ -566,6 +566,83 @@ fn duplicate_detection_for_images_is_by_bytes_and_for_files_by_path() {
 }
 
 #[test]
+fn a_picture_file_that_comes_back_as_image_data_stays_one_entry() {
+    // Case: "Prices.png" is copied in Finder at T (offered to the iPhone or not); the same bytes
+    // come back from the iPhone's clipboard as bare image data at T+7 s and again at T+11 s,
+    // while another app is in front (2026-12-09).
+    // Expected: both return None; one entry, still named Prices.png, a file reference from
+    // Finder, at T+11 s; nothing in the image cache.
+    let dir = tempfile::tempdir().unwrap();
+    let (s, events) = open_with(dir.path(), "Mac", Profile::Desktop);
+    let bytes = [7u8; 5000];
+    let p = write_file(dir.path(), "Prices.png", &bytes);
+    let mut c = file(&p, T);
+    c.source_app = Some("Finder".into());
+    let id = rec(&s, c);
+    events.take();
+    for ms in [7_000, 11_000] {
+        let mut back = image(&bytes, T + ms);
+        back.source_app = Some("Claude".into());
+        assert_eq!(s.history().record(back, &lax()), Ok(None), "+{ms} ms");
+    }
+    assert_eq!(events.take(), vec![CoreEvent::HistoryChanged; 2]);
+    assert_eq!(listed(&s), vec![id]);
+    let c = s.history().get(&id).unwrap();
+    assert_eq!(
+        (c.text.as_str(), c.source_app.as_deref(), c.copied_at_ms),
+        ("Prices.png", Some("Finder"), T + 11_000)
+    );
+    assert_eq!((c.file_path, c.cache_path), (Some(p), None));
+}
+
+#[test]
+fn image_data_that_is_not_the_file_just_copied_gets_its_own_entry() {
+    // Case: after "a.png" is copied as a file, image data arrives that is (a) another picture of
+    // the same size, (b) the file's old bytes after the file was edited (same size), (c) the
+    // file's bytes after the file was deleted, (d) the file's bytes after something else was
+    // copied in between.
+    // Expected: a new entry holding its own bytes each time; nothing the user copied is lost.
+    let old = [1u8; 300];
+    for case in [
+        "other picture",
+        "file edited",
+        "file deleted",
+        "other copy between",
+    ] {
+        let dir = tempfile::tempdir().unwrap();
+        let s = open(dir.path());
+        let p = write_file(dir.path(), "a.png", &old);
+        let f = rec(&s, file(&p, T));
+        let mut data = old;
+        let mut want = vec![f];
+        match case {
+            "other picture" => data = [2u8; 300],
+            "file edited" => std::fs::write(&p, [3u8; 300]).unwrap(),
+            "file deleted" => std::fs::remove_file(&p).unwrap(),
+            _ => want.insert(0, rec(&s, text("between", T + 1))),
+        }
+        let i = rec(&s, image(&data, T + 2));
+        want.insert(0, i);
+        assert_eq!(listed(&s), want, "{case}");
+        let cached = s.history().get(&i).unwrap().cache_path.expect(case);
+        assert_eq!(std::fs::read(cached).unwrap(), data, "{case}");
+    }
+}
+
+#[test]
+fn several_files_copied_together_absorb_the_last_one_coming_back() {
+    // Case: a.png and b.png are copied together in Finder (one entry each, b last); the iPhone
+    // takes the newest one, b, and it comes back as image data.
+    // Expected: still two entries, b then a.
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let a = rec(&s, file(&write_file(dir.path(), "a.png", &[1; 90]), T));
+    let b = rec(&s, file(&write_file(dir.path(), "b.png", &[2; 90]), T));
+    assert_eq!(s.history().record(image(&[2; 90], T + 5), &lax()), Ok(None));
+    assert_eq!(listed(&s), vec![b, a]);
+}
+
+#[test]
 fn a_pinned_latest_entry_still_absorbs_its_duplicate() {
     // Case: copy "A", pin it, copy "A" again.
     // Expected: still one entry, still pinned, with the new time.

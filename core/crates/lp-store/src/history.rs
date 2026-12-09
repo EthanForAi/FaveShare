@@ -10,7 +10,8 @@
 use crate::assets::{ImportOptions, SaveResult};
 use crate::schema;
 use crate::util::{
-    detect_kind, ext_for_mime, file_len, io_err, like_escape, lock, sha256, utc_stamp, DbExt,
+    detect_kind, ext_for_mime, file_len, hash_file, io_err, like_escape, lock, sha256, utc_stamp,
+    DbExt,
 };
 use crate::Store;
 use lp_model::{
@@ -176,6 +177,32 @@ fn rid(b: Vec<u8>) -> RecordId {
     RecordId(<[u8; 16]>::try_from(b.as_slice()).unwrap_or_default())
 }
 
+/// The newest clip, if it is a file copied on this device that now holds exactly `bytes`. The
+/// file itself is read (only when its size matches): if it changed or is gone, the picture is the
+/// only copy of these bytes and must get an entry of its own.
+fn latest_file_with_bytes(conn: &Connection, bytes: &[u8]) -> Result<Option<Vec<u8>>> {
+    let latest: Option<(Vec<u8>, Option<String>, bool)> = conn
+        .query_row(
+            "SELECT id, file_path, origin_device IS NULL FROM clip
+             ORDER BY copied_at DESC, rowid DESC LIMIT 1",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()
+        .db()?;
+    let Some((id, Some(path), true)) = latest else {
+        return Ok(None);
+    };
+    let path = PathBuf::from(path);
+    if file_len(&path) != Some(bytes.len() as u64) {
+        return Ok(None);
+    }
+    Ok(match hash_file(&path) {
+        Ok((h, _)) if h == sha256(bytes) => Some(id),
+        _ => None,
+    })
+}
+
 impl HistoryStore {
     pub(crate) fn open(db: &Path, cache_dir: PathBuf, events: Arc<dyn EventSink>) -> Result<Self> {
         let mut conn = schema::open_conn(db)?;
@@ -259,6 +286,11 @@ impl HistoryStore {
 
     /// Record a clip. Returns the new clip id, or `None` if it repeats the latest clip (whose
     /// time is updated instead). Cleanup limits from `policy` are applied afterwards.
+    ///
+    /// A picture with exactly the bytes of the file copied just before it is a repeat too: a
+    /// picture file copied on the Mac goes onto the iPhone's clipboard, and from iPhone apps
+    /// that don't keep it there Universal Clipboard hands it back as bare image data. The entry
+    /// with the file's name stays.
     pub fn record(&self, clip: NewClip, policy: &HistoryPolicy) -> Result<Option<RecordId>> {
         let now = clip.copied_at_ms.unwrap_or_else(wall_ms);
         let (kind, key_material): (FavoriteKind, Vec<u8>) = match &clip.content {
@@ -347,6 +379,20 @@ impl HistoryStore {
                     // The new cached copy counts against the cache cap like any other.
                     self.cleanup(policy, now)?;
                 }
+                self.changed();
+                return Ok(None);
+            }
+        }
+
+        if let ClipContent::Image { bytes, .. } = &clip.content {
+            if let Some(id) = latest_file_with_bytes(&conn, bytes)? {
+                // The app in front when the picture came back is not where it was copied.
+                conn.execute(
+                    "UPDATE clip SET copied_at = MAX(copied_at, ?2) WHERE id = ?1",
+                    params![id, now as i64],
+                )
+                .db()?;
+                drop(conn);
                 self.changed();
                 return Ok(None);
             }

@@ -185,11 +185,16 @@ enum ShareService {
 /// as their bytes under their real type (what Photos does), because chat apps such as WeChat read a
 /// file-URL item as text and paste a sandbox path. Other files keep an item provider, which Files
 /// and Mail can take.
+///
+/// `localOnly: true` for what FaveShare puts on the clipboard by itself (a copy from my computer,
+/// items sent here): it stays on this iPhone. Universal Clipboard would hand it back to the Mac it
+/// came from, where it replaced the original copy and was recorded a second time, as a nameless
+/// "Image". What the user copies with Copy still reaches their other devices.
 @MainActor
 enum PasteboardFile {
     @discardableResult
     static func write(_ url: URL, kind: FavoriteKind, filename: String? = nil, mime: String? = nil,
-                      to pb: UIPasteboard = .general) -> Bool {
+                      to pb: UIPasteboard = .general, localOnly: Bool = false) -> Bool {
         if kind == .video || kind == .image,
            let data = try? Data(contentsOf: url, options: .mappedIfSafe), !data.isEmpty {
             let type = contentType(url: url, filename: filename, mime: mime, kind: kind, data: data)
@@ -204,13 +209,13 @@ enum PasteboardFile {
                 item[UTType.quickTimeMovie.identifier] = data
                 item[UTType.mpeg4Movie.identifier] = data
             }
-            pb.setItems([item], options: [:])
+            pb.setItems([item], options: localOnly ? [.localOnly: true] : [:])
             return true
         }
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
         let named = (try? ShareService.namedCopy(of: url, filename: filename)) ?? url
         guard let provider = NSItemProvider(contentsOf: named) else { return false }
-        pb.setItemProviders([provider], localOnly: false, expirationDate: nil)
+        pb.setItemProviders([provider], localOnly: localOnly, expirationDate: nil)
         return true
     }
 
