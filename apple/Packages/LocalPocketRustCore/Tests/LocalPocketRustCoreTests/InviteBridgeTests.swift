@@ -291,6 +291,31 @@ final class InviteBridgeTests: RustCoreTestCase {
         XCTAssertFalse(rec.all.contains(.historyChanged))
     }
 
+    func testAPictureFileThatComesBackAsImageDataStaysOneEntry() async throws {
+        // Case: "Prices.png" is copied in Finder; the same picture comes back from the iPhone's clipboard
+        // (Universal Clipboard) as image data; then a different picture is copied.
+        // Expected: the returning picture is no new clip (nil), History still has the one entry "Prices.png"
+        // from Finder; the different picture gets its own entry.
+        let core = try makeCore("Mac")
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lp-echo-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let png = try XCTUnwrap(LocalTests.png(width: 8, height: 8))
+        let url = dir.appendingPathComponent("Prices.png")
+        try png.write(to: url)
+        let id = try unwrap(try await core.recordClip(NewClip(content: .file(url: url, bookmark: nil, nameOnly: false), sourceApp: "Finder")))
+        let back = try await core.recordClip(NewClip(content: .imageData(png, mime: "image/png"), sourceApp: "Claude"))
+        XCTAssertNil(back)
+        let one = try await core.history(search: "")
+        XCTAssertEqual(one.map(\.id), [id])
+        XCTAssertEqual(one.first?.text, "Prices.png")
+        XCTAssertEqual(one.first?.sourceApp, "Finder")
+        let other = try XCTUnwrap(LocalTests.png(width: 9, height: 9))
+        _ = try unwrap(try await core.recordClip(NewClip(content: .imageData(other, mime: "image/png"), sourceApp: nil)))
+        let two = try await core.history(search: "")
+        XCTAssertEqual(two.count, 2)
+    }
+
     func testClipThumbnailRoundTripAndErrors() async throws {
         // Case: clipThumbnail of an unknown id; setClipThumbnail on an unknown id; on an image clip
         // (a 1 KB "JPEG"), read back; an empty preview and one of 24 KB + 1 byte; one of exactly 24 KB.
