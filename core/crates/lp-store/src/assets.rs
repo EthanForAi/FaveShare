@@ -218,6 +218,37 @@ impl Store {
         Ok(false)
     }
 
+    /// A thumbnail another favorite with these bytes has, when its file is on this device.
+    fn existing_thumb(
+        &self,
+        conn: &Connection,
+        hash: &AssetHash,
+    ) -> Result<Option<(AssetHash, Option<u64>)>> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT thumb_hash, thumb_size FROM favorite
+                 WHERE asset_hash = ?1 AND thumb_hash IS NOT NULL AND purged = 0
+                 ORDER BY deleted_hlc IS NOT NULL, created_hlc DESC",
+            )
+            .db()?;
+        let rows = stmt
+            .query_map([&hash.0[..]], |r| {
+                Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, Option<i64>>(1)?))
+            })
+            .db()?;
+        for row in rows {
+            let (t, size) = row.db()?;
+            let Ok(t) = <[u8; 32]>::try_from(t.as_slice()) else {
+                continue;
+            };
+            let t = AssetHash(t);
+            if self.paths.asset(&t).is_file() {
+                return Ok(Some((t, size.and_then(|n| u64::try_from(n).ok()))));
+            }
+        }
+        Ok(None)
+    }
+
     fn dedupe_hint(conn: &Connection, hash: &AssetHash) -> Result<Option<DedupeHint>> {
         conn.query_row(
             "SELECT f.id, f.collection_id, c.name FROM favorite f
@@ -333,6 +364,10 @@ impl Store {
                 }
             }
             let hint = Self::dedupe_hint(&ctx.tx, &hash)?;
+            // The same bytes saved again keep the thumbnail they already have (also from a
+            // favorite in the trash): the apps made one only for new bytes, so a repeat had none
+            // (2026-12-13, a WeChat picture).
+            let thumb = self.existing_thumb(&ctx.tx, &hash)?;
             let existed = self.place_staged(&staged)?;
             placed_new = !existed;
             if !existed {
@@ -358,9 +393,9 @@ impl Store {
                 size,
                 mime: mime.clone(),
                 filename: filename.clone(),
-                thumb: None,
+                thumb: thumb.map(|t| t.0),
                 info: opts.info.clone(),
-                thumb_size: None,
+                thumb_size: thumb.and_then(|t| t.1),
             };
             let mut rec = FavoriteRecord::new(
                 id,
