@@ -11,7 +11,7 @@
 
 use crate::util::{
     self, detect_kind, file_len, fsync_dir, hash_file, io_err, is_no_space, kind_for_mime, lock,
-    sha256, DbExt,
+    sha256, sniff_file, with_extension, DbExt,
 };
 use crate::{Profile, Store};
 use lp_model::{
@@ -293,14 +293,26 @@ impl Store {
         opts: ImportOptions,
     ) -> Result<SaveResult> {
         let (detected_kind, detected_mime) = detect_kind(&filename);
-        let mime = opts
-            .mime
-            .clone()
-            .unwrap_or_else(|| detected_mime.to_string());
-        let kind = if opts.mime.is_some() && detected_mime == "application/octet-stream" {
-            kind_for_mime(&mime)
+        let unknown = "application/octet-stream";
+        let given_mime = opts.mime.clone().filter(|m| !m.is_empty() && m != unknown);
+        // Neither the name nor the caller says what it is: look at the bytes. WeChat shares its
+        // pictures as "64.pic_hd" files, which were saved as unknown files (2026-12-13).
+        let sniffed = (detected_mime == unknown && given_mime.is_none())
+            .then(|| sniff_file(&staged.tmp))
+            .flatten();
+        let (filename, kind, mime) = if let Some((k, m, ext)) = sniffed {
+            (with_extension(&filename, ext), k, m.to_string())
         } else {
-            detected_kind
+            let mime = opts
+                .mime
+                .clone()
+                .unwrap_or_else(|| detected_mime.to_string());
+            let kind = if opts.mime.is_some() && detected_mime == unknown {
+                kind_for_mime(&mime)
+            } else {
+                detected_kind
+            };
+            (filename, kind, mime)
         };
         let title = opts
             .title
