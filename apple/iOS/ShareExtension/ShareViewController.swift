@@ -108,21 +108,45 @@ final class ShareModel {
         targets = SendText.ordered(sender?.targets() ?? [])
     }
 
-    /// The card's one Bonjour browse (started by `load`, or by a send that came first).
+    /// The card's latest Bonjour browse (started by `load`, or by a send that came first).
     private var discovery: Task<Void, Never>?
+    /// Instances the latest browse found.
+    private var seenInstances: Set<String> = []
+    /// A send already used the latest browse: the next tap looks again.
+    private var browseUsed = false
 
-    /// Browses Bonjour briefly and marks the targets that answer as "Nearby". Once per card:
-    /// later calls wait for the same browse.
+    /// Browses Bonjour briefly and marks the targets that answer as "Nearby". The card opens with
+    /// one browse: later calls wait for the same one.
     func discover() async {
-        guard let sender, !targets.isEmpty else { return }
-        if discovery == nil {
-            discovery = Task { @MainActor in
-                let seen = await sender.browse()
-                targets = SendText.markNearby(targets, seenInstances: seen.instances)
-                ActivityLog.info("bonjour", "Share browse: \(seen.instances.count) instances, \(seen.endpoints.count) addresses; \(targets.filter(\.online).count) of \(targets.count) targets nearby")
-            }
-        }
+        if discovery == nil { startBrowse(for: nil) }
         await discovery?.value
+    }
+
+    /// What a send to `target` waits for: the card's browse, and a new one that looks for the
+    /// target when that browse missed it or an earlier try already used it. One browse for the
+    /// card's whole life made every later tap fail too: the message says to check the Wi-Fi, but
+    /// after joining the right one the next tap still sent to what the first browse had (not)
+    /// found (2026-12-15).
+    private func discover(for target: SendTarget) async {
+        await discover()
+        let missed = target.instance.map { !seenInstances.contains($0) } ?? false
+        if browseUsed || missed {
+            startBrowse(for: target)
+            await discovery?.value
+        }
+        browseUsed = true
+    }
+
+    private func startBrowse(for target: SendTarget?) {
+        guard let sender, !targets.isEmpty else { return }
+        browseUsed = false
+        discovery = Task { @MainActor in
+            let seen = await sender.browse(for: target)
+            seenInstances = seen.instances
+            // Only what this browse saw: a device that is gone is not "Nearby" any more.
+            targets = SendText.markNearby(targets.map { t in var t = t; t.online = false; return t }, seenInstances: seen.instances)
+            ActivityLog.info("bonjour", "Share browse\(target == nil ? "" : " again"): \(seen.instances.count) instances, \(seen.endpoints.count) addresses; \(targets.filter(\.online).count) of \(targets.count) targets nearby")
+        }
     }
 
     // MARK: Reading input
@@ -308,7 +332,7 @@ final class ShareModel {
             // although the device was right there (2026-12-03, photos; a text worked only
             // because the subscription check happened to take longer than the browse).
             let waitStart = Date()
-            await discover()
+            await discover(for: target)
             let waited = Date().timeIntervalSince(waitStart)
             if waited > 0.05 { ActivityLog.info("send", "Waited \(Int(waited * 1000)) ms for the browse") }
             let id = target.id
@@ -465,7 +489,8 @@ final class ShareModel {
 protocol ShareSending: AnyObject {
     /// My other devices from the kit, computers first.
     func targets() -> [SendTarget]
-    /// A short Bonjour browse: instances seen and their "host:port" addresses.
-    func browse() async -> (instances: Set<String>, endpoints: [String])
+    /// A Bonjour browse: instances seen and their "host:port" addresses. Short for the card
+    /// (`target` nil); for a `target` the last browse missed, longer, ending when it is found.
+    func browse(for target: SendTarget?) async -> (instances: Set<String>, endpoints: [String])
     func send(to target: SendTarget, items: [SendItem], progress: @escaping SendProgressHandler) async throws -> SendOutcome
 }
