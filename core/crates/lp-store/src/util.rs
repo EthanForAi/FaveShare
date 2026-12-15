@@ -318,11 +318,56 @@ pub(crate) fn sniff_file(path: &Path) -> Option<Sniffed> {
     sniff_kind(&head[..n])
 }
 
-/// `filename` with `ext` in place of an extension nobody knows ("64.pic_hd" → "64.png",
-/// "IMG" → "IMG.png"); a name that is only an extension (".pic") keeps it and gains `ext`.
+/// What follows the last dot of a file name.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Ext {
+    /// Nothing, or words after a dot that is part of the name ("Mr. Smith at school", "1.照片").
+    None,
+    /// An extension that says nothing about the file ("pic_hd", "dat").
+    Meaningless,
+    /// Any other: a format's own extension, known here or not ("dng", "ai", "001").
+    Own,
+}
+
+fn ext_of(filename: &str) -> Ext {
+    let ext = match filename.rfind('.') {
+        Some(i) if i > 0 => filename[i + 1..].to_ascii_lowercase(),
+        _ => return Ext::None,
+    };
+    if ext.is_empty()
+        || !ext
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    {
+        return Ext::None;
+    }
+    // WeChat's names: "pic", "pic_hd", "pic_thd", "video_hd".
+    let meaningless = ext.contains('_')
+        || matches!(
+            ext.as_str(),
+            "pic" | "dat" | "data" | "bin" | "tmp" | "temp" | "file" | "unknown"
+        );
+    if meaningless {
+        Ext::Meaningless
+    } else {
+        Ext::Own
+    }
+}
+
+/// Whether a file name says nothing about what the file is, so its bytes may decide and name it.
+/// A format's own extension is left alone even when it isn't known here: many formats start like
+/// another one (RAW photos such as ".dng" are TIFF inside, ".ai" is PDF inside), and renaming
+/// them would stop the right app from opening them.
+pub(crate) fn name_says_nothing(filename: &str) -> bool {
+    ext_of(filename) != Ext::Own
+}
+
+/// `filename` with `ext` in place of an extension that says nothing ("64.pic_hd" → "64.png"), or
+/// added when there is none ("IMG" → "IMG.png"); a name that is only an extension (".pic") keeps
+/// it and gains `ext`.
 pub(crate) fn with_extension(filename: &str, ext: &str) -> String {
     let stem = match filename.rfind('.') {
-        Some(i) if i > 0 => &filename[..i],
+        Some(i) if i > 0 && ext_of(filename) != Ext::None => &filename[..i],
         _ => filename,
     };
     let stem = stem.trim_end_matches('.');
@@ -1192,9 +1237,47 @@ mod edge_tests {
             ("photo.", "png", "photo.png"),
             ("", "png", "file.png"),
             ("微信图片_2026.pic_hd", "jpg", "微信图片_2026.jpg"),
+            ("Mr. Smith at school", "png", "Mr. Smith at school.png"),
+            ("1.照片", "png", "1.照片.png"),
         ];
         for (name, ext, want) in rows {
             assert_eq!(with_extension(name, ext), want, "{name:?}");
+        }
+    }
+
+    #[test]
+    fn name_says_nothing_table() {
+        // Case: file names.
+        // Expected: true for no extension, a dot inside a title, WeChat's and other meaningless
+        // extensions (any case); false for a format's own extension, known to us or not.
+        for name in [
+            "64.pic_hd",
+            "12.pic",
+            "12.PIC",
+            "9.pic_thd",
+            "v.video_hd",
+            "clip.dat",
+            "scan.bin",
+            "IMG",
+            "",
+            ".pic",
+            "photo.",
+            "Mr. Smith at school",
+            "1.照片",
+        ] {
+            assert!(name_says_nothing(name), "{name:?}");
+        }
+        for name in [
+            "a.png",
+            "IMG_1.DNG",
+            "x.nef",
+            "x.cr2",
+            "logo.ai",
+            "film.mkv.001",
+            "song.m4b",
+            "a.7z",
+        ] {
+            assert!(!name_says_nothing(name), "{name:?}");
         }
     }
 }

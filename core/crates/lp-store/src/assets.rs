@@ -11,7 +11,7 @@
 
 use crate::util::{
     self, detect_kind, file_len, fsync_dir, hash_file, io_err, is_no_space, kind_for_mime, lock,
-    sha256, sniff_file, with_extension, DbExt,
+    name_says_nothing, sha256, sniff_file, with_extension, DbExt,
 };
 use crate::{Profile, Store};
 use lp_model::{
@@ -328,7 +328,8 @@ impl Store {
         let given_mime = opts.mime.clone().filter(|m| !m.is_empty() && m != unknown);
         // Neither the name nor the caller says what it is: look at the bytes. WeChat shares its
         // pictures as "64.pic_hd" files, which were saved as unknown files (2026-12-13).
-        let sniffed = (detected_mime == unknown && given_mime.is_none())
+        let says_nothing = detected_mime == unknown && name_says_nothing(&filename);
+        let sniffed = (says_nothing && given_mime.is_none())
             .then(|| sniff_file(&staged.tmp))
             .flatten();
         let (filename, kind, mime) = if let Some((k, m, ext)) = sniffed {
@@ -433,6 +434,75 @@ impl Store {
             }
         }
         r
+    }
+
+    /// Correct pictures, videos and PDFs saved as unknown files before imports looked at the
+    /// bytes ("64.pic_hd", see [`Store::commit_import`]): the type, the file name and, unless
+    /// the user typed another one, the title. Runs when the library opens; returns how many
+    /// were corrected.
+    ///
+    /// An ordinary edit that syncs, made only by the device that saved the file (like
+    /// [`Store::set_thumbnail`]), so two devices never edit the same file entry. The record's
+    /// `kind` is left as it is: merging keeps the alphabetically first of two kinds, so an
+    /// older device would turn it back into "file". The kind shown comes from the MIME type
+    /// (`rows::shown_kind`).
+    pub(crate) fn repair_unknown_files(&self) -> Result<usize> {
+        self.write(|ctx| {
+            // Corrected by another device while this one still ran a version that listed the
+            // record's own kind.
+            ctx.tx
+                .execute(
+                    "UPDATE favorite SET kind = CASE WHEN mime LIKE 'image/%' THEN 'image' ELSE 'video' END
+                     WHERE kind = 'file' AND (mime LIKE 'image/%' OR mime LIKE 'video/%')",
+                    [],
+                )
+                .db()?;
+            let ids = {
+                let mut st = ctx
+                    .tx
+                    .prepare(
+                        "SELECT id FROM favorite WHERE kind = 'file' AND mime = 'application/octet-stream'
+                           AND origin_device = ?1 AND purged = 0 AND has_conflict = 0",
+                    )
+                    .db()?;
+                let rows = st
+                    .query_map([&ctx.device.0[..]], |r| r.get::<_, Vec<u8>>(0))
+                    .db()?;
+                let mut ids = Vec::new();
+                for r in rows {
+                    if let Ok(id) = <[u8; 16]>::try_from(r.db()?.as_slice()) {
+                        ids.push(RecordId(id));
+                    }
+                }
+                ids
+            };
+            let mut repaired = 0;
+            for id in ids {
+                let Some(a) = ctx.favorite(&id)?.asset.value else {
+                    continue;
+                };
+                if !name_says_nothing(&a.filename) {
+                    continue;
+                }
+                let Some((_, mime, ext)) = sniff_file(&self.paths.asset(&a.hash)) else {
+                    continue;
+                };
+                let name = with_extension(&a.filename, ext);
+                repaired += Self::edit_in(ctx, &id, |rec, dot, hlc| {
+                    if rec.title.value == a.filename {
+                        rec.title = lp_model::Field::new(name.clone(), dot, hlc);
+                    }
+                    let fixed = AssetRef {
+                        mime: mime.to_string(),
+                        filename: name,
+                        ..a
+                    };
+                    rec.asset = lp_model::Field::new(Some(fixed), dot, hlc);
+                    Ok(true)
+                })? as usize;
+            }
+            Ok(repaired)
+        })
     }
 
     /// Store a JPEG thumbnail for a favorite's file (a local edit of the asset field).

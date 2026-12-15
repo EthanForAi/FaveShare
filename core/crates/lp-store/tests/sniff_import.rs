@@ -258,3 +258,48 @@ fn a_sniffed_picture_lists_as_a_picture() {
     assert_eq!(mine.kind, FavoriteKind::Image);
     assert_eq!(mine.filename.as_deref(), Some("64.png"));
 }
+
+#[test]
+fn a_format_with_its_own_extension_keeps_its_name() {
+    // Case: files whose real format starts like another one: RAW photos (TIFF bytes; iPhone
+    // ProRAW is ".DNG"), an Illustrator file (PDF bytes), the first part of a split video.
+    // Expected: saved under their own name as before the bytes were looked at: renaming
+    // "IMG_1.DNG" to "IMG_1.tiff" would stop the right app from opening it.
+    let dir = tempfile::tempdir().unwrap();
+    let src = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let tiff: &[u8] = b"II*\0\x08\0\0\0\x0c\0\0\x01\x03\0";
+    for (name, bytes) in [
+        ("IMG_1.DNG", tiff),
+        ("DSC_2.nef", tiff),
+        ("logo.ai", b"%PDF-1.7\n%\xe2\xe3".as_slice()),
+        ("film.mkv.001", b"\x1A\x45\xDF\xA3\x01matroska".as_slice()),
+    ] {
+        let p = write_file(src.path(), name, bytes);
+        assert_eq!(
+            imported(&s, &p, Default::default()),
+            row(FavoriteKind::File, name, name, "application/octet-stream"),
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_dot_inside_a_title_is_not_an_extension() {
+    // Case: PNG bytes named "Mr. Smith at school" and "1.照片" (no extension, but a dot).
+    // Expected: the whole name is kept and ".png" added.
+    let dir = tempfile::tempdir().unwrap();
+    let src = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    for (name, want) in [
+        ("Mr. Smith at school", "Mr. Smith at school.png"),
+        ("1.照片", "1.照片.png"),
+    ] {
+        let p = write_file(src.path(), name, PNG);
+        assert_eq!(
+            imported(&s, &p, Default::default()),
+            row(FavoriteKind::Image, want, want, "image/png"),
+            "{name}"
+        );
+    }
+}

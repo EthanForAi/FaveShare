@@ -262,6 +262,8 @@ impl Store {
             people_cache: Mutex::new(None),
         };
         store.recover()?;
+        // Best effort: the library must open even if this fails; the next start tries again.
+        let _ = store.repair_unknown_files();
         Ok(store)
     }
 
