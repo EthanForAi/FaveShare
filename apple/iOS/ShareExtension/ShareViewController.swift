@@ -1,6 +1,7 @@
 import UIKit
 import SwiftUI
 import UniformTypeIdentifiers
+import ImageIO
 import LocalPocketInbox
 import LocalPocketKit
 import LocalPocketUI
@@ -199,10 +200,63 @@ final class ShareModel {
         if let t = fileURLType {
             // Only a file URL: `write` copies from the URL under its security scope.
             let url = await loadURL(p, t)
+            // WeChat shares a picture this way, as "64.pic_hd": a picture or video is still one
+            // (2026-12-13: it was saved as an unknown file and never showed as a picture).
+            if let url, url.isFileURL, let media = mediaType(ofFile: url) {
+                let title = name ?? namedForContent(url.lastPathComponent, file: url)
+                return media == .movie
+                    ? SharedItem(type: .movie, provider: p, typeIdentifier: t, title: title, detail: String(localized: "Video"))
+                    : SharedItem(type: .image, provider: p, typeIdentifier: t, title: title, detail: String(localized: "Image · original quality"))
+            }
             return SharedItem(type: .link, provider: p, typeIdentifier: t, title: url?.lastPathComponent ?? String(localized: "File"),
                               detail: String(localized: "File"))
         }
         return nil
+    }
+
+    /// The picture type of a file's bytes (ImageIO reads only the start), or nil if it isn't one.
+    nonisolated static func sniffedImageType(_ url: URL) -> UTType? {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let src = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let id = CGImageSourceGetType(src) as String?, let t = UTType(id), t.conforms(to: .image),
+              CGImageSourceGetCount(src) > 0 else { return nil }
+        return t
+    }
+
+    /// Whether the name's extension leaves room for the bytes to decide: none, one no app knows
+    /// ("pic_hd"), or a picture's (WeChat's ".pic" reads as Apple's old PICT format).
+    nonisolated private static func extensionMayBeWrong(_ name: String) -> Bool {
+        let ext = (name as NSString).pathExtension
+        guard !ext.isEmpty, let t = UTType(filenameExtension: ext) else { return true }
+        return t.isDynamic || t.conforms(to: .image)
+    }
+
+    /// Image or movie for a shared file (nil: anything else). The bytes decide for a picture
+    /// whose name doesn't say it or says it wrongly ("64.pic_hd", "12.pic"); a known movie or
+    /// picture extension is trusted when the bytes can't be read.
+    nonisolated static func mediaType(ofFile url: URL) -> InboxItemType? {
+        let ext = url.pathExtension
+        let byName = ext.isEmpty ? nil : UTType(filenameExtension: ext)
+        if let byName, !byName.isDynamic, byName.conforms(to: .movie) { return .movie }
+        if extensionMayBeWrong(url.lastPathComponent), sniffedImageType(url) != nil { return .image }
+        if let byName, !byName.isDynamic, byName.conforms(to: .image) { return .image }
+        return nil
+    }
+
+    /// `name` with the extension of the picture `file` holds, when its own doesn't match
+    /// ("64.pic_hd" → "64.png", "12.pic" → "12.jpg"); otherwise `name` unchanged. The Mac and
+    /// other apps then see a picture with the right type.
+    nonisolated static func namedForContent(_ name: String, file: URL) -> String {
+        guard extensionMayBeWrong(name), let sniffed = sniffedImageType(file),
+              let ext = sniffed.preferredFilenameExtension else { return name }
+        let current = (name as NSString).pathExtension
+        if let own = UTType(filenameExtension: current), !own.isDynamic, own == sniffed || own.conforms(to: sniffed) || sniffed.conforms(to: own) {
+            return name
+        }
+        let stem = current.isEmpty ? name : (name as NSString).deletingPathExtension
+        // "jpg", as the core names a JPEG (iOS prefers "jpeg").
+        return (stem.isEmpty ? String(localized: "Photo") : stem) + "." + (sniffed == .jpeg ? "jpg" : ext)
     }
 
     /// Documents that may also offer their text (a PDF's or a Word file's): the document is what was shared.
@@ -400,11 +454,17 @@ final class ShareModel {
             let ext = url.pathExtension
             return (suggested as NSString).pathExtension.isEmpty && !ext.isEmpty ? "\(suggested).\(ext)" : suggested
         }
-        // nil: the provider has no file representation for `t`.
-        let got: Result<T, Error>? = await withCheckedContinuation { c in
-            _ = p.loadFileRepresentation(forTypeIdentifier: t) { url, _ in
-                guard let url else { c.resume(returning: nil); return }
-                c.resume(returning: Result { try body(url, name(for: url)) })
+        // nil: the provider has no file representation for `t` (or `t` is the file URL itself:
+        // its "file" would be the URL's bytes).
+        let got: Result<T, Error>?
+        if UTType(t)?.conforms(to: .fileURL) == true {
+            got = nil
+        } else {
+            got = await withCheckedContinuation { c in
+                _ = p.loadFileRepresentation(forTypeIdentifier: t) { url, _ in
+                    guard let url else { c.resume(returning: nil); return }
+                    c.resume(returning: Result { try body(url, namedForContent(name(for: url), file: url)) })
+                }
             }
         }
         switch got {
@@ -414,7 +474,7 @@ final class ShareModel {
             guard let url = await loadURL(p, urlType), url.isFileURL else { throw CocoaError(.fileReadUnknown) }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            return try body(url, name(for: url))
+            return try body(url, namedForContent(name(for: url), file: url))
         }
     }
 
