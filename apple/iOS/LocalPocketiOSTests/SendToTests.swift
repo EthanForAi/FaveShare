@@ -32,8 +32,14 @@ final class FakeShareSender: ShareSending {
 
     init(_ targets: [SendTarget]) { list = targets }
     func targets() -> [SendTarget] { list }
-    func browse() async -> (instances: Set<String>, endpoints: [String]) {
+    /// What each browse looked for (nil: the card's own).
+    var lookedFor: [String?] = []
+    /// What the browses see, one per browse, before `seen` applies again.
+    var seenPerBrowse: [Set<String>] = []
+    func browse(for target: SendTarget?) async -> (instances: Set<String>, endpoints: [String]) {
         browsed += 1
+        lookedFor.append(target?.id)
+        let seen = seenPerBrowse.isEmpty ? self.seen : seenPerBrowse.removeFirst()
         events.append("browse-start")
         if browseDelay > .zero { try? await Task.sleep(for: browseDelay) }
         events.append("browse-end")
@@ -192,9 +198,10 @@ final class ShareSendTests: XCTestCase {
     }
 
     func testASendBeforeAnyBrowseBrowsesFirstAndOnlyOnce() async {
-        // Case: a send with no browse started yet, then discover() again (as load would).
+        // Case: a send with no browse started yet, which finds the Mac, then discover() again (as load would).
         // Expected: the send browses first; the later discover() reuses that browse (one browse in all).
         let fake = FakeShareSender([mac])
+        fake.seen = ["lp-mac"]
         let m = model(fake)
         m.items = [textItem("x")]
         m.phase = .ready
@@ -202,6 +209,96 @@ final class ShareSendTests: XCTestCase {
         await m.discover()
         XCTAssertEqual(fake.events, ["browse-start", "browse-end", "send"])
         XCTAssertEqual(fake.browsed, 1)
+    }
+
+    func testASendLooksAgainWhenTheCardsBrowseMissedTheDevice() async {
+        // Case (2026-12-15 report): the card's browse finds nothing; the Mac is there when tapped.
+        // Expected: not Nearby at first; the tap browses again, for the Mac, before it sends; then
+        // the Mac is Nearby and the send succeeds.
+        let fake = FakeShareSender([pc, mac])
+        fake.seenPerBrowse = [[]]
+        fake.seen = ["lp-mac"]
+        let m = model(fake)
+        m.items = [textItem("x")]
+        m.phase = .ready
+        await m.discover()
+        XCTAssertEqual(m.targets.map(\.online), [false, false])
+        await m.send(to: mac)
+        XCTAssertEqual(fake.lookedFor, [nil, "mac1"])
+        XCTAssertEqual(fake.events, ["browse-start", "browse-end", "browse-start", "browse-end", "send"])
+        XCTAssertEqual(m.targets.map(\.online), [false, true])
+        XCTAssertEqual(m.phase, .sent(name: "Studio Mac"))
+    }
+
+    func testATapAfterAFailureLooksAgain() async {
+        // Case: the browse saw the Mac, the send failed (it moved to another Wi-Fi: its address is
+        // old now); tapped again on the same card.
+        // Expected: the first tap uses the card's browse; the second browses again before it sends
+        // and succeeds; two browses, two sends.
+        let fake = FakeShareSender([mac])
+        fake.seen = ["lp-mac"]
+        fake.result = .failure(CoreError.other("timed out"))
+        let m = model(fake)
+        m.items = [textItem("x")]
+        m.phase = .ready
+        await m.discover()
+        await m.send(to: mac)
+        XCTAssertEqual(m.phase, .ready)
+        XCTAssertEqual(fake.lookedFor, [nil])
+        fake.result = .success(.sent(stored: 1, failed: 0))
+        await m.send(to: mac)
+        XCTAssertEqual(fake.events, ["browse-start", "browse-end", "send", "browse-start", "browse-end", "send"])
+        XCTAssertEqual(fake.lookedFor, [nil, "mac1"])
+        XCTAssertEqual(m.phase, .sent(name: "Studio Mac"))
+    }
+
+    func testADeviceThatIsGoneIsNotNearbyAnyMore() async {
+        // Case: the card's browse saw the Mac; after a failed send the next browse doesn't.
+        // Expected: Nearby, then not; the send is still tried (the kit's addresses may work).
+        let fake = FakeShareSender([mac])
+        fake.seenPerBrowse = [["lp-mac"]]
+        fake.result = .failure(CoreError.other("timed out"))
+        let m = model(fake)
+        m.items = [textItem("x")]
+        m.phase = .ready
+        await m.discover()
+        XCTAssertEqual(m.targets.map(\.online), [true])
+        await m.send(to: mac)
+        await m.send(to: mac)
+        XCTAssertEqual(m.targets.map(\.online), [false])
+        XCTAssertEqual(fake.sent.count, 2)
+        XCTAssertEqual(m.phase, .ready)
+    }
+
+    func testADeviceNeverFoundByBonjourIsSentToWithoutASecondBrowse() async {
+        // Case: a target with no Bonjour instance in the kit (nothing to look for); first tap.
+        // Expected: the card's browse only, then the send.
+        let fake = FakeShareSender([pixel])
+        let m = model(fake)
+        m.items = [textItem("x")]
+        m.phase = .ready
+        await m.discover()
+        await m.send(to: pixel)
+        XCTAssertEqual(fake.lookedFor, [nil])
+        XCTAssertEqual(fake.sent.count, 1)
+    }
+
+    func testSendingAfterTryingAnotherDeviceLooksAgain() async {
+        // Case: the browse saw both computers; the send to the PC fails; then the Mac is tapped.
+        // Expected: the second tap browses again, for the Mac, and the Mac gets the send.
+        let fake = FakeShareSender([pc, mac])
+        fake.seen = ["lp-mac", "lp-pc"]
+        fake.result = .failure(CoreError.other("timed out"))
+        let m = model(fake)
+        m.items = [textItem("x")]
+        m.phase = .ready
+        await m.discover()
+        await m.send(to: pc)
+        fake.result = .success(.sent(stored: 1, failed: 0))
+        await m.send(to: mac)
+        XCTAssertEqual(fake.lookedFor, [nil, "mac1"])
+        XCTAssertEqual(fake.sent.map(\.target), ["pc1", "mac1"])
+        XCTAssertEqual(m.phase, .sent(name: "Studio Mac"))
     }
 
     func testASecondTapDuringTheSubscriptionCheckSendsNothingMore() async {

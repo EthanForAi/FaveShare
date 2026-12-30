@@ -1150,6 +1150,14 @@ fn add_item(store: &lp_store::Store, from: &DeviceId, it: &Incoming) -> Result<O
     }
 }
 
+/// `<name>.local:port` for a Bonjour host name; `None` for an address.
+pub(crate) fn local_name_endpoint(host: &str, port: u16) -> Option<String> {
+    let host = host.trim_end_matches('.');
+    host.to_ascii_lowercase()
+        .ends_with(".local")
+        .then(|| format_endpoint(host, port))
+}
+
 /// `host:port`, with brackets for an IPv6 literal.
 pub(crate) fn format_endpoint(host: &str, port: u16) -> String {
     if host.contains(':') && !host.starts_with('[') {
@@ -1162,6 +1170,20 @@ pub(crate) fn format_endpoint(host: &str, port: u16) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Case: a Bonjour host with and without its final dot and in capitals; an IPv4 address, an
+    // IPv6 address, a name that isn't a .local one, nothing.
+    // Expected: name:port for the .local names, None for the rest.
+    #[test]
+    fn local_names_are_endpoints_and_addresses_are_not() {
+        let e = |h: &str| local_name_endpoint(h, 49154);
+        assert_eq!(e("Mac-191.local.").as_deref(), Some("Mac-191.local:49154"));
+        assert_eq!(e("Mac-191.local").as_deref(), Some("Mac-191.local:49154"));
+        assert_eq!(e("MAC.LOCAL").as_deref(), Some("MAC.LOCAL:49154"));
+        for h in ["192.168.3.224", "fe80::1", "mac.example.com", ""] {
+            assert_eq!(e(h), None, "{h}");
+        }
+    }
 
     // Case: every message kind encoded and decoded.
     // Expected: the same value comes back; an Answer without the optional fields decodes with

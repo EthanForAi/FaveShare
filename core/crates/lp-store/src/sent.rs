@@ -32,6 +32,15 @@ pub struct SentRoute {
     pub seen_ms: u64,
 }
 
+/// `[fe80::…]:port` with no `%interface`: the OS can't tell which network it is on.
+fn is_unscoped_link_local(endpoint: &str) -> bool {
+    endpoint
+        .strip_prefix('[')
+        .and_then(|e| e.split_once(']'))
+        .and_then(|(host, _)| host.parse::<std::net::Ipv6Addr>().ok())
+        .is_some_and(|ip| ip.segments()[0] & 0xffc0 == 0xfe80)
+}
+
 impl Store {
     /// Adds a text, link or code item sent by `from`. `None` when History is off here.
     pub fn add_sent_text(
@@ -134,22 +143,41 @@ impl Store {
         Ok(out)
     }
 
-    /// Remembers that `device` answered at `endpoint` (its Bonjour `instance`, if known). The
-    /// endpoint moves to the front; at most 8 per device and 32 devices are kept.
+    /// Remembers that `device` answered at `endpoint` (its Bonjour `instance`, if known). See
+    /// [`Store::note_sent_route_at`].
     pub fn note_sent_route(
         &self,
         device: &DeviceId,
         instance: Option<&str>,
         endpoint: &str,
     ) -> Result<()> {
+        self.note_sent_route_at(device, instance, &[endpoint.to_string()])
+    }
+
+    /// Remembers that `device` was just reached (its Bonjour `instance`, if known) and how to
+    /// dial it: `endpoints`, best first, move to the front; at most 8 per device and 32 devices
+    /// are kept. A link-local IPv6 address without its interface can't be dialed ("No route to
+    /// host"), so none is kept, also not those an older build stored: they filled the list and
+    /// left the iPhone's share sheet no address that worked (2026-12-15).
+    pub fn note_sent_route_at(
+        &self,
+        device: &DeviceId,
+        instance: Option<&str>,
+        endpoints: &[String],
+    ) -> Result<()> {
         let mut all = self.sent_routes()?;
         let r = all.entry(*device).or_default();
         if let Some(i) = instance {
             r.instance = Some(i.to_string());
         }
-        r.endpoints.retain(|e| e != endpoint);
-        r.endpoints.insert(0, endpoint.to_string());
-        r.endpoints.truncate(MAX_ENDPOINTS);
+        let mut list: Vec<String> = Vec::new();
+        for e in endpoints.iter().chain(&r.endpoints) {
+            if !is_unscoped_link_local(e) && !list.contains(e) {
+                list.push(e.clone());
+            }
+        }
+        list.truncate(MAX_ENDPOINTS);
+        r.endpoints = list;
         r.seen_ms = wall_ms();
         while all.len() > MAX_ROUTES {
             let oldest = all

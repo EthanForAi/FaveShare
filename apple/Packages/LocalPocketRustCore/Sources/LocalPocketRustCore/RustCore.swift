@@ -149,7 +149,9 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let r = try await ffi { try await node.importFile(path: url.path, title: title, collectionId: collectionId) }
-        if r.alreadyIn == nil { thumbnails?.schedule(favoriteId: r.favoriteId) }
+        // Also for bytes saved before: the core gives a repeat the thumbnail its twin has, and
+        // `generate` skips it then; a twin without one (2026-12-13) gets one made here.
+        thumbnails?.schedule(favoriteId: r.favoriteId)
         return Map.save(r)
     }
 
@@ -276,7 +278,9 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
         let scoped = resolved?.startAccessingSecurityScopedResource() ?? false
         defer { if scoped { resolved?.stopAccessingSecurityScopedResource() } }
         let r = try await ffi { try await node.favoriteFromHistory(clipId: clipId, resolvedPath: resolved?.path) }
-        if r.alreadyIn == nil { thumbnails?.schedule(favoriteId: r.favoriteId) }
+        // Also for bytes saved before: the core gives a repeat the thumbnail its twin has, and
+        // `generate` skips it then; a twin without one (2026-12-13) gets one made here.
+        thumbnails?.schedule(favoriteId: r.favoriteId)
         return Map.save(r)
     }
 
@@ -295,7 +299,7 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
             items.append(FfiClipToSave(clipId: id, resolvedPath: resolved?.path))
         }
         let out = try await ffi { try await node.saveClipsToCollection(clips: items, collectionId: collectionId) }
-        for o in out { if case .saved(let s) = o.outcome, s.alreadyIn == nil { thumbnails?.schedule(favoriteId: s.favoriteId) } }
+        for o in out { if case .saved(let s) = o.outcome { thumbnails?.schedule(favoriteId: s.favoriteId) } }
         return Map.saveClips(out)
     }
 

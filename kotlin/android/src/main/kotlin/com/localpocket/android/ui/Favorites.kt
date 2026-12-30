@@ -71,8 +71,10 @@ fun FavoritesScreen(model: AppModel) {
     var loaded by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<FavoriteSummary?>(null) }
     val platform = LocalPlatform.current
-    /** The row whose long-press menu (Share) is open. */
+    /** The row whose long-press menu (Share, Move to) is open. */
     var rowMenu by remember { mutableStateOf<String?>(null) }
+    /** The row whose "Move to" picker is open. */
+    var moving by remember { mutableStateOf<String?>(null) }
     /** A favorite whose file is not here yet, shared from its row: explain and offer Download. */
     var blockedShare by remember { mutableStateOf<FavoriteDetail?>(null) }
     var unsharing by remember { mutableStateOf<CollectionInfo?>(null) }
@@ -145,6 +147,13 @@ fun FavoritesScreen(model: AppModel) {
                                     rowMenu = null
                                     scope.launch { shareFavorite(model, platform, f.id)?.let { blockedShare = it } }
                                 }, Modifier.testTag("favorite.share"), leadingIcon = { Icon(Icons.Outlined.Share, null) })
+                                // Left out when there is nowhere else to go (unsorted, no collections).
+                                if (f.collectionId != null || model.collections.isNotEmpty())
+                                    DropdownMenuItem({ Text(t("Move to")) }, { rowMenu = null; moving = f.id },
+                                        Modifier.testTag("favorite.moveTo"), leadingIcon = { Icon(Icons.Outlined.Folder, null) })
+                            }
+                            CollectionPickerMenu(model, moving == f.id, { moving = null }, movingItem = f) { col ->
+                                scope.launch { model.moveFavorite(f.id, col) }
                             }
                         }
                     }

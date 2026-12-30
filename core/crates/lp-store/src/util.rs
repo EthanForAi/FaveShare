@@ -235,6 +235,149 @@ pub(crate) fn kind_for_mime(mime: &str) -> FavoriteKind {
     }
 }
 
+/// Kind, MIME type and extension found by [`sniff_kind`].
+pub(crate) type Sniffed = (FavoriteKind, &'static str, &'static str);
+
+/// Kind, MIME type and extension of a picture, video or PDF recognized from its first bytes.
+///
+/// For files whose name says nothing: WeChat shares its pictures as "64.pic_hd" / "12.pic" files
+/// (PNG or JPEG inside), so the extension alone saved them as an unknown file (2026-12-13).
+/// `None` for anything else (WeChat's own "wxgf" format, text, archives…).
+pub(crate) fn sniff_kind(head: &[u8]) -> Option<Sniffed> {
+    use FavoriteKind::*;
+    let starts = |sig: &[u8]| head.starts_with(sig);
+    if starts(b"\x89PNG\r\n\x1a\n") {
+        return Some((Image, "image/png", "png"));
+    }
+    if starts(&[0xFF, 0xD8, 0xFF]) {
+        return Some((Image, "image/jpeg", "jpg"));
+    }
+    if starts(b"GIF87a") || starts(b"GIF89a") {
+        return Some((Image, "image/gif", "gif"));
+    }
+    if starts(b"II*\0") || starts(b"MM\0*") {
+        return Some((Image, "image/tiff", "tiff"));
+    }
+    if starts(b"%PDF-") {
+        return Some((File, "application/pdf", "pdf"));
+    }
+    if starts(&[0x1A, 0x45, 0xDF, 0xA3]) {
+        // EBML: WebM names its doc type near the start; anything else is Matroska.
+        let webm = head.windows(4).take(64).any(|w| w == b"webm");
+        return Some(if webm {
+            (Video, "video/webm", "webm")
+        } else {
+            (Video, "video/x-matroska", "mkv")
+        });
+    }
+    if head.len() >= 12 && starts(b"RIFF") {
+        return match &head[8..12] {
+            b"WEBP" => Some((Image, "image/webp", "webp")),
+            b"AVI " => Some((Video, "video/x-msvideo", "avi")),
+            _ => None,
+        };
+    }
+    // ISO base media: [size]["ftyp"][major brand].
+    if head.len() >= 12 && &head[4..8] == b"ftyp" {
+        return match &head[8..12] {
+            b"heic" | b"heix" | b"heim" | b"heis" | b"hevc" | b"hevx" => {
+                Some((Image, "image/heic", "heic"))
+            }
+            b"mif1" | b"msf1" => Some((Image, "image/heif", "heif")),
+            b"qt  " => Some((Video, "video/quicktime", "mov")),
+            b"M4V " | b"M4VH" | b"M4VP" => Some((Video, "video/x-m4v", "m4v")),
+            b"isom" | b"iso2" | b"iso4" | b"iso5" | b"iso6" | b"mp41" | b"mp42" | b"avc1"
+            | b"dash" | b"MSNV" | b"3gp4" | b"3gp5" | b"3gp6" => Some((Video, "video/mp4", "mp4")),
+            _ => None,
+        };
+    }
+    if head.len() >= 14 && starts(b"BM") {
+        // BMP: "BM", the file size, 4 reserved zero bytes, then the pixel offset (at least 26).
+        let reserved_zero = head[6..10].iter().all(|b| *b == 0);
+        let offset = u32::from_le_bytes([head[10], head[11], head[12], head[13]]);
+        if reserved_zero && (26..=4096).contains(&offset) {
+            return Some((Image, "image/bmp", "bmp"));
+        }
+    }
+    None
+}
+
+/// [`sniff_kind`] of a file's first bytes (`None` if it can't be read).
+pub(crate) fn sniff_file(path: &Path) -> Option<Sniffed> {
+    let mut head = [0u8; 64];
+    let mut f = File::open(path).ok()?;
+    let mut n = 0;
+    while n < head.len() {
+        match f.read(&mut head[n..]) {
+            Ok(0) => break,
+            Ok(k) => n += k,
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+            Err(_) => return None,
+        }
+    }
+    sniff_kind(&head[..n])
+}
+
+/// What follows the last dot of a file name.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Ext {
+    /// Nothing, or words after a dot that is part of the name ("Mr. Smith at school", "1.照片").
+    None,
+    /// An extension that says nothing about the file ("pic_hd", "dat").
+    Meaningless,
+    /// Any other: a format's own extension, known here or not ("dng", "ai", "001").
+    Own,
+}
+
+fn ext_of(filename: &str) -> Ext {
+    let ext = match filename.rfind('.') {
+        Some(i) if i > 0 => filename[i + 1..].to_ascii_lowercase(),
+        _ => return Ext::None,
+    };
+    if ext.is_empty()
+        || !ext
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    {
+        return Ext::None;
+    }
+    // WeChat's names: "pic", "pic_hd", "pic_thd", "video_hd".
+    let meaningless = ext.contains('_')
+        || matches!(
+            ext.as_str(),
+            "pic" | "dat" | "data" | "bin" | "tmp" | "temp" | "file" | "unknown"
+        );
+    if meaningless {
+        Ext::Meaningless
+    } else {
+        Ext::Own
+    }
+}
+
+/// Whether a file name says nothing about what the file is, so its bytes may decide and name it.
+/// A format's own extension is left alone even when it isn't known here: many formats start like
+/// another one (RAW photos such as ".dng" are TIFF inside, ".ai" is PDF inside), and renaming
+/// them would stop the right app from opening them.
+pub(crate) fn name_says_nothing(filename: &str) -> bool {
+    ext_of(filename) != Ext::Own
+}
+
+/// `filename` with `ext` in place of an extension that says nothing ("64.pic_hd" → "64.png"), or
+/// added when there is none ("IMG" → "IMG.png"); a name that is only an extension (".pic") keeps
+/// it and gains `ext`.
+pub(crate) fn with_extension(filename: &str, ext: &str) -> String {
+    let stem = match filename.rfind('.') {
+        Some(i) if i > 0 && ext_of(filename) != Ext::None => &filename[..i],
+        _ => filename,
+    };
+    let stem = stem.trim_end_matches('.');
+    if stem.is_empty() {
+        format!("file.{ext}")
+    } else {
+        format!("{stem}.{ext}")
+    }
+}
+
 pub(crate) fn ext_for_mime(mime: &str) -> &'static str {
     match mime {
         "image/png" => "png",
@@ -942,5 +1085,199 @@ mod edge_tests {
         .join();
         assert!(m.is_poisoned());
         assert_eq!(*lock(&m), 2);
+    }
+
+    #[test]
+    fn sniff_kind_table() {
+        // Case: the first bytes of each recognized format, and of things that must not match.
+        // Expected: the (kind, MIME type, extension) in the row; None for the rest.
+        use FavoriteKind::*;
+        let some = |k, m, e| Some((k, m, e));
+        let mut bmp = b"BM\x36\0\x0c\0\0\0\0\0\x36\0\0\0".to_vec();
+        let rows: Vec<(&str, Vec<u8>, Option<Sniffed>)> = vec![
+            (
+                "png",
+                b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec(),
+                some(Image, "image/png", "png"),
+            ),
+            (
+                "jpeg",
+                vec![0xFF, 0xD8, 0xFF, 0xE1, 0, 0],
+                some(Image, "image/jpeg", "jpg"),
+            ),
+            (
+                "gif87",
+                b"GIF87a..".to_vec(),
+                some(Image, "image/gif", "gif"),
+            ),
+            (
+                "gif89",
+                b"GIF89a..".to_vec(),
+                some(Image, "image/gif", "gif"),
+            ),
+            (
+                "tiff le",
+                b"II*\0\x08\0\0\0".to_vec(),
+                some(Image, "image/tiff", "tiff"),
+            ),
+            (
+                "tiff be",
+                b"MM\0*\0\0\0\x08".to_vec(),
+                some(Image, "image/tiff", "tiff"),
+            ),
+            (
+                "webp",
+                b"RIFF\x10\0\0\0WEBPVP8 ".to_vec(),
+                some(Image, "image/webp", "webp"),
+            ),
+            (
+                "avi",
+                b"RIFF\x10\0\0\0AVI LIST".to_vec(),
+                some(Video, "video/x-msvideo", "avi"),
+            ),
+            (
+                "wav is not media here",
+                b"RIFF\x10\0\0\0WAVEfmt ".to_vec(),
+                None,
+            ),
+            (
+                "heic",
+                b"\0\0\0\x18ftypheic\0\0\0\0".to_vec(),
+                some(Image, "image/heic", "heic"),
+            ),
+            (
+                "heif",
+                b"\0\0\0\x18ftypmif1\0\0\0\0".to_vec(),
+                some(Image, "image/heif", "heif"),
+            ),
+            (
+                "mp4",
+                b"\0\0\0\x20ftypisom\0\0\x02\0".to_vec(),
+                some(Video, "video/mp4", "mp4"),
+            ),
+            (
+                "mp42",
+                b"\0\0\0\x20ftypmp42\0\0\0\0".to_vec(),
+                some(Video, "video/mp4", "mp4"),
+            ),
+            (
+                "mov",
+                b"\0\0\0\x14ftypqt  \0\0\x02\0".to_vec(),
+                some(Video, "video/quicktime", "mov"),
+            ),
+            (
+                "m4v",
+                b"\0\0\0\x1cftypM4V \0\0\0\x01".to_vec(),
+                some(Video, "video/x-m4v", "m4v"),
+            ),
+            (
+                "m4a is not media here",
+                b"\0\0\0\x20ftypM4A \0\0\0\0".to_vec(),
+                None,
+            ),
+            (
+                "mkv",
+                b"\x1aE\xdf\xa3\x01\0\0\0matroska".to_vec(),
+                some(Video, "video/x-matroska", "mkv"),
+            ),
+            (
+                "webm",
+                b"\x1aE\xdf\xa3\x9fB\x86\x81\x01webm".to_vec(),
+                some(Video, "video/webm", "webm"),
+            ),
+            (
+                "pdf",
+                b"%PDF-1.4\n".to_vec(),
+                some(File, "application/pdf", "pdf"),
+            ),
+            ("bmp", bmp.clone(), some(Image, "image/bmp", "bmp")),
+            ("wechat wxgf", b"wxgf\x01\x02\x03\x04".to_vec(), None),
+            ("text", b"hello world".to_vec(), None),
+            ("empty", vec![], None),
+            ("cut-off png", b"\x89PN".to_vec(), None),
+            ("cut-off ftyp", b"\0\0\0\x18ftyp".to_vec(), None),
+            ("zip", b"PK\x03\x04".to_vec(), None),
+        ];
+        for (label, head, want) in rows {
+            assert_eq!(sniff_kind(&head), want, "{label}");
+        }
+        // Text that starts with "BM" is not a bitmap: its reserved bytes aren't zero.
+        assert_eq!(sniff_kind(b"BMW owners club notes"), None);
+        // A "BM" header with a pixel offset below 26 isn't one either.
+        bmp[10] = 4;
+        assert_eq!(sniff_kind(&bmp), None);
+    }
+
+    #[test]
+    fn sniff_file_reads_only_the_start() {
+        // Case: a 2 MB file starting with a PNG signature; a file that doesn't exist.
+        // Expected: Image image/png "png"; None.
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("64.pic_hd");
+        let mut bytes = b"\x89PNG\r\n\x1a\n".to_vec();
+        bytes.resize(2 * 1024 * 1024, 7);
+        fs::write(&p, &bytes).unwrap();
+        assert_eq!(
+            sniff_file(&p),
+            Some((FavoriteKind::Image, "image/png", "png"))
+        );
+        assert_eq!(sniff_file(&dir.path().join("missing")), None);
+    }
+
+    #[test]
+    fn with_extension_table() {
+        // Case: names and the extension to give them.
+        // Expected: an unknown extension replaced, a missing one added.
+        let rows = [
+            ("64.pic_hd", "png", "64.png"),
+            ("12.pic", "jpg", "12.jpg"),
+            ("IMG", "heic", "IMG.heic"),
+            ("a.b.c", "png", "a.b.png"),
+            (".pic", "png", ".pic.png"),
+            ("photo.", "png", "photo.png"),
+            ("", "png", "file.png"),
+            ("微信图片_2026.pic_hd", "jpg", "微信图片_2026.jpg"),
+            ("Mr. Smith at school", "png", "Mr. Smith at school.png"),
+            ("1.照片", "png", "1.照片.png"),
+        ];
+        for (name, ext, want) in rows {
+            assert_eq!(with_extension(name, ext), want, "{name:?}");
+        }
+    }
+
+    #[test]
+    fn name_says_nothing_table() {
+        // Case: file names.
+        // Expected: true for no extension, a dot inside a title, WeChat's and other meaningless
+        // extensions (any case); false for a format's own extension, known to us or not.
+        for name in [
+            "64.pic_hd",
+            "12.pic",
+            "12.PIC",
+            "9.pic_thd",
+            "v.video_hd",
+            "clip.dat",
+            "scan.bin",
+            "IMG",
+            "",
+            ".pic",
+            "photo.",
+            "Mr. Smith at school",
+            "1.照片",
+        ] {
+            assert!(name_says_nothing(name), "{name:?}");
+        }
+        for name in [
+            "a.png",
+            "IMG_1.DNG",
+            "x.nef",
+            "x.cr2",
+            "logo.ai",
+            "film.mkv.001",
+            "song.m4b",
+            "a.7z",
+        ] {
+            assert!(!name_says_nothing(name), "{name:?}");
+        }
     }
 }

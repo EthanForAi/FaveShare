@@ -252,10 +252,7 @@ private fun InfoCard(model: AppModel, d: FavoriteDetail) {
                     Txt(coll?.name ?: t("Unsorted"), Ty.sub)
                     Icon(Icons.Filled.UnfoldMore, null, Modifier.size(14.dp), tint = c.muted)
                 }
-                DropdownMenu(menu, { menu = false }, containerColor = c.surface) {
-                    DropdownMenuItem({ Text(t("Unsorted")) }, { menu = false; scope.launch { runCatching { model.core.move(listOf(s.id), null) } } })
-                    model.collections.forEach { col -> DropdownMenuItem({ Text(col.name) }, { menu = false; scope.launch { runCatching { model.core.move(listOf(s.id), col.id) } } }) }
-                }
+                CollectionPickerMenu(model, menu, { menu = false }, movingItem = s) { col -> scope.launch { model.moveFavorite(s.id, col) } }
             }
         }
         Hairline()

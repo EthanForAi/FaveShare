@@ -809,6 +809,57 @@ async fn a_route_survives_a_restart() {
     let _ = phone.node.store().membership_log().unwrap();
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_kit_has_the_macs_bonjour_name() {
+    // Case (2026-12-15 report): the phone finds the Mac by Bonjour, under an address and its
+    // .local name, and dials it (the address answers).
+    // Expected: the kit's first endpoint for the Mac is name:port, then the address; its
+    // instance is the Mac's; a kit send with no fresh browse still arrives (the name doesn't
+    // resolve in this test, so through the address).
+    let d = tempfile::tempdir().unwrap();
+    let (mac, mut devs) = my_devices(d.path(), &[("iPhone", DeviceKind::Iphone)]).await;
+    let phone = &mut devs[0];
+    let mac_addr = mac.addr().await;
+    phone.node.remove_static_peer(&mac_addr).unwrap();
+    phone.restart(tuning()).await;
+    let by_addr = mac.as_peer();
+    let mut by_name = by_addr.clone();
+    by_name.host = "no-such-mac-faveshare-test.local.".into();
+    let port = by_addr.port;
+    let instance = by_addr.instance_name.clone();
+    phone.node.peers_changed(vec![by_addr, by_name]);
+    wait_until(20, "the phone kept the Mac's name", || {
+        kit(phone).targets[0].endpoints.len() == 2
+    })
+    .await;
+    let k = kit(phone);
+    assert_eq!(
+        k.targets[0].endpoints,
+        vec![
+            format!("no-such-mac-faveshare-test.local:{port}"),
+            mac_addr.clone()
+        ]
+    );
+    assert_eq!(k.targets[0].instance, instance);
+    let out = send_with_kit(
+        &k,
+        &mac.node.device_id(),
+        &[],
+        vec![text_item(FavoriteKind::Text, "by the kit alone")],
+        None,
+        Duration::from_secs(2),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        out,
+        SendOutcome::Sent {
+            stored: 1,
+            failed: 0
+        }
+    );
+}
+
 /// A free loopback port with nothing listening on it (dialing it is refused at once).
 async fn closed_port() -> u16 {
     let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
