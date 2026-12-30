@@ -1,4 +1,8 @@
-# Rules for parallel implementation agents
+# Rules for parallel implementation agents (November 2026, no longer in force)
+
+> **History, not instructions.** The first version was built by several agents in one shared checkout, and these were
+> their rules. Work now happens in one worktree per task: follow `CLAUDE.md` in the repository root and use
+> `scripts/dev`. The other files in this folder are notes from that time; commands and test counts in them may be old.
 
 Several agents work in this repository **at the same time, in the same checkout**. These rules keep them from breaking each other's work.
 

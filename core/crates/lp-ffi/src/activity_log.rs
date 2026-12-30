@@ -758,20 +758,26 @@ pub(crate) mod tests {
 
     #[test]
     fn export_merges_processes_by_time_and_clear_removes_files() {
-        // Case: an app file and a share file whose lines interleave in time (the share file
+        // Case: an app file and a share file of yesterday (older than KEEP_DAYS would be pruned at
+        // the start, so the date can't be a fixed one) whose lines interleave in time (the share file
         // written under a different offset), then export, then clear.
         // Expected: the export lists lines in time order, each with its process, after the
         // header; clear leaves only the fresh "Cleared" line.
         let _s = SERIAL.lock().unwrap_or_else(|p| p.into_inner());
         let dir = tempfile::tempdir().unwrap();
+        let now_ms = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as i64;
+        let day = civil(now_ms - 86_400_000).0;
         fs::write(
-            dir.path().join("app-2026-12-01.log"),
-            "2026-12-01 16:00:00.000 +08:00 INFO  ui       first\n2026-12-01 16:00:02.000 +08:00 INFO  ui       third\n",
+            dir.path().join(format!("app-{day}.log")),
+            format!("{day} 16:00:00.000 +08:00 INFO  ui       first\n{day} 16:00:02.000 +08:00 INFO  ui       third\n"),
         )
         .unwrap();
         fs::write(
-            dir.path().join("share-2026-12-01.log"),
-            "2026-12-01 08:00:01.000 +00:00 INFO  send     second\n",
+            dir.path().join(format!("share-{day}.log")),
+            format!("{day} 08:00:01.000 +00:00 INFO  send     second\n"),
         )
         .unwrap();
         let _stop = start_in(dir.path(), "app", 480);
@@ -793,7 +799,9 @@ pub(crate) mod tests {
         let third = text.find("third").unwrap();
         assert!(first < second && second < third, "{text}");
         assert!(
-            text.contains("share  2026-12-01 08:00:01.000 +00:00 INFO  send     second"),
+            text.contains(&format!(
+                "share  {day} 08:00:01.000 +00:00 INFO  send     second"
+            )),
             "{text}"
         );
 

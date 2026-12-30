@@ -302,10 +302,11 @@ final class GroupTests: RustCoreTestCase {
 
     func testJoinWhileAlreadyInAGroup() async throws {
         // Case (1.1: My devices and a shared group are two memberships): B has its own group (My devices of one) and
-        // joins A with the password as a new person; then B, still linked, tries to join A again as A's device.
+        // joins A with the password as a new person; then B, by now linked with B2, joins A as A's device, twice.
         // Expected: the first join succeeds: B keeps its own My devices and is now in a shared group with A (inShared,
-        // isTeam, members B and A); after B links B2, joining A as A's device is refused with
-        // .invalid("This device is already in a sync group.").
+        // isTeam, members B and A). Joining as A's device succeeds and B2 comes along (protocol §3.7): B and A both list
+        // A, B and B2 as one person's devices. The second time B is in that group already:
+        // .invalid("This device is already in a sync group."), members unchanged.
         let a = try makeCore("A")
         try await a.createGroup(password: password)
         await a.setNetworkAllowed(true)
@@ -327,8 +328,21 @@ final class GroupTests: RustCoreTestCase {
         let code = try await b.newDeviceCode()
         try await b2.join(endpoint: PeerEndpoint(host: "127.0.0.1", port: portB, name: "B", kind: .mac, shortCode: nil, groupTag: nil),
                           password: "b's own long password", as: .myDevice(code: code))
-        let aCode = try await a.newDeviceCode()
-        let e = await caught { try await b.join(endpoint: epA, password: self.password, as: .myDevice(code: aCode)) }
+        let first = try await a.newDeviceCode()
+        try await b.join(endpoint: epA, password: password, as: .myDevice(code: first))
+        // Leaving the old shared group needs devices that see each other (Bonjour), which this test has not; that part
+        // is covered by lp-node's merge_my_devices tests, so inShared and isTeam are not checked from here on.
+        for (name, core) in [("B", b), ("A", a)] {
+            await eventually("\(name) lists A, B and B2 as one person's devices") {
+                let g = try await core.groupState()
+                return g.members.map(\.name).sorted() == ["A", "B", "B2"] && g.people.count == 1
+            }
+        }
+
+        let second = try await a.newDeviceCode()
+        let e = await caught { try await b.join(endpoint: epA, password: self.password, as: .myDevice(code: second)) }
         XCTAssertEqual(e, .invalid("This device is already in a sync group."))
+        let after = try await b.groupState()
+        XCTAssertEqual(after.members.map(\.name).sorted(), ["A", "B", "B2"])
     }
 }

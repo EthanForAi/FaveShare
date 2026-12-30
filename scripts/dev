@@ -1,0 +1,481 @@
+#!/usr/bin/env python3
+"""One entry point for working on FaveShare, for people and for AI agents.
+
+  scripts/dev doctor            is this checkout current, is there disk space, are the tools there
+  scripts/dev setup             make a fresh worktree buildable (Rust core + Xcode projects)
+  scripts/dev check             run the tests that the changed files need
+  scripts/dev check --dry-run   only say which tests would run, and why
+  scripts/dev check --all       run every test (slow)
+  scripts/dev shots             picture of every Mac screen, light and dark, with sample data
+
+`check` compares with the point where this branch left origin/main (--base to change), including
+uncommitted and untracked files. Full output of each step goes to core/target/dev/<step>.log; the
+terminal gets one line per step and the end of the log of a failed one.
+
+Exit codes: 0 fine, 1 something failed, 2 wrong usage.
+"""
+from __future__ import annotations
+
+import argparse
+import contextlib
+import fcntl
+import os
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CRATES = ROOT / "core/crates"
+PACKAGES = ROOT / "apple/Packages"
+LOGS = ROOT / "core/target/dev"
+LOCK = Path.home() / "Library/Caches/faveshare-dev.lock"
+MIN_FREE_GB = 15
+PARALLEL = 3   # lanes at once; more makes the tests with real time limits fail
+SIMULATOR = os.environ.get("LP_SIMULATOR", "iPhone 17 Pro")
+JBR = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+
+# Swift packages with a test target, in dependency order.
+SWIFT_TESTED = ["LocalPocketKit", "LocalPocketCoreFFI", "LocalPocketRustCore", "LocalPocketPlatform"]
+GRADLE_TESTS = {
+    "core": ":core:jvmTest",
+    "shared": ":shared:jvmTest",
+    "android": ":android:testDebugUnitTest",
+    "windows": ":windows:test",
+}
+
+
+def env() -> dict[str, str]:
+    e = dict(os.environ)
+    e["PATH"] = f"/opt/homebrew/opt/rustup/bin:{Path.home()}/.cargo/bin:{e.get('PATH', '')}"
+    # The same folder as scripts/build-core.sh, so the core is compiled once.
+    e["CARGO_TARGET_DIR"] = str(ROOT / "core/target/ffi")
+    if not e.get("JAVA_HOME") and Path(JBR).exists():
+        e["JAVA_HOME"] = JBR
+    sdk = Path.home() / "Library/Android/sdk"
+    if not e.get("ANDROID_HOME") and sdk.exists():
+        e["ANDROID_HOME"] = str(sdk)
+    return e
+
+
+def git(*args: str, check: bool = True) -> str:
+    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+    if check and r.returncode:
+        sys.exit(f"git {' '.join(args)} failed: {r.stderr.strip()}")
+    return r.stdout if r.returncode == 0 else ""
+
+
+# ---------------------------------------------------------------- which files changed
+
+
+def base_ref(wanted: str | None) -> str:
+    for ref in [wanted] if wanted else ["origin/main", "main"]:
+        if git("rev-parse", "-q", "--verify", f"{ref}^{{commit}}", check=False):
+            return ref
+    sys.exit(f"no such base: {wanted or 'origin/main or main'}")
+
+
+def changed_files(base: str) -> list[str]:
+    fork = git("merge-base", base, "HEAD").strip()
+    # --no-renames: a moved file counts at its old and at its new place.
+    out = git("diff", "--name-only", "--no-renames", "-z", fork)
+    out += git("ls-files", "--others", "--exclude-standard", "-z")
+    return sorted({f for f in out.split("\0") if f})
+
+
+# ---------------------------------------------------------------- which tests they need
+
+
+def crate_deps() -> dict[str, set[str]]:
+    """crate -> workspace crates it names in its Cargo.toml (dev-dependencies too)."""
+    return {
+        toml.parent.name: set(re.findall(r"^(lp-[a-z]+)\b", toml.read_text(), re.M))
+        for toml in CRATES.glob("*/Cargo.toml")
+    }
+
+
+def package_deps() -> dict[str, set[str]]:
+    return {
+        p.parent.name: set(re.findall(r'\.package\(path: "\.\./(\w+)"\)', p.read_text()))
+        for p in PACKAGES.glob("*/Package.swift")
+    }
+
+
+def with_dependents(start: set[str], deps: dict[str, set[str]]) -> set[str]:
+    found = set(start)
+    while True:
+        more = {n for n, d in deps.items() if d & found} - found
+        if not more:
+            return found
+        found |= more
+
+
+class Plan:
+    def __init__(self) -> None:
+        self.crates: set[str] = set()
+        self.swift: set[str] = set()
+        self.gradle: set[str] = set()
+        self.mac = self.ios = self.scripts = False
+        self.uncovered: list[str] = []
+
+
+def plan_for(files: list[str], crates: dict[str, set[str]], packages: dict[str, set[str]]) -> Plan:
+    p = Plan()
+    src_crates: set[str] = set()   # product code changed: dependents need testing too
+    src_packages: set[str] = set()
+
+    for f in files:
+        part = f.split("/")
+        if f.startswith("core/crates/") and len(part) > 3:
+            crate = part[2]
+            if crate not in crates:
+                p.uncovered.append(f)
+            elif part[3] == "tests" or part[3:5] == ["src", "tests"] or part[3:] == ["src", "tests.rs"]:
+                p.crates.add(crate)
+            else:
+                src_crates.add(crate)
+        elif f in ("core/Cargo.toml", "core/Cargo.lock"):
+            src_crates |= set(crates)
+        elif f.startswith("apple/Packages/") and len(part) > 3:
+            if part[3] == "Tests":
+                p.swift.add(part[2])
+            else:
+                src_packages.add(part[2])
+        elif f.startswith("apple/Mac/") and part[2] not in ("screenshots", "LocalPocketMacUITests"):
+            p.mac = True
+        elif f.startswith("apple/iOS/") and part[2] not in ("screenshots", "LocalPocketiOSUITests"):
+            p.ios = True
+        elif f.startswith("apple/StoreKit/"):
+            p.mac = p.ios = True
+        elif f.startswith("kotlin/android/"):
+            p.gradle.add("android")
+        elif f.startswith("kotlin/windows/"):
+            p.gradle.add("windows")
+        elif f.startswith("kotlin/shared/"):
+            p.gradle |= {"shared", "android", "windows"}
+        elif f.startswith("kotlin/androidpeer/"):
+            p.uncovered.append(f)
+        elif f.startswith("kotlin/"):   # kotlin/core and the Gradle files
+            p.gradle |= set(GRADLE_TESTS)
+        elif f == "scripts/dev" or f.startswith("scripts/tests/"):
+            p.scripts = True
+        elif f.startswith("docs/") or f.endswith(".md") or f.startswith(".claude/"):
+            pass
+        else:
+            p.uncovered.append(f)
+
+    if src_crates:
+        p.crates |= with_dependents(src_crates, crates)
+        if "lp-ffi" in p.crates:   # the apps see the core through lp-ffi only
+            p.swift.add("LocalPocketRustCore")
+            p.gradle.add("core")
+            # New bindings can break Swift or Kotlin code that no package test compiles.
+            if "lp-ffi" in src_crates:
+                p.mac = p.ios = True
+                p.gradle |= set(GRADLE_TESTS)
+    if src_packages:
+        p.swift |= with_dependents(src_packages, packages)
+        p.mac = p.ios = True
+    p.swift &= set(SWIFT_TESTED)
+    return p
+
+
+def full_plan(crates: dict[str, set[str]]) -> Plan:
+    p = Plan()
+    p.crates, p.swift, p.gradle = set(crates), set(SWIFT_TESTED), set(GRADLE_TESTS)
+    p.mac = p.ios = p.scripts = True
+    return p
+
+
+# ---------------------------------------------------------------- running steps
+
+
+class Step:
+    def __init__(self, name: str, cmd: list[str], cwd: str = ".", tests: bool = True,
+                 minutes: int = 30, reports: str | None = None) -> None:
+        self.name, self.cmd, self.cwd = name, cmd, ROOT / cwd
+        self.tests, self.minutes, self.reports = tests, minutes, reports
+
+
+def count_tests(text: str) -> int:
+    """Tests that ran, from cargo, XCTest, Swift Testing and unittest output."""
+    n = sum(int(p) + int(f) for p, f in re.findall(r"^test result: \w+\. (\d+) passed; (\d+) failed", text, re.M))
+    # XCTest repeats the number for every suite; the biggest one is the total of a run.
+    n += max((int(m) for m in re.findall(r"Executed (\d+) tests?,", text)), default=0)
+    n += sum(int(m) for m in re.findall(r"Test run with (\d+) tests?", text))
+    n += sum(int(m) for m in re.findall(r"^Ran (\d+) tests? in", text, re.M))
+    return n
+
+
+def count_junit(pattern: str) -> int:
+    return sum(int(ET.parse(f).getroot().get("tests", "0")) for f in ROOT.glob(pattern))
+
+
+PRINT = threading.Lock()
+RUNNING: set[subprocess.Popen] = set()
+
+
+def say(text: str) -> None:
+    with PRINT:
+        print(text, flush=True)
+
+
+def stop(proc: subprocess.Popen) -> None:
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(proc.pid, signal.SIGTERM)
+
+
+def run(step: Step) -> bool:
+    LOGS.mkdir(parents=True, exist_ok=True)
+    log = LOGS / f"{re.sub(r'[^a-z0-9]+', '-', step.name.lower()).strip('-')}.log"
+    say(f"… {step.name}")
+    start, note = time.time(), ""
+    with log.open("w") as out:
+        out.write(f"$ {' '.join(step.cmd)}\n")
+        out.flush()
+        proc = subprocess.Popen(step.cmd, cwd=step.cwd, env=env(), stdout=out,
+                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
+                                start_new_session=True)
+        RUNNING.add(proc)
+        try:
+            code = proc.wait(timeout=step.minutes * 60)
+        except subprocess.TimeoutExpired:
+            stop(proc)
+            proc.wait()
+            code, note = 1, f", stopped after {step.minutes} min"
+        finally:
+            RUNNING.discard(proc)
+    text = log.read_text(errors="replace")
+    ok = code == 0
+    if step.tests:
+        n = count_junit(step.reports) if step.reports else count_tests(text)
+        note += f", {n} tests"
+        if ok and n == 0:
+            ok, note = False, note + " (a test step that runs nothing proves nothing)"
+    report = [f"{'✓' if ok else '✗'} {step.name}: {time.time() - start:.0f} s{note}"]
+    if not ok:
+        lines = text.splitlines()
+        bad = [l for l in lines if re.search(r"\berror(\[\w+\])?: |FAILED|panicked at|✘|' failed \(", l)]
+        report += [f"    {l[:300]}" for l in list(dict.fromkeys(bad))[:25]]
+        report += ["    --- end of the log"] + [f"    {l[:300]}" for l in lines[-15:]]
+        report.append(f"    full log: {log.relative_to(ROOT)}")
+    say("\n".join(report))
+    return ok
+
+
+@contextlib.contextmanager
+def app_lock():
+    """App tests of all worktrees share bundle ids and the simulator: one worktree at a time."""
+    LOCK.parent.mkdir(parents=True, exist_ok=True)
+    with LOCK.open("w") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print("… waiting for the app tests of another worktree", flush=True)
+            fcntl.flock(f, fcntl.LOCK_EX)
+        yield
+
+
+CORE_FOR_APPLE = Step("core for apple", ["scripts/build-core.sh", "auto", "--if-needed"], tests=False)
+
+
+def xcode_test(app: str) -> list[str]:
+    mac = app == "Mac"
+    project = "LocalPocketMac" if mac else "LocalPocketiOS"
+    # Without the language flags the tests inherit the language of the installed app.
+    return ["xcodebuild", "test", "-project", f"{project}.xcodeproj",
+            "-scheme", "LocalPocketMac-Direct" if mac else "LocalPocketiOS",
+            "-destination", "platform=macOS,arch=arm64" if mac else f"platform=iOS Simulator,name={SIMULATOR}",
+            "-configuration", "Debug", "-derivedDataPath", "build",
+            f"-only-testing:{project}Tests", "-testLanguage", "en", "-testRegion", "US"]
+
+
+def lanes_for(p: Plan) -> list[list[Step]]:
+    """Steps in one lane run one after the other; lanes run side by side. The last lane is the apps'."""
+    rust: list[Step] = []
+    swift: list[Step] = []
+    kotlin: list[Step] = []
+    app: list[Step] = []
+    if p.scripts:
+        rust.append(Step("scripts", [sys.executable, "-m", "unittest", "discover", "-v", "-s", "scripts/tests"]))
+    if p.crates:
+        names = [a for c in sorted(p.crates) for a in ("-p", c)]
+        # testkit is a feature of lp-sync; naming it needs lp-sync in the selection.
+        feature = ["--features", "lp-sync/testkit"] if "lp-sync" in p.crates else []
+        rust.append(Step("rust tests", ["cargo", "test", "--no-fail-fast", *names, *feature], "core"))
+    for name in SWIFT_TESTED:
+        if name in p.swift:
+            swift.append(Step(f"swift {name}", ["swift", "test"], f"apple/Packages/{name}"))
+    if "windows" in p.gradle:
+        # Its cross-device test starts this program and would build it a second time, or use an old one.
+        kotlin.append(Step("lp test peer", ["bash", "-c", "cargo build -p lp-cli && mkdir -p target/debug && "
+                                            "cp target/ffi/debug/lp target/debug/lp"], "core", tests=False))
+    for module in GRADLE_TESTS:
+        if module in p.gradle:
+            task = GRADLE_TESTS[module]
+            kotlin.append(Step(f"kotlin {module}", ["./gradlew", "--console=plain", task], "kotlin",
+                               reports=f"kotlin/{module}/build/test-results/{task.split(':')[-1]}/*.xml"))
+    for wanted, name in ((p.mac, "Mac"), (p.ios, "iOS")):
+        if wanted:
+            app.append(Step(f"{name} project", ["xcodegen", "generate"], f"apple/{name}", tests=False))
+            app.append(Step(f"{name} app tests", xcode_test(name), f"apple/{name}", minutes=40))
+    return [rust, swift, kotlin, app]
+
+
+def run_lanes(lanes: list[list[Step]]) -> list[str]:
+    """Runs every step, also after a failure. Returns the names of the failed ones in order."""
+    failed: set[str] = set()
+
+    def lane(steps: list[Step], lock: bool) -> None:
+        with app_lock() if lock and steps else contextlib.nullcontext():
+            failed.update(s.name for s in steps if not run(s))
+
+    with ThreadPoolExecutor(PARALLEL) as pool:
+        jobs = [pool.submit(lane, steps, steps is lanes[-1]) for steps in lanes if steps]
+        try:
+            for j in jobs:
+                j.result()
+        except BaseException:   # Ctrl-C: never leave a build running behind
+            pool.shutdown(wait=False, cancel_futures=True)
+            for proc in list(RUNNING):
+                stop(proc)
+            os._exit(130)
+    return [s.name for steps in lanes for s in steps if s.name in failed]
+
+
+# ---------------------------------------------------------------- commands
+
+
+def free_gb() -> float:
+    return shutil.disk_usage(ROOT).free / 1e9
+
+
+def doctor(_: argparse.Namespace) -> int:
+    problems = 0
+
+    def say(ok: bool, text: str, fix: str = "") -> None:
+        nonlocal problems
+        problems += not ok
+        print(f"{'✓' if ok else '✗'} {text}" + (f"\n    {fix}" if fix and not ok else ""))
+
+    base = base_ref(None)
+    branch = git("branch", "--show-current").strip() or "(no branch)"
+    behind = int(git("rev-list", "--count", f"HEAD..{base}"))
+    ahead = int(git("rev-list", "--count", f"{base}..HEAD"))
+    say(behind == 0, f"{branch}: {ahead} ahead of and {behind} behind {base} (as last fetched)",
+        f"old code: git fetch origin, then merge {base}, or start a new worktree from it")
+    dirty = len(git("status", "--porcelain").splitlines())
+    print(f"  {dirty} uncommitted files")
+    say(free_gb() >= MIN_FREE_GB, f"{free_gb():.0f} GB free disk",
+        f"a worktree needs up to {MIN_FREE_GB} GB to build; `~/bin/faveshare-cleanup` removes idle builds")
+    path = env()["PATH"]
+    for tool, fix in (("cargo", "install rustup, see README"), ("xcodebuild", "install Xcode 26"),
+                      ("xcodegen", "brew install xcodegen"), ("gh", "brew install gh")):
+        say(shutil.which(tool, path=path) is not None, tool, fix)
+    java = Path(env().get("JAVA_HOME", "/nonexistent")) / "bin/java"
+    say(java.exists(), "Java for the Kotlin apps", "install Android Studio or set JAVA_HOME")
+    ready = (PACKAGES / "LocalPocketCoreFFI/LocalPocketCoreFFI.xcframework/Info.plist").exists()
+    say(ready, "Rust core built for the Apple apps", "scripts/dev setup")
+    return 1 if problems else 0
+
+
+def setup(_: argparse.Namespace) -> int:
+    if free_gb() < MIN_FREE_GB:
+        print(f"✗ only {free_gb():.0f} GB free; a build needs up to {MIN_FREE_GB} GB")
+        return 1
+    # A debug core unless this checkout already has one: much faster to build, same behaviour.
+    marked = (PACKAGES / "LocalPocketCoreFFI/.build-core-profile").exists()
+    steps = [Step("core for apple", ["scripts/build-core.sh", "auto" if marked else "debug", "--if-needed"], tests=False)]
+    steps += [Step(f"{a} project", ["xcodegen", "generate"], f"apple/{a}", tests=False) for a in ("Mac", "iOS")]
+    return 0 if all(run(s) for s in steps) else 1   # stops at the first failure
+
+
+def check(a: argparse.Namespace) -> int:
+    crates = crate_deps()
+    if a.all:
+        p = full_plan(crates)
+        print("everything")
+    else:
+        base = base_ref(a.base)
+        files = changed_files(base)
+        p = plan_for(files, crates, package_deps())
+        print(f"{len(files)} files changed since {base}")
+    lanes = lanes_for(p)
+    if p.uncovered:
+        print(f"! no automatic test for {len(p.uncovered)} changed files, check them yourself:")
+        for f in p.uncovered[:15]:
+            print(f"    {f}")
+        if len(p.uncovered) > 15:
+            print(f"    … and {len(p.uncovered) - 15} more")
+    if not any(lanes):
+        print("no tests to run for these files")
+        return 0
+    if a.dry_run:
+        for s in (s for lane in lanes for s in lane):
+            print(f"  {s.name}: {' '.join(s.cmd)}")
+        return 0
+    if p.swift or p.mac or p.ios:   # first and alone: the Swift and app lanes both need it
+        if not run(CORE_FOR_APPLE):
+            return 1
+    failed = run_lanes(lanes)
+    print(f"✗ failed: {', '.join(failed)}" if failed else "✓ all passed")
+    print("not run here: UI tests, real devices, Windows itself (CI does that)")
+    return 1 if failed else 0
+
+
+def shots(a: argparse.Namespace) -> int:
+    out = Path(a.out).resolve() if a.out else LOGS / "shots"
+    if out.exists() and any(out.iterdir()):
+        if a.out:
+            print(f"✗ {out} is not empty")
+            return 1
+        shutil.rmtree(out)   # our own folder from the last run
+    out.mkdir(parents=True, exist_ok=True)
+    binary = ROOT / "apple/Mac/build/Build/Products/Debug/LocalPocketMac.app/Contents/MacOS/LocalPocketMac"
+    steps = [
+        CORE_FOR_APPLE,
+        Step("Mac project", ["xcodegen", "generate"], "apple/Mac", tests=False),
+        Step("Mac app", ["xcodebuild", "build", "-project", "LocalPocketMac.xcodeproj", "-scheme",
+                         "LocalPocketMac-Direct", "-destination", "platform=macOS,arch=arm64",
+                         "-configuration", "Debug", "-derivedDataPath", "build"], "apple/Mac", tests=False),
+        # Sample data and a pasteboard of its own: never the real library or clipboard. It quits by itself.
+        Step("Mac pictures", [str(binary), "-LPMock", "YES", "-LPPrivatePasteboard", "YES", "-LPSnapshotDir", str(out),
+                              "-AppleLanguages", f"({a.lang})"], tests=False, minutes=10),
+    ]
+    with app_lock():
+        if not all(run(s) for s in steps):
+            return 1
+    n = len(list(out.rglob("*.png")))
+    print(f"{'✓' if n else '✗'} {n} pictures in {out}")
+    return 0 if n else 1
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("doctor").set_defaults(run=doctor)
+    sub.add_parser("setup").set_defaults(run=setup)
+    c = sub.add_parser("check")
+    c.add_argument("--all", action="store_true")
+    c.add_argument("--base")
+    c.add_argument("--dry-run", action="store_true")
+    c.set_defaults(run=check)
+    s = sub.add_parser("shots")
+    s.add_argument("--out")
+    s.add_argument("--lang", default="en", help="en, zh-Hans or zh-Hant")
+    s.set_defaults(run=shots)
+    a = ap.parse_args()
+    return a.run(a)
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
