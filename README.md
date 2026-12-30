@@ -28,7 +28,7 @@ First release: **macOS** (Mac App Store and direct-download builds) and **iPhone
 | `apple/Packages/LocalPocketPlatform` | Bonjour advertiser/browser, network monitor, `SyncCoordinator`; `LocalPocketInbox` (Share Extension hand-over) |
 | `apple/Mac` | Mac app (`project.yml` → xcodegen). Targets `LocalPocketMac` (Direct) and `LocalPocketMacAppStore` (sandboxed) |
 | `apple/iOS` | iPhone app + Share Extension (`project.yml` → xcodegen) |
-| `scripts/` | `env.sh` (Rust toolchain on `PATH`), `build-core.sh` (XCFramework + Swift bindings) |
+| `scripts/` | `dev` (setup, tests, pictures), `env.sh` (Rust toolchain on `PATH`), `build-core.sh` (XCFramework + Swift bindings) |
 | `docs/` | Architecture, development plan, protocols, release status, agent notes |
 | `prototype/` | Clickable HTML design reference |
 
@@ -44,13 +44,24 @@ Before any cargo command: `source scripts/env.sh` (puts the rustup toolchain on 
 
 ## Build and test
 
+Everyday work needs one script, for people and AI agents alike (rules for agents: `CLAUDE.md`):
+
+```sh
+scripts/dev doctor    # is this checkout current and able to build
+scripts/dev setup     # once in a new worktree: Rust core and Xcode projects
+scripts/dev check     # the tests your changes need (--dry-run shows them, --all runs everything)
+scripts/dev shots     # pictures of every Mac screen, light and dark
+```
+
+The single commands behind it:
+
 ### Rust core
 
 ```sh
 source scripts/env.sh
 export CARGO_TARGET_DIR=$PWD/core/target/ffi        # one target dir shared with build-core.sh
 cd core
-cargo test --workspace --features lp-sync/testkit     # all crates (~200 tests, ~30 s)
+cargo test --workspace --features lp-sync/testkit     # all crates
 cargo clippy --workspace --all-targets --features lp-sync/testkit
 # Long sync simulation (release criterion: ≥ 1,000,000 random steps; 20,000 seeds ≈ 1.09 M steps, ~2.5 min)
 LP_SIM_SEEDS=20000 cargo test -p lp-sync --features testkit --test sim -- --ignored --nocapture
