@@ -310,8 +310,114 @@ final class SubscriptionTests: XCTestCase {
         let sub = Subscription(alwaysUnlocked: false, source: src)
         struct Boom: Error {}
         for result: Result<Product.PurchaseResult, any Error> in [.failure(Boom()), .success(.userCancelled), .success(.pending)] {
-            await sub.purchaseCompleted(result)
+            _ = await sub.purchaseCompleted(result) { XCTFail("must not buy again"); return result }
             XCTAssertEqual(sub.state, .active(expires: end, inTrial: false))
+        }
+    }
+
+    // MARK: The first purchase after an old subscription ended (Mac, TestFlight build 35, 31 Dec 2026)
+
+    func testAnOldTransactionInsteadOfThePurchaseBuysOnceMore() async {
+        // Case: an earlier subscription has ended; the user taps Subscribe; StoreKit reports success
+        // but hands back the old, expired (then: a refunded) transaction and sells nothing; the same
+        // purchase started again is real.
+        // Expected: the purchase is started again exactly once, the user is subscribed until the new
+        // end date after one tap, and the paywall may close (true).
+        let old = [fact(expires: Date().addingTimeInterval(-3_600)),
+                   fact(expires: Date().addingTimeInterval(86_400), revoked: true)]
+        for first in old {
+            let sub = Subscription(alwaysUnlocked: false, source: StubSource())
+            await sub.refresh()
+            let end = Date().addingTimeInterval(30 * 86_400)
+            var again = 0
+            let close = await sub.handlePurchase(first) { again += 1; return self.fact(expires: end) }
+            XCTAssertEqual(again, 1)
+            XCTAssertEqual(sub.state, .active(expires: end, inTrial: false))
+            XCTAssertTrue(close)
+        }
+    }
+
+    func testThePaywallStaysOpenWhenNothingWasBought() async {
+        // Case: StoreKit hands back the old transaction and the second try is cancelled (nil), or
+        // hands back the old one again; or the first purchase itself is cancelled.
+        // Expected: never more than one second try, none after a cancelled purchase; still not
+        // subscribed, and the paywall stays open (false).
+        let old = fact(expires: Date().addingTimeInterval(-3_600))
+        let cases: [(EntitlementFact?, EntitlementFact?, Int)] = [(old, nil, 1), (old, old, 1), (nil, old, 0)]
+        for (first, second, tries) in cases {
+            let sub = Subscription(alwaysUnlocked: false, source: StubSource())
+            var again = 0
+            let close = await sub.handlePurchase(first) { again += 1; return second }
+            XCTAssertEqual(again, tries)
+            XCTAssertEqual(sub.state, .inactive)
+            XCTAssertFalse(close)
+        }
+    }
+
+    func testAnOldTransactionWhileAlreadySubscribedBuysNothing() async {
+        // Case: StoreKit hands back an old transaction, but the user is subscribed by now (bought on
+        // the iPhone a moment ago; the App Store lists it).
+        // Expected: subscribed until the listed end date, the paywall may close, no second purchase.
+        let src = StubSource()
+        let sub = Subscription(alwaysUnlocked: false, source: src)
+        await sub.refresh()
+        let end = Date().addingTimeInterval(86_400)
+        src.entitledFacts = [fact(expires: end)]
+        let close = await sub.handlePurchase(fact(expires: Date().addingTimeInterval(-60))) { XCTFail("must not buy again"); return nil }
+        XCTAssertEqual(sub.state, .active(expires: end, inTrial: false))
+        XCTAssertTrue(close)
+    }
+
+    func testThePaywallClosesWithoutWaitingForASlowStore() async {
+        // Case: a real purchase while StoreKit's lists never answer.
+        // Expected: handlePurchase returns true (the test would hang otherwise) and it is subscribed.
+        let end = Date().addingTimeInterval(30 * 86_400)
+        let src = SlowSource()
+        let sub = Subscription(alwaysUnlocked: false, source: src)
+        let close = await sub.handlePurchase(fact(expires: end)) { XCTFail("must not buy again"); return nil }
+        XCTAssertTrue(close)
+        XCTAssertEqual(sub.state, .active(expires: end, inTrial: false))
+        await src.open()
+    }
+
+    func testARealPurchaseIsNeverStartedTwice() async {
+        // Case: the purchase returns a valid transaction (a free month; one without an end date).
+        // Expected: subscribed, the paywall may close, no second purchase.
+        for end in [Date().addingTimeInterval(30 * 86_400), nil] as [Date?] {
+            let sub = Subscription(alwaysUnlocked: false, source: StubSource())
+            let close = await sub.handlePurchase(fact(expires: end, trial: true)) { XCTFail("must not buy again"); return nil }
+            XCTAssertEqual(sub.state, .active(expires: end, inTrial: true))
+            XCTAssertTrue(close)
+        }
+    }
+
+    /// A store that does not answer until `open()` (seen on the Mac: 118 s at launch, 30 Dec 2026).
+    private actor SlowSource: EntitlementSource {
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        private var isOpen = false
+        func open() { isOpen = true; waiting.forEach { $0.resume() }; waiting = [] }
+        func entitled() async -> [EntitlementFact] {
+            if !isOpen { await withCheckedContinuation { waiting.append($0) } }
+            return []
+        }
+        func latest() async -> EntitlementFact? { nil }
+        func subscribed() async -> [EntitlementFact] { [] }
+    }
+
+    func testAPurchaseCountsBeforeASlowStoreAnswers() async {
+        // Case: the user buys (or StoreKit delivers a renewal) while StoreKit's lists do not answer;
+        // later they answer with nothing.
+        // Expected: subscribed at once, without waiting for the lists, and still after they answer.
+        let end = Date().addingTimeInterval(30 * 86_400)
+        for delivered in [false, true] {
+            let src = SlowSource()
+            let sub = Subscription(alwaysUnlocked: false, source: src)
+            let done = Task { delivered ? await sub.storeReported(self.fact(expires: end)) : await sub.recordPurchase(self.fact(expires: end)) }
+            for _ in 0..<200 { await Task.yield() }
+            XCTAssertEqual(sub.state, .active(expires: end, inTrial: false), "delivered: \(delivered)")
+            await src.open()
+            await done.value
+            XCTAssertEqual(sub.state, .active(expires: end, inTrial: false), "delivered: \(delivered)")
         }
     }
 
@@ -322,5 +428,13 @@ final class SubscriptionTests: XCTestCase {
         await sub.refresh()
         await sub.recordPurchase(fact(expires: Date().addingTimeInterval(-1)))
         XCTAssertEqual(sub.state, .active(expires: nil, inTrial: false))
+    }
+}
+
+extension Subscription {
+    /// A purchase in the paywall that returned `fact`, and StoreKit's lists read after it.
+    func recordPurchase(_ fact: EntitlementFact) async {
+        _ = await handlePurchase(fact) { nil }
+        await refresh()
     }
 }

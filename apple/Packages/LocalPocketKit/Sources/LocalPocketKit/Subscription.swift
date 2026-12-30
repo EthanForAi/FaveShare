@@ -118,6 +118,7 @@ public final class Subscription {
     func storeReported(_ fact: EntitlementFact? = nil) async {
         if let fact, Self.productIDs.contains(fact.productID) {
             justPurchased = fact
+            _ = countAtOnce(fact)
         }
         await refresh()
     }
@@ -176,30 +177,62 @@ public final class Subscription {
 
     /// The paywall's purchase finished (`onInAppPurchaseCompletion`). With that modifier the app
     /// must finish the transaction itself; the verified transaction counts at once, even before
-    /// `currentEntitlements` lists it.
-    public func purchaseCompleted(_ result: Result<Product.PurchaseResult, any Error>) async {
+    /// `currentEntitlements` lists it. `buyAgain` starts the same purchase once more (see
+    /// `handlePurchase`). True when the user is subscribed now, so the paywall can close.
+    public func purchaseCompleted(_ result: Result<Product.PurchaseResult, any Error>,
+                                  buyAgain: () async -> Result<Product.PurchaseResult, any Error>) async -> Bool {
+        await handlePurchase(await Self.finish(result)) { await Self.finish(await buyAgain()) }
+    }
+
+    /// Logs a purchase result, finishes its transaction and returns it (nil: nothing was bought).
+    private static func finish(_ result: Result<Product.PurchaseResult, any Error>) async -> EntitlementFact? {
         switch result {
-        case .success(.success(.verified)): ActivityLog.info("purchase", "Purchase completed (verified)")
+        case .success(.success(.verified(let t))):
+            let end = t.expirationDate.map { " until \(ISO8601DateFormatter().string(from: $0))" } ?? ""
+            ActivityLog.info("purchase", "Purchase completed (verified)\(end)")
+            await t.finish()
+            return EntitlementFact(t)
         case .success(.success(.unverified(_, let e))): ActivityLog.warn("purchase", "Purchase unverified: \(e.localizedDescription)")
         case .success(.userCancelled): ActivityLog.info("purchase", "Purchase cancelled")
         case .success(.pending): ActivityLog.info("purchase", "Purchase pending")
         case .success: ActivityLog.info("purchase", "Purchase result unknown")
         case .failure(let e): ActivityLog.warn("purchase", "Purchase failed: \(e.localizedDescription)")
         }
-        if case .success(.success(let verification)) = result, case .verified(let t) = verification {
-            await t.finish()
-            await recordPurchase(EntitlementFact(t))
-        } else {
-            await refresh()
-        }
+        return nil
     }
 
-    /// A verified purchase of `fact` just went through.
-    func recordPurchase(_ fact: EntitlementFact) async {
-        if Self.productIDs.contains(fact.productID) && !fact.revoked {
-            justPurchased = fact
-        }
+    /// What a finished purchase means. When an earlier subscription has ended, StoreKit can report
+    /// success but hand back that old transaction and sell nothing (seen in TestFlight on the Mac,
+    /// 31 Dec 2026: the paywall closed and the app stayed "Not subscribed"). The old one is
+    /// finished by then, so the same purchase is started once more; Apple asks the user to confirm
+    /// it like any other. True when subscribed now.
+    func handlePurchase(_ bought: EntitlementFact?, buyAgain: () async -> EntitlementFact?) async -> Bool {
+        guard let bought else { await refresh(); return isActive }
+        if countAtOnce(bought) { Task { await refresh() }; return true }
         await refresh()
+        if isActive { return true }
+        ActivityLog.warn("purchase", "StoreKit returned an old transaction instead of a purchase; buying once more")
+        guard let second = await buyAgain() else { await refresh(); return isActive }
+        if countAtOnce(second) { Task { await refresh() }; return true }
+        await refresh()
+        return isActive
+    }
+
+    private var isActive: Bool {
+        if case .active = state { return true }
+        return false
+    }
+
+    /// A valid transaction for our product subscribes the user right away. StoreKit's lists are read
+    /// afterwards: they can take minutes to answer. False: it grants nothing (expired, refunded,
+    /// another product).
+    private func countAtOnce(_ fact: EntitlementFact) -> Bool {
+        guard !alwaysUnlocked, !isForced else { return isActive }
+        let now = Self.decide(entitled: [], latest: nil, purchased: fact, now: Date())
+        guard case .active = now else { return false }
+        justPurchased = fact
+        state = now
+        return true
     }
 
     /// The rule: an entitlement StoreKit lists for our product counts (also in the billing grace
