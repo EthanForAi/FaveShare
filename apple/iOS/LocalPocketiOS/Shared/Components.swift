@@ -171,31 +171,64 @@ struct Chip: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 6) {
-                if let color { Circle().fill(color).frame(width: 8, height: 8) }
-                Text(title).font(.subheadline.weight(selected ? .semibold : .medium)).lineLimit(1)
-                if team {
-                    Image(systemName: "person.2.fill").font(.caption2)
-                        .foregroundStyle(selected ? LP.primary.opacity(0.8) : LP.muted)
-                        .accessibilityLabel(Text("Shared with your team"))
-                }
-                if let count {
-                    Text(count, format: .number).font(.footnote.weight(.semibold)).monospacedDigit()
-                        .foregroundStyle(selected ? LP.primary.opacity(0.8) : LP.muted)
-                        .contentTransition(.numericText())
-                }
+        Button(action: action) { ChipLabel(title: title, color: color, count: count, team: team, selected: selected) }
+            .buttonStyle(PressScaleStyle())
+            .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// A chip with its own menu: tap runs `action`, press and hold opens the menu.
+/// Use this instead of `.contextMenu` on a `Chip`: a List row has only one context menu, so chips
+/// side by side in one row would all open the first chip's menu.
+struct MenuChip<Items: View>: View {
+    let title: String
+    var color: Color?
+    var count: Int?
+    var team: Bool = false
+    let selected: Bool
+    let action: () -> Void
+    @ViewBuilder let items: () -> Items
+
+    var body: some View {
+        Menu(content: items) {
+            ChipLabel(title: title, color: color, count: count, team: team, selected: selected)
+        } primaryAction: { action() }
+            .menuStyle(.button)
+            .buttonStyle(PressScaleStyle())
+            .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// How a chip looks, shared by `Chip` and `MenuChip`.
+private struct ChipLabel: View {
+    let title: String
+    let color: Color?
+    let count: Int?
+    let team: Bool
+    let selected: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let color { Circle().fill(color).frame(width: 8, height: 8) }
+            Text(title).font(.subheadline.weight(selected ? .semibold : .medium)).lineLimit(1)
+            if team {
+                Image(systemName: "person.2.fill").font(.caption2)
+                    .foregroundStyle(selected ? LP.primary.opacity(0.8) : LP.muted)
+                    .accessibilityLabel(Text("Shared with your team"))
             }
-            .padding(.horizontal, 12)
-            .frame(minHeight: 34)
-            .foregroundStyle(selected ? LP.primary : LP.ink)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(selected ? LP.primarySoft : LP.surface))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(selected ? LP.primary.opacity(0.45) : LP.line, lineWidth: LP.hairline))
-            .contentShape(RoundedRectangle(cornerRadius: 9))
-            .frame(minHeight: 44)
+            if let count {
+                Text(count, format: .number).font(.footnote.weight(.semibold)).monospacedDigit()
+                    .foregroundStyle(selected ? LP.primary.opacity(0.8) : LP.muted)
+                    .contentTransition(.numericText())
+            }
         }
-        .buttonStyle(PressScaleStyle())
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .padding(.horizontal, 12)
+        .frame(minHeight: 34)
+        .foregroundStyle(selected ? LP.primary : LP.ink)
+        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(selected ? LP.primarySoft : LP.surface))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(selected ? LP.primary.opacity(0.45) : LP.line, lineWidth: LP.hairline))
+        .contentShape(RoundedRectangle(cornerRadius: 9))
+        .frame(minHeight: 44)
     }
 }
 

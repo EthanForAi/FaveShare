@@ -150,20 +150,7 @@ struct FavoritesView: View {
                 Chip(title: String(localized: "All"), count: model.counts?.all, selected: scope == .all) { select(.all) }
                     .accessibilityIdentifier("chip.all")
                 ForEach(model.collections) { c in
-                    Chip(title: c.name, color: LP.collectionColor(c.colorIndex), count: model.counts?.byCollection[c.id] ?? c.count,
-                         team: c.team, selected: scope == .collection(c.id)) { select(.collection(c.id)) }
-                        .id(c.id)
-                        .contextMenu {
-                            if model.groupState?.hasGroup == true {
-                                if c.team {
-                                    Button(role: .destructive) { ActivityLog.ui("Tapped Make Only me…"); unsharing = c } label: { Label("Make Only me…", systemImage: "lock.fill") }
-                                } else {
-                                    Button { Task { await model.setCollectionTeam(c, team: true) } } label: {
-                                        Label("Share with team", systemImage: "person.2.fill")
-                                    }
-                                }
-                            }
-                        }
+                    collectionChip(c).id(c.id)
                 }
                 // Unsorted shows only when something is in it (or it is selected).
                 if (model.counts?.unsorted ?? 0) > 0 || scope == .unsorted {
@@ -188,6 +175,29 @@ struct FavoritesView: View {
             // Keep the selected chip in view (a new collection is added at the end).
             if let id = scope.collectionId { withAnimation(LP.spring) { proxy.scrollTo(id, anchor: .center) } }
         }
+        }
+    }
+
+    /// Tap selects the collection; in a group, press and hold shares it or makes it Only me.
+    @ViewBuilder private func collectionChip(_ c: CollectionInfo) -> some View {
+        let color = LP.collectionColor(c.colorIndex)
+        let count = model.counts?.byCollection[c.id] ?? c.count
+        let selected = scope == .collection(c.id)
+        if model.groupState?.hasGroup == true {
+            MenuChip(title: c.name, color: color, count: count, team: c.team, selected: selected) { select(.collection(c.id)) } items: {
+                // The open menu covers the chip, so it says which collection it is for.
+                Section(c.name) {
+                    if c.team {
+                        Button(role: .destructive) { ActivityLog.ui("Tapped Make Only me…"); unsharing = c } label: { Label("Make Only me…", systemImage: "lock.fill") }
+                    } else {
+                        Button { Task { await model.setCollectionTeam(c, team: true) } } label: {
+                            Label("Share with team", systemImage: "person.2.fill")
+                        }
+                    }
+                }
+            }
+        } else {
+            Chip(title: c.name, color: color, count: count, team: c.team, selected: selected) { select(.collection(c.id)) }
         }
     }
 
