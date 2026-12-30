@@ -1,11 +1,13 @@
 //! Reading and writing record rows: CBOR blob plus denormalized query columns, search
 //! index rows, conflicts and the change log.
 
-use crate::util::{prefix_chars, sha256, DbExt};
+use crate::util::{
+    kind_for_mime, name_says_nothing, prefix_chars, sha256, sniff_file, with_extension, DbExt,
+};
 use crate::WriteCtx;
 use lp_model::bytes::{from_cbor, to_cbor};
 use lp_model::{
-    AssetHash, CollectionRecord, ConflictCopy, ConflictField, ConflictValue, CoreEvent,
+    AssetHash, CollectionRecord, ConflictCopy, ConflictField, ConflictValue, CoreEvent, DeviceId,
     FavoriteKind, FavoriteRecord, Hlc, RecordId, Result, VersionVector,
 };
 use rusqlite::{params, Connection, OptionalExtension};
@@ -108,19 +110,134 @@ pub(crate) fn append_change(conn: &Connection, kind: &str, id: &RecordId, hlc: H
     Ok(conn.last_insert_rowid() as u64)
 }
 
-/// The kind the apps show and filter by: a file whose MIME type says picture or video is one,
-/// whatever the record's fixed `kind` says (see [`crate::Store::repair_unknown_files`]).
-pub(crate) fn shown_kind(rec: &FavoriteRecord) -> FavoriteKind {
-    match (&rec.kind, &rec.asset.value) {
-        (FavoriteKind::File, Some(a)) => crate::util::kind_for_mime(&a.mime),
-        (k, _) => *k,
+const UNKNOWN_MIME: &str = "application/octet-stream";
+
+/// What the apps show, search and filter by. The record itself is never changed for this.
+struct Shown {
+    kind: FavoriteKind,
+    title: String,
+    filename: Option<String>,
+    mime: Option<String>,
+}
+
+impl WriteCtx<'_> {
+    /// A file whose MIME type says picture or video is one, whatever the record's fixed `kind`
+    /// says (see [`crate::Store::repair_unknown_files`]).
+    ///
+    /// A file another device saved as unknown ("64.pic_hd") is shown as what this device's copy
+    /// of it is. The device that saved it corrects the record, but it may run an older version
+    /// or be gone, and until then the picture could not be previewed here (2026-12-25).
+    fn shown(&self, rec: &FavoriteRecord) -> Result<Shown> {
+        let mut shown = Shown {
+            kind: rec.kind,
+            title: rec.title.value.clone(),
+            filename: rec.asset.value.as_ref().map(|a| a.filename.clone()),
+            mime: rec.asset.value.as_ref().map(|a| a.mime.clone()),
+        };
+        let (FavoriteKind::File, Some(a)) = (rec.kind, &rec.asset.value) else {
+            return Ok(shown);
+        };
+        shown.kind = kind_for_mime(&a.mime);
+        if a.mime != UNKNOWN_MIME
+            || rec.origin_device == self.device
+            || rec.purged
+            || !name_says_nothing(&a.filename)
+        {
+            return Ok(shown);
+        }
+        let found = match sniff_file(&self.paths.asset(&a.hash)) {
+            Some((_, mime, ext)) => Some((mime.to_string(), ext.to_string())),
+            // Not here any more (freed for space): what it was recognized as still holds.
+            None => self.recognized_before(&rec.id, &a.hash)?,
+        };
+        if let Some((mime, ext)) = found {
+            let name = with_extension(&a.filename, &ext);
+            if shown.title == a.filename {
+                shown.title = name.clone();
+            }
+            shown.kind = kind_for_mime(&mime);
+            shown.filename = Some(name);
+            shown.mime = Some(mime);
+        }
+        Ok(shown)
     }
+
+    /// MIME type and extension the stored row already shows for the same file.
+    fn recognized_before(
+        &self,
+        id: &RecordId,
+        hash: &AssetHash,
+    ) -> Result<Option<(String, String)>> {
+        let row: Option<(String, String)> = self
+            .tx
+            .prepare_cached(
+                "SELECT mime, filename FROM favorite WHERE id = ?1 AND asset_hash = ?2 AND mime <> ?3",
+            )
+            .db()?
+            .query_row(params![&id.0[..], &hash.0[..], UNKNOWN_MIME], |r| {
+                Ok((r.get(0)?, r.get(1)?))
+            })
+            .optional()
+            .db()?;
+        Ok(row.and_then(|(mime, name)| {
+            let ext = name.rsplit_once('.')?.1.to_string();
+            Some((mime, ext))
+        }))
+    }
+
+    /// Show files other devices saved as unknown as what they are, now that their bytes are
+    /// here: all of them (`None`, when the library opens) or those with one file (a finished
+    /// download). Rewrites only this device's rows: no edit, nothing to sync.
+    pub(crate) fn recognize_files(&mut self, hash: Option<&AssetHash>) -> Result<()> {
+        for (id, seq) in unknown_files(&self.tx, &self.device, hash)? {
+            let rec = self.favorite(&id)?;
+            let shown = self.shown(&rec)?;
+            if shown.mime.as_deref() != Some(UNKNOWN_MIME) {
+                let conflicts = load_conflicts(&self.tx, &id)?;
+                write_favorite_row(&self.tx, &rec, &shown, &conflicts, seq)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Favorites other devices saved that are shown as unknown files, with their change-log entry.
+pub(crate) fn unknown_files(
+    conn: &Connection,
+    me: &DeviceId,
+    hash: Option<&AssetHash>,
+) -> Result<Vec<(RecordId, u64)>> {
+    let sql = format!(
+        "SELECT id, last_change_seq FROM favorite
+         WHERE {} kind = 'file' AND mime = ?1 AND origin_device <> ?2 AND purged = 0",
+        if hash.is_some() {
+            "asset_hash = ?3 AND"
+        } else {
+            "?3 IS NULL AND"
+        }
+    );
+    let mut st = conn.prepare_cached(&sql).db()?;
+    let rows = st
+        .query_map(
+            params![UNKNOWN_MIME, &me.0[..], hash.map(|h| h.0.to_vec())],
+            |r| Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, i64>(1)?)),
+        )
+        .db()?;
+    let mut out = Vec::new();
+    for r in rows {
+        let (id, seq) = r.db()?;
+        if let Ok(id) = <[u8; 16]>::try_from(id.as_slice()) {
+            out.push((RecordId(id), seq as u64));
+        }
+    }
+    Ok(out)
 }
 
 /// Write a favorite row, its search rows and its conflicts. `seq` is its change-log entry.
 fn write_favorite_row(
     conn: &Connection,
     rec: &FavoriteRecord,
+    shown: &Shown,
     conflicts: &[ConflictCopy],
     seq: u64,
 ) -> Result<()> {
@@ -163,11 +280,11 @@ fn write_favorite_row(
     .db()?
     .execute(params![
         &rec.id.0[..],
-        shown_kind(rec).as_str(),
-        rec.title.value,
+        shown.kind.as_str(),
+        shown.title,
         excerpt,
-        asset.map(|a| a.filename.clone()),
-        asset.map(|a| a.mime.clone()),
+        shown.filename,
+        shown.mime,
         asset.and_then(|a| a.info.clone()),
         asset.map(|a| a.size as i64),
         asset.map(|a| a.hash.0.to_vec()),
@@ -206,16 +323,16 @@ fn write_favorite_row(
             .execute([rid])
             .db()?;
     } else {
-        let filename = asset.map(|a| a.filename.as_str()).unwrap_or("");
+        let filename = shown.filename.as_deref().unwrap_or("");
         conn.prepare_cached(
             "INSERT INTO favorite_fts(rowid, title, body, filename, tags, notes) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
         )
         .db()?
-        .execute(params![rid, rec.title.value, body, filename, tags_joined, rec.notes.value])
+        .execute(params![rid, shown.title, body, filename, tags_joined, rec.notes.value])
         .db()?;
         let short = format!(
             "{}\n{}\n{}\n{}",
-            rec.title.value,
+            shown.title,
             tags_joined,
             filename,
             prefix_chars(body, 200)
@@ -321,7 +438,8 @@ impl WriteCtx<'_> {
             conflicts
         };
         let seq = append_change(&self.tx, KIND_FAVORITE, &rec.id, hlc)?;
-        write_favorite_row(&self.tx, rec, &conflicts, seq)?;
+        let shown = self.shown(rec)?;
+        write_favorite_row(&self.tx, rec, &shown, &conflicts, seq)?;
         // Assets the old state or old conflicts referenced but the new state may not.
         let mut before: Vec<AssetHash> = old.map(|o| o.asset_hashes()).unwrap_or_default();
         before.extend(old_conflicts.iter().flat_map(conflict_hashes));

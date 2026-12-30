@@ -356,6 +356,7 @@ impl Store {
             let mut ctx = WriteCtx {
                 tx,
                 device: self.device,
+                paths: &self.paths,
                 clock: &self.clock,
                 clock_dirty: false,
                 events: Vec::new(),
@@ -406,6 +407,7 @@ impl Store {
 pub(crate) struct WriteCtx<'a> {
     pub(crate) tx: rusqlite::Transaction<'a>,
     pub(crate) device: DeviceId,
+    pub(crate) paths: &'a Paths,
     clock: &'a Mutex<HlcClock>,
     clock_dirty: bool,
     pub(crate) events: Vec<CoreEvent>,

@@ -445,7 +445,8 @@ impl Store {
     /// [`Store::set_thumbnail`]), so two devices never edit the same file entry. The record's
     /// `kind` is left as it is: merging keeps the alphabetically first of two kinds, so an
     /// older device would turn it back into "file". The kind shown comes from the MIME type
-    /// (`rows::shown_kind`).
+    /// (`rows::Shown`). Files other devices saved are only shown as what they are
+    /// (`WriteCtx::recognize_files`).
     pub(crate) fn repair_unknown_files(&self) -> Result<usize> {
         self.write(|ctx| {
             // Corrected by another device while this one still ran a version that listed the
@@ -501,6 +502,7 @@ impl Store {
                     Ok(true)
                 })? as usize;
             }
+            ctx.recognize_files(None)?;
             Ok(repaired)
         })
     }
@@ -1046,7 +1048,7 @@ impl AssetStore for Store {
             .open(&partial)
             .and_then(|f| f.sync_all())
             .map_err(io_err)?;
-        {
+        let unknown = {
             // Under the writer lock so GC cannot interleave.
             let conn = lock(&self.db);
             let dest = self.paths.asset(hash);
@@ -1061,6 +1063,11 @@ impl AssetStore for Store {
                 [&hash.0[..]],
             )
             .db()?;
+            crate::rows::unknown_files(&conn, &self.device, Some(hash)).unwrap_or_default()
+        };
+        if !unknown.is_empty() {
+            // Best effort: the file is here either way; the next start tries again.
+            let _ = self.write(|ctx| ctx.recognize_files(Some(hash)));
         }
         // A tapped clipboard file arrived: its 30 minutes start now.
         self.history().mark_downloaded(hash, lp_model::wall_ms())?;

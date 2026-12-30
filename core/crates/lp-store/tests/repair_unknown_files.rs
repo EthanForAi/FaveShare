@@ -244,8 +244,8 @@ fn it_happens_once() {
 fn left_alone() {
     // Case: old "64.pic_hd" pictures (a) saved on another device, (b) whose file is not on this
     // device, (c) purged, (d) with an unresolved conflict on the file.
-    // Expected: none is written at start: the device that saved it corrects (a), so two devices
-    // never edit the same file entry; (b) can't be read; (c) is gone; (d) is for the user to
+    // Expected: no record is written at start: the device that saved it corrects (a), so two
+    // devices never edit the same file entry (here it is only shown as a picture); (b) can't be read; (c) is gone; (d) is for the user to
     // resolve, and its conflict is still there.
     let dir = tempfile::tempdir().unwrap();
     let s = open(dir.path());
@@ -270,11 +270,13 @@ fn left_alone() {
     s.put_merged(SyncRecord::Favorite(m.record), m.conflicts)
         .unwrap();
     let before = seq(&s);
+    let their_record = record(&s, &theirs);
     let s = reopen(s, dir.path());
     assert_eq!(seq(&s), before);
+    assert_eq!(record(&s, &theirs), their_record);
     assert_eq!(
-        seen(&s, &theirs),
-        row(FavoriteKind::File, "64.pic_hd", "64.pic_hd", UNKNOWN)
+        their_record.asset.value.unwrap().filename,
+        "64.pic_hd".to_string()
     );
     assert_eq!(seen(&s, &away.id).0, FavoriteKind::File);
     assert_eq!(s.conflicts(&base.id).unwrap().len(), 1);
@@ -408,4 +410,158 @@ fn a_team_picture_stays_shared() {
     assert_eq!(d.summary.kind, FavoriteKind::Image);
     assert_eq!(d.summary.collection, Some(c));
     assert!(d.team);
+}
+
+// ---- Saved on another device (2026-12-25: the Mac showed the iPhone's "64.pic_hd" as a "?") ----
+
+fn png_row(title: &str) -> Row {
+    row(FavoriteKind::Image, title, "64.png", "image/png")
+}
+
+fn find(s: &Store, text: &str) -> Vec<RecordId> {
+    ids_of(
+        &s.list(&ListQuery {
+            text: text.into(),
+            limit: 10,
+            ..Default::default()
+        })
+        .unwrap(),
+    )
+}
+
+/// Make the stored row what a version before this fix wrote.
+fn as_an_older_version_listed_it(s: &Store) {
+    raw_library(s)
+        .execute(
+            "UPDATE favorite SET kind = 'file', title = '64.pic_hd', filename = '64.pic_hd',
+               mime = 'application/octet-stream'",
+            [],
+        )
+        .unwrap();
+}
+
+#[test]
+fn another_devices_picture_is_a_picture_after_the_update() {
+    // Case: the Mac's library as an older version left it: the iPhone's "64.pic_hd" (PNG) listed
+    // as an unknown file, its file here. The updated Mac starts; the iPhone is never updated.
+    // Expected: Image "64.png", under Images and not Files, found as "64.png" and not "pic_hd",
+    // its file unchanged. The record and the change log are untouched: nothing to sync.
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let id = old(&s, Some(REMOTE), "64.pic_hd", "64.pic_hd", PNG);
+    as_an_older_version_listed_it(&s);
+    assert_eq!(seen(&s, &id).0, FavoriteKind::File);
+    let (before, log, rec) = (seq(&s), change_log_rows(&s), record(&s, &id));
+    let s = reopen(s, dir.path());
+    assert_eq!(seen(&s, &id), png_row("64.png"));
+    assert_eq!(listed(&s, KindFilter::Images), vec![id]);
+    assert_eq!(listed(&s, KindFilter::Files), vec![]);
+    assert_eq!(find(&s, "64.png"), vec![id]);
+    assert_eq!(find(&s, "pic_hd"), vec![]);
+    let d = s.favorite(&id).unwrap();
+    assert_eq!(std::fs::read(d.file_path.unwrap()).unwrap(), PNG);
+    assert_eq!((seq(&s), change_log_rows(&s)), (before, log));
+    assert_eq!(record(&s, &id), rec);
+}
+
+#[test]
+fn it_becomes_a_picture_when_its_file_arrives() {
+    // Case: two favorites with the same file arrive from the iPhone; then the file downloads.
+    // Expected: File while the bytes are not here; both Image right after the download, without
+    // a restart; the change log is unchanged.
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let a = old_record(REMOTE, "64.pic_hd", "64.pic_hd", PNG);
+    let b = old_record(REMOTE, "Poster", "64.pic_hd", PNG);
+    put(&s, &a);
+    put(&s, &b);
+    assert_eq!(seen(&s, &a.id).0, FavoriteKind::File);
+    let before = seq(&s);
+    download(&s, PNG);
+    assert_eq!(seen(&s, &a.id), png_row("64.png"));
+    assert_eq!(seen(&s, &b.id), png_row("Poster"));
+    assert_eq!(seq(&s), before);
+}
+
+#[test]
+fn edits_here_keep_it_a_picture_and_do_not_touch_the_file_entry() {
+    // Case: the iPhone's picture on the Mac is pinned, tagged, annotated, renamed, deleted and
+    // restored on the Mac.
+    // Expected: an Image throughout, with the new title; the record's file entry is exactly the
+    // iPhone's.
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let id = old(&s, Some(REMOTE), "64.pic_hd", "64.pic_hd", PNG);
+    let file = record(&s, &id).asset;
+    s.set_pinned(&id, true).unwrap();
+    s.set_tags(&id, &["school".into()]).unwrap();
+    s.update(&id, None, None, Some("poster")).unwrap();
+    assert_eq!(seen(&s, &id), png_row("64.png"));
+    s.update(&id, Some("Open day"), None, None).unwrap();
+    assert_eq!(seen(&s, &id), png_row("Open day"));
+    s.delete(&[id]).unwrap();
+    assert_eq!(
+        s.trash(lp_model::wall_ms()).unwrap()[0].kind,
+        FavoriteKind::Image
+    );
+    s.restore(&[id]).unwrap();
+    assert_eq!(listed(&s, KindFilter::Images), vec![id]);
+    assert_eq!(record(&s, &id).asset, file);
+}
+
+#[test]
+fn it_stays_a_picture_when_its_file_is_freed() {
+    // Case: the picture was recognized, its file is then removed to free space, and it is
+    // edited and the app restarted.
+    // Expected: still Image "64.png" each time.
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let id = old(&s, Some(REMOTE), "64.pic_hd", "64.pic_hd", PNG);
+    std::fs::remove_file(s.file_path(&sha(PNG)).unwrap()).unwrap();
+    s.set_pinned(&id, true).unwrap();
+    assert_eq!(seen(&s, &id), png_row("64.png"));
+    let s = reopen(s, dir.path());
+    assert_eq!(seen(&s, &id), png_row("64.png"));
+}
+
+#[test]
+fn the_iphones_own_correction_still_wins_without_a_conflict() {
+    // Case: the Mac shows the picture by its bytes and pins it; the iPhone is updated later,
+    // corrects its record, and both sync.
+    // Expected: same Image on both, same record, pinned, no conflict.
+    let (pd, md) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let (phone, mac) = (open(pd.path()), open(md.path()));
+    let id = old(&phone, None, "64.pic_hd", "64.pic_hd", PNG);
+    sync(&phone, &mac, &id);
+    download(&mac, PNG);
+    assert_eq!(seen(&mac, &id), png_row("64.png"));
+    mac.set_pinned(&id, true).unwrap();
+    let phone = reopen(phone, pd.path());
+    sync(&phone, &mac, &id);
+    sync(&mac, &phone, &id);
+    for s in [&phone, &mac] {
+        assert_eq!(seen(s, &id), png_row("64.png"));
+        assert!(s.conflicts(&id).unwrap().is_empty());
+        assert!(s.favorite(&id).unwrap().summary.pinned);
+    }
+    assert_eq!(record(&phone, &id), record(&mac, &id));
+}
+
+#[test]
+fn other_devices_files_that_stay_as_they_are() {
+    // Case: files another device saved: a RAW photo and an Illustrator file (their own
+    // extensions), and WeChat's unreadable format; a start.
+    // Expected: unchanged: File, own name, unknown type.
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let rows: [(&str, &[u8]); 3] = [
+        ("IMG_1.DNG", TIFF),
+        ("logo.ai", PDF),
+        ("7.pic", b"wxgf\x01\x02"),
+    ];
+    let ids = rows.map(|(name, bytes)| old(&s, Some(REMOTE), name, name, bytes));
+    let s = reopen(s, dir.path());
+    for (id, (name, _)) in ids.iter().zip(rows) {
+        assert_eq!(seen(&s, id), row(FavoriteKind::File, name, name, UNKNOWN));
+    }
 }
