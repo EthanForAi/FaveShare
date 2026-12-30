@@ -6,7 +6,7 @@ use crate::WriteCtx;
 use lp_model::bytes::{from_cbor, to_cbor};
 use lp_model::{
     AssetHash, CollectionRecord, ConflictCopy, ConflictField, ConflictValue, CoreEvent,
-    FavoriteRecord, Hlc, RecordId, Result, VersionVector,
+    FavoriteKind, FavoriteRecord, Hlc, RecordId, Result, VersionVector,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 
@@ -108,6 +108,15 @@ pub(crate) fn append_change(conn: &Connection, kind: &str, id: &RecordId, hlc: H
     Ok(conn.last_insert_rowid() as u64)
 }
 
+/// The kind the apps show and filter by: a file whose MIME type says picture or video is one,
+/// whatever the record's fixed `kind` says (see [`crate::Store::repair_unknown_files`]).
+pub(crate) fn shown_kind(rec: &FavoriteRecord) -> FavoriteKind {
+    match (&rec.kind, &rec.asset.value) {
+        (FavoriteKind::File, Some(a)) => crate::util::kind_for_mime(&a.mime),
+        (k, _) => *k,
+    }
+}
+
 /// Write a favorite row, its search rows and its conflicts. `seq` is its change-log entry.
 fn write_favorite_row(
     conn: &Connection,
@@ -154,7 +163,7 @@ fn write_favorite_row(
     .db()?
     .execute(params![
         &rec.id.0[..],
-        rec.kind.as_str(),
+        shown_kind(rec).as_str(),
         rec.title.value,
         excerpt,
         asset.map(|a| a.filename.clone()),

@@ -77,14 +77,19 @@ shared with the extension only. The kit holds:
 - my other devices: id, name, kind, Noise public key, last Bonjour instance and addresses.
 
 The extension builds `FfiKitSender(kit)`, browses Bonjour for a moment, and calls `send` with
-the target and the addresses it found. The kit's own addresses for the target are tried first.
+the target and the addresses it found. Those are tried first, then the kit's own addresses for
+the target. A tap browses again (up to 4 s, ending when the target is found) when the card's
+browse missed the target or an earlier try already used it, so a tap after joining the right
+Wi-Fi works on the same card.
 
 ## 5. Routes
 
 Every outgoing sync connection to one of my devices records where it answered (address and
 Bonjour instance) in the setting `sent.routes`. A phone whose app was just started by the
 share sheet can then dial the computer before any Bonjour result arrives, and the kit carries
-the same addresses to the extension.
+the same addresses to the extension. The device's Bonjour host name (`<name>.local:port`) comes
+first when it is known: it still works after both moved to another network. A link-local IPv6
+address without its interface can't be dialed, so it is not kept.
 
 ## 6. On the receiving device
 

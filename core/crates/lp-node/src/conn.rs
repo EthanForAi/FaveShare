@@ -690,8 +690,18 @@ impl Inner {
         };
         let store = self.store.clone();
         let ep = crate::send::format_endpoint(&addr.ip().to_canonical().to_string(), addr.port());
+        // Its Bonjour host name first: it follows the device to another network, where the
+        // address does not, and it works when the address is a link-local one.
+        let name = instance.as_ref().and_then(|i| {
+            lock(&self.invites)
+                .peers
+                .iter()
+                .filter(|p| p.instance_name.as_ref() == Some(i))
+                .find_map(|p| crate::send::local_name_endpoint(&p.host, addr.port()))
+        });
+        let eps: Vec<String> = name.into_iter().chain([ep]).collect();
         let _ = tokio::task::spawn_blocking(move || {
-            store.note_sent_route(&dev, instance.as_deref(), &ep)
+            store.note_sent_route_at(&dev, instance.as_deref(), &eps)
         })
         .await;
     }

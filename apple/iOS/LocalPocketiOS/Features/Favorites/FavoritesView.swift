@@ -56,6 +56,10 @@ struct FavoritesView: View {
                     .contextMenu {
                         Button { share(f) } label: { Label("Share", systemImage: "square.and.arrow.up") }
                             .accessibilityIdentifier("favorite.share")
+                        if !MoveTo.entries(model.collections, current: f.collectionId).isEmpty {
+                            Menu { MoveToItems(item: f) } label: { Label("Move to", systemImage: "folder") }
+                                .accessibilityIdentifier("favorite.moveTo")
+                        }
                     }
                     .listRowInsets(EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16))
                     .listRowBackground(Color.clear)

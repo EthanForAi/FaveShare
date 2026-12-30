@@ -11,7 +11,7 @@
 
 use crate::util::{
     self, detect_kind, file_len, fsync_dir, hash_file, io_err, is_no_space, kind_for_mime, lock,
-    sha256, DbExt,
+    name_says_nothing, sha256, sniff_file, with_extension, DbExt,
 };
 use crate::{Profile, Store};
 use lp_model::{
@@ -218,6 +218,37 @@ impl Store {
         Ok(false)
     }
 
+    /// A thumbnail another favorite with these bytes has, when its file is on this device.
+    fn existing_thumb(
+        &self,
+        conn: &Connection,
+        hash: &AssetHash,
+    ) -> Result<Option<(AssetHash, Option<u64>)>> {
+        let mut stmt = conn
+            .prepare(
+                "SELECT thumb_hash, thumb_size FROM favorite
+                 WHERE asset_hash = ?1 AND thumb_hash IS NOT NULL AND purged = 0
+                 ORDER BY deleted_hlc IS NOT NULL, created_hlc DESC",
+            )
+            .db()?;
+        let rows = stmt
+            .query_map([&hash.0[..]], |r| {
+                Ok((r.get::<_, Vec<u8>>(0)?, r.get::<_, Option<i64>>(1)?))
+            })
+            .db()?;
+        for row in rows {
+            let (t, size) = row.db()?;
+            let Ok(t) = <[u8; 32]>::try_from(t.as_slice()) else {
+                continue;
+            };
+            let t = AssetHash(t);
+            if self.paths.asset(&t).is_file() {
+                return Ok(Some((t, size.and_then(|n| u64::try_from(n).ok()))));
+            }
+        }
+        Ok(None)
+    }
+
     fn dedupe_hint(conn: &Connection, hash: &AssetHash) -> Result<Option<DedupeHint>> {
         conn.query_row(
             "SELECT f.id, f.collection_id, c.name FROM favorite f
@@ -293,14 +324,27 @@ impl Store {
         opts: ImportOptions,
     ) -> Result<SaveResult> {
         let (detected_kind, detected_mime) = detect_kind(&filename);
-        let mime = opts
-            .mime
-            .clone()
-            .unwrap_or_else(|| detected_mime.to_string());
-        let kind = if opts.mime.is_some() && detected_mime == "application/octet-stream" {
-            kind_for_mime(&mime)
+        let unknown = "application/octet-stream";
+        let given_mime = opts.mime.clone().filter(|m| !m.is_empty() && m != unknown);
+        // Neither the name nor the caller says what it is: look at the bytes. WeChat shares its
+        // pictures as "64.pic_hd" files, which were saved as unknown files (2026-12-13).
+        let says_nothing = detected_mime == unknown && name_says_nothing(&filename);
+        let sniffed = (says_nothing && given_mime.is_none())
+            .then(|| sniff_file(&staged.tmp))
+            .flatten();
+        let (filename, kind, mime) = if let Some((k, m, ext)) = sniffed {
+            (with_extension(&filename, ext), k, m.to_string())
         } else {
-            detected_kind
+            let mime = opts
+                .mime
+                .clone()
+                .unwrap_or_else(|| detected_mime.to_string());
+            let kind = if opts.mime.is_some() && detected_mime == unknown {
+                kind_for_mime(&mime)
+            } else {
+                detected_kind
+            };
+            (filename, kind, mime)
         };
         let title = opts
             .title
@@ -321,6 +365,10 @@ impl Store {
                 }
             }
             let hint = Self::dedupe_hint(&ctx.tx, &hash)?;
+            // The same bytes saved again keep the thumbnail they already have (also from a
+            // favorite in the trash): the apps made one only for new bytes, so a repeat had none
+            // (2026-12-13, a WeChat picture).
+            let thumb = self.existing_thumb(&ctx.tx, &hash)?;
             let existed = self.place_staged(&staged)?;
             placed_new = !existed;
             if !existed {
@@ -346,9 +394,9 @@ impl Store {
                 size,
                 mime: mime.clone(),
                 filename: filename.clone(),
-                thumb: None,
+                thumb: thumb.map(|t| t.0),
                 info: opts.info.clone(),
-                thumb_size: None,
+                thumb_size: thumb.and_then(|t| t.1),
             };
             let mut rec = FavoriteRecord::new(
                 id,
@@ -386,6 +434,75 @@ impl Store {
             }
         }
         r
+    }
+
+    /// Correct pictures, videos and PDFs saved as unknown files before imports looked at the
+    /// bytes ("64.pic_hd", see [`Store::commit_import`]): the type, the file name and, unless
+    /// the user typed another one, the title. Runs when the library opens; returns how many
+    /// were corrected.
+    ///
+    /// An ordinary edit that syncs, made only by the device that saved the file (like
+    /// [`Store::set_thumbnail`]), so two devices never edit the same file entry. The record's
+    /// `kind` is left as it is: merging keeps the alphabetically first of two kinds, so an
+    /// older device would turn it back into "file". The kind shown comes from the MIME type
+    /// (`rows::shown_kind`).
+    pub(crate) fn repair_unknown_files(&self) -> Result<usize> {
+        self.write(|ctx| {
+            // Corrected by another device while this one still ran a version that listed the
+            // record's own kind.
+            ctx.tx
+                .execute(
+                    "UPDATE favorite SET kind = CASE WHEN mime LIKE 'image/%' THEN 'image' ELSE 'video' END
+                     WHERE kind = 'file' AND (mime LIKE 'image/%' OR mime LIKE 'video/%')",
+                    [],
+                )
+                .db()?;
+            let ids = {
+                let mut st = ctx
+                    .tx
+                    .prepare(
+                        "SELECT id FROM favorite WHERE kind = 'file' AND mime = 'application/octet-stream'
+                           AND origin_device = ?1 AND purged = 0 AND has_conflict = 0",
+                    )
+                    .db()?;
+                let rows = st
+                    .query_map([&ctx.device.0[..]], |r| r.get::<_, Vec<u8>>(0))
+                    .db()?;
+                let mut ids = Vec::new();
+                for r in rows {
+                    if let Ok(id) = <[u8; 16]>::try_from(r.db()?.as_slice()) {
+                        ids.push(RecordId(id));
+                    }
+                }
+                ids
+            };
+            let mut repaired = 0;
+            for id in ids {
+                let Some(a) = ctx.favorite(&id)?.asset.value else {
+                    continue;
+                };
+                if !name_says_nothing(&a.filename) {
+                    continue;
+                }
+                let Some((_, mime, ext)) = sniff_file(&self.paths.asset(&a.hash)) else {
+                    continue;
+                };
+                let name = with_extension(&a.filename, ext);
+                repaired += Self::edit_in(ctx, &id, |rec, dot, hlc| {
+                    if rec.title.value == a.filename {
+                        rec.title = lp_model::Field::new(name.clone(), dot, hlc);
+                    }
+                    let fixed = AssetRef {
+                        mime: mime.to_string(),
+                        filename: name,
+                        ..a
+                    };
+                    rec.asset = lp_model::Field::new(Some(fixed), dot, hlc);
+                    Ok(true)
+                })? as usize;
+            }
+            Ok(repaired)
+        })
     }
 
     /// Store a JPEG thumbnail for a favorite's file (a local edit of the asset field).

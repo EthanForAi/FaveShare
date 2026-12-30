@@ -35,8 +35,12 @@ final class KitShareSender: ShareSending {
 
     func targets() -> [SendTarget] { sender.targets() }
 
-    func browse() async -> (instances: Set<String>, endpoints: [String]) {
-        found = await BonjourBrowse.run(seconds: 1.5)
+    func browse(for target: SendTarget?) async -> (instances: Set<String>, endpoints: [String]) {
+        if let instance = target?.instance {
+            found = await BonjourBrowse.run(seconds: 4, until: instance, resolveTimeout: 2)
+        } else {
+            found = await BonjourBrowse.run(seconds: 1.5)
+        }
         return (Set(found.keys), found.values.flatMap { $0 })
     }
 
@@ -51,10 +55,11 @@ final class KitShareSender: ShareSending {
 }
 
 /// Browses `_localpocket._tcp` for a moment and resolves each instance to numeric "host:port"
-/// strings (IPv4 first) without connecting to it.
+/// strings (IPv4 first) without connecting to it. With `until`, stops looking as soon as that
+/// instance is seen.
 enum BonjourBrowse {
     @MainActor
-    static func run(seconds: Double) async -> [String: [String]] {
+    static func run(seconds: Double, until wanted: String? = nil, resolveTimeout: TimeInterval = 1) async -> [String: [String]] {
         let browser = NWBrowser(for: .bonjour(type: "_localpocket._tcp", domain: nil), using: .tcp)
         var names: Set<String> = []
         browser.browseResultsChangedHandler = { results, _ in
@@ -63,12 +68,17 @@ enum BonjourBrowse {
             }
         }
         browser.start(queue: .main)
-        try? await Task.sleep(for: .seconds(seconds))
+        let end = ContinuousClock.now + .seconds(seconds)
+        while ContinuousClock.now < end {
+            if let wanted, names.contains(wanted) { break }
+            try? await Task.sleep(for: wanted == nil ? end - ContinuousClock.now : .milliseconds(100))
+            if Task.isCancelled { break }
+        }
         browser.cancel()
         var out: [String: [String]] = [:]
         await withTaskGroup(of: (String, [String]).self) { group in
             for n in names {
-                group.addTask { @MainActor in (n, await Resolver.resolve(name: n, timeout: 1.0)) }
+                group.addTask { @MainActor in (n, await Resolver.resolve(name: n, timeout: resolveTimeout)) }
             }
             for await (n, addrs) in group where !addrs.isEmpty { out[n] = addrs }
         }

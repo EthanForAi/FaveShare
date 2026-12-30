@@ -100,4 +100,55 @@ final class ThumbnailTests: RustCoreTestCase {
         XCTAssertLessThanOrEqual(max(w, h), 512)
         XCTAssertGreaterThan(min(w, h), 0)
     }
+
+    func testASecondSaveOfTheSameFileShowsAThumbnail() async throws {
+        // Case (2026-12-13, a WeChat picture that was already in the library): a PNG saved, then
+        // the same bytes saved again under another name.
+        // Expected: the second save says it was already saved, and both favorites have a
+        // thumbnail (the second shares the first's: same file).
+        let core = try makeCore("Mac", thumbnails: true)
+        let png = try XCTUnwrap(LocalTests.png(width: 300, height: 200))
+        let a = tempDir("a").appendingPathComponent("Poster.png")
+        try png.write(to: a)
+        let first = try await core.importFile(at: a, title: nil, collectionId: nil)
+        await core.waitForThumbnails()
+        let b = tempDir("b").appendingPathComponent("82.png")
+        try png.write(to: b)
+        let second = try await core.importFile(at: b, title: nil, collectionId: nil)
+        await core.waitForThumbnails()
+        XCTAssertNotNil(second.alreadyIn)
+        let t1 = try unwrap(try await core.favorite(id: first.favoriteId).summary.thumbnailURL, "first")
+        let t2 = try unwrap(try await core.favorite(id: second.favoriteId).summary.thumbnailURL, "second")
+        XCTAssertEqual(t1, t2)
+    }
+
+    func testWeChatRepeatAfterARestartHasAThumbnail() async throws {
+        // Case: a PNG saved while thumbnails are off (no thumbnail); the core restarted with
+        // thumbnails on (the start-up backfill runs); then the same bytes saved again from
+        // WeChat as "64.pic_hd".
+        // Expected: the repeat is an image named "64.png" with a thumbnail (before, a repeat was
+        // a blank "64.pic_hd" file).
+        let dir = tempDir("data")
+        let secrets = InMemorySecretStore()
+        let first = try RustCore.make(dataDirectory: dir, deviceName: "Mac", kind: .mac, secrets: secrets,
+                                      options: .init(networkAllowed: false, thumbnails: false, testMode: true))
+        let png = try XCTUnwrap(LocalTests.png(width: 300, height: 200))
+        let a = tempDir("a").appendingPathComponent("Poster.png")
+        try png.write(to: a)
+        _ = try await first.importFile(at: a, title: nil, collectionId: nil)
+        await first.shutdown()
+        let second = try RustCore.make(dataDirectory: dir, deviceName: "Mac", kind: .mac, secrets: secrets,
+                                       options: .init(networkAllowed: false, thumbnails: true, testMode: true))
+        cores.append(second)
+        await second.waitForThumbnails()
+        let b = tempDir("b").appendingPathComponent("64.pic_hd")
+        try png.write(to: b)
+        let r = try await second.importFile(at: b, title: nil, collectionId: nil)
+        await second.waitForThumbnails()
+        XCTAssertNotNil(r.alreadyIn)
+        let d = try await second.favorite(id: r.favoriteId)
+        XCTAssertEqual(d.summary.kind, .image)
+        XCTAssertEqual(d.filename, "64.png")
+        XCTAssertNotNil(d.summary.thumbnailURL)
+    }
 }

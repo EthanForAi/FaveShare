@@ -593,6 +593,12 @@ class AppModel(
         } catch (e: CoreError) { showError(e) }
     }
 
+    /** Moves a favorite to another collection (null = Unsorted) and says where it went. */
+    suspend fun moveFavorite(id: String, to: CollectionInfo?) {
+        ActivityLog.ui("Move ${id.take(8)} to ${to?.id?.take(8) ?: "Unsorted"}")
+        try { core.move(listOf(id), to?.id); show(tf("Moved to “%@”", to?.name ?: t("Unsorted"))) } catch (e: CoreError) { showError(e) }
+    }
+
     suspend fun setPinned(id: String, pinned: Boolean) {
         ActivityLog.ui("${if (pinned) "Pin" else "Unpin"} ${id.take(8)}")
         try { core.setPinned(id, pinned); show(if (pinned) t("Pinned on all your devices") else t("Unpinned"), ToastTone.SUN) } catch (e: CoreError) { showError(e) }

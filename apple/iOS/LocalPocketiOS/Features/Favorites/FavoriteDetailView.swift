@@ -204,10 +204,7 @@ struct FavoriteDetailView: View {
         return Card {
             InfoRow(label: "Collection") {
                 Menu {
-                    Button("Unsorted") { ActivityLog.ui("Tapped Unsorted"); Task { try? await model.core.move(ids: [s.id], toCollection: nil) } }
-                    ForEach(model.collections) { c in
-                        Button(c.name) { Task { try? await model.core.move(ids: [s.id], toCollection: c.id) } }
-                    }
+                    MoveToItems(item: s)
                 } label: {
                     HStack(spacing: 6) {
                         Circle().fill(coll.map { LP.collectionColor($0.colorIndex) } ?? LP.muted).frame(width: 8, height: 8)

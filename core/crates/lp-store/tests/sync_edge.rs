@@ -383,7 +383,9 @@ fn record_index_lists_every_record_with_its_version_vector() {
 fn favorites_with_asset_finds_file_thumbnail_and_conflict_side() {
     // Case: favorite A has file X and thumbnail T; favorite B (in Recently Deleted) also has
     // file X; favorite C has file Y with a stored conflict whose other side is file Z.
-    // Expected: X → {A, B}; T → {A}; Y → {C}; Z → {C}; an unknown hash → Some(empty).
+    // Expected: X → {A, B}; T → {A, B} (B was saved after A got T, so B shares it: a repeat
+    // keeps its bytes' thumbnail since 2026-12-13); Y → {C}; Z → {C}; an unknown hash →
+    // Some(empty).
     let dir = tempfile::tempdir().unwrap();
     let src = tempfile::tempdir().unwrap();
     let s = open(dir.path());
@@ -426,15 +428,8 @@ fn favorites_with_asset_finds_file_thumbnail_and_conflict_side() {
     let mut ab = vec![a, b];
     ab.sort();
     assert_eq!(ids(b"file X"), ab);
-    assert_eq!(
-        s.favorites_with_asset(&t)
-            .unwrap()
-            .unwrap()
-            .iter()
-            .map(|f| f.id)
-            .collect::<Vec<_>>(),
-        vec![a]
-    );
+    assert_eq!(ids(b"thumb T"), ab);
+    assert_eq!(sha(b"thumb T"), t);
     assert_eq!(ids(b"file Y"), vec![c.id]);
     assert_eq!(ids(b"file Z"), vec![c.id]);
     assert_eq!(ids(b"unknown"), vec![]);

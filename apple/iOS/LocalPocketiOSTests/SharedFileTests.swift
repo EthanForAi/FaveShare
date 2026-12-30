@@ -20,7 +20,7 @@ private final class RecordingSender: ShareSending {
     var kept: [SendItem] = []
     init(keep: URL) { self.keep = keep }
     func targets() -> [SendTarget] { [target] }
-    func browse() async -> (instances: Set<String>, endpoints: [String]) { ([], []) }
+    func browse(for target: SendTarget?) async -> (instances: Set<String>, endpoints: [String]) { ([], []) }
     func send(to target: SendTarget, items: [SendItem], progress: @escaping SendProgressHandler) async throws -> SendOutcome {
         self.items = items
         bytes = items.map { $0.fileURL.flatMap { try? Data(contentsOf: $0) } }

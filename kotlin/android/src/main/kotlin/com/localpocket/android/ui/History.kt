@@ -209,18 +209,27 @@ suspend fun shareClips(model: AppModel, platform: Platform, list: List<HistoryCl
     return true
 }
 
-/** "Unsorted" first, then the collections (Only me, then Team, marked with the team icon like the chips). */
+/**
+ * "Unsorted" first, then the collections (Only me, then Team, marked with the team icon like the
+ * chips). [movingItem]: the favorite being moved; the collection it is in gets a checkmark and
+ * can't be picked.
+ */
 @Composable
-fun CollectionPickerMenu(model: AppModel, open: Boolean, onDismiss: () -> Unit, onPick: (CollectionInfo?) -> Unit) {
+fun CollectionPickerMenu(model: AppModel, open: Boolean, onDismiss: () -> Unit, movingItem: FavoriteSummary? = null, onPick: (CollectionInfo?) -> Unit) {
     val c = Fave.colors
+    fun isCurrent(id: String?) = movingItem != null && movingItem.collectionId == id
     DropdownMenu(open, onDismiss, containerColor = c.surface, modifier = Modifier.testTag("history.collectionPicker")) {
-        DropdownMenuItem({ Text(t("Unsorted")) }, { onDismiss(); onPick(null) }, Modifier.testTag("pick.unsorted"),
-            leadingIcon = { Box(Modifier.size(8.dp).background(c.muted, CircleShape)) })
+        DropdownMenuItem({ Text(t("Unsorted")) }, { onDismiss(); onPick(null) }, Modifier.testTag("pick.unsorted"), enabled = !isCurrent(null),
+            leadingIcon = { Box(Modifier.size(8.dp).background(c.muted, CircleShape)) },
+            trailingIcon = { if (isCurrent(null)) Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = c.primary) })
         val sorted = model.collections.filter { !it.team } + model.collections.filter { it.team }
         sorted.forEach { col ->
-            DropdownMenuItem({ Text(col.name) }, { onDismiss(); onPick(col) }, Modifier.testTag("pick.${col.name}"),
+            DropdownMenuItem({ Text(col.name) }, { onDismiss(); onPick(col) }, Modifier.testTag("pick.${col.name}"), enabled = !isCurrent(col.id),
                 leadingIcon = { Box(Modifier.size(8.dp).background(c.collectionColor(col.colorIndex), CircleShape)) },
-                trailingIcon = { if (col.team) Icon(Icons.Filled.People, t("Shared with your team"), Modifier.size(14.dp), tint = c.muted) })
+                trailingIcon = {
+                    if (isCurrent(col.id)) Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = c.primary)
+                    else if (col.team) Icon(Icons.Filled.People, t("Shared with your team"), Modifier.size(14.dp), tint = c.muted)
+                })
         }
     }
 }
