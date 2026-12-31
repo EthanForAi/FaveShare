@@ -296,6 +296,30 @@ class PageTests(unittest.TestCase):
                 release.dist_files(tmp)
 
 
+class PlayListingTests(unittest.TestCase):
+    LISTING = ROOT / "release/google-play"
+
+    def test_no_language_offers_a_subscription(self):
+        # Case: the description of FaveShare on Google Play in all 26 languages. Android is free; until 31 Dec 2026 the
+        #       texts here offered a subscription "cancelled in Google Play", in every language.
+        # Expected: 26 texts, none names Google Play, and the English ones say that it is free.
+        texts = {f.parent.name: f.read_text() for f in self.LISTING.glob("*/full_description.txt")}
+        self.assertEqual(len(texts), 26)
+        self.assertEqual([k for k, t in sorted(texts.items()) if "Google Play" in t], [])
+        for k in ("en-US", "en-GB", "en-AU"):
+            self.assertIn("FaveShare is free on Android: no subscription, no ads, nothing to buy.", texts[k])
+
+    def test_texts_fit_google_play(self):
+        # Case: every text of every language.
+        # Expected: all four are there and none is longer than Google Play takes.
+        most = {"title": 30, "short_description": 80, "full_description": 4000, "release_notes": 500}
+        for folder in sorted(f.parent for f in self.LISTING.glob("*/full_description.txt")):
+            for name, limit in most.items():
+                with self.subTest(language=folder.name, text=name):
+                    text = (folder / f"{name}.txt").read_text().strip()
+                    self.assertTrue(0 < len(text) <= limit, len(text))
+
+
 class AppleTests(unittest.TestCase):
     def test_steps_others_can_see_need_the_yes(self):
         # Case: upload, prepare and submit without --approved.
