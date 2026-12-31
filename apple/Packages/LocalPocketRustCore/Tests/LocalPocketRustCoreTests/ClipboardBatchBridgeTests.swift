@@ -15,7 +15,7 @@ final class ClipboardBatchBridgeTests: RustCoreTestCase {
         try await mac.createGroup(password: password)
         await mac.setNetworkAllowed(true)
         await phone.setNetworkAllowed(true)
-        let info = try unwrap(await mac.discoveryInfo())
+        let info = try await advertised(mac)
         let ep = PeerEndpoint(host: "127.0.0.1", port: info.port, name: "Mac", kind: .mac, shortCode: info.txt["c"],
                               groupTag: info.txt["g"], instanceName: info.instanceName)
         try await phone.join(endpoint: ep, password: password, as: .myDevice(code: try await mac.newDeviceCode()))

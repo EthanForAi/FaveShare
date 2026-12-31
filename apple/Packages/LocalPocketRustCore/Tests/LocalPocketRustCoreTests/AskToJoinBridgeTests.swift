@@ -77,6 +77,10 @@ final class AskToJoinBridgeTests: RustCoreTestCase {
         XCTAssertEqual(outcome, .joined)
         await mac.events.wait("closed on the Mac") { $0 == .joinRequestClosed(id: shown.id) }
 
+        // The iPhone signs its name right after joining; the Mac has it once their session brought it.
+        await eventually("the name reaches the Mac", timeout: 15) {
+            try await mac.core.groupState().members.first { $0.id == phone.core.deviceId }?.personName != nil
+        }
         let gm = try await mac.core.groupState(), gp = try await phone.core.groupState()
         XCTAssertTrue(gm.inShared && gp.inShared && gm.isTeam && gp.isTeam)
         XCTAssertNotEqual(gm.myPersonId, gp.myPersonId)

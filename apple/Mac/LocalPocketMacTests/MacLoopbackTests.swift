@@ -41,6 +41,8 @@ final class MacLoopbackTests: XCTestCase {
     }
 
     private func endpoint(_ c: RustCore) async throws -> PeerEndpoint {
+        // The listener opens in the background: right after a start there is nothing to advertise yet.
+        await waitUntil("advertises", timeout: 15) { await c.discoveryInfo() != nil }
         let found = await c.discoveryInfo()
         let info = try XCTUnwrap(found, "advertises")
         return PeerEndpoint(host: "127.0.0.1", port: info.port, name: info.txt["n"] ?? "Mac", kind: .mac, shortCode: info.txt["c"],

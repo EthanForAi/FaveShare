@@ -57,6 +57,9 @@ scripts/dev check     # the tests your changes need (--dry-run shows them, --all
 scripts/dev shots     # pictures of every Mac screen, light and dark
 ```
 
+On GitHub, a pull request that touches `core/` or `kotlin/` runs the Windows checks (`windows.yml`), one that
+touches `apple/` or `core/` runs `scripts/dev check --apple` (`apple.yml`). Android has no CI yet.
+
 The single commands behind it:
 
 ### Rust core

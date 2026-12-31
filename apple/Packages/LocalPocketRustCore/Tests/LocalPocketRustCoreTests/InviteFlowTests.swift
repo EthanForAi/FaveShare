@@ -21,12 +21,7 @@ final class InviteFlowTests: RustCoreTestCase {
 
     /// What Bonjour would report for `core` right now.
     func endpoint(_ core: RustCore) async throws -> PeerEndpoint {
-        var info = await core.discoveryInfo()
-        if info == nil {
-            await eventually("\(core.deviceName) advertises") { await core.discoveryInfo() != nil }
-            info = await core.discoveryInfo()
-        }
-        let i = try unwrap(info, "\(core.deviceName) advertises")
+        let i = try await advertised(core)
         return PeerEndpoint(host: "127.0.0.1", port: i.port, name: i.txt["n"] ?? "", kind: DeviceKind(rawValue: i.txt["k"] ?? "") ?? .other,
                             shortCode: i.txt["c"], groupTag: i.txt["g"], instanceName: i.instanceName, acceptsInvites: i.txt["i"] == "1",
                             sharedTag: i.txt["s"])
@@ -47,8 +42,10 @@ final class InviteFlowTests: RustCoreTestCase {
         let target = try unwrap(try await endpoint(to.core).instanceName, "instance name")
         let listed = await from.core.nearbyDevices()
         XCTAssertTrue(listed.contains { $0.id == target }, "\(to.core.deviceName) is nearby: \(listed)", file: file, line: line)
+        // Two invitations show the same number once in 100 times: an earlier one is not this one.
+        let before = to.events.all.count
         let out = try await from.core.invite(nearbyId: target, mine: mine)
-        let seen = await to.events.wait("invitation on \(to.core.deviceName)", file: file, line: line) {
+        let seen = await to.events.wait("invitation on \(to.core.deviceName)", after: before, file: file, line: line) {
             if case .inviteReceived(let i) = $0 { return i.number == out.number && !i.fromName.isEmpty }
             return false
         }

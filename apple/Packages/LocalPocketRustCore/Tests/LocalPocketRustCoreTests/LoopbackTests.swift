@@ -16,7 +16,7 @@ final class LoopbackTests: RustCoreTestCase {
 
         try await a.createGroup(password: password)
         await a.setNetworkAllowed(true)
-        let info = try unwrap(await a.discoveryInfo(), "A advertises once in a group")
+        let info = try await advertised(a)
         XCTAssertEqual(info.serviceType, "_localpocket._tcp")
         XCTAssertEqual(Set(info.txt.keys), ["v", "k", "n", "c", "i", "j", "g"])
         XCTAssertEqual(info.txt["i"], "1", "accepts nearby invites")
@@ -73,7 +73,7 @@ final class LoopbackTests: RustCoreTestCase {
         let ea = EventRecorder(a), eb = EventRecorder(b)
         await a.setNetworkAllowed(true)
         await b.setNetworkAllowed(true)
-        let ib = try unwrap(await b.discoveryInfo(), "B advertises without a group")
+        let ib = try await advertised(b)
         XCTAssertEqual(ib.txt["i"], "1")
         XCTAssertNil(ib.txt["g"])
         let epB = PeerEndpoint(host: "127.0.0.1", port: ib.port, name: ib.txt["n"] ?? "Mac", kind: .mac, shortCode: ib.txt["c"],

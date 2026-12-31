@@ -75,6 +75,13 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(p.uncovered, ["website/index.html", "apple/iOS/LocalPocketiOSUITests/A.swift"])
         self.assertFalse(any(dev.lanes_for(p)))
 
+    def test_apple_only_drops_rust_and_kotlin(self):
+        # Case: the bridge changed (it reaches everything), with --apple as in CI.
+        # Expected: the same Swift packages and both apps, no Rust, Kotlin or script tests.
+        full = plan("core/crates/lp-ffi/src/types.rs", "scripts/dev")
+        names = [s.name for lane in dev.lanes_for(dev.only_apple(full)) for s in lane]
+        self.assertEqual(names, ["swift LocalPocketRustCore", "Mac project", "Mac app tests", "iOS project", "iOS app tests"])
+
     def test_testkit_only_with_lp_sync(self):
         # Case: only lp-model's tests run. Expected: no lp-sync feature (cargo would refuse it).
         rust = dev.lanes_for(plan("core/crates/lp-model/tests/a.rs"))[0]
