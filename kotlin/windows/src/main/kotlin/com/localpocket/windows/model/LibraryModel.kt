@@ -89,7 +89,7 @@ class LibraryModel(
         private set(ids) {
             if (ids == selected) return
             selected = ids
-            textExpanded = false
+            textExpanded = false; editorWantsKeyboard = false
             // Opened but not changed: nothing to come back to.
             bodyDrafts.filter { (id, draft) -> id !in ids && !draft.changed && id !in savingBodies }.keys.forEach(bodyDrafts::remove)
         }
@@ -392,12 +392,21 @@ class LibraryModel(
 
     // MARK: Editing a text
 
-    fun expandText(on: Boolean) { textExpanded = on }
+    fun expandText(on: Boolean) { textExpanded = on; editorWantsKeyboard = true }
+
+    /**
+     * Set by Edit text, Expand and Collapse, taken by the editor that opens. An editor that comes
+     * back with its unsaved text leaves the keyboard where it is, in the list or the search field.
+     */
+    private var editorWantsKeyboard = false
+
+    fun takeEditorWantsKeyboard(): Boolean = editorWantsKeyboard.also { editorWantsKeyboard = false }
 
     fun beginEditingBody(d: FavoriteDetail) {
         if (d.id in bodyDrafts) return
         val body = d.body ?: ""
         bodyDrafts[d.id] = BodyDraft(TextFieldValue(body), body)
+        editorWantsKeyboard = true
     }
 
     fun setBodyDraft(id: String, value: TextFieldValue) { bodyDrafts[id]?.let { bodyDrafts[id] = it.copy(value = value) } }

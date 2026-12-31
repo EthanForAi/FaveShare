@@ -69,6 +69,26 @@ final class TextEditingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value == %@", "Gate C!")).firstMatch.waitForExistence(timeout: 5))
     }
 
+    // Case: unsaved text in "School pickup", another row selected; type "school pick" slowly in the search field, which selects "School pickup".
+    // Expected: every letter lands in the search field, the unsaved text stays as it was.
+    func testSearchKeepsTheKeyboard() {
+        select("School pickup")
+        button("Edit text").click()
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText("Gate")
+        wait(editor, "value == %@", "Gate")
+        select("Uniform pricing")
+        app.typeKey("f", modifierFlags: .command)
+        app.typeText("school ")
+        Thread.sleep(forTimeInterval: 1)
+        app.typeText("pick")
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        wait(editor, "value == %@", "Gate")
+        let search = app.textFields.matching(NSPredicate(format: "value == %@", "school pick")).firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+    }
+
     // Case: Expand without editing, press Delete and Down, then Esc.
     // Expected: no question about deleting, "School pickup" is still selected, Esc shows the list again.
     func testKeysDoNotReachTheCoveredList() {

@@ -79,6 +79,7 @@ final class LibraryModel {
         didSet {
             guard oldValue != selection else { return }
             textExpanded = false
+            editorWantsKeyboard = false
             // Opened but not changed: nothing to come back to.
             bodyDrafts = bodyDrafts.filter { selection.contains($0.key) || $0.value.changed || savingBodies.contains($0.key) }
             Task { await loadDetail() }
@@ -120,6 +121,16 @@ final class LibraryModel {
         guard on != textExpanded else { return }
         ActivityLog.ui(on ? "Tapped Expand" : "Tapped Collapse")
         textExpanded = on
+        editorWantsKeyboard = true
+    }
+
+    /// Set by Edit text, Expand and Collapse, taken by the editor that opens. An editor that comes
+    /// back with its unsaved text leaves the keyboard where it is, in the list or the search field.
+    @ObservationIgnored private var editorWantsKeyboard = false
+
+    func takeEditorWantsKeyboard() -> Bool {
+        defer { editorWantsKeyboard = false }
+        return editorWantsKeyboard
     }
 
     func beginEditingBody(_ d: FavoriteDetail) {
@@ -127,6 +138,7 @@ final class LibraryModel {
         let body = d.body ?? ""
         bodyDrafts[d.id] = BodyDraft(text: body, original: body)
         bodyCursors[d.id] = NSRange(location: 0, length: 0)
+        editorWantsKeyboard = true
     }
 
     func setBodyDraft(id: String, text: String) { bodyDrafts[id]?.text = text }

@@ -251,6 +251,28 @@ class TextEditingTest {
         assertEquals("Tuesdays 15:30, gate B", app.env.library.bodyDrafts[id]?.value?.text)
     }
 
+    @Test fun comingBackToUnsavedTextLeavesTheKeyboardAlone() = runComposeUiTest {
+        // Case: unsaved text in "School pickup", another favorite selected; type "pickup" in search, which selects "School pickup".
+        // Expected: its editor is open with the unsaved text, the keyboard stays in the search field; also after a sheet was open.
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.edit").performClick()
+        onNodeWithTag("detail.bodyEditor").performTextReplacement("Gate C")
+        open("Router admin", app)
+        onNodeWithTag("favorites.search").performClick()
+        onNodeWithTag("favorites.search").performTextInput("pickup")
+        runOnIdle { app.env.library.selectItems(setOf(id)) }
+        waitForTag("detail.bodyEditor")
+        waitForIdle()
+        onNodeWithTag("favorites.search").assertIsFocused()
+        runOnIdle { app.env.library.showNewFavorite = true }
+        waitForTag("newFavorite")
+        onNodeWithTag("newFavorite.title").performKeyInput { pressKey(Key.Escape) }
+        waitGone("newFavorite")
+        onNodeWithTag("detail.bodyEditor").assertIsNotFocused()
+        assertEquals("Gate C", app.env.library.bodyDrafts[id]?.value?.text)
+    }
+
     @Test fun whatEndsExpanded() = runComposeUiTest {
         // Case: expanded, then: another favorite selected; History opened; the favorite deleted on another device with unsaved text.
         // Expected: not expanded each time and not again on coming back; the unsaved text is still kept.

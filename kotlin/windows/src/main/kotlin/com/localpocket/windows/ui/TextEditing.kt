@@ -20,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
@@ -66,16 +67,24 @@ internal fun BodyEditor(lib: LibraryModel, d: FavoriteDetail, modifier: Modifier
     val shape = RoundedCornerShape(FaveShape.radiusL)
     val focus = remember { FocusRequester() }
     val draft = lib.bodyDrafts[d.id] ?: return
+    val sheets = LocalOpenSheets.current
+    // Whether the keyboard belongs here: asked for, or clicked into. A sheet only borrows it.
+    var active by remember(d.id) { mutableStateOf(lib.takeEditorWantsKeyboard()) }
+    var focused by remember(d.id) { mutableStateOf(false) }
     BasicTextField(draft.value, { lib.setBodyDraft(d.id, it) }, textStyle = bodyStyle(d.summary.kind), cursorBrush = SolidColor(c.primary),
         modifier = modifier.fillMaxWidth().fillMaxHeight().background(c.surface, shape).border(1.5.dp, c.primary, shape).padding(8.dp)
             .focusRequester(focus)
+            .onFocusChanged {
+                if (it.isFocused) active = true else if (focused && sheets.intValue == 0) active = false
+                focused = it.isFocused
+            }
             .onPreviewKeyEvent { e ->
                 if (e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.Enter) { lib.saveOpenBody(d.id); true } else false
             }
             .semantics { contentDescription = t("Edit text") }.testTag("detail.bodyEditor"))
     // Again after a sheet closed: it had taken the keys.
-    val sheet = LocalOpenSheets.current.intValue > 0
-    LaunchedEffect(d.id, sheet) { if (!sheet) runCatching { focus.requestFocus() } }
+    val sheet = sheets.intValue > 0
+    LaunchedEffect(d.id, sheet) { if (!sheet && active) runCatching { focus.requestFocus() } }
 }
 
 /**

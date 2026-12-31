@@ -250,6 +250,66 @@ final class TextEditingTests: XCTestCase {
         window.contentView = nil
     }
 
+    func test_coming_back_to_unsaved_text_leaves_the_keyboard_alone() async throws {
+        // Case: unsaved text in Pie, Script selected, the list has the keyboard; then Pie is selected again (arrow key or search hit).
+        // Expected: Pie's editor is open with the unsaved text, the keyboard stays in the list.
+        let (_, env, first, second) = try await make()
+        let lib = env.library
+        lib.beginEditingBody(lib.detail!)
+        lib.setBodyDraft(id: first, text: "Bake at 175")
+        await select(second, env)
+        let (window, list) = try await mainWindow(env)
+        await select(first, env)
+        await settle(700)
+        XCTAssertEqual(lib.bodyDrafts[first]?.text, "Bake at 175")
+        XCTAssertTrue(window.firstResponder === list, "the keyboard is in \(String(describing: window.firstResponder))")
+        window.contentView = nil
+    }
+
+    func test_the_list_has_the_keyboard_after_saving_expanded() async throws {
+        // Case: Edit text, Expand, type, Save, Collapse; then Expand, click into the text, Collapse.
+        // Expected: the list has the keyboard both times.
+        let (_, env, first, _) = try await make()
+        let lib = env.library
+        let (window, list) = try await mainWindow(env)
+        lib.beginEditingBody(lib.detail!)
+        await settle(600)
+        lib.setTextExpanded(true)
+        await settle(600)
+        lib.setBodyDraft(id: first, text: "Bake at 175")
+        await lib.saveBodyDraft(id: first)
+        await settle(200)
+        lib.setTextExpanded(false)
+        await waitUntil("the list has the keyboard") { window.firstResponder === list }
+        lib.setTextExpanded(true)
+        await settle(300)
+        func reading(_ v: NSView) -> NSTextView? {
+            if let t = v as? NSTextView, !t.isEditable { return t }
+            return v.subviews.lazy.compactMap(reading).first
+        }
+        window.makeFirstResponder(reading(window.contentView!) ?? window.contentView)
+        lib.setTextExpanded(false)
+        await waitUntil("the list has the keyboard again") { window.firstResponder === list }
+        window.contentView = nil
+    }
+
+    func test_a_cursor_outside_the_text_is_ignored() async throws {
+        // Case: the stored cursor lies behind the end (text of an input method, not confirmed yet), then Expand.
+        // Expected: the expanded editor opens with the whole text and takes typing.
+        let (_, env, first, _) = try await make()
+        let lib = env.library
+        let (window, _) = try await mainWindow(env)
+        lib.beginEditingBody(lib.detail!)
+        await settle(600)
+        lib.setBodyCursor(id: first, NSRange(location: 500, length: 3))
+        lib.setTextExpanded(true)
+        await settle(700)
+        let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+        XCTAssertEqual(editor.string, "Bake at 180")
+        XCTAssertLessThanOrEqual(NSMaxRange(editor.selectedRange()), 11)
+        window.contentView = nil
+    }
+
     func test_keys_stay_out_of_the_covered_list() async throws {
         // Case: the list has the keyboard; Expand, press Delete and Down; Collapse.
         // Expected: no question about deleting, Pie still selected and expanded; after Collapse the list has the keyboard again.
