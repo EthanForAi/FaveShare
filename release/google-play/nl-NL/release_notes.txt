@@ -1,4 +1,2 @@
-FaveShare is nu op Android.
-• Foto's, bestanden en antwoorden van je gezin op één plek
-• Deel met je gezin in een Team-collectie
-• Synchroniseert met je Mac, iPhone en Windows-pc via je eigen wifi
+• Afbeeldingen die je vanuit WeChat deelt, worden als afbeelding bewaard. Eerder als bestand bewaarde afbeeldingen worden gecorrigeerd.
+• Houd een favoriet ingedrukt om die naar een andere collectie te verplaatsen.

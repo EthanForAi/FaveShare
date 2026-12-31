@@ -67,8 +67,8 @@ Click a picture to watch the video (about 20 seconds each).
 |---|---|---|---|
 | **iPhone** | iOS 17 or later | [App Store](https://apps.apple.com/app/id6839469756) | First month free, then $0.99 a month.<br>One subscription covers iPhone and Mac. |
 | **Mac** | macOS 14 or later, Apple silicon or Intel | [Mac App Store](https://apps.apple.com/app/id6839469756?platform=mac) | The same subscription |
-| **Android** | Android 8.0 or later, 64-bit | [Google Play](https://play.google.com/store/apps/details?id=com.localpocket.android) or [APK](https://faveshare.wiseengage.ai/download.html) | Free |
-| **Windows** | Windows 10 (1809) or 11, 64-bit | [Installer](https://faveshare.wiseengage.ai/download.html) | Free |
+| **Android** | Android 8.0 or later, 64-bit | [Google Play](https://play.google.com/store/apps/details?id=com.localpocket.android) or [APK](https://github.com/EthanForAi/FaveShare/releases/latest) | Free |
+| **Windows** | Windows 10 (1809) or 11, 64-bit | [Installer](https://github.com/EthanForAi/FaveShare/releases/latest) | Free |
 
 US price; your App Store shows your local price.
 

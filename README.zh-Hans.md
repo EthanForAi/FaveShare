@@ -67,8 +67,8 @@
 |---|---|---|---|
 | **iPhone** | iOS 17 或更高版本 | [App Store](https://apps.apple.com/app/id6839469756) | 首月免费，之后每月 0.99 美元。<br>一份订阅，iPhone 和 Mac 都能用。 |
 | **Mac** | macOS 14 或更高版本，Apple 芯片或 Intel | [Mac App Store](https://apps.apple.com/app/id6839469756?platform=mac) | 和 iPhone 共用一份订阅 |
-| **Android** | Android 8.0 或更高版本，64 位 | [Google Play](https://play.google.com/store/apps/details?id=com.localpocket.android) 或 [APK](https://faveshare.wiseengage.ai/zh-hans/download.html) | 免费 |
-| **Windows** | Windows 10（1809）或 11，64 位 | [安装程序](https://faveshare.wiseengage.ai/zh-hans/download.html) | 免费 |
+| **Android** | Android 8.0 或更高版本，64 位 | [Google Play](https://play.google.com/store/apps/details?id=com.localpocket.android) 或 [APK](https://github.com/EthanForAi/FaveShare/releases/latest) | 免费 |
+| **Windows** | Windows 10（1809）或 11，64 位 | [安装程序](https://github.com/EthanForAi/FaveShare/releases/latest) | 免费 |
 
 这是美国的价格，其他地区以当地 App Store 显示为准。
 
