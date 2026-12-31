@@ -55,11 +55,24 @@ scripts/dev doctor    # is this checkout current and able to build
 scripts/dev setup     # once in a new worktree: Rust core and Xcode projects
 scripts/dev check     # the tests your changes need (--dry-run shows them, --all runs everything)
 scripts/dev shots     # pictures of every Mac screen, light and dark
+scripts/dev worktrees # which worktrees are finished and which hold work found nowhere else
 ```
 
 On GitHub, a pull request that touches `core/` or `kotlin/` runs the Windows checks (`windows.yml`), one that
 touches `apple/` or `core/` runs `scripts/dev check --apple` (`apple.yml`), and one that touches `core/` or
 `kotlin/` also runs `scripts/dev check --android` on Linux and builds the release APK, unsigned (`android.yml`).
+
+Every night `nightly.yml` runs all of that on `main`, plus what no pull request waits for: 20,000 random sync
+situations (other ones each night), the UI tests of the iPhone, Mac and Android apps, and a search for known security
+holes in the Rust libraries. GitHub sends an email when something fails, and `scripts/dev doctor` shows the last
+result. A pushed change of the UI tests runs them too. To run a part here: `scripts/dev nightly core`, `iphone`, `android` (needs an emulator) or `mac` (takes over
+mouse and keyboard). A failed simulation names its seed: `LP_SIM_FROM=<seed> LP_SIM_SEEDS=1` repeats it.
+
+### Worktrees
+
+`scripts/dev worktrees` only reads and never deletes. "Finished" means that every commit and every file in it is in
+`origin/main`, build output aside. The owner decides what is removed. `git worktree remove <folder>` keeps the branch;
+it refuses when files are not committed, and then look again instead of adding `--force`.
 
 ### Wording
 

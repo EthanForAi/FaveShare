@@ -18,13 +18,14 @@ on:
   pull_request:
     paths: *paths
   workflow_dispatch:
+  workflow_call:   # nightly.yml
 
 permissions:
   contents: read
 
 # A newer push to the same PR replaces the run in progress.
 concurrency:
-  group: apple-${{ github.ref }}
+  group: apple-${{ github.workflow }}-${{ github.ref }}   # the nightly run has a group of its own
   cancel-in-progress: true
 
 jobs:
