@@ -7,6 +7,7 @@
   scripts/dev check --dry-run   only say which tests would run, and why
   scripts/dev check --all       run every test (slow)
   scripts/dev check --apple     of those, only the Swift packages, the Mac and the iPhone app (CI)
+  scripts/dev check --android   of those, only the shared Kotlin code and the Android app (CI)
   scripts/dev shots             picture of every Mac screen, light and dark, with sample data
 
 `check` compares with the point where this branch left origin/main (--base to change), including
@@ -199,6 +200,13 @@ def only_apple(p: Plan) -> Plan:
     """The Swift packages and the two Apple apps of a plan, for CI: the Windows run tests the core."""
     q = Plan()
     q.swift, q.mac, q.ios, q.uncovered = p.swift, p.mac, p.ios, p.uncovered
+    return q
+
+
+def only_android(p: Plan) -> Plan:
+    """The Android app and the Kotlin code under it, for CI: the Windows run tests the core and the Windows app."""
+    q = Plan()
+    q.gradle, q.uncovered = p.gradle - {"windows"}, p.uncovered
     return q
 
 
@@ -417,6 +425,8 @@ def check(a: argparse.Namespace) -> int:
         print(f"{len(files)} files changed since {base}")
     if a.apple:
         p = only_apple(p)
+    elif a.android:
+        p = only_android(p)
     lanes = lanes_for(p)
     if p.uncovered:
         print(f"! no automatic test for {len(p.uncovered)} changed files, check them yourself:")
@@ -474,7 +484,9 @@ def main() -> int:
     sub.add_parser("setup").set_defaults(run=setup)
     c = sub.add_parser("check")
     c.add_argument("--all", action="store_true")
-    c.add_argument("--apple", action="store_true")
+    only = c.add_mutually_exclusive_group()
+    only.add_argument("--apple", action="store_true")
+    only.add_argument("--android", action="store_true")
     c.add_argument("--base")
     c.add_argument("--dry-run", action="store_true")
     c.set_defaults(run=check)

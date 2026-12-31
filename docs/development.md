@@ -58,7 +58,8 @@ scripts/dev shots     # pictures of every Mac screen, light and dark
 ```
 
 On GitHub, a pull request that touches `core/` or `kotlin/` runs the Windows checks (`windows.yml`), one that
-touches `apple/` or `core/` runs `scripts/dev check --apple` (`apple.yml`). Android has no CI yet.
+touches `apple/` or `core/` runs `scripts/dev check --apple` (`apple.yml`), and one that touches `core/` or
+`kotlin/` also runs `scripts/dev check --android` on Linux and builds the release APK, unsigned (`android.yml`).
 
 The single commands behind it:
 
