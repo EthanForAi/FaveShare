@@ -6,7 +6,7 @@ final class MoveToUITests: XCTestCase {
 
     private func launch() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-LPMock", "YES", "-LPNoClipboardCheck", "YES", "-LPSimulateMac", "YES",
+        app.launchArguments = ["-LPMock", "YES", "-LPNoClipboardCheck", "YES", "-LPSimulateMac", "YES", "-LPToastSeconds", "8",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         XCTAssertTrue(app.buttons["chip.all"].waitForExistence(timeout: 10))
@@ -17,8 +17,7 @@ final class MoveToUITests: XCTestCase {
     private func chip(_ app: XCUIApplication, _ name: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name + ",")).firstMatch
     }
-    /// The toast is up for 2.6 s and closing a menu takes over a second of it, so look at once:
-    /// `waitForExistence` alone looks for the first time a second later.
+    /// Look at once: `waitForExistence` alone looks for the first time a second later.
     private func toastShows(_ app: XCUIApplication, _ text: String) -> Bool {
         let t = app.staticTexts[text]
         return t.exists || t.waitForExistence(timeout: 2)

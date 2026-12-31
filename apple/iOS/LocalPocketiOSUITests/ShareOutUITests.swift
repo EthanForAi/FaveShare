@@ -63,20 +63,15 @@ final class ShareOutUITests: XCTestCase {
     }
 
     // Case: History, long-press the video still on "iPhone 17" (the first file row).
-    // Expected: no Share in its menu (only things that can be shared get one).
+    // Expected: no menu with Share (only things that can be shared get one). Without a menu, holding is a tap: the
+    // video downloads and opens in the system's preview, whose own Share button is not meant here.
     func testHistoryNoShareForAFileStillOnAnotherDevice() {
         let app = launch(history: true)
         let files = app.buttons.matching(identifier: "history.open")
         XCTAssertTrue(files.element(boundBy: 1).waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["history.download"].exists, "the video is not here yet")
         files.element(boundBy: 0).press(forDuration: 1.2)
-        let offered = app.buttons["Share"].waitForExistence(timeout: 3)
-        if offered {   // seen once, on a slow machine at GitHub: the picture tells which row was held
-            let picture = XCTAttachment(screenshot: app.screenshot())
-            picture.lifetime = .keepAlways
-            add(picture)
-        }
-        XCTAssertFalse(offered, "no Share for a file still on another device")
+        XCTAssertFalse(app.buttons["history.share"].waitForExistence(timeout: 3), "no Share for a file still on another device")
     }
 
     // Case: History, long-press the downloaded photo from "iPhone 17" (the second file row) → Share.
@@ -86,7 +81,7 @@ final class ShareOutUITests: XCTestCase {
         let files = app.buttons.matching(identifier: "history.open")
         XCTAssertTrue(files.element(boundBy: 1).waitForExistence(timeout: 10))
         files.element(boundBy: 1).press(forDuration: 1.2)
-        let share = app.buttons["Share"]
+        let share = app.buttons["history.share"]   // the menu's; the test above relies on this name
         XCTAssertTrue(share.waitForExistence(timeout: 5))
         share.tap()
         XCTAssertTrue(sheet(app).waitForExistence(timeout: 8), "system share sheet is shown for the downloaded photo")
