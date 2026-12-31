@@ -8,6 +8,7 @@ import LocalPocketUI
 struct PaywallView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.purchase) private var purchase
 
     var body: some View {
         SubscriptionStoreView(productIDs: Subscription.productIDs) {
@@ -37,11 +38,13 @@ struct PaywallView: View {
         .storeButton(.visible, for: .cancellation)
         .subscriptionStorePolicyDestination(url: Subscription.termsURL, for: .termsOfService)
         .subscriptionStorePolicyDestination(url: Subscription.privacyURL, for: .privacyPolicy)
-        .onInAppPurchaseCompletion { _, result in
+        .onInAppPurchaseCompletion { product, result in
             // This modifier replaces StoreKit's default handling: finish the transaction and
             // count it at once (see Subscription.purchaseCompleted).
-            await model.subscription.purchaseCompleted(result)
-            if case .success(.success) = result { dismiss() }
+            let subscribed = await model.subscription.purchaseCompleted(result) {
+                do { return .success(try await purchase(product)) } catch { return .failure(error) }
+            }
+            if subscribed { dismiss() }
         }
         .accessibilityIdentifier("paywall")
     }
