@@ -70,9 +70,9 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(plan("kotlin/shared/src/a.kt").gradle, {"shared", "android", "windows"})
 
     def test_release_files_run_the_script_tests(self):
-        # Case: the release script, its record of builds, or a page of the website changed.
+        # Case: the release script, its record of builds, a text on Google Play, or a page of the website changed.
         # Expected: the script tests; the page is also named as not covered, because nothing checks how it looks.
-        for f in ("scripts/release", "scripts/release_apple.py", "release/releases.json"):
+        for f in ("scripts/release", "scripts/release_apple.py", "release/releases.json", "release/google-play/de-DE/full_description.txt"):
             self.assertTrue(plan(f).scripts, f)
             self.assertEqual(plan(f).uncovered, [], f)
         p = plan("website/download.html")
