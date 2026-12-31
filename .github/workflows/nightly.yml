@@ -11,8 +11,11 @@ on:
     - cron: '23 18 * * *'   # 02:23 in Shanghai; not on the hour, when GitHub starts late
   workflow_dispatch:
   push:
-    paths:   # a change of the nightly run tries itself
+    paths:   # what only runs here is tried when it changes
       - '.github/workflows/nightly.yml'
+      - 'apple/iOS/LocalPocketiOSUITests/**'
+      - 'apple/Mac/LocalPocketMacUITests/**'
+      - 'kotlin/android/src/androidTest/**'
 
 permissions:
   contents: read
@@ -64,17 +67,17 @@ jobs:
 
   all-apple:
     needs: changes
-    if: needs.changes.outputs.new
+    if: needs.changes.outputs.new && github.event_name != 'push'   # a pull request runs it anyway
     uses: ./.github/workflows/apple.yml
 
   all-android:
     needs: changes
-    if: needs.changes.outputs.new
+    if: needs.changes.outputs.new && github.event_name != 'push'   # a pull request runs it anyway
     uses: ./.github/workflows/android.yml
 
   all-windows:
     needs: changes
-    if: needs.changes.outputs.new
+    if: needs.changes.outputs.new && github.event_name != 'push'   # a pull request runs it anyway
     permissions:
       contents: write   # windows.yml asks for it; it publishes nothing when it is called from here
     uses: ./.github/workflows/windows.yml

@@ -65,7 +65,7 @@ touches `apple/` or `core/` runs `scripts/dev check --apple` (`apple.yml`), and 
 Every night `nightly.yml` runs all of that on `main`, plus what no pull request waits for: 20,000 random sync
 situations (other ones each night), the UI tests of the iPhone, Mac and Android apps, and a search for known security
 holes in the Rust libraries. GitHub sends an email when something fails, and `scripts/dev doctor` shows the last
-result. To run a part here: `scripts/dev nightly core`, `iphone`, `android` (needs an emulator) or `mac` (takes over
+result. A pushed change of the UI tests runs them too. To run a part here: `scripts/dev nightly core`, `iphone`, `android` (needs an emulator) or `mac` (takes over
 mouse and keyboard). A failed simulation names its seed: `LP_SIM_FROM=<seed> LP_SIM_SEEDS=1` repeats it.
 
 ### Worktrees
