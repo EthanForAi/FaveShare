@@ -32,11 +32,9 @@ A contract and a photo arrive in a chat on your phone, but you work on a compute
 
 ## Three jobs, one app
 
-| | |
-|---|---|
-| **Send** | Share on your phone, paste on your computer. Or copy on your computer and paste on your phone. Photos, videos and files keep their original quality and their names. |
-| **Save** | Keep the address, the passport scan, the price list, the prompt you always reuse. Sorted in collections, found by search, on all your devices, even offline. |
-| **Share** | Mark a collection **Team** and everyone in your family or team has it. Everything else stays **Only me**. |
+- **Send**: Share on your phone, paste on your computer. Or copy on your computer and paste on your phone. Photos, videos and files keep their original quality and their names.
+- **Save**: Keep the address, the passport scan, the price list, the prompt you always reuse. Sorted in collections, found by search, on all your devices, even offline.
+- **Share**: Mark a collection **Team** and everyone in your family or team has it. Everything else stays **Only me**.
 
 You also get:
 
