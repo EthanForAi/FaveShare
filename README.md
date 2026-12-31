@@ -178,3 +178,10 @@ $LP --dir /tmp/lp-a serve --port 47700        # then join it from an app (addres
 | `docs/protocol.md`, `docs/protocol-sync.md` | Join/Noise/membership and sync wire protocols |
 | `docs/release-status.md` | PRD test-case matrix (TC01–TC45), release criteria status, known gaps and risks |
 | `docs/agents/*.md` | Per-component implementation notes, test results and gaps |
+
+## License
+
+Copyright (C) 2026 OPENIM CORPORATION LIMITED
+
+FaveShare is free software under the [GNU Affero General Public License, version 3](LICENSE) only
+(`AGPL-3.0-only`). It comes without any warranty.
