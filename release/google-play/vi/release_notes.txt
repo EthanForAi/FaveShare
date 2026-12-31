@@ -1,4 +1,2 @@
-FaveShare đã có trên Android.
-• Ảnh, tệp và câu trả lời của gia đình ở một nơi
-• Chia sẻ với gia đình trong bộ sưu tập Nhóm
-• Đồng bộ với Mac, iPhone và PC Windows qua Wi-Fi của chính bạn
+• Hình ảnh chia sẻ từ WeChat được lưu dưới dạng hình ảnh, và những hình trước đây lưu thành tệp sẽ được sửa lại.
+• Chạm và giữ một mục yêu thích để chuyển sang bộ sưu tập khác.

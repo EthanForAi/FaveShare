@@ -1,4 +1,2 @@
-O FaveShare chegou ao Android.
-• Fotos, arquivos e respostas da família em um só lugar
-• Compartilhe com a família em uma coleção de Equipe
-• Sincroniza com Mac, iPhone e PC com Windows pelo seu próprio Wi-Fi
+• As imagens partilhadas a partir do WeChat são guardadas como imagens, e as que foram guardadas como ficheiros são corrigidas.
+• Toque sem soltar num favorito para o mover para outra coleção.

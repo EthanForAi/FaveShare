@@ -1,4 +1,2 @@
-FaveShare kini hadir di Android.
-• Foto, file, dan balasan keluarga di satu tempat
-• Berbagi dengan keluarga dalam koleksi Tim
-• Sinkron dengan Mac, iPhone, dan PC Windows melalui Wi-Fi Anda sendiri
+• Gambar yang dibagikan dari WeChat disimpan sebagai gambar, dan yang sebelumnya tersimpan sebagai file diperbaiki.
+• Tekan lama sebuah favorit untuk memindahkannya ke koleksi lain.
