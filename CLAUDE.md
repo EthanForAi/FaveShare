@@ -17,6 +17,7 @@ scripts/dev doctor           # is this checkout current and able to build
 scripts/dev setup            # once in a new worktree
 scripts/dev check            # tests for what you changed; --dry-run shows which
 scripts/dev shots            # pictures of every Mac screen
+scripts/release status       # what is public, and what users don't have yet
 scripts/device-logs.sh tail  # activity log of a connected iPhone (development build)
 ```
 
@@ -28,6 +29,7 @@ For a single command, first `source scripts/env.sh` (cargo is not on the default
 - Start from `origin/main` in your own worktree. Other sessions work in the other worktrees: don't edit, clean or
   remove them. At most two or three worktrees should build at once; each needs 15 to 20 GB.
 - Bugs: use the `fix` skill. Reproduce with a failing test first.
+- Releases: use the `release` skill. It stops for the user before every public step.
 - Features: test every path and how the feature interacts with existing ones (Only me / Team, History, Send to …,
   offline, subscription). Each test says `// Case:` and `// Expected:` with exact outcomes. Never weaken a test to pass.
 - A change in one app usually belongs in its sibling too: iPhone ↔ Android, Mac ↔ Windows.

@@ -61,7 +61,13 @@ On GitHub, a pull request that touches `core/` or `kotlin/` runs the Windows che
 touches `apple/` or `core/` runs `scripts/dev check --apple` (`apple.yml`), and one that touches `core/` or
 `kotlin/` also runs `scripts/dev check --android` on Linux and builds the release APK, unsigned (`android.yml`).
 
-The single commands behind it:
+### Releases
+
+`scripts/release status` lists the public version of every app and the changes since. `scripts/release --help` and
+`scripts/release_apple.py --help` show the rest: build, check and publish-ready pages. The whole procedure is
+`.claude/skills/release/SKILL.md`; `release/releases.json` records which commit each released build came from.
+
+The single commands behind the everyday ones:
 
 ### Rust core
 

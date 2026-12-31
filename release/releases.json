@@ -1,0 +1,11 @@
+[
+  {"app": "iPhone", "version": "1.2.3", "build": "33", "commit": "6ea9e00", "date": "2026-12-06"},
+  {"app": "Mac", "version": "1.2.2", "build": "33", "commit": "6ea9e00", "date": "2026-12-06"},
+  {"app": "Android", "version": "1.2.4", "build": "26", "commit": "ca6a7fb", "date": "2026-12-06"},
+  {"app": "Windows", "version": "1.2.4", "build": null, "commit": "da61b62", "date": "2026-12-07"},
+  {"app": "Android", "version": "1.2.5", "build": "27", "commit": "d6a3214", "date": "2026-12-08"},
+  {"app": "iPhone", "version": "1.2.4", "build": "35", "commit": "ebd0d69", "date": "2026-12-30"},
+  {"app": "Mac", "version": "1.2.3", "build": "35", "commit": "ebd0d69", "date": "2026-12-30"},
+  {"app": "Android", "version": "1.2.6", "build": "28", "commit": "ec29036", "date": "2026-12-31"},
+  {"app": "Windows", "version": "1.2.5", "build": null, "commit": "31b5293", "date": "2026-12-31"}
+]
