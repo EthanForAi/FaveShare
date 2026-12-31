@@ -38,7 +38,8 @@ PACKAGES = ROOT / "apple/Packages"
 LOGS = ROOT / "core/target/dev"
 LOCK = Path.home() / "Library/Caches/faveshare-dev.lock"
 MIN_FREE_GB = 15
-PARALLEL = 3   # lanes at once; more makes the tests with real time limits fail
+# Lanes at once; more makes the tests with real time limits fail (GitHub's small Macs take one).
+PARALLEL = int(os.environ.get("LP_PARALLEL", "3"))
 SIMULATOR = os.environ.get("LP_SIMULATOR", "iPhone 17 Pro")
 JBR = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 

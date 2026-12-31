@@ -38,6 +38,8 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
       # No device build here, so no core for real iPhones.
       LP_TARGETS: aarch64-apple-darwin aarch64-apple-ios-sim
+      # This Mac has 3 cores: side by side, the tests with real time limits run late and fail.
+      LP_PARALLEL: '1'
     steps:
       - uses: actions/checkout@v4
         with:

@@ -180,8 +180,8 @@ final class MockCoreReceivedClipTests: XCTestCase {
     }
 
     func test_received_file_setting_sets_the_download_deadline() async throws {
-        // Case: clipboard file setting 5 minutes; a clip copied at T.
-        // Expected: "Download until" T + 5 min.
+        // Case: clipboard file setting 5 minutes; a clip copied now, which downloads by itself at once.
+        // Expected: kept until 5 min after the download, so between 5 min after the copy and 5 min from now.
         let c = core()
         var s = await c.settings()
         s.clipFileMinutes = 5
@@ -189,7 +189,11 @@ final class MockCoreReceivedClipTests: XCTestCase {
         let t = Date()
         let id = c.simulateReceivedClip(data: Data([1]), copiedAt: t)
         let clip = try await get(c, id)
-        XCTAssertEqual(clip.receivedFile?.expiresAt.timeIntervalSince(t) ?? 0, 300, accuracy: 0.001)
+        let now = Date()
+        XCTAssertEqual(clip.receivedFile?.downloaded, true)
+        let until = try XCTUnwrap(clip.receivedFile?.expiresAt)
+        XCTAssertGreaterThanOrEqual(until, t.addingTimeInterval(300))
+        XCTAssertLessThanOrEqual(until, now.addingTimeInterval(300))
     }
 
     func test_received_samples_for_mock_mode() async throws {
