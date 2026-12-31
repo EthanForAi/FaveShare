@@ -47,6 +47,7 @@ enum SnapshotRunner {
                     }
                     try? await Task.sleep(for: .seconds(1.2))
                     await capture(window, env: env, to: out.appendingPathComponent("\(name)-\(suffix).png"))
+                    if name == "favorites" && mock { await captureTextEditing(window, env: env, out: out, suffix: suffix) }
                     if name == "devices" {
                         // The end of Devices (Device name, Your name in the team, Stop syncing).
                         Self.scrollToEnd(window.contentView)
@@ -156,6 +157,44 @@ enum SnapshotRunner {
         }
     }
 
+    /// A long text in the panel, edited there, expanded, and edited expanded; then New favorite.
+    private static func captureTextEditing(_ window: NSWindow, env: AppEnvironment, out: URL, suffix: String) async {
+        let lib = env.library
+        // The selected sample was edited on both devices: that stays in sight while editing.
+        if let d = lib.detail, d.conflict != nil {
+            lib.beginEditingBody(d)
+            try? await Task.sleep(for: .milliseconds(700))
+            await capture(window, env: env, to: out.appendingPathComponent("text-edit-conflict-\(suffix).png"))
+            lib.setTextExpanded(true)
+            try? await Task.sleep(for: .milliseconds(700))
+            await capture(window, env: env, to: out.appendingPathComponent("text-edit-conflict-expanded-\(suffix).png"))
+            lib.setTextExpanded(false)
+            lib.cancelEditingBody(id: d.id)
+        }
+        let long = (1...40).map { "\($0). Preheat the oven, weigh the flour and slice the apples thinly." }.joined(separator: "\n")
+        guard let id = await lib.createText(title: "Baking day, step by step", body: long, collectionId: nil) else { return }
+        lib.selection = [id]
+        let steps: [(String, () -> Void)] = [
+            ("text-long", {}),
+            ("text-edit", { if let d = lib.detail { lib.beginEditingBody(d) } }),
+            ("text-edit-expanded", { lib.setTextExpanded(true) }),
+            ("text-expanded", { lib.cancelEditingBody(id: id) }),
+        ]
+        for (name, step) in steps {
+            try? await Task.sleep(for: .milliseconds(400))
+            step()
+            try? await Task.sleep(for: .seconds(1))
+            await capture(window, env: env, to: out.appendingPathComponent("\(name)-\(suffix).png"))
+        }
+        lib.setTextExpanded(false)
+        lib.showNewFavorite = true
+        try? await Task.sleep(for: .seconds(1.2))
+        if let v = window.attachedSheet?.contentView { captureSheet(v, to: out.appendingPathComponent("new-favorite-\(suffix).png")) }
+        lib.showNewFavorite = false
+        try? await env.core.delete(ids: [id])
+        try? await Task.sleep(for: .milliseconds(600))
+    }
+
     static func findSplit(_ v: NSView?) -> NSSplitView? {
         guard let v else { return nil }
         if let s = v as? NSSplitView { return s }
@@ -173,7 +212,7 @@ enum SnapshotRunner {
         guard let view = window.contentView?.superview ?? window.contentView else { return }
         guard let base = render(view) else { return }
         var sidebar: CGImage?
-        if let split = findSplit(window.contentView), let pane = split.arrangedSubviews.first, pane.frame.width > 40 {
+        if env.library.expandedDetail == nil, let split = findSplit(window.contentView), let pane = split.arrangedSubviews.first, pane.frame.width > 40 {
             let size = NSSize(width: pane.frame.width - 8, height: pane.frame.height - 16)
             sidebar = await renderSidebar(env: env, size: size, appearance: NSApp.effectiveAppearance)
         }

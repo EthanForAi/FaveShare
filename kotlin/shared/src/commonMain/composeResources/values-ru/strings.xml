@@ -178,6 +178,7 @@
     <string name="code">Код</string>
     <string name="code_x">Код %1$s</string>
     <string name="code_from_devices_add_my_device_like_07f851">Код из «Устройства › Добавить моё устройство», например K7Q2-M9XD</string>
+    <string name="collapse">Свернуть</string>
     <string name="collection">Коллекция</string>
     <string name="collection_deleted">Коллекция удалена</string>
     <string name="collection_deleted_its_favorites_are_in_8e9eb0">Коллекция удалена. Её избранное находится в «Недавно удалённых».</string>
@@ -305,6 +306,7 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">Все в вашей команде видят эту коллекцию и могут её пополнять.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Всё, что вы копируете, хранится здесь: %1$s. Большие файлы хранятся как ссылка, поэтому видео на 1,3 ГБ занимает 0 байт.</string>
     <string name="exclude">Исключить</string>
+    <string name="expand">Развернуть</string>
     <string name="export_activity_log">Экспортировать журнал действий…</string>
     <string name="export">Экспортировать…</string>
     <string name="faveshare_can_t_open_its_library">FaveShare не может открыть свою медиатеку</string>

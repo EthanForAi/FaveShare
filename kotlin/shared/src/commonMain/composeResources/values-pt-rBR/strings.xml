@@ -178,6 +178,7 @@
     <string name="code">Código</string>
     <string name="code_x">Código %1$s</string>
     <string name="code_from_devices_add_my_device_like_07f851">Código de Dispositivos › Adicionar meu dispositivo, como K7Q2-M9XD</string>
+    <string name="collapse">Reduzir</string>
     <string name="collection">Coleção</string>
     <string name="collection_deleted">Coleção apagada</string>
     <string name="collection_deleted_its_favorites_are_in_8e9eb0">Coleção apagada. Os favoritos dela estão em Apagados recentemente.</string>
@@ -305,6 +306,7 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">Todos na sua equipe veem esta coleção e podem adicionar itens.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Tudo o que você copia fica aqui por %1$s. Arquivos grandes são guardados como referência, então um vídeo de 1,3 GB ocupa 0 byte.</string>
     <string name="exclude">Excluir</string>
+    <string name="expand">Ampliar</string>
     <string name="export_activity_log">Exportar registro de atividades…</string>
     <string name="export">Exportar…</string>
     <string name="faveshare_can_t_open_its_library">O FaveShare não consegue abrir a biblioteca</string>

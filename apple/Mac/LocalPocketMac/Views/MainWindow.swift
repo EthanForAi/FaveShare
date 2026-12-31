@@ -18,6 +18,7 @@ struct MainWindow: View {
         NavigationSplitView {
             SidebarView()
                 .navigationSplitViewColumnWidth(min: 200, ideal: 216, max: 280)
+                .toolbar(removing: lib.expandedDetail == nil ? nil : .sidebarToggle)
         } detail: {
             screen
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -25,6 +26,14 @@ struct MainWindow: View {
                 // The toolbar band takes the content's surface instead of the system's neutral
                 // grey, which showed as a seam above the list in dark mode.
                 .toolbarBackground(LP.surface, for: .windowToolbar)
+        }
+        // Covered by an expanded text: no arrow or Delete key may reach the list below it.
+        .disabled(lib.expandedDetail != nil)
+        .accessibilityHidden(lib.expandedDetail != nil)
+        .overlay { if let d = lib.expandedDetail { ExpandedTextView(detail: d) } }
+        .background {
+            let id = lib.detail?.id
+            ReaderKeyboard(shown: .init(id: id, expanded: lib.expandedDetail != nil, editing: id.map { lib.bodyDrafts[$0] != nil } ?? false))
         }
         .toolbar {
             ToolbarItem(placement: .automatic) {

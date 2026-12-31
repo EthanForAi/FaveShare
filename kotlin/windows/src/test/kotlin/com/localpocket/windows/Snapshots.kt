@@ -66,6 +66,22 @@ fun main(args: Array<String>) {
         }
     })
     shoot("favorites-dark", true, appFactory = { app(linked()) })
+    // A long text in the panel, edited there, expanded, and edited expanded; then New favorite.
+    for (dark in listOf(false, true)) for (step in listOf("text-long", "text-edit", "text-expanded", "text-edit-expanded", "new-favorite")) {
+        shoot("$step-${if (dark) "dark" else "light"}", dark, appFactory = { app(linked()) }, setup = { a ->
+            runBlocking {
+                val lib = a.env.library
+                val long = (1..40).joinToString("\n") { "$it. Preheat the oven, weigh the flour and slice the apples thinly." }
+                val id = a.core.createText("Baking day, step by step", long, FavoriteKind.TEXT, null)
+                lib.reload()
+                lib.selectItems(setOf(id))
+                lib.loadDetail()
+                if ("edit" in step) lib.beginEditingBody(lib.detail!!)
+                if ("expanded" in step) lib.expandText(true)
+                if (step == "new-favorite") lib.showNewFavorite = true
+            }
+        })
+    }
     shoot("history-dark", true, setup = { a ->
         runBlocking {
             a.core.recordClip(NewClip(NewClip.Content.Text("Dentist Tuesday 9:00, bring the insurance card"), "Outlook"))

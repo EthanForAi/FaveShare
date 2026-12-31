@@ -76,9 +76,90 @@ final class LibraryModel {
     private(set) var transfers: [String: Double] = [:]
 
     var selection: Set<String> = [] {
-        didSet { if oldValue != selection { Task { await loadDetail() } } }
+        didSet {
+            guard oldValue != selection else { return }
+            textExpanded = false
+            editorWantsKeyboard = false
+            // Opened but not changed: nothing to come back to.
+            bodyDrafts = bodyDrafts.filter { selection.contains($0.key) || $0.value.changed || savingBodies.contains($0.key) }
+            Task { await loadDetail() }
+        }
     }
     private(set) var detail: FavoriteDetail?
+
+    // MARK: Editing a text
+
+    /// A text being edited. It stays until Save or Cancel, also while another favorite is
+    /// selected, and is gone when the app quits.
+    struct BodyDraft: Equatable {
+        var text: String
+        /// The saved text it started from.
+        fileprivate(set) var original: String
+        var changed: Bool { text != original }
+    }
+
+    /// Where the cursor was, for the editor that takes over when the text is expanded or collapsed.
+    /// Not observed: it moves before the typed text arrives, and a redraw in between put the old
+    /// text back and the cursor at the end.
+    @ObservationIgnored private(set) var bodyCursors: [String: NSRange] = [:]
+
+    /// favoriteId → its unsaved text. An entry means the editor is open for it.
+    private(set) var bodyDrafts: [String: BodyDraft] = [:]
+
+    @ObservationIgnored private(set) var savingBodies: Set<String> = []
+
+    /// The selected text fills the whole window. Selecting anything else ends it.
+    private(set) var textExpanded = false
+
+    /// The favorite whose text fills the window, if one does.
+    var expandedDetail: FavoriteDetail? {
+        guard textExpanded, let d = detail, d.summary.kind.hasTextPreview, selection == [d.id] else { return nil }
+        return d
+    }
+
+    func setTextExpanded(_ on: Bool) {
+        guard on != textExpanded else { return }
+        ActivityLog.ui(on ? "Tapped Expand" : "Tapped Collapse")
+        textExpanded = on
+        editorWantsKeyboard = true
+    }
+
+    /// Set by Edit text, Expand and Collapse, taken by the editor that opens. An editor that comes
+    /// back with its unsaved text leaves the keyboard where it is, in the list or the search field.
+    @ObservationIgnored private var editorWantsKeyboard = false
+
+    func takeEditorWantsKeyboard() -> Bool {
+        defer { editorWantsKeyboard = false }
+        return editorWantsKeyboard
+    }
+
+    func beginEditingBody(_ d: FavoriteDetail) {
+        guard bodyDrafts[d.id] == nil else { return }
+        let body = d.body ?? ""
+        bodyDrafts[d.id] = BodyDraft(text: body, original: body)
+        bodyCursors[d.id] = NSRange(location: 0, length: 0)
+        editorWantsKeyboard = true
+    }
+
+    func setBodyDraft(id: String, text: String) { bodyDrafts[id]?.text = text }
+
+    func setBodyCursor(id: String, _ range: NSRange) { bodyCursors[id] = range }
+
+    func cancelEditingBody(id: String) { bodyDrafts[id] = nil }
+
+    /// Saves the open text. It stays open when it could not be saved, so nothing typed is lost.
+    func saveBodyDraft(id: String) async {
+        // A second Save while one is running does nothing: what was typed since stays open.
+        guard let draft = bodyDrafts[id], savingBodies.insert(id).inserted else { return }
+        defer { savingBodies.remove(id) }
+        // Nothing typed, nothing written: it could only replace what another device changed meanwhile.
+        guard draft.changed else { bodyDrafts[id] = nil; return }
+        guard await updateBody(id: id, body: draft.text) else { return }
+        // The saved text is read back first; otherwise the old one shows for a moment.
+        if selection == [id] { await loadDetail() }
+        // Typed on while it was being saved: that part is not saved yet.
+        if bodyDrafts[id]?.text == draft.text { bodyDrafts[id] = nil } else { bodyDrafts[id]?.original = draft.text }
+    }
 
     // MARK: Sheets and dialogs
 
@@ -389,14 +470,17 @@ final class LibraryModel {
         do { try await core.update(id: id, title: t, body: nil, notes: nil) } catch { toasts.show(error: error) }
     }
 
-    func updateBody(id: String, body: String) async {
+    /// True when the text was saved.
+    @discardableResult
+    func updateBody(id: String, body: String) async -> Bool {
         guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            toasts.show(String(localized: "Write something first."), style: .warning); return
+            toasts.show(String(localized: "Write something first."), style: .warning); return false
         }
         do {
             try await core.update(id: id, title: nil, body: body, notes: nil)
             toasts.show(String(localized: "Saved"), style: .success)
-        } catch { toasts.show(error: error) }
+            return true
+        } catch { toasts.show(error: error); return false }
     }
 
     func updateNotes(id: String, notes: String) async {

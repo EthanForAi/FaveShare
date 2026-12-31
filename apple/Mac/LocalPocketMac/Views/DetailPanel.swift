@@ -12,27 +12,30 @@ struct FavoriteDetailPanel: View {
     @State private var title = ""
     @State private var notes = ""
     @State private var newTag = ""
-    @State private var editingBody = false
-    @State private var bodyDraft = ""
     @FocusState private var titleFocused: Bool
     @FocusState private var notesFocused: Bool
 
     var body: some View {
         let lib = env.library
         let s = detail.summary
+        let expanded = lib.expandedDetail?.id == s.id
+        let editing = s.kind.hasTextPreview && lib.bodyDrafts[s.id] != nil
         VStack(spacing: 0) {
             // Title and actions stay put above the scrolling part, so Copy is in the same place
             // whatever the preview's height.
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    TextField("Title", text: $title, axis: .vertical)
-                        .textFieldStyle(.plain)
-                        .font(LP.display(17, .semibold))
-                        .lineLimit(1...3)
-                        .focused($titleFocused)
-                        .onSubmit { commitTitle() }
-                        .onChange(of: titleFocused) { _, f in if !f { commitTitle() } }
-                        .accessibilityLabel(Text("Title"))
+                    HStack(alignment: .top, spacing: 8) {
+                        TextField("Title", text: $title, axis: .vertical)
+                            .textFieldStyle(.plain)
+                            .font(LP.display(17, .semibold))
+                            .lineLimit(1...3)
+                            .focused($titleFocused)
+                            .onSubmit { commitTitle() }
+                            .onChange(of: titleFocused) { _, f in if !f { commitTitle() } }
+                            .accessibilityLabel(Text("Title"))
+                        if s.kind.hasTextPreview { ExpandTextButton() }
+                    }
                     Text(meta).font(.system(size: 12)).foregroundStyle(LP.muted)
                     if detail.team {
                         Label("Shared with team", systemImage: "person.2.fill")
@@ -48,9 +51,22 @@ struct FavoriteDetailPanel: View {
             .padding(.top, 14)
             .padding(.bottom, 12)
             Divider().overlay(LP.line)
+            if expanded {
+                // The text fills the window, above this panel. One editor at a time.
+                Color.clear
+            } else if editing {
+                // The editor takes the whole panel; collection, tags and notes are back after it.
+                VStack(alignment: .trailing, spacing: 10) {
+                    ConflictAboveText(detail: detail)
+                    BodyEditor(id: s.id, code: s.kind == .code)
+                    BodyEditorButtons(id: s.id)
+                }
+                .padding(16)
+            } else {
+            GeometryReader { panel in
             ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                PreviewBox(detail: detail, editing: $editingBody, draft: $bodyDraft)
+                PreviewBox(detail: detail, textHeight: PreviewBox.textHeight(panel: panel.size.height))
                     .onDrag { lib.dragProvider(for: s) }
 
                 if let p = lib.transfers[s.id] {
@@ -87,9 +103,13 @@ struct FavoriteDetailPanel: View {
             }
             .padding(16)
             }
+            }
+            }
         }
         .onAppear(perform: syncState)
         .onChange(of: detail) { _, _ in syncState() }
+        // The notes field goes away under the editor, and with it the moment it would have saved.
+        .onChange(of: expanded || editing) { _, covered in if covered { commitNotes() } }
     }
 
     private var meta: String {
@@ -107,7 +127,6 @@ struct FavoriteDetailPanel: View {
     private func syncState() {
         if !titleFocused { title = detail.summary.title }
         if !notesFocused { notes = detail.notes }
-        if !editingBody { bodyDraft = detail.body ?? "" }
     }
 
     private func commitTitle() {
@@ -232,11 +251,15 @@ struct FavoriteDetailPanel: View {
 struct PreviewBox: View {
     @Environment(AppEnvironment.self) private var env
     let detail: FavoriteDetail
-    @Binding var editing: Bool
-    @Binding var draft: String
+    /// The tallest the text gets here; a longer one scrolls inside.
+    let textHeight: CGFloat
     @State private var playing = false
     @State private var quickLook = false
     @State private var thumbnail: NSImage?
+
+    /// Text gets the panel's height except for a strip that shows there is more below it (and
+    /// gives the pointer a place to scroll the panel).
+    static func textHeight(panel: CGFloat) -> CGFloat { max(200, panel - 110) }
 
     var body: some View {
         let s = detail.summary
@@ -262,47 +285,23 @@ struct PreviewBox: View {
         }
     }
 
-    @ViewBuilder private func textPreview(code: Bool) -> some View {
-        if editing {
-            VStack(alignment: .trailing, spacing: 8) {
-                TextEditor(text: $draft)
-                    .font(code ? .system(size: 13, design: .monospaced) : .system(size: 14))
-                    .scrollContentBackground(.hidden)
-                    .padding(8)
-                    .frame(minHeight: 140, maxHeight: 240)
-                    .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.primary, lineWidth: 1.5))
-                HStack {
-                    Button("Cancel") { ActivityLog.ui("Tapped Cancel"); editing = false; draft = detail.body ?? "" }.buttonStyle(.ghostPill)
-                    Button("Save") { ActivityLog.ui("Tapped Save");
-                        let id = detail.id, b = draft
-                        editing = false
-                        Task { await env.library.updateBody(id: id, body: b) }
-                    }
-                    .buttonStyle(.primaryPill)
-                }
-            }
-        } else {
-            ScrollView {
-                Text(detail.body ?? "")
-                    .font(code ? .system(size: 13, design: .monospaced) : .system(size: 14))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(14)
-                    .padding(.trailing, 26)
-            }
-            .frame(maxHeight: 200)
-            .fixedSize(horizontal: false, vertical: true)
-            .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
-            .overlay(alignment: .topTrailing) {
-                Button { draft = detail.body ?? ""; editing = true } label: { Image(systemName: "pencil") }
-                    .buttonStyle(PillButtonStyle(kind: .ghost, square: true))
-                    .controlSize(.small)
-                    .padding(6)
-                    .help(Text("Edit text"))
-                    .accessibilityLabel(Text("Edit text"))
-            }
+    private func textPreview(code: Bool) -> some View {
+        ScrollView {
+            Text(detail.body ?? "")
+                .font(.lpBody(code: code))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .padding(.trailing, 26)
+        }
+        .frame(maxHeight: textHeight)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.line, lineWidth: 1))
+        .overlay(alignment: .topTrailing) {
+            IconButton(symbol: "pencil", label: "Edit text") { env.library.beginEditingBody(detail) }
+                .controlSize(.small)
+                .padding(6)
         }
     }
 
@@ -471,6 +470,8 @@ struct ConflictCard: View {
     @Environment(AppEnvironment.self) private var env
     let conflict: ConflictInfo
     let favoriteId: String
+    /// `a` is the text this device has now. Above an editor that holds it, the other one comes first.
+    var otherFirst = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -479,8 +480,9 @@ struct ConflictCard: View {
                 Text("Edited on both devices").font(.system(size: 13, weight: .semibold))
             }
             Text("Both versions are safe. Choose the one to keep.").font(.system(size: 12.5)).foregroundStyle(LP.muted)
+            if otherFirst { version(conflict.b, choice: .b) }
             version(conflict.a, choice: .a)
-            version(conflict.b, choice: .b)
+            if !otherFirst { version(conflict.b, choice: .b) }
             Button("Keep both as separate favorites") { ActivityLog.ui("Tapped Keep both as separate favorites"); Task { await env.library.resolveConflict(id: favoriteId, choice: .keepBoth) } }
                 .buttonStyle(.textPill)
         }

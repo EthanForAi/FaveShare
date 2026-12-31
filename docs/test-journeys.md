@@ -124,6 +124,7 @@ QA Mac after J-01.
 | 7 | Opens the Quick panel (Go › Quick Panel), types "beach", ↓, Enter | The panel lists beach.jpg first; Enter copies it and closes the panel; Esc closes without copying |
 | 8 | Sidebar: Kids' school › **Rename…** to "School" | The new name everywhere; the items stay in it |
 | 9 | Sidebar: School › **Delete…** › **Move them to Unsorted** | The collection is gone; its two favorites are in Unsorted; nothing deleted |
+| 10 | Selects the note, **Edit text**, types a line, **Expand**, types another, Esc; clicks another row and comes back; **Save** | The editor fills the panel, then the window; both lines are there after Esc and after coming back; "Saved" and the text on the other devices only after Save |
 
 ### J-05 Everyday use on the iPhone with the Mac nearby
 

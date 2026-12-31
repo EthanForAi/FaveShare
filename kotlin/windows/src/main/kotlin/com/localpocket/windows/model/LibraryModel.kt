@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.input.TextFieldValue
 import com.localpocket.core.ClipCopyPlan
 import com.localpocket.core.ClipCopyText
 import com.localpocket.core.CollectionInfo
@@ -30,6 +31,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+
+/** Kinds whose text is shown, edited and expanded (a link has its own card). */
+val FavoriteKind.hasTextPreview: Boolean get() = this == FavoriteKind.TEXT || this == FavoriteKind.CODE
 
 /** Left column items (the Mac's SidebarItem). */
 sealed interface SidebarItem {
@@ -79,8 +83,35 @@ class LibraryModel(
     var freshIds by mutableStateOf<Set<String>>(emptySet()); private set
     val transfers = mutableStateMapOf<String, Double>()
     val pausedTransfers = mutableStateMapOf<String, TransferPauseReason>()
-    var selection by mutableStateOf<Set<String>>(emptySet()); private set
+    private var selected by mutableStateOf<Set<String>>(emptySet())
+    var selection: Set<String>
+        get() = selected
+        private set(ids) {
+            if (ids == selected) return
+            selected = ids
+            textExpanded = false; editorWantsKeyboard = false
+            // Opened but not changed: nothing to come back to.
+            bodyDrafts.filter { (id, draft) -> id !in ids && !draft.changed && id !in savingBodies }.keys.forEach(bodyDrafts::remove)
+        }
     var detail by mutableStateOf<FavoriteDetail?>(null); private set
+
+    /**
+     * A text being edited, with its cursor. It stays until Save or Cancel, also while another
+     * favorite is selected, and is gone when the app quits.
+     */
+    data class BodyDraft(val value: TextFieldValue, /** The saved text it started from. */ val original: String) {
+        val changed: Boolean get() = value.text != original
+    }
+
+    /** favoriteId → its unsaved text. An entry means the editor is open for it. */
+    val bodyDrafts = mutableStateMapOf<String, BodyDraft>()
+
+    /** The selected text fills the whole window. Selecting anything else ends it. */
+    var textExpanded by mutableStateOf(false); private set
+
+    /** The favorite whose text fills the window, if one does. */
+    val expandedDetail: FavoriteDetail?
+        get() = detail?.takeIf { textExpanded && it.summary.kind.hasTextPreview && selection == setOf(it.id) }
 
     // Sheets and confirmations
     var showNewFavorite by mutableStateOf(false)
@@ -348,14 +379,66 @@ class LibraryModel(
         runCatching { core.update(id, tt, null, null) }.onFailure { toasts.show(it) }
     }
 
-    suspend fun updateBody(id: String, body: String) {
+    /** True when the text was saved. */
+    suspend fun updateBody(id: String, body: String): Boolean {
         ActivityLog.ui("Edit favorite ${id.take(8)} (${body.length} chars)")
-        if (body.isBlank()) { toasts.show(t("Write something first."), Toasts.Style.WARNING); return }
-        try {
+        if (body.isBlank()) { toasts.show(t("Write something first."), Toasts.Style.WARNING); return false }
+        return try {
             core.update(id, null, body, null)
             toasts.show(t("Saved"), Toasts.Style.SUCCESS)
-        } catch (e: Exception) { toasts.show(e) }
+            true
+        } catch (e: Exception) { toasts.show(e); false }
     }
+
+    // MARK: Editing a text
+
+    fun expandText(on: Boolean) { textExpanded = on; editorWantsKeyboard = true }
+
+    /**
+     * Set by Edit text, Expand and Collapse, taken by the editor that opens. An editor that comes
+     * back with its unsaved text leaves the keyboard where it is, in the list or the search field.
+     */
+    private var editorWantsKeyboard = false
+
+    fun takeEditorWantsKeyboard(): Boolean = editorWantsKeyboard.also { editorWantsKeyboard = false }
+
+    fun beginEditingBody(d: FavoriteDetail) {
+        if (d.id in bodyDrafts) return
+        val body = d.body ?: ""
+        bodyDrafts[d.id] = BodyDraft(TextFieldValue(body), body)
+        editorWantsKeyboard = true
+    }
+
+    fun setBodyDraft(id: String, value: TextFieldValue) { bodyDrafts[id]?.let { bodyDrafts[id] = it.copy(value = value) } }
+
+    fun cancelEditingBody(id: String) { bodyDrafts.remove(id) }
+
+    /** Saves the open text. It stays open when it could not be saved, so nothing typed is lost. */
+    suspend fun saveBodyDraft(id: String) {
+        val draft = bodyDrafts[id] ?: return
+        // Nothing typed, nothing written: it could only replace what another device changed meanwhile.
+        if (!draft.changed && id !in savingBodies) { bodyDrafts.remove(id); return }
+        // A second Save while one is running does nothing: what was typed since stays open.
+        if (!savingBodies.add(id)) return
+        try { writeBodyDraft(id, draft.value.text) } finally { savingBodies.remove(id) }
+    }
+
+    private val savingBodies = mutableSetOf<String>()
+
+    private suspend fun writeBodyDraft(id: String, text: String) {
+        if (!updateBody(id, text)) return
+        // The saved text is read back first; otherwise the old one shows for a moment.
+        if (selection == setOf(id)) loadDetail()
+        // Typed on while it was being saved: that part is not saved yet.
+        val now = bodyDrafts[id] ?: return
+        if (now.value.text == text) bodyDrafts.remove(id) else bodyDrafts[id] = now.copy(original = text)
+    }
+
+    /** Save from a button or key. Not tied to the editor on screen, which may be gone before it is done. */
+    fun saveOpenBody(id: String) { scope.launch { saveBodyDraft(id) } }
+
+    /** Saves the notes when their field goes away under the editor. */
+    fun saveNotes(id: String, notes: String) { if (notes != detail?.notes) scope.launch { updateNotes(id, notes) } }
 
     suspend fun updateNotes(id: String, notes: String) {
         ActivityLog.ui("Edit notes ${id.take(8)}")

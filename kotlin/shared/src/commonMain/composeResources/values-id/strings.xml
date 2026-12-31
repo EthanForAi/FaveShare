@@ -178,6 +178,7 @@
     <string name="code">Kode</string>
     <string name="code_x">Kode %1$s</string>
     <string name="code_from_devices_add_my_device_like_07f851">Kode dari Perangkat › Tambahkan perangkat saya, misalnya K7Q2-M9XD</string>
+    <string name="collapse">Perkecil</string>
     <string name="collection">Koleksi</string>
     <string name="collection_deleted">Koleksi dihapus</string>
     <string name="collection_deleted_its_favorites_are_in_8e9eb0">Koleksi dihapus. Favoritnya ada di Baru Dihapus.</string>
@@ -305,6 +306,7 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">Semua orang di tim Anda melihat koleksi ini dan dapat menambahkan isinya.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Semua yang Anda salin masuk ke sini selama %1$s. File besar disimpan sebagai penunjuk, sehingga video 1,3 GB memakai 0 byte.</string>
     <string name="exclude">Kecualikan</string>
+    <string name="expand">Perbesar</string>
     <string name="export_activity_log">Ekspor log aktivitas…</string>
     <string name="export">Ekspor…</string>
     <string name="faveshare_can_t_open_its_library">FaveShare tidak dapat membuka pustakanya</string>

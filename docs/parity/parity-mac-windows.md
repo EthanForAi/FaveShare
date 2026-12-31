@@ -24,7 +24,7 @@ Read-only audit. Paths are relative to the worktree. `M` = `apple/Mac/LocalPocke
 | Drag out of detail preview | Yes (`.onDrag`) | No drag source in DetailPanel | Windows missing | M/Views/DetailPanel.swift:54; W/ui/DetailPanel.kt (no dragAndDropSource) |
 | Detail: title, tags, notes, collection, Where it lives, conflict | Yes | Yes | No | M/Views/DetailPanel.swift:35-224,483-499; W/ui/DetailPanel.kt:75-137,279-294 |
 | Detail actions | Copy, **Share**, Pin, Open in its app, Delete | Copy, **Save as…**, Pin, Open in its app, **Show in File Explorer**, Delete | Windows no Share; Mac no Save as / reveal in detail | M/Views/DetailPanel.swift:127-141; W/ui/DetailPanel.kt:175-185 |
-| Text edit | Yes | Yes | No | M/Views/DetailPanel.swift:275-303; W/ui/DetailPanel.kt:206-214 |
+| Text edit | Yes: fills the panel, Expand over the whole window, unsaved text kept until Save or Cancel | Yes, the same | No | M/Views/TextEditing.swift; W/ui/TextEditing.kt |
 | File preview | Quick Look inline (PDF, docs), AVKit video | Image preview, "Open", video play | Platform-specific | M/Views/DetailPanel.swift:357-376,447; W/ui/DetailPanel.kt:231-266 |
 | Recently deleted | Restore, Delete now, Empty, context menu | Same | No | M/Views/TrashScreen.swift:39-54; W/ui/FavoritesScreen.kt:451-471 |
 | History list, chips, search, pause, clear, pin, remove, star | Yes | Yes | No | M/Views/HistoryScreen.swift:47-135; W/ui/HistoryScreen.kt:76-174 |

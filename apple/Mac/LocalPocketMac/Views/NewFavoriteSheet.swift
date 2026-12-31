@@ -32,7 +32,7 @@ struct NewFavoriteSheet: View {
                 TextEditor(text: $text)
                     .font(.system(size: 14))
                     .scrollContentBackground(.hidden)
-                    .frame(height: 120)
+                    .frame(height: 240)
                     .focused($focus, equals: .body)
                     .overlay(alignment: .topLeading) {
                         if text.isEmpty {
@@ -64,7 +64,7 @@ struct NewFavoriteSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 460)
+        .frame(width: 560)
         .background(LP.surface)
         .onAppear {
             collectionId = lib.currentCollectionId ?? ""
