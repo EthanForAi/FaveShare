@@ -11,6 +11,23 @@ Report: $ARGUMENTS
 The user reports a symptom and wants to come back to a finished, proven fix. Work through the steps
 without asking, unless a step below says to ask or a missing fact changes what you would do.
 
+## 0. One bug, one session
+
+The user finds every bug in the sidebar as a session of its own, named after what they typed, in the section
+**Bug fix**. Only in the desktop app: without the `ccd_*` tools (terminal, cloud), go to step 1.
+
+- **This session has done nothing else yet:** it is the one. Name it (`set_session_title`, `self`) and file it
+  (`create_section` "Bug fix", which returns the one that exists; then `move_sessions`, `self`). Then step 1.
+- **This session already worked on something else:** the user wants a new one, so start it without asking
+  (`start_session`, `user_asked`, `fresh`, own worktree), one per bug when the message names several. File it
+  with `move_sessions`, tell the user with a link, and stop here: the work happens there. Its brief: the user's words
+  unchanged, what this session knows about it (screenshots and logs by path), and "Run `git fetch origin` and
+  `git switch -c fix/<short-name> origin/main`, then follow `.claude/skills/fix/SKILL.md` from step 1". The
+  branch the app starts from can be too old to have this file. If the user says to do it here, do it here. If the start is
+  refused, say so, and that the same command typed in a new session does the same.
+- **Name:** the user's own words after `/fix`, without the command. Over 60 characters: shorten, keep their language
+  and what tells it apart. No words after the command: ask what it is about first, then name it.
+
 ## 1. Start from current code
 
 - `git fetch origin`, then a new worktree on a new branch `fix/<short-name>` from `origin/main`.
