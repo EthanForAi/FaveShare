@@ -290,6 +290,7 @@ def run(step: Step) -> bool:
         if ok and n == 0:
             ok, note = False, note + " (a test step that runs nothing proves nothing)"
     report = [f"{'✓' if ok else '✗'} {step.name}: {time.time() - start:.0f} s{note}"]
+    report += [f"    ! passed only when it ran again: {name}" for name in second_tries(text)]
     if not ok:
         lines = text.splitlines()
         bad = [l for l in lines if re.search(r"\berror(\[\w+\])?: |FAILED|panicked at|✘|' failed \(", l)]
@@ -485,7 +486,14 @@ def check(a: argparse.Namespace) -> int:
 def ui_test(app: str) -> list[str]:
     """Like xcode_test, but the UI tests."""
     cmd = [x.replace(f"-only-testing:LocalPocket{app}Tests", f"-only-testing:LocalPocket{app}UITests") for x in xcode_test(app)]
-    return [x.replace("LocalPocketMac-Direct", "LocalPocketMac-UITests") for x in cmd]
+    cmd = [x.replace("LocalPocketMac-Direct", "LocalPocketMac-UITests") for x in cmd]
+    return [*cmd, "-retry-tests-on-failure", "-test-iterations", "2"]   # slow machines; run() names those tests
+
+
+def second_tries(log: str) -> list[str]:
+    """Tests that failed first and passed when they ran again."""
+    ended = re.findall(r"^Test Case '-\[\w+\.([^\]]+)\]' (passed|failed)", log, re.M)
+    return sorted({name for name, how in ended if how == "failed"} & {name for name, how in ended if how == "passed"})
 
 
 def running_emulator() -> str | None:

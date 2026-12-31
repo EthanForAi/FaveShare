@@ -1011,7 +1011,7 @@ final class AppModel {
         withAnimation(LP.spring) { toast = t }
         UIAccessibility.post(notification: .announcement, argument: message)
         Task {
-            try? await Task.sleep(for: .seconds(actionTitle == nil ? 2.6 : 4.5))
+            try? await Task.sleep(for: .seconds(LaunchOptions.current.toastSeconds ?? (actionTitle == nil ? 2.6 : 4.5)))
             if toast?.id == t.id { withAnimation(LP.spring) { toast = nil } }
         }
     }

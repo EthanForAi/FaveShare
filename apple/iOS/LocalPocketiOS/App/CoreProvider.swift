@@ -121,6 +121,8 @@ struct LaunchOptions {
     var mockNoNearby = false
     /// MockCore: History also has two photos from "iPhone 17", one not downloaded (`-LPMockHistory YES`).
     var mockHistory = false
+    /// How long a toast stays, for UI tests on slow machines (`-LPToastSeconds 20`); nil = as designed.
+    var toastSeconds: Double?
 
     /// Launch arguments land in the UserDefaults argument domain.
     static let current = LaunchOptions(defaults: .standard)
@@ -141,5 +143,6 @@ struct LaunchOptions {
         mockTeam = d.bool(forKey: "LPMockTeam")
         mockNoNearby = d.bool(forKey: "LPMockNoNearby")
         mockHistory = d.bool(forKey: "LPMockHistory")
+        toastSeconds = d.object(forKey: "LPToastSeconds") == nil ? nil : d.double(forKey: "LPToastSeconds")
     }
 }

@@ -271,6 +271,16 @@ class WorktreesTests(unittest.TestCase):
         self.assertEqual(self.verdicts()["gone"], ("Finished", []))
 
 
+class SecondTryTests(unittest.TestCase):
+    def test_only_tests_that_passed_later_are_named(self):
+        # Case: one test passes, one fails and then passes, one fails twice.
+        # Expected: only the second is named; a test that failed twice fails the run anyway.
+        line = "Test Case '-[AppUITests.{}]' {} (1.0 seconds).\n"
+        log = "".join(line.format(*x) for x in (("A testOne", "passed"), ("A testTwo", "failed"), ("A testTwo", "passed"),
+                                                ("B testThree", "failed"), ("B testThree", "failed")))
+        self.assertEqual(dev.second_tries(log), ["A testTwo"])
+
+
 class CountTests(unittest.TestCase):
     def test_counts(self):
         # Case: output of each runner. Expected: cargo adds up, XCTest totals are not added twice.

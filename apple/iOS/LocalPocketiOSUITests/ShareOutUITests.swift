@@ -70,7 +70,13 @@ final class ShareOutUITests: XCTestCase {
         XCTAssertTrue(files.element(boundBy: 1).waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["history.download"].exists, "the video is not here yet")
         files.element(boundBy: 0).press(forDuration: 1.2)
-        XCTAssertFalse(app.buttons["Share"].waitForExistence(timeout: 3), "no Share for a file still on another device")
+        let offered = app.buttons["Share"].waitForExistence(timeout: 3)
+        if offered {   // seen once, on a slow machine at GitHub: the picture tells which row was held
+            let picture = XCTAttachment(screenshot: app.screenshot())
+            picture.lifetime = .keepAlways
+            add(picture)
+        }
+        XCTAssertFalse(offered, "no Share for a file still on another device")
     }
 
     // Case: History, long-press the downloaded photo from "iPhone 17" (the second file row) → Share.

@@ -326,7 +326,7 @@ final class Build5UITests: XCTestCase {
     func testLeaveShowsWelcomeNotRemoved() {
         // Case: Devices › Stop syncing this iPhone › Stop syncing.
         // Expected: the welcome screen without the removed note; the toast "This iPhone stopped syncing. Its favorites stay here."
-        let app = launch(["-LPScreen", "devices"], simulateMac: true)
+        let app = launch(["-LPScreen", "devices", "-LPToastSeconds", "20"], simulateMac: true)
         let leave = app.buttons["devices.leave"]
         reveal(leave, in: app)
         XCTAssertTrue(leave.waitForExistence(timeout: 10))
