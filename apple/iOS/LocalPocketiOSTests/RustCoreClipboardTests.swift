@@ -45,6 +45,7 @@ final class RustCoreClipboardTests: XCTestCase {
         let mac = try makeCore("Studio Mac", kind: .mac)
         let phone = try makeCore("iPhone", kind: .iphone)
         try await mac.createGroup(password: "harbor-maple-71", personName: "Wen")
+        await AppTest.eventually("the Mac advertises", timeout: 15) { await mac.discoveryInfo() != nil }
         let discovered = await mac.discoveryInfo()
         let info = try XCTUnwrap(discovered)
         let ep = PeerEndpoint(host: "127.0.0.1", port: info.port, name: "Mac", kind: .mac, shortCode: nil, groupTag: nil)

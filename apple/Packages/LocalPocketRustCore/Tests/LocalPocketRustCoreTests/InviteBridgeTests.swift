@@ -136,7 +136,7 @@ final class InviteBridgeTests: RustCoreTestCase {
         let core = try makeCore("Mac")
         try await core.createGroup(password: password)
         await core.setNetworkAllowed(true)
-        let port = try unwrap(await core.discoveryInfo()).port
+        let port = try await advertised(core).port
         let mine = try await core.newInvite(myDevice: true)
         let family = try await core.newInvite(myDevice: false)
         for (label, inv, expectMine) in [("mine", mine, true), ("family", family, false)] {
@@ -159,7 +159,7 @@ final class InviteBridgeTests: RustCoreTestCase {
         // shared group as a new person and keeps its My devices: no error, inShared, isTeam, members C and A.
         let a = try makeCore("A")
         try await a.createGroup(password: password)
-        let port = try unwrap(await a.discoveryInfo()).port
+        let port = try await advertised(a).port
         let b = try makeCore("B")
         let closed = PeerEndpoint(host: "127.0.0.1", port: try closedPort(), name: "A", kind: .mac, shortCode: nil, groupTag: nil)
         let e1 = await caught { try await b.joinWithInvite(endpoint: closed, code: "ABCD-EFGH", name: nil) }

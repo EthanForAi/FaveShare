@@ -20,13 +20,14 @@ final class EventRecorder: @unchecked Sendable {
 
     var all: [CoreEvent] { lock.withLock { events } }
 
-    /// Waits until an event matching `match` was seen; fails the test after `timeout`.
+    /// Waits until an event matching `match` was seen; fails the test after `timeout`. `after`: leave out the first that
+    /// many events (`all.count` before the action), for a match that an earlier event could also give.
     @discardableResult
-    func wait(_ what: String, timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line,
+    func wait(_ what: String, timeout: TimeInterval = 5, after: Int = 0, file: StaticString = #filePath, line: UInt = #line,
               _ match: @escaping (CoreEvent) -> Bool) async -> CoreEvent? {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
-            if let e = lock.withLock({ events.first(where: match) }) { return e }
+            if let e = lock.withLock({ events.dropFirst(after).first(where: match) }) { return e }
             try? await Task.sleep(for: .milliseconds(20))
         }
         XCTFail("timed out after \(timeout) s waiting for \(what)", file: file, line: line)
@@ -62,6 +63,12 @@ class RustCoreTestCase: XCTestCase {
                                      options: .init(networkAllowed: true, thumbnails: thumbnails, testMode: true, modelName: modelName))
         cores.append(core)
         return core
+    }
+
+    /// What `core` advertises. Its listener opens in the background, so right after a start there is nothing yet.
+    func advertised(_ core: RustCore) async throws -> DiscoveryInfo {
+        await eventually("\(core.deviceName) advertises", timeout: 15) { await core.discoveryInfo() != nil }
+        return try unwrap(await core.discoveryInfo(), "\(core.deviceName) advertises")
     }
 
     override func tearDown() async throws {

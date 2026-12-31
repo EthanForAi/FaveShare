@@ -121,6 +121,7 @@ final class RustCoreAppTests: XCTestCase {
         let mac = try makeCore("Studio Mac", kind: .mac)
         let phone = try makeCore("iPhone", kind: .iphone)
         try await mac.createGroup(password: "harbor-maple-71")
+        await AppTest.eventually("the Mac advertises", timeout: 15) { await mac.discoveryInfo() != nil }
         let discovered = await mac.discoveryInfo()
         let info = try XCTUnwrap(discovered)
         let model = makeModel(phone)
