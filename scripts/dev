@@ -8,6 +8,10 @@
   scripts/dev check --all       run every test (slow)
   scripts/dev check --apple     of those, only the Swift packages, the Mac and the iPhone app (CI)
   scripts/dev check --android   of those, only the shared Kotlin code and the Android app (CI)
+  scripts/dev nightly PART      the slow tests that check leaves out; GitHub runs them every night (nightly.yml)
+                                core: long sync simulation; iphone: UI tests in the simulator; android: UI tests in
+                                a running emulator; mac: UI tests, which take over mouse and keyboard
+  scripts/dev worktrees         which worktrees are finished and which hold work found nowhere else (only reads)
   scripts/dev shots             picture of every Mac screen, light and dark, with sample data
 
 `check` compares with the point where this branch left origin/main (--base to change), including
@@ -21,6 +25,8 @@ from __future__ import annotations
 import argparse
 import contextlib
 import fcntl
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -384,6 +390,18 @@ def free_gb() -> float:
     return shutil.disk_usage(ROOT).free / 1e9
 
 
+def last_nightly() -> tuple[bool, str, str] | None:
+    """Passed or not, day and number of the last finished nightly run on main; None when GitHub can't be asked."""
+    try:
+        out = subprocess.run(["gh", "run", "list", "--workflow", "nightly.yml", "--branch", "main", "--status", "completed",
+                              "--limit", "1", "--json", "conclusion,createdAt,databaseId"],
+                             cwd=ROOT, env=env(), capture_output=True, text=True, timeout=10)
+        run = json.loads(out.stdout)[0]
+    except (OSError, subprocess.TimeoutExpired, ValueError, IndexError):
+        return None
+    return run["conclusion"] == "success", f"{run['createdAt'][:10]}: {run['conclusion']}", str(run["databaseId"])
+
+
 def doctor(_: argparse.Namespace) -> int:
     problems = 0
 
@@ -410,6 +428,9 @@ def doctor(_: argparse.Namespace) -> int:
     say(java.exists(), "Java for the Kotlin apps", "install Android Studio or set JAVA_HOME")
     ready = (PACKAGES / "LocalPocketCoreFFI/LocalPocketCoreFFI.xcframework/Info.plist").exists()
     say(ready, "Rust core built for the Apple apps", "scripts/dev setup")
+    night = last_nightly()
+    if night:
+        say(night[0], f"nightly tests on GitHub, {night[1]}", f"what failed: gh run view {night[2]} --log-failed")
     return 1 if problems else 0
 
 
@@ -461,6 +482,143 @@ def check(a: argparse.Namespace) -> int:
     return 1 if failed else 0
 
 
+def ui_test(app: str) -> list[str]:
+    """Like xcode_test, but the UI tests."""
+    cmd = [x.replace(f"-only-testing:LocalPocket{app}Tests", f"-only-testing:LocalPocket{app}UITests") for x in xcode_test(app)]
+    return [x.replace("LocalPocketMac-Direct", "LocalPocketMac-UITests") for x in cmd]
+
+
+def running_emulator() -> str | None:
+    adb = Path(os.environ.get("ANDROID_HOME", Path.home() / "Library/Android/sdk")) / "platform-tools/adb"
+    out = subprocess.run([str(adb), "devices"], capture_output=True, text=True).stdout if adb.exists() else ""
+    m = re.search(r"^(emulator-\d+)\tdevice$", out, re.M)
+    return m[1] if m else None
+
+
+def nightly_steps(part: str, day: int) -> list[Step]:
+    """day: days since 1970; the simulation takes other random numbers every day."""
+    if part == "core":
+        sim = ["cargo", "test", "--release", "-p", "lp-sync", "--features", "testkit"]
+        return [Step("sync simulation", ["env", "LP_SIM_SEEDS=20000", f"LP_SIM_FROM={day * 100_000}", *sim,
+                                         "--test", "sim", "--", "--ignored", "--nocapture", "sim_long_run"], "core"),
+                Step("huge transfer queue", [*sim, "--test", "transfer_edges", "--", "--ignored"], "core"),
+                Step("search in 100,000 favorites", ["cargo", "test", "--release", "-p", "lp-store", "--test", "search", "--",
+                                                     "--ignored"], "core")]
+    if part == "android":
+        reports = "kotlin/android/build/outputs/androidTest-results/connected/**/TEST-*.xml"
+        return [Step("Android UI tests", ["./gradlew", "--console=plain", ":android:connectedDebugAndroidTest"], "kotlin",
+                     minutes=60, reports=reports)]
+    app = {"iphone": "iOS", "mac": "Mac"}[part]
+    return [CORE_FOR_APPLE, Step(f"{app} project", ["xcodegen", "generate"], f"apple/{app}", tests=False),
+            Step(f"{app} UI tests", ui_test(app), f"apple/{app}", minutes=60)]
+
+
+def nightly(a: argparse.Namespace) -> int:
+    if a.part == "mac" and not (a.take_mouse or os.environ.get("CI")):
+        print("✗ these tests click and type on this Mac for minutes: only when nobody uses it, with --take-mouse")
+        return 2
+    if a.part == "android":
+        emulator = running_emulator()
+        if not emulator:
+            print("✗ start an emulator first")
+            return 2
+        os.environ["ANDROID_SERIAL"] = emulator   # never a phone that happens to be connected
+    lock = app_lock() if a.part in ("iphone", "mac") else contextlib.nullcontext()
+    with lock:
+        ok = [run(s) for s in nightly_steps(a.part, int(time.time() // 86400))]
+    return 0 if all(ok) else 1
+
+
+# What a build or xcodegen writes again.
+BUILT = re.compile(r"(^|/)(\.build|build|build-[^/]+|target|DerivedData|\.gradle|\.kotlin|node_modules|__pycache__|\.swiftpm|xcuserdata|"
+                   r"[^/]+\.xcframework|[^/]+\.xcodeproj|\.build-core-profile|LocalPocketCoreFFI\.swift|\.DS_Store|local\.properties|[^/]+\.pyc|jniLibs|\.idea|\.claude/worktrees)(/|$)")
+
+
+def blob(path: Path) -> str:
+    """The name git gives this content."""
+    data = os.readlink(path).encode() if path.is_symlink() else path.read_bytes()
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def unsaved(folder: Path, committed: dict[str, str], known: set[str]) -> tuple[list[str], list[str]]:
+    """Files that differ from the commit, and files the commit doesn't have, unless main had exactly this content at
+    some time (`known`). A deleted file is no loss. Only reads the files: no git command runs in a folder where another
+    session may be working."""
+    changed = [f for f, sha in committed.items() if ((folder / f).is_symlink() or (folder / f).is_file())
+               and (now := blob(folder / f)) != sha and now not in known]
+    extra = []
+    for at, dirs, files in os.walk(folder):
+        rel = os.path.relpath(at, folder)
+        rel = "" if rel == "." else rel + "/"
+        dirs[:] = [d for d in dirs if d != ".git" and not BUILT.search(rel + d)]
+        extra += [rel + f for f in files if f != ".git" and rel + f not in committed and not BUILT.search(rel + f)
+                  and blob(folder / (rel + f)) not in known]
+    return sorted(changed), sorted(extra)
+
+
+def committed_files(commit: str) -> dict[str, str]:
+    out = {}
+    for line in git("ls-tree", "-r", "-z", commit).split("\0"):
+        if line:
+            meta, name = line.split("\t", 1)
+            if meta.split()[1] == "blob":
+                out[name] = meta.split()[2]
+    return out
+
+
+def worktree_list() -> list[dict[str, str]]:
+    out = []
+    for part in git("worktree", "list", "--porcelain").strip().split("\n\n"):
+        out.append(dict((line.split(" ", 1) + [""])[:2] for line in part.splitlines()))
+    return out
+
+
+def used_folders() -> set[str]:
+    """Working folders of all running programs."""
+    out = subprocess.run(["lsof", "-a", "-d", "cwd", "-Fn", "-u", str(os.getuid())], capture_output=True, text=True).stdout
+    return {line[1:] for line in out.splitlines() if line.startswith("n/")}
+
+
+def look_at(w: dict[str, str], base: str, used: set[str], main: str, known: set[str]) -> tuple[str, str, list[str]]:
+    """Verdict (finished, look, busy), folder and the reasons."""
+    folder, commit = Path(w["worktree"]), w["HEAD"]
+    if str(folder) == main:
+        return "busy", str(folder), ["the main checkout"]
+    reasons = []
+    if any(u == str(folder) or u.startswith(f"{folder}/") for u in used) or folder == ROOT:
+        reasons.append("a program is running in it")
+    if "locked" in w:
+        reasons.append(f"locked {w['locked']}".strip())
+    if reasons:
+        return "busy", str(folder), reasons
+    alone = [x[2:] for x in git("cherry", "-v", base, commit).splitlines() if x.startswith("+")]
+    reasons += [f"commit not in main: {x[:7]} {x[41:]}" for x in alone]
+    changed, extra = unsaved(folder, committed_files(commit), known)
+    for what, files in (("changed", changed), ("new", extra)):
+        if files:
+            reasons.append(f"{len(files)} {what}, not committed: {', '.join(files[:4])}{' …' if len(files) > 4 else ''}")
+    return ("look" if reasons else "finished"), str(folder), reasons
+
+
+def worktrees(_: argparse.Namespace) -> int:
+    base, listed, used = base_ref(None), worktree_list(), used_folders()
+    main = listed[0]["worktree"]
+    known = {line.split(" ", 1)[0] for line in git("rev-list", "--objects", base).splitlines()}
+    with ThreadPoolExecutor(6) as pool:
+        found = list(pool.map(lambda w: (*look_at(w, base, used, main, known), w), listed))
+    titles = {"finished": f"Finished: everything in it is in {base}", "look": "Look first: holds something main doesn't have",
+              "busy": "Leave alone"}
+    for verdict, title in titles.items():
+        rows = [x for x in found if x[0] == verdict]
+        print(f"{title} ({len(rows)})")
+        for _, folder, reasons, w in rows:
+            branch = w.get("branch", "refs/heads/(no branch)").removeprefix("refs/heads/")
+            print(f"  {Path(folder).name}  [{branch}, {git('log', '-1', '--format=%cs', w['HEAD']).strip()}]")
+            for reason in reasons:
+                print(f"      {reason}")
+    return 0
+
+
 def shots(a: argparse.Namespace) -> int:
     out = Path(a.out).resolve() if a.out else LOGS / "shots"
     if out.exists() and any(out.iterdir()):
@@ -501,6 +659,11 @@ def main() -> int:
     c.add_argument("--base")
     c.add_argument("--dry-run", action="store_true")
     c.set_defaults(run=check)
+    n = sub.add_parser("nightly")
+    n.add_argument("part", choices=["core", "iphone", "android", "mac"])
+    n.add_argument("--take-mouse", action="store_true", help="mac: yes, nobody is using this Mac now")
+    n.set_defaults(run=nightly)
+    sub.add_parser("worktrees").set_defaults(run=worktrees)
     s = sub.add_parser("shots")
     s.add_argument("--out")
     s.add_argument("--lang", default="en", help="en, zh-Hans or zh-Hant")

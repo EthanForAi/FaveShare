@@ -3,6 +3,7 @@ import contextlib
 import importlib.machinery
 import importlib.util
 import io
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -131,6 +132,143 @@ class RunTests(unittest.TestCase):
                                          self.step("good", "echo 'Ran 2 tests in 1s'"),
                                          self.step("empty", "true")], [], []])
         self.assertEqual(failed, ["bad", "empty"])
+
+
+class NightlyTests(unittest.TestCase):
+    def test_simulation_takes_other_numbers_every_day(self):
+        # Case: the core part on two days in a row.
+        # Expected: 20,000 seeds each time, and the two ranges don't overlap.
+        first, second = (dev.nightly_steps("core", day)[0].cmd for day in (20_000, 20_001))
+        self.assertIn("LP_SIM_SEEDS=20000", first)
+        self.assertIn("LP_SIM_FROM=2000000000", first)
+        self.assertIn("LP_SIM_FROM=2000100000", second)
+
+    def test_ui_tests_not_unit_tests(self):
+        # Case: the iPhone and the Mac part.
+        # Expected: only the UI test target runs; the Mac uses its own scheme.
+        for part, target in (("iphone", "LocalPocketiOSUITests"), ("mac", "LocalPocketMacUITests")):
+            cmd = dev.nightly_steps(part, 1)[-1].cmd
+            self.assertEqual([x for x in cmd if x.startswith("-only-testing")], [f"-only-testing:{target}"])
+        self.assertIn("LocalPocketMac-UITests", cmd)
+
+    def nightly(self, *args, env=None, emulator=None):
+        ran = []
+        with mock.patch.dict(dev.os.environ, env or {}), mock.patch.object(dev, "running_emulator", lambda: emulator), \
+                mock.patch.object(dev, "app_lock", contextlib.nullcontext), \
+                mock.patch.object(dev, "run", lambda s: ran.append(s.name) or True), contextlib.redirect_stdout(io.StringIO()):
+            if env is None:
+                dev.os.environ.pop("CI", None)
+            code = dev.nightly(dev.argparse.Namespace(part=args[0], take_mouse="--take-mouse" in args))
+            return code, ran, dev.os.environ.get("ANDROID_SERIAL")
+
+    def test_mac_part_asks_before_it_takes_the_mouse(self):
+        # Case: the Mac part on a developer's Mac without and with --take-mouse, and on GitHub.
+        # Expected: refused with code 2 and nothing run; then run; run.
+        self.assertEqual(self.nightly("mac")[:2], (2, []))
+        self.assertEqual(self.nightly("mac", "--take-mouse")[0], 0)
+        self.assertEqual(self.nightly("mac", env={"CI": "true"})[0], 0)
+
+    def test_android_part_never_uses_a_phone(self):
+        # Case: no emulator runs; then one does.
+        # Expected: refused with code 2 and nothing run; then the tests are bound to that emulator.
+        self.assertEqual(self.nightly("android")[:2], (2, []))
+        self.assertEqual(self.nightly("android", emulator="emulator-5554"), (0, ["Android UI tests"], "emulator-5554"))
+
+
+class WorktreesTests(unittest.TestCase):
+    """A small repository of its own: main with one file, and worktrees next to it."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.top = Path(self.tmp.name).resolve()
+        self.main = self.top / "main"
+        self.main.mkdir()
+        self.git(self.main, "init", "-q", "-b", "main")
+        self.commit(self.main, "a.txt", "one")
+        patch = mock.patch.object(dev, "ROOT", self.main)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def git(self, folder, *args):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args], cwd=folder, check=True,
+                       capture_output=True)
+
+    def commit(self, folder, name, text):
+        (folder / name).write_text(text)
+        self.git(folder, "add", name)
+        self.git(folder, "commit", "-qm", f"{name} {text}")
+
+    def worktree(self, name):
+        self.git(self.main, "worktree", "add", "-q", "-b", name, str(self.top / name))
+        return self.top / name
+
+    def verdicts(self, used=()):
+        out = io.StringIO()
+        with mock.patch.object(dev, "used_folders", lambda: {str(u) for u in used}), contextlib.redirect_stdout(out):
+            self.assertEqual(dev.worktrees(None), 0)
+        found, title, name = {}, "", ""
+        for line in out.getvalue().splitlines():
+            if not line.startswith(" "):
+                title = line.split(":")[0].split(" (")[0]
+            elif not line.startswith("      "):
+                name = line.split()[0]
+                found[name] = (title, [])
+            else:
+                found[name][1].append(line.strip())
+        return found
+
+    def test_finished_with_only_build_output(self):
+        # Case: a worktree at main's commit with build folders, a generated Xcode project and a deleted file.
+        # Expected: finished, no reasons; the main checkout is left alone.
+        w = self.worktree("done")
+        for f in ("core/target/x.o", "apple/Mac/App.xcodeproj/project.pbxproj", "kotlin/local.properties"):
+            (w / f).parent.mkdir(parents=True, exist_ok=True)
+            (w / f).write_text("built")
+        (w / "a.txt").unlink()
+        self.assertEqual(self.verdicts(), {"main": ("Leave alone", ["the main checkout"]), "done": ("Finished", [])})
+
+    def test_unsaved_work_is_named(self):
+        # Case: one worktree with a changed file, one with a new file that git ignores, one with a commit main lacks.
+        # Expected: all three must be looked at, each with its own reason.
+        (self.worktree("changed") / "a.txt").write_text("mine")
+        new = self.worktree("new")
+        (self.main / ".git/info/exclude").write_text("*.apk\n")
+        (new / "App.apk").write_text("x")
+        self.commit(self.worktree("ahead"), "b.txt", "two")
+        found = self.verdicts()
+        self.assertEqual(found["changed"], ("Look first", ["1 changed, not committed: a.txt"]))
+        self.assertEqual(found["new"], ("Look first", ["1 new, not committed: App.apk"]))
+        self.assertEqual(found["ahead"][0], "Look first")
+        self.assertRegex(found["ahead"][1][0], r"^commit not in main: [0-9a-f]{7} b\.txt two$")
+
+    def test_content_that_main_has_is_not_lost(self):
+        # Case: a file changed to what main has today, a new file main once had, and a commit main took over as its own.
+        # Expected: finished.
+        w, picked = self.worktree("same"), self.worktree("picked")
+        self.commit(picked, "c.txt", "three")
+        self.commit(self.main, "a.txt", "two")
+        self.git(self.main, "cherry-pick", "picked")
+        (w / "a.txt").write_text("two")
+        (w / "copy.txt").write_text("one")
+        found = self.verdicts()
+        self.assertEqual((found["same"], found["picked"]), (("Finished", []), ("Finished", [])))
+
+    def test_used_worktree_is_left_alone(self):
+        # Case: a program works in a folder of one worktree; another has a name that only begins the same.
+        # Expected: the first is left alone, the second is finished.
+        w = self.worktree("work")
+        self.worktree("work-2")
+        found = self.verdicts(used=[w / "core"])
+        self.assertEqual(found["work"], ("Leave alone", ["a program is running in it"]))
+        self.assertEqual(found["work-2"], ("Finished", []))
+
+    def test_a_folder_that_is_gone(self):
+        # Case: someone deleted the folder by hand; git still lists it.
+        # Expected: the list still works and calls it finished.
+        w = self.worktree("gone")
+        dev.shutil.rmtree(w)
+        self.assertEqual(self.verdicts()["gone"], ("Finished", []))
 
 
 class CountTests(unittest.TestCase):

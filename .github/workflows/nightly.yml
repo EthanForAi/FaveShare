@@ -1,0 +1,154 @@
+# Every night on main: all tests of all four apps (a pull request runs only what it touches), and the slow
+# tests that no pull request waits for, with the same command as on a developer's Mac (scripts/dev nightly …).
+# Nights without a new commit run only what finds something new in old code. When one fails, GitHub sends an email to the person who last
+# changed the schedule below; `scripts/dev doctor` shows the last result too.
+#
+# Nothing here needs secrets; no server is involved.
+name: Nightly
+
+on:
+  schedule:
+    - cron: '23 18 * * *'   # 02:23 in Shanghai; not on the hour, when GitHub starts late
+  workflow_dispatch:
+  push:
+    paths:   # a change of the nightly run tries itself
+      - '.github/workflows/nightly.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      new: ${{ steps.look.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+      - id: look
+        run: |
+          recent=$(git log --since='25 hours ago' --oneline -- core apple kotlin scripts .github | wc -l)
+          echo "$recent commits in the last day"
+          if [ "$GITHUB_EVENT_NAME" != schedule ] || [ "$recent" -gt 0 ]; then echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+
+  core:
+    name: sync simulation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/dev nightly core
+      - name: Which random numbers
+        if: ${{ always() }}
+        run: grep -hE '^seeds |seed [0-9]+ failed' core/target/dev/sync-simulation.log || true
+
+  # Known security holes in the Rust libraries the apps are built from.
+  libraries:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo install cargo-audit --locked --quiet
+      - run: cargo audit
+        working-directory: core
+
+  all-apple:
+    needs: changes
+    if: needs.changes.outputs.new
+    uses: ./.github/workflows/apple.yml
+
+  all-android:
+    needs: changes
+    if: needs.changes.outputs.new
+    uses: ./.github/workflows/android.yml
+
+  all-windows:
+    needs: changes
+    if: needs.changes.outputs.new
+    permissions:
+      contents: write   # windows.yml asks for it; it publishes nothing when it is called from here
+    uses: ./.github/workflows/windows.yml
+
+  apple-ui:
+    needs: changes
+    if: needs.changes.outputs.new
+    name: ${{ matrix.app }} UI tests
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [iphone, mac]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer   # the one the releases are built with
+      LP_TARGETS: aarch64-apple-darwin aarch64-apple-ios-sim
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          rustup target add $LP_TARGETS
+          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
+      - run: scripts/dev setup
+      - run: scripts/dev nightly ${{ matrix.app }}
+      - name: Keep the logs of a failed run
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}-logs
+          path: |
+            core/target/dev/*.log
+            apple/*/build/Logs/Test/*.xcresult
+          retention-days: 3
+
+  android-ui:
+    needs: changes
+    if: needs.changes.outputs.new
+    name: android UI tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      NDK_VERSION: 28.2.13676358   # the one the releases are built with (scripts/env-kotlin.sh)
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          # The emulator may use the processor directly.
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: gradle/actions/setup-gradle@v4
+      # Built before the emulator starts, so that the two don't fight for the processor.
+      - name: Build
+        run: |
+          source scripts/env.sh && source scripts/env-kotlin.sh
+          cd kotlin && ./gradlew --console=plain :android:assembleDebug :android:assembleDebugAndroidTest
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          disable-animations: true
+          script: scripts/dev nightly android
+      - name: Keep the logs of a failed run
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-ui-logs
+          path: |
+            core/target/dev/*.log
+            kotlin/android/build/reports/androidTests/**
+          retention-days: 3

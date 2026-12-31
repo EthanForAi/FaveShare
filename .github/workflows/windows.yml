@@ -21,6 +21,7 @@ on:
       - 'scripts/build-core-kotlin.sh'
       - '.github/workflows/windows.yml'
   workflow_dispatch:
+  workflow_call:   # nightly.yml
 
 # contents: write only so a passing push can attach its installers to a pre-release (below).
 permissions:
@@ -28,7 +29,7 @@ permissions:
 
 # A newer push to the same branch or PR replaces the run in progress.
 concurrency:
-  group: windows-${{ github.ref }}
+  group: windows-${{ github.workflow }}-${{ github.ref }}   # the nightly run has a group of its own
   cancel-in-progress: true
 
 jobs:
@@ -214,7 +215,7 @@ jobs:
       # Release files don't count against the Actions artifact storage quota, so every passing push
       # also attaches its installers to a pre-release `windows-ci-<run id>` (the newest 3 are kept).
       - name: Attach the installers to a pre-release
-        if: ${{ success() && github.event_name == 'push' }}
+        if: ${{ success() && github.event_name == 'push' && github.workflow == 'Windows' }}
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

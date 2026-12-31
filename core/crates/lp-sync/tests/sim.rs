@@ -826,14 +826,15 @@ fn sim_is_deterministic() {
     }
 }
 
-// Case: (ignored by default) run 10,000 seeds (or LP_SIM_SEEDS) starting at seed 1,000,000.
+// Case: (ignored by default) run 10,000 seeds (or LP_SIM_SEEDS) starting at seed 1,000,000 (or LP_SIM_FROM;
+// the nightly run starts somewhere else every day, so that it keeps meeting new situations).
 // Expected: no seed fails the convergence checks.
 #[test]
 #[ignore]
 fn sim_long_run() {
-    let n = std::env::var("LP_SIM_SEEDS")
-        .ok()
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(10_000);
-    run_many(1_000_000, n);
+    let number = |name: &str| std::env::var(name).ok().and_then(|s| s.parse().ok());
+    let n = number("LP_SIM_SEEDS").unwrap_or(10_000);
+    let from = number("LP_SIM_FROM").unwrap_or(1_000_000);
+    println!("seeds {from} to {}", from + n - 1);
+    run_many(from, n);
 }

@@ -17,6 +17,7 @@ scripts/dev doctor           # is this checkout current and able to build
 scripts/dev setup            # once in a new worktree
 scripts/dev check            # tests for what you changed; --dry-run shows which
 scripts/dev shots            # pictures of every Mac screen
+scripts/dev worktrees        # which worktrees are finished, which hold unsaved work; only reads
 scripts/strings check        # all wording in all 21 languages; `find` and `add` too
 scripts/release status       # what is public, and what users don't have yet
 scripts/device-logs.sh tail  # activity log of a connected iPhone (development build)
