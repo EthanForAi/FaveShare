@@ -166,8 +166,12 @@ def plan_for(files: list[str], crates: dict[str, set[str]], packages: dict[str, 
             p.uncovered.append(f)
         elif f.startswith("kotlin/"):   # kotlin/core and the Gradle files
             p.gradle |= set(GRADLE_TESTS)
-        elif f == "scripts/dev" or f.startswith("scripts/tests/"):
+        elif f == "scripts/dev" or f.startswith(("scripts/tests/", "scripts/release", "release/releases.json")):
             p.scripts = True
+        elif re.fullmatch(r"website/(.*/)?(download|apps)\.html|website/get/index\.html|website/assets/site\.js", f):
+            # The download links have tests; how the pages look has none.
+            p.scripts = True
+            p.uncovered.append(f)
         elif f.startswith("docs/") or f.endswith(".md") or f.startswith(".claude/"):
             pass
         else:

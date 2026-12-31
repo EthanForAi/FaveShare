@@ -91,6 +91,10 @@ echo "==> build-core ($PROFILE) targets: ${TARGETS[*]}"
 cd "$ROOT/core"
 
 # 1. Static libraries for every target in one cargo invocation (shares the dependency graph).
+if [[ $PROFILE == release ]]; then
+  # Panic messages name source files: keep this Mac's user name out of what is published.
+  export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--remap-path-prefix=$HOME=/build --remap-path-prefix=$ROOT=/faveshare"
+fi
 TARGET_FLAGS=()
 for t in "${TARGETS[@]}"; do TARGET_FLAGS+=(--target "$t"); done
 # shellcheck disable=SC2086  # PROFILE_FLAG is empty or one word (bash 3.2 has no safe empty arrays)

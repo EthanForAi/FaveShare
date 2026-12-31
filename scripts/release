@@ -1,0 +1,505 @@
+#!/usr/bin/env python3
+"""The parts of a FaveShare release that need no decision. The whole procedure: .claude/skills/release/SKILL.md
+
+  scripts/release status              what is public now, and which changes people don't have yet
+  scripts/release android DIR         build the signed Android files (apk, aab) into DIR
+  scripts/release windows DIR         fetch the Windows installers that GitHub built from this code
+  scripts/release check FILE...       version, signature, nothing personal inside: apk aab msi exe msix xcarchive
+  scripts/release upgrade OLD.apk NEW.apk --shots DIR
+                                      install NEW over OLD in an emulator: does it start, does it crash
+  scripts/release site DIR            point website/ at the files in DIR (links, versions, checksums)
+  scripts/release page DIR NOTES.md   text of the GitHub download page, to stdout
+
+Nothing here publishes anything. iPhone and Mac: scripts/release_apple.py.
+Every build that leaves this Mac gets a line in release/releases.json.
+
+Exit codes: 0 fine, 1 something is wrong, 2 wrong usage.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import getpass
+import hashlib
+import io
+import json
+import os
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REPO = "EthanForAi/FaveShare"
+SITE = "https://faveshare.wiseengage.ai"
+APP_STORE = "https://apps.apple.com/app/id6839469756"
+PLAY = "https://play.google.com/store/apps/details?id=com.localpocket.android"
+MS_STORE = "https://apps.microsoft.com/detail/9P4XSXQ91FF9"
+# Certificate of the Android upload key (public; the key itself is not in the repo).
+UPLOAD_CERT = "12e4b8786d10ab51949c67fbe21befad689456f822bdc986bf5ba930e50611a1"
+VERSION = r"\d+\.\d+\.\d+"
+
+# What ends up in each app; tests, pictures and documents don't.
+PATHS = {
+    "iPhone": ["core/crates", "core/Cargo.lock", "apple/iOS", "apple/Packages"],
+    "Mac": ["core/crates", "core/Cargo.lock", "apple/Mac", "apple/Packages"],
+    "Android": ["core/crates", "core/Cargo.lock", "kotlin/android", "kotlin/core", "kotlin/shared"],
+    "Windows": ["core/crates", "core/Cargo.lock", "kotlin/windows", "kotlin/core", "kotlin/shared"],
+}
+NOT_SHIPPED = [":(exclude,glob)**/" + p for p in
+               ("tests/**", "Tests/**", "*Tests/**", "src/test/**", "src/*Test/**", "screenshots/**", "*.md")]
+
+
+def git(*args: str) -> str:
+    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f"git {' '.join(args)} failed: {r.stderr.strip()}")
+    return r.stdout
+
+
+def first(pattern: str, text: str) -> str | None:
+    m = re.search(pattern, text)
+    return m[1] if m else None
+
+
+# ---------------------------------------------------------------- versions
+
+
+def code_versions(root: Path = ROOT) -> dict[str, tuple[str, str | None]]:
+    """app -> (version, build number) written in the code."""
+    out: dict[str, tuple[str, str | None]] = {}
+    for app, folder in (("iPhone", "iOS"), ("Mac", "Mac")):
+        t = (root / f"apple/{folder}/project.yml").read_text()
+        out[app] = (first(r'MARKETING_VERSION: "([^"]+)"', t), first(r'CURRENT_PROJECT_VERSION: "([^"]+)"', t))
+    t = (root / "kotlin/android/build.gradle.kts").read_text()
+    out["Android"] = (first(r'versionName = "([^"]+)"', t), first(r"versionCode = (\d+)", t))
+    out["Windows"] = (first(r'packageVersion = "([^"]+)"', (root / "kotlin/windows/build.gradle.kts").read_text()), None)
+    return out
+
+
+def fetch(url: str) -> str:
+    # curl, because a python.org Python on a Mac has no root certificates of its own.
+    # The App Store sends its Mac page only to a desktop browser.
+    ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+    r = subprocess.run(["curl", "-fsSL", "-m", "25", "--retry", "2", "-A", ua, url], capture_output=True)
+    if r.returncode:
+        raise OSError(r.stderr.decode().strip() or f"curl {r.returncode}")
+    return r.stdout.decode("utf-8", "replace")
+
+
+def public_version(app: str, channel: str) -> str | None:
+    if channel == "App Store":
+        return first(rf">Version ({VERSION})<", fetch(APP_STORE + ("?platform=mac" if app == "Mac" else "?platform=iphone")))
+    if channel == "Google Play":
+        return first(rf'\[\[\["({VERSION})"\]\]', fetch(PLAY + "&hl=en&gl=US"))
+    ext = "apk" if app == "Android" else "msi"
+    if channel == "website":
+        return first(rf"FaveShare-({VERSION})\.{ext}\?v=", fetch(f"{SITE}/download.html"))
+    if channel == "GitHub":
+        assets = json.loads(fetch(f"https://api.github.com/repos/{REPO}/releases/latest"))["assets"]
+        return first(rf"FaveShare-({VERSION})\.{ext}", " ".join(a["name"] for a in assets))
+    raise ValueError(channel)
+
+
+CHANNELS = [("iPhone", "App Store"), ("Mac", "App Store"), ("Android", "Google Play"), ("Android", "website"),
+            ("Android", "GitHub"), ("Windows", "website"), ("Windows", "GitHub")]
+
+
+def number(version: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in version.split("."))
+
+
+def built_from(app: str, version: str) -> str | None:
+    """The commit a version was built from; the newest build of that version wins."""
+    records = json.loads((ROOT / "release/releases.json").read_text())
+    hits = [r for r in records if r["app"] == app and r["version"] == version]
+    return hits[-1]["commit"] if hits else None
+
+
+def changes_since(app: str, commit: str, ref: str = "HEAD") -> list[str]:
+    return git("log", "--no-merges", "--format=%h %cs %s", f"{commit}..{ref}", "--", *PATHS[app], *NOT_SHIPPED).splitlines()
+
+
+def status(_: argparse.Namespace) -> int:
+    def look(c: tuple[str, str]) -> str | None:
+        try:
+            return public_version(*c)
+        except Exception as e:   # one unreachable store must not hide the others
+            return f"? ({e})"
+
+    with ThreadPoolExecutor(len(CHANNELS)) as pool:
+        public = dict(zip(CHANNELS, pool.map(look, CHANNELS)))
+    ok = True
+    for app, (version, build) in code_versions().items():
+        print(f"{app}: {version}{f' ({build})' if build else ''} in this checkout")
+        found = []
+        for (a, channel), v in public.items():
+            if a != app:
+                continue
+            print(f"    {channel}: {v or '? (page changed: fix public_version)'}")
+            if v and re.fullmatch(VERSION, v):
+                found.append(v)
+            else:
+                ok = False
+        if not found:
+            continue
+        oldest = min(found, key=number)
+        commit = built_from(app, oldest)
+        if not commit:
+            ok = False
+            print(f"    {oldest} is not in release/releases.json: add the commit it was built from")
+            continue
+        changes = changes_since(app, commit)
+        print(f"    {len(changes)} change{'s' * (len(changes) != 1)} after {oldest}{':' if changes else ', nothing to release'}")
+        for c in changes:
+            print(f"        {c}")
+    print(f"Not visible from here: what waits for review (iPhone, Mac: scripts/release_apple.py status), "
+          f"Google Play's review, the Microsoft Store ({MS_STORE})")
+    return 0 if ok else 1
+
+
+# ---------------------------------------------------------------- files
+
+
+def android(a: argparse.Namespace) -> int:
+    out = Path(a.dir).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    e = dict(os.environ, CARGO_TARGET_DIR=str(ROOT / "core/target/ffi"))
+    subprocess.run([str(ROOT / "scripts/build-android-release.sh"), ":android:assembleRelease"], cwd=ROOT, env=e, check=True)
+    version = code_versions()["Android"][0]
+    built = ROOT / "kotlin/android/build/outputs"
+    files = []
+    for src, ext in ((built / "apk/release/android-release.apk", "apk"), (built / "bundle/release/android-release.aab", "aab")):
+        files.append(shutil.copy2(src, out / f"FaveShare-{version}.{ext}"))
+    return check(argparse.Namespace(files=files))
+
+
+def windows(a: argparse.Namespace) -> int:
+    out = Path(a.dir).resolve()
+    gh = lambda *args: subprocess.run(["gh", *args, "-R", REPO], capture_output=True, text=True, check=True).stdout
+    tags = [r["tagName"] for r in json.loads(gh("release", "list", "--limit", "30", "--json", "tagName"))
+            if r["tagName"].startswith("windows-ci-")]
+    for tag in tags:   # newest first
+        info = json.loads(gh("release", "view", tag, "--json", "targetCommitish,assets"))
+        commit = info["targetCommitish"]
+        known = subprocess.run(["git", "cat-file", "-e", f"{commit}^{{commit}}"], cwd=ROOT, capture_output=True).returncode == 0
+        if known and not git("diff", "--name-only", commit, "HEAD", "--", *PATHS["Windows"], *NOT_SHIPPED).strip():
+            break
+    else:
+        print("✗ no installers of exactly this code: merge to main and wait for its Windows run")
+        return 1
+    out.mkdir(parents=True, exist_ok=True)
+    print(f"{tag}, built from {commit[:7]}")
+    gh("release", "download", tag, "--dir", str(out), "--clobber")
+    files = [out / x["name"] for x in info["assets"]]
+    bad = [f.name for f, x in zip(files, info["assets"]) if x["digest"] != "sha256:" + sha256(f)]
+    if bad:
+        print(f"✗ not what GitHub has: {', '.join(bad)}")
+        return 1
+    return check(argparse.Namespace(files=files))
+
+
+def sha256(path: Path | str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while block := f.read(1 << 20):
+            h.update(block)
+    return h.hexdigest()
+
+
+def personal_words() -> list[str]:
+    """What identifies this Mac and its owner. Never printed: the output may be shown to others."""
+    ask = lambda *cmd: subprocess.run(cmd, capture_output=True, text=True).stdout.strip() if shutil.which(cmd[0]) else ""
+    words = [f"/Users/{getpass.getuser()}", f"/home/{getpass.getuser()}", ask("git", "config", "user.email"),
+             ask("scutil", "--get", "ComputerName"), ask("scutil", "--get", "LocalHostName")]
+    return [w for w in words if len(w) > 5]
+
+
+def personal_in(data: bytes, words: list[str]) -> int:
+    return sum(data.count(w.encode()) + data.count(w.encode("utf-16-le")) for w in words)
+
+
+def leaks(path: Path, words: list[str]) -> list[str]:
+    """Names of the files at `path` (a file, an archive or a folder) that contain one of `words`."""
+    def look(name: str, data: bytes) -> list[str]:
+        if data[:4] == b"PK\x03\x04":
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                return [f"{name}/{x}" for n in z.namelist() for x in look(n, z.read(n))]
+        return [name] if personal_in(data, words) else []
+
+    if path.is_dir():
+        return [x for f in sorted(path.rglob("*")) if f.is_file() and not f.is_symlink()
+                for x in look(str(f.relative_to(path)), f.read_bytes())]
+    return look(path.name, path.read_bytes())
+
+
+def build_tool(name: str) -> str:
+    sdk = Path(os.environ.get("ANDROID_HOME", Path.home() / "Library/Android/sdk"))
+    found = sorted(sdk.glob(f"build-tools/*/{name}"))
+    if not found:
+        sys.exit(f"{name} not found in {sdk}/build-tools")
+    return str(found[-1])
+
+
+def run_text(*cmd: str) -> str:
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    return r.stdout + r.stderr
+
+
+def keytool() -> str:
+    jbr = "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+    return str(Path(os.environ.get("JAVA_HOME") or jbr) / "bin/keytool")
+
+
+def look_at(path: Path) -> tuple[str, str | None, str | None, list[str]]:
+    """app, version, build number and what is wrong with the file."""
+    wrong: list[str] = []
+    named = first(rf"({VERSION})", path.name)
+    ext = path.suffix
+    if ext == ".apk":
+        info = run_text(build_tool("aapt2"), "dump", "badging", str(path))
+        certs = re.findall(r"certificate SHA-256 digest: ([0-9a-f]{64})", run_text(build_tool("apksigner"), "verify", "--print-certs", str(path)))
+        if set(certs) != {UPLOAD_CERT}:
+            wrong.append("not signed with the upload key")
+        if "application-debuggable" in info:
+            wrong.append("a debug build")
+        if subprocess.run([build_tool("zipalign"), "-c", "-P", "16", "4", str(path)], capture_output=True).returncode:
+            wrong.append("libraries not aligned to 16 KB (Google Play asks for it)")
+        libs = [n for n in zipfile.ZipFile(path).namelist() if n.endswith("/liblp_ffi.so")]
+        if len(libs) != 2:
+            wrong.append(f"the core is there for {len(libs)} processor types, not 2")
+        return "Android", first(r"versionName='([^']+)'", info), first(r"versionCode='(\d+)'", info), wrong
+    if ext == ".aab":
+        cert = first(r"SHA256: ([0-9A-F:]{95})", run_text(keytool(), "-printcert", "-jarfile", str(path)))
+        if (cert or "").replace(":", "").lower() != UPLOAD_CERT:
+            wrong.append("not signed with the upload key")
+        if named and named.encode() not in zipfile.ZipFile(path).read("base/manifest/AndroidManifest.xml"):
+            wrong.append(f"its manifest does not say {named}")
+        return "Android", named, None, wrong
+    if ext == ".msix":
+        manifest = zipfile.ZipFile(path).read("AppxManifest.xml").decode()
+        return "Windows", first(rf'<Identity [^>]*Version="({VERSION})\.0"', manifest), None, wrong
+    if ext in (".msi", ".exe"):
+        return "Windows", named, None, wrong
+    if ext == ".xcarchive":
+        app = next((path / "Products/Applications").glob("*.app"))
+        plist = next(p for p in (app / "Info.plist", app / "Contents/Info.plist") if p.exists())
+        info = plistlib.loads(plist.read_bytes())
+        if subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)], capture_output=True).returncode:
+            wrong.append("signature broken")
+        return ("Mac" if (app / "Contents").exists() else "iPhone"), info["CFBundleShortVersionString"], info["CFBundleVersion"], wrong
+    sys.exit(f"don't know what {path.name} is")
+
+
+def check(a: argparse.Namespace) -> int:
+    code, words, failed = code_versions(), personal_words(), False
+    for f in map(Path, a.files):
+        app, version, build, wrong = look_at(f)
+        want, want_build = code[app]
+        if version != want or (build and want_build and build != want_build):
+            wrong.append(f"is {version} ({build}), the code says {want} ({want_build})")
+        # dSYMs next to the product name source files; they go to Apple only.
+        found = leaks(f / "Products" if f.suffix == ".xcarchive" else f, words)
+        if found:
+            wrong.append(f"this Mac's user name, computer name or the git email is in {', '.join(found[:4])}"
+                         + (f" and {len(found) - 4} more" if len(found) > 4 else ""))
+        failed |= bool(wrong)
+        print(f"{'✗' if wrong else '✓'} {f.name}: {app} {version}{f' ({build})' if build else ''}"
+              + "".join(f"\n    {w}" for w in wrong) + ("" if f.is_dir() else f"\n    sha256 {sha256(f)}"))
+    return 1 if failed else 0
+
+
+# ---------------------------------------------------------------- upgrade on an emulator
+
+IMAGE = "system-images/android-35/google_apis/arm64-v8a"
+PACKAGE = "com.localpocket.android"
+
+
+def upgrade(a: argparse.Namespace) -> int:
+    sdk = Path(os.environ.get("ANDROID_HOME", Path.home() / "Library/Android/sdk"))
+    if not (sdk / IMAGE).exists():
+        sys.exit(f"install the system image first: sdkmanager '{IMAGE.replace('/', ';')}'")
+    shots = Path(a.shots).resolve()
+    shots.mkdir(parents=True, exist_ok=True)
+    port = "5584"
+    if f"emulator-{port}" in run_text(str(sdk / "platform-tools/adb"), "devices"):
+        sys.exit(f"an emulator is already running on port {port}")
+
+    def adb(*args: str) -> str:
+        r = subprocess.run([str(sdk / "platform-tools/adb"), "-s", f"emulator-{port}", *args], capture_output=True, timeout=180)
+        return (r.stdout + r.stderr).decode("utf-8", "replace").replace("\r", "")
+
+    def start(name: str) -> str:
+        adb("shell", "am", "force-stop", PACKAGE)
+        print("    " + (first(r"(Status: \w+)", adb("shell", "am", "start", "-W", "-n", f"{PACKAGE}/.MainActivity")) or "did not start"))
+        time.sleep(4)
+        with open(shots / f"{name}.png", "wb") as f:
+            subprocess.run([str(sdk / "platform-tools/adb"), "-s", f"emulator-{port}", "exec-out", "screencap", "-p"], stdout=f)
+        return first(r"versionName=(\S+)", adb("shell", "dumpsys", "package", PACKAGE)) or "?"
+
+    with tempfile.TemporaryDirectory() as tmp:
+        avd = Path(tmp) / "upgrade.avd"
+        avd.mkdir()
+        (Path(tmp) / "upgrade.ini").write_text(f"avd.ini.encoding=UTF-8\npath={avd}\ntarget=android-35\n")
+        # Written by hand: avdmanager makes one the emulator refuses ("Package path is not valid").
+        (avd / "config.ini").write_text("\n".join((
+            "AvdId=upgrade", "abi.type=arm64-v8a", "hw.cpu.arch=arm64", "hw.cpu.ncore=4", "hw.ramSize=3072", "hw.lcd.width=1080",
+            "hw.lcd.height=2400", "hw.lcd.density=420", "hw.keyboard=yes", "hw.gpu.enabled=yes", "hw.gpu.mode=swiftshader_indirect",
+            "disk.dataPartition.size=4G", f"image.sysdir.1={IMAGE}/", "tag.id=google_apis", "")))
+        e = dict(os.environ, ANDROID_HOME=str(sdk), ANDROID_SDK_ROOT=str(sdk), ANDROID_AVD_HOME=tmp)
+        with open(shots / "emulator.log", "wb") as log:
+            emulator = subprocess.Popen([str(sdk / "emulator/emulator"), "-avd", "upgrade", "-port", port, "-no-window", "-no-audio",
+                                         "-no-boot-anim", "-no-snapshot", "-gpu", "swiftshader_indirect"], env=e, stdout=log, stderr=log)
+        try:
+            for _ in range(90):
+                if adb("shell", "getprop", "sys.boot_completed").strip() == "1":
+                    break
+                if emulator.poll() is not None:
+                    sys.exit(f"the emulator stopped: {shots}/emulator.log")
+                time.sleep(2)
+            else:
+                sys.exit("the emulator did not start in 3 minutes")
+            print(f"install {Path(a.old).name}: {adb('install', a.old).strip().splitlines()[-1]}")
+            before = start("before")
+            if a.pause:
+                go = shots / "go"
+                go.unlink(missing_ok=True)
+                print(f"emulator-{port} runs {before}. Put data into it with adb, then: touch {go}", flush=True)
+                while not go.exists() and emulator.poll() is None:
+                    time.sleep(1)
+            print(f"upgrade to {Path(a.new).name}: {adb('install', '-r', a.new).strip().splitlines()[-1]}")
+            adb("logcat", "-c")
+            after = start("after")
+            running = bool(adb("shell", "pidof", PACKAGE).strip())
+            crashes = re.findall(r"FATAL EXCEPTION|UnsatisfiedLinkError|ANR in", adb("logcat", "-d"))
+        finally:
+            adb("emu", "kill")
+            try:
+                emulator.wait(30)
+            except subprocess.TimeoutExpired:
+                emulator.kill()
+    ok = running and not crashes and after == code_versions()["Android"][0] and before != after
+    print(f"{'✓' if ok else '✗'} {before} → {after}, {'running' if running else 'NOT running'}, {len(crashes)} crashes; "
+          f"pictures in {shots}")
+    return 0 if ok else 1
+
+
+# ---------------------------------------------------------------- website and download page
+
+
+def dist_files(folder: str) -> dict[str, tuple[str, str]]:
+    """extension -> (version, sha256) of the files people download."""
+    out = {}
+    for ext in ("apk", "msi", "exe"):
+        hits = sorted(Path(folder).glob(f"FaveShare-*.{ext}"))
+        if len(hits) > 1:
+            sys.exit(f"more than one .{ext} in {folder}")
+        if hits:
+            out[ext] = (first(rf"FaveShare-({VERSION})\.", hits[0].name), sha256(hits[0]))
+    if ("msi" in out) != ("exe" in out):
+        sys.exit("the .msi and the .exe belong together")
+    if not out:
+        sys.exit(f"no FaveShare-<version>.apk, .msi or .exe in {folder}")
+    return out
+
+
+def next_stamp(old: str, today: str) -> str:
+    """20261231 -> 20261231b on the same day: browsers must load the changed file."""
+    if not old.startswith(today):
+        return today
+    return today + chr(ord(old[8]) + 1 if len(old) > 8 else ord("b"))
+
+
+def update_site(site: Path, files: dict[str, tuple[str, str]], apk_code: str, today: str) -> list[Path]:
+    main = (site / "download.html").read_text()
+    have = {"apk": first(r"SHA-256 <code>([0-9a-f]{64})", main), "msi": first(r"\.msi <code>([0-9a-f]{64})", main),
+            "exe": first(r"\.exe <code>([0-9a-f]{64})", main)}
+    links = {ext: re.search(rf"FaveShare-({VERSION})\.{ext}\?v=(\d+)", main) for ext in have}
+    if not all(have.values()) or not all(links.values()):
+        sys.exit("download.html no longer looks as expected: fix update_site")
+    new = {ext: f for ext, f in files.items() if f[1] != have[ext]}
+    if not new:
+        return []
+    swaps = {}
+    for ext, (version, digest) in new.items():
+        stamp = apk_code if ext == "apk" else str(int(links[ext][2]) + 1)
+        swaps[links[ext][0]] = f"FaveShare-{version}.{ext}?v={stamp}"
+        swaps[have[ext]] = digest
+    stamp = next_stamp(first(r"site\.js\?v=(\w+)", main), today)
+    changed = []
+    for f in sorted([*site.rglob("*.html"), site / "assets/site.js"]):
+        old = text = f.read_text()
+        for a, b in swaps.items():
+            text = text.replace(a, b)
+        if f.name == "download.html":   # the line under each button: the APK's says 64-bit, the other one Windows 10
+            for ext, mark in (("apk", " · 64"), ("msi", " · Windows")):
+                if ext in new:
+                    text, n = re.subn(rf"((?:Version|版本) ){VERSION}({mark})", rf"\g<1>{new[ext][0]}\2", text)
+                    if n != 1:
+                        sys.exit(f"{f}: {n} version lines for {ext}, not 1: fix update_site")
+        text = re.sub(r"site\.js\?v=\w+", f"site.js?v={stamp}", text)
+        if text != old:
+            f.write_text(text)
+            changed.append(f)
+    return changed
+
+
+def site(a: argparse.Namespace) -> int:
+    today = datetime.date.today().strftime("%Y%m%d")
+    changed = update_site(ROOT / "website", dist_files(a.dir), code_versions()["Android"][1], today)
+    print(f"{len(changed)} files changed in website/; they work only after the installers are on the server"
+          if changed else "website/ already has these files")
+    return 0
+
+
+def page(a: argparse.Namespace) -> int:
+    files = dist_files(a.dir)
+    link = lambda ext, text: f"[{text}](https://github.com/{REPO}/releases/download/{a.tag}/FaveShare-{files[ext][0]}.{ext})"
+    name = lambda ext: f"FaveShare-{files[ext][0]}.{ext}"
+    rows = []
+    if "apk" in files:
+        rows.append(f"| **Android** 8.0 or later, 64-bit | {link('apk', name('apk'))} or [Google Play]({PLAY}) · free |")
+    if "msi" in files:
+        rows.append(f"| **Windows** 10 (1809) or 11, 64-bit | {link('msi', name('msi'))} or {link('exe', 'setup .exe')} · free |")
+    # The Apple apps are paid: only the store, never a download.
+    rows += [f"| **iPhone** | [App Store]({APP_STORE}) |", f"| **Mac** | [Mac App Store]({APP_STORE}?platform=mac) |"]
+    sums = "\n".join(f"{digest}  FaveShare-{v}.{ext}" for ext, (v, digest) in files.items())
+    print("Send, save and share between your own devices, with no account and no server.\n\n| Your device | Download |\n|---|---|\n"
+          + "\n".join(rows) + f"\n\n{Path(a.notes).read_text().strip()}\n\n<details><summary>SHA-256</summary>\n\n```\n{sums}\n```\n\n</details>")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status").set_defaults(run=status)
+    for name, run in (("android", android), ("windows", windows), ("site", site)):
+        p = sub.add_parser(name)
+        p.add_argument("dir")
+        p.set_defaults(run=run)
+    p = sub.add_parser("check")
+    p.add_argument("files", nargs="+")
+    p.set_defaults(run=check)
+    p = sub.add_parser("upgrade")
+    p.add_argument("old")
+    p.add_argument("new")
+    p.add_argument("--shots", required=True)
+    p.add_argument("--pause", action="store_true", help="wait before the upgrade until DIR/go exists, to put data into the old version")
+    p.set_defaults(run=upgrade)
+    p = sub.add_parser("page")
+    p.add_argument("dir")
+    p.add_argument("notes")
+    p.add_argument("--tag", required=True, help="the tag of the GitHub release, e.g. v1.2.6")
+    p.set_defaults(run=page)
+    a = ap.parse_args()
+    return a.run(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
