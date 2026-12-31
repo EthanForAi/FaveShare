@@ -338,7 +338,7 @@ fun Field(
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardActions = KeyboardActions(onDone = { onSubmit?.invoke() }, onGo = { onSubmit?.invoke() }),
             keyboardOptions = KeyboardOptions.Default,
-            modifier = Modifier.fillMaxWidth()
+            modifier = (if (singleLine) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                 .then(if (focus != null) Modifier.focusRequester(focus) else Modifier)
                 .onFocusChanged { focused = it.isFocused }
                 .then(if (tag != null) Modifier.testTag(tag) else Modifier)

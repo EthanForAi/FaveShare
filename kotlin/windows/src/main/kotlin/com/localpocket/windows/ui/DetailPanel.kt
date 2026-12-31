@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.localpocket.core.AssetLocalState
@@ -50,6 +51,7 @@ import com.localpocket.windows.AppEnv
 import com.localpocket.windows.f
 import com.localpocket.windows.model.Fmt
 import com.localpocket.windows.model.LibraryModel
+import com.localpocket.windows.model.hasTextPreview
 import com.localpocket.windows.t
 import kotlinx.coroutines.launch
 import java.net.URI
@@ -74,11 +76,14 @@ fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
     Column(Modifier.fillMaxSize().testTag("detail")) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BasicTextField(title, { title = it }, textStyle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.ink),
                     cursorBrush = SolidColor(c.primary), maxLines = 3,
-                    modifier = Modifier.fillMaxWidth().testTag("detail.title").semantics { contentDescription = t("Title") }
+                    modifier = Modifier.weight(1f).testTag("detail.title").semantics { contentDescription = t("Title") }
                         .onFocusChanged { if (titleFocused && !it.isFocused) scope.launch { lib.rename(d.id, title) }; titleFocused = it.isFocused }
                         .onEnter(true) { scope.launch { lib.rename(d.id, title) } })
+                if (s.kind.hasTextPreview) ExpandTextButton(lib)
+                }
                 Txt(meta(d), 12f, color = c.muted)
                 if (d.team) Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Ic(Icons.Filled.Group, c.primary, 12.dp); Txt(t("Shared with team"), 12f, FontWeight.Medium, c.primary)
@@ -87,11 +92,23 @@ fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
             Actions(env, d)
         }
         Divider()
+        // The text fills the window, above this panel. One editor at a time.
+        if (lib.expandedDetail?.id == s.id) return@Column
+        if (s.kind.hasTextPreview && d.id in lib.bodyDrafts) {
+            // The editor takes the whole panel; collection, tags and notes are back after it.
+            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                BodyEditor(lib, d, Modifier.weight(1f))
+                Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BodyEditorButtons(lib, d.id) }
+            }
+            return@Column
+        }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+        val textHeight = previewTextHeight(maxHeight)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             // The preview drags out like the list row (the Mac's .onDrag): the file once it is on this PC.
             // Text, code and link previews keep their text selectable instead.
-            if (s.kind.isTextual) Preview(env, d)
-            else Box(Modifier.fillMaxWidth().dragAndDropSource { _ -> dragData(detailDragTransferable(lib, d)) }.testTag("detail.preview")) { Preview(env, d) }
+            if (s.kind.isTextual) Preview(env, d, textHeight)
+            else Box(Modifier.fillMaxWidth().dragAndDropSource { _ -> dragData(detailDragTransferable(lib, d)) }.testTag("detail.preview")) { Preview(env, d, textHeight) }
             val p = lib.transfers[s.id]
             val paused = lib.pausedTransfers[s.id]
             if (p != null) Card(t("Receiving the file")) {
@@ -153,6 +170,7 @@ fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
                 }
             }
         }
+        }
     }
 }
 
@@ -201,7 +219,7 @@ private fun Actions(env: AppEnv, d: FavoriteDetail) {
 }
 
 @Composable
-private fun Preview(env: AppEnv, d: FavoriteDetail) {
+private fun Preview(env: AppEnv, d: FavoriteDetail, textHeight: Dp) {
     val c = Fave.colors
     val s = d.summary
     val lib = env.library
@@ -209,23 +227,11 @@ private fun Preview(env: AppEnv, d: FavoriteDetail) {
     val shape = RoundedCornerShape(FaveShape.radiusL)
     when (s.kind) {
         FavoriteKind.TEXT, FavoriteKind.CODE -> {
-            var editing by remember(d.id) { mutableStateOf(false) }
-            var draft by remember(d.id) { mutableStateOf(d.body ?: "") }
-            val style = if (s.kind == FavoriteKind.CODE) TextStyle(fontSize = 13.sp, fontFamily = Mono, color = c.ink) else TextStyle(fontSize = 14.sp, color = c.ink)
-            if (editing) {
-                Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BasicTextField(draft, { draft = it }, textStyle = style, cursorBrush = SolidColor(c.primary),
-                        modifier = Modifier.fillMaxWidth().heightIn(140.dp, 240.dp).background(c.surface, shape).border(1.5.dp, c.primary, shape).padding(8.dp).testTag("detail.bodyEditor"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill(t("Cancel")) { editing = false; draft = d.body ?: "" }
-                        Pill(t("Save"), PillKind.PRIMARY, tag = "detail.saveBody") { editing = false; val b = draft; scope.launch { lib.updateBody(d.id, b) } }
-                    }
-                }
-            } else Box(Modifier.fillMaxWidth().heightIn(max = 200.dp).background(c.surface, shape).border(1.dp, c.line, shape)) {
+            Box(Modifier.fillMaxWidth().heightIn(max = textHeight).background(c.surface, shape).border(1.dp, c.line, shape)) {
                 SelectionContainer(Modifier.verticalScroll(rememberScrollState())) {
-                    androidx.compose.foundation.text.BasicText(d.body ?: "", Modifier.fillMaxWidth().padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 40.dp).testTag("detail.body"), style = style)
+                    androidx.compose.foundation.text.BasicText(d.body ?: "", Modifier.fillMaxWidth().padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 40.dp).testTag("detail.body"), style = bodyStyle(s.kind))
                 }
-                Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { IconPill(Icons.Outlined.Edit, t("Edit text"), tag = "detail.edit") { draft = d.body ?: ""; editing = true } }
+                Box(Modifier.align(Alignment.TopEnd).padding(6.dp)) { IconPill(Icons.Outlined.Edit, t("Edit text"), tag = "detail.edit") { lib.beginEditingBody(d) } }
             }
         }
         FavoriteKind.LINK -> Column(Modifier.fillMaxWidth().background(c.surface, shape).border(1.dp, c.line, shape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

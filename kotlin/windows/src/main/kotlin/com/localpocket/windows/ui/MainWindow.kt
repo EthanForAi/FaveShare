@@ -58,6 +58,7 @@ fun MainContent(env: AppEnv, dropTargeted: Boolean = false) {
                 }
             }
         }
+        env.library.expandedDetail?.let { ExpandedText(env.library, it) }
         if (dropTargeted) DropHint()
         Dialogs(env)
         ToastOverlay(env.toasts) { scope.launch { env.toasts.performUndo() } }

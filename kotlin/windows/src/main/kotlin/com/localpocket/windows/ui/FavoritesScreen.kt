@@ -412,8 +412,8 @@ fun NewFavoriteSheet(env: AppEnv) {
             if (id != null) lib.showNewFavorite = false
         }
     }
-    Sheet({ lib.showNewFavorite = false }, 460, tag = "newFavorite") {
-        Column(Modifier.onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.Enter) { save(); true } else false },
+    Sheet({ lib.showNewFavorite = false }, 560, tag = "newFavorite") {
+        Column(Modifier.weight(1f, fill = false).onPreviewKeyEvent { e -> if (e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.Enter) { save(); true } else false },
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PocketMark(28.dp); Txt(t("New favorite"), 17f, FontWeight.SemiBold)
@@ -422,9 +422,10 @@ fun NewFavoriteSheet(env: AppEnv) {
                 Txt(t("Title"), 13f, FontWeight.SemiBold)
                 Field(title, { title = it }, t("Reply: refund policy"), Modifier.fillMaxWidth(), tag = "newFavorite.title", focus = titleFocus)
             }
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            // Gives way first when the window is low.
+            Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Txt(t("Text or link"), 13f, FontWeight.SemiBold)
-                Field(text, { text = it; error = null }, t("Write or paste what you reuse"), Modifier.fillMaxWidth().height(120.dp), singleLine = false, tag = "newFavorite.body", size = 14f)
+                Field(text, { text = it; error = null }, t("Write or paste what you reuse"), Modifier.fillMaxWidth().weight(1f, fill = false).height(240.dp), singleLine = false, tag = "newFavorite.body", size = 14f)
             }
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Txt(t("Collection"), 13f, FontWeight.SemiBold)
