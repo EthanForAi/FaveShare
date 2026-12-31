@@ -375,7 +375,7 @@ def doctor(_: argparse.Namespace) -> int:
     say(free_gb() >= MIN_FREE_GB, f"{free_gb():.0f} GB free disk",
         f"a worktree needs up to {MIN_FREE_GB} GB to build; `~/bin/faveshare-cleanup` removes idle builds")
     path = env()["PATH"]
-    for tool, fix in (("cargo", "install rustup, see README"), ("xcodebuild", "install Xcode 26"),
+    for tool, fix in (("cargo", "install rustup, see docs/development.md"), ("xcodebuild", "install Xcode 26"),
                       ("xcodegen", "brew install xcodegen"), ("gh", "brew install gh")):
         say(shutil.which(tool, path=path) is not None, tool, fix)
     java = Path(env().get("JAVA_HOME", "/nonexistent")) / "bin/java"
