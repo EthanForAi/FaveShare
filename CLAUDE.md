@@ -21,7 +21,7 @@ scripts/device-logs.sh tail  # activity log of a connected iPhone (development b
 ```
 
 For a single command, first `source scripts/env.sh` (cargo is not on the default PATH) and
-`export CARGO_TARGET_DIR=$PWD/core/target/ffi` (shares the build with the apps). More in `README.md`.
+`export CARGO_TARGET_DIR=$PWD/core/target/ffi` (shares the build with the apps). More in `docs/development.md`.
 
 ## Working here
 
