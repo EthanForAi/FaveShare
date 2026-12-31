@@ -21,7 +21,7 @@ scripts/device-logs.sh tail  # activity log of a connected iPhone (development b
 ```
 
 For a single command, first `source scripts/env.sh` (cargo is not on the default PATH) and
-`export CARGO_TARGET_DIR=$PWD/core/target/ffi` (shares the build with the apps). More in `README.md`.
+`export CARGO_TARGET_DIR=$PWD/core/target/ffi` (shares the build with the apps). More in `docs/development.md`.
 
 ## Working here
 
@@ -40,6 +40,8 @@ For a single command, first `source scripts/env.sh` (cargo is not on the default
   data and pairings hang on them. Only the name people see is **FaveShare**.
 - Run a development build against the real library. Give it `-LPMock YES` or `-LPDataDir <temporary folder>`.
 - Log clipboard text, favorite contents, file names or passwords.
+- Commit anything personal: the repository is public (AGPL-3.0). No real names, screenshots or logs of a real library,
+  device ids or keys. New dependencies need a license that fits AGPL-3.0.
 - Hand-edit generated files: `.xcodeproj` (xcodegen), the UniFFI bindings, Kotlin strings (`scripts/l10n_export_*.py`).
 
 ## Ask first
