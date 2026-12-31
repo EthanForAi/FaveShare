@@ -1,6 +1,7 @@
 """Tests of scripts/release and scripts/release_apple.py: python3 -m unittest discover -s scripts/tests"""
 import argparse
 import contextlib
+import hashlib
 import importlib.machinery
 import importlib.util
 import io
@@ -119,6 +120,54 @@ class StatusTests(unittest.TestCase):
             self.assertRegex(r["date"], r"^\d{4}-\d\d-\d\d$")
         keys = [(r["app"], r["version"], r["build"]) for r in records]
         self.assertEqual(len(keys), len(set(keys)))
+
+
+class WindowsTests(unittest.TestCase):
+    def fetch(self, folder, delivered, changed=""):
+        """Runs `windows` against a release with a.msi and b.exe; returns exit code, output and what was downloaded."""
+        want = {"a.msi": b"A", "b.exe": b"B"}
+        asked = []
+
+        def run(cmd, **_):
+            if cmd[0] == "git":
+                return mock.Mock(returncode=0)
+            if cmd[2] == "list":
+                return mock.Mock(stdout=json.dumps([{"tagName": "v1.0.0"}, {"tagName": "windows-ci-1"}]))
+            if cmd[2] == "view":
+                return mock.Mock(stdout=json.dumps({"targetCommitish": "c" * 40, "assets": [
+                    {"name": n, "digest": "sha256:" + hashlib.sha256(d).hexdigest()} for n, d in want.items()]}))
+            asked.extend(cmd[i + 1] for i, x in enumerate(cmd) if x == "--pattern")
+            for n in asked:
+                (Path(folder) / n).write_bytes(delivered[n])
+            return mock.Mock(stdout="")
+        with mock.patch.object(release.subprocess, "run", run), mock.patch.object(release, "git", lambda *a: changed), \
+             mock.patch.object(release, "check", lambda a: 0):
+            code, out = quiet(release.windows, argparse.Namespace(dir=folder))
+        return code, out, asked
+
+    def test_only_missing_files_are_downloaded(self):
+        # Case: a.msi is there and right, b.exe is missing.
+        # Expected: b.exe alone is downloaded; exit code 0.
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "a.msi").write_bytes(b"A")
+            code, _, asked = self.fetch(tmp, {"b.exe": b"B"})
+        self.assertEqual((code, asked), (0, ["b.exe"]))
+
+    def test_a_damaged_download_is_refused(self):
+        # Case: b.exe arrives with other bytes than GitHub lists.
+        # Expected: exit code 1 and the file is named.
+        with tempfile.TemporaryDirectory() as tmp:
+            code, out, _ = self.fetch(tmp, {"a.msi": b"A", "b.exe": b"broken"})
+        self.assertEqual(code, 1)
+        self.assertIn("not what GitHub has: b.exe", out)
+
+    def test_installers_of_other_code_are_refused(self):
+        # Case: a file of the Windows app changed after the installers were built.
+        # Expected: exit code 1 and nothing is downloaded.
+        with tempfile.TemporaryDirectory() as tmp:
+            code, out, asked = self.fetch(tmp, {}, changed="kotlin/windows/src/main/A.kt")
+        self.assertEqual((code, asked), (1, []))
+        self.assertIn("no installers of exactly this code", out)
 
 
 class PersonalTests(unittest.TestCase):

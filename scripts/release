@@ -196,9 +196,12 @@ def windows(a: argparse.Namespace) -> int:
         return 1
     out.mkdir(parents=True, exist_ok=True)
     print(f"{tag}, built from {commit[:7]}")
-    gh("release", "download", tag, "--dir", str(out), "--clobber")
     files = [out / x["name"] for x in info["assets"]]
-    bad = [f.name for f, x in zip(files, info["assets"]) if x["digest"] != "sha256:" + sha256(f)]
+    same = lambda f, x: f.exists() and x["digest"] == "sha256:" + sha256(f)
+    missing = [a for f, x in zip(files, info["assets"]) if not same(f, x) for a in ("--pattern", x["name"])]
+    if missing:   # about 300 MB in all: fetch only what is not here yet
+        gh("release", "download", tag, "--dir", str(out), "--clobber", *missing)
+    bad = [f.name for f, x in zip(files, info["assets"]) if not same(f, x)]
     if bad:
         print(f"✗ not what GitHub has: {', '.join(bad)}")
         return 1
