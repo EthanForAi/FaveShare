@@ -75,6 +75,20 @@ android {
     }
 }
 
+// The Android that the unit tests run on. Left alone, robolectric downloads it in the middle of the tests and fails
+// when Maven Central is busy (HTTP 429). Gradle fetches it beforehand instead, tries again and keeps it.
+val testAndroid: Configuration by configurations.creating { isTransitive = false }
+val testAndroidDir = layout.buildDirectory.dir("test-android")
+val fetchTestAndroid by tasks.registering(Sync::class) {
+    from(testAndroid)
+    into(testAndroidDir)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(fetchTestAndroid)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", testAndroidDir.get().asFile.path)
+}
+
 dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
@@ -89,6 +103,7 @@ dependencies {
     testImplementation(libs.junit4)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.robolectric)
+    testAndroid(libs.robolectric.android)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     testImplementation(libs.androidx.work.testing)
