@@ -93,7 +93,7 @@ struct FavoritesScreen: View {
             } primaryAction: { ids in
                 Task { await lib.primaryAction(ids: Array(ids)) }
             }
-            .onDeleteCommand { lib.requestDelete(ids: Array(lib.selection)) }
+            .onDeleteCommand { if lib.expandedDetail == nil { lib.requestDelete(ids: Array(lib.selection)) } }
             .onCopyCommand {
                 Task { await lib.copy(ids: Array(lib.selection)) }
                 return []

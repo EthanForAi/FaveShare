@@ -139,11 +139,11 @@ final class TextEditingTests: XCTestCase {
         let lib = env.library
         lib.beginEditingBody(lib.detail!)
         lib.setBodyDraft(id: first, text: "Bake at 175")
-        async let saving: Void = lib.saveBodyDraft(id: first)
-        await Task.yield()
+        let saving = Task { await lib.saveBodyDraft(id: first) }
+        while !lib.savingBodies.contains(first) { await Task.yield() }
         lib.setBodyDraft(id: first, text: "Bake at 180")
         await lib.saveBodyDraft(id: first)
-        await saving
+        await saving.value
         await select(second, env)
         let saved = try await core.favorite(id: first).body
         XCTAssertEqual(saved, "Bake at 175")
@@ -177,6 +177,95 @@ final class TextEditingTests: XCTestCase {
         try await type("Red bag")
         lib.setTextExpanded(true)
         await waitUntil("the second note is saved") { try await core.favorite(id: first).notes == "Red bag" }
+        window.contentView = nil
+    }
+
+    /// The real main window with the list holding the keyboard, as after a click on a row.
+    private func mainWindow(_ env: AppEnvironment) async throws -> (window: NSWindow, list: NSTableView) {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 740), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: MainWindow().environment(env))
+        await settle(500)
+        func tables(_ v: NSView) -> [NSTableView] { ((v as? NSTableView).map { [$0] } ?? []) + v.subviews.flatMap(tables) }
+        let list = try XCTUnwrap(tables(window.contentView!).max { $0.frame.width < $1.frame.width }, "no list")
+        XCTAssertTrue(window.makeFirstResponder(list))
+        return (window, list)
+    }
+
+    private func press(_ character: String, _ keyCode: UInt16, in window: NSWindow) {
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            window.sendEvent(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                              windowNumber: window.windowNumber, context: nil, characters: character,
+                                              charactersIgnoringModifiers: character, isARepeat: false, keyCode: keyCode)!)
+        }
+    }
+
+    func test_the_editor_takes_the_keyboard() async throws {
+        // Case: the title has the keyboard, and takes it again just after the editor opens (as SwiftUI does when the pencil button goes away); type "A"; Expand, type "B"; Collapse, type "C".
+        // Expected: "ABC" stands before "Bake at 180", the title stays "Pie", each editor continues at the cursor of the last one.
+        let (core, env, first, _) = try await make()
+        let lib = env.library
+        let (window, _) = try await mainWindow(env)
+        func fields(_ v: NSView) -> [NSTextField] { ((v as? NSTextField).map { [$0] } ?? []) + v.subviews.flatMap(fields) }
+        let title = try XCTUnwrap(fields(window.contentView!).first { $0.isEditable && $0.stringValue == "Pie" }, "no title field")
+        XCTAssertTrue(window.makeFirstResponder(title))
+        func type(_ text: String) throws {
+            let editor = try XCTUnwrap(window.firstResponder as? NSTextView, "the keyboard is in \(String(describing: window.firstResponder))")
+            XCTAssertFalse(editor.isFieldEditor, "the title has the keyboard")
+            editor.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        lib.beginEditingBody(lib.detail!)
+        await settle(150)
+        window.makeFirstResponder(title)
+        await settle(600)
+        try type("A")
+        await waitUntil("A") { lib.bodyDrafts[first]?.text == "ABake at 180" }
+        lib.setTextExpanded(true)
+        await settle(700)
+        try type("B")
+        await waitUntil("B after A") { lib.bodyDrafts[first]?.text == "ABBake at 180" }
+        lib.setTextExpanded(false)
+        await settle(700)
+        try type("C")
+        await waitUntil("C after B") { lib.bodyDrafts[first]?.text == "ABCBake at 180" }
+        let saved = try await core.favorite(id: first).summary.title
+        XCTAssertEqual(saved, "Pie")
+        window.contentView = nil
+    }
+
+    func test_expanding_at_once_leaves_the_keyboard_with_the_new_editor() async throws {
+        // Case: Edit text and Expand 100 ms later; then type "A".
+        // Expected: "A" stands before the text, typed into the expanded editor.
+        let (_, env, first, _) = try await make()
+        let lib = env.library
+        let (window, _) = try await mainWindow(env)
+        lib.beginEditingBody(lib.detail!)
+        await settle(100)
+        lib.setTextExpanded(true)
+        await settle(700)
+        let editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+        XCTAssertGreaterThan(editor.frame.width, 900)
+        editor.insertText("A", replacementRange: NSRange(location: NSNotFound, length: 0))
+        await waitUntil("A") { lib.bodyDrafts[first]?.text == "ABake at 180" }
+        window.contentView = nil
+    }
+
+    func test_keys_stay_out_of_the_covered_list() async throws {
+        // Case: the list has the keyboard; Expand, press Delete and Down; Collapse.
+        // Expected: no question about deleting, Pie still selected and expanded; after Collapse the list has the keyboard again.
+        let (_, env, first, _) = try await make()
+        let lib = env.library
+        let (window, list) = try await mainWindow(env)
+        lib.setTextExpanded(true)
+        await settle(400)
+        press("\u{7F}", 51, in: window)
+        press("\u{F701}", 125, in: window)
+        await settle(200)
+        XCTAssertNil(lib.pendingDelete)
+        XCTAssertEqual(lib.selection, [first])
+        XCTAssertTrue(lib.textExpanded)
+        lib.setTextExpanded(false)
+        await waitUntil("the list has the keyboard again") { window.firstResponder === list }
         window.contentView = nil
     }
 

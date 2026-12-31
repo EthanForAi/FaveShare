@@ -31,35 +31,140 @@ struct BodyEditor: View {
     @Environment(AppEnvironment.self) private var env
     let id: String
     let code: Bool
-    @FocusState private var focused: Bool
 
     var body: some View {
         let lib = env.library
         TextEditor(text: Binding(get: { lib.bodyDrafts[id]?.text ?? "" }, set: { lib.setBodyDraft(id: id, text: $0) }))
             .font(.lpBody(code: code))
             .scrollContentBackground(.hidden)
-            .focused($focused)
             .padding(8)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(LP.surface, in: RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.primary, lineWidth: 1.5))
             .accessibilityLabel(Text("Edit text"))
             .accessibilityIdentifier("detail.bodyEditor")
-            .onReceive(NotificationCenter.default.publisher(for: NSTextView.didChangeSelectionNotification)) { note in
-                if focused, let view = note.object as? NSTextView, view.window?.firstResponder === view {
-                    lib.setBodyCursor(id: id, view.selectedRange())
+            .background(EditorKeyboard(draft: { lib.bodyDrafts[id].map { ($0.text, lib.bodyCursors[id] ?? NSRange(location: 0, length: 0)) } }, moved: { lib.setBodyCursor(id: id, $0) }))
+    }
+}
+
+/// Puts the keyboard into the editor around it, with the cursor where the other editor left it.
+///
+/// Not `@FocusState`: when the pencil button goes away SwiftUI gives the keyboard to the first field
+/// of the panel, the title, a moment later, and typing replaced the title.
+private struct EditorKeyboard: NSViewRepresentable {
+    let draft: () -> (text: String, cursor: NSRange)?
+    let moved: (NSRange) -> Void
+
+    func makeNSView(context: Context) -> Anchor { Anchor(draft: draft, moved: moved) }
+    func updateNSView(_ view: Anchor, context: Context) {}
+
+    final class Anchor: NSView {
+        private let draft: () -> (text: String, cursor: NSRange)?
+        private let moved: (NSRange) -> Void
+        private weak var editor: NSTextView?
+        private var work: Task<Void, Never>?
+        private var placed = false
+        /// The editor opened last: the one it replaced must not ask for the keyboard any more.
+        private static weak var latest: Anchor?
+
+        init(draft: @escaping () -> (text: String, cursor: NSRange)?, moved: @escaping (NSRange) -> Void) {
+            self.draft = draft
+            self.moved = moved
+            super.init(frame: .zero)
+            NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged), name: NSTextView.didChangeSelectionNotification, object: nil)
+        }
+
+        @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            work?.cancel()
+            guard window != nil else { return }
+            Self.latest = self
+            work = Task { [weak self] in
+                // Long enough to outlast SwiftUI's own move, short enough not to fight a click.
+                for _ in 0..<20 {
+                    guard let self, !Task.isCancelled, Self.latest === self else { return }
+                    self.take()
+                    try? await Task.sleep(for: .milliseconds(25))
                 }
             }
-            .task {
-                // Ready to type, with the cursor where the other editor left it.
-                let cursor = lib.bodyDrafts[id]?.cursor
-                focused = true
-                try? await Task.sleep(for: .milliseconds(50))
-                guard focused, let cursor, let view = NSApp.keyWindow?.firstResponder as? NSTextView,
-                      NSMaxRange(cursor) <= (view.string as NSString).length else { return }
-                view.setSelectedRange(cursor)
-                view.scrollRangeToVisible(cursor)
+        }
+
+        private func take() {
+            guard let window, let draft = draft(), let found = editor ?? ownEditor() else { return }
+            editor = found
+            if window.firstResponder !== found { window.makeFirstResponder(found) }
+            // The text arrives after the view; a cursor set before that would be lost.
+            guard !placed, found.string == draft.text else { return }
+            placed = true
+            found.setSelectedRange(draft.cursor)
+            found.scrollRangeToVisible(draft.cursor)
+        }
+
+        /// The editor that lies exactly where this view is. The one it replaces can still be in the window.
+        private func ownEditor() -> NSTextView? {
+            guard let root = window?.contentView, bounds.width > 0 else { return nil }
+            let mine = convert(bounds, to: nil).insetBy(dx: -1, dy: -1)
+            func find(_ v: NSView) -> NSTextView? {
+                if let t = v as? NSTextView {
+                    let box: NSView = t.enclosingScrollView ?? t
+                    let there = box.convert(box.bounds, to: nil)
+                    let fits = mine.contains(there) && there.width > mine.width - 40 && there.height > mine.height - 40
+                    return t.isEditable && !t.isFieldEditor && fits ? t : nil
+                }
+                for s in v.subviews { if let t = find(s) { return t } }
+                return nil
             }
+            return find(root)
+        }
+
+        @objc private func selectionChanged(_ note: Notification) {
+            guard placed, let editor, note.object as? NSTextView === editor, window?.firstResponder === editor else { return }
+            moved(editor.selectedRange())
+        }
+    }
+}
+
+/// Holds the keyboard while a text is only read over the whole window. A disabled list keeps it
+/// otherwise, and Delete asked about deleting the favorite. The list has it back after Collapse.
+/// Always in the window: SwiftUI takes a removed view away too late to give anything back.
+struct ReaderKeyboard: NSViewRepresentable {
+    let expanded: Bool
+    let editing: Bool
+
+    func makeNSView(context: Context) -> Holder { Holder() }
+    func updateNSView(_ view: Holder, context: Context) { view.show(expanded: expanded, editing: editing) }
+
+    final class Holder: NSView {
+        private weak var before: NSView?
+        private var expanded = false
+        private var reading = false
+
+        override var acceptsFirstResponder: Bool { reading }
+        override var canBecomeKeyView: Bool { false }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        /// Keys without a meaning here are dropped, without a beep.
+        override func keyDown(with event: NSEvent) {}
+
+        func show(expanded: Bool, editing: Bool) {
+            let reading = expanded && !editing
+            guard expanded != self.expanded || reading != self.reading else { return }
+            if expanded, !self.expanded { before = window?.firstResponder as? NSView }
+            self.expanded = expanded
+            self.reading = reading
+            // After this update: the list below is enabled or disabled by it.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window else { return }
+                if self.reading {
+                    window.makeFirstResponder(self)
+                } else if !self.expanded, window.firstResponder === self {
+                    window.makeFirstResponder(self.before?.window === window ? self.before : nil)
+                }
+            }
+        }
     }
 }
 

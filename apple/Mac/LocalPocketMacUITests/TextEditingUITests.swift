@@ -46,6 +46,7 @@ final class TextEditingUITests: XCTestCase {
         app.typeKey("a", modifierFlags: .command)
         app.typeText("Gate")
         wait(editor, "value == %@", "Gate")
+        wait(title, "value == %@", "School pickup")   // once the title had the keyboard and was replaced
         button("Expand").click()
         XCTAssertTrue(button("Collapse").waitForExistence(timeout: 5))
         XCTAssertGreaterThan(editor.frame.width, 700)

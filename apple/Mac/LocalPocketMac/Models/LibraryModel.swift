@@ -94,15 +94,18 @@ final class LibraryModel {
         var text: String
         /// The saved text it started from.
         fileprivate(set) var original: String
-        /// Where the cursor was, for the editor that takes over when the text is expanded or collapsed.
-        var cursor = NSRange(location: 0, length: 0)
         var changed: Bool { text != original }
     }
+
+    /// Where the cursor was, for the editor that takes over when the text is expanded or collapsed.
+    /// Not observed: it moves before the typed text arrives, and a redraw in between put the old
+    /// text back and the cursor at the end.
+    @ObservationIgnored private(set) var bodyCursors: [String: NSRange] = [:]
 
     /// favoriteId → its unsaved text. An entry means the editor is open for it.
     private(set) var bodyDrafts: [String: BodyDraft] = [:]
 
-    @ObservationIgnored private var savingBodies: Set<String> = []
+    @ObservationIgnored private(set) var savingBodies: Set<String> = []
 
     /// The selected text fills the whole window. Selecting anything else ends it.
     private(set) var textExpanded = false
@@ -123,11 +126,12 @@ final class LibraryModel {
         guard bodyDrafts[d.id] == nil else { return }
         let body = d.body ?? ""
         bodyDrafts[d.id] = BodyDraft(text: body, original: body)
+        bodyCursors[d.id] = NSRange(location: 0, length: 0)
     }
 
     func setBodyDraft(id: String, text: String) { bodyDrafts[id]?.text = text }
 
-    func setBodyCursor(id: String, _ range: NSRange) { bodyDrafts[id]?.cursor = range }
+    func setBodyCursor(id: String, _ range: NSRange) { bodyCursors[id] = range }
 
     func cancelEditingBody(id: String) { bodyDrafts[id] = nil }
 

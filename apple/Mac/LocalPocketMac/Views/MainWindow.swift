@@ -31,6 +31,10 @@ struct MainWindow: View {
         .disabled(lib.expandedDetail != nil)
         .accessibilityHidden(lib.expandedDetail != nil)
         .overlay { if let d = lib.expandedDetail { ExpandedTextView(detail: d) } }
+        .background {
+            let d = lib.expandedDetail
+            ReaderKeyboard(expanded: d != nil, editing: d.map { lib.bodyDrafts[$0.id] != nil } ?? false)
+        }
         .toolbar {
             ToolbarItem(placement: .automatic) {
                 StatusPill(env.status.pill.text, tint: env.status.pillColor)
