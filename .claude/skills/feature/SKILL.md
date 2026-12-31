@@ -111,15 +111,20 @@ layer that works on its own.
 - Cut-off text, the longest language (German), large text on the phones.
 - Two devices are involved: run the core test with two real nodes, and list what only real devices can show.
 
-## 6. Hand over
+## 6. Have it reviewed
+
+Commit, then follow `docs/code-review.md`: a fresh agent reviews the whole branch, you check and fix what it finds. Give it
+the proposal as the user agreed to it. A finding that would change what was agreed is the user's to decide.
+
+## 7. Hand over
 
 - Update what describes it: `docs/protocol*.md`, `docs/parity/`, `docs/test-journeys.md`.
 - Push the branch and open a pull request: what it does, pictures with sample data only (public repository: add
   `-LPDeviceName "MacBook Pro"`, the Mac pictures otherwise show this Mac's name), what was tested. Never merge.
-- Report in the user's language, short: what they can do now and where, pictures, what differs from the proposal, what no
+- Report in the user's language, short: what they can do now and where, pictures, what differs from the proposal, what the review found, what no
   one tried on a real device with the exact steps to try it. It reaches users with the next `/release`.
 
-## 7. Leave the road better
+## 8. Leave the road better
 
 What cost time and will again (a trap, a missing command, a wrong instruction): fix it in `scripts/`, `CLAUDE.md` or this
 file, in a commit of its own.

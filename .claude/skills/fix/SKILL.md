@@ -68,14 +68,19 @@ the brief says this session is already the bug's own, go to step 1.
   change as well: show that on `origin/main`, and report it.
 - Mac screens changed: `scripts/dev shots`, and look at the pictures yourself, light and dark.
 
-## 6. Hand over
+## 6. Have it reviewed
+
+Commit, then follow `docs/code-review.md`: a fresh agent reviews the change, you check and fix what it finds. Give it the
+report and the cause. Small fixes too: they are where one more case is easily forgotten.
+
+## 7. Hand over
 
 - Commit on the branch: the symptom and cause in the message, not just the change.
 - Push and open a pull request only when the user asked for one. Never merge.
 - Report in the user's language, short: the cause, what changed, the test that failed before and passes now,
-  what `check` ran, and **what is not verified** with the exact steps to try on a device.
+  what `check` ran, what the review found, and **what is not verified** with the exact steps to try on a device.
 
-## 7. Leave the road better
+## 8. Leave the road better
 
 If something cost you time that will cost the next session time too (a trap, a missing command, an outdated
 instruction), fix it in `scripts/dev`, `CLAUDE.md` or this file in a separate commit, and mention it in one line.
