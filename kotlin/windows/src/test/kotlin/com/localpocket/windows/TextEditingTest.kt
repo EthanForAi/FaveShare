@@ -233,7 +233,7 @@ class TextEditingTest {
     }
 
     @Test fun textTypedDuringASaveIsKept() = runComposeUiTest {
-        // Case: type "Wednesdays", Save; before it is written type the old text again and Save again; then select another favorite.
+        // Case: type "Wednesdays", Save; before it is written type the old text again, Save again and select another favorite.
         // Expected: "Wednesdays" is saved, the old text is kept as unsaved text.
         val slow = SlowCore(FakeCore("Ann's PC", DeviceKind.WINDOWS))
         val app = TestApp(slow); show(app)
@@ -244,10 +244,10 @@ class TextEditingTest {
         waitFor { slow.writing }
         onNodeWithTag("detail.bodyEditor").performTextReplacement("Tuesdays 15:30, gate B")
         onNodeWithTag("detail.saveBody").performClick()
+        open("Router admin", app)
         slow.write.complete(Unit)
         waitFor { core { app.core.favorite(id) }.body == "Wednesdays" }
         waitFor { app.env.library.bodyDrafts[id]?.original == "Wednesdays" }
-        open("Router admin", app)
         assertEquals("Tuesdays 15:30, gate B", app.env.library.bodyDrafts[id]?.value?.text)
     }
 

@@ -80,7 +80,7 @@ final class LibraryModel {
             guard oldValue != selection else { return }
             textExpanded = false
             // Opened but not changed: nothing to come back to.
-            bodyDrafts = bodyDrafts.filter { selection.contains($0.key) || $0.value.changed }
+            bodyDrafts = bodyDrafts.filter { selection.contains($0.key) || $0.value.changed || savingBodies.contains($0.key) }
             Task { await loadDetail() }
         }
     }

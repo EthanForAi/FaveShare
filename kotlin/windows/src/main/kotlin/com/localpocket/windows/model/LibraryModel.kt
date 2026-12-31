@@ -91,7 +91,7 @@ class LibraryModel(
             selected = ids
             textExpanded = false
             // Opened but not changed: nothing to come back to.
-            bodyDrafts.filter { (id, draft) -> id !in ids && !draft.changed }.keys.forEach(bodyDrafts::remove)
+            bodyDrafts.filter { (id, draft) -> id !in ids && !draft.changed && id !in savingBodies }.keys.forEach(bodyDrafts::remove)
         }
     var detail by mutableStateOf<FavoriteDetail?>(null); private set
 
