@@ -35,9 +35,9 @@ import com.localpocket.core.FavoriteDetail
 import com.localpocket.core.FavoriteKind
 import com.localpocket.shared.theme.Fave
 import com.localpocket.shared.theme.FaveShape
+import com.localpocket.windows.AppEnv
 import com.localpocket.windows.model.LibraryModel
 import com.localpocket.windows.t
-import kotlinx.coroutines.launch
 
 // Reading and editing a saved text: in the detail panel, or expanded over the whole window
 // (the Mac's TextEditing.swift).
@@ -64,29 +64,40 @@ internal fun ExpandTextButton(lib: LibraryModel) {
 internal fun BodyEditor(lib: LibraryModel, d: FavoriteDetail, modifier: Modifier = Modifier) {
     val c = Fave.colors
     val shape = RoundedCornerShape(FaveShape.radiusL)
-    val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     val draft = lib.bodyDrafts[d.id] ?: return
     BasicTextField(draft.value, { lib.setBodyDraft(d.id, it) }, textStyle = bodyStyle(d.summary.kind), cursorBrush = SolidColor(c.primary),
         modifier = modifier.fillMaxWidth().fillMaxHeight().background(c.surface, shape).border(1.5.dp, c.primary, shape).padding(8.dp)
             .focusRequester(focus)
             .onPreviewKeyEvent { e ->
-                if (e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.Enter) { scope.launch { lib.saveBodyDraft(d.id) }; true } else false
+                if (e.type == KeyEventType.KeyDown && e.isCtrlPressed && e.key == Key.Enter) { lib.saveOpenBody(d.id); true } else false
             }
             .semantics { contentDescription = t("Edit text") }.testTag("detail.bodyEditor"))
-    LaunchedEffect(d.id) { runCatching { focus.requestFocus() } }
+    // Again after a sheet closed: it had taken the keys.
+    val sheet = LocalOpenSheets.current.intValue > 0
+    LaunchedEffect(d.id, sheet) { if (!sheet) runCatching { focus.requestFocus() } }
+}
+
+/**
+ * "Edited on both devices" stays in sight above the text: saving an edit settles the conflict, so
+ * the other version must have been seen.
+ */
+@Composable
+internal fun ConflictAboveText(env: AppEnv, d: FavoriteDetail, modifier: Modifier = Modifier) {
+    val conflict = d.conflict ?: return
+    Box(modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState())) { ConflictCard(env, conflict, d.id) }
 }
 
 @Composable
 internal fun BodyEditorButtons(lib: LibraryModel, id: String) {
-    val scope = rememberCoroutineScope()
     Pill(t("Cancel"), tag = "detail.cancelBody") { lib.cancelEditingBody(id) }
-    Pill(t("Save"), PillKind.PRIMARY, tag = "detail.saveBody") { scope.launch { lib.saveBodyDraft(id) } }
+    Pill(t("Save"), PillKind.PRIMARY, tag = "detail.saveBody") { lib.saveOpenBody(id) }
 }
 
 /** A text over the whole window: title and buttons on top, the rest is the text. Esc collapses. */
 @Composable
-fun ExpandedText(lib: LibraryModel, d: FavoriteDetail) {
+fun ExpandedText(env: AppEnv, d: FavoriteDetail) {
+    val lib = env.library
     val c = Fave.colors
     val focus = remember { FocusRequester() }
     val editing = d.id in lib.bodyDrafts
@@ -102,11 +113,13 @@ fun ExpandedText(lib: LibraryModel, d: FavoriteDetail) {
             else IconPill(Icons.Outlined.Edit, t("Edit text"), tag = "detail.edit") { lib.beginEditingBody(d) }
         }
         Divider()
+        ConflictAboveText(env, d, Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp))
         if (editing) Box(Modifier.weight(1f).padding(20.dp)) { BodyEditor(lib, d) }
         else SelectionContainer(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             BasicText(d.body ?: "", Modifier.fillMaxWidth().padding(20.dp).testTag("detail.body"), style = bodyStyle(d.summary.kind))
         }
     }
     // The list below must not get the keys (arrows, Delete) while it is covered.
-    LaunchedEffect(editing) { if (!editing) runCatching { focus.requestFocus() } }
+    val sheet = LocalOpenSheets.current.intValue > 0
+    LaunchedEffect(editing, sheet) { if (!editing && !sheet) runCatching { focus.requestFocus() } }
 }

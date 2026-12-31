@@ -18,6 +18,8 @@ struct FavoriteDetailPanel: View {
     var body: some View {
         let lib = env.library
         let s = detail.summary
+        let expanded = lib.expandedDetail?.id == s.id
+        let editing = s.kind.hasTextPreview && lib.bodyDrafts[s.id] != nil
         VStack(spacing: 0) {
             // Title and actions stay put above the scrolling part, so Copy is in the same place
             // whatever the preview's height.
@@ -49,12 +51,13 @@ struct FavoriteDetailPanel: View {
             .padding(.top, 14)
             .padding(.bottom, 12)
             Divider().overlay(LP.line)
-            if lib.expandedDetail?.id == s.id {
+            if expanded {
                 // The text fills the window, above this panel. One editor at a time.
                 Color.clear
-            } else if s.kind.hasTextPreview, lib.bodyDrafts[s.id] != nil {
+            } else if editing {
                 // The editor takes the whole panel; collection, tags and notes are back after it.
                 VStack(alignment: .trailing, spacing: 10) {
+                    ConflictAboveText(detail: detail)
                     BodyEditor(id: s.id, code: s.kind == .code)
                     BodyEditorButtons(id: s.id)
                 }
@@ -105,6 +108,8 @@ struct FavoriteDetailPanel: View {
         }
         .onAppear(perform: syncState)
         .onChange(of: detail) { _, _ in syncState() }
+        // The notes field goes away under the editor, and with it the moment it would have saved.
+        .onChange(of: expanded || editing) { _, covered in if covered { commitNotes() } }
     }
 
     private var meta: String {

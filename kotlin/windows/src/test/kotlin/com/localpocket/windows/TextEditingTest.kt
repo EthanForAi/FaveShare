@@ -123,6 +123,96 @@ class TextEditingTest {
         onNodeWithTag("detail.body").assertExists()
     }
 
+    @Test fun conflictStaysInSightWhileEditing() = runComposeUiTest {
+        // Case: while a text is edited, another device's version arrives; then Expand; then Save without typing.
+        // Expected: "Edited on both devices" with the other text above the editor in both places; Save without typing keeps the conflict.
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.edit").performClick()
+        app.fake.simulateConflict(id, "Ann's iPhone", "Thursdays 14:00")
+        waitForTag("conflict")
+        onNodeWithText("Thursdays 14:00").assertExists()
+        onNodeWithTag("detail.bodyEditor").assertExists()
+        onNodeWithTag("detail.expand").performClick()
+        waitForTag("detail.expanded")
+        onNode(hasTestTag("conflict") and hasAnyAncestor(hasTestTag("detail.expanded"))).assertExists()
+        onNodeWithTag("detail.saveBody").performClick()
+        waitGone("detail.bodyEditor")
+        assertTrue(core { app.core.favorite(id) }.conflict != null)
+    }
+
+    @Test fun notesTypedBeforeEditingAreSaved() = runComposeUiTest {
+        // Case: type a note and click Edit text at once; Cancel; type more and click Expand at once.
+        // Expected: both times the note is saved and still shown afterwards.
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.notes").performScrollTo().performClick()
+        onNodeWithTag("detail.notes").performTextReplacement("Blue bag")
+        onNodeWithTag("detail.edit").performClick()
+        waitFor { core { app.core.favorite(id) }.notes == "Blue bag" }
+        onNodeWithTag("detail.cancelBody").performClick()
+        onNodeWithTag("detail.notes").assertTextEquals("Blue bag")
+        onNodeWithTag("detail.notes").performTextReplacement("Red bag")
+        onNodeWithTag("detail.expand").performClick()
+        waitFor { core { app.core.favorite(id) }.notes == "Red bag" }
+    }
+
+    @Test fun tabStaysInTheExpandedText() = runComposeUiTest {
+        // Case: Expand, press Tab 30 times, then Delete and Down; then Esc.
+        // Expected: no delete question, the same favorite selected; Esc collapses.
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.expand").performClick()
+        waitForTag("detail.expanded")
+        repeat(30) { onNodeWithTag("main").performKeyInput { pressKey(Key.Tab) } }
+        onNodeWithTag("main").performKeyInput { pressKey(Key.Delete); pressKey(Key.DirectionDown) }
+        waitForIdle()
+        assertNull(app.env.library.pendingDelete)
+        assertEquals(setOf(id), app.env.library.selection)
+        onNodeWithTag("main").performKeyInput { pressKey(Key.Escape) }
+        waitGone("detail.expanded")
+    }
+
+    @Test fun keysComeBackAfterASheet() = runComposeUiTest {
+        // Case: Expand, open New favorite, Esc, Esc; the same while editing, typing after the first Esc.
+        // Expected: the first Esc closes the sheet, the second collapses; while editing the typed text lands in the editor.
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.expand").performClick()
+        waitForTag("detail.expanded")
+        fun sheetAndEscape() {
+            runOnIdle { app.env.library.showNewFavorite = true }
+            waitForTag("newFavorite")
+            onNodeWithTag("newFavorite.title").assertIsFocused().performKeyInput { pressKey(Key.Escape) }
+            waitGone("newFavorite")
+        }
+        sheetAndEscape()
+        onNodeWithTag("detail.expanded").assertIsFocused().performKeyInput { pressKey(Key.Escape) }
+        waitGone("detail.expanded")
+        onNodeWithTag("detail.edit").performClick()
+        onNodeWithTag("detail.expand").performClick()
+        waitForTag("detail.expanded")
+        sheetAndEscape()
+        onNodeWithTag("detail.bodyEditor").assertIsFocused()
+        assertEquals("Tuesdays 15:30, gate B", app.env.library.bodyDrafts[id]?.value?.text)
+    }
+
+    @Test fun collapsingRightAfterSaveShowsNoError() = runComposeUiTest {
+        // Case: edit expanded, Save and Collapse in the same moment.
+        // Expected: the text is saved, the editor closes, the only toast is "Saved".
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.expand").performClick()
+        waitForTag("detail.expanded")
+        onNodeWithTag("detail.edit").performClick()
+        onNodeWithTag("detail.bodyEditor").performTextReplacement("Wednesdays")
+        val before = app.env.toasts.log.size
+        runOnIdle { app.env.library.saveOpenBody(id); app.env.library.expandText(false) }
+        waitFor { app.env.library.bodyDrafts.isEmpty() }
+        assertEquals("Wednesdays", core { app.core.favorite(id) }.body)
+        assertEquals(listOf("Saved"), app.env.toasts.log.drop(before))
+    }
+
     @Test fun whatEndsExpanded() = runComposeUiTest {
         // Case: expanded, then: another favorite selected; History opened; the favorite deleted on another device with unsaved text.
         // Expected: not expanded each time and not again on coming back; the unsaved text is still kept.

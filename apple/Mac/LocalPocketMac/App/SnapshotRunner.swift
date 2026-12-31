@@ -160,6 +160,17 @@ enum SnapshotRunner {
     /// A long text in the panel, edited there, expanded, and edited expanded; then New favorite.
     private static func captureTextEditing(_ window: NSWindow, env: AppEnvironment, out: URL, suffix: String) async {
         let lib = env.library
+        // The selected sample was edited on both devices: that stays in sight while editing.
+        if let d = lib.detail, d.conflict != nil {
+            lib.beginEditingBody(d)
+            try? await Task.sleep(for: .milliseconds(700))
+            await capture(window, env: env, to: out.appendingPathComponent("text-edit-conflict-\(suffix).png"))
+            lib.setTextExpanded(true)
+            try? await Task.sleep(for: .milliseconds(700))
+            await capture(window, env: env, to: out.appendingPathComponent("text-edit-conflict-expanded-\(suffix).png"))
+            lib.setTextExpanded(false)
+            lib.cancelEditingBody(id: d.id)
+        }
         let long = (1...40).map { "\($0). Preheat the oven, weigh the flour and slice the apples thinly." }.joined(separator: "\n")
         guard let id = await lib.createText(title: "Baking day, step by step", body: long, collectionId: nil) else { return }
         lib.selection = [id]

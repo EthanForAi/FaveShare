@@ -99,7 +99,7 @@ class LibraryModel(
      * A text being edited, with its cursor. It stays until Save or Cancel, also while another
      * favorite is selected, and is gone when the app quits.
      */
-    data class BodyDraft(val value: TextFieldValue, val original: String) {
+    data class BodyDraft(val value: TextFieldValue, /** The saved text it started from. */ val original: String) {
         val changed: Boolean get() = value.text != original
     }
 
@@ -406,13 +406,23 @@ class LibraryModel(
 
     /** Saves the open text. It stays open when it could not be saved, so nothing typed is lost. */
     suspend fun saveBodyDraft(id: String) {
-        val text = bodyDrafts[id]?.value?.text ?: return
+        val draft = bodyDrafts[id] ?: return
+        // Nothing typed, nothing written: it could only replace what another device changed meanwhile.
+        if (!draft.changed) { bodyDrafts.remove(id); return }
+        val text = draft.value.text
         if (!updateBody(id, text)) return
         // The saved text is read back first; otherwise the old one shows for a moment.
         if (selection == setOf(id)) loadDetail()
         // Typed on while it was being saved: that part is not saved yet.
-        if (bodyDrafts[id]?.value?.text == text) bodyDrafts.remove(id)
+        val now = bodyDrafts[id] ?: return
+        if (now.value.text == text) bodyDrafts.remove(id) else bodyDrafts[id] = now.copy(original = text)
     }
+
+    /** Save from a button or key. Not tied to the editor on screen, which may be gone before it is done. */
+    fun saveOpenBody(id: String) { scope.launch { saveBodyDraft(id) } }
+
+    /** Saves the notes when their field goes away under the editor. */
+    fun saveNotes(id: String, notes: String) { if (notes != detail?.notes) scope.launch { updateNotes(id, notes) } }
 
     suspend fun updateNotes(id: String, notes: String) {
         ActivityLog.ui("Edit notes ${id.take(8)}")

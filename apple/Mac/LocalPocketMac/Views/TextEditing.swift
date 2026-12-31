@@ -63,6 +63,20 @@ struct BodyEditor: View {
     }
 }
 
+/// "Edited on both devices" stays in sight above the text: saving an edit settles the conflict, so
+/// the other version must have been seen.
+struct ConflictAboveText: View {
+    let detail: FavoriteDetail
+
+    var body: some View {
+        if let c = detail.conflict {
+            ScrollView { ConflictCard(conflict: c, favoriteId: detail.id) }
+                .frame(maxHeight: 200)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 struct BodyEditorButtons: View {
     @Environment(AppEnvironment.self) private var env
     let id: String
@@ -104,6 +118,7 @@ struct ExpandedTextView: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
             Divider().overlay(LP.line)
+            if detail.conflict != nil { ConflictAboveText(detail: detail).padding([.horizontal, .top], 20) }
             if editing {
                 BodyEditor(id: detail.id, code: code).padding(20)
             } else {

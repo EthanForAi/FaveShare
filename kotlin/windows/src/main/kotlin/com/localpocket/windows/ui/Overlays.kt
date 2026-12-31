@@ -50,6 +50,9 @@ fun FaveMaterial(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
+/** How many sheets and confirmations are open in this window. What lies below takes the keys back when it is 0 again. */
+val LocalOpenSheets = compositionLocalOf { mutableIntStateOf(0) }
+
 /**
  * A modal sheet inside the window (the Mac's `.sheet`): dims the window, centres a card, Esc
  * cancels. Kept in-window (not a separate OS window) so it reads like the Mac sheet and can be
@@ -57,6 +60,8 @@ fun FaveMaterial(content: @Composable () -> Unit) {
  */
 @Composable
 fun Sheet(onDismiss: () -> Unit, width: Int = 420, tag: String = "sheet", dismissible: Boolean = true, content: @Composable ColumnScope.() -> Unit) {
+    val open = LocalOpenSheets.current
+    DisposableEffect(open) { open.intValue++; onDispose { open.intValue-- } }
     LaunchedEffect(tag) { com.localpocket.core.ActivityLog.screen("Sheet $tag") }
     val c = Fave.colors
     val focus = remember { FocusRequester() }

@@ -92,7 +92,8 @@ final class LibraryModel {
     /// selected, and is gone when the app quits.
     struct BodyDraft: Equatable {
         var text: String
-        let original: String
+        /// The saved text it started from.
+        fileprivate(set) var original: String
         /// Where the cursor was, for the editor that takes over when the text is expanded or collapsed.
         var cursor = NSRange(location: 0, length: 0)
         var changed: Bool { text != original }
@@ -130,11 +131,14 @@ final class LibraryModel {
 
     /// Saves the open text. It stays open when it could not be saved, so nothing typed is lost.
     func saveBodyDraft(id: String) async {
-        guard let draft = bodyDrafts[id], await updateBody(id: id, body: draft.text) else { return }
+        guard let draft = bodyDrafts[id] else { return }
+        // Nothing typed, nothing written: it could only replace what another device changed meanwhile.
+        guard draft.changed else { bodyDrafts[id] = nil; return }
+        guard await updateBody(id: id, body: draft.text) else { return }
         // The saved text is read back first; otherwise the old one shows for a moment.
         if selection == [id] { await loadDetail() }
         // Typed on while it was being saved: that part is not saved yet.
-        if bodyDrafts[id]?.text == draft.text { bodyDrafts[id] = nil }
+        if bodyDrafts[id]?.text == draft.text { bodyDrafts[id] = nil } else { bodyDrafts[id]?.original = draft.text }
     }
 
     // MARK: Sheets and dialogs

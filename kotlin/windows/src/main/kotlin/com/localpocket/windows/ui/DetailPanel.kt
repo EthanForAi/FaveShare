@@ -92,11 +92,16 @@ fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
             Actions(env, d)
         }
         Divider()
+        val expanded = lib.expandedDetail?.id == s.id
+        val editing = s.kind.hasTextPreview && d.id in lib.bodyDrafts
+        // The notes field goes away under the editor, and with it the moment it would have saved.
+        LaunchedEffect(expanded || editing) { if (expanded || editing) { notesFocused = false; lib.saveNotes(d.id, notes) } }
         // The text fills the window, above this panel. One editor at a time.
-        if (lib.expandedDetail?.id == s.id) return@Column
-        if (s.kind.hasTextPreview && d.id in lib.bodyDrafts) {
+        if (expanded) return@Column
+        if (editing) {
             // The editor takes the whole panel; collection, tags and notes are back after it.
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                ConflictAboveText(env, d)
                 BodyEditor(lib, d, Modifier.weight(1f))
                 Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BodyEditorButtons(lib, d.id) }
             }
@@ -289,7 +294,7 @@ private fun MediaCard(d: FavoriteDetail, play: (() -> Unit)?) {
 
 /** "Edited on both devices": both versions are kept until the user picks one. */
 @Composable
-private fun ConflictCard(env: AppEnv, conflict: ConflictInfo, id: String) {
+internal fun ConflictCard(env: AppEnv, conflict: ConflictInfo, id: String) {
     val c = Fave.colors
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(FaveShape.radiusL)

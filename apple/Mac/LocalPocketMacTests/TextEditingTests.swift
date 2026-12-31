@@ -3,6 +3,12 @@ import SwiftUI
 import LocalPocketKit
 @testable import LocalPocketMac
 
+/// The panel as Favorites shows it: it follows the selection.
+private struct PanelUnderTest: View {
+    @Environment(AppEnvironment.self) private var env
+    var body: some View { if let d = env.library.detail { FavoriteDetailPanel(detail: d).id(d.id) } }
+}
+
 /// Editing a saved text in the detail panel and expanded over the window: what stays, what is
 /// saved, and what ends it.
 @MainActor
@@ -111,6 +117,66 @@ final class TextEditingTests: XCTestCase {
         await lib.saveBodyDraft(id: first)
         XCTAssertNotEqual(env.toasts.current?.message, "Saved")
         XCTAssertEqual(lib.bodyDrafts[first]?.text, "Bake at 175")
+    }
+
+    func test_save_without_typing_writes_nothing() async throws {
+        // Case: open the editor on Pie; another device changes Pie to "Bake at 170"; Save without typing.
+        // Expected: the editor closes and "Bake at 170" stays.
+        let (core, env, first, _) = try await make()
+        let lib = env.library
+        lib.beginEditingBody(lib.detail!)
+        try await core.update(id: first, title: nil, body: "Bake at 170", notes: nil)
+        await lib.saveBodyDraft(id: first)
+        XCTAssertNil(lib.bodyDrafts[first])
+        let saved = try await core.favorite(id: first).body
+        XCTAssertEqual(saved, "Bake at 170")
+    }
+
+    func test_text_typed_during_a_save_is_kept() async throws {
+        // Case: type "Bake at 175", Save, and before it is done type the old "Bake at 180" again; select Script.
+        // Expected: "Bake at 175" is saved and "Bake at 180" is kept as unsaved text.
+        let (core, env, first, second) = try await make()
+        let lib = env.library
+        lib.beginEditingBody(lib.detail!)
+        lib.setBodyDraft(id: first, text: "Bake at 175")
+        async let saving: Void = lib.saveBodyDraft(id: first)
+        await Task.yield()
+        lib.setBodyDraft(id: first, text: "Bake at 180")
+        await saving
+        await select(second, env)
+        let saved = try await core.favorite(id: first).body
+        XCTAssertEqual(saved, "Bake at 175")
+        XCTAssertEqual(lib.bodyDrafts[first]?.text, "Bake at 180")
+    }
+
+    func test_note_typed_before_editing_is_saved() async throws {
+        // Case: the panel on screen, "Blue bag" typed in Notes, then the editor opens (and, second round, the text expands) at once.
+        // Expected: the note is saved both times.
+        let (core, env, first, _) = try await make()
+        let lib = env.library
+        let host = NSHostingView(rootView: PanelUnderTest().environment(env).frame(width: 340, height: 700))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        await settle(300)
+        func fields(_ v: NSView) -> [NSTextField] { ((v as? NSTextField).map { [$0] } ?? []) + v.subviews.flatMap(fields) }
+        func type(_ text: String) async throws {
+            let field = try XCTUnwrap(fields(host).last { $0.isEditable }, "no notes field")
+            window.makeFirstResponder(field)
+            let editor = try XCTUnwrap(field.currentEditor())
+            editor.selectAll(nil)
+            (editor as? NSTextView)?.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            await settle(100)
+        }
+        try await type("Blue bag")
+        lib.beginEditingBody(lib.detail!)
+        await waitUntil("the note is saved") { try await core.favorite(id: first).notes == "Blue bag" }
+        lib.cancelEditingBody(id: first)
+        await settle(300)
+        try await type("Red bag")
+        lib.setTextExpanded(true)
+        await waitUntil("the second note is saved") { try await core.favorite(id: first).notes == "Red bag" }
+        window.contentView = nil
     }
 
     func test_expand_and_collapse_keep_the_draft() async throws {

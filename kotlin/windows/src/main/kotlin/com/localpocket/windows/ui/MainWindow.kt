@@ -5,6 +5,7 @@ import com.localpocket.core.SaveClipsText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -40,8 +43,12 @@ import kotlinx.coroutines.launch
 fun MainContent(env: AppEnv, dropTargeted: Boolean = false) {
     val c = Fave.colors
     val scope = rememberCoroutineScope()
+    val sheets = remember { mutableIntStateOf(0) }
+    CompositionLocalProvider(LocalOpenSheets provides sheets) {
     Box(Modifier.fillMaxSize().background(c.surface).testTag("main").onKeyEvent { com.localpocket.windows.shortcuts(env, it) }) {
-        Row(Modifier.fillMaxSize()) {
+        // Covered by an expanded text: Tab, arrows and screen readers stay out of what is below.
+        val covered = env.library.expandedDetail != null
+        Row(Modifier.fillMaxSize().then(if (covered) Modifier.clearAndSetSemantics { } else Modifier).focusProperties { onEnter = { if (covered) cancelFocusChange() } }.focusGroup()) {
             Sidebar(env, Modifier.width(216.dp).fillMaxHeight())
             VDivider()
             Column(Modifier.weight(1f).fillMaxHeight().background(c.surface)) {
@@ -58,10 +65,11 @@ fun MainContent(env: AppEnv, dropTargeted: Boolean = false) {
                 }
             }
         }
-        env.library.expandedDetail?.let { ExpandedText(env.library, it) }
+        env.library.expandedDetail?.let { ExpandedText(env, it) }
         if (dropTargeted) DropHint()
         Dialogs(env)
         ToastOverlay(env.toasts) { scope.launch { env.toasts.performUndo() } }
+    }
     }
 }
 
