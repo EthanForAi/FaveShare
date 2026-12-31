@@ -280,11 +280,13 @@ class ScreensUiTest {
     }
 
     @Test fun remoteFileShowsDownloadCard() {
-        // Case: a file favorite that is not on this phone yet (arrived from the Mac), off Wi-Fi.
+        // Case: phone set to download files up to 20 MB by itself (the default is every file); a 30 MB favorite
+        // arrives from the Mac, off Wi-Fi, so it is not on this phone yet.
         // Expected: "Not on this phone yet" card; button reads "Download on Wi-Fi"; tapping it says downloads wait for Wi-Fi; Share explains download first.
         val mac = FakeCore("MacBook", DeviceKind.MAC, seed = false)
         val phone = FakeCore("Pixel 9", DeviceKind.ANDROID, seed = false)
         FakeCore.link(phone, mac)
+        runBlocking { phone.updateSettings(phone.settings().copy(phoneAutoDownloadMB = 20)) }
         val f = java.io.File(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext.cacheDir, "big.pdf").apply { writeBytes(ByteArray(30_000_000)) }
         runBlocking { mac.importFile(f.path, null, null) }
         rule.launch(phone, allowed = false)

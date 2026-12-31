@@ -27,7 +27,9 @@ final class DevicesInviteUITests: XCTestCase {
     /// Click `e` after scrolling it into view: the window size is shared with the installed app,
     /// so the Nearby section may start below the fold, and a click on a hidden button does nothing.
     private func reveal(_ e: XCUIElement) -> XCUIElement {
-        let scroll = app.scrollViews.firstMatch
+        XCTAssertTrue(e.waitForExistence(timeout: 10), "\(e) exists")
+        // The one the button is in: the first scroll view of the window can be the sidebar.
+        let scroll = app.scrollViews.containing(.button, identifier: e.identifier).firstMatch
         var tries = 0
         while !e.isHittable, tries < 12, scroll.exists {
             scroll.scroll(byDeltaX: 0, deltaY: -150)

@@ -506,10 +506,14 @@ def nightly_steps(part: str, day: int) -> list[Step]:
                                                      "--ignored"], "core")]
     if part == "android":
         reports = "kotlin/android/build/outputs/androidTest-results/connected/**/TEST-*.xml"
-        return [Step("Android UI tests", ["./gradlew", "--console=plain", ":android:connectedDebugAndroidTest"], "kotlin",
+        # CrossDeviceTest needs a second device: scripts/android-cross-device.sh runs it.
+        skip = "-Pandroid.testInstrumentationRunnerArguments.notClass=com.localpocket.android.CrossDeviceTest"
+        return [Step("Android UI tests", ["./gradlew", "--console=plain", ":android:connectedDebugAndroidTest", skip], "kotlin",
                      minutes=60, reports=reports)]
     app = {"iphone": "iOS", "mac": "Mac"}[part]
-    return [CORE_FOR_APPLE, Step(f"{app} project", ["xcodegen", "generate"], f"apple/{app}", tests=False),
+    # On a fresh Mac at GitHub xcodebuild finds no simulator until something has started one.
+    boot = [Step("simulator", ["xcrun", "simctl", "bootstatus", SIMULATOR, "-b"], tests=False)] if app == "iOS" else []
+    return [CORE_FOR_APPLE, *boot, Step(f"{app} project", ["xcodegen", "generate"], f"apple/{app}", tests=False),
             Step(f"{app} UI tests", ui_test(app), f"apple/{app}", minutes=60)]
 
 

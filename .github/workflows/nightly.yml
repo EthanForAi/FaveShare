@@ -100,6 +100,12 @@ jobs:
           command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
       - run: scripts/dev setup
       - run: scripts/dev nightly ${{ matrix.app }}
+      - name: Pictures of the failed tests
+        if: ${{ failure() }}
+        run: |
+          for result in apple/*/build/Logs/Test/*.xcresult; do
+            xcrun xcresulttool export attachments --only-failures --path "$result" --output-path core/target/dev/pictures || true
+          done
       - name: Keep the logs of a failed run
         if: ${{ failure() }}
         uses: actions/upload-artifact@v4
@@ -107,7 +113,7 @@ jobs:
           name: ${{ matrix.app }}-logs
           path: |
             core/target/dev/*.log
-            apple/*/build/Logs/Test/*.xcresult
+            core/target/dev/pictures
           retention-days: 3
 
   android-ui:
