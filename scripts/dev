@@ -6,6 +6,7 @@
   scripts/dev check             run the tests that the changed files need
   scripts/dev check --dry-run   only say which tests would run, and why
   scripts/dev check --all       run every test (slow)
+  scripts/dev check --apple     of those, only the Swift packages, the Mac and the iPhone app (CI)
   scripts/dev shots             picture of every Mac screen, light and dark, with sample data
 
 `check` compares with the point where this branch left origin/main (--base to change), including
@@ -191,6 +192,13 @@ def full_plan(crates: dict[str, set[str]]) -> Plan:
     p.crates, p.swift, p.gradle = set(crates), set(SWIFT_TESTED), set(GRADLE_TESTS)
     p.mac = p.ios = p.scripts = True
     return p
+
+
+def only_apple(p: Plan) -> Plan:
+    """The Swift packages and the two Apple apps of a plan, for CI: the Windows run tests the core."""
+    q = Plan()
+    q.swift, q.mac, q.ios, q.uncovered = p.swift, p.mac, p.ios, p.uncovered
+    return q
 
 
 # ---------------------------------------------------------------- running steps
@@ -406,6 +414,8 @@ def check(a: argparse.Namespace) -> int:
         files = changed_files(base)
         p = plan_for(files, crates, package_deps())
         print(f"{len(files)} files changed since {base}")
+    if a.apple:
+        p = only_apple(p)
     lanes = lanes_for(p)
     if p.uncovered:
         print(f"! no automatic test for {len(p.uncovered)} changed files, check them yourself:")
@@ -463,6 +473,7 @@ def main() -> int:
     sub.add_parser("setup").set_defaults(run=setup)
     c = sub.add_parser("check")
     c.add_argument("--all", action="store_true")
+    c.add_argument("--apple", action="store_true")
     c.add_argument("--base")
     c.add_argument("--dry-run", action="store_true")
     c.set_defaults(run=check)

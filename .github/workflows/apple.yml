@@ -1,0 +1,81 @@
+# FaveShare for Mac and iPhone: the Swift packages' tests, and both apps built and tested (iPhone in
+# the simulator). The same command as on a developer's Mac: scripts/dev check --apple, which runs only
+# what the changed files need. The Rust core's own tests run in windows.yml.
+#
+# Nothing here needs secrets; no server is involved.
+name: Apple
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'apple/**'
+      - '!apple/**/screenshots/**'
+      - 'core/**'
+      - 'scripts/dev'
+      - 'scripts/build-core.sh'
+      - '.github/workflows/apple.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same PR replaces the run in progress.
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apple:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: '0'
+      # The Xcode the releases are built with.
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+      # No device build here, so no core for real iPhones.
+      LP_TARGETS: aarch64-apple-darwin aarch64-apple-ios-sim
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # scripts/dev compares with the point where the branch left main
+
+      - name: Tools
+        run: |
+          rustup target add $LP_TARGETS
+          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install --quiet xcodegen
+          xcodebuild -version && rustc --version && df -h / | tail -1
+
+      - name: What the changed files need
+        id: plan
+        env:
+          BASE: ${{ github.base_ref || 'main' }}
+        run: |
+          base="origin/$BASE"
+          all=""   # main, and a change of this workflow or of the core build: everything
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] ||
+             ! git diff --quiet "$base...HEAD" -- .github/workflows/apple.yml scripts/build-core.sh; then all=--all; fi
+          echo "args=--apple --base $base $all" >> "$GITHUB_OUTPUT"
+          scripts/dev check --apple --base "$base" $all --dry-run | tee plan.txt
+          grep -q '^  swift \|app tests:' plan.txt && echo "needed=yes" >> "$GITHUB_OUTPUT" || true
+          rm plan.txt
+
+      # The Rust core as a debug build, its Swift bindings and the Xcode projects.
+      - name: Set up
+        if: steps.plan.outputs.needed
+        run: scripts/dev setup
+
+      - name: Tests
+        if: steps.plan.outputs.needed
+        run: scripts/dev check ${{ steps.plan.outputs.args }}
+
+      - name: Keep the logs of a failed run
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: apple-logs
+          path: core/target/dev/*.log
+          retention-days: 3
