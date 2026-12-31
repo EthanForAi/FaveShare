@@ -70,7 +70,8 @@ jobs:
 
       - name: Tests
         if: steps.plan.outputs.needed
-        run: scripts/dev check ${{ steps.plan.outputs.args }}
+        # A virtual screen: Compose asks for its resolution when it reads a translated string.
+        run: xvfb-run -a scripts/dev check ${{ steps.plan.outputs.args }}
 
       # Not signed: the upload key never leaves the developer's Mac.
       - name: Release APK
