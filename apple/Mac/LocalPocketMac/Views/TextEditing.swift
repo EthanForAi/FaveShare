@@ -64,13 +64,13 @@ struct BodyEditor: View {
 }
 
 /// "Edited on both devices" stays in sight above the text: saving an edit settles the conflict, so
-/// the other version must have been seen.
+/// the version it would replace is the first thing here.
 struct ConflictAboveText: View {
     let detail: FavoriteDetail
 
     var body: some View {
         if let c = detail.conflict {
-            ScrollView { ConflictCard(conflict: c, favoriteId: detail.id) }
+            ScrollView { ConflictCard(conflict: c, favoriteId: detail.id, otherFirst: true) }
                 .frame(maxHeight: 200)
                 .fixedSize(horizontal: false, vertical: true)
         }

@@ -470,6 +470,8 @@ struct ConflictCard: View {
     @Environment(AppEnvironment.self) private var env
     let conflict: ConflictInfo
     let favoriteId: String
+    /// `a` is the text this device has now. Above an editor that holds it, the other one comes first.
+    var otherFirst = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -478,8 +480,9 @@ struct ConflictCard: View {
                 Text("Edited on both devices").font(.system(size: 13, weight: .semibold))
             }
             Text("Both versions are safe. Choose the one to keep.").font(.system(size: 12.5)).foregroundStyle(LP.muted)
+            if otherFirst { version(conflict.b, choice: .b) }
             version(conflict.a, choice: .a)
-            version(conflict.b, choice: .b)
+            if !otherFirst { version(conflict.b, choice: .b) }
             Button("Keep both as separate favorites") { ActivityLog.ui("Tapped Keep both as separate favorites"); Task { await env.library.resolveConflict(id: favoriteId, choice: .keepBoth) } }
                 .buttonStyle(.textPill)
         }

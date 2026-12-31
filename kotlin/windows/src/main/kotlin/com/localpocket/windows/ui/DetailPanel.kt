@@ -100,10 +100,14 @@ fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
         if (expanded) return@Column
         if (editing) {
             // The editor takes the whole panel; collection, tags and notes are back after it.
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+            // In a low window the editor keeps the larger part.
+            val conflictHeight = minOf(200.dp, maxHeight * 0.4f)
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ConflictAboveText(env, d)
+                ConflictAboveText(env, d, maxHeight = conflictHeight)
                 BodyEditor(lib, d, Modifier.weight(1f))
                 Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BodyEditorButtons(lib, d.id) }
+            }
             }
             return@Column
         }
@@ -294,7 +298,7 @@ private fun MediaCard(d: FavoriteDetail, play: (() -> Unit)?) {
 
 /** "Edited on both devices": both versions are kept until the user picks one. */
 @Composable
-internal fun ConflictCard(env: AppEnv, conflict: ConflictInfo, id: String) {
+internal fun ConflictCard(env: AppEnv, conflict: ConflictInfo, id: String, otherFirst: Boolean = false) {
     val c = Fave.colors
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(FaveShape.radiusL)
@@ -304,7 +308,9 @@ internal fun ConflictCard(env: AppEnv, conflict: ConflictInfo, id: String) {
             Ic(Icons.Filled.Warning, c.coral, 14.dp); Txt(t("Edited on both devices"), 13f, FontWeight.SemiBold)
         }
         Txt(t("Both versions are safe. Choose the one to keep."), 12.5f, color = c.muted)
-        for ((v, choice) in listOf(conflict.a to ConflictChoice.A, conflict.b to ConflictChoice.B)) Version(v) { scope.launch { env.library.resolveConflict(id, choice) } }
+        // `a` is the text this device has now. Above an editor that holds it, the other one comes first.
+        val versions = listOf(conflict.a to ConflictChoice.A, conflict.b to ConflictChoice.B).let { if (otherFirst) it.reversed() else it }
+        for ((v, choice) in versions) Version(v) { scope.launch { env.library.resolveConflict(id, choice) } }
         Pill(t("Keep both as separate favorites"), PillKind.TEXT, tag = "conflict.keepBoth") { scope.launch { env.library.resolveConflict(id, ConflictChoice.KEEP_BOTH) } }
     }
 }

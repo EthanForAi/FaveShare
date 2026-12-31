@@ -133,7 +133,7 @@ final class TextEditingTests: XCTestCase {
     }
 
     func test_text_typed_during_a_save_is_kept() async throws {
-        // Case: type "Bake at 175", Save, and before it is done type the old "Bake at 180" again; select Script.
+        // Case: type "Bake at 175", Save, and before it is done type the old "Bake at 180" again and Save again; select Script.
         // Expected: "Bake at 175" is saved and "Bake at 180" is kept as unsaved text.
         let (core, env, first, second) = try await make()
         let lib = env.library
@@ -142,6 +142,7 @@ final class TextEditingTests: XCTestCase {
         async let saving: Void = lib.saveBodyDraft(id: first)
         await Task.yield()
         lib.setBodyDraft(id: first, text: "Bake at 180")
+        await lib.saveBodyDraft(id: first)
         await saving
         await select(second, env)
         let saved = try await core.favorite(id: first).body

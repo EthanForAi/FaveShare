@@ -408,8 +408,15 @@ class LibraryModel(
     suspend fun saveBodyDraft(id: String) {
         val draft = bodyDrafts[id] ?: return
         // Nothing typed, nothing written: it could only replace what another device changed meanwhile.
-        if (!draft.changed) { bodyDrafts.remove(id); return }
-        val text = draft.value.text
+        if (!draft.changed && id !in savingBodies) { bodyDrafts.remove(id); return }
+        // A second Save while one is running does nothing: what was typed since stays open.
+        if (!savingBodies.add(id)) return
+        try { writeBodyDraft(id, draft.value.text) } finally { savingBodies.remove(id) }
+    }
+
+    private val savingBodies = mutableSetOf<String>()
+
+    private suspend fun writeBodyDraft(id: String, text: String) {
         if (!updateBody(id, text)) return
         // The saved text is read back first; otherwise the old one shows for a moment.
         if (selection == setOf(id)) loadDetail()

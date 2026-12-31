@@ -80,12 +80,12 @@ internal fun BodyEditor(lib: LibraryModel, d: FavoriteDetail, modifier: Modifier
 
 /**
  * "Edited on both devices" stays in sight above the text: saving an edit settles the conflict, so
- * the other version must have been seen.
+ * the version it would replace is the first thing here.
  */
 @Composable
-internal fun ConflictAboveText(env: AppEnv, d: FavoriteDetail, modifier: Modifier = Modifier) {
+internal fun ConflictAboveText(env: AppEnv, d: FavoriteDetail, modifier: Modifier = Modifier, maxHeight: Dp = 200.dp) {
     val conflict = d.conflict ?: return
-    Box(modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState())) { ConflictCard(env, conflict, d.id) }
+    Box(modifier.fillMaxWidth().heightIn(max = maxHeight).verticalScroll(rememberScrollState())) { ConflictCard(env, conflict, d.id, otherFirst = true) }
 }
 
 @Composable

@@ -1,5 +1,9 @@
 package com.localpocket.windows
 
+import com.localpocket.core.DeviceKind
+import com.localpocket.core.FaveCore
+import com.localpocket.shared.fake.FakeCore
+import kotlinx.coroutines.CompletableDeferred
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Modifier
@@ -131,7 +135,7 @@ class TextEditingTest {
         onNodeWithTag("detail.edit").performClick()
         app.fake.simulateConflict(id, "Ann's iPhone", "Thursdays 14:00")
         waitForTag("conflict")
-        onNodeWithText("Thursdays 14:00").assertExists()
+        onNodeWithText("Thursdays 14:00").assertIsDisplayed()   // the one a Save would replace, without scrolling
         onNodeWithTag("detail.bodyEditor").assertExists()
         onNodeWithTag("detail.expand").performClick()
         waitForTag("detail.expanded")
@@ -174,8 +178,8 @@ class TextEditingTest {
     }
 
     @Test fun keysComeBackAfterASheet() = runComposeUiTest {
-        // Case: Expand, open New favorite, Esc, Esc; the same while editing, typing after the first Esc.
-        // Expected: the first Esc closes the sheet, the second collapses; while editing the typed text lands in the editor.
+        // Case: Expand, open New favorite, Esc, Esc; the same while editing, Backspace after the first Esc.
+        // Expected: the first Esc closes the sheet, the second collapses; while editing Backspace takes the last letter of the text.
         val app = TestApp(); show(app)
         val id = open("School pickup", app)
         onNodeWithTag("detail.expand").performClick()
@@ -193,24 +197,58 @@ class TextEditingTest {
         onNodeWithTag("detail.expand").performClick()
         waitForTag("detail.expanded")
         sheetAndEscape()
-        onNodeWithTag("detail.bodyEditor").assertIsFocused()
-        assertEquals("Tuesdays 15:30, gate B", app.env.library.bodyDrafts[id]?.value?.text)
+        onNodeWithTag("detail.bodyEditor").assertIsFocused().performKeyInput { pressKey(Key.MoveEnd); pressKey(Key.Backspace) }
+        waitFor { app.env.library.bodyDrafts[id]?.value?.text == "Tuesdays 15:30, gate " }
+    }
+
+    /** A library that takes its time: a changed text is written when the test says so. */
+    private class SlowCore(val fake: FakeCore) : FaveCore by fake {
+        val write = CompletableDeferred<Unit>()
+        var writing = false
+        override suspend fun update(id: String, title: String?, body: String?, notes: String?) {
+            if (body != null) { writing = true; write.await() }
+            fake.update(id, title, body, notes)
+        }
     }
 
     @Test fun collapsingRightAfterSaveShowsNoError() = runComposeUiTest {
-        // Case: edit expanded, Save and Collapse in the same moment.
+        // Case: edit expanded, click Save, click Collapse before the text is written.
         // Expected: the text is saved, the editor closes, the only toast is "Saved".
-        val app = TestApp(); show(app)
+        val slow = SlowCore(FakeCore("Ann's PC", DeviceKind.WINDOWS))
+        val app = TestApp(slow); show(app)
         val id = open("School pickup", app)
         onNodeWithTag("detail.expand").performClick()
         waitForTag("detail.expanded")
         onNodeWithTag("detail.edit").performClick()
         onNodeWithTag("detail.bodyEditor").performTextReplacement("Wednesdays")
         val before = app.env.toasts.log.size
-        runOnIdle { app.env.library.saveOpenBody(id); app.env.library.expandText(false) }
+        onNodeWithTag("detail.saveBody").performClick()
+        waitFor { slow.writing }
+        onNodeWithTag("detail.collapse").performClick()
+        waitGone("detail.expanded")
+        slow.write.complete(Unit)
         waitFor { app.env.library.bodyDrafts.isEmpty() }
         assertEquals("Wednesdays", core { app.core.favorite(id) }.body)
         assertEquals(listOf("Saved"), app.env.toasts.log.drop(before))
+    }
+
+    @Test fun textTypedDuringASaveIsKept() = runComposeUiTest {
+        // Case: type "Wednesdays", Save; before it is written type the old text again and Save again; then select another favorite.
+        // Expected: "Wednesdays" is saved, the old text is kept as unsaved text.
+        val slow = SlowCore(FakeCore("Ann's PC", DeviceKind.WINDOWS))
+        val app = TestApp(slow); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.edit").performClick()
+        onNodeWithTag("detail.bodyEditor").performTextReplacement("Wednesdays")
+        onNodeWithTag("detail.saveBody").performClick()
+        waitFor { slow.writing }
+        onNodeWithTag("detail.bodyEditor").performTextReplacement("Tuesdays 15:30, gate B")
+        onNodeWithTag("detail.saveBody").performClick()
+        slow.write.complete(Unit)
+        waitFor { core { app.core.favorite(id) }.body == "Wednesdays" }
+        waitFor { app.env.library.bodyDrafts[id]?.original == "Wednesdays" }
+        open("Router admin", app)
+        assertEquals("Tuesdays 15:30, gate B", app.env.library.bodyDrafts[id]?.value?.text)
     }
 
     @Test fun whatEndsExpanded() = runComposeUiTest {

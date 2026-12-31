@@ -102,6 +102,8 @@ final class LibraryModel {
     /// favoriteId → its unsaved text. An entry means the editor is open for it.
     private(set) var bodyDrafts: [String: BodyDraft] = [:]
 
+    @ObservationIgnored private var savingBodies: Set<String> = []
+
     /// The selected text fills the whole window. Selecting anything else ends it.
     private(set) var textExpanded = false
 
@@ -131,7 +133,9 @@ final class LibraryModel {
 
     /// Saves the open text. It stays open when it could not be saved, so nothing typed is lost.
     func saveBodyDraft(id: String) async {
-        guard let draft = bodyDrafts[id] else { return }
+        // A second Save while one is running does nothing: what was typed since stays open.
+        guard let draft = bodyDrafts[id], savingBodies.insert(id).inserted else { return }
+        defer { savingBodies.remove(id) }
         // Nothing typed, nothing written: it could only replace what another device changed meanwhile.
         guard draft.changed else { bodyDrafts[id] = nil; return }
         guard await updateBody(id: id, body: draft.text) else { return }
