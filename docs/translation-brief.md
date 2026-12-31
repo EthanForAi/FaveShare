@@ -5,7 +5,8 @@ company details for forms) and shares them in two taps from a Mac or iPhone. Fav
 between the user's own Mac and iPhone over their Wi-Fi, end-to-end encrypted. No account, no cloud.
 The Mac app also has Clipboard History and a Quick panel (⌘⇧V).
 
-Work in a scratch folder (call it L10N) prepared with `python3 scripts/l10n_merge.py --extract L10N`,
+New strings for one feature: follow the rules below and write one file for `scripts/strings add` (it checks them).
+For a whole new language, work in a scratch folder (call it L10N) prepared with `python3 scripts/l10n_merge.py --extract L10N`,
 which writes `source.json` (every string to translate) and `store-en.json` (the English App Store text).
 
 ## Your two outputs

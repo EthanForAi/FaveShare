@@ -21212,6 +21212,9 @@
         }
       }
     },
+    "Mac App Store": {
+      "shouldTranslate": false
+    },
     "Move them to Unsorted": {
       "localizations": {
         "ar": {

@@ -17,6 +17,7 @@ scripts/dev doctor           # is this checkout current and able to build
 scripts/dev setup            # once in a new worktree
 scripts/dev check            # tests for what you changed; --dry-run shows which
 scripts/dev shots            # pictures of every Mac screen
+scripts/strings check        # all wording in all 21 languages; `find` and `add` too
 scripts/release status       # what is public, and what users don't have yet
 scripts/device-logs.sh tail  # activity log of a connected iPhone (development build)
 ```
@@ -30,8 +31,9 @@ For a single command, first `source scripts/env.sh` (cargo is not on the default
   remove them. At most two or three worktrees should build at once; each needs 15 to 20 GB.
 - Bugs: use the `fix` skill. Reproduce with a failing test first.
 - Releases: use the `release` skill. It stops for the user before every public step.
-- Features: test every path and how the feature interacts with existing ones (Only me / Team, History, Send to …,
-  offline, subscription). Each test says `// Case:` and `// Expected:` with exact outcomes. Never weaken a test to pass.
+- Features: use the `feature` skill. Agree on what it does before writing code. Test every path and how the feature
+  interacts with existing ones (Only me / Team, History, Send to …, offline, subscription). Each test says `// Case:`
+  and `// Expected:` with exact outcomes. Never weaken a test to pass.
 - A change in one app usually belongs in its sibling too: iPhone ↔ Android, Mac ↔ Windows.
 - Done means `scripts/dev check` passes. Say plainly what was not verified, above all on real devices.
 
@@ -54,4 +56,5 @@ worktrees or user data.
 ## Words
 
 Say **Team** and **Only me**, not Family or Private. A Team has no roles; everyone is trusted equally. Text exists in
-English, Simplified and Traditional Chinese: add all three.
+English, Simplified and Traditional Chinese: add all three. The apps have 21 languages: add new text to all of them with
+`scripts/strings add`.

@@ -462,6 +462,7 @@
     <string name="locked_notes_skipped_x">Locked notes skipped: %1$d</string>
     <string name="logs_from_my_devices">Logs from my devices</string>
     <string name="mac">Mac</string>
+    <string name="mac_app_store">Mac App Store</string>
     <string name="mac_away">Mac away</string>
     <string name="mac_on_wi_fi">Mac on Wi-Fi</string>
     <string name="mac_removes_this_iphone">Mac removes this iPhone</string>
