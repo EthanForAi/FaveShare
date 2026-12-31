@@ -6,7 +6,8 @@
 #   scripts/build-core-kotlin.sh [debug|release] [--if-needed] [--targets "t1 t2 ..."]
 #
 #   --targets    space-separated Rust targets (default: all four below). The host target
-#                aarch64-apple-darwin is always built (bindings are generated from it).
+#                aarch64-apple-darwin is always built (bindings are generated from it). On Linux
+#                (CI) x86_64-unknown-linux-gnu takes its place.
 #   --if-needed  do nothing when every requested library and the bindings exist and are newer
 #                than every core source.
 #
@@ -14,6 +15,7 @@
 #   kotlin/core/build/generated/uniffi/com/localpocket/core/ffi/lp_ffi.kt   bindings
 #   kotlin/android/src/main/jniLibs/{arm64-v8a,x86_64}/liblp_ffi.so          Android
 #   kotlin/core/build/generated/jna/darwin-aarch64/liblp_ffi.dylib          Mac (JVM tests, desktop app)
+#   kotlin/core/build/generated/jna/linux-x86-64/liblp_ffi.so               Linux (JVM tests in CI)
 #   kotlin/core/build/generated/jna/win32-x86-64/lp_ffi.dll                 Windows desktop app
 #
 # Targets and linkers:
@@ -48,6 +50,10 @@ JNI_DIR="$KT/android/src/main/jniLibs"
 
 read -r -a TARGETS <<< "$TARGETS_ARG"
 HOST=aarch64-apple-darwin
+if [[ "$(uname -s)" == Linux ]]; then
+  HOST=x86_64-unknown-linux-gnu
+  TARGETS=("${TARGETS[@]/#aarch64-apple-darwin/$HOST}")   # Gradle asks for the Mac's by name
+fi
 [[ " ${TARGETS[*]} " == *" $HOST "* ]] || TARGETS=("$HOST" "${TARGETS[@]}")
 
 case "$PROFILE" in
@@ -58,6 +64,7 @@ esac
 out_of() {
   case "$1" in
     aarch64-apple-darwin) echo "$JNA_DIR/darwin-aarch64/liblp_ffi.dylib" ;;
+    x86_64-unknown-linux-gnu) echo "$JNA_DIR/linux-x86-64/liblp_ffi.so" ;;
     x86_64-pc-windows-gnu) echo "$JNA_DIR/win32-x86-64/lp_ffi.dll" ;;
     aarch64-linux-android) echo "$JNI_DIR/arm64-v8a/liblp_ffi.so" ;;
     x86_64-linux-android) echo "$JNI_DIR/x86_64/liblp_ffi.so" ;;

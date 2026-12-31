@@ -1,0 +1,93 @@
+# FaveShare for Android on Linux: the tests of the shared Kotlin code (with the real Rust core) and of
+# the Android app, then the release APK, unsigned. The same command as on a developer's Mac:
+# scripts/dev check --android, which runs only what the changed files need. The Rust core's own tests
+# run in windows.yml.
+#
+# Nothing here needs secrets; no server is involved.
+name: Android
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'core/**'
+      - 'kotlin/**'
+      - '!kotlin/windows/screenshots/**'
+      - 'scripts/dev'
+      - 'scripts/build-core-kotlin.sh'
+      - 'scripts/env*.sh'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same PR replaces the run in progress.
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_INCREMENTAL: '0'
+      NDK_VERSION: 28.2.13676358   # the one the releases are built with (scripts/env-kotlin.sh)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # scripts/dev compares with the point where the branch left main
+
+      - name: What the changed files need
+        id: plan
+        env:
+          BASE: ${{ github.base_ref || 'main' }}
+        run: |
+          base="origin/$BASE"
+          all=""   # main, and a change of this workflow or of the core build: everything
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] ||
+             ! git diff --quiet "$base...HEAD" -- .github/workflows/android.yml scripts/build-core-kotlin.sh 'scripts/env*.sh'; then all=--all; fi
+          echo "args=--android --base $base $all" >> "$GITHUB_OUTPUT"
+          scripts/dev check --android --base "$base" $all --dry-run | tee plan.txt
+          grep -q '^  kotlin ' plan.txt && echo "needed=yes" >> "$GITHUB_OUTPUT" || true
+          rm plan.txt
+
+      - name: Tools
+        if: steps.plan.outputs.needed
+        run: |
+          rustup target add aarch64-linux-android x86_64-linux-android
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          rustc --version && df -h / | tail -1
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.plan.outputs.needed
+
+      - name: Tests
+        if: steps.plan.outputs.needed
+        # A virtual screen: Compose asks for its resolution when it reads a translated string.
+        run: xvfb-run -a scripts/dev check ${{ steps.plan.outputs.args }}
+
+      # Not signed: the upload key never leaves the developer's Mac.
+      - name: Release APK
+        if: steps.plan.outputs.needed
+        working-directory: kotlin
+        run: |
+          ./gradlew --console=plain :android:assembleRelease
+          unzip -l android/build/outputs/apk/release/android-release-unsigned.apk | grep -E 'lib/(arm64-v8a|x86_64)/liblp_ffi.so' | tee libs.txt
+          [ "$(wc -l < libs.txt)" = 2 ]
+
+      - name: Keep the logs of a failed run
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-logs
+          path: |
+            core/target/dev/*.log
+            kotlin/*/build/reports/tests/**
+          retention-days: 3

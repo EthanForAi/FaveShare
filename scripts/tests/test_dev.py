@@ -82,6 +82,14 @@ class PlanTests(unittest.TestCase):
         names = [s.name for lane in dev.lanes_for(dev.only_apple(full)) for s in lane]
         self.assertEqual(names, ["swift LocalPocketRustCore", "Mac project", "Mac app tests", "iOS project", "iOS app tests"])
 
+    def test_android_only_drops_everything_but_android_and_its_kotlin(self):
+        # Case: the bridge changed (it reaches everything), with --android as in CI; then Windows code alone.
+        # Expected: the core, shared and Android modules, no Rust, Swift, Windows or script tests; then nothing.
+        full = plan("core/crates/lp-ffi/src/types.rs", "scripts/dev")
+        names = [s.name for lane in dev.lanes_for(dev.only_android(full)) for s in lane]
+        self.assertEqual(names, ["kotlin core", "kotlin shared", "kotlin android"])
+        self.assertFalse(any(dev.lanes_for(dev.only_android(plan("kotlin/windows/src/a.kt")))))
+
     def test_testkit_only_with_lp_sync(self):
         # Case: only lp-model's tests run. Expected: no lp-sync feature (cargo would refuse it).
         rust = dev.lanes_for(plan("core/crates/lp-model/tests/a.rs"))[0]
