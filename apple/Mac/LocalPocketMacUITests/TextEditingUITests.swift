@@ -66,6 +66,9 @@ final class TextEditingUITests: XCTestCase {
         editor.click()
         app.typeKey(.return, modifierFlags: .command)
         XCTAssertTrue(editor.waitForNonExistence(timeout: 5))
+        Thread.sleep(forTimeInterval: 0.7)
+        app.typeText("x")   // goes to the list, not into the title
+        wait(title, "value == %@", "School pickup")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value == %@", "Gate C!")).firstMatch.waitForExistence(timeout: 5))
     }
 

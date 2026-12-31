@@ -293,6 +293,31 @@ final class TextEditingTests: XCTestCase {
         window.contentView = nil
     }
 
+    func test_the_list_has_the_keyboard_after_the_editor_closes() async throws {
+        // Case: Edit text in the panel, Save; Edit text, Cancel. Each time the title takes the keyboard 100 ms later (as SwiftUI does when the view that had it goes away).
+        // Expected: the list has the keyboard both times, so the next letter cannot replace the title.
+        let (_, env, first, _) = try await make()
+        let lib = env.library
+        let (window, list) = try await mainWindow(env)
+        func fields(_ v: NSView) -> [NSTextField] { ((v as? NSTextField).map { [$0] } ?? []) + v.subviews.flatMap(fields) }
+        let title = try XCTUnwrap(fields(window.contentView!).first { $0.isEditable && $0.stringValue == "Pie" }, "no title field")
+        for save in [true, false] {
+            lib.beginEditingBody(lib.detail!)
+            await settle(700)
+            if save {
+                lib.setBodyDraft(id: first, text: "Bake at 175")
+                await lib.saveBodyDraft(id: first)
+            } else {
+                lib.cancelEditingBody(id: first)
+            }
+            await settle(100)
+            window.makeFirstResponder(title)
+            await settle(700)
+            XCTAssertTrue(window.firstResponder === list, "after \(save ? "Save" : "Cancel") the keyboard is in \(String(describing: window.firstResponder))")
+        }
+        window.contentView = nil
+    }
+
     func test_a_cursor_outside_the_text_is_ignored() async throws {
         // Case: the stored cursor lies behind the end (text of an input method, not confirmed yet), then Expand.
         // Expected: the expanded editor opens with the whole text and takes typing.

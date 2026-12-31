@@ -135,21 +135,27 @@ private struct EditorKeyboard: NSViewRepresentable {
 }
 
 /// Holds the keyboard while a text is only read over the whole window. A disabled list keeps it
-/// otherwise, and Delete asked about deleting the favorite. The list has it back after Collapse.
+/// otherwise, and Delete asked about deleting the favorite. After Collapse, Save and Cancel the
+/// list has it; left alone, SwiftUI gives it to the title, and the next letter replaces that.
 /// Always in the window: SwiftUI takes a removed view away too late to give anything back.
 struct ReaderKeyboard: NSViewRepresentable {
-    let expanded: Bool
-    let editing: Bool
+    /// The selected favorite, whether its text fills the window and whether it is being edited.
+    struct Shown: Equatable {
+        var id: String?
+        var expanded = false
+        var editing = false
+        var reading: Bool { expanded && !editing }
+    }
+    let shown: Shown
 
     func makeNSView(context: Context) -> Holder { Holder() }
-    func updateNSView(_ view: Holder, context: Context) { view.show(expanded: expanded, editing: editing) }
+    func updateNSView(_ view: Holder, context: Context) { view.show(shown) }
 
     final class Holder: NSView {
-        private weak var before: NSView?
-        private var expanded = false
-        private var reading = false
+        private var shown = Shown()
+        private var work: Task<Void, Never>?
 
-        override var acceptsFirstResponder: Bool { reading }
+        override var acceptsFirstResponder: Bool { shown.reading }
         override var canBecomeKeyView: Bool { false }
         override func hitTest(_ point: NSPoint) -> NSView? { nil }
         /// Tab and Esc go on to the buttons. Other keys have no meaning here: dropped, without a beep.
@@ -157,24 +163,31 @@ struct ReaderKeyboard: NSViewRepresentable {
             if [48, 53].contains(event.keyCode) { super.keyDown(with: event) }
         }
 
-        func show(expanded: Bool, editing: Bool) {
-            let reading = expanded && !editing
-            guard expanded != self.expanded || reading != self.reading else { return }
-            if expanded, !self.expanded { before = window?.firstResponder as? NSView }
-            self.expanded = expanded
-            self.reading = reading
-            // After this update: the list below is enabled or disabled by it.
-            DispatchQueue.main.async { [weak self] in
-                guard let self, let window = self.window else { return }
-                if self.reading {
-                    window.makeFirstResponder(self)
-                } else if !self.expanded, !editing {
-                    // Not from a field that is being typed in.
-                    if let t = window.firstResponder as? NSTextView, t.isEditable { return }
-                    window.makeFirstResponder(self.before?.window === window && !(self.before is NSText) ? self.before : self.list(in: window))
+        func show(_ now: Shown) {
+            guard now != shown else { return }
+            let old = shown
+            shown = now
+            work?.cancel()
+            if now.reading {
+                // After this update: the list below is disabled by it.
+                work = Task { [weak self] in
+                    guard let self, !Task.isCancelled else { return }
+                    self.window?.makeFirstResponder(self)
+                }
+            } else if !now.expanded, !now.editing, old.expanded || (old.editing && old.id == now.id), !typingInField {
+                work = Task { [weak self] in
+                    // As long as the editor insists when it opens, for the same reason.
+                    for _ in 0..<20 {
+                        guard let self, !Task.isCancelled, let window = self.window else { return }
+                        if let list = self.list(in: window), window.firstResponder !== list { window.makeFirstResponder(list) }
+                        try? await Task.sleep(for: .milliseconds(25))
+                    }
                 }
             }
         }
+
+        /// The user is in the search field or another field: it keeps the keyboard.
+        private var typingInField: Bool { (window?.firstResponder as? NSTextView)?.isFieldEditor ?? false }
 
         /// The favorites: the larger of the two lists, the other one is the sidebar.
         private func list(in window: NSWindow) -> NSTableView? {

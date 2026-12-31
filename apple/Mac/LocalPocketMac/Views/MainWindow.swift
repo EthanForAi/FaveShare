@@ -32,7 +32,8 @@ struct MainWindow: View {
         .accessibilityHidden(lib.expandedDetail != nil)
         .overlay { if let d = lib.expandedDetail { ExpandedTextView(detail: d) } }
         .background {
-            ReaderKeyboard(expanded: lib.expandedDetail != nil, editing: lib.detail.map { lib.bodyDrafts[$0.id] != nil } ?? false)
+            let id = lib.detail?.id
+            ReaderKeyboard(shown: .init(id: id, expanded: lib.expandedDetail != nil, editing: id.map { lib.bodyDrafts[$0] != nil } ?? false))
         }
         .toolbar {
             ToolbarItem(placement: .automatic) {
