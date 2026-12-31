@@ -178,6 +178,7 @@
     <string name="code">Mã</string>
     <string name="code_x">Mã %1$s</string>
     <string name="code_from_devices_add_my_device_like_07f851">Mã từ Thiết bị › Thêm thiết bị của tôi, như K7Q2-M9XD</string>
+    <string name="collapse">Thu gọn</string>
     <string name="collection">Bộ sưu tập</string>
     <string name="collection_deleted">Đã xóa bộ sưu tập</string>
     <string name="collection_deleted_its_favorites_are_in_8e9eb0">Đã xóa bộ sưu tập. Các mục yêu thích của bộ sưu tập nằm trong Đã xóa gần đây.</string>
@@ -305,6 +306,7 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">Mọi người trong nhóm đều thấy bộ sưu tập này và có thể thêm vào.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">Mọi thứ bạn sao chép sẽ nằm ở đây trong %1$s. Các tệp lớn được giữ dưới dạng tham chiếu, nên một video 1,3 GB chỉ tốn 0 byte.</string>
     <string name="exclude">Loại trừ</string>
+    <string name="expand">Mở rộng</string>
     <string name="export_activity_log">Xuất nhật ký hoạt động…</string>
     <string name="export">Xuất…</string>
     <string name="faveshare_can_t_open_its_library">FaveShare không thể mở thư viện của mình</string>

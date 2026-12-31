@@ -178,6 +178,7 @@
     <string name="code">코드</string>
     <string name="code_x">코드 %1$s</string>
     <string name="code_from_devices_add_my_device_like_07f851">기기 › 내 기기 추가의 코드(예: K7Q2-M9XD)</string>
+    <string name="collapse">축소</string>
     <string name="collection">컬렉션</string>
     <string name="collection_deleted">컬렉션 삭제됨</string>
     <string name="collection_deleted_its_favorites_are_in_8e9eb0">컬렉션이 삭제되었습니다. 해당 즐겨찾기는 최근 삭제된 항목에 있습니다.</string>
@@ -305,6 +306,7 @@
     <string name="everyone_in_your_team_sees_this_c5ca91">팀의 모든 사람이 이 컬렉션을 보고 항목을 추가할 수 있습니다.</string>
     <string name="everything_you_copy_lands_here_for_x_big_86ebe9">복사한 모든 항목이 %1$s 동안 여기에 저장됩니다. 큰 파일은 포인터로만 보관되므로 1.3GB 동영상도 0바이트만 사용합니다.</string>
     <string name="exclude">제외</string>
+    <string name="expand">확대</string>
     <string name="export_activity_log">활동 기록 내보내기…</string>
     <string name="export">내보내기…</string>
     <string name="faveshare_can_t_open_its_library">FaveShare에서 보관함을 열 수 없음</string>

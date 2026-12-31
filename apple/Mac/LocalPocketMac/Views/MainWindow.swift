@@ -18,6 +18,7 @@ struct MainWindow: View {
         NavigationSplitView {
             SidebarView()
                 .navigationSplitViewColumnWidth(min: 200, ideal: 216, max: 280)
+                .toolbar(removing: lib.expandedDetail == nil ? nil : .sidebarToggle)
         } detail: {
             screen
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -26,6 +27,10 @@ struct MainWindow: View {
                 // grey, which showed as a seam above the list in dark mode.
                 .toolbarBackground(LP.surface, for: .windowToolbar)
         }
+        // Covered by an expanded text: no arrow or Delete key may reach the list below it.
+        .disabled(lib.expandedDetail != nil)
+        .accessibilityHidden(lib.expandedDetail != nil)
+        .overlay { if let d = lib.expandedDetail { ExpandedTextView(detail: d) } }
         .toolbar {
             ToolbarItem(placement: .automatic) {
                 StatusPill(env.status.pill.text, tint: env.status.pillColor)
