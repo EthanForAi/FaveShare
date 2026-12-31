@@ -1,0 +1,223 @@
+#!/usr/bin/env python3
+"""The words people see, in all 21 languages of the apps.
+
+  scripts/strings check               every string in every language, placeholders kept, Kotlin files up to date,
+                                      and every string in the built iPhone and Mac code has a translation
+  scripts/strings find TEXT           strings with these words, in English or Chinese: reuse before adding
+  scripts/strings add FILE.json       add new strings, then write the Kotlin files
+
+FILE.json:
+  {"Send link": {"in": ["iphone", "mac"], "comment": "Button: opens the share sheet",
+                 "de": "Link senden", "zh-Hans": "发送链接", ... all 20 languages}}
+
+"in" says where it is used. Android reads the iPhone catalog and Windows the Mac one, so "iphone" and "mac" are
+enough for text that is the same on phones and on computers. "android" and "windows" are for words only they need,
+"share" is the share sheet of the iPhone. How to translate: docs/translation-brief.md.
+
+Exit codes: 0 fine, 1 something is missing or wrong, 2 wrong usage.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CATALOGS = {
+    "iphone": "apple/iOS/LocalPocketiOS/Resources/Localizable.xcstrings",
+    "mac": "apple/Mac/LocalPocketMac/Resources/Localizable.xcstrings",
+    "share": "apple/iOS/ShareExtension/Localizable.xcstrings",
+    "android": "kotlin/android/l10n/Android.xcstrings",
+    "windows": "kotlin/windows/src/main/resources/strings/Windows.xcstrings",
+}
+LANGUAGES = ("ar de es fr hi id it ja ko ms nl pl pt-BR ru th tr uk vi zh-Hans zh-Hant").split()   # and English
+EXPORTS = ("l10n_export_kotlin.py", "l10n_export_android.py")
+# Which catalog the code of a build target reads.
+TARGETS = {"LocalPocketiOS": "iphone", "ShareExtension": "share", "LocalPocketMac": "mac", "LocalPocketMacAppStore": "mac"}
+PLACEHOLDER = re.compile(r"%(?:(\d+)\$)?(lld|ld|llu|lu|d|i|u|@|\.\d+f|f|s|%)")
+
+
+def read(name: str, root: Path = ROOT) -> dict:
+    return json.loads((root / CATALOGS[name]).read_text(encoding="utf-8"))
+
+
+def placeholders(text: str) -> tuple[list[str], bool]:
+    """Their kinds in order, and whether all of them say their position (%1$@)."""
+    found = [(pos, kind) for pos, kind in PLACEHOLDER.findall(text) if kind != "%"]
+    return [k for _, k in found], all(p for p, _ in found)
+
+
+def problem(english: str, text: object) -> str | None:
+    if not isinstance(text, str) or (english.strip() and not text.strip()):
+        return "no text"
+    (want, _), (have, positions) = placeholders(english), placeholders(text)
+    if sorted(want) != sorted(have):
+        return f"placeholders {have} instead of {want}"
+    if want != have and not positions:
+        return "placeholders in another order need positions (%1$@ … %2$lld)"
+    if english.count("**") != text.count("**"):
+        return "** not kept"
+    return None
+
+
+def values(entry: dict) -> dict[str, str | None]:
+    return {lang: (x.get("stringUnit") or {}).get("value") for lang, x in entry.get("localizations", {}).items()}
+
+
+def catalog_problems(catalog: dict) -> list[str]:
+    out = []
+    for key, entry in catalog["strings"].items():
+        if entry.get("shouldTranslate") is False:
+            continue
+        have = values(entry)
+        english = have.get("en") or key
+        missing = [lang for lang in LANGUAGES if lang not in have]
+        if missing:
+            out.append(f"{key!r}: missing in {', '.join(missing) if len(missing) < len(LANGUAGES) else 'every language'}")
+        out += [f"{key!r} [{lang}]: {p}" for lang in LANGUAGES if lang in have and (p := problem(english, have[lang]))]
+    return out
+
+
+def used_in_builds(root: Path = ROOT) -> dict[str, dict[str, str]]:
+    """catalog -> {string: place}, from the lists the Swift compiler writes while building the apps."""
+    newest: dict[tuple[str, str], tuple[float, Path]] = {}
+    for f in root.glob("apple/*/build*/Build/Intermediates.noindex/**/*.stringsdata"):
+        target = re.search(r"/([^/]+)\.build/Objects-normal/", str(f))
+        if target and target[1] in TARGETS:
+            slot, when = (TARGETS[target[1]], f.name), f.stat().st_mtime
+            if slot not in newest or when > newest[slot][0]:   # several builds of one source file: the last one
+                newest[slot] = (when, f)
+    out: dict[str, dict[str, str]] = {}
+    for (name, _), (when, f) in newest.items():
+        data = json.loads(f.read_text(encoding="utf-8"))
+        source = Path(data["source"])
+        if not source.exists() or source.stat().st_mtime > when:
+            continue   # deleted, or changed since: this list is old
+        for x in data.get("tables", {}).get("Localizable", []):
+            out.setdefault(name, {})[x["key"]] = f"{source.name}:{x.get('location', {}).get('startingLine', '?')}"
+    return out
+
+
+def check(_: argparse.Namespace) -> int:
+    bad = 0
+    catalogs = {name: read(name) for name in CATALOGS}
+    for name, catalog in catalogs.items():
+        problems = catalog_problems(catalog)
+        bad += len(problems)
+        print(f"{'✗' if problems else '✓'} {name}: {len(catalog['strings'])} strings, {len(LANGUAGES) + 1} languages")
+        for p in problems[:20]:
+            print(f"    {p}")
+        if len(problems) > 20:
+            print(f"    … and {len(problems) - 20} more")
+    for script in EXPORTS:
+        if subprocess.run([sys.executable, str(ROOT / "scripts" / script), "--check"], capture_output=True).returncode:
+            bad += 1
+            print(f"✗ Kotlin files are older than the catalogs: python3 scripts/{script}")
+    used = used_in_builds()
+    for name in ("iphone", "mac", "share"):
+        if name not in used:
+            print(f"- {name}: not built here, so its code was not compared")
+            continue
+        lost = {k: at for k, at in used[name].items() if k.strip() and k not in catalogs[name]["strings"]}
+        bad += len(lost)
+        print(f"{'✗' if lost else '✓'} {name}: {len(used[name])} strings in the code")
+        for k, at in lost.items():
+            print(f"    {k!r} ({at}) is in no language but English")
+    return 1 if bad else 0
+
+
+def seen_in(names: list[str]) -> list[str]:
+    """The apps that show a string of these catalogs."""
+    also = {"iphone": ["iphone", "android"], "mac": ["mac", "windows"]}
+    return list(dict.fromkeys(app for name in names for app in also.get(name, [name])))
+
+
+def matches(words: str, text: str | None) -> bool:
+    """Whole words from the start of a word on: "move" finds "Moved to", not "Removed". Chinese has no word breaks."""
+    return bool(text) and re.search((r"\b" if words[:1].isascii() else "") + re.escape(words), text, re.I) is not None
+
+
+def find(a: argparse.Namespace) -> int:
+    hits: dict[str, tuple[list[str], dict]] = {}
+    for name in CATALOGS:
+        for key, entry in read(name)["strings"].items():
+            v = values(entry)
+            if any(matches(a.text, t) for t in (key, v.get("en"), v.get("zh-Hans"), v.get("zh-Hant"))):
+                hits.setdefault(key, ([], v))[0].append(name)
+    for key, (names, v) in hits.items():
+        print(f"{key!r}  [{', '.join(seen_in(names))}]\n    {v.get('zh-Hans')} · {v.get('zh-Hant')}")
+    print(f"{len(hits)} strings")
+    return 0 if hits else 1
+
+
+def insert(strings: dict, key: str, entry: dict) -> dict:
+    """The new string goes behind its alphabetical neighbour: branches that add strings then rarely collide."""
+    before = max((k for k in strings if k < key), default=None)
+    out = {} if before is not None else {key: entry}
+    for k, v in strings.items():
+        out[k] = v
+        if k == before:
+            out[key] = entry
+    return out
+
+
+def merge(new: dict, catalogs: dict[str, dict], replace: bool) -> list[str]:
+    """Puts the strings into the catalogs; returns what is wrong, and then nothing may be written."""
+    wrong = []
+    for key, given in new.items():
+        where, texts = given.get("in") or [], {k: v for k, v in given.items() if k not in ("in", "comment")}
+        if not where or set(where) - set(CATALOGS):
+            wrong.append(f"{key!r}: \"in\" must name some of {', '.join(CATALOGS)}")
+            continue
+        if unknown := set(texts) - set(LANGUAGES) - {"en"}:
+            wrong.append(f"{key!r}: unknown {', '.join(sorted(unknown))}")
+        entry: dict = {"comment": given["comment"]} if given.get("comment") else {}
+        entry["localizations"] = {lang: {"stringUnit": {"state": "translated", "value": texts[lang]}}
+                                  for lang in sorted(texts, key=lambda x: ([*LANGUAGES, "en"] + [x]).index(x))}
+        wrong += catalog_problems({"strings": {key: entry}})
+        for name in where:
+            old = catalogs[name]["strings"].get(key)
+            if old and values(old) != values(entry) and not replace:
+                wrong.append(f"{key!r}: already in {name} with other text; look at it, then use --replace")
+            elif old:
+                catalogs[name]["strings"][key] = {**old, **entry}
+            else:
+                catalogs[name]["strings"] = insert(catalogs[name]["strings"], key, entry)
+    return wrong
+
+
+def add(a: argparse.Namespace) -> int:
+    new = json.loads(Path(a.file).read_text(encoding="utf-8"))
+    catalogs = {name: read(name) for name in CATALOGS}
+    if wrong := merge(new, catalogs, a.replace):
+        print("✗ nothing written\n" + "\n".join(f"    {w}" for w in wrong))
+        return 1
+    touched = {name for given in new.values() for name in given["in"]}
+    for name in touched:
+        (ROOT / CATALOGS[name]).write_text(json.dumps(catalogs[name], ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    for script in EXPORTS:
+        subprocess.run([sys.executable, str(ROOT / "scripts" / script)], check=True, stdout=subprocess.DEVNULL)
+    print(f"✓ {len(new)} strings in {', '.join(sorted(touched))}; Kotlin files written")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("check").set_defaults(run=check)
+    p = sub.add_parser("find")
+    p.add_argument("text")
+    p.set_defaults(run=find)
+    p = sub.add_parser("add")
+    p.add_argument("file")
+    p.add_argument("--replace", action="store_true", help="the string exists with other text: write the new text")
+    p.set_defaults(run=add)
+    a = ap.parse_args()
+    return a.run(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

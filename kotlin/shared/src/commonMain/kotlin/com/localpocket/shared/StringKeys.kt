@@ -470,6 +470,7 @@ object StringKeys {
         "Locked notes skipped: %lld" to "locked_notes_skipped_x",
         "Logs from my devices" to "logs_from_my_devices",
         "Mac" to "mac",
+        "Mac App Store" to "mac_app_store",
         "Mac away" to "mac_away",
         "Mac on Wi-Fi" to "mac_on_wi_fi",
         "Mac removes this iPhone" to "mac_removes_this_iphone",

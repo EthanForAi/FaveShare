@@ -61,6 +61,11 @@ On GitHub, a pull request that touches `core/` or `kotlin/` runs the Windows che
 touches `apple/` or `core/` runs `scripts/dev check --apple` (`apple.yml`), and one that touches `core/` or
 `kotlin/` also runs `scripts/dev check --android` on Linux and builds the release APK, unsigned (`android.yml`).
 
+### Wording
+
+`scripts/strings check` finds strings that lack a language, `find` searches the existing wording, and `add` puts new
+strings into the Apple catalogs and the Kotlin files in one go. `scripts/dev check` runs it after the app tests.
+
 ### Releases
 
 `scripts/release status` lists the public version of every app and the changes since. `scripts/release --help` and

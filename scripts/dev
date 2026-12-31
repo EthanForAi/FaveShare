@@ -124,7 +124,7 @@ class Plan:
         self.crates: set[str] = set()
         self.swift: set[str] = set()
         self.gradle: set[str] = set()
-        self.mac = self.ios = self.scripts = False
+        self.mac = self.ios = self.scripts = self.strings = False
         self.uncovered: list[str] = []
 
 
@@ -135,6 +135,8 @@ def plan_for(files: list[str], crates: dict[str, set[str]], packages: dict[str, 
 
     for f in files:
         part = f.split("/")
+        if f.endswith((".xcstrings", "/strings.xml", "/StringKeys.kt", "/AndroidStrings.kt")) or f.startswith(("scripts/strings", "scripts/l10n_export")):
+            p.strings = True
         if f.startswith("core/crates/") and len(part) > 3:
             crate = part[2]
             if crate not in crates:
@@ -166,12 +168,14 @@ def plan_for(files: list[str], crates: dict[str, set[str]], packages: dict[str, 
             p.uncovered.append(f)
         elif f.startswith("kotlin/"):   # kotlin/core and the Gradle files
             p.gradle |= set(GRADLE_TESTS)
-        elif f == "scripts/dev" or f.startswith(("scripts/tests/", "scripts/release", "release/releases.json")):
+        elif f == "scripts/dev" or f.startswith(("scripts/tests/", "scripts/release", "scripts/strings", "release/releases.json")):
             p.scripts = True
         elif re.fullmatch(r"website/(.*/)?(download|apps)\.html|website/get/index\.html|website/assets/site\.js", f):
             # The download links have tests; how the pages look has none.
             p.scripts = True
             p.uncovered.append(f)
+        elif f.startswith("scripts/l10n_export"):
+            pass   # p.strings above
         elif f.startswith("docs/") or f.endswith(".md") or f.startswith(".claude/"):
             pass
         else:
@@ -196,14 +200,14 @@ def plan_for(files: list[str], crates: dict[str, set[str]], packages: dict[str, 
 def full_plan(crates: dict[str, set[str]]) -> Plan:
     p = Plan()
     p.crates, p.swift, p.gradle = set(crates), set(SWIFT_TESTED), set(GRADLE_TESTS)
-    p.mac = p.ios = p.scripts = True
+    p.mac = p.ios = p.scripts = p.strings = True
     return p
 
 
 def only_apple(p: Plan) -> Plan:
     """The Swift packages and the two Apple apps of a plan, for CI: the Windows run tests the core."""
     q = Plan()
-    q.swift, q.mac, q.ios, q.uncovered = p.swift, p.mac, p.ios, p.uncovered
+    q.swift, q.mac, q.ios, q.strings, q.uncovered = p.swift, p.mac, p.ios, p.strings, p.uncovered
     return q
 
 
@@ -346,6 +350,9 @@ def lanes_for(p: Plan) -> list[list[Step]]:
         if wanted:
             app.append(Step(f"{name} project", ["xcodegen", "generate"], f"apple/{name}", tests=False))
             app.append(Step(f"{name} app tests", xcode_test(name), f"apple/{name}", minutes=40))
+    if p.strings or p.mac or p.ios:
+        # After the apps: their build lists the strings the code uses.
+        (app if app else rust).append(Step("strings", ["scripts/strings", "check"], tests=False))
     return [rust, swift, kotlin, app]
 
 

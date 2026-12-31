@@ -78,6 +78,13 @@ class PlanTests(unittest.TestCase):
         self.assertTrue(p.scripts)
         self.assertEqual(p.uncovered, ["website/download.html"])
 
+    def test_strings_are_checked_after_the_apps_that_use_them(self):
+        # Case: only a translation for Android changed; iPhone code changed.
+        # Expected: the strings check without building an Apple app; the check as the last step after the iPhone app.
+        names = lambda p: [[s.name for s in lane] for lane in dev.lanes_for(p)]
+        self.assertEqual(names(plan("kotlin/android/l10n/Android.xcstrings")), [["strings"], [], ["kotlin android"], []])
+        self.assertEqual(names(plan("apple/iOS/LocalPocketiOS/App/A.swift"))[3], ["iOS project", "iOS app tests", "strings"])
+
     def test_untested_files_are_named(self):
         # Case: files without automatic tests, and documents.
         # Expected: the first are reported, documents are silently fine.
@@ -87,10 +94,10 @@ class PlanTests(unittest.TestCase):
 
     def test_apple_only_drops_rust_and_kotlin(self):
         # Case: the bridge changed (it reaches everything), with --apple as in CI.
-        # Expected: the same Swift packages and both apps, no Rust, Kotlin or script tests.
+        # Expected: the same Swift packages, both apps and then their strings, no Rust, Kotlin or script tests.
         full = plan("core/crates/lp-ffi/src/types.rs", "scripts/dev")
         names = [s.name for lane in dev.lanes_for(dev.only_apple(full)) for s in lane]
-        self.assertEqual(names, ["swift LocalPocketRustCore", "Mac project", "Mac app tests", "iOS project", "iOS app tests"])
+        self.assertEqual(names, ["swift LocalPocketRustCore", "Mac project", "Mac app tests", "iOS project", "iOS app tests", "strings"])
 
     def test_android_only_drops_everything_but_android_and_its_kotlin(self):
         # Case: the bridge changed (it reaches everything), with --android as in CI; then Windows code alone.
