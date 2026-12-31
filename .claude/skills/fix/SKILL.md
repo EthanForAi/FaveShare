@@ -11,6 +11,24 @@ Report: $ARGUMENTS
 The user reports a symptom and wants to come back to a finished, proven fix. Work through the steps
 without asking, unless a step below says to ask or a missing fact changes what you would do.
 
+## 0. One bug, one session
+
+The user has a permanent session "bug fix" under FaveShare in the sidebar. Every bug is a session of its own, folded
+under it and named after what they typed. Only in the desktop app: without the `ccd_*` tools (terminal, cloud), or when
+the brief says this session is already the bug's own, go to step 1.
+
+- **This is the session "bug fix", or one that already worked on something else:** start a new session for it without
+  asking (`start_session`, `user_asked`, `fresh`, own worktree), one per bug when the message names several. It nests
+  under the session that starts it. Tell the user with a link and stop here: the work happens there. Its brief: the
+  user's words unchanged, what this session knows about it (screenshots and logs by path), and "Run `git fetch origin`
+  and `git switch -c fix/<short-name> origin/main`, then follow `.claude/skills/fix/SKILL.md` from step 1. This
+  session is already the bug's own". The branch the app starts from can be too old to have this file. If the user says
+  to do it here, do it here. If the start is refused, say so, and that the same command in a new session works too.
+- **A new session that has done nothing else:** it is the one. Name it (`set_session_title`, `self`), then step 1. It can't
+  be folded under "bug fix" from here; the user can, with "Nest under" in its menu.
+- **Name:** the user's own words after `/fix`, without the command. Over 60 characters: shorten, keep their language
+  and what tells it apart. No words after the command: ask what it is about first, then name it.
+
 ## 1. Start from current code
 
 - `git fetch origin`, then a new worktree on a new branch `fix/<short-name>` from `origin/main`.

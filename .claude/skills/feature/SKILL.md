@@ -11,6 +11,24 @@ Wish: $ARGUMENTS
 The user decides **what** it does and how it reads; you decide how it is built. They are asked once, in step 2,
 and come back to a finished feature. Don't write product code before that answer.
 
+## 0. One feature, one session
+
+The user has a permanent session "features" under FaveShare in the sidebar. Every feature is a session of its own, folded
+under it and named after what they typed. Only in the desktop app: without the `ccd_*` tools (terminal, cloud), or when
+the brief says this session is already the feature's own, go to step 1.
+
+- **This is the session "features", or one that already worked on something else:** start a new session for it without
+  asking (`start_session`, `user_asked`, `fresh`, own worktree), one per feature when the message names several. It nests
+  under the session that starts it. Tell the user with a link and stop here: the work happens there. Its brief: the
+  user's words unchanged, what this session knows about it (screenshots and logs by path), and "Run `git fetch origin`
+  and `git switch -c feature/<short-name> origin/main`, then follow `.claude/skills/feature/SKILL.md` from step 1. This
+  session is already the feature's own". The branch the app starts from can be too old to have this file. If the user says
+  to do it here, do it here. If the start is refused, say so, and that the same command in a new session works too.
+- **A new session that has done nothing else:** it is the one. Name it (`set_session_title`, `self`), then step 1. It can't
+  be folded under "features" from here; the user can, with "Nest under" in its menu.
+- **Name:** the user's own words after `/feature`, without the command. Over 60 characters: shorten, keep their language
+  and what tells it apart. No words after the command: ask what it is about first, then name it.
+
 ## 1. Look before proposing (`git fetch origin` is fine, change nothing else)
 
 - What the user wants to get done, in one sentence. The wish may name a solution; keep the need behind it in mind.
