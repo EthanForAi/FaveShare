@@ -337,7 +337,7 @@ final class TextEditingTests: XCTestCase {
         XCTAssertFalse(lib.isCurrentEditor(id: second, place: 2, opening: 1))
         lib.beginEditingBody(lib.detail!)
         XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 2, opening: 1))
-        XCTAssertTrue(lib.takeEditorWantsKeyboard(id: second, place: 2, opening: 2))
+        XCTAssertTrue(lib.takeEditorWantsKeyboard(id: second, place: 2, opening: 3))
     }
 
     func test_edit_text_right_after_cancel_or_save_has_the_keyboard() async throws {

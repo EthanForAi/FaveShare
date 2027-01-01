@@ -60,7 +60,7 @@ struct FavoriteDetailPanel: View {
                 VStack(alignment: .trailing, spacing: 10) {
                     ConflictAboveText(detail: detail)
                     BodyEditor(id: s.id, code: s.kind == .code, place: 0, opening: lib.bodyOpenings[s.id] ?? 0)
-                        .id(lib.bodyOpenings[s.id])
+                        .id([lib.bodyOpenings[s.id] ?? 0, lib.expandedCount])   // new after Collapse, without old undo steps
                     BodyEditorButtons(id: s.id)
                 }
                 .padding(16)

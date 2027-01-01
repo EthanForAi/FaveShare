@@ -107,13 +107,13 @@ final class LibraryModel {
     private(set) var bodyDrafts: [String: BodyDraft] = [:] {
         didSet {
             guard oldValue.keys != bodyDrafts.keys else { return }
-            for id in bodyDrafts.keys where oldValue[id] == nil { bodyOpenings[id, default: 0] += 1 }
+            for id in Set(oldValue.keys).symmetricDifference(bodyDrafts.keys) { bodyOpenings[id, default: 0] += 1 }
             editorChanges += 1
         }
     }
 
-    /// How often its text was opened for editing. Edit text right after Cancel or Save is a new editor,
-    /// while the closed one can still be in the window.
+    /// Goes up when the editor of a text opens and when it closes. Edit text right after Cancel or Save
+    /// is a new editor, while the closed one can still be in the window: its number is over.
     @ObservationIgnored private(set) var bodyOpenings: [String: Int] = [:]
 
     /// Its text is being edited. For the views, see `editorChanges`.
@@ -140,9 +140,10 @@ final class LibraryModel {
     /// Where the user types: 0 in the panel, else the number of the Expand.
     var editorPlace: Int { expandedDetail == nil ? 0 : expandedCount }
 
-    /// The user types into this editor: not one that is covered, or on its way out of the window.
+    /// The user types into this editor, not into one on its way out of the window. Does not read the
+    /// text: the editor would be drawn again with every letter.
     func isCurrentEditor(id: String, place: Int, opening: Int) -> Bool {
-        isEditingBody(id) && bodyOpenings[id] == opening && editorPlace == place && selection == [id]
+        bodyOpenings[id] == opening && editorPlace == place && selection == [id]
     }
 
     /// The favorite whose text fills the window, if one does.
