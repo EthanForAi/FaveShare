@@ -30,10 +30,13 @@ struct MainWindow: View {
         // Covered by an expanded text: no arrow or Delete key may reach the list below it.
         .disabled(lib.expandedDetail != nil)
         .accessibilityHidden(lib.expandedDetail != nil)
-        .overlay { if let d = lib.expandedDetail { ExpandedTextView(detail: d) } }
+        .overlay {
+            // A new view for every Expand: one that is still going away must not be used again.
+            if let d = lib.expandedDetail { ExpandedTextView(detail: d, place: lib.expandedCount).id(lib.expandedCount) }
+        }
         .background {
             let id = lib.detail?.id
-            ReaderKeyboard(shown: .init(id: id, expanded: lib.expandedDetail != nil, editing: id.map { lib.bodyDrafts[$0] != nil } ?? false))
+            ReaderKeyboard(shown: .init(id: id, expanded: lib.expandedDetail != nil, editing: id.map { lib.isEditingBody($0) } ?? false))
         }
         .toolbar {
             ToolbarItem(placement: .automatic) {

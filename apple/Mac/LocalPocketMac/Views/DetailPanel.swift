@@ -19,7 +19,7 @@ struct FavoriteDetailPanel: View {
         let lib = env.library
         let s = detail.summary
         let expanded = lib.expandedDetail?.id == s.id
-        let editing = s.kind.hasTextPreview && lib.bodyDrafts[s.id] != nil
+        let editing = s.kind.hasTextPreview && lib.isEditingBody(s.id)
         VStack(spacing: 0) {
             // Title and actions stay put above the scrolling part, so Copy is in the same place
             // whatever the preview's height.
@@ -34,7 +34,7 @@ struct FavoriteDetailPanel: View {
                             .onSubmit { commitTitle() }
                             .onChange(of: titleFocused) { _, f in if !f { commitTitle() } }
                             .accessibilityLabel(Text("Title"))
-                        if s.kind.hasTextPreview { ExpandTextButton() }
+                        if s.kind.hasTextPreview { ExpandTextButton(expanded: false) }
                     }
                     Text(meta).font(.system(size: 12)).foregroundStyle(LP.muted)
                     if detail.team {
@@ -52,13 +52,15 @@ struct FavoriteDetailPanel: View {
             .padding(.bottom, 12)
             Divider().overlay(LP.line)
             if expanded {
-                // The text fills the window, above this panel. One editor at a time.
+                // The text fills the window, above this panel. One editor at a time: a covered one
+                // would keep its undo steps for a text that has changed, and make long texts slow.
                 Color.clear
             } else if editing {
                 // The editor takes the whole panel; collection, tags and notes are back after it.
                 VStack(alignment: .trailing, spacing: 10) {
                     ConflictAboveText(detail: detail)
-                    BodyEditor(id: s.id, code: s.kind == .code)
+                    BodyEditor(id: s.id, code: s.kind == .code, place: 0, opening: lib.bodyOpenings[s.id] ?? 0)
+                        .id([lib.bodyOpenings[s.id] ?? 0, lib.expandedCount])   // new after Collapse, without old undo steps
                     BodyEditorButtons(id: s.id)
                 }
                 .padding(16)

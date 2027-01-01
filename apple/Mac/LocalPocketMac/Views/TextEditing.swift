@@ -14,14 +14,15 @@ extension Font {
     static func lpBody(code: Bool) -> Font { code ? .system(size: 13, design: .monospaced) : .system(size: 14) }
 }
 
-/// Expand, or Collapse while the text fills the window.
+/// Expand in the panel, Collapse above the text that fills the window. Fixed, not read from the model: the
+/// expanded view stays for a moment after Collapse, and a second Esc there expanded the text again.
 struct ExpandTextButton: View {
     @Environment(AppEnvironment.self) private var env
+    let expanded: Bool
 
     var body: some View {
-        let on = env.library.textExpanded
-        IconButton(symbol: on ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                   label: on ? "Collapse" : "Expand") { env.library.setTextExpanded(!on) }
+        IconButton(symbol: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                   label: expanded ? "Collapse" : "Expand") { env.library.setTextExpanded(!expanded) }
             .accessibilityIdentifier("detail.expand")
     }
 }
@@ -31,9 +32,13 @@ struct BodyEditor: View {
     @Environment(AppEnvironment.self) private var env
     let id: String
     let code: Bool
+    /// See `LibraryModel.editorPlace` and `bodyOpenings`.
+    let place: Int
+    let opening: Int
 
     var body: some View {
         let lib = env.library
+        let active = lib.isCurrentEditor(id: id, place: place, opening: opening)
         TextEditor(text: Binding(get: { lib.bodyDrafts[id]?.text ?? "" }, set: { lib.setBodyDraft(id: id, text: $0) }))
             .font(.lpBody(code: code))
             .scrollContentBackground(.hidden)
@@ -43,7 +48,8 @@ struct BodyEditor: View {
             .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.primary, lineWidth: 1.5))
             .accessibilityLabel(Text("Edit text"))
             .accessibilityIdentifier("detail.bodyEditor")
-            .background(EditorKeyboard(draft: { lib.bodyDrafts[id].map { ($0.text, lib.bodyCursors[id] ?? NSRange(location: 0, length: 0)) } }, wanted: { lib.takeEditorWantsKeyboard() }, moved: { lib.setBodyCursor(id: id, $0) }))
+            .accessibilityHidden(!active)
+            .background(EditorKeyboard(active: active, draft: { lib.bodyDrafts[id].map { ($0.text, lib.bodyCursors[id] ?? NSRange(location: 0, length: 0)) } }, wanted: { lib.takeEditorWantsKeyboard(id: id, place: place, opening: opening) }, moved: { if lib.isCurrentEditor(id: id, place: place, opening: opening) { lib.setBodyCursor(id: id, $0) } }))
     }
 }
 
@@ -52,12 +58,13 @@ struct BodyEditor: View {
 /// Not `@FocusState`: when the pencil button goes away SwiftUI gives the keyboard to the first field
 /// of the panel, the title, a moment later, and typing replaced the title.
 private struct EditorKeyboard: NSViewRepresentable {
+    let active: Bool
     let draft: () -> (text: String, cursor: NSRange)?
     let wanted: () -> Bool
     let moved: (NSRange) -> Void
 
     func makeNSView(context: Context) -> Anchor { Anchor(draft: draft, wanted: wanted, moved: moved) }
-    func updateNSView(_ view: Anchor, context: Context) {}
+    func updateNSView(_ view: Anchor, context: Context) { view.active = active }
 
     final class Anchor: NSView {
         private let draft: () -> (text: String, cursor: NSRange)?
@@ -66,8 +73,15 @@ private struct EditorKeyboard: NSViewRepresentable {
         private weak var editor: NSTextView?
         private var work: Task<Void, Never>?
         private var placed = false
-        /// The editor opened last: the one it replaced must not ask for the keyboard any more.
+        /// Asked for and not settled yet. Kept when this starts again in between.
+        private var keyboard = false
+        /// Two editors can be in the window, and one that was closed stays there for a moment. Only the
+        /// one that became active last may ask for the keyboard.
         private static weak var latest: Anchor?
+
+        var active = false {
+            didSet { if active != oldValue { start() } }
+        }
 
         init(draft: @escaping () -> (text: String, cursor: NSRange)?, wanted: @escaping () -> Bool, moved: @escaping (NSRange) -> Void) {
             self.draft = draft
@@ -83,22 +97,30 @@ private struct EditorKeyboard: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            start()
+        }
+
+        private func start() {
             work?.cancel()
+            placed = false
+            guard active else { keyboard = false; return }
             guard window != nil else { return }
             Self.latest = self
-            let keyboard = wanted()
             work = Task { [weak self] in
                 // Long enough to outlast SwiftUI's own move, short enough not to fight a click.
                 for _ in 0..<20 {
                     guard let self, !Task.isCancelled, Self.latest === self else { return }
-                    self.take(keyboard: keyboard)
+                    // Asked now, not when this view was drawn: the model knows which editor is meant.
+                    if self.wanted() { self.keyboard = true }
+                    self.take()
                     try? await Task.sleep(for: .milliseconds(25))
                 }
+                if !Task.isCancelled { self?.keyboard = false }
             }
         }
 
-        private func take(keyboard: Bool) {
-            guard let window, let draft = draft(), let found = editor ?? ownEditor() else { return }
+        private func take() {
+            guard let window, let draft = draft(), let found = editor.flatMap({ $0.window === window ? $0 : nil }) ?? ownEditor() else { return }
             editor = found
             if keyboard, window.firstResponder !== found { window.makeFirstResponder(found) }
             // The text arrives after the view; a cursor set before that would be lost.
@@ -128,7 +150,7 @@ private struct EditorKeyboard: NSViewRepresentable {
         }
 
         @objc private func selectionChanged(_ note: Notification) {
-            guard placed, let editor, note.object as? NSTextView === editor, window?.firstResponder === editor else { return }
+            guard active, placed, let editor, note.object as? NSTextView === editor, window?.firstResponder === editor else { return }
             moved(editor.selectedRange())
         }
     }
@@ -231,16 +253,17 @@ struct BodyEditorButtons: View {
 struct ExpandedTextView: View {
     @Environment(AppEnvironment.self) private var env
     let detail: FavoriteDetail
+    let place: Int
 
     var body: some View {
         let lib = env.library
         let code = detail.summary.kind == .code
-        let editing = lib.bodyDrafts[detail.id] != nil
+        let editing = lib.isEditingBody(detail.id)
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Text(detail.summary.title).font(LP.display(17, .semibold)).lineLimit(1)
                 Spacer(minLength: 12)
-                ExpandTextButton()
+                ExpandTextButton(expanded: true)
                     // While typing, Esc first belongs to the input method (see onExitCommand).
                     .keyboardShortcut(editing ? nil : .cancelAction)
                 if editing {
@@ -254,7 +277,9 @@ struct ExpandedTextView: View {
             Divider().overlay(LP.line)
             if detail.conflict != nil { ConflictAboveText(detail: detail).padding([.horizontal, .top], 20) }
             if editing {
-                BodyEditor(id: detail.id, code: code).padding(20)
+                BodyEditor(id: detail.id, code: code, place: place, opening: lib.bodyOpenings[detail.id] ?? 0)
+                    .id(lib.bodyOpenings[detail.id])
+                    .padding(20)
             } else {
                 ScrollView {
                     Text(detail.body ?? "")

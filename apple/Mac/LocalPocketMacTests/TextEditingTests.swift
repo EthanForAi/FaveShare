@@ -200,6 +200,16 @@ final class TextEditingTests: XCTestCase {
         }
     }
 
+    /// The editor of the panel, or the one over the whole window, has the keyboard. On a busy Mac it
+    /// can take more than a second until SwiftUI has built it.
+    private func editorHasKeyboard(_ window: NSWindow, expanded: Bool) async {
+        await waitUntil("the \(expanded ? "expanded" : "panel's") editor has the keyboard") {
+            guard let t = window.firstResponder as? NSTextView, t.isEditable, !t.isFieldEditor else { return false }
+            return (t.frame.width > 900) == expanded
+        }
+        await settle(100)   // the cursor is set with the next turn
+    }
+
     func test_the_editor_takes_the_keyboard() async throws {
         // Case: the title has the keyboard, and takes it again just after the editor opens (as SwiftUI does when the pencil button goes away); type "A"; Expand, type "B"; Collapse, type "C".
         // Expected: "ABC" stands before "Bake at 180", the title stays "Pie", each editor continues at the cursor of the last one.
@@ -221,11 +231,11 @@ final class TextEditingTests: XCTestCase {
         try type("A")
         await waitUntil("A") { lib.bodyDrafts[first]?.text == "ABake at 180" }
         lib.setTextExpanded(true)
-        await settle(700)
+        await editorHasKeyboard(window, expanded: true)
         try type("B")
         await waitUntil("B after A") { lib.bodyDrafts[first]?.text == "ABBake at 180" }
         lib.setTextExpanded(false)
-        await settle(700)
+        await editorHasKeyboard(window, expanded: false)
         try type("C")
         await waitUntil("C after B") { lib.bodyDrafts[first]?.text == "ABCBake at 180" }
         let saved = try await core.favorite(id: first).summary.title
@@ -247,6 +257,147 @@ final class TextEditingTests: XCTestCase {
         XCTAssertGreaterThan(editor.frame.width, 900)
         editor.insertText("A", replacementRange: NSRange(location: NSNotFound, length: 0))
         await waitUntil("A") { lib.bodyDrafts[first]?.text == "ABake at 180" }
+        window.contentView = nil
+    }
+
+    func test_expanding_and_collapsing_quickly_keeps_one_working_editor() async throws {
+        // Case: Edit text, then Expand and Collapse in turn, 30, 90 and 170 ms apart, ending collapsed and then expanded; type each time.
+        // Expected: the editor that shows is there, has the keyboard and takes the letters in order; "AB" stands before the text.
+        let (_, env, first, _) = try await make()
+        let lib = env.library
+        let (window, _) = try await mainWindow(env)
+        lib.beginEditingBody(lib.detail!)
+        await editorHasKeyboard(window, expanded: false)
+        for pause in [30, 90, 170] {
+            lib.setTextExpanded(true)
+            await settle(pause)
+            lib.setTextExpanded(false)
+            await settle(pause)
+        }
+        await editorHasKeyboard(window, expanded: false)
+        (window.firstResponder as? NSTextView)?.insertText("A", replacementRange: NSRange(location: NSNotFound, length: 0))
+        await waitUntil("A") { lib.bodyDrafts[first]?.text == "ABake at 180" }
+        lib.setTextExpanded(true)
+        await editorHasKeyboard(window, expanded: true)
+        (window.firstResponder as? NSTextView)?.insertText("B", replacementRange: NSRange(location: NSNotFound, length: 0))
+        await waitUntil("B") { lib.bodyDrafts[first]?.text == "ABBake at 180" }
+        window.contentView = nil
+    }
+
+    func test_a_view_that_draws_during_the_change_still_gets_the_new_state() async throws {
+        // Case: a view that redraws the moment a value is about to change, still with the old value (SwiftUI does it now and then). Edit text, Expand, Collapse, Cancel; Edit text, Expand, Save.
+        // Expected: after each step it shows the new state.
+        final class Drawn: @unchecked Sendable { var state = "" }
+        let (_, env, first, _) = try await make()
+        let lib = env.library
+        let drawn = Drawn()
+        @MainActor func draw() {
+            withObservationTracking {
+                drawn.state = "\(lib.isEditingBody(first) ? "editing" : "reading") \(lib.expandedDetail == nil ? "panel" : "window") \(lib.editorPlace)"
+            } onChange: { MainActor.assumeIsolated { draw() } }
+        }
+        draw()
+        XCTAssertEqual(drawn.state, "reading panel 0")
+        lib.beginEditingBody(lib.detail!)
+        XCTAssertEqual(drawn.state, "editing panel 0")
+        lib.setTextExpanded(true)
+        XCTAssertEqual(drawn.state, "editing window 1")
+        lib.setTextExpanded(false)
+        XCTAssertEqual(drawn.state, "editing panel 0")
+        lib.cancelEditingBody(id: first)
+        XCTAssertEqual(drawn.state, "reading panel 0")
+        lib.beginEditingBody(lib.detail!)
+        lib.setTextExpanded(true)
+        XCTAssertEqual(drawn.state, "editing window 2")
+        await lib.saveBodyDraft(id: first)
+        XCTAssertEqual(drawn.state, "reading window 2")
+    }
+
+    func test_only_the_current_editor_gets_the_keyboard() async throws {
+        // Case: unsaved text in Pie, then Script is selected and Edit text clicked; Expand, Collapse, Expand. The editors of before ask first.
+        // Expected: none of them gets it; the editor of Script in the current place does, once.
+        let (_, env, first, second) = try await make()
+        let lib = env.library
+        lib.beginEditingBody(lib.detail!)
+        lib.setBodyDraft(id: first, text: "unsaved")
+        await select(second, env)
+        lib.beginEditingBody(lib.detail!)
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: first, place: 0, opening: 1))
+        XCTAssertTrue(lib.takeEditorWantsKeyboard(id: second, place: 0, opening: 1))
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 0, opening: 1))
+        lib.setTextExpanded(true)
+        lib.setTextExpanded(false)
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 1, opening: 1))
+        lib.setTextExpanded(true)
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 0, opening: 1))
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 1, opening: 1))
+        XCTAssertTrue(lib.takeEditorWantsKeyboard(id: second, place: 2, opening: 1))
+        // Cancel and Edit text at once: the closed editor is over, the new one gets it.
+        lib.cancelEditingBody(id: second)
+        XCTAssertFalse(lib.isCurrentEditor(id: second, place: 2, opening: 1))
+        lib.beginEditingBody(lib.detail!)
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 2, opening: 1))
+        XCTAssertTrue(lib.takeEditorWantsKeyboard(id: second, place: 2, opening: 3))
+    }
+
+    func test_edit_text_right_after_cancel_or_save_has_the_keyboard() async throws {
+        // Case: Edit text, type "A"; Cancel and Edit text at once, then 30 and 90 ms apart; type "B", Save and Edit text at once.
+        // Expected: every time the open editor has the keyboard with the saved text and the cursor at its start: letters typed there come first.
+        let (_, env, first, _) = try await make()
+        let lib = env.library
+        let (window, _) = try await mainWindow(env)
+        func type(_ letter: String) throws {
+            try XCTUnwrap(window.firstResponder as? NSTextView).insertText(letter, replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        lib.beginEditingBody(lib.detail!)
+        for pause in [0, 30, 90] {
+            await editorHasKeyboard(window, expanded: false)
+            try type("A")
+            await waitUntil("A") { lib.bodyDrafts[first]?.text == "ABake at 180" }
+            lib.cancelEditingBody(id: first)
+            if pause > 0 { await settle(pause) }
+            lib.beginEditingBody(lib.detail!)
+            await settle(700)   // longer than the closed editor could insist
+            XCTAssertEqual((window.firstResponder as? NSTextView)?.string, "Bake at 180")
+        }
+        await editorHasKeyboard(window, expanded: false)
+        try type("B")
+        await waitUntil("B") { lib.bodyDrafts[first]?.text == "BBake at 180" }
+        await lib.saveBodyDraft(id: first)
+        lib.beginEditingBody(lib.detail!)
+        await settle(700)
+        await editorHasKeyboard(window, expanded: false)
+        try type("C")
+        await waitUntil("C before B") { lib.bodyDrafts[first]?.text == "CBBake at 180" }
+        window.contentView = nil
+    }
+
+    func test_undo_after_collapse() async throws {
+        // Case: type " now" at the end in the panel; Expand, replace everything by "Hi"; Collapse; undo three times.
+        // Expected: no crash; the text stays "Hi" in the editor and as the unsaved text (each editor undoes only its own typing).
+        let (_, env, first, _) = try await make()
+        let lib = env.library
+        let (window, _) = try await mainWindow(env)
+        lib.beginEditingBody(lib.detail!)
+        await editorHasKeyboard(window, expanded: false)
+        var editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+        editor.insertText(" now", replacementRange: NSRange(location: 11, length: 0))
+        await waitUntil("now") { lib.bodyDrafts[first]?.text == "Bake at 180 now" }
+        lib.setTextExpanded(true)
+        await editorHasKeyboard(window, expanded: true)
+        editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+        editor.insertText("Hi", replacementRange: NSRange(location: 0, length: 15))
+        await waitUntil("Hi") { lib.bodyDrafts[first]?.text == "Hi" }
+        lib.setTextExpanded(false)
+        await editorHasKeyboard(window, expanded: false)
+        editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+        await waitUntil("Hi in the panel") { editor.string == "Hi" }
+        for _ in 0..<3 {
+            if editor.undoManager?.canUndo ?? false { editor.undoManager?.undo() }
+            await settle(60)
+            XCTAssertEqual(editor.string, "Hi", "a step from another editor must not change this text")
+            XCTAssertEqual(lib.bodyDrafts[first]?.text, "Hi")
+        }
         window.contentView = nil
     }
 
@@ -462,7 +613,7 @@ final class TextEditingTests: XCTestCase {
         XCTAssertGreaterThan(small, 400)
         XCTAssertEqual(large - small, 300, accuracy: 1)
         lib.setTextExpanded(true)
-        let expanded = try await editorHeight(ExpandedTextView(detail: detail), env, NSSize(width: 1180, height: 740))
+        let expanded = try await editorHeight(ExpandedTextView(detail: detail, place: 1), env, NSSize(width: 1180, height: 740))
         XCTAssertGreaterThan(expanded, 600)
     }
 
