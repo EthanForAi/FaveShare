@@ -531,8 +531,11 @@ final class LibraryModel {
         } catch { toasts.show(error: error); return false }
     }
 
-    func updateNotes(id: String, notes: String) async {
-        do { try await core.update(id: id, title: nil, body: nil, notes: notes) } catch { toasts.show(error: error) }
+    /// False when they could not be saved.
+    @discardableResult
+    func updateNotes(id: String, notes: String) async -> Bool {
+        do { try await core.update(id: id, title: nil, body: nil, notes: notes); return true }
+        catch { toasts.show(error: error); return false }
     }
 
     func setTags(id: String, tags: [String]) async {

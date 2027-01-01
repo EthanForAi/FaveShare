@@ -160,10 +160,12 @@ struct FavoriteDetailPanel: View {
             if missed { syncState() }
             return
         }
-        let id = detail.id, n = notes
+        let id = detail.id, n = notes, start = notesStart
         notesStart = n
         missed = false
-        Task { await env.library.updateNotes(id: id, notes: n) }
+        Task {
+            if await !env.library.updateNotes(id: id, notes: n), notesStart == n { notesStart = start }
+        }
     }
 
     private var actions: some View {

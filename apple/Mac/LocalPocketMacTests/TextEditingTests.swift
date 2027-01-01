@@ -348,6 +348,35 @@ final class TextEditingTests: XCTestCase {
         panel.window.contentView = nil
     }
 
+    func test_a_failed_save_of_title_or_notes_is_tried_again() async throws {
+        // Case: type a title, click away while the disk is full; click into it and away again once there is room. The same with a note.
+        // Expected: the first time an error shows and nothing is saved; the second time it is saved, without a conflict.
+        let (core, env, first, _) = try await make()
+        let panel = await Panel(env)
+        core.failEdits = true
+        try await panel.type("Cherry pie", into: try panel.title)
+        await panel.leave()
+        XCTAssertEqual(env.toasts.current?.message, "disk full")
+        core.failEdits = false
+        await panel.click(try panel.title)
+        await panel.leave()
+        var d = try await core.favorite(id: first)
+        XCTAssertEqual(d.summary.title, "Cherry pie")
+        XCTAssertNil(conflict(d))
+
+        core.failEdits = true
+        try await panel.type("Blue bag", into: try panel.notes)
+        await panel.leave()
+        d = try await core.favorite(id: first)
+        XCTAssertEqual(d.notes, "")
+        core.failEdits = false
+        await panel.click(try panel.notes)
+        await panel.leave()
+        d = try await core.favorite(id: first)
+        XCTAssertEqual(d.notes, "Blue bag")
+        panel.window.contentView = nil
+    }
+
     func test_typed_notes_replace_what_another_device_wrote() async throws {
         // Case: type the note "Blue bag"; "Red bag" arrives from another device; click away.
         // Expected: the last one written wins: "Blue bag", no conflict.

@@ -292,6 +292,40 @@ class TextEditingTest {
         onNodeWithTag("detail.title").assertTextEquals("Gym")
     }
 
+    /** A library that cannot write while [full], as with a full disk. */
+    private class FullCore(val fake: FakeCore) : FaveCore by fake {
+        var full = false
+        private fun check() { if (full) throw java.io.IOException("disk full") }
+        override suspend fun update(id: String, title: String?, body: String?, notes: String?) { check(); fake.update(id, title, body, notes) }
+        override suspend fun saveEdit(start: FavoriteDetail, title: String?, body: String?, notes: String?) { check(); fake.saveEdit(start, title, body, notes) }
+    }
+
+    @Test fun aFailedSaveOfTitleOrNotesIsTriedAgain() = runComposeUiTest {
+        // Case: type a title, click away while the disk is full; click into it and away again once there is room. The same with a note.
+        // Expected: the first time an error shows and nothing is saved; the second time it is saved, without a conflict.
+        val disk = FullCore(FakeCore("Ann's PC", DeviceKind.WINDOWS))
+        val app = TestApp(disk); show(app)
+        val id = open("School pickup", app)
+        fun failsThenSaves(tag: String, text: String, saved: (FavoriteDetail) -> String) {
+            val before = app.env.toasts.log.size
+            disk.full = true
+            onNodeWithTag(tag).performClick()
+            onNodeWithTag(tag).performTextReplacement(text)
+            clickAway()
+            waitFor { app.env.toasts.log.size == before + 1 }
+            assertTrue(saved(core { app.core.favorite(id) }) != text)
+            disk.full = false
+            onNodeWithTag(tag).performClick()
+            clickAway()
+            waitFor { saved(core { app.core.favorite(id) }) == text }
+            waitFor { app.env.library.detail?.let(saved) == text }   // its reload would replace the unsaved note of the next round
+            waitForIdle()
+        }
+        failsThenSaves("detail.title", "Pool") { it.summary.title }
+        failsThenSaves("detail.notes", "Blue bag") { it.notes }
+        assertNull(core { app.core.favorite(id) }.conflict)
+    }
+
     @Test fun typedNotesReplaceWhatAnotherDeviceWrote() = runComposeUiTest {
         // Case: type the note "Blue bag"; "Red bag" arrives from another device; click away.
         // Expected: the last one written wins: "Blue bag", no conflict.

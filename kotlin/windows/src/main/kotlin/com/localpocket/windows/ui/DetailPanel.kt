@@ -94,9 +94,11 @@ fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
     // Saves typed notes; the last ones written win. Nothing typed, nothing written.
     fun commitNotes() {
         if (notes == notesStart) { if (missed) syncState(); return }
-        notesStart = notes
+        val start = notesStart
+        val typed = notes
+        notesStart = typed
         missed = false
-        lib.saveNotes(d.id, notes)
+        lib.saveNotes(d.id, typed) { if (notesStart == typed) notesStart = start }
     }
     Column(Modifier.fillMaxSize().testTag("detail")) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

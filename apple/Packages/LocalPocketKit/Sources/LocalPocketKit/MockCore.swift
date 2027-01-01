@@ -296,7 +296,12 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         }
     }
 
+    /// Edits fail while this is on, as with a full disk.
+    public var failEdits: Bool { get { lock.withLock { failsEdits } } set { lock.withLock { failsEdits = newValue } } }
+    private var failsEdits = false
+
     public func update(id: String, title: String?, body: String?, notes: String?) async throws {
+        if failEdits { throw CoreError.invalid("disk full") }
         try requireFavorites([id], purgedIsNotFound: true)
         if let body, body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let kind = lock.withLock { favs[id]?.s.kind }

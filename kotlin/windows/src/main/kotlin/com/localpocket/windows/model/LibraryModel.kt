@@ -446,11 +446,12 @@ class LibraryModel(
     fun saveOpenBody(id: String) { scope.launch { saveBodyDraft(id) } }
 
     /** Saves typed notes. Not tied to their field, which may go away under the editor. */
-    fun saveNotes(id: String, notes: String) { scope.launch { updateNotes(id, notes) } }
+    fun saveNotes(id: String, notes: String, onFailure: () -> Unit) { scope.launch { if (!updateNotes(id, notes)) onFailure() } }
 
-    suspend fun updateNotes(id: String, notes: String) {
+    /** False when they could not be saved. */
+    suspend fun updateNotes(id: String, notes: String): Boolean {
         ActivityLog.ui("Edit notes ${id.take(8)}")
-        runCatching { core.update(id, null, null, notes) }.onFailure { toasts.show(it) }
+        return runCatching { core.update(id, null, null, notes) }.onFailure { toasts.show(it) }.isSuccess
     }
 
     suspend fun setTags(id: String, tags: List<String>) {
