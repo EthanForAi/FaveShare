@@ -9,8 +9,8 @@ argument-hint: "which apps (default: all that have changes); 'status' only looks
 Request: $ARGUMENTS
 
 Steps 1 to 5 are preparation: do them without asking, except the `try` skill, which asks before it merges, uploads or
-installs. Nothing else in them is visible to anyone, except the pull request. **Step 6 is public: ask before each part of it.** A yes counts for the part it names, not for the next one,
-unless the user names several ("publish everything").
+installs. Nothing else in them is visible to anyone, except the pull request. **Step 6 is public: ask before each part of
+it.** A yes counts for the part it names, not for the next one, unless the user names several ("publish everything").
 
 The scripts: `scripts/release` (all apps) and `scripts/release_apple.py` (iPhone, Mac). `--help` shows the commands.
 Server address, Play Console account and other private details are in your memory notes (`website-deployment`,

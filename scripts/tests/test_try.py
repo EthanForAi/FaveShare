@@ -89,13 +89,13 @@ class NumberTests(Private):
                 self.assertEqual(t.next_numbers(feature), {"iPhone": ["1.3.0", "37"], "Mac": ["1.3.0", "37"]})
 
     def test_build_number_is_above_every_one_used(self):
-        # Case: Apple has 9 and 35; a test version 36 was built here and never sent; the code says 34.
-        # Expected: 37 for both apps.
+        # Case: Apple has 9 and 35; a Mac test version 1.2.4 (36) was built here and never sent; the code says 34.
+        # Expected: 37 for both apps; the Mac stays at 1.2.4, the version of that test version.
         (t.MINE / "test-builds.json").write_text(json.dumps([{"app": "Mac", "version": "1.2.4", "build": "36", "commit": "abc1234"}]))
         with mock.patch.object(t.apple, "builds", lambda: [{"build": b, "version": "1.2.3", "platform": "IOS"} for b in ("9", "35")]), \
              mock.patch.object(t.apple, "versions", lambda p: []), \
              mock.patch.object(t.release, "code_versions", lambda: {"iPhone": ("1.2.4", "34"), "Mac": ("1.2.3", "34")}):
-            self.assertEqual(t.next_numbers(), {"iPhone": ["1.2.4", "37"], "Mac": ["1.2.3", "37"]})
+            self.assertEqual(t.next_numbers(), {"iPhone": ["1.2.4", "37"], "Mac": ["1.2.4", "37"]})
 
 
 class BuildTests(Private):
