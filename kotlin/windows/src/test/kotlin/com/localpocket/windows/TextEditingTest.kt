@@ -215,6 +215,96 @@ class TextEditingTest {
         waitFor { core { app.core.favorite(id) }.notes == "Red bag" }
     }
 
+    // Title and notes
+
+    private fun conflict(d: FavoriteDetail) = d.conflict?.let { listOf(it.field, it.a.text, it.b.text) }
+
+    /** Another device's change, on screen. */
+    private fun ComposeUiTest.arrives(app: TestApp, id: String, title: String? = null, notes: String? = null) {
+        core { app.core.update(id, title, null, notes) }
+        waitFor { app.env.library.detail?.let { (title == null || it.summary.title == title) && (notes == null || it.notes == notes) } == true }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.clickAway() { onNodeWithTag("favorites.search").performClick(); waitForIdle() }
+
+    @Test fun clickingIntoTitleOrNotesWritesNothing() = runComposeUiTest {
+        // Case: click into the title, type nothing; "Gym" arrives from another device; click away. The same with the notes and "Gate C".
+        // Expected: both stay as the other device wrote them, without a conflict, and the fields show them.
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.title").performClick().assertIsFocused()
+        arrives(app, id, title = "Gym")
+        clickAway()
+        assertEquals("Gym", core { app.core.favorite(id) }.summary.title)
+        assertNull(core { app.core.favorite(id) }.conflict)
+        onNodeWithTag("detail.title").assertTextEquals("Gym")
+        onNodeWithTag("detail.notes").performScrollTo().performClick().assertIsFocused()
+        arrives(app, id, notes = "Gate C")
+        clickAway()
+        assertEquals("Gate C", core { app.core.favorite(id) }.notes)
+        onNodeWithTag("detail.notes").assertTextEquals("Gate C")
+    }
+
+    @Test fun notesWithoutTypingAreNotWrittenWhenTheEditorOpens() = runComposeUiTest {
+        // Case: click into the notes, type nothing; "Gate C" arrives; Edit text; Cancel.
+        // Expected: the notes stay "Gate C", and the field shows them.
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.notes").performScrollTo().performClick().assertIsFocused()
+        arrives(app, id, notes = "Gate C")
+        onNodeWithTag("detail.edit").performScrollTo().performClick()
+        waitForTag("detail.bodyEditor")
+        waitForIdle()
+        onNodeWithTag("detail.cancelBody").performClick()
+        assertEquals("Gate C", core { app.core.favorite(id) }.notes)
+        onNodeWithTag("detail.notes").assertTextEquals("Gate C")
+    }
+
+    @Test fun aTypedTitleKeepsWhatAnotherDeviceWroteMeanwhile() = runComposeUiTest {
+        // Case: type the title "Pool"; "Gym" arrives from another device; click away.
+        // Expected: neither is lost: "Edited on both devices" with the titles "Pool" and "Gym".
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.title").performClick()
+        onNodeWithTag("detail.title").performTextReplacement("Pool")
+        arrives(app, id, title = "Gym")
+        clickAway()
+        waitFor { core { app.core.favorite(id) }.summary.title == "Pool" }
+        waitForTag("conflict")
+        assertEquals(listOf("title", "Pool", "Gym"), conflict(core { app.core.favorite(id) }))
+    }
+
+    @Test fun aTitleSavedWithEnterIsNotWrittenAgain() = runComposeUiTest {
+        // Case: type "Pool" and press Enter; then "Gym" arrives from another device; click away.
+        // Expected: Enter saves "Pool" without a conflict; clicking away leaves "Gym", also without one.
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.title").performClick()
+        onNodeWithTag("detail.title").performTextReplacement("Pool")
+        onNodeWithTag("detail.title").performKeyInput { pressKey(Key.Enter) }
+        waitFor { app.env.library.detail?.summary?.title == "Pool" }
+        assertNull(core { app.core.favorite(id) }.conflict)
+        arrives(app, id, title = "Gym")
+        clickAway()
+        assertEquals("Gym", core { app.core.favorite(id) }.summary.title)
+        assertNull(core { app.core.favorite(id) }.conflict)
+        onNodeWithTag("detail.title").assertTextEquals("Gym")
+    }
+
+    @Test fun typedNotesReplaceWhatAnotherDeviceWrote() = runComposeUiTest {
+        // Case: type the note "Blue bag"; "Red bag" arrives from another device; click away.
+        // Expected: the last one written wins: "Blue bag", no conflict.
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.notes").performScrollTo().performClick()
+        onNodeWithTag("detail.notes").performTextReplacement("Blue bag")
+        arrives(app, id, notes = "Red bag")
+        clickAway()
+        waitFor { core { app.core.favorite(id) }.notes == "Blue bag" }
+        assertNull(core { app.core.favorite(id) }.conflict)
+    }
+
     @Test fun tabStaysInTheExpandedText() = runComposeUiTest {
         // Case: Expand, press Tab 30 times, then Delete and Down; then Esc.
         // Expected: no delete question, the same favorite selected; Esc collapses.

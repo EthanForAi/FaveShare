@@ -138,14 +138,15 @@ final class LibraryTeamTests: XCTestCase {
         let id = lib.items.first { $0.kind == .text && !$0.pinned }!.id
         lib.selection = [id]
         await lib.loadDetail()
-        let title = lib.detail!.summary.title
+        let start = lib.detail!
+        let title = start.summary.title
         await lib.updateBody(id: id, body: " \n ")
         XCTAssertEqual(toasts.current?.message, "Write something first.")
-        await lib.rename(id: id, title: "  ")
-        await lib.rename(id: id, title: title)
+        await lib.rename(from: start, title: "  ")
+        await lib.rename(from: start, title: title)
         var d = try await core.favorite(id: id)
         XCTAssertEqual(d.summary.title, title)
-        await lib.rename(id: id, title: " New title ")
+        await lib.rename(from: start, title: " New title ")
         await lib.updateNotes(id: id, notes: "call back Monday")
         d = try await core.favorite(id: id)
         XCTAssertEqual(d.summary.title, "New title")

@@ -195,7 +195,7 @@ class ActivityLogWindowsTest {
             lib.collectionEditor = com.localpocket.windows.model.LibraryModel.CollectionEditor(null, "Collection-Quokka-321")
             lib.commitCollectionEditor()
             lib.setTags(id, listOf("Tag-Pangolin-654"))
-            lib.rename(id, "Renamed-Capybara-987")
+            lib.rename(app.core.favorite(id), "Renamed-Capybara-987")
             lib.updateBody(id, "Edited-Okapi-111")
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Swing) { lib.updateSearch("Search-Lemur-222") }
             lib.importFiles(listOf(file))

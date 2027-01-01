@@ -11,6 +11,11 @@ struct FavoriteDetailPanel: View {
 
     @State private var title = ""
     @State private var notes = ""
+    /// What the two fields were filled from: only what differs from it was typed here.
+    @State private var titleStart: FavoriteDetail?
+    @State private var notesStart = ""
+    /// Something arrived while a field had the keyboard, which does not follow then.
+    @State private var missed = false
     @State private var newTag = ""
     @FocusState private var titleFocused: Bool
     @FocusState private var notesFocused: Bool
@@ -111,7 +116,7 @@ struct FavoriteDetailPanel: View {
         .onAppear(perform: syncState)
         .onChange(of: detail) { _, _ in syncState() }
         // The notes field goes away under the editor, and with it the moment it would have saved.
-        .onChange(of: expanded || editing) { _, covered in if covered { commitNotes() } }
+        .onChange(of: expanded || editing) { _, covered in if covered { commitNotes() } else if missed { syncState() } }
     }
 
     private var meta: String {
@@ -127,17 +132,37 @@ struct FavoriteDetailPanel: View {
     }
 
     private func syncState() {
-        if !titleFocused { title = detail.summary.title }
-        if !notesFocused { notes = detail.notes }
+        missed = titleFocused || notesFocused
+        if !titleFocused { title = detail.summary.title; titleStart = detail }
+        if !notesFocused { notes = detail.notes; notesStart = detail.notes }
     }
 
+    /// Saves a typed title. Nothing typed, nothing written: the field shows what arrived meanwhile.
     private func commitTitle() {
-        let id = detail.id, t = title
-        Task { await env.library.rename(id: id, title: t) }
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let start = titleStart, title != start.summary.title, t != start.summary.title, !t.isEmpty else {
+            if missed { syncState() }
+            return
+        }
+        var saved = start
+        saved.summary.title = t
+        saved.conflict = nil   // a version kept by this save counts as not seen yet
+        titleStart = saved
+        missed = false
+        Task {
+            if await !env.library.rename(from: start, title: t), titleStart == saved { titleStart = start }
+        }
     }
 
+    /// Saves typed notes; the last ones written win. Nothing typed, nothing written.
     private func commitNotes() {
+        guard notes != notesStart else {
+            if missed { syncState() }
+            return
+        }
         let id = detail.id, n = notes
+        notesStart = n
+        missed = false
         Task { await env.library.updateNotes(id: id, notes: n) }
     }
 
