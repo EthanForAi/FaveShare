@@ -108,6 +108,14 @@ public struct ConflictInfo: Hashable, Sendable {
     public init(field: String, a: ConflictVersion, b: ConflictVersion) { self.field = field; self.a = a; self.b = b }
 }
 
+public extension FavoriteDetail {
+    /// The titles this shows: its own and both sides of a conflict.
+    var shownTitles: [String] { [summary.title] + shown("title") }
+    /// The texts this shows, likewise.
+    var shownBodies: [String] { [body ?? ""] + shown("body") }
+    private func shown(_ field: String) -> [String] { conflict.map { $0.field == field ? [$0.a.text, $0.b.text] : [] } ?? [] }
+}
+
 public enum ConflictChoice: Sendable { case a, b, keepBoth }
 
 /// Per-device status line in the "Where it lives" card.

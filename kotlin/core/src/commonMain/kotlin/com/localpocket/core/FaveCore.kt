@@ -29,6 +29,11 @@ interface FaveCore {
     /** Copies the file into the asset store (streamed, hashed, de-duplicated). */
     suspend fun importFile(path: String, title: String?, collectionId: String?): SaveResult
     suspend fun update(id: String, title: String?, body: String?, notes: String?)
+    /**
+     * [update] for an edit that took a while. [start] is the favorite as it was when the edit began:
+     * a title or text another device wrote since is kept as a conflict, not replaced.
+     */
+    suspend fun saveEdit(start: FavoriteDetail, title: String?, body: String?, notes: String?)
     suspend fun setTags(id: String, tags: List<String>)
     suspend fun move(ids: List<String>, toCollection: String?)
     suspend fun setPinned(id: String, pinned: Boolean)

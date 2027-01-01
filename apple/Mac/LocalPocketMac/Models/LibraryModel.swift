@@ -93,8 +93,9 @@ final class LibraryModel {
     /// selected, and is gone when the app quits.
     struct BodyDraft: Equatable {
         var text: String
-        /// The saved text it started from.
-        fileprivate(set) var original: String
+        /// The favorite as it was shown when the edit began, or its text after the last Save.
+        fileprivate(set) var start: FavoriteDetail
+        var original: String { start.body ?? "" }
         var changed: Bool { text != original }
     }
 
@@ -173,8 +174,7 @@ final class LibraryModel {
 
     func beginEditingBody(_ d: FavoriteDetail) {
         guard bodyDrafts[d.id] == nil else { return }
-        let body = d.body ?? ""
-        bodyDrafts[d.id] = BodyDraft(text: body, original: body)
+        bodyDrafts[d.id] = BodyDraft(text: d.body ?? "", start: d)
         bodyCursors[d.id] = NSRange(location: 0, length: 0)
         editorWantsKeyboard = true
     }
@@ -192,11 +192,15 @@ final class LibraryModel {
         defer { savingBodies.remove(id) }
         // Nothing typed, nothing written: it could only replace what another device changed meanwhile.
         guard draft.changed else { bodyDrafts[id] = nil; return }
-        guard await updateBody(id: id, body: draft.text) else { return }
+        guard await updateBody(id: id, body: draft.text, from: draft.start) else { return }
         // The saved text is read back first; otherwise the old one shows for a moment.
         if selection == [id] { await loadDetail() }
         // Typed on while it was being saved: that part is not saved yet.
-        if bodyDrafts[id]?.text == draft.text { bodyDrafts[id] = nil } else { bodyDrafts[id]?.original = draft.text }
+        if bodyDrafts[id]?.text == draft.text { bodyDrafts[id] = nil } else {
+            // Not from the detail: a version kept by this Save counts as not seen yet.
+            bodyDrafts[id]?.start.body = draft.text
+            bodyDrafts[id]?.start.conflict = nil
+        }
     }
 
     // MARK: Sheets and dialogs
@@ -508,14 +512,16 @@ final class LibraryModel {
         do { try await core.update(id: id, title: t, body: nil, notes: nil) } catch { toasts.show(error: error) }
     }
 
-    /// True when the text was saved.
+    /// True when the text was saved. `start`: what the edit began with; a text another device wrote
+    /// since is kept, and "Edited on both devices" shows both.
     @discardableResult
-    func updateBody(id: String, body: String) async -> Bool {
+    func updateBody(id: String, body: String, from start: FavoriteDetail? = nil) async -> Bool {
         guard !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             toasts.show(String(localized: "Write something first."), style: .warning); return false
         }
         do {
-            try await core.update(id: id, title: nil, body: body, notes: nil)
+            if let start { try await core.saveEdit(from: start, title: nil, body: body, notes: nil) }
+            else { try await core.update(id: id, title: nil, body: body, notes: nil) }
             toasts.show(String(localized: "Saved"), style: .success)
             return true
         } catch { toasts.show(error: error); return false }
@@ -598,6 +604,9 @@ final class LibraryModel {
         let conflict = detail?.conflict
         do {
             try await core.resolveConflict(favoriteId: id, choice: choice)
+            // Saving a text that is still open does not bring back what was decided here. After Keep
+            // both this favorite still holds one of the two: that one must not be replaced.
+            if choice != .keepBoth, let conflict, conflict.field == "body" { bodyDrafts[id]?.start.conflict = conflict }
             switch choice {
             case .a: toasts.show(String(localized: "Kept the \(conflict?.a.deviceName ?? "") version on all devices"), style: .success)
             case .b: toasts.show(String(localized: "Kept the \(conflict?.b.deviceName ?? "") version on all devices"), style: .success)

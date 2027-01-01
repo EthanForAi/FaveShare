@@ -99,7 +99,8 @@ class LibraryModel(
      * A text being edited, with its cursor. It stays until Save or Cancel, also while another
      * favorite is selected, and is gone when the app quits.
      */
-    data class BodyDraft(val value: TextFieldValue, /** The saved text it started from. */ val original: String) {
+    data class BodyDraft(val value: TextFieldValue, /** The favorite as it was shown when the edit began, or its text after the last Save. */ val start: FavoriteDetail) {
+        val original: String get() = start.body ?: ""
         val changed: Boolean get() = value.text != original
     }
 
@@ -379,12 +380,15 @@ class LibraryModel(
         runCatching { core.update(id, tt, null, null) }.onFailure { toasts.show(it) }
     }
 
-    /** True when the text was saved. */
-    suspend fun updateBody(id: String, body: String): Boolean {
+    /**
+     * True when the text was saved. [start]: what the edit began with; a text another device wrote
+     * since is kept, and "Edited on both devices" shows both.
+     */
+    suspend fun updateBody(id: String, body: String, start: FavoriteDetail? = null): Boolean {
         ActivityLog.ui("Edit favorite ${id.take(8)} (${body.length} chars)")
         if (body.isBlank()) { toasts.show(t("Write something first."), Toasts.Style.WARNING); return false }
         return try {
-            core.update(id, null, body, null)
+            if (start != null) core.saveEdit(start, null, body, null) else core.update(id, null, body, null)
             toasts.show(t("Saved"), Toasts.Style.SUCCESS)
             true
         } catch (e: Exception) { toasts.show(e); false }
@@ -404,8 +408,7 @@ class LibraryModel(
 
     fun beginEditingBody(d: FavoriteDetail) {
         if (d.id in bodyDrafts) return
-        val body = d.body ?: ""
-        bodyDrafts[d.id] = BodyDraft(TextFieldValue(body), body)
+        bodyDrafts[d.id] = BodyDraft(TextFieldValue(d.body ?: ""), d)
         editorWantsKeyboard = true
     }
 
@@ -420,18 +423,19 @@ class LibraryModel(
         if (!draft.changed && id !in savingBodies) { bodyDrafts.remove(id); return }
         // A second Save while one is running does nothing: what was typed since stays open.
         if (!savingBodies.add(id)) return
-        try { writeBodyDraft(id, draft.value.text) } finally { savingBodies.remove(id) }
+        try { writeBodyDraft(id, draft.value.text, draft.start) } finally { savingBodies.remove(id) }
     }
 
     private val savingBodies = mutableSetOf<String>()
 
-    private suspend fun writeBodyDraft(id: String, text: String) {
-        if (!updateBody(id, text)) return
+    private suspend fun writeBodyDraft(id: String, text: String, start: FavoriteDetail) {
+        if (!updateBody(id, text, start)) return
         // The saved text is read back first; otherwise the old one shows for a moment.
         if (selection == setOf(id)) loadDetail()
         // Typed on while it was being saved: that part is not saved yet.
         val now = bodyDrafts[id] ?: return
-        if (now.value.text == text) bodyDrafts.remove(id) else bodyDrafts[id] = now.copy(original = text)
+        // Not from the detail: a version kept by this Save counts as not seen yet.
+        if (now.value.text == text) bodyDrafts.remove(id) else bodyDrafts[id] = now.copy(start = start.copy(body = text, conflict = null))
     }
 
     /** Save from a button or key. Not tied to the editor on screen, which may be gone before it is done. */
@@ -518,6 +522,9 @@ class LibraryModel(
         val c = detail?.conflict
         try {
             core.resolveConflict(id, choice)
+            // Saving a text that is still open does not bring back what was decided here. After Keep
+            // both this favorite still holds one of the two: that one must not be replaced.
+            if (choice != ConflictChoice.KEEP_BOTH && c?.field == "body") bodyDrafts[id]?.let { bodyDrafts[id] = it.copy(start = it.start.copy(conflict = c)) }
             toasts.show(when (choice) {
                 ConflictChoice.A -> f("Kept the %@ version on all devices", c?.a?.deviceName ?: "")
                 ConflictChoice.B -> f("Kept the %@ version on all devices", c?.b?.deviceName ?: "")

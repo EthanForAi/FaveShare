@@ -308,6 +308,20 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
             if let notes { f.notes = notes }
         }
     }
+
+    public func saveEdit(from start: FavoriteDetail, title: String?, body: String?, notes: String?) async throws {
+        let other = lock.withLock { favs[start.id]?.body }
+        try await update(id: start.id, title: title, body: body, notes: notes)
+        // Only texts can conflict here, not titles; the other version always comes from the iPhone.
+        guard let body, let other, other != body, !start.shownBodies.contains(other) else { return }
+        lock.withLock {
+            conflicts[start.id] = ConflictInfo(field: "body", a: ConflictVersion(deviceName: deviceName, editedAt: Date(), text: body),
+                                               b: ConflictVersion(deviceName: "iPhone", editedAt: Date(), text: other))
+            favs[start.id]?.s.delivery = .conflict
+        }
+        emit(.libraryChanged)
+    }
+
     public func setTags(id: String, tags: [String]) async throws {
         try requireFavorites([id])
         let tags = Self.cleanTags(tags)

@@ -156,12 +156,24 @@ public final class RustCore: LocalPocketCore, @unchecked Sendable {
     }
 
     public func update(id: String, title: String?, body: String?, notes: String?) async throws {
-        // The core refuses a blank body with one wording; links get their own, as in `createText`.
+        try await refuseBlankLink(id: id, body: body)
+        try await ffi { try await node.update(id: id, title: title, body: body, notes: notes) }
+    }
+
+    public func saveEdit(from start: FavoriteDetail, title: String?, body: String?, notes: String?) async throws {
+        try await refuseBlankLink(id: start.id, body: body)
+        try await ffi {
+            try await node.saveEdit(id: start.id, title: title, body: body, notes: notes,
+                                    seenTitle: start.shownTitles, seenBody: start.shownBodies)
+        }
+    }
+
+    /// The core refuses a blank body with one wording; links get their own, as in `createText`.
+    private func refuseBlankLink(id: String, body: String?) async throws {
         if let body, body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
            let d = try? await node.favorite(id: id), d.summary.kind == .link {
             throw CoreError.invalid(CoreText.l("Add a link first."))
         }
-        try await ffi { try await node.update(id: id, title: title, body: body, notes: notes) }
     }
 
     public func setTags(id: String, tags: [String]) async throws {

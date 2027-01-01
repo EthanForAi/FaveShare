@@ -351,6 +351,65 @@ async fn delete_restore_and_conflicts() {
     }
 }
 
+// Case: a synced note "Bake at 180". Someone starts editing it on A. B changes it to "Bake at 170",
+// which arrives on A. Then A saves its text "Bake at 175".
+// Expected: no text is lost: both devices show "Bake at 175" and a conflict with "Bake at 170".
+// After the iPhone keeps its own, both show "Bake at 170" and no conflict.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_edit_started_before_another_devices_change_arrived_keeps_both() {
+    let root = tmp();
+    let devs = group(&["Mac", "iPhone"], root.path()).await;
+    let (a, b) = (&devs[0], &devs[1]);
+    let id = a.note("Bake at 180");
+    wait_until(5, "note synced", || b.has(&id)).await;
+    let body = |d: &Dev| d.node.store().favorite(&id).unwrap().body;
+    b.node
+        .store()
+        .update(&id, None, Some("Bake at 170"), None)
+        .unwrap();
+    wait_until(5, "B's text on A", || {
+        body(a).as_deref() == Some("Bake at 170")
+    })
+    .await;
+    a.node
+        .store()
+        .save_edit(
+            &id,
+            None,
+            Some("Bake at 175"),
+            None,
+            &[],
+            &["Bake at 180".into()],
+        )
+        .unwrap();
+    wait_until(5, "A's text on B", || {
+        body(b).as_deref() == Some("Bake at 175")
+    })
+    .await;
+    for d in [a, b] {
+        let c = d.node.store().conflicts(&id).unwrap();
+        assert_eq!(c.len(), 1, "{}: the other text is gone", d.name);
+        let text = |t: &str| lp_model::ConflictValue::Text(Some(t.into()));
+        assert_eq!(c[0].a.value, text("Bake at 175"), "{}", d.name);
+        assert_eq!(c[0].b.value, text("Bake at 170"), "{}", d.name);
+    }
+    // The iPhone keeps its own text: the conflict is gone on both.
+    b.node
+        .store()
+        .resolve_conflict(&id, ConflictChoice::B)
+        .unwrap();
+    wait_until(5, "resolved on both", || {
+        [a, b].iter().all(|d| {
+            d.node.store().conflicts(&id).unwrap().is_empty()
+                && body(d).as_deref() == Some("Bake at 170")
+        })
+    })
+    .await;
+    for d in &devs {
+        d.node.shutdown().await;
+    }
+}
+
 // TC36: two devices move collections into each other while apart; both show the same tree,
 // without a cycle.
 // Case: while apart, A moves Work under Home and B moves Home under Work.

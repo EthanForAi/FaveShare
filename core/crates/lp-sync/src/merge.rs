@@ -314,6 +314,32 @@ pub fn normalize_favorite(rec: &mut FavoriteRecord) {
     write_siblings(rec, &losers);
 }
 
+/// After a local edit of `field` (`old` → `rec`): keep the versions the person had not seen when
+/// they started, as siblings of what they wrote. `seen` are the texts they saw. The result is an
+/// ordinary conflict, the same as after merging two concurrent edits.
+pub fn keep_unseen(
+    old: &FavoriteRecord,
+    rec: &mut FavoriteRecord,
+    field: ConflictField,
+    seen: &[String],
+) {
+    if field_dot(old, field) == field_dot(rec, field) {
+        return;
+    }
+    let i = field_index(field);
+    let written = side_of(rec, field).value;
+    let mut kept = std::mem::take(&mut read_siblings(old, &[])[i]);
+    kept.push(side_of(old, field));
+    kept.retain(|s| {
+        s.value != written
+            && !matches!(&s.value, ConflictValue::Text(t) if seen.contains(t.as_ref().unwrap_or(&String::new())))
+    });
+    kept.sort_by_key(|s| std::cmp::Reverse(side_key(s)));
+    let mut losers = read_siblings(rec, &[]);
+    losers[i] = kept;
+    write_siblings(rec, &losers);
+}
+
 /// Merge one multi-value register. Returns all surviving siblings, newest first.
 fn merge_mv(
     l_sides: Vec<ConflictSide>,

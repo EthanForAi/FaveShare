@@ -5,8 +5,8 @@ use crate::rows::{self, load_conflicts};
 use crate::util::{derive_title, DbExt};
 use crate::{Store, WriteCtx};
 use lp_model::{
-    AssetHash, CollectionRecord, ConflictCopy, CoreError, DeviceId, FavoriteKind, FavoriteRecord,
-    Field, Hlc, RecordId, Result, VersionVector, Visibility, TRASH_RETENTION_MS,
+    AssetHash, CollectionRecord, ConflictCopy, ConflictField, CoreError, DeviceId, FavoriteKind,
+    FavoriteRecord, Field, Hlc, RecordId, Result, VersionVector, Visibility, TRASH_RETENTION_MS,
 };
 use rusqlite::{params, OptionalExtension, Row};
 use std::path::PathBuf;
@@ -389,8 +389,39 @@ impl Store {
         body: Option<&str>,
         notes: Option<&str>,
     ) -> Result<()> {
+        self.update_with(id, title, body, notes, None)
+    }
+
+    /// [`Store::update`] for an edit that took a while: `seen_title` and `seen_body` are the
+    /// versions shown when it started. Whatever another device wrote since is kept as a conflict
+    /// next to the new text instead of being replaced.
+    pub fn save_edit(
+        &self,
+        id: &RecordId,
+        title: Option<&str>,
+        body: Option<&str>,
+        notes: Option<&str>,
+        seen_title: &[String],
+        seen_body: &[String],
+    ) -> Result<()> {
+        self.update_with(id, title, body, notes, Some((seen_title, seen_body)))
+    }
+
+    fn update_with(
+        &self,
+        id: &RecordId,
+        title: Option<&str>,
+        body: Option<&str>,
+        notes: Option<&str>,
+        seen: Option<(&[String], &[String])>,
+    ) -> Result<()> {
         self.write(|ctx| {
+            let shown_title = match seen {
+                Some(_) => Some(ctx.shown(&ctx.favorite(id)?)?.title),
+                None => None,
+            };
             Self::edit_in(ctx, id, |rec, dot, hlc| {
+                let old = rec.clone();
                 if rec.purged {
                     return Err(CoreError::NotFound(format!("favorite {id}")));
                 }
@@ -418,6 +449,15 @@ impl Store {
                         rec.notes = lp_model::Field::new(n.to_string(), dot, hlc);
                         changed = true;
                     }
+                }
+                if let Some((title, body)) = seen {
+                    let mut title = title.to_vec();
+                    // A received picture can be shown under a better name than its record has.
+                    if shown_title.is_some_and(|t| title.contains(&t)) {
+                        title.push(old.title.value.clone());
+                    }
+                    lp_sync::merge::keep_unseen(&old, rec, ConflictField::Title, &title);
+                    lp_sync::merge::keep_unseen(&old, rec, ConflictField::Body, body);
                 }
                 Ok(changed)
             })

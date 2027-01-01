@@ -2,6 +2,7 @@ package com.localpocket.windows
 
 import com.localpocket.core.DeviceKind
 import com.localpocket.core.FaveCore
+import com.localpocket.core.FavoriteDetail
 import com.localpocket.shared.fake.FakeCore
 import kotlinx.coroutines.CompletableDeferred
 import androidx.compose.foundation.layout.Box
@@ -145,6 +146,59 @@ class TextEditingTest {
         assertTrue(core { app.core.favorite(id) }.conflict != null)
     }
 
+    @Test fun saveKeepsWhatAnotherDeviceWroteMeanwhile() = runComposeUiTest {
+        // Case: edit "School pickup" and type "Wednesdays"; another device changes it to "Mondays"; Save.
+        // Expected: neither text is lost: "Edited on both devices" with "Wednesdays" and "Mondays".
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.edit").performClick()
+        onNodeWithTag("detail.bodyEditor").performTextReplacement("Wednesdays")
+        core { app.core.update(id, null, "Mondays", null) }
+        waitFor { app.env.library.detail?.body == "Mondays" }
+        onNodeWithTag("detail.saveBody").performClick()
+        waitGone("detail.bodyEditor")
+        val d = core { app.core.favorite(id) }
+        assertEquals("Wednesdays", d.body)
+        assertEquals(listOf("Wednesdays", "Mondays"), d.conflict?.let { listOf(it.a.text, it.b.text) })
+    }
+
+    @Test fun aChoiceMadeWhileEditingIsNotAskedAgain() = runComposeUiTest {
+        // Case: edit "School pickup" and type "Wednesdays"; a conflict with "Thursdays" arrives; keep "Thursdays"; Save.
+        // Expected: "Wednesdays" is saved and there is no conflict: both were seen.
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.edit").performClick()
+        onNodeWithTag("detail.bodyEditor").performTextReplacement("Wednesdays")
+        app.fake.simulateConflict(id, "Ann's iPhone", "Thursdays")
+        waitForTag("conflict")
+        onNodeWithTag("conflict.keep.Ann's iPhone").performClick()
+        waitGone("conflict")
+        waitFor { app.env.library.detail?.body == "Thursdays" }
+        onNodeWithTag("detail.saveBody").performClick()
+        waitGone("detail.bodyEditor")
+        val d = core { app.core.favorite(id) }
+        assertEquals("Wednesdays", d.body)
+        assertNull(d.conflict)
+    }
+
+    @Test fun keepBothWhileEditingLosesNeither() = runComposeUiTest {
+        // Case: edit "School pickup" and type "Wednesdays"; "Mondays" and "Thursdays" arrive as a conflict; Keep both; Save.
+        // Expected: "Thursdays" is a favorite of its own; this one has "Wednesdays" and "Edited on both devices" with "Mondays".
+        val app = TestApp(); show(app)
+        val id = open("School pickup", app)
+        onNodeWithTag("detail.edit").performClick()
+        onNodeWithTag("detail.bodyEditor").performTextReplacement("Wednesdays")
+        core { app.core.update(id, null, "Mondays", null) }
+        app.fake.simulateConflict(id, "Ann's iPhone", "Thursdays")
+        waitForTag("conflict")
+        onNodeWithTag("conflict.keepBoth").performScrollTo().performClick()
+        waitFor { app.env.library.items.any { it.subtitle == "Thursdays" } }
+        waitGone("conflict")
+        onNodeWithTag("detail.saveBody").performClick()
+        waitGone("detail.bodyEditor")
+        assertEquals(listOf("Wednesdays", "Mondays"), core { app.core.favorite(id) }.conflict?.let { listOf(it.a.text, it.b.text) })
+    }
+
     @Test fun notesTypedBeforeEditingAreSaved() = runComposeUiTest {
         // Case: type a note and click Edit text at once; Cancel; type more and click Expand at once.
         // Expected: both times the note is saved and still shown afterwards.
@@ -205,9 +259,9 @@ class TextEditingTest {
     private class SlowCore(val fake: FakeCore) : FaveCore by fake {
         val write = CompletableDeferred<Unit>()
         var writing = false
-        override suspend fun update(id: String, title: String?, body: String?, notes: String?) {
-            if (body != null) { writing = true; write.await() }
-            fake.update(id, title, body, notes)
+        override suspend fun saveEdit(start: FavoriteDetail, title: String?, body: String?, notes: String?) {
+            writing = true; write.await()
+            fake.saveEdit(start, title, body, notes)
         }
     }
 

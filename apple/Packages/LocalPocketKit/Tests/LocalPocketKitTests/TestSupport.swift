@@ -108,6 +108,7 @@ final class StubCore: LocalPocketCore, @unchecked Sendable {
     func createText(title: String?, body: String, kind: FavoriteKind, collectionId: String?) async throws -> String { "" }
     func importFile(at url: URL, title: String?, collectionId: String?) async throws -> SaveResult { SaveResult(favoriteId: "", alreadyIn: nil) }
     func update(id: String, title: String?, body: String?, notes: String?) async throws {}
+    func saveEdit(from start: FavoriteDetail, title: String?, body: String?, notes: String?) async throws {}
     func setTags(id: String, tags: [String]) async throws {}
     func move(ids: [String], toCollection collectionId: String?) async throws {}
     func setPinned(id: String, pinned: Bool) async throws {}

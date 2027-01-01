@@ -132,6 +132,58 @@ final class TextEditingTests: XCTestCase {
         XCTAssertEqual(saved, "Bake at 170")
     }
 
+    func test_save_keeps_what_another_device_wrote_meanwhile() async throws {
+        // Case: edit Pie ("Bake at 180") and type "Bake at 175"; another device changes Pie to "Bake at 170"; Save.
+        // Expected: neither text is lost: the panel shows "Edited on both devices" with "Bake at 175" and "Bake at 170".
+        let (core, env, first, _) = try await make()
+        let lib = env.library
+        lib.beginEditingBody(lib.detail!)
+        lib.setBodyDraft(id: first, text: "Bake at 175")
+        try await core.update(id: first, title: nil, body: "Bake at 170", notes: nil)
+        await waitUntil("the other text is here") { lib.detail?.body == "Bake at 170" }
+        await lib.saveBodyDraft(id: first)
+        let d = try await core.favorite(id: first)
+        XCTAssertEqual(d.body, "Bake at 175")
+        XCTAssertEqual(d.conflict.map { [$0.a.text, $0.b.text] }, ["Bake at 175", "Bake at 170"])
+    }
+
+    func test_a_choice_made_while_editing_is_not_asked_again() async throws {
+        // Case: edit Pie and type; "Bake at 160" and "Bake at 170" arrive as a conflict; Keep "Bake at 170"; Save.
+        // Expected: the typed text is saved and there is no conflict: both were seen.
+        let (core, env, first, _) = try await make()
+        let lib = env.library
+        let start = lib.detail!
+        lib.beginEditingBody(start)
+        lib.setBodyDraft(id: first, text: "Bake at 175")
+        try await core.update(id: first, title: nil, body: "Bake at 170", notes: nil)
+        try await core.saveEdit(from: start, title: nil, body: "Bake at 160", notes: nil)
+        await waitUntil("the conflict is on screen") { lib.detail?.conflict != nil }
+        await lib.resolveConflict(id: first, choice: .b)
+        await waitUntil("the chosen text") { lib.detail?.body == "Bake at 170" && lib.detail?.conflict == nil }
+        await lib.saveBodyDraft(id: first)
+        let d = try await core.favorite(id: first)
+        XCTAssertEqual(d.body, "Bake at 175")
+        XCTAssertNil(d.conflict)
+    }
+
+    func test_keep_both_while_editing_loses_neither() async throws {
+        // Case: edit Pie and type; "Bake at 160" and "Bake at 170" arrive as a conflict; Keep both; Save.
+        // Expected: "Bake at 170" is a favorite of its own; Pie has the typed text and "Edited on both devices" with "Bake at 160".
+        let (core, env, first, _) = try await make()
+        let lib = env.library
+        let start = lib.detail!
+        lib.beginEditingBody(start)
+        lib.setBodyDraft(id: first, text: "Bake at 175")
+        try await core.update(id: first, title: nil, body: "Bake at 170", notes: nil)
+        try await core.saveEdit(from: start, title: nil, body: "Bake at 160", notes: nil)
+        await waitUntil("the conflict is on screen") { lib.detail?.conflict != nil }
+        await lib.resolveConflict(id: first, choice: .keepBoth)
+        await waitUntil("the copy") { lib.items.contains { $0.subtitle == "Bake at 170" } && lib.detail?.conflict == nil }
+        await lib.saveBodyDraft(id: first)
+        let d = try await core.favorite(id: first)
+        XCTAssertEqual(d.conflict.map { [$0.a.text, $0.b.text] }, ["Bake at 175", "Bake at 160"])
+    }
+
     func test_text_typed_during_a_save_is_kept() async throws {
         // Case: type "Bake at 175", Save, and before it is done type the old "Bake at 180" again and Save again; select Script.
         // Expected: "Bake at 175" is saved and "Bake at 180" is kept as unsaved text.

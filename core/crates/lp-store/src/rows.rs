@@ -113,9 +113,9 @@ pub(crate) fn append_change(conn: &Connection, kind: &str, id: &RecordId, hlc: H
 const UNKNOWN_MIME: &str = "application/octet-stream";
 
 /// What the apps show, search and filter by. The record itself is never changed for this.
-struct Shown {
+pub(crate) struct Shown {
     kind: FavoriteKind,
-    title: String,
+    pub(crate) title: String,
     filename: Option<String>,
     mime: Option<String>,
 }
@@ -127,7 +127,7 @@ impl WriteCtx<'_> {
     /// A file another device saved as unknown ("64.pic_hd") is shown as what this device's copy
     /// of it is. The device that saved it corrects the record, but it may run an older version
     /// or be gone, and until then the picture could not be previewed here (2026-12-25).
-    fn shown(&self, rec: &FavoriteRecord) -> Result<Shown> {
+    pub(crate) fn shown(&self, rec: &FavoriteRecord) -> Result<Shown> {
         let mut shown = Shown {
             kind: rec.kind,
             title: rec.title.value.clone(),

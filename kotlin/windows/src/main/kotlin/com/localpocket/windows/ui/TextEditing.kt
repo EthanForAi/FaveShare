@@ -88,8 +88,8 @@ internal fun BodyEditor(lib: LibraryModel, d: FavoriteDetail, modifier: Modifier
 }
 
 /**
- * "Edited on both devices" stays in sight above the text: saving an edit settles the conflict, so
- * the version it would replace is the first thing here.
+ * "Edited on both devices" stays in sight above the text: saving an edit settles a conflict that
+ * was there when it began, so the version it would replace is the first thing here.
  */
 @Composable
 internal fun ConflictAboveText(env: AppEnv, d: FavoriteDetail, modifier: Modifier = Modifier, maxHeight: Dp = 200.dp) {

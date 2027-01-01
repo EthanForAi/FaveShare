@@ -123,12 +123,20 @@ class RustFaveCore private constructor(
     // TODO(platform agents): schedule a thumbnail (ThumbnailService on Apple) for new imports.
 
     override suspend fun update(id: String, title: String?, body: String?, notes: String?) {
-        // The core refuses a blank body with one wording; links get their own, as in createText.
-        if (body != null && body.isBlank()) {
-            val d = runCatching { io { node.favorite(id) } }.getOrNull()
-            if (d?.summary?.kind == FfiFavoriteKind.LINK) throw CoreError.Invalid(CoreText.l("Add a link first."))
-        }
+        refuseBlankLink(id, body)
         ffi { node.update(id, title, body, notes) }
+    }
+
+    override suspend fun saveEdit(start: FavoriteDetail, title: String?, body: String?, notes: String?) {
+        refuseBlankLink(start.id, body)
+        ffi { node.saveEdit(start.id, title, body, notes, start.shownTitles, start.shownBodies) }
+    }
+
+    /** The core refuses a blank body with one wording; links get their own, as in createText. */
+    private suspend fun refuseBlankLink(id: String, body: String?) {
+        if (body == null || body.isNotBlank()) return
+        val d = runCatching { io { node.favorite(id) } }.getOrNull()
+        if (d?.summary?.kind == FfiFavoriteKind.LINK) throw CoreError.Invalid(CoreText.l("Add a link first."))
     }
 
     override suspend fun setTags(id: String, tags: List<String>) = ffi { node.setTags(id, tags) }
