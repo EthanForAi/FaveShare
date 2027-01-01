@@ -31,9 +31,12 @@ struct BodyEditor: View {
     @Environment(AppEnvironment.self) private var env
     let id: String
     let code: Bool
+    /// See `LibraryModel.editorPlace`. Only the editor in the current place asks for the keyboard.
+    let place: Int
 
     var body: some View {
         let lib = env.library
+        let active = lib.editorPlace == place
         TextEditor(text: Binding(get: { lib.bodyDrafts[id]?.text ?? "" }, set: { lib.setBodyDraft(id: id, text: $0) }))
             .font(.lpBody(code: code))
             .scrollContentBackground(.hidden)
@@ -43,7 +46,8 @@ struct BodyEditor: View {
             .overlay(RoundedRectangle(cornerRadius: LP.radiusL, style: .continuous).strokeBorder(LP.primary, lineWidth: 1.5))
             .accessibilityLabel(Text("Edit text"))
             .accessibilityIdentifier("detail.bodyEditor")
-            .background(EditorKeyboard(draft: { lib.bodyDrafts[id].map { ($0.text, lib.bodyCursors[id] ?? NSRange(location: 0, length: 0)) } }, wanted: { lib.takeEditorWantsKeyboard() }, moved: { lib.setBodyCursor(id: id, $0) }))
+            .accessibilityHidden(!active)
+            .background(EditorKeyboard(active: active, change: lib.editorChanges, draft: { lib.bodyDrafts[id].map { ($0.text, lib.bodyCursors[id] ?? NSRange(location: 0, length: 0)) } }, wanted: { lib.takeEditorWantsKeyboard() }, moved: { lib.setBodyCursor(id: id, $0) }))
     }
 }
 
@@ -52,12 +56,14 @@ struct BodyEditor: View {
 /// Not `@FocusState`: when the pencil button goes away SwiftUI gives the keyboard to the first field
 /// of the panel, the title, a moment later, and typing replaced the title.
 private struct EditorKeyboard: NSViewRepresentable {
+    let active: Bool
+    let change: Int
     let draft: () -> (text: String, cursor: NSRange)?
     let wanted: () -> Bool
     let moved: (NSRange) -> Void
 
     func makeNSView(context: Context) -> Anchor { Anchor(draft: draft, wanted: wanted, moved: moved) }
-    func updateNSView(_ view: Anchor, context: Context) {}
+    func updateNSView(_ view: Anchor, context: Context) { view.show(active: active, change: change) }
 
     final class Anchor: NSView {
         private let draft: () -> (text: String, cursor: NSRange)?
@@ -66,8 +72,21 @@ private struct EditorKeyboard: NSViewRepresentable {
         private weak var editor: NSTextView?
         private var work: Task<Void, Never>?
         private var placed = false
-        /// The editor opened last: the one it replaced must not ask for the keyboard any more.
+        /// It was asked for and is not settled yet. Kept when this starts again in between.
+        private var keyboard = false
+        /// Two editors can be in the window, and one that was closed stays there for a moment. Only the
+        /// one that became active last may ask for the keyboard.
         private static weak var latest: Anchor?
+
+        private var active = false
+        private var change = 0
+
+        func show(active: Bool, change: Int) {
+            guard active != self.active || change != self.change else { return }
+            self.active = active
+            self.change = change
+            start()
+        }
 
         init(draft: @escaping () -> (text: String, cursor: NSRange)?, wanted: @escaping () -> Bool, moved: @escaping (NSRange) -> Void) {
             self.draft = draft
@@ -83,22 +102,29 @@ private struct EditorKeyboard: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
+            start()
+        }
+
+        private func start() {
             work?.cancel()
+            placed = false
+            guard active else { keyboard = false; return }
             guard window != nil else { return }
             Self.latest = self
-            let keyboard = wanted()
+            if wanted() { keyboard = true }
             work = Task { [weak self] in
                 // Long enough to outlast SwiftUI's own move, short enough not to fight a click.
                 for _ in 0..<20 {
                     guard let self, !Task.isCancelled, Self.latest === self else { return }
-                    self.take(keyboard: keyboard)
+                    self.take()
                     try? await Task.sleep(for: .milliseconds(25))
                 }
+                if !Task.isCancelled { self?.keyboard = false }
             }
         }
 
-        private func take(keyboard: Bool) {
-            guard let window, let draft = draft(), let found = editor ?? ownEditor() else { return }
+        private func take() {
+            guard let window, let draft = draft(), let found = editor.flatMap({ $0.window === window ? $0 : nil }) ?? ownEditor() else { return }
             editor = found
             if keyboard, window.firstResponder !== found { window.makeFirstResponder(found) }
             // The text arrives after the view; a cursor set before that would be lost.
@@ -128,7 +154,7 @@ private struct EditorKeyboard: NSViewRepresentable {
         }
 
         @objc private func selectionChanged(_ note: Notification) {
-            guard placed, let editor, note.object as? NSTextView === editor, window?.firstResponder === editor else { return }
+            guard active, placed, let editor, note.object as? NSTextView === editor, window?.firstResponder === editor else { return }
             moved(editor.selectedRange())
         }
     }
@@ -231,6 +257,7 @@ struct BodyEditorButtons: View {
 struct ExpandedTextView: View {
     @Environment(AppEnvironment.self) private var env
     let detail: FavoriteDetail
+    let place: Int
 
     var body: some View {
         let lib = env.library
@@ -254,7 +281,7 @@ struct ExpandedTextView: View {
             Divider().overlay(LP.line)
             if detail.conflict != nil { ConflictAboveText(detail: detail).padding([.horizontal, .top], 20) }
             if editing {
-                BodyEditor(id: detail.id, code: code).padding(20)
+                BodyEditor(id: detail.id, code: code, place: place).padding(20)
             } else {
                 ScrollView {
                     Text(detail.body ?? "")

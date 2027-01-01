@@ -111,8 +111,16 @@ final class LibraryModel {
     /// The selected text fills the whole window. Selecting anything else ends it.
     private(set) var textExpanded = false
 
+    /// Goes up with every Expand. The view of an earlier Expand stays in the window for a moment and
+    /// still follows this model; by its number it knows that it is over.
+    private(set) var expandedCount = 0
+
+    /// Which editor the user types into: 0 in the panel, else the number of the Expand.
+    var editorPlace: Int { expandedDetail == nil ? 0 : expandedCount }
+
     /// The favorite whose text fills the window, if one does.
     var expandedDetail: FavoriteDetail? {
+        _ = editorChanges
         guard textExpanded, let d = detail, d.summary.kind.hasTextPreview, selection == [d.id] else { return nil }
         return d
     }
@@ -120,13 +128,22 @@ final class LibraryModel {
     func setTextExpanded(_ on: Bool) {
         guard on != textExpanded else { return }
         ActivityLog.ui(on ? "Tapped Expand" : "Tapped Collapse")
+        if on { expandedCount += 1 }
         textExpanded = on
+        // In this order: until the new value is in place, the editor that closes could still take it.
         editorWantsKeyboard = true
+        editorChanges += 1
     }
 
     /// Set by Edit text, Expand and Collapse, taken by the editor that opens. An editor that comes
     /// back with its unsaved text leaves the keyboard where it is, in the list or the search field.
     @ObservationIgnored private var editorWantsKeyboard = false
+
+    /// Goes up after every Edit text, Expand and Collapse. SwiftUI can draw in the middle of an
+    /// assignment, still with the old value, and then never hears of the new one: the text stayed
+    /// collapsed or the panel empty. This changes when the new values are in place, so whoever reads
+    /// it draws again with them.
+    private(set) var editorChanges = 0
 
     func takeEditorWantsKeyboard() -> Bool {
         defer { editorWantsKeyboard = false }
@@ -139,6 +156,7 @@ final class LibraryModel {
         bodyDrafts[d.id] = BodyDraft(text: body, original: body)
         bodyCursors[d.id] = NSRange(location: 0, length: 0)
         editorWantsKeyboard = true
+        editorChanges += 1
     }
 
     func setBodyDraft(id: String, text: String) { bodyDrafts[id]?.text = text }

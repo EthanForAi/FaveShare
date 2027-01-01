@@ -51,15 +51,17 @@ struct FavoriteDetailPanel: View {
             .padding(.top, 14)
             .padding(.bottom, 12)
             Divider().overlay(LP.line)
-            if expanded {
-                // The text fills the window, above this panel. One editor at a time.
+            if expanded, !editing {
+                // The text fills the window, above this panel.
                 Color.clear
             } else if editing {
                 // The editor takes the whole panel; collection, tags and notes are back after it.
                 VStack(alignment: .trailing, spacing: 10) {
                     ConflictAboveText(detail: detail)
-                    BodyEditor(id: s.id, code: s.kind == .code)
-                    BodyEditorButtons(id: s.id)
+                    // Stays while the text is expanded, covered and without the keyboard. Taken away and
+                    // built again, a quick Collapse could leave this place empty.
+                    BodyEditor(id: s.id, code: s.kind == .code, place: 0)
+                    if !expanded { BodyEditorButtons(id: s.id) }
                 }
                 .padding(16)
             } else {
