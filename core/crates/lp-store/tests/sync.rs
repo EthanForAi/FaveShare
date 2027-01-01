@@ -376,3 +376,197 @@ fn storage_report_counts() {
     assert_eq!(r.partial_bytes, 50);
     assert!(r.database_bytes > 0);
 }
+
+// Case: per row, a favorite with title "Plan" and a body conflict (live "phone", other "mac") or,
+// where `conflict` is false, body "base"; a text "tablet" arrives in the rows with `arrives`. Then an
+// edit that began with the `seen` texts is saved.
+// Expected: the new text is live; exactly the versions not in `seen` and not equal to it stay as the
+// other side, newest first; the conflict table, has_conflict and the record say the same.
+#[test]
+fn save_edit_keeps_only_what_was_not_seen() {
+    let rows: [(&str, bool, bool, &[&str], &str, &[&str]); 8] = [
+        ("nothing new", false, false, &["base"], "mine", &[]),
+        (
+            "changed meanwhile",
+            false,
+            true,
+            &["base"],
+            "mine",
+            &["tablet"],
+        ),
+        (
+            "changed to the same text",
+            false,
+            true,
+            &["base"],
+            "tablet",
+            &[],
+        ),
+        (
+            "conflict was shown",
+            true,
+            false,
+            &["phone", "mac"],
+            "mine",
+            &[],
+        ),
+        (
+            "conflict came meanwhile",
+            true,
+            false,
+            &["phone"],
+            "mine",
+            &["mac"],
+        ),
+        (
+            "live side came meanwhile",
+            true,
+            false,
+            &["mac"],
+            "mine",
+            &["phone"],
+        ),
+        (
+            "both unseen",
+            true,
+            false,
+            &["base"],
+            "mine",
+            &["phone", "mac"],
+        ),
+        (
+            "one becomes the text",
+            true,
+            false,
+            &["base"],
+            "mac",
+            &["phone"],
+        ),
+    ];
+    for (label, conflict, arrives, seen, text, kept) in rows {
+        let d = tempfile::tempdir().unwrap();
+        let s = open(d.path());
+        let (me, phone) = (s.device_id(), DeviceId([5; 16]));
+        let id = s
+            .create_text(FavoriteKind::Text, Some("Plan"), "base", None)
+            .unwrap();
+        let base = s.favorite_record(&id).unwrap().unwrap();
+        if conflict {
+            let (mut a, mut b) = (base.clone(), base);
+            lp_sync::edit::set_body(&mut a, me, s.now_hlc(), Some("mac".into()));
+            lp_sync::edit::set_body(&mut b, phone, s.now_hlc(), Some("phone".into()));
+            let m = lp_sync::merge::merge_favorite(Some(&a), &b, &[]);
+            s.put_merged(SyncRecord::Favorite(m.record), m.conflicts)
+                .unwrap();
+        } else if arrives {
+            let mut b = base;
+            lp_sync::edit::set_body(&mut b, phone, s.now_hlc(), Some("tablet".into()));
+            s.put_merged(SyncRecord::Favorite(b), vec![]).unwrap();
+        }
+        let seen: Vec<String> = seen.iter().map(|t| t.to_string()).collect();
+        s.save_edit(&id, None, Some(text), None, &[], &seen)
+            .unwrap();
+
+        let f = s.favorite(&id).unwrap();
+        assert_eq!(f.body.as_deref(), Some(text), "{label}");
+        let others: Vec<_> = f.conflicts.iter().map(|c| c.b.value.clone()).collect();
+        let want: Vec<_> = kept
+            .iter()
+            .map(|t| lp_model::ConflictValue::Text(Some(t.to_string())))
+            .collect();
+        assert_eq!(others, want, "{label}");
+        assert_eq!(f.summary.has_conflict, !kept.is_empty(), "{label}");
+        let rec = s.favorite_record(&id).unwrap().unwrap();
+        assert_eq!(
+            lp_sync::merge::conflicts_of(&rec),
+            f.conflicts,
+            "{label}: the record that is sent"
+        );
+    }
+}
+
+// Case: title "Plan", body "base", both changed by the phone ("Phone plan", "phone"); an edit that
+// began before that saves a title, then one that began before it a text; then notes only.
+// Expected: the title conflict ("Mac plan" / "Phone plan") leaves the phone's body live; the body then
+// conflicts too, and the title's conflict stays; saving notes changes neither.
+#[test]
+fn save_edit_treats_title_and_body_apart() {
+    let d = tempfile::tempdir().unwrap();
+    let s = open(d.path());
+    let phone = DeviceId([5; 16]);
+    let id = s
+        .create_text(FavoriteKind::Text, Some("Plan"), "base", None)
+        .unwrap();
+    let mut b = s.favorite_record(&id).unwrap().unwrap();
+    lp_sync::edit::set_title(&mut b, phone, s.now_hlc(), "Phone plan".into());
+    lp_sync::edit::set_body(&mut b, phone, s.now_hlc(), Some("phone".into()));
+    s.put_merged(SyncRecord::Favorite(b), vec![]).unwrap();
+    let (title, body) = (["Plan".to_string()], ["base".to_string()]);
+    let fields =
+        || -> Vec<ConflictField> { s.conflicts(&id).unwrap().iter().map(|c| c.field).collect() };
+
+    s.save_edit(&id, Some("Mac plan"), None, None, &title, &body)
+        .unwrap();
+    let f = s.favorite(&id).unwrap();
+    assert_eq!(f.summary.title, "Mac plan");
+    assert_eq!(f.body.as_deref(), Some("phone"));
+    assert_eq!(fields(), [ConflictField::Title]);
+
+    s.save_edit(&id, None, Some("mine"), None, &title, &body)
+        .unwrap();
+    assert_eq!(fields(), [ConflictField::Title, ConflictField::Body]);
+
+    s.save_edit(&id, None, None, Some("note"), &title, &body)
+        .unwrap();
+    assert_eq!(s.favorite(&id).unwrap().notes, "note");
+    assert_eq!(fields(), [ConflictField::Title, ConflictField::Body]);
+}
+
+// Case: an edit begun at "base" is saved as "mine" after "mac" and "phone" (newer) arrived, so the
+// card shows "mine" / "phone"; then each choice.
+// Expected: the choice settles what the card showed and "mac" is offered next: A leaves "mine" /
+// "mac"; B leaves "phone" / "mac"; KeepBoth leaves "mine" / "mac" and a copy with "phone". Choosing
+// once more ends it.
+#[test]
+fn resolving_one_of_three_versions_offers_the_next() {
+    for (choice, live, copied) in [
+        (ConflictChoice::A, "mine", None),
+        (ConflictChoice::B, "phone", None),
+        (ConflictChoice::KeepBoth, "mine", Some("phone")),
+    ] {
+        let d = tempfile::tempdir().unwrap();
+        let s = open(d.path());
+        let id = s
+            .create_text(FavoriteKind::Text, Some("Plan"), "base", None)
+            .unwrap();
+        let base = s.favorite_record(&id).unwrap().unwrap();
+        let (mut a, mut b) = (base.clone(), base);
+        lp_sync::edit::set_body(&mut a, DeviceId([4; 16]), s.now_hlc(), Some("mac".into()));
+        lp_sync::edit::set_body(&mut b, DeviceId([5; 16]), s.now_hlc(), Some("phone".into()));
+        let m = lp_sync::merge::merge_favorite(Some(&a), &b, &[]);
+        s.put_merged(SyncRecord::Favorite(m.record), m.conflicts)
+            .unwrap();
+        s.save_edit(&id, None, Some("mine"), None, &[], &["base".into()])
+            .unwrap();
+
+        let copy = s.resolve_conflict(&id, choice).unwrap();
+        assert_eq!(
+            copy.map(|c| s.favorite(&c).unwrap().body.unwrap())
+                .as_deref(),
+            copied,
+            "{choice:?}"
+        );
+        let f = s.favorite(&id).unwrap();
+        assert_eq!(f.body.as_deref(), Some(live), "{choice:?}");
+        let others: Vec<_> = f.conflicts.iter().map(|c| c.b.value.clone()).collect();
+        assert_eq!(
+            others,
+            [lp_model::ConflictValue::Text(Some("mac".into()))],
+            "{choice:?}"
+        );
+        s.resolve_conflict(&id, ConflictChoice::B).unwrap();
+        let f = s.favorite(&id).unwrap();
+        assert_eq!(f.body.as_deref(), Some("mac"), "{choice:?}");
+        assert!(f.conflicts.is_empty(), "{choice:?}");
+    }
+}

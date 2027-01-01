@@ -376,6 +376,9 @@ fun BlockedShareSheet(model: AppModel, d: FavoriteDetail, onDismiss: () -> Unit)
 @Composable
 fun EditFavoriteSheet(model: AppModel, d: FavoriteDetail, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
+    // As it was when the sheet opened: only what was changed here is saved, and what another device
+    // wrote meanwhile is kept (`d` follows the library).
+    val start = remember { d }
     var title by remember { mutableStateOf(d.summary.title) }
     var body by remember { mutableStateOf(d.body ?: "") }
     var notes by remember { mutableStateOf(d.notes) }
@@ -386,7 +389,7 @@ fun EditFavoriteSheet(model: AppModel, d: FavoriteDetail, onDismiss: () -> Unit)
             TextButton({
                 scope.launch {
                     try {
-                        model.core.update(d.id, title.takeIf { it != d.summary.title }, body.takeIf { d.summary.kind.isTextual && it != d.body }, notes.takeIf { it != d.notes })
+                        model.core.saveEdit(start, title.takeIf { it != start.summary.title }, body.takeIf { start.summary.kind.isTextual && it != start.body }, notes.takeIf { it != start.notes })
                         onDismiss()
                         model.show(t("Saved on all your devices"))
                     } catch (e: CoreError) { model.showError(e) }

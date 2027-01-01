@@ -424,4 +424,27 @@ class RealCoreTest {
         a.removePerson(cyPerson.id)
         waitUntil("Cy removed") { a.groupState().people.size == 1 }
     }
+
+    @Test
+    fun saveEditKeepsWhatWasWrittenMeanwhile() = runBlocking {
+        // Case: two edits begin with title "Pie", text "Bake at 180"; meanwhile both change to "Plum pie",
+        //       "Bake at 170"; the first saves only a text, the second only a title.
+        // Expected: a conflict on the text, "Bake at 175" / "Bake at 170"; after keeping the first, one on
+        //       the title, "Apple pie" / "Plum pie", the text unchanged. An edit begun after that settles it.
+        fun FavoriteDetail.sides() = conflict?.let { listOf(it.field, it.a.text, it.b.text) }
+        val c = start("PC")
+        val id = c.createText("Pie", "Bake at 180", FavoriteKind.TEXT, null)
+        val start = c.favorite(id)
+        c.update(id, "Plum pie", "Bake at 170", null)
+        c.saveEdit(start, null, "Bake at 175", null)
+        assertEquals(listOf("body", "Bake at 175", "Bake at 170"), c.favorite(id).sides())
+        c.resolveConflict(id, ConflictChoice.A)
+        c.saveEdit(start, "Apple pie", null, null)
+        val d = c.favorite(id)
+        assertEquals(listOf("title", "Apple pie", "Plum pie"), d.sides())
+        assertEquals("Bake at 175", d.body)
+        c.saveEdit(d, "Pies", null, null)
+        assertEquals("Pies", c.favorite(id).summary.title)
+        assertNull(c.favorite(id).conflict)
+    }
 }

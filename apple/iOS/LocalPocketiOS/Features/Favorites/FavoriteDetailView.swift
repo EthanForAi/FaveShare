@@ -428,26 +428,52 @@ struct BlockedShareSheet: View {
     }
 }
 
+/// What is typed in the Edit sheet, and the favorite as it was when the sheet opened.
+struct FavoriteEdit {
+    private let start: FavoriteDetail
+    var title: String
+    var body: String
+    var notes: String
+
+    init(_ d: FavoriteDetail) {
+        start = d
+        title = d.summary.title
+        body = d.body ?? ""
+        notes = d.notes
+    }
+
+    /// Saves only what was changed here; what another device wrote meanwhile is kept.
+    func save(to core: any LocalPocketCore) async throws {
+        try await core.saveEdit(from: start, title: title == start.summary.title ? nil : title,
+                                body: start.summary.kind.isTextual && body != start.body ? body : nil,
+                                notes: notes == start.notes ? nil : notes)
+    }
+}
+
 /// Edit title (and text for textual items).
 struct EditFavoriteSheet: View {
-    let detail: FavoriteDetail
+    private let detail: FavoriteDetail
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var title = ""
-    @State private var bodyText = ""
-    @State private var notes = ""
+    @State private var edit: FavoriteEdit
+
+    init(detail: FavoriteDetail) {
+        self.detail = detail
+        // The first one stays while the sheet is open; `detail` follows the library.
+        _edit = State(initialValue: FavoriteEdit(detail))
+    }
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Title") { TextField("Title", text: $title) }
+                Section("Title") { TextField("Title", text: $edit.title) }
                 if detail.summary.kind.isTextual {
                     Section(detail.summary.kind == .link ? "Link" : "Text") {
-                        TextEditor(text: $bodyText).frame(minHeight: 140)
+                        TextEditor(text: $edit.body).frame(minHeight: 140)
                             .font(detail.summary.kind == .code ? .body.monospaced() : .body)
                     }
                 }
-                Section("Notes") { TextField("Optional", text: $notes, axis: .vertical) }
+                Section("Notes") { TextField("Optional", text: $edit.notes, axis: .vertical) }
             }
             .scrollContentBackground(.hidden)
             .background(LP.bg)
@@ -458,20 +484,13 @@ struct EditFavoriteSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { ActivityLog.ui("Tapped Cancel"); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { ActivityLog.ui("Tapped Save"); save() }.bold() }
             }
-            .onAppear {
-                title = detail.summary.title
-                bodyText = detail.body ?? ""
-                notes = detail.notes
-            }
         }
     }
 
     private func save() {
         Task {
             do {
-                try await model.core.update(id: detail.id, title: title == detail.summary.title ? nil : title,
-                                            body: detail.summary.kind.isTextual && bodyText != detail.body ? bodyText : nil,
-                                            notes: notes == detail.notes ? nil : notes)
+                try await edit.save(to: model.core)
                 dismiss()
                 model.show(model.onMyDevices(String(localized: "Saved on all your devices"), alone: String(localized: "Saved")))
             } catch { model.showError(error) }

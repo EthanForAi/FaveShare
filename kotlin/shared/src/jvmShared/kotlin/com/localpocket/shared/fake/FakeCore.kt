@@ -343,6 +343,13 @@ class FakeCore(
         }
     }
 
+    override suspend fun saveEdit(start: FavoriteDetail, title: String?, body: String?, notes: String?) {
+        val other = synchronized(lock) { favs[start.id]?.body }
+        update(start.id, title, body, notes)
+        // Only texts can conflict here, not titles; the other version always comes from the iPhone.
+        if (body != null && other != null && other != body && other !in start.shownBodies) simulateConflict(start.id, "iPhone", other)
+    }
+
     override suspend fun setTags(id: String, tags: List<String>) {
         requireFavorites(listOf(id))
         val clean = cleanTags(tags)

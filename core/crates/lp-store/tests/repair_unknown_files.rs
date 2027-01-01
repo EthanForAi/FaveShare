@@ -565,3 +565,20 @@ fn other_devices_files_that_stay_as_they_are() {
         assert_eq!(seen(&s, id), row(FavoriteKind::File, name, name, UNKNOWN));
     }
 }
+
+#[test]
+fn renaming_a_picture_shown_under_a_better_name_is_no_conflict() {
+    // Case: "64.pic_hd" from another device, shown here as "64.png"; an edit that began with
+    // "64.png" on screen saves the title "Holiday".
+    // Expected: title "Holiday", no conflict: nobody else renamed it.
+    let dir = tempfile::tempdir().unwrap();
+    let s = open(dir.path());
+    let id = old(&s, Some(DeviceId([9; 16])), "64.pic_hd", "64.pic_hd", PNG);
+    let shown = s.favorite(&id).unwrap().summary.title;
+    assert_eq!(shown, "64.png");
+    s.save_edit(&id, Some("Holiday"), None, None, &[shown], &[])
+        .unwrap();
+    let f = s.favorite(&id).unwrap();
+    assert_eq!(f.summary.title, "Holiday");
+    assert!(f.conflicts.is_empty());
+}

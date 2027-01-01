@@ -484,6 +484,42 @@ impl LocalPocketNode {
         op_result
     }
 
+    /// `update` for an edit that took a while: `seen_title` and `seen_body` are the versions shown
+    /// when it started. What another device wrote since is kept as a conflict, not replaced.
+    pub async fn save_edit(
+        &self,
+        id: String,
+        title: Option<String>,
+        body: Option<String>,
+        notes: Option<String>,
+        seen_title: Vec<String>,
+        seen_body: Vec<String>,
+    ) -> Result<(), FfiError> {
+        let op_detail = format!(
+            "id={} title={} body={} notes={}",
+            short(&id),
+            title.is_some(),
+            body.is_some(),
+            notes.is_some()
+        );
+        let op_result: Result<_, FfiError> = async {
+            self.blocking(move |n| {
+                Ok(n.store().save_edit(
+                    &rid(&id)?,
+                    title.as_deref(),
+                    body.as_deref(),
+                    notes.as_deref(),
+                    &seen_title,
+                    &seen_body,
+                )?)
+            })
+            .await
+        }
+        .await;
+        op_log("favorite.edit", &op_detail, &op_result);
+        op_result
+    }
+
     pub async fn set_tags(&self, id: String, tags: Vec<String>) -> Result<(), FfiError> {
         let op_detail = format!("id={} tags={}", short(&id), tags.len());
         let op_result: Result<_, FfiError> = async {

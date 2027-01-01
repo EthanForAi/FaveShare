@@ -23,6 +23,9 @@ public protocol LocalPocketCore: AnyObject, Sendable {
     /// Copies the file into the asset store (streamed, hashed, de-duplicated).
     func importFile(at url: URL, title: String?, collectionId: String?) async throws -> SaveResult
     func update(id: String, title: String?, body: String?, notes: String?) async throws
+    /// `update` for an edit that took a while. `start` is the favorite as it was when the edit began:
+    /// a title or text another device wrote since is kept as a conflict, not replaced.
+    func saveEdit(from start: FavoriteDetail, title: String?, body: String?, notes: String?) async throws
     func setTags(id: String, tags: [String]) async throws
     func move(ids: [String], toCollection collectionId: String?) async throws
     func setPinned(id: String, pinned: Bool) async throws

@@ -142,7 +142,8 @@ impl Store {
 
     /// Resolve a favorite's conflicts. This is a local edit: each conflicting field gets the
     /// chosen side's value with a new dot, so the version vector covers both sides, and the
-    /// stored conflicts are cleared.
+    /// stored conflicts are cleared. Of a field with more than two versions this settles the
+    /// newest two, the ones the apps show; the others stay as the next conflict.
     pub fn resolve_conflict(
         &self,
         favorite_id: &RecordId,
@@ -160,7 +161,13 @@ impl Store {
             let (dot, hlc) = rec.begin_edit(ctx.device, hlc);
             let mut other = old.clone();
             let mut other_device = None;
+            let mut shown: Vec<&ConflictCopy> = Vec::new();
             for c in &conflicts {
+                if !shown.iter().any(|s| s.field == c.field) {
+                    shown.push(c);
+                }
+            }
+            for c in &shown {
                 let (keep, alt) = match choice {
                     ConflictChoice::A | ConflictChoice::KeepBoth => (&c.a, &c.b),
                     ConflictChoice::B => (&c.b, &c.a),
@@ -169,9 +176,15 @@ impl Store {
                 apply_side(&mut other, c.field, &alt.value, dot, hlc);
                 other_device.get_or_insert(alt.dot.device);
             }
-            // Every conflicting field now holds a write that has seen all siblings.
+            // Every conflicting field now holds a write that has seen both shown siblings.
             rec.extra.remove(SIBLINGS_KEY);
-            ctx.store_favorite(&rec, Some(Vec::new()), Some(&old), hlc)?;
+            for c in &shown {
+                if let (ConflictValue::Text(a), ConflictValue::Text(b)) = (&c.a.value, &c.b.value) {
+                    let seen = [a, b].map(|t| t.clone().unwrap_or_default());
+                    lp_sync::merge::keep_unseen(&old, &mut rec, c.field, &seen);
+                }
+            }
+            ctx.store_favorite(&rec, None, Some(&old), hlc)?;
 
             if choice != ConflictChoice::KeepBoth {
                 return Ok(None);

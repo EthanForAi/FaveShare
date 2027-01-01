@@ -94,6 +94,11 @@ data class FavoriteDetail(
     val addedBy: String? = null,
 ) {
     val id: String get() = summary.id
+    /** The titles this shows: its own and both sides of a conflict. */
+    val shownTitles: List<String> get() = listOf(summary.title) + shown("title")
+    /** The texts this shows, likewise. */
+    val shownBodies: List<String> get() = listOf(body ?: "") + shown("body")
+    private fun shown(field: String) = conflict?.takeIf { it.field == field }?.let { listOf(it.a.text, it.b.text) }.orEmpty()
 }
 
 data class CollectionInfo(

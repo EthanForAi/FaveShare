@@ -949,4 +949,27 @@ final class LibraryTests: RustCoreTestCase {
             await eventually("\(event) after \(label)") { count(event) > before }
         }
     }
+
+    func testSaveEditKeepsWhatWasWrittenMeanwhile() async throws {
+        // Case: two edits begin with title "Pie", text "Bake at 180"; meanwhile both change to "Plum pie",
+        //       "Bake at 170"; the first saves only a text, the second only a title.
+        // Expected: a conflict on the text, "Bake at 175" / "Bake at 170"; after keeping the first, one on
+        //       the title, "Apple pie" / "Plum pie", the text unchanged. An edit begun after that settles it.
+        let core = try makeCore("Mac")
+        let id = try await core.createText(title: "Pie", body: "Bake at 180", kind: .text, collectionId: nil)
+        let start = try await core.favorite(id: id)
+        try await core.update(id: id, title: "Plum pie", body: "Bake at 170", notes: nil)
+        try await core.saveEdit(from: start, title: nil, body: "Bake at 175", notes: nil)
+        var d = try await core.favorite(id: id)
+        XCTAssertEqual(d.conflict.map { [$0.field, $0.a.text, $0.b.text] }, ["body", "Bake at 175", "Bake at 170"])
+        try await core.resolveConflict(favoriteId: id, choice: .a)
+        try await core.saveEdit(from: start, title: "Apple pie", body: nil, notes: nil)
+        d = try await core.favorite(id: id)
+        XCTAssertEqual(d.conflict.map { [$0.field, $0.a.text, $0.b.text] }, ["title", "Apple pie", "Plum pie"])
+        XCTAssertEqual(d.body, "Bake at 175")
+        try await core.saveEdit(from: d, title: "Pies", body: nil, notes: nil)
+        d = try await core.favorite(id: id)
+        XCTAssertEqual(d.summary.title, "Pies")
+        XCTAssertNil(d.conflict)
+    }
 }
