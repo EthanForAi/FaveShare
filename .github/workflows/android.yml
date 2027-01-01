@@ -38,6 +38,9 @@ jobs:
       CARGO_TERM_COLOR: never
       CARGO_INCREMENTAL: '0'
       NDK_VERSION: 28.2.13676358   # the one the releases are built with (scripts/env-kotlin.sh)
+      # One Gradle cache for this job, whoever calls it. By default its name holds the workflow's name, and the
+      # nightly run got the cache of `android-ui` instead: libraries were missing, and Maven Central refused (429).
+      GRADLE_BUILD_ACTION_CACHE_KEY_JOB_INSTANCE: shared
     steps:
       - uses: actions/checkout@v4
         with:
