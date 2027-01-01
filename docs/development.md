@@ -79,6 +79,11 @@ it refuses when files are not committed, and then look again instead of adding `
 `scripts/strings check` finds strings that lack a language, `find` searches the existing wording, and `add` puts new
 strings into the Apple catalogs and the Kotlin files in one go. `scripts/dev check` runs it after the app tests.
 
+### Test versions
+
+`scripts/try status` says what TestFlight, the owner's Mac and iPhone have and how many changes each misses; `scripts/try
+build` makes a test version of `main`. The procedure is `.claude/skills/try/SKILL.md`.
+
 ### Releases
 
 `scripts/release status` lists the public version of every app and the changes since. `scripts/release --help` and

@@ -34,7 +34,7 @@ Server address, Play Console account and other private details are in your memor
 
 | App | File |
 |---|---|
-| iPhone, Mac | `apple/iOS/project.yml`, `apple/Mac/project.yml`: `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` (the same new number in both, above every build ever sent) |
+| iPhone, Mac | `apple/iOS/project.yml`, `apple/Mac/project.yml`: `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` (the same new number in both, above every build ever sent). Submitting the test version the user tried: its numbers, from its `build.json` |
 | Android | `kotlin/android/build.gradle.kts`: `versionName`, `versionCode` |
 | Windows | `kotlin/windows/build.gradle.kts`: `packageVersion`, and `Version.kt` (a test compares them) |
 
@@ -62,8 +62,9 @@ Files go to `release/v<version>/` (ignored by git). Commit the version change fi
   pictures. When the release changes how data is stored or repaired, run it with `--pause` in the background and put such
   data in first.
 - `scripts/dev check --base <commit of the last release>`.
-- Try the new features on a real device if the user has one at hand; installing there needs their OK. Say what
-  nobody tried on a real device.
+- iPhone and Mac: the user has tried it on their own devices **before step 6**. `scripts/try status` says what they have;
+  if it misses changes, do the `try` skill first. Android and Windows have no such step: say what nobody tried on a real
+  device. The user decides whether to publish anyway.
 
 ## 5. Get the pages ready
 
@@ -87,8 +88,9 @@ Report first: versions, notes, what was checked, what was not. Then, in this ord
 4. **Google Play:** Chrome with the user's own sign-in, Production → new release → the .aab → notes → review. Files over
    10 MB don't fit the upload tool: serve the folder on 127.0.0.1 for `play.google.com` only and attach it with page
    script, compare the checksum, and stop that server afterwards. Tell the user the rollout share and the warnings shown before the last click.
-5. **iPhone and Mac:** `scripts/release_apple.py upload …` (TestFlight), and the user tries it on their devices. Then
-   `prepare`, look at the store page, then `submit`. Each needs its own yes; `--approved` states that you have it.
+5. **iPhone and Mac:** the build the user tried is the one to submit, when nothing in the app changed since: no new archive.
+   Otherwise `scripts/release_apple.py upload …` and a last look on their devices. Then `prepare`, look at the store page,
+   then `submit`. Each needs its own yes; `--approved` states that you have it.
 6. **Microsoft Store:** Partner Center in Chrome, the .msix. Look at the state of the last submission first.
 
 Never enter passwords or codes: the user signs in.

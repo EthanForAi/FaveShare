@@ -76,7 +76,8 @@ report and the cause. Small fixes too: they are where one more case is easily fo
 ## 7. Hand over
 
 - Commit on the branch: the symptom and cause in the message, not just the change.
-- Push and open a pull request only when the user asked for one. Never merge.
+- Push and open a pull request only when the user asked for one. Never merge on your own. Once the user had it merged
+  and the Mac or iPhone app changed, offer the `try` skill: their devices get nothing by themselves.
 - Report in the user's language, short: the cause, what changed, the test that failed before and passes now,
   what `check` ran, what the review found, and **what is not verified** with the exact steps to try on a device.
 

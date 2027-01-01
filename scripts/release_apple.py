@@ -20,6 +20,7 @@ import json
 import os
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -113,7 +114,12 @@ def logged(name: str, cmd: list[str], folder: Path, logs: Path, env: dict | None
 
 
 def archive(a: argparse.Namespace) -> int:
-    out = Path(a.dir).resolve()
+    return make(Path(a.dir).resolve())
+
+
+def make(out: Path, numbers: dict[str, list[str]] | None = None, unlocked_phone: bool = False) -> int:
+    """Builds and checks both archives. `numbers`, app -> (version, build number), replaces those in the code.
+    `unlocked_phone`: also DIR/phone/FaveShare.app without the subscription, for the owner's own iPhone; never uploaded."""
     logs = out / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     core = [str(ROOT / "scripts/build-core.sh")]
@@ -125,20 +131,30 @@ def archive(a: argparse.Namespace) -> int:
             return 1
         common = ["-configuration", "Release", "-allowProvisioningUpdates", f"DEVELOPMENT_TEAM={TEAM}",
                   "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
-        jobs = {
-            "iOS": ["-project", "LocalPocketiOS.xcodeproj", "-scheme", "LocalPocketiOS", "-destination", "generic/platform=iOS",
-                    "-derivedDataPath", "build-device"],
-            "Mac": ["-project", "LocalPocketMac.xcodeproj", "-scheme", "LocalPocketMac-AppStore", "-destination",
-                    "generic/platform=macOS", "-derivedDataPath", "build-store", "ARCHS=arm64 x86_64", "ONLY_ACTIVE_ARCH=NO"],
+        said = lambda app: [f"MARKETING_VERSION={numbers[app][0]}", f"CURRENT_PROJECT_VERSION={numbers[app][1]}"] if numbers else []
+        iphone = ["-project", "LocalPocketiOS.xcodeproj", "-scheme", "LocalPocketiOS", "-destination", "generic/platform=iOS",
+                  *said("iPhone"), *common]
+        jobs = {   # name -> folder, command
+            "archive-iOS": ("iOS", ["xcodebuild", "archive", *iphone, "-derivedDataPath", "build-device",
+                                    "-archivePath", str(out / "iOS.xcarchive")]),
+            "archive-Mac": ("Mac", ["xcodebuild", "archive", "-project", "LocalPocketMac.xcodeproj", "-scheme", "LocalPocketMac-AppStore",
+                                    "-destination", "generic/platform=macOS", "-derivedDataPath", "build-store", "ARCHS=arm64 x86_64",
+                                    "ONLY_ACTIVE_ARCH=NO", "-archivePath", str(out / "Mac.xcarchive"), *said("Mac"), *common]),
         }
+        if unlocked_phone:   # build files of its own: nothing of it can get into the archive
+            jobs["phone"] = ("iOS", ["xcodebuild", "build", *iphone, "-derivedDataPath", "build-phone",
+                                     "SWIFT_ACTIVE_COMPILATION_CONDITIONS=LP_UNLOCKED"])
         with ThreadPoolExecutor(2) as pool:
-            ok = list(pool.map(lambda f: logged(f"archive-{f}", ["xcodebuild", "archive", *jobs[f], "-archivePath",
-                                                str(out / f"{f}.xcarchive"), *common], ROOT / "apple" / f, logs), jobs))
+            ok = list(pool.map(lambda n: logged(n, jobs[n][1], ROOT / "apple" / jobs[n][0], logs), jobs))
     finally:
         logged("core-debug", [*core, "debug"], ROOT, logs)   # everyday tests use the debug core
     if not all(ok):
         return 1
-    return subprocess.run([str(ROOT / "scripts/release"), "check", *(str(out / f"{f}.xcarchive") for f in jobs)]).returncode
+    if unlocked_phone:
+        shutil.rmtree(out / "phone", ignore_errors=True)
+        shutil.copytree(ROOT / "apple/iOS/build-phone/Build/Products/Release-iphoneos/LocalPocketiOS.app",
+                        out / "phone/FaveShare.app", symlinks=True)
+    return subprocess.run([str(ROOT / "scripts/release"), "check", *(str(out / f"{f}.xcarchive") for f in ("iOS", "Mac"))]).returncode
 
 
 def upload(a: argparse.Namespace) -> int:

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The parts of a FaveShare release that need no decision. The whole procedure: .claude/skills/release/SKILL.md
 
-  scripts/release status              what is public now, and which changes people don't have yet
+  scripts/release status              what is public now, and which changes people don't have yet; also scripts/try status
   scripts/release android DIR         build the signed Android files (apk, aab) into DIR
   scripts/release windows DIR         fetch the Windows installers that GitHub built from this code
   scripts/release check FILE...       version, signature, nothing personal inside: apk aab msi exe msix xcarchive
@@ -10,7 +10,7 @@
   scripts/release site DIR            point website/ at the files in DIR (links, versions, checksums)
   scripts/release page DIR NOTES.md   text of the GitHub download page, to stdout
 
-Nothing here publishes anything. iPhone and Mac: scripts/release_apple.py.
+Nothing here publishes anything. iPhone and Mac: scripts/release_apple.py. Test versions: scripts/try.
 Every build that leaves this Mac gets a line in release/releases.json.
 
 Exit codes: 0 fine, 1 something is wrong, 2 wrong usage.
@@ -126,6 +126,13 @@ def changes_since(app: str, commit: str, ref: str = "HEAD") -> list[str]:
     return git("log", "--no-merges", "--format=%h %cs %s", f"{commit}..{ref}", "--", *PATHS[app], *NOT_SHIPPED).splitlines()
 
 
+def my_devices() -> None:
+    """The owner's own Mac and iPhone; says nothing on other computers."""
+    if sys.platform == "darwin":
+        sys.stdout.flush()
+        subprocess.run([sys.executable, str(ROOT / "scripts/try"), "status"], stdin=subprocess.DEVNULL)
+
+
 def status(_: argparse.Namespace) -> int:
     def look(c: tuple[str, str]) -> str | None:
         try:
@@ -159,6 +166,7 @@ def status(_: argparse.Namespace) -> int:
         print(f"    {len(changes)} change{'s' * (len(changes) != 1)} after {oldest}{':' if changes else ', nothing to release'}")
         for c in changes:
             print(f"        {c}")
+    my_devices()
     print(f"Not visible from here: what waits for review (iPhone, Mac: scripts/release_apple.py status), "
           f"Google Play's review, the Microsoft Store ({MS_STORE})")
     return 0 if ok else 1
@@ -304,9 +312,11 @@ def check(a: argparse.Namespace) -> int:
     code, words, failed = code_versions(), personal_words(), False
     for f in map(Path, a.files):
         app, version, build, wrong = look_at(f)
-        want, want_build = code[app]
+        # A test version (scripts/try) gets its numbers when it is built, not from the code.
+        said = f.parent / "build.json"
+        by, (want, want_build) = ("build.json", json.loads(said.read_text())[app]) if said.exists() else ("the code", code[app])
         if version != want or (build and want_build and build != want_build):
-            wrong.append(f"is {version} ({build}), the code says {want} ({want_build})")
+            wrong.append(f"is {version} ({build}), {by} says {want} ({want_build})")
         # dSYMs next to the product name source files; they go to Apple only.
         found = leaks(f / "Products" if f.suffix == ".xcarchive" else f, words)
         if found:
