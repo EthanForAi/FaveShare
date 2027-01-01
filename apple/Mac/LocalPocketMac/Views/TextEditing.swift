@@ -19,7 +19,7 @@ struct ExpandTextButton: View {
     @Environment(AppEnvironment.self) private var env
 
     var body: some View {
-        let on = env.library.textExpanded
+        let on = env.library.expandedDetail != nil
         IconButton(symbol: on ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
                    label: on ? "Collapse" : "Expand") { env.library.setTextExpanded(!on) }
             .accessibilityIdentifier("detail.expand")
@@ -31,12 +31,12 @@ struct BodyEditor: View {
     @Environment(AppEnvironment.self) private var env
     let id: String
     let code: Bool
-    /// See `LibraryModel.editorPlace`. Only the editor in the current place asks for the keyboard.
+    /// See `LibraryModel.editorPlace`.
     let place: Int
 
     var body: some View {
         let lib = env.library
-        let active = lib.editorPlace == place
+        let active = lib.isCurrentEditor(id: id, place: place)
         TextEditor(text: Binding(get: { lib.bodyDrafts[id]?.text ?? "" }, set: { lib.setBodyDraft(id: id, text: $0) }))
             .font(.lpBody(code: code))
             .scrollContentBackground(.hidden)
@@ -47,7 +47,7 @@ struct BodyEditor: View {
             .accessibilityLabel(Text("Edit text"))
             .accessibilityIdentifier("detail.bodyEditor")
             .accessibilityHidden(!active)
-            .background(EditorKeyboard(active: active, change: lib.editorChanges, draft: { lib.bodyDrafts[id].map { ($0.text, lib.bodyCursors[id] ?? NSRange(location: 0, length: 0)) } }, wanted: { lib.takeEditorWantsKeyboard() }, moved: { lib.setBodyCursor(id: id, $0) }))
+            .background(EditorKeyboard(active: active, draft: { lib.bodyDrafts[id].map { ($0.text, lib.bodyCursors[id] ?? NSRange(location: 0, length: 0)) } }, wanted: { lib.takeEditorWantsKeyboard(id: id, place: place) }, moved: { lib.setBodyCursor(id: id, $0) }))
     }
 }
 
@@ -57,13 +57,12 @@ struct BodyEditor: View {
 /// of the panel, the title, a moment later, and typing replaced the title.
 private struct EditorKeyboard: NSViewRepresentable {
     let active: Bool
-    let change: Int
     let draft: () -> (text: String, cursor: NSRange)?
     let wanted: () -> Bool
     let moved: (NSRange) -> Void
 
     func makeNSView(context: Context) -> Anchor { Anchor(draft: draft, wanted: wanted, moved: moved) }
-    func updateNSView(_ view: Anchor, context: Context) { view.show(active: active, change: change) }
+    func updateNSView(_ view: Anchor, context: Context) { view.active = active }
 
     final class Anchor: NSView {
         private let draft: () -> (text: String, cursor: NSRange)?
@@ -72,20 +71,14 @@ private struct EditorKeyboard: NSViewRepresentable {
         private weak var editor: NSTextView?
         private var work: Task<Void, Never>?
         private var placed = false
-        /// It was asked for and is not settled yet. Kept when this starts again in between.
+        /// Asked for and not settled yet. Kept when this starts again in between.
         private var keyboard = false
         /// Two editors can be in the window, and one that was closed stays there for a moment. Only the
         /// one that became active last may ask for the keyboard.
         private static weak var latest: Anchor?
 
-        private var active = false
-        private var change = 0
-
-        func show(active: Bool, change: Int) {
-            guard active != self.active || change != self.change else { return }
-            self.active = active
-            self.change = change
-            start()
+        var active = false {
+            didSet { if active != oldValue { start() } }
         }
 
         init(draft: @escaping () -> (text: String, cursor: NSRange)?, wanted: @escaping () -> Bool, moved: @escaping (NSRange) -> Void) {
@@ -111,11 +104,12 @@ private struct EditorKeyboard: NSViewRepresentable {
             guard active else { keyboard = false; return }
             guard window != nil else { return }
             Self.latest = self
-            if wanted() { keyboard = true }
             work = Task { [weak self] in
                 // Long enough to outlast SwiftUI's own move, short enough not to fight a click.
                 for _ in 0..<20 {
                     guard let self, !Task.isCancelled, Self.latest === self else { return }
+                    // Asked now, not when this view was drawn: the model knows which editor is meant.
+                    if self.wanted() { self.keyboard = true }
                     self.take()
                     try? await Task.sleep(for: .milliseconds(25))
                 }
@@ -262,7 +256,7 @@ struct ExpandedTextView: View {
     var body: some View {
         let lib = env.library
         let code = detail.summary.kind == .code
-        let editing = lib.bodyDrafts[detail.id] != nil
+        let editing = lib.isEditingBody(detail.id)
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Text(detail.summary.title).font(LP.display(17, .semibold)).lineLimit(1)

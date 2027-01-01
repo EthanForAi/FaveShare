@@ -19,7 +19,7 @@ struct FavoriteDetailPanel: View {
         let lib = env.library
         let s = detail.summary
         let expanded = lib.expandedDetail?.id == s.id
-        let editing = s.kind.hasTextPreview && lib.bodyDrafts[s.id] != nil
+        let editing = s.kind.hasTextPreview && lib.isEditingBody(s.id)
         VStack(spacing: 0) {
             // Title and actions stay put above the scrolling part, so Copy is in the same place
             // whatever the preview's height.
@@ -51,17 +51,16 @@ struct FavoriteDetailPanel: View {
             .padding(.top, 14)
             .padding(.bottom, 12)
             Divider().overlay(LP.line)
-            if expanded, !editing {
-                // The text fills the window, above this panel.
+            if expanded {
+                // The text fills the window, above this panel. One editor at a time: a covered one
+                // would keep its undo steps for a text that has changed, and make long texts slow.
                 Color.clear
             } else if editing {
                 // The editor takes the whole panel; collection, tags and notes are back after it.
                 VStack(alignment: .trailing, spacing: 10) {
                     ConflictAboveText(detail: detail)
-                    // Stays while the text is expanded, covered and without the keyboard. Taken away and
-                    // built again, a quick Collapse could leave this place empty.
                     BodyEditor(id: s.id, code: s.kind == .code, place: 0)
-                    if !expanded { BodyEditorButtons(id: s.id) }
+                    BodyEditorButtons(id: s.id)
                 }
                 .padding(16)
             } else {

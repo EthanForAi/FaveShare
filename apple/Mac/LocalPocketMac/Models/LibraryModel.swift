@@ -104,19 +104,36 @@ final class LibraryModel {
     @ObservationIgnored private(set) var bodyCursors: [String: NSRange] = [:]
 
     /// favoriteId → its unsaved text. An entry means the editor is open for it.
-    private(set) var bodyDrafts: [String: BodyDraft] = [:]
+    private(set) var bodyDrafts: [String: BodyDraft] = [:] {
+        didSet { if oldValue.keys != bodyDrafts.keys { editorChanges += 1 } }
+    }
+
+    /// Its text is being edited. For the views, see `editorChanges`.
+    func isEditingBody(_ id: String) -> Bool {
+        _ = editorChanges
+        return bodyDrafts[id] != nil
+    }
 
     @ObservationIgnored private(set) var savingBodies: Set<String> = []
 
     /// The selected text fills the whole window. Selecting anything else ends it.
-    private(set) var textExpanded = false
+    private(set) var textExpanded = false { didSet { editorChanges += 1 } }
+
+    /// Goes up when an editor was opened or closed and after Expand and Collapse. SwiftUI can draw in
+    /// the middle of an assignment, still with the old value, and then never hears of the new one: the
+    /// text stayed collapsed or the panel empty. This changes when the new value is in place, so a view
+    /// that reads it draws again. That is why views ask `isEditingBody`, `expandedDetail` and `editorPlace`.
+    private(set) var editorChanges = 0
 
     /// Goes up with every Expand. The view of an earlier Expand stays in the window for a moment and
     /// still follows this model; by its number it knows that it is over.
     private(set) var expandedCount = 0
 
-    /// Which editor the user types into: 0 in the panel, else the number of the Expand.
+    /// Where the user types: 0 in the panel, else the number of the Expand.
     var editorPlace: Int { expandedDetail == nil ? 0 : expandedCount }
+
+    /// The user types into this editor: not one that is covered, or on its way out of the window.
+    func isCurrentEditor(id: String, place: Int) -> Bool { editorPlace == place && selection == [id] }
 
     /// The favorite whose text fills the window, if one does.
     var expandedDetail: FavoriteDetail? {
@@ -130,22 +147,15 @@ final class LibraryModel {
         ActivityLog.ui(on ? "Tapped Expand" : "Tapped Collapse")
         if on { expandedCount += 1 }
         textExpanded = on
-        // In this order: until the new value is in place, the editor that closes could still take it.
         editorWantsKeyboard = true
-        editorChanges += 1
     }
 
     /// Set by Edit text, Expand and Collapse, taken by the editor that opens. An editor that comes
     /// back with its unsaved text leaves the keyboard where it is, in the list or the search field.
     @ObservationIgnored private var editorWantsKeyboard = false
 
-    /// Goes up after every Edit text, Expand and Collapse. SwiftUI can draw in the middle of an
-    /// assignment, still with the old value, and then never hears of the new one: the text stayed
-    /// collapsed or the panel empty. This changes when the new values are in place, so whoever reads
-    /// it draws again with them.
-    private(set) var editorChanges = 0
-
-    func takeEditorWantsKeyboard() -> Bool {
+    func takeEditorWantsKeyboard(id: String, place: Int) -> Bool {
+        guard isCurrentEditor(id: id, place: place) else { return false }
         defer { editorWantsKeyboard = false }
         return editorWantsKeyboard
     }
@@ -156,7 +166,6 @@ final class LibraryModel {
         bodyDrafts[d.id] = BodyDraft(text: body, original: body)
         bodyCursors[d.id] = NSRange(location: 0, length: 0)
         editorWantsKeyboard = true
-        editorChanges += 1
     }
 
     func setBodyDraft(id: String, text: String) { bodyDrafts[id]?.text = text }

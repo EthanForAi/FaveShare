@@ -36,7 +36,7 @@ struct MainWindow: View {
         }
         .background {
             let id = lib.detail?.id
-            ReaderKeyboard(shown: .init(id: id, expanded: lib.expandedDetail != nil, editing: id.map { lib.bodyDrafts[$0] != nil } ?? false))
+            ReaderKeyboard(shown: .init(id: id, expanded: lib.expandedDetail != nil, editing: id.map { lib.isEditingBody($0) } ?? false))
         }
         .toolbar {
             ToolbarItem(placement: .automatic) {

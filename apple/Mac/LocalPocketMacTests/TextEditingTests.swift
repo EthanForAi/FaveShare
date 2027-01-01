@@ -284,6 +284,85 @@ final class TextEditingTests: XCTestCase {
         window.contentView = nil
     }
 
+    func test_a_view_that_draws_during_the_change_still_gets_the_new_state() async throws {
+        // Case: a view that redraws the moment a value is about to change, still with the old value (SwiftUI does it now and then). Edit text, Expand, Collapse, Cancel; Edit text, Expand, Save.
+        // Expected: after each step it shows the new state.
+        final class Drawn: @unchecked Sendable { var state = "" }
+        let (_, env, first, _) = try await make()
+        let lib = env.library
+        let drawn = Drawn()
+        @MainActor func draw() {
+            withObservationTracking {
+                drawn.state = "\(lib.isEditingBody(first) ? "editing" : "reading") \(lib.expandedDetail == nil ? "panel" : "window") \(lib.editorPlace)"
+            } onChange: { MainActor.assumeIsolated { draw() } }
+        }
+        draw()
+        XCTAssertEqual(drawn.state, "reading panel 0")
+        lib.beginEditingBody(lib.detail!)
+        XCTAssertEqual(drawn.state, "editing panel 0")
+        lib.setTextExpanded(true)
+        XCTAssertEqual(drawn.state, "editing window 1")
+        lib.setTextExpanded(false)
+        XCTAssertEqual(drawn.state, "editing panel 0")
+        lib.cancelEditingBody(id: first)
+        XCTAssertEqual(drawn.state, "reading panel 0")
+        lib.beginEditingBody(lib.detail!)
+        lib.setTextExpanded(true)
+        XCTAssertEqual(drawn.state, "editing window 2")
+        await lib.saveBodyDraft(id: first)
+        XCTAssertEqual(drawn.state, "reading window 2")
+    }
+
+    func test_only_the_current_editor_gets_the_keyboard() async throws {
+        // Case: unsaved text in Pie, then Script is selected and Edit text clicked; Expand, Collapse, Expand. The editors of before ask first.
+        // Expected: none of them gets it; the editor of Script in the current place does, once.
+        let (_, env, first, second) = try await make()
+        let lib = env.library
+        lib.beginEditingBody(lib.detail!)
+        lib.setBodyDraft(id: first, text: "unsaved")
+        await select(second, env)
+        lib.beginEditingBody(lib.detail!)
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: first, place: 0))
+        XCTAssertTrue(lib.takeEditorWantsKeyboard(id: second, place: 0))
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 0))
+        lib.setTextExpanded(true)
+        lib.setTextExpanded(false)
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 1))
+        lib.setTextExpanded(true)
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 0))
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 1))
+        XCTAssertTrue(lib.takeEditorWantsKeyboard(id: second, place: 2))
+    }
+
+    func test_undo_after_collapse() async throws {
+        // Case: type " now" at the end in the panel; Expand, replace everything by "Hi"; Collapse; undo three times.
+        // Expected: no crash; the text stays "Hi" in the editor and as the unsaved text (each editor undoes only its own typing).
+        let (_, env, first, _) = try await make()
+        let lib = env.library
+        let (window, _) = try await mainWindow(env)
+        lib.beginEditingBody(lib.detail!)
+        await editorHasKeyboard(window, expanded: false)
+        var editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+        editor.insertText(" now", replacementRange: NSRange(location: 11, length: 0))
+        await waitUntil("now") { lib.bodyDrafts[first]?.text == "Bake at 180 now" }
+        lib.setTextExpanded(true)
+        await editorHasKeyboard(window, expanded: true)
+        editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+        editor.insertText("Hi", replacementRange: NSRange(location: 0, length: 15))
+        await waitUntil("Hi") { lib.bodyDrafts[first]?.text == "Hi" }
+        lib.setTextExpanded(false)
+        await editorHasKeyboard(window, expanded: false)
+        editor = try XCTUnwrap(window.firstResponder as? NSTextView)
+        await waitUntil("Hi in the panel") { editor.string == "Hi" }
+        for _ in 0..<3 {
+            if editor.undoManager?.canUndo ?? false { editor.undoManager?.undo() }
+            await settle(60)
+            XCTAssertEqual(editor.string, "Hi", "a step from another editor must not change this text")
+            XCTAssertEqual(lib.bodyDrafts[first]?.text, "Hi")
+        }
+        window.contentView = nil
+    }
+
     func test_coming_back_to_unsaved_text_leaves_the_keyboard_alone() async throws {
         // Case: unsaved text in Pie, Script selected, the list has the keyboard; then Pie is selected again (arrow key or search hit).
         // Expected: Pie's editor is open with the unsaved text, the keyboard stays in the list.
