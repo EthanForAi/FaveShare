@@ -105,8 +105,16 @@ final class LibraryModel {
 
     /// favoriteId → its unsaved text. An entry means the editor is open for it.
     private(set) var bodyDrafts: [String: BodyDraft] = [:] {
-        didSet { if oldValue.keys != bodyDrafts.keys { editorChanges += 1 } }
+        didSet {
+            guard oldValue.keys != bodyDrafts.keys else { return }
+            for id in bodyDrafts.keys where oldValue[id] == nil { bodyOpenings[id, default: 0] += 1 }
+            editorChanges += 1
+        }
     }
+
+    /// How often its text was opened for editing. Edit text right after Cancel or Save is a new editor,
+    /// while the closed one can still be in the window.
+    @ObservationIgnored private(set) var bodyOpenings: [String: Int] = [:]
 
     /// Its text is being edited. For the views, see `editorChanges`.
     func isEditingBody(_ id: String) -> Bool {
@@ -133,7 +141,9 @@ final class LibraryModel {
     var editorPlace: Int { expandedDetail == nil ? 0 : expandedCount }
 
     /// The user types into this editor: not one that is covered, or on its way out of the window.
-    func isCurrentEditor(id: String, place: Int) -> Bool { editorPlace == place && selection == [id] }
+    func isCurrentEditor(id: String, place: Int, opening: Int) -> Bool {
+        isEditingBody(id) && bodyOpenings[id] == opening && editorPlace == place && selection == [id]
+    }
 
     /// The favorite whose text fills the window, if one does.
     var expandedDetail: FavoriteDetail? {
@@ -154,8 +164,8 @@ final class LibraryModel {
     /// back with its unsaved text leaves the keyboard where it is, in the list or the search field.
     @ObservationIgnored private var editorWantsKeyboard = false
 
-    func takeEditorWantsKeyboard(id: String, place: Int) -> Bool {
-        guard isCurrentEditor(id: id, place: place) else { return false }
+    func takeEditorWantsKeyboard(id: String, place: Int, opening: Int) -> Bool {
+        guard isCurrentEditor(id: id, place: place, opening: opening) else { return false }
         defer { editorWantsKeyboard = false }
         return editorWantsKeyboard
     }

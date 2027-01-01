@@ -14,14 +14,15 @@ extension Font {
     static func lpBody(code: Bool) -> Font { code ? .system(size: 13, design: .monospaced) : .system(size: 14) }
 }
 
-/// Expand, or Collapse while the text fills the window.
+/// Expand in the panel, Collapse above the text that fills the window. Fixed, not read from the model: the
+/// expanded view stays for a moment after Collapse, and a second Esc there expanded the text again.
 struct ExpandTextButton: View {
     @Environment(AppEnvironment.self) private var env
+    let expanded: Bool
 
     var body: some View {
-        let on = env.library.expandedDetail != nil
-        IconButton(symbol: on ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
-                   label: on ? "Collapse" : "Expand") { env.library.setTextExpanded(!on) }
+        IconButton(symbol: expanded ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right",
+                   label: expanded ? "Collapse" : "Expand") { env.library.setTextExpanded(!expanded) }
             .accessibilityIdentifier("detail.expand")
     }
 }
@@ -31,12 +32,13 @@ struct BodyEditor: View {
     @Environment(AppEnvironment.self) private var env
     let id: String
     let code: Bool
-    /// See `LibraryModel.editorPlace`.
+    /// See `LibraryModel.editorPlace` and `bodyOpenings`.
     let place: Int
+    let opening: Int
 
     var body: some View {
         let lib = env.library
-        let active = lib.isCurrentEditor(id: id, place: place)
+        let active = lib.isCurrentEditor(id: id, place: place, opening: opening)
         TextEditor(text: Binding(get: { lib.bodyDrafts[id]?.text ?? "" }, set: { lib.setBodyDraft(id: id, text: $0) }))
             .font(.lpBody(code: code))
             .scrollContentBackground(.hidden)
@@ -47,7 +49,7 @@ struct BodyEditor: View {
             .accessibilityLabel(Text("Edit text"))
             .accessibilityIdentifier("detail.bodyEditor")
             .accessibilityHidden(!active)
-            .background(EditorKeyboard(active: active, draft: { lib.bodyDrafts[id].map { ($0.text, lib.bodyCursors[id] ?? NSRange(location: 0, length: 0)) } }, wanted: { lib.takeEditorWantsKeyboard(id: id, place: place) }, moved: { lib.setBodyCursor(id: id, $0) }))
+            .background(EditorKeyboard(active: active, draft: { lib.bodyDrafts[id].map { ($0.text, lib.bodyCursors[id] ?? NSRange(location: 0, length: 0)) } }, wanted: { lib.takeEditorWantsKeyboard(id: id, place: place, opening: opening) }, moved: { if lib.isCurrentEditor(id: id, place: place, opening: opening) { lib.setBodyCursor(id: id, $0) } }))
     }
 }
 
@@ -261,7 +263,7 @@ struct ExpandedTextView: View {
             HStack(spacing: 8) {
                 Text(detail.summary.title).font(LP.display(17, .semibold)).lineLimit(1)
                 Spacer(minLength: 12)
-                ExpandTextButton()
+                ExpandTextButton(expanded: true)
                     // While typing, Esc first belongs to the input method (see onExitCommand).
                     .keyboardShortcut(editing ? nil : .cancelAction)
                 if editing {
@@ -275,7 +277,9 @@ struct ExpandedTextView: View {
             Divider().overlay(LP.line)
             if detail.conflict != nil { ConflictAboveText(detail: detail).padding([.horizontal, .top], 20) }
             if editing {
-                BodyEditor(id: detail.id, code: code, place: place).padding(20)
+                BodyEditor(id: detail.id, code: code, place: place, opening: lib.bodyOpenings[detail.id] ?? 0)
+                    .id(lib.bodyOpenings[detail.id])
+                    .padding(20)
             } else {
                 ScrollView {
                     Text(detail.body ?? "")

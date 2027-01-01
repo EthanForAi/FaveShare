@@ -322,16 +322,54 @@ final class TextEditingTests: XCTestCase {
         lib.setBodyDraft(id: first, text: "unsaved")
         await select(second, env)
         lib.beginEditingBody(lib.detail!)
-        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: first, place: 0))
-        XCTAssertTrue(lib.takeEditorWantsKeyboard(id: second, place: 0))
-        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 0))
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: first, place: 0, opening: 1))
+        XCTAssertTrue(lib.takeEditorWantsKeyboard(id: second, place: 0, opening: 1))
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 0, opening: 1))
         lib.setTextExpanded(true)
         lib.setTextExpanded(false)
-        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 1))
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 1, opening: 1))
         lib.setTextExpanded(true)
-        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 0))
-        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 1))
-        XCTAssertTrue(lib.takeEditorWantsKeyboard(id: second, place: 2))
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 0, opening: 1))
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 1, opening: 1))
+        XCTAssertTrue(lib.takeEditorWantsKeyboard(id: second, place: 2, opening: 1))
+        // Cancel and Edit text at once: the closed editor is over, the new one gets it.
+        lib.cancelEditingBody(id: second)
+        XCTAssertFalse(lib.isCurrentEditor(id: second, place: 2, opening: 1))
+        lib.beginEditingBody(lib.detail!)
+        XCTAssertFalse(lib.takeEditorWantsKeyboard(id: second, place: 2, opening: 1))
+        XCTAssertTrue(lib.takeEditorWantsKeyboard(id: second, place: 2, opening: 2))
+    }
+
+    func test_edit_text_right_after_cancel_or_save_has_the_keyboard() async throws {
+        // Case: Edit text, type "A"; Cancel and Edit text at once, then 30 and 90 ms apart; type "B", Save and Edit text at once.
+        // Expected: every time the open editor has the keyboard with the saved text and the cursor at its start: letters typed there come first.
+        let (_, env, first, _) = try await make()
+        let lib = env.library
+        let (window, _) = try await mainWindow(env)
+        func type(_ letter: String) throws {
+            try XCTUnwrap(window.firstResponder as? NSTextView).insertText(letter, replacementRange: NSRange(location: NSNotFound, length: 0))
+        }
+        lib.beginEditingBody(lib.detail!)
+        for pause in [0, 30, 90] {
+            await editorHasKeyboard(window, expanded: false)
+            try type("A")
+            await waitUntil("A") { lib.bodyDrafts[first]?.text == "ABake at 180" }
+            lib.cancelEditingBody(id: first)
+            if pause > 0 { await settle(pause) }
+            lib.beginEditingBody(lib.detail!)
+            await settle(700)   // longer than the closed editor could insist
+            XCTAssertEqual((window.firstResponder as? NSTextView)?.string, "Bake at 180")
+        }
+        await editorHasKeyboard(window, expanded: false)
+        try type("B")
+        await waitUntil("B") { lib.bodyDrafts[first]?.text == "BBake at 180" }
+        await lib.saveBodyDraft(id: first)
+        lib.beginEditingBody(lib.detail!)
+        await settle(700)
+        await editorHasKeyboard(window, expanded: false)
+        try type("C")
+        await waitUntil("C before B") { lib.bodyDrafts[first]?.text == "CBBake at 180" }
+        window.contentView = nil
     }
 
     func test_undo_after_collapse() async throws {

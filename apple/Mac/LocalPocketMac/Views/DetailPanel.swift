@@ -34,7 +34,7 @@ struct FavoriteDetailPanel: View {
                             .onSubmit { commitTitle() }
                             .onChange(of: titleFocused) { _, f in if !f { commitTitle() } }
                             .accessibilityLabel(Text("Title"))
-                        if s.kind.hasTextPreview { ExpandTextButton() }
+                        if s.kind.hasTextPreview { ExpandTextButton(expanded: false) }
                     }
                     Text(meta).font(.system(size: 12)).foregroundStyle(LP.muted)
                     if detail.team {
@@ -59,7 +59,8 @@ struct FavoriteDetailPanel: View {
                 // The editor takes the whole panel; collection, tags and notes are back after it.
                 VStack(alignment: .trailing, spacing: 10) {
                     ConflictAboveText(detail: detail)
-                    BodyEditor(id: s.id, code: s.kind == .code, place: 0)
+                    BodyEditor(id: s.id, code: s.kind == .code, place: 0, opening: lib.bodyOpenings[s.id] ?? 0)
+                        .id(lib.bodyOpenings[s.id])
                     BodyEditorButtons(id: s.id)
                 }
                 .padding(16)
