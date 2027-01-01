@@ -68,6 +68,14 @@ class NumberTests(Private):
             with self.subTest(code=code, known=known):
                 self.assertEqual(t.next_version(code, known), want)
 
+    def test_a_feature_raises_the_middle_number(self):
+        # Case: 1.2.4 is live; then 1.3.0 is being prepared already.
+        # Expected: 1.3.0 both times.
+        known = [{"version": "1.2.4", "state": "READY_FOR_SALE"}]
+        self.assertEqual(t.next_version("1.2.4", known, feature=True), "1.3.0")
+        known.append({"version": "1.3.0", "state": "PREPARE_FOR_SUBMISSION"})
+        self.assertEqual(t.next_version("1.2.4", known, feature=True), "1.3.0")
+
     def test_build_number_is_above_every_one_used(self):
         # Case: Apple has 9 and 35; a test version 36 was built here and never sent; the code says 34.
         # Expected: 37 for both apps.
@@ -81,28 +89,29 @@ class NumberTests(Private):
 class BuildTests(Private):
     def run_build(self, result=0, why=None):
         numbers = {"iPhone": ["1.2.5", "36"], "Mac": ["1.2.4", "36"]}
-        with mock.patch.object(t, "not_main", lambda: why), mock.patch.object(t, "next_numbers", lambda: numbers), \
+        with mock.patch.object(t, "not_main", lambda: why), mock.patch.object(t, "next_numbers", lambda feature: numbers), \
              mock.patch.object(t.release, "git", lambda *a: "abc1234\n"), \
-             mock.patch.object(t.apple, "make", return_value=result) as make:
-            code, out = quiet(t.build, argparse.Namespace(dir=str(self.tmp / "out")))
+             mock.patch.object(t, "BUILDS", self.tmp), mock.patch.object(t.apple, "make", return_value=result) as make:
+            code, out = quiet(t.build, argparse.Namespace(feature=False))
         return code, out, make
 
     def test_a_finished_build_is_remembered_with_its_commit(self):
         # Case: the build works.
         # Expected: both apps in test-builds.json and build.json, found again by version and number; another number isn't.
-        code, _, make = self.run_build()
-        self.assertEqual(code, 0)
-        self.assertTrue(make.call_args.kwargs["unlocked_phone"])
+        self.assertEqual(self.run_build()[0], 0)
         self.assertEqual(t.commit_of("iPhone", "1.2.5", "36"), "abc1234")
         self.assertEqual(t.commit_of("Mac", "1.2.4", "36"), "abc1234")
         self.assertIsNone(t.commit_of("Mac", "1.2.4", "37"))
-        self.assertEqual(json.loads((self.tmp / "out/build.json").read_text())["Mac"], ["1.2.4", "36"])
+        self.assertEqual(json.loads((self.tmp / "build36/build.json").read_text())["Mac"], ["1.2.4", "36"])
 
     def test_a_failed_build_is_not_remembered(self):
         # Case: the build fails.
-        # Expected: exit code 1, nothing in test-builds.json.
+        # Expected: exit code 1, nothing in test-builds.json; the same command again works, without leftovers.
         self.assertEqual(self.run_build(result=1)[0], 1)
         self.assertEqual(t.test_builds(), [])
+        (self.tmp / "build36/half").write_text("x")
+        self.assertEqual(self.run_build()[0], 0)
+        self.assertFalse((self.tmp / "build36/half").exists())
 
     def test_only_what_is_on_main_is_built(self):
         # Case: app code that is not on main.
@@ -121,7 +130,7 @@ class PhoneTests(Private):
         (folder / "Info.plist").write_bytes(plistlib.dumps({"CFBundleShortVersionString": "1.2.5", "CFBundleVersion": "36"}))
         tries = []
 
-        def devicectl(*args):
+        def devicectl(*args, seconds=60):
             if args[1] == "install":
                 tries.append(args)
                 if len(tries) <= fail:
@@ -163,6 +172,17 @@ class PhoneTests(Private):
         # Expected: exit code 1.
         self.assertEqual(self.install(("1.2.4", "34"), after=("1.2.4", "34"))[0], 1)
 
+    def test_an_error_keeps_its_code_but_not_the_name_of_the_phone(self):
+        # Case: Apple's tool fails with code 1002 and a message that names the phone.
+        # Expected: the code is passed on, the name is not.
+        def run(cmd, **_):
+            Path(cmd[-1]).write_text(json.dumps({"error": {"domain": "com.example", "code": 1002, "userInfo": {"d": "Anna's iPhone"}}}))
+            return mock.Mock(returncode=1)
+        with mock.patch.object(t.subprocess, "run", run), self.assertRaises(OSError) as e:
+            t.devicectl("device", "info")
+        self.assertIn("com.example 1002", str(e.exception))
+        self.assertNotIn("Anna", str(e.exception))
+
     def test_needs_the_yes(self):
         # Case: without --approved.
         # Expected: wrong usage, no device is asked.
@@ -184,26 +204,28 @@ class StatusTests(Private):
         self.assertEqual(t.on_mac(self.tmp), ("1.2.3", "35"))
 
     def test_says_what_each_device_misses(self):
-        # Case: TestFlight has main's build; the Mac one that is two changes older; the iPhone doesn't answer.
-        # Expected: "up to date", "2 changes behind", and "?" with the reason; no device id.
+        # Case: TestFlight has main's build; the Mac one that is two changes older; the iPhone gives an unexpected answer;
+        #       GitHub doesn't answer.
+        # Expected: "up to date", "2 changes behind", and "?" with the reason; no device id; it says that main may be newer.
         def phone(_):
-            raise OSError("not reachable")
+            raise KeyError("apps")
         with mock.patch.object(t, "on_testflight", lambda a: ("1.2.5", "36")), mock.patch.object(t, "on_mac", lambda: ("1.2.3", "35")), \
              mock.patch.object(t, "on_phone", phone), mock.patch.object(t, "commit_of", lambda a, v, b: b), \
-             mock.patch.object(t.release, "git", lambda *a: "main\n"), \
+             mock.patch.object(t.release, "git", lambda *a: "main\n"), mock.patch.object(t, "fetch_main", lambda: False), \
              mock.patch.object(t.release, "changes_since", lambda a, c, ref: ["x", "y"] if c == "35" else []):
             code, out = quiet(t.status, None)
         self.assertEqual(code, 0)
         self.assertIn("TestFlight, Mac: 1.2.5 (36), up to date", out)
         self.assertIn("this Mac, Mac: 1.2.3 (35), 2 changes behind", out)
-        self.assertIn("my iPhone, iPhone: ? (not reachable)", out)
+        self.assertIn("my iPhone, iPhone: ? (KeyError: 'apps')", out)
         self.assertNotIn("SECRET-ID", out)
+        self.assertIn("GitHub doesn't answer", out)
 
     def test_an_unknown_build_is_not_called_up_to_date(self):
         # Case: a build whose commit nobody wrote down.
         # Expected: it says so.
         with mock.patch.object(t, "on_testflight", lambda a: None), mock.patch.object(t, "on_mac", lambda: ("1.0.0", "1")), \
-             mock.patch.object(t, "on_phone", lambda p: None), mock.patch.object(t.release, "git", lambda *a: "main\n"):
+             mock.patch.object(t, "on_phone", lambda p: None), mock.patch.object(t, "fetch_main", lambda: True), mock.patch.object(t.release, "git", lambda *a: "main\n"):
             _, out = quiet(t.status, None)
         self.assertIn("this Mac, Mac: 1.0.0 (1), built from an unknown commit", out)
         self.assertNotIn("up to date", out)

@@ -47,10 +47,10 @@ VERSION = r"\d+\.\d+\.\d+"
 
 # What ends up in each app; tests, pictures and documents don't.
 PATHS = {
-    "iPhone": ["core/crates", "core/Cargo.lock", "apple/iOS", "apple/Packages"],
-    "Mac": ["core/crates", "core/Cargo.lock", "apple/Mac", "apple/Packages"],
-    "Android": ["core/crates", "core/Cargo.lock", "kotlin/android", "kotlin/core", "kotlin/shared"],
-    "Windows": ["core/crates", "core/Cargo.lock", "kotlin/windows", "kotlin/core", "kotlin/shared"],
+    "iPhone": ["core/crates", "core/Cargo.toml", "core/Cargo.lock", "apple/iOS", "apple/Packages"],
+    "Mac": ["core/crates", "core/Cargo.toml", "core/Cargo.lock", "apple/Mac", "apple/Packages"],
+    "Android": ["core/crates", "core/Cargo.toml", "core/Cargo.lock", "kotlin/android", "kotlin/core", "kotlin/shared"],
+    "Windows": ["core/crates", "core/Cargo.toml", "core/Cargo.lock", "kotlin/windows", "kotlin/core", "kotlin/shared"],
 }
 NOT_SHIPPED = [":(exclude,glob)**/" + p for p in
                ("tests/**", "Tests/**", "*Tests/**", "src/test/**", "src/*Test/**", "screenshots/**", "*.md")]

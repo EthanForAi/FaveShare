@@ -347,29 +347,24 @@ class AppleTests(unittest.TestCase):
             call.assert_not_called()
 
     def test_the_version_without_subscription_stays_out_of_the_archives(self):
-        # Case: a test version with its own numbers, and a normal release.
-        # Expected: LP_UNLOCKED only in the build for the owner's iPhone, which has a folder of its own; each app gets its
-        # numbers. The release has no such build and takes the numbers from the code.
-        def commands(**more):
-            ran = {}
+        # Case: a build with its numbers.
+        # Expected: LP_UNLOCKED only in the one for the owner's iPhone, which has a folder of its own; each app gets its
+        # numbers.
+        test = {}
 
-            def logged(name, cmd, folder, logs, env=None):
-                ran[name] = " ".join(cmd)
-                return True
-            with tempfile.TemporaryDirectory() as tmp, mock.patch.object(apple, "logged", logged), \
-                 mock.patch.object(apple.shutil, "copytree") as copy, mock.patch.object(apple.subprocess, "run") as run:
-                run.return_value.returncode = 0
-                self.assertEqual(apple.make(Path(tmp), **more), 0)
-            return {k: v for k, v in ran.items() if "xcodebuild" in v}, copy.call_count
-        test, copied = commands(numbers={"iPhone": ["1.2.5", "36"], "Mac": ["1.2.4", "36"]}, unlocked_phone=True)
+        def logged(name, cmd, folder, logs, env=None):
+            if cmd[0] == "xcodebuild":
+                test[name] = " ".join(cmd)
+            return True
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(apple, "logged", logged), \
+             mock.patch.object(apple.shutil, "copytree"), mock.patch.object(apple.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            self.assertEqual(apple.make(Path(tmp), {"iPhone": ["1.2.5", "36"], "Mac": ["1.2.4", "36"]}), 0)
+        self.assertEqual(sorted(test), ["archive-Mac", "archive-iOS", "phone"])
         self.assertEqual([k for k, v in test.items() if "LP_UNLOCKED" in v], ["phone"])
         self.assertEqual([k for k, v in test.items() if "build-phone" in v], ["phone"])
-        self.assertEqual(copied, 1)
         for name, version in (("phone", "1.2.5"), ("archive-iOS", "1.2.5"), ("archive-Mac", "1.2.4")):
             self.assertIn(f"MARKETING_VERSION={version} CURRENT_PROJECT_VERSION=36", test[name])
-        normal, copied = commands()
-        self.assertEqual((sorted(normal), copied), (["archive-Mac", "archive-iOS"], 0))
-        self.assertNotIn("_VERSION=", " ".join(normal.values()))
 
     def test_notes_fit_the_store_page(self):
         # Case: one language missing, one too many, one that names Android, one good.

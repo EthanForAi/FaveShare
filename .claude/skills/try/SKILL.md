@@ -13,16 +13,17 @@ found here, not by users.
 
 ## 1. What is there, what is missing
 
-- `git fetch origin`, then `scripts/try status`: TestFlight, this Mac, the user's iPhone, and how many changes each misses.
+- `scripts/try status`: TestFlight, this Mac, the user's iPhone, and how many changes each misses.
 - "Is it on my phone?" is a question: answer it, offer the rest, and stop.
 - Pull requests that belong to it and are not merged: say which. Merging needs the user's word.
 - `main`'s checks are green: `gh run list --branch main --limit 6`.
 
 ## 2. Build
 
-- In a worktree whose app code is that of `origin/main`, nothing else of this project building:
-  `scripts/try build release/build<number>` in the background, about 10 to 15 minutes. It takes the next free numbers by
-  itself: no commit, no pull request. Ask for step 3 meanwhile.
+- In a worktree whose app code is that of `origin/main`, nothing else of this project building: `scripts/try build` in the
+  background, about 10 to 15 minutes; with `--feature` when something new is in it, not only fixes. It takes the next free
+  numbers and its folder, `release/build<number>`, by itself: no commit, no pull request. After a failure, the same command
+  again. Ask for step 3 meanwhile.
 
 ## 3. Install: ask first
 
@@ -40,5 +41,6 @@ One question may name all of it: TestFlight (the internal testers get it too), t
 
 - At most five things, each: what to do on which device, and what must happen. First what no test could show: two
   devices, Wi-Fi, share sheet, permissions. Take them from the pull requests ("not verified").
-- Something is wrong: ask for the version and use the `fix` skill. All fine: the next step is `/release`, if the user wants it.
-- Update the memory note with the build number and what was tried.
+- Ask how it went: installed is not tried. Something is wrong: use the `fix` skill. All fine: the next step is `/release`, if
+  the user wants it. It submits this very build, so keep the folder.
+- Write into the memory note: the build number, and what the user said about it.
