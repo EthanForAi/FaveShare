@@ -8,8 +8,8 @@ argument-hint: "which apps (default: all that have changes); 'status' only looks
 
 Request: $ARGUMENTS
 
-Steps 1 to 5 are preparation: do them without asking. Nothing in them is visible to anyone else, except the pull
-request. **Step 6 is public: ask before each part of it.** A yes counts for the part it names, not for the next one,
+Steps 1 to 5 are preparation: do them without asking, except the `try` skill, which asks before it merges, uploads or
+installs. Nothing else in them is visible to anyone, except the pull request. **Step 6 is public: ask before each part of it.** A yes counts for the part it names, not for the next one,
 unless the user names several ("publish everything").
 
 The scripts: `scripts/release` (all apps) and `scripts/release_apple.py` (iPhone, Mac). `--help` shows the commands.
@@ -23,7 +23,8 @@ Server address, Play Console account and other private details are in your memor
 - Read the changes, per app. A fix in the core or in `kotlin/shared` may matter to one app only. Say what a user notices.
 - An app with nothing a user notices: say so and leave it out.
 - An iPhone or Mac version still in review: a new one can't be submitted until it is through or withdrawn. Withdrawing
-  is the user's decision. A TestFlight build is always possible.
+  is the user's decision. A TestFlight build is always possible. One that is rejected or still being prepared under a lower
+  number than the tried build stops `prepare` in step 6: settle it with the user now.
 - "status" was the whole request: report and stop here.
 - **iPhone and Mac are released as the build the user has tried**, never as one built afterwards. `scripts/try status` shows
   what is installed; whether it worked only the user can say: ask. Changes missing, an unknown commit, or not tried: do the
@@ -37,7 +38,7 @@ Server address, Play Console account and other private details are in your memor
 
 | App | File |
 |---|---|
-| iPhone, Mac | nothing: the test version has its numbers already (`release/build<number>/build.json`). Those in `project.yml` are for builds on this Mac only |
+| iPhone, Mac | nothing: the test version has its numbers already (`~/.faveshare/test-builds.json`). Those in `project.yml` are for builds on this Mac only |
 | Android | `kotlin/android/build.gradle.kts`: `versionName`, `versionCode` |
 | Windows | `kotlin/windows/build.gradle.kts`: `packageVersion`, and `Version.kt` (a test compares them) |
 
@@ -75,7 +76,7 @@ Files go to `release/v<version>/` (ignored by git). Commit the version change fi
 - `scripts/release page release/v<version> release/v<version>/notes.md --tag v<version>` into a file, then
   `gh release create v<version> --draft --target <commit> --title "Android x · Windows y" --notes-file <file>` with the
   .apk, .msi and .exe. **Never the .aab or .msix, and never an iPhone or Mac file**: those apps are paid.
-- Add the new builds to `release/releases.json` with the commit they were built from (iPhone, Mac: in `build.json`).
+- Add the new builds to `release/releases.json` with the commit they were built from (iPhone, Mac: in `~/.faveshare/test-builds.json`).
 - Open the pull request. Don't merge it: `main` must not link to files that are not there yet.
 
 ## 6. Publish: stop and ask before each part

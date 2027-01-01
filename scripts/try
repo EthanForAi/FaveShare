@@ -139,10 +139,11 @@ def status(_: argparse.Namespace) -> int:
 # ---------------------------------------------------------------- build
 
 
-def next_version(code: str, known: list[dict], feature: bool = False) -> str:
-    """`known`: what App Store Connect has for this app, {version, state}."""
+def next_version(code: str, known: list[dict], tested: list[str], feature: bool = False) -> str:
+    """`known`: the versions on the store page of this app, {version, state}. `tested`: those of its test versions, which
+    the store page doesn't know; going below them, TestFlight would offer no update."""
     open_, closed = ([release.number(v["version"]) for v in known if (v["state"] in STILL_OURS) == ours] for ours in (True, False))
-    choices = [release.number(code), *open_]
+    choices = [release.number(code), *open_, *map(release.number, tested)]
     if closed:
         big, middle, last = max(closed)
         choices.append((big, middle + 1, 0) if feature else (big, middle, last + 1))
@@ -151,9 +152,13 @@ def next_version(code: str, known: list[dict], feature: bool = False) -> str:
 
 def next_numbers(feature: bool = False) -> dict[str, list[str]]:
     code = release.code_versions()
-    used = [b["build"] for b in apple.builds()] + [r["build"] for r in test_builds()] + [code[app][1] for app in APPLE]
-    build = str(max(map(int, used)) + 1)
-    return {name: [next_version(code[name][0], apple.versions(platform), feature), build] for platform, (name, _) in apple.PLATFORMS.items()}
+    sent, built = apple.builds(), test_builds()
+    build = str(max(int(x) for x in [b["build"] for b in sent + built] + [code[app][1] for app in APPLE]) + 1)
+    out = {}
+    for platform, (app, _) in apple.PLATFORMS.items():
+        tested = [b["version"] for b in sent if b["platform"] == platform] + [b["version"] for b in built if b["app"] == app]
+        out[app] = [next_version(code[app][0], apple.versions(platform), tested, feature), build]
+    return out
 
 
 def not_main() -> str | None:

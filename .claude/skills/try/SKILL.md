@@ -42,5 +42,5 @@ One question may name all of it: TestFlight (the internal testers get it too), t
 - At most five things, each: what to do on which device, and what must happen. First what no test could show: two
   devices, Wi-Fi, share sheet, permissions. Take them from the pull requests ("not verified").
 - Ask how it went: installed is not tried. Something is wrong: use the `fix` skill. All fine: the next step is `/release`, if
-  the user wants it. It submits this very build, so keep the folder.
+  the user wants it. It submits this very build, out of TestFlight.
 - Write into the memory note: the build number, and what the user said about it.

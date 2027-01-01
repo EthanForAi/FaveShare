@@ -66,21 +66,33 @@ class NumberTests(Private):
             ("1.2.4", [v("1.2.9", live), v("1.2.10", live)], "1.2.11"),
         ):
             with self.subTest(code=code, known=known):
-                self.assertEqual(t.next_version(code, known), want)
+                self.assertEqual(t.next_version(code, known, []), want)
 
     def test_a_feature_raises_the_middle_number(self):
         # Case: 1.2.4 is live; then 1.3.0 is being prepared already.
         # Expected: 1.3.0 both times.
         known = [{"version": "1.2.4", "state": "READY_FOR_SALE"}]
-        self.assertEqual(t.next_version("1.2.4", known, feature=True), "1.3.0")
+        self.assertEqual(t.next_version("1.2.4", known, [], feature=True), "1.3.0")
         known.append({"version": "1.3.0", "state": "PREPARE_FOR_SUBMISSION"})
-        self.assertEqual(t.next_version("1.2.4", known, feature=True), "1.3.0")
+        self.assertEqual(t.next_version("1.2.4", known, [], feature=True), "1.3.0")
+
+    def test_the_second_round_of_a_feature_keeps_its_version(self):
+        # Case: 1.2.4 is live. The iPhone's 1.3.0 (36) was built here, the Mac's is at Apple; the user found a bug, and the
+        #       next build is made without --feature, then with it.
+        # Expected: 1.3.0 (37) for both each time, not 1.2.5 and not 1.4.0.
+        (t.MINE / "test-builds.json").write_text(json.dumps([{"app": "iPhone", "version": "1.3.0", "build": "36", "commit": "abc1234"}]))
+        live = [{"version": "1.2.4", "state": "READY_FOR_SALE"}]
+        with mock.patch.object(t.apple, "builds", lambda: [{"build": "36", "version": "1.3.0", "platform": "MAC_OS"}]), \
+             mock.patch.object(t.apple, "versions", lambda p: live), \
+             mock.patch.object(t.release, "code_versions", lambda: {"iPhone": ("1.2.4", "34"), "Mac": ("1.2.4", "34")}):
+            for feature in (False, True):
+                self.assertEqual(t.next_numbers(feature), {"iPhone": ["1.3.0", "37"], "Mac": ["1.3.0", "37"]})
 
     def test_build_number_is_above_every_one_used(self):
         # Case: Apple has 9 and 35; a test version 36 was built here and never sent; the code says 34.
         # Expected: 37 for both apps.
         (t.MINE / "test-builds.json").write_text(json.dumps([{"app": "Mac", "version": "1.2.4", "build": "36", "commit": "abc1234"}]))
-        with mock.patch.object(t.apple, "builds", lambda: [{"build": "9"}, {"build": "35"}]), \
+        with mock.patch.object(t.apple, "builds", lambda: [{"build": b, "version": "1.2.3", "platform": "IOS"} for b in ("9", "35")]), \
              mock.patch.object(t.apple, "versions", lambda p: []), \
              mock.patch.object(t.release, "code_versions", lambda: {"iPhone": ("1.2.4", "34"), "Mac": ("1.2.3", "34")}):
             self.assertEqual(t.next_numbers(), {"iPhone": ["1.2.4", "37"], "Mac": ["1.2.3", "37"]})
