@@ -373,11 +373,15 @@ class LibraryModel(
         } catch (e: Exception) { toasts.show(e) }
     }
 
-    suspend fun rename(id: String, title: String) {
-        ActivityLog.ui("Rename favorite ${id.take(8)}")
+    /**
+     * False when it could not be saved. [start]: what the title was typed over; a title another device
+     * wrote since is kept, and "Edited on both devices" shows both.
+     */
+    suspend fun rename(start: FavoriteDetail, title: String): Boolean {
+        ActivityLog.ui("Rename favorite ${start.id.take(8)}")
         val tt = title.trim()
-        if (tt.isEmpty() || tt == detail?.summary?.title) return
-        runCatching { core.update(id, tt, null, null) }.onFailure { toasts.show(it) }
+        if (tt.isEmpty() || tt == start.summary.title) return true
+        return runCatching { core.saveEdit(start, tt, null, null) }.onFailure { toasts.show(it) }.isSuccess
     }
 
     /**
@@ -441,13 +445,13 @@ class LibraryModel(
     /** Save from a button or key. Not tied to the editor on screen, which may be gone before it is done. */
     fun saveOpenBody(id: String) { scope.launch { saveBodyDraft(id) } }
 
-    /** Saves the notes when their field goes away under the editor. */
-    fun saveNotes(id: String, notes: String) { if (notes != detail?.notes) scope.launch { updateNotes(id, notes) } }
+    /** Saves typed notes. Not tied to their field, which may go away under the editor. */
+    fun saveNotes(id: String, notes: String, onFailure: () -> Unit) { scope.launch { if (!updateNotes(id, notes)) onFailure() } }
 
-    suspend fun updateNotes(id: String, notes: String) {
+    /** False when they could not be saved. */
+    suspend fun updateNotes(id: String, notes: String): Boolean {
         ActivityLog.ui("Edit notes ${id.take(8)}")
-        if (notes == detail?.notes) return
-        runCatching { core.update(id, null, null, notes) }.onFailure { toasts.show(it) }
+        return runCatching { core.update(id, null, null, notes) }.onFailure { toasts.show(it) }.isSuccess
     }
 
     suspend fun setTags(id: String, tags: List<String>) {

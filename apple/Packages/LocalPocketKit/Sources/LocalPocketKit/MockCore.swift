@@ -296,7 +296,12 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
         }
     }
 
+    /// Edits fail while this is on, as with a full disk.
+    public var failEdits: Bool { get { lock.withLock { failsEdits } } set { lock.withLock { failsEdits = newValue } } }
+    private var failsEdits = false
+
     public func update(id: String, title: String?, body: String?, notes: String?) async throws {
+        if failEdits { throw CoreError.invalid("disk full") }
         try requireFavorites([id], purgedIsNotFound: true)
         if let body, body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let kind = lock.withLock { favs[id]?.s.kind }
@@ -310,12 +315,15 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
     }
 
     public func saveEdit(from start: FavoriteDetail, title: String?, body: String?, notes: String?) async throws {
-        let other = lock.withLock { favs[start.id]?.body }
+        let old = lock.withLock { favs[start.id] }
         try await update(id: start.id, title: title, body: body, notes: notes)
-        // Only texts can conflict here, not titles; the other version always comes from the iPhone.
-        guard let body, let other, other != body, !start.shownBodies.contains(other) else { return }
+        // One conflict at a time here, a text before a title; the other version always comes from the iPhone.
+        let edits = [("body", body, old?.body, start.shownBodies), ("title", title, old?.s.title, start.shownTitles)]
+        guard case let (field, written?, other?, _)? = edits.first(where: { _, new, other, seen in
+            new != nil && other != nil && new != other && !seen.contains(other!)
+        }) else { return }
         lock.withLock {
-            conflicts[start.id] = ConflictInfo(field: "body", a: ConflictVersion(deviceName: deviceName, editedAt: Date(), text: body),
+            conflicts[start.id] = ConflictInfo(field: field, a: ConflictVersion(deviceName: deviceName, editedAt: Date(), text: written),
                                                b: ConflictVersion(deviceName: "iPhone", editedAt: Date(), text: other))
             favs[start.id]?.s.delivery = .conflict
         }
@@ -390,6 +398,7 @@ public final class MockCore: LocalPocketCore, @unchecked Sendable {
                 guard m.favs[favoriteId] != nil else { return }
                 m.favs[favoriteId]!.s.delivery = .synced
                 let text = choice == .b ? c.b.text : c.a.text
+                if c.field == "title" { m.favs[favoriteId]!.s.title = text; return }
                 m.favs[favoriteId]!.body = text
                 m.favs[favoriteId]!.s.subtitle = MockCore.oneLineStatic(text)
             }

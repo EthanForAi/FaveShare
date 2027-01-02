@@ -68,10 +68,37 @@ fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
     var titleFocused by remember { mutableStateOf(false) }
     var notes by remember(d.id) { mutableStateOf(d.notes) }
     var notesFocused by remember { mutableStateOf(false) }
+    // What the two fields were filled from: only what differs from it was typed here.
+    var titleStart by remember(d.id) { mutableStateOf(d) }
+    var notesStart by remember(d.id) { mutableStateOf(d.notes) }
+    // Something arrived while a field had the keyboard, which does not follow then.
+    var missed by remember(d.id) { mutableStateOf(false) }
     var newTag by remember(d.id) { mutableStateOf("") }
-    LaunchedEffect(d) {
-        if (!titleFocused) title = d.summary.title
-        if (!notesFocused) notes = d.notes
+    fun syncState() {
+        missed = titleFocused || notesFocused
+        if (!titleFocused) { title = d.summary.title; titleStart = d }
+        if (!notesFocused) { notes = d.notes; notesStart = d.notes }
+    }
+    LaunchedEffect(d) { syncState() }
+    // Saves a typed title. Nothing typed, nothing written: the field shows what arrived meanwhile.
+    fun commitTitle() {
+        val start = titleStart
+        val tt = title.trim()
+        if (title == start.summary.title || tt == start.summary.title || tt.isEmpty()) { if (missed) syncState(); return }
+        // A version kept by this save counts as not seen yet.
+        val saved = start.copy(summary = start.summary.copy(title = tt), conflict = null)
+        titleStart = saved
+        missed = false
+        scope.launch { if (!lib.rename(start, tt) && titleStart == saved) titleStart = start }
+    }
+    // Saves typed notes; the last ones written win. Nothing typed, nothing written.
+    fun commitNotes() {
+        if (notes == notesStart) { if (missed) syncState(); return }
+        val start = notesStart
+        val typed = notes
+        notesStart = typed
+        missed = false
+        lib.saveNotes(d.id, typed) { if (notesStart == typed) notesStart = start }
     }
     Column(Modifier.fillMaxSize().testTag("detail")) {
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -80,8 +107,8 @@ fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
                 BasicTextField(title, { title = it }, textStyle = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = c.ink),
                     cursorBrush = SolidColor(c.primary), maxLines = 3,
                     modifier = Modifier.weight(1f).testTag("detail.title").semantics { contentDescription = t("Title") }
-                        .onFocusChanged { if (titleFocused && !it.isFocused) scope.launch { lib.rename(d.id, title) }; titleFocused = it.isFocused }
-                        .onEnter(true) { scope.launch { lib.rename(d.id, title) } })
+                        .onFocusChanged { val left = titleFocused && !it.isFocused; titleFocused = it.isFocused; if (left) commitTitle() }
+                        .onEnter(true) { commitTitle() })
                 if (s.kind.hasTextPreview) ExpandTextButton(lib)
                 }
                 Txt(meta(d), 12f, color = c.muted)
@@ -95,7 +122,7 @@ fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
         val expanded = lib.expandedDetail?.id == s.id
         val editing = s.kind.hasTextPreview && d.id in lib.bodyDrafts
         // The notes field goes away under the editor, and with it the moment it would have saved.
-        LaunchedEffect(expanded || editing) { if (expanded || editing) { notesFocused = false; lib.saveNotes(d.id, notes) } }
+        LaunchedEffect(expanded || editing) { if (expanded || editing) { notesFocused = false; commitNotes() } }
         // The text fills the window, above this panel. One editor at a time.
         if (expanded) return@Column
         if (editing) {
@@ -163,7 +190,7 @@ fun DetailPanel(env: AppEnv, d: FavoriteDetail) {
                         if (notes.isEmpty()) Txt(t("Add a note"), 13f, color = c.muted)
                         BasicTextField(notes, { notes = it }, textStyle = TextStyle(fontSize = 13.sp, color = c.ink), cursorBrush = SolidColor(c.primary), maxLines = 6,
                             modifier = Modifier.fillMaxWidth().testTag("detail.notes").semantics { contentDescription = t("Notes") }
-                                .onFocusChanged { if (notesFocused && !it.isFocused) scope.launch { lib.updateNotes(d.id, notes) }; notesFocused = it.isFocused })
+                                .onFocusChanged { val left = notesFocused && !it.isFocused; notesFocused = it.isFocused; if (left) commitNotes() })
                     }
                 }
             }

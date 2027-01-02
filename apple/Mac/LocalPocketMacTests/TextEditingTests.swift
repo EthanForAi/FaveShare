@@ -232,6 +232,166 @@ final class TextEditingTests: XCTestCase {
         window.contentView = nil
     }
 
+    // MARK: Title and notes
+
+    /// The panel in a window, its title and notes fields, and the keyboard in one of them.
+    @MainActor private final class Panel {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+
+        init(_ env: AppEnvironment) async {
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: PanelUnderTest().environment(env).frame(width: 340, height: 700))
+            await settle(300)
+        }
+
+        private var fields: [NSTextField] {
+            func all(_ v: NSView) -> [NSTextField] { ((v as? NSTextField).map { [$0] } ?? []) + v.subviews.flatMap(all) }
+            return all(window.contentView!).filter(\.isEditable)
+        }
+        var title: NSTextField { get throws { try XCTUnwrap(fields.first, "no title field") } }
+        var notes: NSTextField { get throws { try XCTUnwrap(fields.last, "no notes field") } }
+
+        func click(_ field: NSTextField) async {
+            XCTAssertTrue(window.makeFirstResponder(field))
+            await settle(150)
+        }
+        func type(_ text: String, into field: NSTextField) async throws {
+            await click(field)
+            let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
+            editor.selectAll(nil)
+            editor.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+            await settle(100)
+        }
+        func leave() async {
+            window.makeFirstResponder(nil)
+            await settle(300)
+        }
+    }
+
+    private func conflict(_ d: FavoriteDetail) -> [String]? { d.conflict.map { [$0.field, $0.a.text, $0.b.text] } }
+
+    func test_clicking_into_title_or_notes_writes_nothing() async throws {
+        // Case: click into the title, type nothing; "Apple pie" arrives from another device; click away. The same with the notes and "Two eggs".
+        // Expected: both stay as the other device wrote them, without a conflict, and the fields show them.
+        let (core, env, first, _) = try await make()
+        let panel = await Panel(env)
+        await panel.click(try panel.title)
+        try await core.update(id: first, title: "Apple pie", body: nil, notes: nil)
+        await waitUntil("the new title") { env.library.detail?.summary.title == "Apple pie" }
+        await panel.leave()
+        var d = try await core.favorite(id: first)
+        XCTAssertEqual(d.summary.title, "Apple pie")
+        XCTAssertNil(conflict(d))
+        XCTAssertEqual(try panel.title.stringValue, "Apple pie")
+
+        await panel.click(try panel.notes)
+        try await core.update(id: first, title: nil, body: nil, notes: "Two eggs")
+        await waitUntil("the new notes") { env.library.detail?.notes == "Two eggs" }
+        await panel.leave()
+        d = try await core.favorite(id: first)
+        XCTAssertEqual(d.notes, "Two eggs")
+        XCTAssertEqual(try panel.notes.stringValue, "Two eggs")
+        panel.window.contentView = nil
+    }
+
+    func test_notes_without_typing_are_not_written_when_the_editor_opens() async throws {
+        // Case: click into the notes, type nothing; "Two eggs" arrives; Edit text; Cancel.
+        // Expected: the notes stay "Two eggs", and the field shows them.
+        let (core, env, first, _) = try await make()
+        let lib = env.library
+        let panel = await Panel(env)
+        await panel.click(try panel.notes)
+        try await core.update(id: first, title: nil, body: nil, notes: "Two eggs")
+        await waitUntil("the new notes") { lib.detail?.notes == "Two eggs" }
+        lib.beginEditingBody(lib.detail!)
+        await settle(300)
+        lib.cancelEditingBody(id: first)
+        await settle(300)
+        let d = try await core.favorite(id: first)
+        XCTAssertEqual(d.notes, "Two eggs")
+        XCTAssertEqual(try panel.notes.stringValue, "Two eggs")
+        panel.window.contentView = nil
+    }
+
+    func test_a_typed_title_keeps_what_another_device_wrote_meanwhile() async throws {
+        // Case: type the title "Cherry pie"; "Apple pie" arrives from another device; click away.
+        // Expected: neither is lost: "Edited on both devices" with the titles "Cherry pie" and "Apple pie".
+        let (core, env, first, _) = try await make()
+        let panel = await Panel(env)
+        try await panel.type("Cherry pie", into: try panel.title)
+        try await core.update(id: first, title: "Apple pie", body: nil, notes: nil)
+        await waitUntil("the new title") { env.library.detail?.summary.title == "Apple pie" }
+        await panel.leave()
+        let d = try await core.favorite(id: first)
+        XCTAssertEqual(d.summary.title, "Cherry pie")
+        XCTAssertEqual(conflict(d), ["title", "Cherry pie", "Apple pie"])
+        panel.window.contentView = nil
+    }
+
+    func test_a_title_saved_with_return_is_not_written_again() async throws {
+        // Case: type "Cherry pie" and press Return; then "Apple pie" arrives from another device; click away.
+        // Expected: Return saves "Cherry pie" without a conflict; clicking away leaves "Apple pie", also without one.
+        let (core, env, first, _) = try await make()
+        let panel = await Panel(env)
+        try await panel.type("Cherry pie", into: try panel.title)
+        (panel.window.firstResponder as? NSTextView)?.insertNewline(nil)
+        await waitUntil("saved") { try await core.favorite(id: first).summary.title == "Cherry pie" }
+        await waitUntil("on screen") { env.library.detail?.summary.title == "Cherry pie" }
+        XCTAssertNil(conflict(env.library.detail!))
+        try await core.update(id: first, title: "Apple pie", body: nil, notes: nil)
+        await waitUntil("the new title") { env.library.detail?.summary.title == "Apple pie" }
+        await panel.leave()
+        let d = try await core.favorite(id: first)
+        XCTAssertEqual(d.summary.title, "Apple pie")
+        XCTAssertNil(conflict(d))
+        XCTAssertEqual(try panel.title.stringValue, "Apple pie")
+        panel.window.contentView = nil
+    }
+
+    func test_a_failed_save_of_title_or_notes_is_tried_again() async throws {
+        // Case: type a title, click away while the disk is full; click into it and away again once there is room. The same with a note.
+        // Expected: the first time an error shows and nothing is saved; the second time it is saved, without a conflict.
+        let (core, env, first, _) = try await make()
+        let panel = await Panel(env)
+        core.failEdits = true
+        try await panel.type("Cherry pie", into: try panel.title)
+        await panel.leave()
+        XCTAssertEqual(env.toasts.current?.message, "disk full")
+        core.failEdits = false
+        await panel.click(try panel.title)
+        await panel.leave()
+        var d = try await core.favorite(id: first)
+        XCTAssertEqual(d.summary.title, "Cherry pie")
+        XCTAssertNil(conflict(d))
+
+        core.failEdits = true
+        try await panel.type("Blue bag", into: try panel.notes)
+        await panel.leave()
+        d = try await core.favorite(id: first)
+        XCTAssertEqual(d.notes, "")
+        core.failEdits = false
+        await panel.click(try panel.notes)
+        await panel.leave()
+        d = try await core.favorite(id: first)
+        XCTAssertEqual(d.notes, "Blue bag")
+        panel.window.contentView = nil
+    }
+
+    func test_typed_notes_replace_what_another_device_wrote() async throws {
+        // Case: type the note "Blue bag"; "Red bag" arrives from another device; click away.
+        // Expected: the last one written wins: "Blue bag", no conflict.
+        let (core, env, first, _) = try await make()
+        let panel = await Panel(env)
+        try await panel.type("Blue bag", into: try panel.notes)
+        try await core.update(id: first, title: nil, body: nil, notes: "Red bag")
+        await waitUntil("the other note") { env.library.detail?.notes == "Red bag" }
+        await panel.leave()
+        let d = try await core.favorite(id: first)
+        XCTAssertEqual(d.notes, "Blue bag")
+        XCTAssertNil(conflict(d))
+        panel.window.contentView = nil
+    }
+
     /// The real main window with the list holding the keyboard, as after a click on a row.
     private func mainWindow(_ env: AppEnvironment) async throws -> (window: NSWindow, list: NSTableView) {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1180, height: 740), styleMask: [.titled], backing: .buffered, defer: false)

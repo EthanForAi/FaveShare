@@ -506,10 +506,14 @@ final class LibraryModel {
         } catch { toasts.show(error: error) }
     }
 
-    func rename(id: String, title: String) async {
+    /// False when it could not be saved. `start`: what the title was typed over; a title another
+    /// device wrote since is kept, and "Edited on both devices" shows both.
+    @discardableResult
+    func rename(from start: FavoriteDetail, title: String) async -> Bool {
         let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !t.isEmpty, t != detail?.summary.title else { return }
-        do { try await core.update(id: id, title: t, body: nil, notes: nil) } catch { toasts.show(error: error) }
+        guard !t.isEmpty, t != start.summary.title else { return true }
+        do { try await core.saveEdit(from: start, title: t, body: nil, notes: nil); return true }
+        catch { toasts.show(error: error); return false }
     }
 
     /// True when the text was saved. `start`: what the edit began with; a text another device wrote
@@ -527,9 +531,11 @@ final class LibraryModel {
         } catch { toasts.show(error: error); return false }
     }
 
-    func updateNotes(id: String, notes: String) async {
-        guard notes != detail?.notes else { return }
-        do { try await core.update(id: id, title: nil, body: nil, notes: notes) } catch { toasts.show(error: error) }
+    /// False when they could not be saved.
+    @discardableResult
+    func updateNotes(id: String, notes: String) async -> Bool {
+        do { try await core.update(id: id, title: nil, body: nil, notes: notes); return true }
+        catch { toasts.show(error: error); return false }
     }
 
     func setTags(id: String, tags: [String]) async {

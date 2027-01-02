@@ -200,11 +200,11 @@ class FakeCore(
         if (announce) emit(CoreEvent.ItemArrived(s.id, s.title, fromName))
     }
 
-    /** A conflict on [id] (two versions of the body), for previews and conflict-card tests. */
-    fun simulateConflict(id: String, otherDevice: String, otherText: String) {
+    /** A conflict on [id] (two versions of the body, or of the title), for previews and conflict-card tests. */
+    fun simulateConflict(id: String, otherDevice: String, otherText: String, field: String = "body") {
         synchronized(lock) {
             val f = favs[id] ?: throw CoreError.NotFound()
-            conflicts[id] = ConflictInfo("body", ConflictVersion(deviceName, f.s.updatedAtMs, f.body ?: ""), ConflictVersion(otherDevice, now(), otherText))
+            conflicts[id] = ConflictInfo(field, ConflictVersion(deviceName, f.s.updatedAtMs, if (field == "title") f.s.title else f.body ?: ""), ConflictVersion(otherDevice, now(), otherText))
             f.s = f.s.copy(delivery = DeliveryState.CONFLICT)
         }
         emit(CoreEvent.LibraryChanged)
@@ -344,10 +344,11 @@ class FakeCore(
     }
 
     override suspend fun saveEdit(start: FavoriteDetail, title: String?, body: String?, notes: String?) {
-        val other = synchronized(lock) { favs[start.id]?.body }
+        val (otherTitle, other) = synchronized(lock) { favs[start.id]?.let { it.s.title to it.body } } ?: (null to null)
         update(start.id, title, body, notes)
-        // Only texts can conflict here, not titles; the other version always comes from the iPhone.
+        // One conflict at a time here, a text before a title; the other version always comes from the iPhone.
         if (body != null && other != null && other != body && other !in start.shownBodies) simulateConflict(start.id, "iPhone", other)
+        else if (title != null && otherTitle != null && otherTitle != title && otherTitle !in start.shownTitles) simulateConflict(start.id, "iPhone", otherTitle, "title")
     }
 
     override suspend fun setTags(id: String, tags: List<String>) {
@@ -411,7 +412,8 @@ class FakeCore(
         val c = synchronized(lock) { conflicts[favoriteId] } ?: throw CoreError.NotFound()
         when (choice) {
             ConflictChoice.A -> {}
-            ConflictChoice.B -> mutate(listOf(favoriteId)) { it.body = c.b.text; it.s = it.s.copy(subtitle = oneLine(c.b.text)) }
+            ConflictChoice.B -> if (c.field == "title") mutate(listOf(favoriteId)) { it.s = it.s.copy(title = c.b.text) }
+                else mutate(listOf(favoriteId)) { it.body = c.b.text; it.s = it.s.copy(subtitle = oneLine(c.b.text)) }
             ConflictChoice.KEEP_BOTH -> {
                 val f = synchronized(lock) { favs.getValue(favoriteId) }
                 add(Fav(summary(f.s.kind, f.s.title, oneLine(c.b.text), f.s.collectionId), body = c.b.text, created = now(), origin = c.b.deviceName))
