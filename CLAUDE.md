@@ -19,7 +19,7 @@ scripts/dev check            # tests for what you changed; --dry-run shows which
 scripts/dev shots            # pictures of every Mac screen
 scripts/dev worktrees        # which worktrees are finished, which hold unsaved work; only reads
 scripts/strings check        # all wording in all 21 languages; `find` and `add` too
-scripts/release status       # what is public, and what users don't have yet
+scripts/release status       # what is public, what users don't have yet, and what is on the owner's devices
 scripts/device-logs.sh tail  # activity log of a connected iPhone (development build)
 ```
 
@@ -31,6 +31,8 @@ For a single command, first `source scripts/env.sh` (cargo is not on the default
 - Start from `origin/main` in your own worktree. Other sessions work in the other worktrees: don't edit, clean or
   remove them. At most two or three worktrees should build at once; each needs 15 to 20 GB.
 - Bugs: use the `fix` skill. Reproduce with a failing test first.
+- After a merge that changes the Mac or iPhone app: offer to put it on the user's own devices (`try` skill). They try it
+  before anything becomes public.
 - Releases: use the `release` skill. It stops for the user before every public step.
 - Features: use the `feature` skill. Agree on what it does before writing code. Test every path and how the feature
   interacts with existing ones (Only me / Team, History, Send to …, offline, subscription). Each test says `// Case:`

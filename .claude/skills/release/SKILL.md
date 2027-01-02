@@ -8,9 +8,9 @@ argument-hint: "which apps (default: all that have changes); 'status' only looks
 
 Request: $ARGUMENTS
 
-Steps 1 to 5 are preparation: do them without asking. Nothing in them is visible to anyone else, except the pull
-request. **Step 6 is public: ask before each part of it.** A yes counts for the part it names, not for the next one,
-unless the user names several ("publish everything").
+Steps 1 to 5 are preparation: do them without asking, except the `try` skill, which asks before it merges, uploads or
+installs. Nothing else in them is visible to anyone, except the pull request. **Step 6 is public: ask before each part of
+it.** A yes counts for the part it names, not for the next one, unless the user names several ("publish everything").
 
 The scripts: `scripts/release` (all apps) and `scripts/release_apple.py` (iPhone, Mac). `--help` shows the commands.
 Server address, Play Console account and other private details are in your memory notes (`website-deployment`,
@@ -23,8 +23,12 @@ Server address, Play Console account and other private details are in your memor
 - Read the changes, per app. A fix in the core or in `kotlin/shared` may matter to one app only. Say what a user notices.
 - An app with nothing a user notices: say so and leave it out.
 - An iPhone or Mac version still in review: a new one can't be submitted until it is through or withdrawn. Withdrawing
-  is the user's decision. A TestFlight build is always possible.
+  is the user's decision. A TestFlight build is always possible. One that is rejected or still being prepared under a lower
+  number than the tried build stops `prepare` in step 6: settle it with the user now.
 - "status" was the whole request: report and stop here.
+- **iPhone and Mac are released as the build the user has tried**, never as one built afterwards. `scripts/try status` shows
+  what is installed; whether it worked only the user can say: ask. Changes missing, an unknown commit, or not tried: do the
+  `try` skill first.
 
 ## 2. Versions and notes
 
@@ -34,7 +38,7 @@ Server address, Play Console account and other private details are in your memor
 
 | App | File |
 |---|---|
-| iPhone, Mac | `apple/iOS/project.yml`, `apple/Mac/project.yml`: `MARKETING_VERSION`, `CURRENT_PROJECT_VERSION` (the same new number in both, above every build ever sent) |
+| iPhone, Mac | nothing: the test version has its numbers already (`~/.faveshare/test-builds.json`). Those in `project.yml` are for builds on this Mac only |
 | Android | `kotlin/android/build.gradle.kts`: `versionName`, `versionCode` |
 | Windows | `kotlin/windows/build.gradle.kts`: `packageVersion`, and `Version.kt` (a test compares them) |
 
@@ -50,7 +54,7 @@ Server address, Play Console account and other private details are in your memor
 Files go to `release/v<version>/` (ignored by git). Commit the version change first, so that the build has a commit.
 
 - Android: `scripts/release android release/v<version>` (a few minutes; the key comes from the Keychain).
-- iPhone and Mac: `scripts/release_apple.py archive release/build<number>` (about 10 minutes, in the background).
+- iPhone and Mac: built already, by the `try` skill.
 - Windows is built by GitHub from `main`: merge the version change first (its own small pull request, with the user's OK),
   wait for the Windows run, then `scripts/release windows release/v<version>`. It refuses installers of other code.
 
@@ -62,8 +66,9 @@ Files go to `release/v<version>/` (ignored by git). Commit the version change fi
   pictures. When the release changes how data is stored or repaired, run it with `--pause` in the background and put such
   data in first.
 - `scripts/dev check --base <commit of the last release>`.
-- Try the new features on a real device if the user has one at hand; installing there needs their OK. Say what
-  nobody tried on a real device.
+- iPhone: the user's own phone runs the version without the subscription. Has anyone opened the TestFlight one (an internal
+  tester, another phone) and looked at Settings › Subscription? If not, say so plainly.
+- Android and Windows have no test version: say what nobody tried on a real device. The user decides whether to publish anyway.
 
 ## 5. Get the pages ready
 
@@ -71,7 +76,7 @@ Files go to `release/v<version>/` (ignored by git). Commit the version change fi
 - `scripts/release page release/v<version> release/v<version>/notes.md --tag v<version>` into a file, then
   `gh release create v<version> --draft --target <commit> --title "Android x · Windows y" --notes-file <file>` with the
   .apk, .msi and .exe. **Never the .aab or .msix, and never an iPhone or Mac file**: those apps are paid.
-- Add the new builds to `release/releases.json` with the commit they were built from.
+- Add the new builds to `release/releases.json` with the commit they were built from (iPhone, Mac: in `~/.faveshare/test-builds.json`).
 - Open the pull request. Don't merge it: `main` must not link to files that are not there yet.
 
 ## 6. Publish: stop and ask before each part
@@ -87,8 +92,8 @@ Report first: versions, notes, what was checked, what was not. Then, in this ord
 4. **Google Play:** Chrome with the user's own sign-in, Production → new release → the .aab → notes → review. Files over
    10 MB don't fit the upload tool: serve the folder on 127.0.0.1 for `play.google.com` only and attach it with page
    script, compare the checksum, and stop that server afterwards. Tell the user the rollout share and the warnings shown before the last click.
-5. **iPhone and Mac:** `scripts/release_apple.py upload …` (TestFlight), and the user tries it on their devices. Then
-   `prepare`, look at the store page, then `submit`. Each needs its own yes; `--approved` states that you have it.
+5. **iPhone and Mac:** the build is in TestFlight since the `try` skill. `prepare`, look at the store page, then `submit`. Each
+   needs its own yes; `--approved` states that you have it.
 6. **Microsoft Store:** Partner Center in Chrome, the .msix. Look at the state of the last submission first.
 
 Never enter passwords or codes: the user signs in.

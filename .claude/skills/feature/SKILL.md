@@ -122,7 +122,8 @@ the proposal as the user agreed to it. A finding that would change what was agre
 - Push the branch and open a pull request: what it does, pictures with sample data only (public repository: add
   `-LPDeviceName "MacBook Pro"`, the Mac pictures otherwise show this Mac's name), what was tested. Never merge.
 - Report in the user's language, short: what they can do now and where, pictures, what differs from the proposal, what the review found, what no
-  one tried on a real device with the exact steps to try it. It reaches users with the next `/release`.
+  one tried on a real device with the exact steps to try it. Merged is not
+  installed: once the user had it merged, offer the `try` skill. It reaches users with the next `/release`.
 
 ## 8. Leave the road better
 

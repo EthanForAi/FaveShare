@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""iPhone and Mac releases: build, and App Store Connect. The procedure: .claude/skills/release/SKILL.md
+"""iPhone and Mac releases: App Store Connect. `scripts/try build` makes the builds. The procedure: .claude/skills/release/SKILL.md
 
   scripts/release_apple.py status                                 versions, builds and their state (only reads)
-  scripts/release_apple.py archive DIR                            build and check DIR/iOS.xcarchive and DIR/Mac.xcarchive
   scripts/release_apple.py upload DIR --approved                  send both to App Store Connect (TestFlight)
   scripts/release_apple.py prepare BUILD NOTES.json --approved    create the store versions with their What's New
   scripts/release_apple.py submit --approved                      send the prepared versions to review
@@ -20,6 +19,7 @@ import json
 import os
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -112,8 +112,9 @@ def logged(name: str, cmd: list[str], folder: Path, logs: Path, env: dict | None
     return ok
 
 
-def archive(a: argparse.Namespace) -> int:
-    out = Path(a.dir).resolve()
+def make(out: Path, numbers: dict[str, list[str]]) -> int:
+    """Builds and checks iOS.xcarchive and Mac.xcarchive in `out`, and phone/FaveShare.app: without the subscription, for the
+    owner's own iPhone, never uploaded. `numbers`, app -> (version, build number), replaces those in the code."""
     logs = out / "logs"
     logs.mkdir(parents=True, exist_ok=True)
     core = [str(ROOT / "scripts/build-core.sh")]
@@ -125,20 +126,28 @@ def archive(a: argparse.Namespace) -> int:
             return 1
         common = ["-configuration", "Release", "-allowProvisioningUpdates", f"DEVELOPMENT_TEAM={TEAM}",
                   "CODE_SIGN_STYLE=Automatic", "CODE_SIGN_IDENTITY=Apple Development"]
-        jobs = {
-            "iOS": ["-project", "LocalPocketiOS.xcodeproj", "-scheme", "LocalPocketiOS", "-destination", "generic/platform=iOS",
-                    "-derivedDataPath", "build-device"],
-            "Mac": ["-project", "LocalPocketMac.xcodeproj", "-scheme", "LocalPocketMac-AppStore", "-destination",
-                    "generic/platform=macOS", "-derivedDataPath", "build-store", "ARCHS=arm64 x86_64", "ONLY_ACTIVE_ARCH=NO"],
+        said = lambda app: [f"MARKETING_VERSION={numbers[app][0]}", f"CURRENT_PROJECT_VERSION={numbers[app][1]}"]
+        iphone = ["-project", "LocalPocketiOS.xcodeproj", "-scheme", "LocalPocketiOS", "-destination", "generic/platform=iOS",
+                  *said("iPhone"), *common]
+        jobs = {   # name -> folder, command
+            "archive-iOS": ("iOS", ["xcodebuild", "archive", *iphone, "-derivedDataPath", "build-device",
+                                    "-archivePath", str(out / "iOS.xcarchive")]),
+            "archive-Mac": ("Mac", ["xcodebuild", "archive", "-project", "LocalPocketMac.xcodeproj", "-scheme", "LocalPocketMac-AppStore",
+                                    "-destination", "generic/platform=macOS", "-derivedDataPath", "build-store", "ARCHS=arm64 x86_64",
+                                    "ONLY_ACTIVE_ARCH=NO", "-archivePath", str(out / "Mac.xcarchive"), *said("Mac"), *common]),
+            # Build files of its own: nothing of it can get into the archive.
+            "phone": ("iOS", ["xcodebuild", "build", *iphone, "-derivedDataPath", "build-phone",
+                              "SWIFT_ACTIVE_COMPILATION_CONDITIONS=LP_UNLOCKED"]),
         }
         with ThreadPoolExecutor(2) as pool:
-            ok = list(pool.map(lambda f: logged(f"archive-{f}", ["xcodebuild", "archive", *jobs[f], "-archivePath",
-                                                str(out / f"{f}.xcarchive"), *common], ROOT / "apple" / f, logs), jobs))
+            ok = list(pool.map(lambda n: logged(n, jobs[n][1], ROOT / "apple" / jobs[n][0], logs), jobs))
     finally:
         logged("core-debug", [*core, "debug"], ROOT, logs)   # everyday tests use the debug core
     if not all(ok):
         return 1
-    return subprocess.run([str(ROOT / "scripts/release"), "check", *(str(out / f"{f}.xcarchive") for f in jobs)]).returncode
+    shutil.copytree(ROOT / "apple/iOS/build-phone/Build/Products/Release-iphoneos/LocalPocketiOS.app",
+                    out / "phone/FaveShare.app", symlinks=True)
+    return subprocess.run([str(ROOT / "scripts/release"), "check", *(str(out / f"{f}.xcarchive") for f in ("iOS", "Mac"))]).returncode
 
 
 def upload(a: argparse.Namespace) -> int:
@@ -238,7 +247,7 @@ def submit(_: argparse.Namespace) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, run, args, asks in (("status", status, [], False), ("archive", archive, ["dir"], False),
+    for name, run, args, asks in (("status", status, [], False),
                                   ("upload", upload, ["dir"], True), ("prepare", prepare, ["build", "notes"], True),
                                   ("submit", submit, [], True)):
         p = sub.add_parser(name)

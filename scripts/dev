@@ -174,7 +174,7 @@ def plan_for(files: list[str], crates: dict[str, set[str]], packages: dict[str, 
             p.uncovered.append(f)
         elif f.startswith("kotlin/"):   # kotlin/core and the Gradle files
             p.gradle |= set(GRADLE_TESTS)
-        elif f == "scripts/dev" or f.startswith(("scripts/tests/", "scripts/release", "scripts/strings", "release/releases.json")) \
+        elif f == "scripts/dev" or f.startswith(("scripts/tests/", "scripts/release", "scripts/try", "scripts/strings", "release/releases.json")) \
                 or re.fullmatch(r"release/google-play/.*\.txt", f):
             p.scripts = True
         elif re.fullmatch(r"website/(.*/)?(download|apps)\.html|website/get/index\.html|website/assets/site\.js", f):

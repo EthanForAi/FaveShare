@@ -79,7 +79,8 @@ class StatusTests(unittest.TestCase):
              mock.patch.object(release, "code_versions", lambda: {"Android": ("1.2.6", "28")}), \
              mock.patch.object(release, "CHANNELS", [("Android", "Google Play"), ("Android", "website")]), \
              mock.patch.object(release, "built_from", lambda app, v: {"1.2.5": "aaa"}.get(v)), \
-             mock.patch.object(release, "changes_since", lambda app, c: [f"since {c}"]):
+             mock.patch.object(release, "changes_since", lambda app, c: [f"since {c}"]), \
+             mock.patch.object(release, "my_devices"):
             return quiet(release.status, None)
 
     def test_changes_count_from_the_oldest_public_version(self):
@@ -213,6 +214,19 @@ class PersonalTests(unittest.TestCase):
             self.assertIn(f"is 0.0.1 (None), the code says {version}", out)
             self.assertEqual(quiet(release.check, argparse.Namespace(files=[new]))[0], 0)
 
+    def test_a_test_version_is_checked_against_its_own_numbers(self):
+        # Case: build.json says 9.9.9 (99), more than the code; next to it a file with these numbers and one of build 98.
+        # Expected: the first passes, the second is refused and build.json is named.
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(release, "personal_words", lambda: []):
+            (Path(tmp) / "build.json").write_text(json.dumps({"commit": "abc1234", "Mac": ["9.9.9", "99"]}))
+            f = Path(tmp) / "Mac.zip"
+            f.write_bytes(b"x")
+            for build, want in (("99", 0), ("98", 1)):
+                with mock.patch.object(release, "look_at", lambda p: ("Mac", "9.9.9", build, [])):
+                    code, out = quiet(release.check, argparse.Namespace(files=[f]))
+                self.assertEqual(code, want)
+            self.assertIn("is 9.9.9 (98), build.json says 9.9.9 (99)", out)
+
 
 class SiteTests(unittest.TestCase):
     def setUp(self):
@@ -331,6 +345,26 @@ class AppleTests(unittest.TestCase):
             self.assertEqual(e.exception.code, 2)
             self.assertIn("--approved", err.getvalue())
             call.assert_not_called()
+
+    def test_the_version_without_subscription_stays_out_of_the_archives(self):
+        # Case: a build with its numbers.
+        # Expected: LP_UNLOCKED only in the one for the owner's iPhone, which has a folder of its own; each app gets its
+        # numbers.
+        test = {}
+
+        def logged(name, cmd, folder, logs, env=None):
+            if cmd[0] == "xcodebuild":
+                test[name] = " ".join(cmd)
+            return True
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(apple, "logged", logged), \
+             mock.patch.object(apple.shutil, "copytree"), mock.patch.object(apple.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            self.assertEqual(apple.make(Path(tmp), {"iPhone": ["1.2.5", "36"], "Mac": ["1.2.4", "36"]}), 0)
+        self.assertEqual(sorted(test), ["archive-Mac", "archive-iOS", "phone"])
+        self.assertEqual([k for k, v in test.items() if "LP_UNLOCKED" in v], ["phone"])
+        self.assertEqual([k for k, v in test.items() if "build-phone" in v], ["phone"])
+        for name, version in (("phone", "1.2.5"), ("archive-iOS", "1.2.5"), ("archive-Mac", "1.2.4")):
+            self.assertIn(f"MARKETING_VERSION={version} CURRENT_PROJECT_VERSION=36", test[name])
 
     def test_notes_fit_the_store_page(self):
         # Case: one language missing, one too many, one that names Android, one good.

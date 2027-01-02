@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""A test version of what is on main, on the owner's own Mac and iPhone. The procedure: .claude/skills/try/SKILL.md
+
+  scripts/try status                 what TestFlight, this Mac and my iPhone have, and which changes they miss (only reads)
+  scripts/try build [--feature]      build it into release/build<number>: for TestFlight (both apps), and for my iPhone
+                                     without the subscription. --feature: 1.2.4 becomes 1.3.0, not 1.2.5
+  scripts/try phone DIR --approved   put it on my iPhone, over the app that is there; its library stays
+
+To TestFlight, where the Mac takes it from: scripts/release_apple.py upload DIR --approved
+--approved means: the user said yes to exactly this step, in this conversation.
+
+A test version needs no change in the code: version and build number are the next ones Apple has not seen yet.
+Private, on this Mac only, in ~/.faveshare: `phones` (one device id per line, from `xcrun devicectl list devices`) and
+`test-builds.json` (which commit each test version came from).
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import importlib.machinery
+import importlib.util
+import json
+import plistlib
+import shutil
+import subprocess
+import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parent.parent
+MINE = Path.home() / ".faveshare"
+BUILDS = ROOT / "release"
+APPLE = ["iPhone", "Mac"]
+BUNDLE = "com.localpocket.ios"   # both apps in the App Store have this id
+# States in which a version can still get another build; after them the next build needs a new version.
+STILL_OURS = {"PREPARE_FOR_SUBMISSION", "REJECTED", "METADATA_REJECTED", "DEVELOPER_REJECTED", "INVALID_BINARY"}
+
+
+def load(name: str, file: str):
+    loader = importlib.machinery.SourceFileLoader(name, str(ROOT / "scripts" / file))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader(name, loader))
+    loader.exec_module(module)
+    return module
+
+
+release = load("release", "release")
+apple = load("release_apple", "release_apple.py")
+
+
+def test_builds() -> list[dict]:
+    f = MINE / "test-builds.json"
+    return json.loads(f.read_text()) if f.exists() else []
+
+
+def commit_of(app: str, version: str, build: str) -> str | None:
+    records = json.loads((ROOT / "release/releases.json").read_text()) + test_builds()
+    return next((r["commit"] for r in reversed(records) if (r["app"], r["version"], r["build"]) == (app, version, build)), None)
+
+
+# ---------------------------------------------------------------- the devices
+
+
+def devicectl(*args: str, seconds: int = 60) -> dict:
+    """The answer of Apple's tool. Its messages name the device and its owner: only the error's code is passed on."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "out.json"
+        r = subprocess.run(["xcrun", "devicectl", *args, "--timeout", str(seconds), "--json-output", str(out)], capture_output=True)
+        answer = json.loads(out.read_text()) if out.exists() and out.stat().st_size else {}
+        if r.returncode or "result" not in answer:
+            e = answer.get("error") or {}
+            raise OSError(f"{e.get('domain', 'devicectl')} {e.get('code', r.returncode)}. Often: it is locked, or neither on this "
+                          "Mac's Wi-Fi nor on a cable")
+        return answer["result"]
+
+
+def phones() -> list[str]:
+    f = MINE / "phones"
+    return f.read_text().split() if f.exists() else []
+
+
+def on_phone(phone: str) -> tuple[str, str] | None:
+    # All apps: without it only those installed from a Mac are listed, not one from TestFlight or the App Store.
+    apps = devicectl("device", "info", "apps", "--device", phone, "--include-all-apps", "--bundle-id", BUNDLE)["apps"]
+    return (apps[0]["version"], apps[0]["bundleVersion"]) if apps else None
+
+
+def on_mac(folder: Path = Path("/Applications")) -> tuple[str, str] | None:
+    """The app from TestFlight or the App Store, whatever it is called; not one that was built here."""
+    for app in sorted(folder.glob("FaveShare*.app")):
+        info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
+        if info["CFBundleIdentifier"] == BUNDLE and (app / "Contents/_MASReceipt/receipt").exists():
+            return info["CFBundleShortVersionString"], info["CFBundleVersion"]
+    return None
+
+
+def on_testflight(app: str) -> tuple[str, str] | None:
+    platform = next(p for p, (name, _) in apple.PLATFORMS.items() if name == app)
+    sent = [b for b in apple.builds() if b["platform"] == platform and b["state"] == "VALID"]
+    return (sent[0]["version"], sent[0]["build"]) if sent else None
+
+
+def fetch_main() -> bool:
+    return subprocess.run(["git", "fetch", "-q", "origin", "main"], cwd=ROOT, capture_output=True).returncode == 0
+
+
+def status(_: argparse.Namespace) -> int:
+    if not phones() and not (apple.HOME / "issuer_id").exists():
+        return 0   # not the owner's Mac
+    places = [("TestFlight", app, lambda app=app: on_testflight(app)) for app in APPLE]
+    places += [("this Mac", "Mac", on_mac)]
+    places += [("my iPhone" if len(phones()) == 1 else f"my iPhone {i}", "iPhone", lambda p=p: on_phone(p))
+               for i, p in enumerate(phones(), 1)]
+    fresh = fetch_main()
+    main = release.git("rev-parse", "origin/main").strip()
+
+    def line(app, look) -> str:
+        try:
+            found = look()
+            if not found:
+                return "none"
+            commit = commit_of(app, *found)
+            missing = release.changes_since(app, commit, main) if commit else None
+            return f"{found[0]} ({found[1]}), " + (
+                "built from an unknown commit: take it as out of date" if missing is None else
+                f"{len(missing)} change{'s' * (len(missing) != 1)} behind" if missing else "up to date")
+        except (Exception, SystemExit) as e:   # one that doesn't answer must not hide the others
+            return f"? ({type(e).__name__}: {str(e)[:200]})"
+
+    with ThreadPoolExecutor(len(places)) as pool:
+        lines = list(pool.map(lambda p: line(p[1], p[2]), places))
+    print("Test versions, compared with origin/main" + ("" if fresh else " as it was at the last fetch: GitHub doesn't answer"))
+    for (place, app, _look), text in zip(places, lines):
+        print(f"    {place}, {app}: {text}")
+    return 0
+
+
+# ---------------------------------------------------------------- build
+
+
+def next_version(code: str, known: list[dict], tested: list[str], feature: bool = False) -> str:
+    """`known`: the versions on the store page of this app, {version, state}. `tested`: those of its test versions, which
+    the store page doesn't know; going below them, TestFlight would offer no update."""
+    open_, closed = ([release.number(v["version"]) for v in known if (v["state"] in STILL_OURS) == ours] for ours in (True, False))
+    choices = [release.number(code), *open_, *map(release.number, tested)]
+    if closed:
+        big, middle, last = max(closed)
+        choices.append((big, middle + 1, 0) if feature else (big, middle, last + 1))
+    return ".".join(map(str, max(choices)))
+
+
+def next_numbers(feature: bool = False) -> dict[str, list[str]]:
+    code = release.code_versions()
+    sent, built = apple.builds(), test_builds()
+    build = str(max(int(x) for x in [b["build"] for b in sent + built] + [code[app][1] for app in APPLE]) + 1)
+    out = {}
+    for platform, (app, _) in apple.PLATFORMS.items():
+        tested = [b["version"] for b in sent if b["platform"] == platform] + [b["version"] for b in built if b["app"] == app]
+        out[app] = [next_version(code[app][0], apple.versions(platform), tested, feature), build]
+    return out
+
+
+def not_main() -> str | None:
+    """Why this checkout can't be the test version: what the user tries must be what is on main."""
+    paths = sorted({p for app in APPLE for p in release.PATHS[app]} | {f"scripts/{x}" for x in ("build-core.sh", "release_apple.py", "try")})
+    if not fetch_main():
+        return "GitHub doesn't answer, so nobody knows what is on main"
+    if release.git("status", "--porcelain", "--", *paths).strip():
+        return "there are changes here that are not committed"
+    if release.git("diff", "--name-only", "origin/main", "HEAD", "--", *paths).strip():
+        return "the app code, or how it is built, is not that of origin/main here"
+    return None
+
+
+def build(a: argparse.Namespace) -> int:
+    why = not_main()
+    if why:
+        print(f"✗ {why}")
+        return 1
+    numbers, commit = next_numbers(a.feature), release.git("rev-parse", "--short=7", "origin/main").strip()
+    out = BUILDS / f"build{numbers['Mac'][1]}"
+    if (out / "build.json").exists():   # an attempt that failed: a finished one has used up its number
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    (out / "build.json").write_text(json.dumps({"commit": commit, **numbers}, indent=1) + "\n")
+    print(", ".join(f"{app} {v} ({b})" for app, (v, b) in numbers.items()) + f", from {commit}, into {out}", flush=True)
+    if apple.make(out, numbers):
+        return 1
+    MINE.mkdir(mode=0o700, exist_ok=True)
+    today = datetime.date.today().isoformat()
+    records = test_builds() + [{"app": app, "version": v, "build": b, "commit": commit, "date": today} for app, (v, b) in numbers.items()]
+    (MINE / "test-builds.json").write_text("[\n" + ",\n".join("  " + json.dumps(r) for r in records) + "\n]\n")
+    return 0
+
+
+# ---------------------------------------------------------------- my iPhone
+
+
+def phone(a: argparse.Namespace) -> int:
+    app = Path(a.dir).resolve() / "phone/FaveShare.app"
+    info = plistlib.loads((app / "Info.plist").read_bytes())
+    new = (info["CFBundleShortVersionString"], info["CFBundleVersion"])
+    if not phones():
+        print(f"✗ no iPhone in {MINE / 'phones'}: one device id per line, from `xcrun devicectl list devices`")
+        return 1
+    failed = False
+    for p in phones():
+        try:
+            old = on_phone(p)
+            if old and int(old[1]) > int(new[1]):
+                # An older app may not understand the library a newer one has written.
+                raise OSError(f"it has {old[0]} ({old[1]}), which is newer than {new[0]} ({new[1]})")
+            try:
+                devicectl("device", "install", "app", "--device", p, str(app), seconds=600)
+            except OSError:   # the first attempt sometimes fails for no reason
+                devicectl("device", "install", "app", "--device", p, str(app), seconds=600)
+            got = on_phone(p)
+            if got != new:
+                raise OSError(f"after installing it has {got}, not {new}")
+            print(f"✓ my iPhone: {' '.join(old) if old else 'no app'} → {new[0]} ({new[1]})")
+        except OSError as e:
+            failed = True
+            print(f"✗ my iPhone: {e}")
+    return 1 if failed else 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("status").set_defaults(run=status)
+    p = sub.add_parser("build")
+    p.add_argument("--feature", action="store_true", help="a new feature: raise the middle number of the version")
+    p.set_defaults(run=build)
+    p = sub.add_parser("phone")
+    p.add_argument("dir")
+    p.add_argument("--approved", action="store_true", required=True, help="the user said yes to exactly this step")
+    p.set_defaults(run=phone)
+    a = ap.parse_args()
+    return a.run(a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
